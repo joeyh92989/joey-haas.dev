@@ -486,7 +486,7 @@ export function shortLines(plan) {
 /** The footnote: what the plan chose from, and when it was made. */
 export function footnoteLine(plan, justNow) {
   const note = plan.footnote ?? {}
-  const parts = [`${note.active ?? 0} active`, `${note.fit ?? 0} fit today`]
+  const parts = [`${note.active ?? 0} active`, `${note.fit ?? 0} in play`]
   if (note.skipped_recent) {
     parts.push(`${note.skipped_recent} skipped as worn this week`)
   }

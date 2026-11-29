@@ -91,16 +91,21 @@ const outfit = (names, reason) => ({
   ranked_by: 'model',
 })
 
-// The backend funnel (LITERAL_FUNNEL, copied from the Python test) is the one
-// with a piece turned down. The plan before any answer has that piece back in
-// the top slot: one more at every stage and in the pool.
+// The backend funnel (LITERAL_FUNNEL, the shared JSON) is the one with a piece
+// turned down. The plan before any answer has that piece back in the top slot:
+// one more at every stage and in the pool, the same total (it was always in
+// the closet).
 function withoutTurnedDown(funnel) {
   const copy = structuredClone(funnel)
-  copy.top.total += 1
   for (const stage of copy.top.stages) stage.count += 1
   copy.top.pool += 1
   return copy
 }
+
+const FUNNEL = withoutTurnedDown(LITERAL_FUNNEL)
+// The footnote's fit is the sum of the slots' final pools.
+const fitOf = (funnel) =>
+  Object.values(funnel).reduce((sum, slot) => sum + slot.pool, 0)
 
 export const TODAY = {
   plan: {
@@ -131,9 +136,9 @@ export const TODAY = {
       outfit(['grey tee', 'jeans', 'white sneakers'], 'Easy for a mild day.'),
       outfit(['white tee', 'jeans', 'loafers'], 'Template pick.'),
     ],
-    footnote: { active: 40, fit: 22, skipped_recent: 3 },
+    footnote: { active: 40, fit: fitOf(FUNNEL), skipped_recent: 3 },
     lock: null,
-    funnel: withoutTurnedDown(LITERAL_FUNNEL),
+    funnel: FUNNEL,
   },
   planned_just_now: false,
   worn: null,

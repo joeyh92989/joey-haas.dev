@@ -7,7 +7,9 @@ pieces.
 """
 
 import itertools
+import json
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -203,78 +205,36 @@ def test_the_literal_scenario_counts_every_stage():
     assert _literal() == LITERAL_FUNNEL
 
 
-# Office, bike on, low 34. Saved as the frontend fixture source (Task 6).
-LITERAL_FUNNEL: dict = {
-    "outer": {
-        "total": 3,
-        "stages": [
-            {"rule": "turned_down", "count": 3},
-            {"rule": "season", "count": 3, "low": 34, "below": 50},
-            {"rule": "formality", "count": 3, "low": 2, "high": 4},
-            {"rule": "tagged", "count": 2},
-            {"rule": "bike", "count": 1},
-        ],
-        "relaxed": [{"step": "untagged", "count": 2}],
-        "pool": 2,
-        "short": True,
-        "fixed": None,
-    },
-    "mid": {
-        "total": 2,
-        "stages": [
-            {"rule": "turned_down", "count": 2},
-            {"rule": "season", "count": 2, "low": 34, "below": 50},
-            {"rule": "formality", "count": 1, "low": 2, "high": 4},
-            {"rule": "tagged", "count": 1},
-            {"rule": "bike", "count": 1},
-        ],
-        "relaxed": [{"step": "formality", "count": 2, "low": 1, "high": 5}],
-        "pool": 2,
-        "short": True,
-        "fixed": None,
-    },
-    "top": {
-        "total": 13,
-        "stages": [
-            {"rule": "turned_down", "count": 12},
-            {"rule": "held", "count": 11},
-            {"rule": "season", "count": 10, "low": 34, "below": 50},
-            {"rule": "formality", "count": 8, "low": 2, "high": 4},
-            {"rule": "tagged", "count": 7},
-            {"rule": "bike", "count": 7},
-            {"rule": "repeat", "count": 6, "days": 5},
-        ],
-        "relaxed": [],
-        "pool": 6,
-        "short": False,
-        "fixed": None,
-    },
-    "bottom": {
-        "total": 7,
-        "stages": [
-            {"rule": "turned_down", "count": 7},
-            {"rule": "season", "count": 6, "low": 34, "below": 50},
-            {"rule": "formality", "count": 6, "low": 2, "high": 4},
-            {"rule": "tagged", "count": 5},
-            {"rule": "bike", "count": 4},
-        ],
-        "relaxed": [],
-        "pool": 4,
-        "short": False,
-        "fixed": None,
-    },
-    "shoes": {
-        "total": 3,
-        "stages": [
-            {"rule": "turned_down", "count": 3},
-            {"rule": "season", "count": 3, "low": 34, "below": 50},
-            {"rule": "formality", "count": 3, "low": 2, "high": 4},
-            {"rule": "tagged", "count": 3},
-            {"rule": "bike", "count": 2},
-        ],
-        "relaxed": [],
-        "pool": 2,
-        "short": True,
-        "fixed": None,
-    },
-}
+# Office, bike on, low 34. One JSON file is the source for both sides: the
+# frontend's `src/testing/funnelFixture.js` is checked against it by a vitest.
+LITERAL_FUNNEL: dict = json.loads(
+    (Path(__file__).parent / "fixtures" / "funnel_literal.json").read_text()
+)
+
+
+def test_the_literal_is_the_shared_json_file_and_pins_the_counts():
+    # The counts are pinned in the JSON file itself; a reorder of RULES changes
+    # `_literal()` and fails the test above, the frontend copy fails its own.
+    assert set(LITERAL_FUNNEL) == set(SLOTS)
+    assert LITERAL_FUNNEL["top"]["pool"] == 6
+    assert [s["rule"] for s in LITERAL_FUNNEL["top"]["stages"]] == [
+        "turned_down",
+        "held",
+        "season",
+        "formality",
+        "tagged",
+        "bike",
+        "repeat",
+    ]
+
+
+def test_a_transient_piece_is_in_no_pool_and_no_total():
+    photo = make("p0", "top", transient=True)
+    pieces = closet_pieces()
+    req, rd = request(), read(60, 75)
+    base = closet.funnel(pieces, req, rd, held=HELD)
+    got = closet.funnel(pieces + [photo], req, rd, held=HELD)
+    assert got["top"].total == base["top"].total
+    assert got["top"].pool == base["top"].pool
+    pool, _ = closet.slot_pool(pieces + [photo], "top", req, rd)
+    assert photo not in pool and len(pool) == got["top"].pool

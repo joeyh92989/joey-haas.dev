@@ -370,7 +370,7 @@ describe('AdminClosetToday', () => {
     expect(within(alts).getByText('grey tee · jeans · white sneakers'))
     expect(
       screen.getByText(
-        '40 active · 22 fit today · 3 skipped as worn this week · planned last night',
+        '40 active · 22 in play · 3 skipped as worn this week · planned last night',
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Office' })).toHaveAttribute(

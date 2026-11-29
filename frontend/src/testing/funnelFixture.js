@@ -1,5 +1,6 @@
-/** The funnel body for Office, bike on, low 34, copied from `LITERAL_FUNNEL`
- *  in backend/tests/test_closet_funnel.py (the shape `funnel_out` stores). */
+/** The funnel body for Office, bike on, low 34: the same data as
+ *  `backend/tests/fixtures/funnel_literal.json`, which the backend test pins
+ *  against the planner (funnelFixture.test.js pins this copy against it). */
 export const LITERAL_FUNNEL = {
   outer: {
     total: 3,

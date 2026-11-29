@@ -488,6 +488,15 @@ def slot_pool(
     return found, steps
 
 
+def _in_slot(pieces: Sequence[Piece], slot: str, skip: str | None) -> list[Piece]:
+    """The saved pieces of one slot, less the fixed piece: the one definition
+    `_slot_pieces` (the picker) and `funnel` (the counts) both start from. A
+    transient garment is never a candidate; it is always the fixed piece."""
+    return [
+        p for p in pieces if p.category == slot and not p.transient and p.id != skip
+    ]
+
+
 def _slot_pieces(
     pieces: Sequence[Piece],
     slot: str,
@@ -503,10 +512,8 @@ def _slot_pieces(
     ]
     return [
         p
-        for p in pieces
-        if p.category == slot
-        and p.id != skip
-        and all(passes(p, request, read, held, lifted) for passes in rules)
+        for p in _in_slot(pieces, slot, skip)
+        if all(passes(p, request, read, held, lifted) for passes in rules)
     ]
 
 
@@ -704,9 +711,7 @@ def funnel(
             out[slot] = SlotFunnel(fixed=kind)
             continue
         skip = fixed.id if fixed else None
-        left = [
-            p for p in pieces if p.category == slot and not p.transient and p.id != skip
-        ]
+        left = _in_slot(pieces, slot, skip)
         in_slot = any(p.id in held for p in left)
         stages: list[Stage] = []
         for key, applies, passes in RULES:
@@ -733,11 +738,7 @@ def funnel(
             for step, count in steps
         )
         out[slot] = SlotFunnel(
-            total=sum(
-                1
-                for p in pieces
-                if p.category == slot and not p.transient and p.id != skip
-            ),
+            total=len(_in_slot(pieces, slot, skip)),
             stages=tuple(stages),
             relaxed=relaxed,
             pool=len(found),
