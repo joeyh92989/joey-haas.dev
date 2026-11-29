@@ -1,9 +1,13 @@
 """The week engine (#557): per-day overrides of the weekly pattern."""
 
+import asyncio
 import uuid
 from datetime import timedelta
 
 import pytest
+from fastapi import FastAPI
+from httpx2 import ASGITransport, AsyncClient
+from starlette.middleware.sessions import SessionMiddleware
 
 import closet
 from closet_today_routes import create_closet_today_router, effective
@@ -914,3 +918,49 @@ async def test_the_reserve_is_ignored_when_it_would_leave_fewer_than_three_tops(
         again = (await plan_week(client, 0, 2)).json()["days"]
     assert again[0]["plan"]["lead"] is not None  # three tops: reserved top still free
     assert first[1]["plan"]["lead"] == again[1]["plan"]["lead"]
+
+
+# --- the override feeds the nightly step and the re-plan (F6), the lock (F8) ----
+
+
+async def test_an_override_changes_the_nightly_chip_and_the_replan_default(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await client.put(f"/api/closet/days/{iso(1)}", json={"occasion": "weekend"})
+        await client.put(f"/api/closet/days/{iso(0)}", json={"occasion": "weekend"})
+        job = (await client.post("/api/closet/jobs/plan")).json()
+        replanned = (await client.post("/api/closet/plan", json={})).json()
+    assert job["occasion"] == "weekend"
+    assert job["plans"][0]["occasion"] == "weekend"
+    assert replanned["defaults"]["occasion"] == "weekend"
+    assert replanned["plan"]["occasion"] == "weekend"
+
+
+async def test_the_week_route_is_409_while_a_job_holds_the_lock(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    lock = asyncio.Lock()
+    app = FastAPI()
+    app.include_router(
+        create_closet_today_router(sessionmaker_for_test, lock=lock, today=lambda: DAY)
+    )
+
+    @app.middleware("http")
+    async def _sign_in(request, call_next):
+        request.session["user"] = {"sub": "1", "email": "admin@example.com"}
+        return await call_next(request)
+
+    app.add_middleware(SessionMiddleware, secret_key="test-secret", https_only=False)
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        async with lock:
+            busy = await plan_week(client, 0, 1)
+        free = await plan_week(client, 0, 1)
+    assert busy.status_code == 409
+    assert busy.json()["detail"] == "Planning is already running"
+    assert free.status_code == 200
+    assert await count(sessionmaker_for_test, OutfitPlan) == 1
