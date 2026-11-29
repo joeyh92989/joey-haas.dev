@@ -346,6 +346,48 @@ export const adminCopy = {
         `Removed. The ${name} can be picked for ${occasion} again.`,
       notReplanned: 'Today stays as planned until you plan again.',
     },
+    // The funnel table: how each slot's pool was picked (#552, #553).
+    funnel: {
+      title: 'How the pieces were picked',
+      summary: (slots, relaxed) =>
+        `${slots} slots · ${relaxed.length ? `${relaxed.join(', ')} relaxed` : 'nothing relaxed'}`,
+      caption: 'Pieces left in each slot after each rule',
+      ruleHeading: 'Rule',
+      total: 'in the closet',
+      pool: 'in the pool',
+      doesNotApply: 'does not apply',
+      relaxedBadge: 'relaxed',
+      short: 'short',
+      underMinimum: 'under the minimum',
+      cutBy: (n) => `, ${n} removed`,
+      builtAround: 'built around',
+      fromPhoto: 'from the photo',
+      rules: {
+        turned_down: { label: () => 'not turned down' },
+        held: { label: () => 'not kept for a pinned day' },
+        season: {
+          label: () => 'not shorts or linen',
+          note: ({ low, below }) => `low ${low}° is under ${below}°`,
+        },
+        formality: {
+          label: (occasion) => `fits ${occasion}`,
+          note: ({ low, high }) => `formality ${low} to ${high}`,
+        },
+        tagged: { label: () => 'has its details' },
+        bike: { label: () => 'fits the bike' },
+        repeat: { label: ({ days }) => `not worn in ${days} days` },
+      },
+      relaxedSteps: {
+        formality: {
+          label: 'formality widened',
+          note: ({ low, high }) => `formality ${low} to ${high}`,
+        },
+        season: { label: 'shorts and linen allowed' },
+        untagged: { label: 'pieces missing details used' },
+      },
+      stepsNote:
+        'A slot with fewer than 3 relaxes formality, then shorts and linen, then missing details. Turned-down pieces, the bike rule and the repeat rule are never relaxed.',
+    },
     alternatives: 'Alternatives',
     buildAround: 'Build around',
     builtAround: 'Built around',

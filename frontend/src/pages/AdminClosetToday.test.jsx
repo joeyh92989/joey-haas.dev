@@ -1,3 +1,4 @@
+import { LITERAL_FUNNEL } from '../testing/funnelFixture.js'
 import '@testing-library/jest-dom'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -224,6 +225,23 @@ describe('AdminClosetToday', () => {
     expect(screen.queryByText(/Few .* fit/)).toBeNull()
     expect(screen.queryByText(/share/)).toBeNull()
     expect(screen.queryByText(/^(Only|No) .* fits? today/)).toBeNull()
+  })
+
+  it('hides the funnel for an old body and shows it, shut, for a new one', async () => {
+    stub({ 'GET /api/closet/today': answer() })
+    const old = renderPage()
+    await screen.findByText('navy oxford')
+    expect(screen.queryByText('How the pieces were picked')).toBeNull()
+    old.unmount()
+    stub({
+      'GET /api/closet/today': answer({}, { funnel: LITERAL_FUNNEL }),
+    })
+    renderPage()
+    const toggle = await screen.findByRole('button', {
+      name: /How the pieces were picked/,
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('table')).toBeNull()
   })
 
   it('shows one line about tops for a one-top pool', async () => {

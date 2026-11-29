@@ -231,6 +231,33 @@ export const RULES_SWATCH =
   'block w-8 flex-none aspect-[4/5] overflow-hidden rounded-[3px] border border-border'
 export const RULES_TEXT = 'grid min-w-0 flex-[1_1_10rem]'
 
+// ---- The funnel table (#552, #553) ----------------------------------------
+
+/** The table inside `TABLE_WRAP`: five slots fit a phone; more scroll in the
+ *  wrap. Colours are tokens: --badge (relaxed rows, 4.5:1 on the card, in
+ *  contrast.test.js) and --warn-text (short, same). */
+export const FUNNEL_TABLE =
+  'w-full border-collapse text-[0.8125rem] [font-variant-numeric:tabular-nums] [&_tbody>tr:last-child>*]:border-b-0'
+export const FUNNEL_TH_COL =
+  'border-b border-b-border px-2 py-[0.4rem] text-right align-bottom font-mono text-[0.75rem] font-normal text-(--text-2) max-[700px]:px-1'
+export const FUNNEL_TH_ROW =
+  'border-b border-b-border px-2 py-[0.4rem] text-left align-top font-normal max-[700px]:px-1'
+export const FUNNEL_NOTE = 'block font-mono text-[0.6875rem] max-[700px]:hidden'
+export const FUNNEL_TD =
+  'border-b border-b-border px-2 py-[0.4rem] text-right align-top font-mono max-[700px]:px-1'
+/** One colour per cell, never two (they would fight in the cascade): muted
+ *  by default, ink where the rule cut pieces and in the pool row, --badge on
+ *  the relaxed rows (the word "relaxed" carries it, the colour backs it). */
+export const FUNNEL_MUTED = 'text-(--text-2)'
+export const FUNNEL_CUT = 'font-semibold text-foreground'
+export const FUNNEL_RELAXED = 'font-semibold text-(--badge)'
+export const FUNNEL_BADGE =
+  'ml-1 inline-block rounded-[4px] border border-current px-[0.35rem] font-mono text-[0.6875rem] leading-normal font-normal'
+export const FUNNEL_POOL = 'font-semibold text-foreground'
+export const FUNNEL_SHORT =
+  'block text-[0.6875rem] font-normal text-(--warn-text)'
+export const FUNNEL_FOOT = 'm-0 px-4 pt-2 pb-3 text-[0.8125rem] text-(--text-2)'
+
 // ---- The list view and the toolbar (#536, slice D5) -----------------------
 
 /** The Closet's toolbar: filters at the start, view and add at the end. */

@@ -5,6 +5,7 @@ import FilterChips from '../components/FilterChips.jsx'
 import OutfitBoard from '../components/OutfitBoard.jsx'
 import OutfitRows from '../components/OutfitRows.jsx'
 import { Swatch } from '../components/OutfitSwatches.jsx'
+import FunnelPanel from '../components/FunnelTable.jsx'
 import NeverRules from '../components/NeverRules.jsx'
 import Sheet from '../components/Sheet.jsx'
 import SwapSheet from '../components/SwapSheet.jsx'
@@ -1051,6 +1052,8 @@ export default function AdminClosetToday() {
               ))}
             </ul>
           )}
+
+          {lead && <FunnelPanel plan={plan} />}
 
           {plan && (
             <footer className={`today-footnote ${TODAY_FOOTNOTE}`}>
