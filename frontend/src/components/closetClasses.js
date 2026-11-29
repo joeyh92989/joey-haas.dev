@@ -186,9 +186,30 @@ export const PIECE_GROUND = {
   tan: 'bg-(--gc-tan)',
 }
 export const PIECE_IMG = 'block h-full w-full object-contain'
-export const PIECE_NAME = 'text-[0.875rem] [overflow-wrap:anywhere]'
 export const PIECE_COLOR = 'text-[0.8125rem] text-muted-foreground'
-export const PIECE_ACTS = 'flex flex-wrap gap-1'
+
+/** Today's rows (#552): one list item per piece. Picture, text and the
+ *  answers sit side by side, the status line and the funnel under them. The
+ *  phone drops the answers under the text, still inside the row. */
+export const ROWS = 'grid list-none'
+export const ROW =
+  "group/row grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-[0.9rem] gap-y-2 border-t border-t-border py-3 [grid-template-areas:'pic_text_fb'_'more_more_more'] first:border-t-0 first:pt-0 max-[700px]:grid-cols-[3.5rem_minmax(0,1fr)] max-[700px]:gap-x-3 max-[700px]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more'] [.admin-app-phone_&]:grid-cols-[3.5rem_minmax(0,1fr)] [.admin-app-phone_&]:gap-x-3 [.admin-app-phone_&]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more']"
+/** The picture: square, the locked piece outlined in --accent. */
+export const ROW_PIC =
+  '[grid-area:pic] flex aspect-square w-[4.5rem] items-center justify-center overflow-hidden rounded-md border border-border group-data-[locked=true]/row:outline-2 group-data-[locked=true]/row:outline-offset-2 group-data-[locked=true]/row:outline-solid group-data-[locked=true]/row:outline-primary group-data-[transient=true]/row:border-dashed max-[700px]:w-14 max-[700px]:self-start [.admin-app-phone_&]:w-14 [.admin-app-phone_&]:self-start'
+export const ROW_TEXT = '[grid-area:text] grid min-w-0 gap-[0.1rem]'
+export const ROW_TOP = 'flex flex-wrap items-baseline gap-x-2 gap-y-[0.1rem]'
+export const ROW_SLOT = `${GARMENT_STAT}`
+export const ROW_NAME =
+  'text-[0.875rem] text-foreground [overflow-wrap:anywhere]'
+/** Swap and Build around: 44px tall on a phone. */
+export const ROW_ACTS = 'mt-1 flex flex-wrap gap-1'
+export const ROW_BTN = 'max-[700px]:min-h-11 [.admin-app-phone_&]:min-h-11'
+/** The answers (Task 3). Empty until then: it takes no room. */
+export const ROW_FB =
+  '[grid-area:fb] grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.35rem] empty:hidden max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] [.admin-app-phone_&]:grid-cols-[repeat(4,minmax(0,1fr))]'
+/** The status line and the funnel (Tasks 3 and 4). */
+export const ROW_STATUS = '[grid-area:more] grid gap-[0.6rem] empty:hidden'
 
 // ---- The list view and the toolbar (#536, slice D5) -----------------------
 

@@ -3,6 +3,7 @@ import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import FilterChips from '../components/FilterChips.jsx'
 import OutfitBoard from '../components/OutfitBoard.jsx'
+import OutfitRows from '../components/OutfitRows.jsx'
 import { Swatch } from '../components/OutfitSwatches.jsx'
 import Sheet from '../components/Sheet.jsx'
 import SwapSheet from '../components/SwapSheet.jsx'
@@ -281,7 +282,7 @@ function OutfitCard({
       >
         {adminCopy.closetToday.wearThis}
       </p>
-      <OutfitBoard
+      <OutfitRows
         garments={outfit.garments}
         lockId={lockId}
         busy={busy}
@@ -368,7 +369,7 @@ function OutfitCard({
 function OutfitAlt({ outfit, busy, onWear }) {
   return (
     <li className={`${closetCard} today-alt ${TODAY_ALT}`}>
-      <OutfitBoard garments={outfit.garments} small />
+      <OutfitBoard garments={outfit.garments} />
       <p className={`today-alt-names ${TODAY_ALT_NAMES}`}>
         {outfit.garments.map((g) => g.name).join(' · ')}
       </p>

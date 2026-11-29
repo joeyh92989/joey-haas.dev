@@ -1318,7 +1318,7 @@ describe('AdminClosetToday', () => {
     expect(calls.at(-1).body.source).toBe('swapped')
   })
 
-  describe('the outfit board', () => {
+  describe('the outfit rows', () => {
     const SHOW = {
       garments: [
         tile('shoes', 's1', 'white sneakers'),
@@ -1340,7 +1340,7 @@ describe('AdminClosetToday', () => {
       const board = within(card()).getByRole('group', {
         name: adminCopy.closetToday.outfitBoard,
       })
-      const names = [...board.querySelectorAll('.outfit-piece-name')].map(
+      const names = [...board.querySelectorAll('.outfit-row-name')].map(
         (n) => n.textContent,
       )
       expect(names).toEqual([
@@ -1380,7 +1380,7 @@ describe('AdminClosetToday', () => {
       })
       const pic = (slot) =>
         board.querySelector(
-          `.outfit-piece[data-slot="${slot}"] .outfit-board-pic`,
+          `.outfit-row[data-slot="${slot}"] .outfit-board-pic`,
         )
       expect(pic('top')).toHaveAttribute('data-family', 'navy')
       expect(pic('top')).not.toHaveAttribute('style')
