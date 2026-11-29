@@ -143,10 +143,12 @@ WEEK_DAYS_MAX = 7
 WEEK_LOOKBACK_MAX = 28
 UNPINNED_NOTE = "Unpinned: a piece is no longer in the closet"
 NOTHING_TO_WEAR = "Nothing in the closet fits today yet"
-# The nightly job must finish inside nightly.yml's 300 s curl timeout, and a
-# model call can take up to 150 s: past this many seconds, the job's
-# remaining chips are planned from the template without a call.
-JOB_MODEL_BUDGET_S = 200
+# The nightly job must finish inside nightly.yml's 300 s curl timeout. Its
+# model calls share one deadline this many seconds after the job starts: each
+# call is given only what is left, and with under MIN_CALL_SECONDS left the
+# chip is planned from the template without a call.
+JOB_DEADLINE_S = 270
+MIN_CALL_SECONDS = 20
 JOB_SKIP_FAILED = "Planned from the template: the model failed earlier in this run"
 JOB_SKIP_TIME = "Planned from the template: the run was out of time for the model"
 
@@ -638,6 +640,7 @@ def create_closet_today_router(
         budget: dict[str, Any] | None = None,
         with_images: tuple[str, list[Image]] | None = None,
         photos_used: list[bool] | None = None,
+        deadline: float | None = None,
     ) -> tuple[dict | None, str | None]:
         """One model call, or why there was none. Never raises.
 
@@ -646,9 +649,13 @@ def create_closet_today_router(
         text-only `prompt` is tried once, then it is the template as ever.
 
         `budget` is the nightly job's: once a call has failed (quota,
-        overload, timeout) or the run is past `JOB_MODEL_BUDGET_S`, the
-        rest of the run is the template, so the job ends inside the
-        workflow's timeout.
+        overload, timeout) the rest of the run is the template.
+
+        `deadline` is a `time.monotonic()` time (None: none, as for the
+        request paths). Before each call, what is left of it is the call's
+        `budget_seconds`; with under `MIN_CALL_SECONDS` left the call is
+        skipped (`JOB_SKIP_TIME`), so the job ends inside the workflow's
+        timeout.
 
         `photos_used` gets True appended when the answer came from the call
         with photos, so the plan can record whether it was ranked from them."""
@@ -657,15 +664,29 @@ def create_closet_today_router(
         if budget is not None:
             if budget.get("failed"):
                 return None, JOB_SKIP_FAILED
-            if time.monotonic() - budget["started"] > JOB_MODEL_BUDGET_S:
-                return None, JOB_SKIP_TIME
+
+        def out_of_time() -> bool:
+            return (
+                deadline is not None and deadline - time.monotonic() < MIN_CALL_SECONDS
+            )
+
+        def limit() -> dict[str, float]:
+            if deadline is None:
+                return {}
+            return {"budget_seconds": deadline - time.monotonic()}
+
+        if out_of_time():
+            return None, JOB_SKIP_TIME
         try:
             provider = provider_factory()
             tried = False
             if with_images is not None:
                 try:
                     payload = await provider.complete_json(
-                        with_images[0], closet_rank.SCHEMA, images=with_images[1]
+                        with_images[0],
+                        closet_rank.SCHEMA,
+                        images=with_images[1],
+                        **limit(),
                     )
                     tried = True
                     if photos_used is not None:
@@ -673,7 +694,11 @@ def create_closet_today_router(
                 except LLMError as error:
                     logger.warning("closet rank with images failed: %s", error)
             if not tried:
-                payload = await provider.complete_json(prompt, closet_rank.SCHEMA)
+                if out_of_time():
+                    return None, JOB_SKIP_TIME
+                payload = await provider.complete_json(
+                    prompt, closet_rank.SCHEMA, **limit()
+                )
         except LLMError as error:
             logger.warning("closet plan model call failed: %s", error)
             if budget is not None:
@@ -702,6 +727,7 @@ def create_closet_today_router(
         not_this: list[str] | None = None,
         declined: frozenset[str] | None = None,
         budget: dict[str, Any] | None = None,
+        deadline: float | None = None,
         projected: closet.Projection | None = None,
         reserved: frozenset[str] = frozenset(),
         use_model: bool = True,
@@ -780,6 +806,7 @@ def create_closet_today_router(
                 budget,
                 with_images,
                 photos_used,
+                deadline,
             )
             outfits, note = closet_rank.outcome(payload, note, found, recent)
         # Null when ranked from text (setting off, the template, the text-only
@@ -1772,7 +1799,8 @@ def create_closet_today_router(
         profile = profile_out(await load_profile(session))
         occasion, bike = effective(profile, await load_override(session, day), day)
         week = [o for o in profile.get("weekly_occasions") or [] if o in OCCASIONS]
-        budget: dict[str, Any] = {"started": time.monotonic(), "failed": False}
+        budget: dict[str, Any] = {"failed": False}
+        deadline = time.monotonic() + JOB_DEADLINE_S
         plans = []
         for chip in dict.fromkeys([occasion, *week]):
             kept = await session.get(OutfitPlan, (day, chip, bike))
@@ -1787,7 +1815,9 @@ def create_closet_today_router(
                     }
                 )
                 continue
-            plan = await make_plan(session, day, chip, bike, budget=budget)
+            plan = await make_plan(
+                session, day, chip, bike, budget=budget, deadline=deadline
+            )
             if plan["lead"] is not None:
                 await store(session, plan, auto=True)
             plans.append(

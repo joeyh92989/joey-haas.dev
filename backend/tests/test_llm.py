@@ -908,6 +908,62 @@ async def test_gemini_hands_off_inside_its_share_of_the_budget(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_budget_caps_gemini_and_what_claude_is_given(monkeypatch):
+    calls, clock = _patch_models(
+        monkeypatch, dict.fromkeys(GEMINI_MODELS, httpx2.ReadTimeout("slow"))
+    )
+    anthropic = _FakeAnthropic(clock=clock)
+
+    result = await _chain(anthropic).complete_json("go", SCHEMA, budget_seconds=120.0)
+
+    assert result == {"titles": ["Haiku"]}
+    # Claude's share is the 60 s reserve; Gemini gets the other 60.
+    assert anthropic.calls[0]["at"] <= 120.0 - ANTHROPIC_RESERVE_SECONDS
+    assert all(timeout <= 120.0 - ANTHROPIC_RESERVE_SECONDS for _, timeout in calls)
+    assert anthropic.calls[0]["timeout"] <= 120.0 - anthropic.calls[0]["at"]
+
+
+@pytest.mark.asyncio
+async def test_a_small_budget_gives_claude_half(monkeypatch):
+    calls, clock = _patch_models(
+        monkeypatch, dict.fromkeys(GEMINI_MODELS, httpx2.ReadTimeout("slow"))
+    )
+    anthropic = _FakeAnthropic(clock=clock)
+
+    await _chain(anthropic).complete_json("go", SCHEMA, budget_seconds=30.0)
+
+    assert all(timeout <= 15.0 for _, timeout in calls)
+    assert anthropic.calls[0]["timeout"] <= 30.0 - anthropic.calls[0]["at"]
+
+
+@pytest.mark.asyncio
+async def test_claude_is_skipped_when_under_the_minimum_is_left(monkeypatch):
+    _, clock = _patch_models(
+        monkeypatch, dict.fromkeys(GEMINI_MODELS, httpx2.ReadTimeout("slow"))
+    )
+    anthropic = _FakeAnthropic(clock=clock)
+    # Gemini spends its share and a little more: under 5 s remain.
+    monkeypatch.setattr(llm, "MIN_ATTEMPT_SECONDS", 1000.0)
+
+    with pytest.raises(ModelUnavailable):
+        await _chain(anthropic).complete_json("go", SCHEMA, budget_seconds=100.0)
+
+    assert anthropic.calls == []
+
+
+@pytest.mark.asyncio
+async def test_without_a_budget_claude_gets_its_usual_timeout(monkeypatch):
+    _, clock = _patch_models(
+        monkeypatch, dict.fromkeys(GEMINI_MODELS, httpx2.ReadTimeout("slow"))
+    )
+    anthropic = _FakeAnthropic(clock=clock)
+
+    await _chain(anthropic).complete_json("go", SCHEMA)
+
+    assert anthropic.calls[0]["timeout"] >= ANTHROPIC_RESERVE_SECONDS
+
+
+@pytest.mark.asyncio
 async def test_a_failing_paid_link_keeps_its_own_words(monkeypatch):
     _patch_client(monkeypatch, [_FakeResponse(429, _quota_body(PER_DAY))])
     overloaded = LLMError("Anthropic request failed: Error code: 529 - overloaded")
