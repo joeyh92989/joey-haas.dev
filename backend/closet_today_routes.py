@@ -50,6 +50,7 @@ from fastapi import (
     File,
     Form,
     HTTPException,
+    Query,
     Response,
     UploadFile,
 )
@@ -93,6 +94,7 @@ from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
 from llm import Image, LLMError, LLMProvider
 from models import (
+    ClosetDayOverride,
     ClosetSetting,
     Garment,
     GarmentCategory,
@@ -118,6 +120,10 @@ TRANSIENT_ID = "match"
 WEARS_WINDOW_DAYS = 30
 # POST /feedback takes today or a day up to this many days ahead.
 FEEDBACK_DAYS_AHEAD = 7
+# PUT/DELETE /days/{day} take today or a day up to this many days ahead.
+OVERRIDE_DAYS_AHEAD = 14
+# GET /days answers at most this many dates.
+DAYS_RANGE_MAX = 31
 NOTHING_TO_WEAR = "Nothing in the closet fits today yet"
 # The nightly job must finish inside nightly.yml's 300 s curl timeout, and a
 # model call can take up to 150 s: past this many seconds, the job's
@@ -133,6 +139,23 @@ def owner_today() -> date:
 
 def _unprocessable(detail: str) -> HTTPException:
     return HTTPException(status_code=422, detail=detail)
+
+
+class DayIn(BaseModel):
+    occasion: str | None = None
+    bike: bool | None = None
+
+
+class DayOverrideOut(BaseModel):
+    occasion: str | None
+    bike: bool | None
+
+
+class DayOut(BaseModel):
+    day: date
+    occasion: str
+    bike: bool
+    override: DayOverrideOut | None
 
 
 class WornGarment(BaseModel):
@@ -387,6 +410,24 @@ def defaults_for(profile: dict[str, Any], day: date) -> tuple[str, bool]:
     occasion = week[day.weekday()] if len(week) == 7 else DEFAULT_WEEK[day.weekday()]
     bike = bool(bikes[day.weekday()]) if len(bikes) == 7 else False
     return (occasion if occasion in OCCASIONS else "weekend"), bike
+
+
+def effective(
+    profile: dict[str, Any], override: ClosetDayOverride | None, day: date
+) -> tuple[str, bool]:
+    """The occasion and bike for `day`: the override's fields, each falling
+    back on its own to the weekly pattern when NULL."""
+    occasion, bike = defaults_for(profile, day)
+    if override is not None:
+        if override.occasion in OCCASIONS:
+            occasion = override.occasion
+        if override.bike is not None:
+            bike = override.bike
+    return occasion, bike
+
+
+async def load_override(session: AsyncSession, day: date) -> ClosetDayOverride | None:
+    return await session.get(ClosetDayOverride, day)
 
 
 # --- the plan's body ---------------------------------------------------------
@@ -772,7 +813,7 @@ def create_closet_today_router(
         session: AsyncSession, day: date, plan: dict | None, just_now: bool
     ) -> dict[str, Any]:
         profile = profile_out(await load_profile(session))
-        occasion, bike = defaults_for(profile, day)
+        occasion, bike = effective(profile, await load_override(session, day), day)
         return {
             "plan": plan,
             "planned_just_now": just_now,
@@ -791,8 +832,10 @@ def create_closet_today_router(
         """Today's stored plan for the occasion and bike (the day's defaults
         when not given), or a plan made now and stored."""
         day = today()
-        default_occasion, default_bike = defaults_for(
-            profile_out(await load_profile(session)), day
+        default_occasion, default_bike = effective(
+            profile_out(await load_profile(session)),
+            await load_override(session, day),
+            day,
         )
         occasion = _occasion(occasion, default_occasion)
         bike = default_bike if bike is None else bike
@@ -835,8 +878,10 @@ def create_closet_today_router(
         """Re-plan today: another occasion or bike, Build around (`lock`),
         or Not this (`not_this`, which records the turned-down lead first)."""
         day = today()
-        default_occasion, default_bike = defaults_for(
-            profile_out(await load_profile(session)), day
+        default_occasion, default_bike = effective(
+            profile_out(await load_profile(session)),
+            await load_override(session, day),
+            day,
         )
         occasion = _occasion(body.occasion, default_occasion)
         bike = default_bike if body.bike is None else body.bike
@@ -904,7 +949,9 @@ def create_closet_today_router(
         model; the choice is the owner's."""
         day = today()
         profile = profile_out(await load_profile(session))
-        default_occasion, default_bike = defaults_for(profile, day)
+        default_occasion, default_bike = effective(
+            profile, await load_override(session, day), day
+        )
         occasion = _occasion(occasion, default_occasion)
         bike = default_bike if bike is None else bike
         pieces, rows, photos = await load_pieces(session, day)
@@ -1023,6 +1070,85 @@ def create_closet_today_router(
         rows = await feedback_in_force(session, when)
         return {"day": when, "feedback": [_feedback_out(r) for r, _ in rows]}
 
+    def _day_out(profile: dict[str, Any], day: date, row: ClosetDayOverride | None):
+        occasion, bike = effective(profile, row, day)
+        return {
+            "day": day,
+            "occasion": occasion,
+            "bike": bike,
+            "override": (
+                None if row is None else {"occasion": row.occasion, "bike": row.bike}
+            ),
+        }
+
+    def _check_override_day(day: date) -> None:
+        if not today() <= day <= today() + timedelta(days=OVERRIDE_DAYS_AHEAD):
+            raise _unprocessable(
+                f"day must be today or up to {OVERRIDE_DAYS_AHEAD} days ahead"
+            )
+
+    @router.get("/days", response_model=list[DayOut])
+    async def list_days(
+        from_: date = Query(alias="from"),
+        to: date = Query(),
+        session: AsyncSession = Depends(get_session),
+    ) -> list[dict[str, Any]]:
+        """Each date from `from` to `to` (at most 31) with its effective
+        occasion and bike, and the override behind them, if any."""
+        if to < from_:
+            raise _unprocessable("to is before from")
+        if (to - from_).days + 1 > DAYS_RANGE_MAX:
+            raise _unprocessable(f"ask for at most {DAYS_RANGE_MAX} days")
+        profile = profile_out(await load_profile(session))
+        rows = {
+            r.day: r
+            for r in await session.scalars(
+                select(ClosetDayOverride).where(
+                    ClosetDayOverride.day.between(from_, to)
+                )
+            )
+        }
+        return [
+            _day_out(profile, d, rows.get(d))
+            for d in (from_ + timedelta(days=i) for i in range((to - from_).days + 1))
+        ]
+
+    @router.put("/days/{day}", response_model=DayOut)
+    async def put_day(
+        day: date, body: DayIn, session: AsyncSession = Depends(get_session)
+    ) -> dict[str, Any]:
+        """Set the day's occasion and/or bike over the weekly pattern. Both
+        null clears the override."""
+        _check_override_day(day)
+        if body.occasion is not None and body.occasion not in OCCASIONS:
+            raise _unprocessable(f"{body.occasion} is not an occasion")
+        row = await load_override(session, day)
+        if body.occasion is None and body.bike is None:
+            if row is not None:
+                await session.delete(row)
+                await session.commit()
+            row = None
+        elif row is None:
+            row = ClosetDayOverride(day=day, occasion=body.occasion, bike=body.bike)
+            session.add(row)
+            await session.commit()
+        else:
+            row.occasion, row.bike = body.occasion, body.bike
+            await session.commit()
+        profile = profile_out(await load_profile(session))
+        return _day_out(profile, day, row)
+
+    @router.delete("/days/{day}", status_code=204)
+    async def delete_day(
+        day: date, session: AsyncSession = Depends(get_session)
+    ) -> Response:
+        _check_override_day(day)
+        await session.execute(
+            delete(ClosetDayOverride).where(ClosetDayOverride.day == day)
+        )
+        await session.commit()
+        return Response(status_code=204)
+
     async def _thumbnail(photo: UploadFile):
         if photo.content_type not in ACCEPTED_MEDIA_TYPES:
             raise HTTPException(
@@ -1053,8 +1179,10 @@ def create_closet_today_router(
         """Match this, from a photo: one call tags it, a second plans
         around it as a garment not owned. Nothing is written."""
         day = today()
-        default_occasion, default_bike = defaults_for(
-            profile_out(await load_profile(session)), day
+        default_occasion, default_bike = effective(
+            profile_out(await load_profile(session)),
+            await load_override(session, day),
+            day,
         )
         occasion = _occasion(occasion, default_occasion)
         bike = default_bike if bike is None else bike
@@ -1219,7 +1347,7 @@ def create_closet_today_router(
     async def _plan_tomorrow(session: AsyncSession, at: str) -> dict[str, Any]:
         day = today() + timedelta(days=1)
         profile = profile_out(await load_profile(session))
-        occasion, bike = defaults_for(profile, day)
+        occasion, bike = effective(profile, await load_override(session, day), day)
         week = [o for o in profile.get("weekly_occasions") or [] if o in OCCASIONS]
         budget: dict[str, Any] = {"started": time.monotonic(), "failed": False}
         plans = []
