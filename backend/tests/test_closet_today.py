@@ -752,16 +752,67 @@ async def test_a_plan_job_call_never_gets_more_than_what_is_left(
     await seed(sessionmaker_for_test)
     clock = FakeClock()
     monkeypatch.setattr(closet_today_routes, "time", clock)
-    provider = SlowProvider(clock, 100, LLMError("slow"), LLMError("slow"), None)
+    provider = SlowProvider(clock, 130, *[first_of_each_slot] * 6)
     async with client_for(sessionmaker_for_test, provider) as client:
         await client.post("/api/closet/jobs/plan")
-    assert provider.budgets[0] == 270
-    # Every later call got what was left: 100 s less each time.
-    for earlier, later in zip(provider.budgets, provider.budgets[1:]):
-        assert later <= earlier - 100
-    assert all(
-        b <= 270 and b >= closet_today_routes.MIN_CALL_SECONDS for b in provider.budgets
-    )
+    # Each answer succeeds and takes 130 s (the seed has two ranked chips):
+    # the second call gets what the first left, 270 - 130.
+    assert provider.budgets == [270, 140]
+
+
+async def test_a_plan_job_call_is_cut_off_at_the_deadline(
+    sessionmaker_for_test, monkeypatch
+):
+    await seed(sessionmaker_for_test)
+    monkeypatch.setattr(closet_today_routes, "JOB_DEADLINE_S", 0.2)
+    monkeypatch.setattr(closet_today_routes, "MIN_CALL_SECONDS", 0)
+
+    class Sleeper(FakeProvider):
+        async def complete_json(self, prompt, schema, images=None, **kwargs):
+            self.calls.append((prompt, 0))
+            await asyncio.sleep(5)
+
+    provider = Sleeper()
+    async with client_for(sessionmaker_for_test, provider) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    assert len(provider.calls) == 1  # the timeout is a failure: the rest skip
+    assert "did not answer in time" in summary["plans"][0]["note"]
+    assert summary["plans"][1]["note"] == closet_today_routes.JOB_SKIP_FAILED
+
+
+async def test_the_plan_job_works_with_the_anthropic_only_provider(
+    sessionmaker_for_test, monkeypatch
+):
+    import sys
+
+    from llm import AnthropicProvider
+
+    timeouts = []
+
+    class Client:
+        def __init__(self, **kwargs):
+            timeouts.append(kwargs["timeout"])
+            self.messages = self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def create(self, **_kwargs):
+            raise LLMError("stop here")
+
+    sdk = type("SDK", (), {"AsyncAnthropic": Client, "APIError": RuntimeError})
+    monkeypatch.setitem(sys.modules, "anthropic", sdk)
+    await seed(sessionmaker_for_test)
+    async with client_for(
+        sessionmaker_for_test, AnthropicProvider(api_key="k")
+    ) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    # The call reached the SDK with the deadline-capped timeout (no TypeError).
+    assert timeouts and timeouts[0] <= closet_today_routes.JOB_DEADLINE_S
+    assert "unexpectedly" not in str(summary)
 
 
 async def test_a_plan_job_with_under_20_seconds_left_makes_no_call(

@@ -670,10 +670,21 @@ def create_closet_today_router(
                 deadline is not None and deadline - time.monotonic() < MIN_CALL_SECONDS
             )
 
-        def limit() -> dict[str, float]:
+        async def call(*args: Any, **kwargs: Any) -> dict:
+            """One model call, cut off at the deadline: the providers'
+            timeouts are per phase, so only this bounds the whole call."""
             if deadline is None:
-                return {}
-            return {"budget_seconds": deadline - time.monotonic()}
+                return await provider.complete_json(*args, **kwargs)
+            left = deadline - time.monotonic()
+            try:
+                return await asyncio.wait_for(
+                    provider.complete_json(*args, budget_seconds=left, **kwargs),
+                    timeout=left,
+                )
+            except TimeoutError as error:
+                raise LLMError(
+                    "The model did not answer in time (run deadline)"
+                ) from error
 
         if out_of_time():
             return None, JOB_SKIP_TIME
@@ -682,11 +693,8 @@ def create_closet_today_router(
             tried = False
             if with_images is not None:
                 try:
-                    payload = await provider.complete_json(
-                        with_images[0],
-                        closet_rank.SCHEMA,
-                        images=with_images[1],
-                        **limit(),
+                    payload = await call(
+                        with_images[0], closet_rank.SCHEMA, images=with_images[1]
                     )
                     tried = True
                     if photos_used is not None:
@@ -696,9 +704,7 @@ def create_closet_today_router(
             if not tried:
                 if out_of_time():
                     return None, JOB_SKIP_TIME
-                payload = await provider.complete_json(
-                    prompt, closet_rank.SCHEMA, **limit()
-                )
+                payload = await call(prompt, closet_rank.SCHEMA)
         except LLMError as error:
             logger.warning("closet plan model call failed: %s", error)
             if budget is not None:

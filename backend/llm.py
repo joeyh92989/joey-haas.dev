@@ -511,7 +511,12 @@ class GeminiProvider:
         """
         images = images or []
         guard_payload_size(images)
-        budget = TOTAL_BUDGET_SECONDS if budget_seconds is None else budget_seconds
+        # A caller's deadline can only shorten the walk, never lengthen it.
+        budget = (
+            TOTAL_BUDGET_SECONDS
+            if budget_seconds is None
+            else min(budget_seconds, TOTAL_BUDGET_SECONDS)
+        )
         own_trace = trace is None
         trace = trace or CallTrace(len(images))
         try:
@@ -762,11 +767,16 @@ class AnthropicProvider:
         images: list[Image] | None = None,
         *,
         timeout: float = TIMEOUT,
+        budget_seconds: float | None = None,
         trace: CallTrace | None = None,
     ) -> dict:
-        """JSON for ``schema`` from Claude. A ``trace`` passed in is the
+        """JSON for ``schema`` from Claude. ``budget_seconds`` (a caller's
+        deadline) can only shorten ``timeout``. A ``trace`` passed in is the
         caller's to log."""
         import anthropic
+
+        if budget_seconds is not None:
+            timeout = min(timeout, budget_seconds)
 
         images = images or []
         guard_payload_size(images)

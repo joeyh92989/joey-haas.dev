@@ -1141,6 +1141,35 @@ async def test_the_paid_link_never_lets_the_sdk_retry(monkeypatch):
     assert sdk.client_kwargs["timeout"] == 60.0
 
 
+@pytest.mark.asyncio
+async def test_the_anthropic_only_provider_takes_a_budget(monkeypatch):
+    sdk = _FakeSDK()
+    monkeypatch.setitem(sys.modules, "anthropic", sdk)
+
+    result = await AnthropicProvider(api_key="k").complete_json(
+        "go", SCHEMA, budget_seconds=42.0
+    )
+
+    assert result == {"ok": 1}
+    assert sdk.client_kwargs["timeout"] == 42.0
+    await AnthropicProvider(api_key="k").complete_json("go", SCHEMA)
+    assert sdk.client_kwargs["timeout"] == llm.TIMEOUT
+
+
+@pytest.mark.asyncio
+async def test_a_gemini_only_budget_never_exceeds_the_usual_ceiling(monkeypatch):
+    calls, _ = _patch_models(
+        monkeypatch, dict.fromkeys(GEMINI_MODELS, httpx2.ReadTimeout("slow"))
+    )
+
+    with pytest.raises(ModelUnavailable):
+        await GeminiProvider(api_key="k").complete_json(
+            "go", SCHEMA, budget_seconds=10_000.0
+        )
+
+    assert calls and all(timeout <= llm.TOTAL_BUDGET_SECONDS for _, timeout in calls)
+
+
 @pytest.mark.parametrize(
     ("error", "note"),
     [
