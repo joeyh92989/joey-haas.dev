@@ -361,6 +361,50 @@ describe('nightlyJobs', () => {
     ).toBe('Planned without the model')
   })
 
+  it('adds the plans waiting for the model to the plan note', () => {
+    const queue = { ranked: 1, struck: 0, failed: 0, waiting: 3, skipped: null }
+    const row = closetRow('closet-plans', {
+      plan: { at: hoursAgo(1), state: 'ok', ok: true, note: null, queue },
+    })
+    expect(row.summary).toBe('Tomorrow planned. 3 plans waiting')
+    const one = closetRow('closet-plans', {
+      plan: {
+        at: hoursAgo(1),
+        state: 'ok',
+        ok: true,
+        note: null,
+        queue: { ...queue, waiting: 1 },
+      },
+    })
+    expect(one.summary).toBe('Tomorrow planned. 1 plan waiting')
+    const none = closetRow('closet-plans', {
+      plan: {
+        at: hoursAgo(1),
+        state: 'ok',
+        ok: true,
+        note: null,
+        queue: { ...queue, waiting: 0 },
+      },
+    })
+    expect(none.summary).toBe('Tomorrow planned')
+  })
+
+  it('says when the queue was skipped', () => {
+    const skipped = 'The model failed earlier in this run'
+    const row = closetRow('closet-plans', {
+      plan: {
+        at: hoursAgo(1),
+        state: 'template',
+        ok: true,
+        note: null,
+        queue: { ranked: 0, struck: 0, failed: 0, waiting: 2, skipped },
+      },
+    })
+    expect(row.summary).toBe(
+      `Planned without the model. Queue skipped: ${skipped}. 2 plans waiting`,
+    )
+  })
+
   it(`reads the outfit plans stale after ${STALE_HOURS} hours`, () => {
     const row = closetRow('closet-plans', {
       plan: { at: hoursAgo(STALE_HOURS + 1), state: 'ok', ok: true },

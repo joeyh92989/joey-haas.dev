@@ -626,6 +626,12 @@ export default function AdminClosetToday() {
   }
 
   const plan = answer?.plan ?? null
+  const queueLine =
+    answer?.queue_state === 'waiting' || answer?.queue_state === 'running'
+      ? adminCopy.closetToday.queueWaiting
+      : answer?.queue_state === 'failed'
+        ? adminCopy.closetToday.queueFailed
+        : null
   let wornState = null
   if (worn && !changing && lead)
     wornState = sameOutfit(worn, lead) ? 'this' : 'other'
@@ -767,6 +773,7 @@ export default function AdminClosetToday() {
                   <p key={line}>{line}</p>
                 ))}
               {lead && plan.model_note && <p>Model: {plan.model_note}</p>}
+              {queueLine && <p>{queueLine}</p>}
             </footer>
           )}
 

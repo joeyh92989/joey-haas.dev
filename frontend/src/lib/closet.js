@@ -323,6 +323,7 @@ export function profileForm(body) {
     repeat_top_days: String(body.repeat_top_days),
     repeat_outfit_weeks: String(body.repeat_outfit_weeks),
     tag_budget: String(body.tag_budget),
+    plan_budget: String(body.plan_budget),
     rank_images: body.rank_images === true,
   }
 }
@@ -351,6 +352,7 @@ export function profileBody(form, loaded) {
     repeat_top_days: numberOrNull(form.repeat_top_days),
     repeat_outfit_weeks: numberOrNull(form.repeat_outfit_weeks),
     tag_budget: numberOrNull(form.tag_budget),
+    plan_budget: numberOrNull(form.plan_budget),
   }
 }
 

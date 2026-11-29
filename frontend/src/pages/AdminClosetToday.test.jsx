@@ -79,6 +79,8 @@ function plan(extra = {}) {
 
 function answer(extra = {}, planExtra = {}) {
   return {
+    queue_state: 'none',
+    queue_note: null,
     plan: plan(planExtra),
     planned_just_now: false,
     worn: null,
@@ -413,6 +415,40 @@ describe('AdminClosetToday', () => {
     // The pressed occasion stays when Bike is pressed.
     expect(calls.at(-1).url).toMatch(/occasion=date&bike=true$/)
     expect(calls.every((c) => c.method === 'GET')).toBe(true)
+  })
+
+  it.each(['waiting', 'running'])(
+    'keeps the picks and says a %s plan tries again tonight',
+    async (queue_state) => {
+      stub({ 'GET /api/closet/today': answer({ queue_state }) })
+      renderPage()
+      await screen.findByText('navy oxford')
+      expect(
+        screen.getByText('Waiting for the model. It tries again tonight.'),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('says a failed plan could not be ranked after three tries', async () => {
+    stub({
+      'GET /api/closet/today': answer({
+        queue_state: 'failed',
+        queue_note: 'Gemini timed out',
+      }),
+    })
+    renderPage()
+    await screen.findByText('navy oxford')
+    expect(
+      screen.getByText('The model could not rank this after three tries.'),
+    ).toBeInTheDocument()
+  })
+
+  it('says nothing about the queue when the plan is not queued', async () => {
+    stub({ 'GET /api/closet/today': answer() })
+    renderPage()
+    await screen.findByText('navy oxford')
+    expect(screen.queryByText(/Waiting for the model/)).toBeNull()
+    expect(screen.queryByText(/could not rank this/)).toBeNull()
   })
 
   it('builds around a garment, and a second press unlocks', async () => {

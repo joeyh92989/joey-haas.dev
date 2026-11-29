@@ -276,6 +276,8 @@ export const adminCopy = {
     signInLink: 'Sign in',
   },
   closetToday: {
+    queueWaiting: 'Waiting for the model. It tries again tonight.',
+    queueFailed: 'The model could not rank this after three tries.',
     alternatives: 'Alternatives',
     buildAround: 'Build around',
     builtAround: 'Built around',
@@ -333,6 +335,9 @@ export const adminCopy = {
     woreThis: 'Wore this',
   },
   closetProfile: {
+    planBudget: 'Model calls a night for plans',
+    planBudgetHelp:
+      'Plans the model could not rank wait for the next night. 0 stops the retries.',
     buildFit: 'Build and fit',
     coloring: 'Coloring',
     commaSeparated: 'Comma-separated, up to twelve.',

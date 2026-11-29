@@ -216,6 +216,25 @@ function parsed(iso) {
  *   `firstRun` says when a weekly job that has never run will first run.
  * @param {(at: number|null, hours: number) => string} age
  */
+/**
+ * The outfit-plan queue's words after the run's own: plans still waiting
+ * for the model, or why the queue did not run.
+ *
+ * @param {{waiting?: number, skipped?: string|null}|null|undefined} queue
+ *   `last_run.queue` from the plan job.
+ * @param {string} base The run's own note.
+ */
+function planQueueNote(queue, base) {
+  if (!queue) return base
+  const parts = [base]
+  if (queue.skipped) parts.push(`Queue skipped: ${queue.skipped}`)
+  if (queue.waiting > 0)
+    parts.push(
+      `${queue.waiting} ${queue.waiting === 1 ? 'plan' : 'plans'} waiting`,
+    )
+  return parts.join('. ')
+}
+
 function runRow(run, job, age) {
   const at = parsed(run?.at)
   const row = { key: job.key, label: job.label, at, runNow: job.runNow }
@@ -241,7 +260,8 @@ function runRow(run, job, age) {
   }
   // An ok run with a note degraded (the finder's template fallback when
   // the model could not rank): say so rather than the schedule line.
-  const summary = run.note || job.quiet[run.state] || job.ok
+  const base = run.note || job.quiet[run.state] || job.ok
+  const summary = job.queueNote ? job.queueNote(run.queue, base) : base
   return { ...row, summary, state: age(at, job.hours) }
 }
 
@@ -361,6 +381,7 @@ export function nightlyJobs(
           empty: 'Nothing to plan from',
           template: 'Planned without the model',
         },
+        queueNote: planQueueNote,
       },
       age,
     ),

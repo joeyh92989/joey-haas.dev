@@ -251,6 +251,7 @@ describe('profile form', () => {
     repeat_top_days: 7,
     repeat_outfit_weeks: 3,
     tag_budget: 12,
+    plan_budget: 6,
     occasions: ['office', 'wfh', 'date', 'weekend', 'travel', 'event'],
   }
 
@@ -266,12 +267,14 @@ describe('profile form', () => {
     })
     expect(form.style_words).toBe('minimal, navy')
     expect(form.tag_budget).toBe('12')
+    expect(form.plan_budget).toBe('6')
     const back = profileBody(form)
     expect(back.style_words).toEqual(['minimal', 'navy'])
     expect(back.dislikes).toEqual([])
     expect(back.build_fit).toBeNull()
     expect(back.repeat_top_days).toBe(7)
     expect(back.tag_budget).toBe(12)
+    expect(back.plan_budget).toBe(6)
     expect(back.weekly_bike).toEqual(body.weekly_bike)
   })
 
@@ -292,10 +295,12 @@ describe('profile form', () => {
       repeat_top_days: '',
       repeat_outfit_weeks: '  ',
       tag_budget: '0',
+      plan_budget: '0',
     })
     expect(back.repeat_top_days).toBeNull()
     expect(back.repeat_outfit_weeks).toBeNull()
     expect(back.tag_budget).toBe(0)
+    expect(back.plan_budget).toBe(0)
   })
 
   it('splits a word line and drops blanks', () => {
