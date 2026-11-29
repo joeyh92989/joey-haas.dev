@@ -33,12 +33,16 @@
   not a job route. `POST /plans/{day}/pin` pins or unpins a day (404 without a
   plan, 409 when worn). `GET /days`, `PUT` and `DELETE /days/{day}` read and
   set the per-day occasion and bike override (today..+14, NULL falls back to
-  the weekly pattern); `effective()` picks the day's row. Wore this marks the
-  day's plan `worn`.
+  the weekly pattern; PUT replaces the whole override); `effective()` picks
+  the day's row. A change of override unpins a pinned row under the old key
+  (`unpinned`) and is 409 on a worn one. Wore this marks the day's plan `worn`
+  and records `worn_garments`. The nightly step and GET /today never
+  overwrite a pinned or worn row; an explicit re-plan unpins. `make_week`
+  commits per day: a failed run leaves earlier days stored, a re-run converges.
 
 Admin only, at the router. A separate module from `closet_routes.py`, which
 owns garments, the profile and tagging; this one reads those and writes
-only plans, outfits and wears (and a garment on Save as owned).
+only plans, outfits, wears and day overrides (and a garment on Save as owned).
 Spec and plan: docs/planning/2026-11-09-outfit-design.md (PR C, task 14).
 """
 
