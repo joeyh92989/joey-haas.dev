@@ -1179,11 +1179,20 @@ class OutfitPlanState(str, enum.Enum):
     WORN = "worn"
 
 
+class OutfitPlanQueue(str, enum.Enum):
+    NONE = "none"
+    WAITING = "waiting"
+    RUNNING = "running"
+    FAILED = "failed"
+
+
 class OutfitPlan(Base):
     """A stored day plan (migration 0014; written from PR C), one per day x
     occasion x bike, overwritten by a re-plan. `body` holds the lead, the
     alternatives, the reasons, `ranked_by`, `model_note` and `planned_at`.
-    `state` (migration 0034) is projected, pinned or worn."""
+    `state` (migration 0034) is projected, pinned or worn. `queue_state`,
+    `queue_attempts` and `queue_note` (migration 0035) track the model queue:
+    a row stored without a model answer waits; an answer sets none."""
 
     __tablename__ = "outfit_plans"
 
@@ -1202,6 +1211,20 @@ class OutfitPlan(Base):
         default=OutfitPlanState.PROJECTED,
         server_default=OutfitPlanState.PROJECTED.value,
     )
+    queue_state: Mapped[OutfitPlanQueue] = mapped_column(
+        Enum(
+            OutfitPlanQueue,
+            name="outfit_plan_queue",
+            values_callable=lambda e: [m.value for m in e],
+        ),
+        nullable=False,
+        default=OutfitPlanQueue.NONE,
+        server_default=OutfitPlanQueue.NONE.value,
+    )
+    queue_attempts: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=0, server_default="0"
+    )
+    queue_note: Mapped[str | None] = mapped_column(Text)
 
 
 class ClosetDayOverride(Base):
@@ -1226,7 +1249,7 @@ class ClosetProfile(Base):
 
     Nothing here is dated. `weekly_occasions` and `weekly_bike` are seven
     entries, Monday first; the turn dates are `MM-DD`. `tag_budget` is the
-    tag job's model calls per night.
+    tag job's model calls per night; `plan_budget` (0035) the plan queue's.
     """
 
     __tablename__ = "closet_profile"
@@ -1268,6 +1291,9 @@ class ClosetProfile(Base):
     )
     tag_budget: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, default=5, server_default="5"
+    )
+    plan_budget: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=4, server_default="4"
     )
     updated_at: Mapped[datetime] = _updated_column()
 

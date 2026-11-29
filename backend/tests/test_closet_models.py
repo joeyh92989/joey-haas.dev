@@ -84,6 +84,7 @@ async def test_closet_rows_round_trip(sessionmaker_for_test):
         assert (image.webp, image.width, image.height) == (b"RIFF", 4, 5)
         profile = await session.get(ClosetProfile, 1)
         assert (profile.repeat_top_days, profile.tag_budget) == (5, 5)
+        assert profile.plan_budget == 4
 
         await session.delete(stored)
         await session.commit()

@@ -100,6 +100,7 @@ def _diff_against_models(connection) -> list:
     before_graphic = version is not None and version < "0032"
     before_feedback = version is not None and version < "0033"
     before_week_engine = version is not None and version < "0034"
+    before_plan_queue = version is not None and version < "0035"
     return [
         entry
         for entry in diff
@@ -113,7 +114,22 @@ def _diff_against_models(connection) -> list:
         and not (before_graphic and _is_graphic_addition(entry))
         and not (before_feedback and _is_feedback_addition(entry))
         and not (before_week_engine and _is_week_engine_addition(entry))
+        and not (before_plan_queue and _is_plan_queue_addition(entry))
     ]
+
+
+def _is_plan_queue_addition(entry) -> bool:
+    """The autogenerate entries for 0035's four columns."""
+    if entry[0] != "add_column":
+        return False
+    table, name = entry[2], entry[3].name
+    if table == "closet_profile":
+        return name == "plan_budget"
+    return table == "outfit_plans" and name in {
+        "queue_state",
+        "queue_attempts",
+        "queue_note",
+    }
 
 
 def _is_week_engine_addition(entry) -> bool:
@@ -2749,3 +2765,75 @@ async def test_0034_existing_plan_rows_read_projected(clean_database):
     async with clean_database.connect() as connection:
         state = await connection.scalar(text("SELECT state::text FROM outfit_plans"))
     assert state == "projected"
+
+
+# --- Revision 0035: plan queue columns and plan budget (#558). ---------------
+
+
+@pytest.mark.asyncio
+async def test_0035_cycle_matches_the_models_and_drops_the_type(clean_database):
+    assert _alembic("upgrade", "0034").returncode == 0
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.connect() as connection:
+        diff = await connection.run_sync(_diff_against_models)
+        assert diff == []
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE column_name IN ('queue_state', 'queue_attempts', "
+                    "'queue_note', 'plan_budget')"
+                )
+            )
+            == 4
+        )
+    down = _alembic("downgrade", "0034")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM pg_type WHERE typname = 'outfit_plan_queue'")
+            )
+            == 0
+        )
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE column_name IN ('queue_state', 'queue_attempts', "
+                    "'queue_note', 'plan_budget')"
+                )
+            )
+            == 0
+        )
+        diff = await connection.run_sync(_diff_against_models)
+    assert diff == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+@pytest.mark.asyncio
+async def test_0035_existing_rows_read_the_defaults(clean_database):
+    assert _alembic("upgrade", "0034").returncode == 0
+    async with clean_database.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO outfit_plans (day, occasion, bike, body) "
+                "VALUES ('2026-11-10', 'office', false, '{}'::jsonb)"
+            )
+        )
+        await connection.execute(text("INSERT INTO closet_profile (id) VALUES (1)"))
+    assert _alembic("upgrade", "head").returncode == 0
+    async with clean_database.connect() as connection:
+        row = (
+            await connection.execute(
+                text(
+                    "SELECT queue_state::text, queue_attempts, queue_note "
+                    "FROM outfit_plans"
+                )
+            )
+        ).one()
+        budget = await connection.scalar(text("SELECT plan_budget FROM closet_profile"))
+    assert tuple(row) == ("none", 0, None)
+    assert budget == 4
