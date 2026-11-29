@@ -1,5 +1,6 @@
 """The week engine (#557): per-day overrides of the weekly pattern."""
 
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -392,3 +393,43 @@ async def test_week_routes_are_401_signed_out(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test, signed_in=False) as client:
         assert (await plan_week(client, 0, 1)).status_code == 401
         assert (await pin(client, 0)).status_code == 401
+
+
+async def test_the_seed_skips_past_days_and_worn_days(
+    sessionmaker_for_test, monkeypatch
+):
+    """Past days and worn days are already in `wears`, so seeding them would
+    count each wear twice."""
+    await seed_week(sessionmaker_for_test)
+    seen = []
+    real = closet.with_projection
+
+    def spy(pieces, projected, *args):
+        seen.append(list(projected))
+        return real(pieces, projected, *args)
+
+    monkeypatch.setattr(closet, "with_projection", spy)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        planned = (await plan_week(client, 0, 1)).json()["days"]
+        top = day_top(planned[0])
+        async with sessionmaker_for_test() as session:
+            row = await session.get(OutfitPlan, (DAY, "office", False))
+            body = row.body
+            row.state = OutfitPlanState.WORN
+            # A projected row for yesterday under either bike value, so
+            # whichever is effective, only the date rule can exclude it.
+            for bike in (True, False):
+                session.add(
+                    OutfitPlan(
+                        day=DAY - timedelta(days=1),
+                        occasion="office",
+                        bike=bike,
+                        body=body,
+                    )
+                )
+            session.add(Wear(garment_id=uuid.UUID(top), worn_on=DAY))
+            await session.commit()
+        seen.clear()
+        response = await plan_week(client, 1, 1)
+    assert response.status_code == 200
+    assert seen == []  # an empty projection is never applied

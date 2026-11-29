@@ -1025,8 +1025,8 @@ def create_closet_today_router(
         session: AsyncSession, start: date, days: int
     ) -> list[dict[str, Any]]:
         """Plan `start .. start + days - 1` with the rule picks only. Days
-        before `start` that have a stored plan seed the projection (they count
-        as worn); a pinned or worn day is kept, with a note when it now
+        from today to before `start` with a stored, unworn plan seed the projection
+        (they count as worn); a pinned or worn day is kept, with a note when it now
         repeats; the rest are planned and stored as `projected`."""
         profile = profile_out(await load_profile(session))
         window = min(
@@ -1041,8 +1041,12 @@ def create_closet_today_router(
         projection: list[closet.ProjectedDay] = []
         for back in range(window, 0, -1):
             day = start - timedelta(days=back)
+            if day < today():
+                continue  # a past day's wears are already in the closet's wears
             row = await row_for(day)
-            seeded = _projected_day(day, row.body) if row is not None else None
+            if row is None or row.state == OutfitPlanState.WORN:
+                continue  # a worn day is in `wears`, which load_pieces reads
+            seeded = _projected_day(day, row.body)
             if seeded is not None:
                 projection.append(seeded)
 
