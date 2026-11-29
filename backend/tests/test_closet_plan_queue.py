@@ -1,0 +1,289 @@
+"""The plan queue (#558): rows stored without a model answer wait, and the
+drain gives them one model call each, nightly or from the button."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import timedelta
+
+import pytest
+from fastapi import FastAPI
+from httpx2 import ASGITransport, AsyncClient
+from sqlalchemy import select
+from starlette.middleware.sessions import SessionMiddleware
+
+from closet_today_routes import create_closet_today_router
+from llm import LLMError
+from models import (
+    ClosetSetting,
+    OutfitPlan,
+    OutfitPlanQueue,
+    OutfitPlanState,
+)
+from tests.test_closet_today import (
+    DAY,
+    FakeProvider,
+    client_for,
+    daily_quota,
+    numbers,
+)
+from tests.test_closet_week import TOPS, plan_week, seed_week
+
+pytestmark = pytest.mark.asyncio
+
+FAIL = LLMError("The model did not answer")
+
+
+def pick_any(prompt):
+    """A model answer from whatever the prompt lists: the first of each slot."""
+    index = numbers(prompt)
+
+    def first(*names):
+        return next(index[n] for n in names if n in index)
+
+    lead = [
+        first("wool coat"),
+        first("grey sweater"),
+        first(*TOPS),
+        first("chinos", "grey trousers"),
+        first("brown boots", "sneakers"),
+    ]
+    return {"outfits": [{"indices": lead, "reason": "Fits the day."}]}
+
+
+def answers(*items, then=pick_any, extra=40):
+    """`items`, then `pick_any` for as long as the test needs."""
+    return FakeProvider(*items, *([then] * extra))
+
+
+async def rows(factory):
+    async with factory() as session:
+        found = await session.scalars(select(OutfitPlan).order_by(OutfitPlan.day))
+        return list(found)
+
+
+async def week(factory, start, days):
+    async with client_for(factory, no_model=True) as client:
+        assert (await plan_week(client, start, days)).status_code == 200
+
+
+async def drain(factory, provider):
+    async with client_for(factory, provider) as client:
+        return await client.post("/api/closet/plans/queue/run")
+
+
+async def test_week_rows_arrive_waiting_and_the_drain_ranks_them(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 3)
+    found = await rows(sessionmaker_for_test)
+    assert [r.queue_state for r in found] == [OutfitPlanQueue.WAITING] * 3
+    provider = answers()
+    results = [await drain(sessionmaker_for_test, provider) for _ in range(3)]
+    assert [r.json() for r in results] == [
+        {"ranked": 1, "struck": 0, "failed": 0, "waiting": 2},
+        {"ranked": 1, "struck": 0, "failed": 0, "waiting": 1},
+        {"ranked": 1, "struck": 0, "failed": 0, "waiting": 0},
+    ]
+    found = await rows(sessionmaker_for_test)
+    assert [r.body["ranked_by"] for r in found] == ["model"] * 3
+    assert [r.queue_state for r in found] == [OutfitPlanQueue.NONE] * 3
+    assert [r.queue_attempts for r in found] == [0, 0, 0]
+    assert len(provider.calls) == 3
+
+
+async def test_a_failed_call_is_retried_on_the_next_run(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 1)
+    before = (await rows(sessionmaker_for_test))[0].body
+    provider = answers(FAIL)
+    first = await drain(sessionmaker_for_test, provider)
+    (row,) = await rows(sessionmaker_for_test)
+    assert first.json() == {"ranked": 0, "struck": 1, "failed": 0, "waiting": 1}
+    assert row.queue_state == OutfitPlanQueue.WAITING and row.queue_attempts == 1
+    assert row.queue_note == "The model did not answer"
+    assert row.body == before  # the picks stay on screen
+    second = await drain(sessionmaker_for_test, provider)
+    (row,) = await rows(sessionmaker_for_test)
+    assert second.json()["ranked"] == 1
+    assert row.queue_state == OutfitPlanQueue.NONE and row.queue_attempts == 0
+    assert row.queue_note is None
+
+
+async def test_the_third_failure_sets_failed_and_says_so(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 1)
+    provider = answers(FAIL, FAIL, FAIL)
+    runs = [await drain(sessionmaker_for_test, provider) for _ in range(3)]
+    assert runs[2].json() == {"ranked": 0, "struck": 1, "failed": 1, "waiting": 0}
+    (row,) = await rows(sessionmaker_for_test)
+    assert row.queue_state == OutfitPlanQueue.FAILED and row.queue_attempts == 3
+    assert "after 3 tries" in row.queue_note
+    async with client_for(sessionmaker_for_test, provider) as client:
+        today = (await client.get("/api/closet/today?stored_only=true")).json()
+        again = await client.post("/api/closet/plans/queue/run")
+    assert today["queue_state"] == "failed"
+    assert "after 3 tries" in today["queue_note"]
+    assert again.json()["waiting"] == 0
+    assert len(provider.calls) == 3  # a failed row is not asked again
+
+
+async def test_storing_again_keeps_strikes_and_never_clears_failed(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 2)
+    provider = answers(FAIL, FAIL, FAIL, FAIL)
+    for _ in range(3):
+        await drain(sessionmaker_for_test, provider)
+    first, second = await rows(sessionmaker_for_test)
+    assert first.queue_state == OutfitPlanQueue.FAILED
+    await week(sessionmaker_for_test, 0, 2)  # another template store
+    first, second = await rows(sessionmaker_for_test)
+    assert first.queue_state == OutfitPlanQueue.FAILED and first.queue_attempts == 3
+    assert second.queue_state == OutfitPlanQueue.WAITING
+
+
+async def test_a_row_is_tried_once_per_run(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 2, 2)
+    provider = FakeProvider(*[FAIL] * 20)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    # Tomorrow's chips: the first call fails and the rest skip; each queued
+    # row then gets exactly one call though the budget (4) allows more. The
+    # two chips' template rows wait too (not asked again tonight).
+    assert len(provider.calls) == 1 + 2
+    assert summary["queue"] == {"ranked": 0, "struck": 2, "failed": 0, "waiting": 4}
+    queued = [
+        r for r in await rows(sessionmaker_for_test) if r.day >= DAY + timedelta(days=2)
+    ]
+    assert [r.queue_attempts for r in queued] == [1, 1]
+
+
+async def test_a_quota_error_stops_the_run_with_no_strike(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 2, 3)
+    provider = FakeProvider(*[daily_quota()] * 20)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    assert (
+        len(provider.calls) == 1 + 1
+    )  # the first chip, then the first row; both chips' rows wait too
+    assert summary["queue"] == {"ranked": 0, "struck": 0, "failed": 0, "waiting": 5}
+    queued = [
+        r for r in await rows(sessionmaker_for_test) if r.day >= DAY + timedelta(days=2)
+    ]
+    assert [r.queue_attempts for r in queued] == [0, 0, 0]
+    assert {r.queue_state for r in queued} == {OutfitPlanQueue.WAITING}
+
+
+async def test_pinned_and_worn_rows_never_queue(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 3)
+    async with sessionmaker_for_test() as session:
+        pinned, worn, _ = (
+            await session.scalars(select(OutfitPlan).order_by(OutfitPlan.day))
+        ).all()
+        pinned.state = OutfitPlanState.PINNED
+        worn.state = OutfitPlanState.WORN
+        # Even a stale `waiting` on them is not drained.
+        await session.commit()
+    provider = answers()
+    result = await drain(sessionmaker_for_test, provider)
+    assert result.json()["ranked"] == 1
+    assert len(provider.calls) == 1
+    found = await rows(sessionmaker_for_test)
+    assert found[0].body["ranked_by"] == "template"
+    assert found[1].body["ranked_by"] == "template"
+    assert found[2].body["ranked_by"] == "model"
+    # A week plan over them keeps them and queues nothing for them.
+    await week(sessionmaker_for_test, 0, 3)
+    found = await rows(sessionmaker_for_test)
+    assert [r.state for r in found[:2]] == [
+        OutfitPlanState.PINNED,
+        OutfitPlanState.WORN,
+    ]
+
+
+async def test_a_model_plan_stored_for_today_does_not_wait(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, answers()) as client:
+        plan = (await client.get("/api/closet/today")).json()
+    assert plan["plan"]["ranked_by"] == "model"
+    assert plan["queue_state"] == "none" and plan["queue_note"] is None
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        again = await client.post("/api/closet/plan", json={"occasion": "weekend"})
+    assert again.json()["plan"]["ranked_by"] == "template"
+    assert again.json()["queue_state"] == "waiting"
+
+
+async def test_a_crashed_running_row_resets_and_is_drained(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 1)
+    async with sessionmaker_for_test() as session:
+        row = (await session.scalars(select(OutfitPlan))).one()
+        row.queue_state = OutfitPlanQueue.RUNNING
+        await session.commit()
+    result = await drain(sessionmaker_for_test, answers())
+    (row,) = await rows(sessionmaker_for_test)
+    assert result.json()["ranked"] == 1
+    assert row.queue_state == OutfitPlanQueue.NONE
+
+
+async def test_the_budget_limits_the_calls(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 2, 6)
+    provider = answers()
+    async with client_for(sessionmaker_for_test, provider) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    chips = len(summary["plans"])
+    assert len(provider.calls) == chips + 4  # plan_budget defaults to 4
+    assert summary["queue"]["ranked"] == 4 and summary["queue"]["waiting"] == 2
+
+
+async def test_the_button_is_409_under_the_lock(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    lock = asyncio.Lock()
+    app = FastAPI()
+    app.include_router(
+        create_closet_today_router(
+            sessionmaker_for_test,
+            provider_factory=lambda: answers(),
+            lock=lock,
+            today=lambda: DAY,
+        )
+    )
+
+    @app.middleware("http")
+    async def _sign_in(request, call_next):
+        request.session["user"] = {"sub": "1", "email": "admin@example.com"}
+        return await call_next(request)
+
+    app.add_middleware(SessionMiddleware, secret_key="test-secret", https_only=False)
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        async with lock:
+            busy = await client.post("/api/closet/plans/queue/run")
+        free = await client.post("/api/closet/plans/queue/run")
+    assert busy.status_code == 409
+    assert free.status_code == 200
+    assert free.json() == {"ranked": 0, "struck": 0, "failed": 0, "waiting": 0}
+
+
+async def test_the_button_is_401_signed_out(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test, signed_in=False) as client:
+        assert (await client.post("/api/closet/plans/queue/run")).status_code == 401
+
+
+async def test_the_nightly_summary_carries_the_queue(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 2, 1)
+    async with client_for(sessionmaker_for_test, answers()) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    assert summary["queue"] == {"ranked": 1, "struck": 0, "failed": 0, "waiting": 0}
+    async with sessionmaker_for_test() as session:
+        status = await session.get(ClosetSetting, "plan.last_run")
+    assert status.value["queue"] == summary["queue"]

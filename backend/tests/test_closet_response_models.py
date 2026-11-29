@@ -61,8 +61,9 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
             if schema in (None, {}) or schema == {"type": "object"}:
                 unpinned.append(f"{method.upper()} {path}")
     # 33 + the week engine's five (#557): GET /days, PUT and DELETE /days/{day},
-    # POST /week/plan, POST /plans/{day}/pin.
-    assert seen == 38
+    # POST /week/plan, POST /plans/{day}/pin; and the plan queue's (#558)
+    # POST /plans/queue/run.
+    assert seen == 39
     assert unpinned == []
 
 
@@ -118,7 +119,8 @@ async def test_today_bodies_keep_their_exact_keys(sessionmaker_for_test):
     async with today.client_for(sessionmaker_for_test, no_model=True) as client:
         body = (await client.get("/api/closet/today")).json()
         assert set(body) == {
-            "plan", "planned_just_now", "worn", "defaults", "occasions",
+            "plan", "queue_state", "queue_note", "planned_just_now", "worn",
+            "defaults", "occasions",
         }  # fmt: skip
         assert set(body["plan"]) == PLAN_KEYS
         assert set(body["plan"]["footnote"]) == {"active", "fit", "skipped_recent"}
@@ -144,8 +146,13 @@ async def test_today_bodies_keep_their_exact_keys(sessionmaker_for_test):
         job = (await client.post("/api/closet/jobs/plan")).json()
     assert set(job) == {
         "at", "state", "ok", "day", "occasion", "bike", "ranked_by", "note", "plans",
+        "queue",
     }  # fmt: skip
     assert set(job["plans"][0]) == {"occasion", "ranked_by", "note"}
+    assert set(job["queue"]) == {"ranked", "struck", "failed", "waiting"}
+    async with today.client_for(sessionmaker_for_test, no_model=True) as client:
+        run = (await client.post("/api/closet/plans/queue/run")).json()
+    assert set(run) == {"ranked", "struck", "failed", "waiting"}
 
 
 async def test_review_bodies_keep_their_exact_keys(sessionmaker_for_test):
