@@ -162,7 +162,7 @@ async def test_a_row_is_tried_once_per_run(sessionmaker_for_test):
     assert [r.queue_attempts for r in queued] == [1, 1]
 
 
-async def test_a_quota_error_stops_the_run_with_no_strike(sessionmaker_for_test):
+async def test_a_quota_error_is_one_strike_and_stops_the_run(sessionmaker_for_test):
     await seed_week(sessionmaker_for_test)
     await week(sessionmaker_for_test, 2, 3)
     provider = FakeProvider(*[daily_quota()] * 20)
@@ -171,11 +171,11 @@ async def test_a_quota_error_stops_the_run_with_no_strike(sessionmaker_for_test)
     assert (
         len(provider.calls) == 1 + 1
     )  # the first chip, then the first row; both chips' rows wait too
-    assert summary["queue"] == {"ranked": 0, "struck": 0, "failed": 0, "waiting": 5}
+    assert summary["queue"] == {"ranked": 0, "struck": 1, "failed": 0, "waiting": 5}
     queued = [
         r for r in await rows(sessionmaker_for_test) if r.day >= DAY + timedelta(days=2)
     ]
-    assert [r.queue_attempts for r in queued] == [0, 0, 0]
+    assert [r.queue_attempts for r in queued] == [1, 0, 0]
     assert {r.queue_state for r in queued} == {OutfitPlanQueue.WAITING}
 
 

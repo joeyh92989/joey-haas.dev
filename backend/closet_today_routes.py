@@ -46,7 +46,8 @@
   worn; a model answer sets `none`. `_drain(session, budget, deadline)` gives
   each waiting row (attempts < 3, by day) one model call, once per run; a
   failure is a strike with a note, the third makes the row `failed`; no time,
-  no model or a quota error stops the run and is not a strike. The nightly
+  no model stops the run with no strike, and a quota error is a strike that
+  stops it. The nightly
   step drains after tomorrow's plans with `plan_budget` and the same deadline
   (`plan.last_run.queue`); `POST /plans/queue/run` drains one call under
   `job_lock` (409 when busy; not a job route).
@@ -1440,8 +1441,9 @@ def create_closet_today_router(
         already asked this run (the nightly step passes its own).
 
         A failed call is a strike with the model's note (the third makes the
-        row `failed`) and the row keeps its picks. A spent deadline, no
-        model and a quota error stop the run and are not strikes. Returns
+        row `failed`) and the row keeps its picks. A quota error is a
+        strike and stops the run; a spent deadline and no model stop it with
+        no strike. Returns
         `{ranked, struck, failed, waiting}`."""
         sent = set() if sent is None else sent
         result = {"ranked": 0, "struck": 0, "failed": 0}
@@ -1511,12 +1513,11 @@ def create_closet_today_router(
             elif note in NO_CALL_NOTES:
                 row.queue_state = OutfitPlanQueue.WAITING  # not a strike
                 stop = True
-            elif note is not None and ("used up" in note or "quota" in note.lower()):
-                calls += 1
-                row.queue_state = OutfitPlanQueue.WAITING  # not a strike
-                stop = True
             else:
                 calls += 1
+                # A quota error is a strike too, and ends the run.
+                if note is not None and ("used up" in note or "quota" in note.lower()):
+                    stop = True
                 row.queue_attempts += 1
                 row.queue_note = note
                 result["struck"] += 1
