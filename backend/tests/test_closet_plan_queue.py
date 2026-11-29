@@ -28,7 +28,7 @@ from tests.test_closet_today import (
     daily_quota,
     numbers,
 )
-from tests.test_closet_week import TOPS, plan_week, seed_week
+from tests.test_closet_week import TOPS, pin, plan_week, seed_week, tops_of
 
 pytestmark = pytest.mark.asyncio
 
@@ -406,3 +406,69 @@ async def test_a_row_pinned_during_the_call_is_left_alone(
     assert result.json() == {"ranked": 0, "struck": 0, "failed": 0, "waiting": 0}
     assert row.state == OutfitPlanState.PINNED and row.body == before
     assert row.queue_state == OutfitPlanQueue.NONE and row.queue_attempts == 0
+
+
+async def test_a_locked_waiting_row_drains_with_its_lock(sessionmaker_for_test):
+    ids = await seed_week(sessionmaker_for_test)
+    locked = "top 5"
+    await week(sessionmaker_for_test, 0, 1)
+    async with sessionmaker_for_test() as session:
+        (row,) = (await session.scalars(select(OutfitPlan))).all()
+        # GET /today stores a stale plan again under its kept Build-around lock.
+        row.body = {**row.body, "lock": ids[locked]}
+        await session.commit()
+
+    def pick_locked(prompt):
+        """The locked top is fixed: the model fills the other slots only."""
+        index = numbers(prompt)
+        lead = [index["wool coat"], index["grey sweater"], index["chinos"]]
+        lead.append(index["brown boots"])
+        return {"outfits": [{"indices": lead, "reason": "Built around it."}]}
+
+    provider = answers(pick_locked)
+    result = await drain(sessionmaker_for_test, provider)
+    assert result.json()["ranked"] == 1
+    (row,) = await rows(sessionmaker_for_test)
+    assert row.body["ranked_by"] == "model"
+    assert row.body["lock"] == ids[locked]
+    assert tops_of(row.body) == {ids[locked]}
+    assert "Already chosen for top (they chose it): top 5" in provider.calls[0][0]
+
+
+async def test_the_drain_keeps_a_later_pinned_top_out_of_an_earlier_day(
+    sessionmaker_for_test,
+):
+    ids = await seed_week(sessionmaker_for_test)
+    names = {value: key for key, value in ids.items()}
+    await week(sessionmaker_for_test, 0, 3)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        assert (await pin(client, 2)).status_code == 200
+    reserved = names[next(iter(tops_of((await rows(sessionmaker_for_test))[2].body)))]
+    provider = answers()
+    result = await drain(sessionmaker_for_test, provider)
+    assert result.json()["ranked"] == 1  # Mon, the first waiting row
+    assert reserved not in numbers(provider.calls[0][0])
+    found = await rows(sessionmaker_for_test)
+    assert found[0].body["ranked_by"] == "model"
+    assert tops_of(found[0].body).isdisjoint(tops_of(found[2].body))
+
+
+async def test_the_nightly_drain_starts_at_tomorrow(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 1)  # today's row waits
+    await week(sessionmaker_for_test, 3, 1)
+    async with client_for(sessionmaker_for_test, answers()) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    assert summary["queue"]["ranked"] == 1
+    today_row, later = [
+        r
+        for r in await rows(sessionmaker_for_test)
+        if r.day in (DAY, DAY + timedelta(days=3))
+    ]
+    assert today_row.queue_state == OutfitPlanQueue.WAITING
+    assert today_row.body["ranked_by"] == "template"
+    assert later.body["ranked_by"] == "model"
+    assert summary["queue"]["waiting"] == 1
+    # The button keeps today.
+    result = await drain(sessionmaker_for_test, answers())
+    assert result.json()["ranked"] == 1

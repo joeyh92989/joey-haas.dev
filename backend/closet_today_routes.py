@@ -1283,6 +1283,34 @@ def create_closet_today_router(
                     break
         return notes
 
+    async def plan_reserved(
+        session: AsyncSession,
+        day: date,
+        occasion: str,
+        bike: bool,
+        *,
+        reserved: frozenset[str],
+        **kwargs: Any,
+    ) -> tuple[dict[str, Any], frozenset[str]]:
+        """`make_plan` keeping `reserved` (the tops of later pinned days) out.
+        The reserve is a preference: when it leaves no lead or a short or
+        relaxed top pool, plan the day again without it. Returns the body and
+        the reserve it was planned with."""
+        body: dict[str, Any] = {}
+        held = reserved
+        for held in (reserved, frozenset()) if reserved else (reserved,):
+            body = await make_plan(
+                session, day, occasion, bike, reserved=held, **kwargs
+            )
+            # The reserve only touches tops: a short or relaxed top pool.
+            if (
+                body["lead"] is not None
+                and "top" not in body.get("short", {})
+                and not body["relaxed"].get("top")
+            ):
+                break
+        return body, held
+
     async def make_week(
         session: AsyncSession, start: date, days: int
     ) -> list[dict[str, Any]]:
@@ -1375,26 +1403,15 @@ def create_closet_today_router(
                 reserved = frozenset().union(
                     *(t for d, t in pinned_tops.items() if d > day)
                 )
-                body = None
-                # The reserve is a preference: when it leaves no lead or a
-                # short pool, plan the day again without it.
-                for held in (reserved, frozenset()) if reserved else (reserved,):
-                    body = await make_plan(
-                        session,
-                        day,
-                        occasion,
-                        bike,
-                        projected=list(projection),
-                        reserved=held,
-                        use_model=False,
-                    )
-                    # The reserve only touches tops: a short or relaxed top pool.
-                    if (
-                        body["lead"] is not None
-                        and "top" not in body.get("short", {})
-                        and not body["relaxed"].get("top")
-                    ):
-                        break
+                body, _ = await plan_reserved(
+                    session,
+                    day,
+                    occasion,
+                    bike,
+                    projected=list(projection),
+                    reserved=reserved,
+                    use_model=False,
+                )
                 if unpinned:
                     notes = body["notes"] = [UNPINNED_NOTE]
                 mine, _ = await _body_day(session, day, body)
@@ -1445,6 +1462,29 @@ def create_closet_today_router(
                 out.append(seeded)
         return out
 
+    async def _later_pinned_tops(
+        session: AsyncSession, profile: dict[str, Any], day: date
+    ) -> frozenset[str]:
+        """The tops of the pinned plans after `day` inside the repeat window:
+        what `make_week` reserves for an earlier day, for the drain."""
+        window = min(
+            max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
+            WEEK_LOOKBACK_MAX,
+        )
+        found = await session.scalars(
+            select(OutfitPlan).where(
+                OutfitPlan.state == OutfitPlanState.PINNED,
+                OutfitPlan.day > day,
+                OutfitPlan.day <= day + timedelta(days=window),
+            )
+        )
+        tops: set[str] = set()
+        for later in found:
+            if await names_inactive(session, later.body):
+                continue  # planned again, so it holds nothing
+            tops |= (await _body_day(session, later.day, later.body))[1]
+        return frozenset(tops)
+
     async def _waiting_count(session: AsyncSession) -> int:
         return (
             await session.scalar(
@@ -1465,10 +1505,13 @@ def create_closet_today_router(
         budget: int,
         deadline: float | None,
         sent: set[tuple[date, str, bool]] | None = None,
+        first_day: date | None = None,
     ) -> dict[str, int]:
         """The plan queue (#558), after the tag queue's `_run`: up to `budget`
         model calls, one per waiting row, day by day. `sent` is the rows
-        already asked this run (the nightly step passes its own).
+        already asked this run (the nightly step passes its own). Rows are
+        taken from `first_day` (default today): the nightly run starts at
+        tomorrow, since it runs in the evening and today's rows are spent.
 
         An unusable answer (or another non-transient error) is a strike with
         the model's note (the third makes the row `failed`, the note then being
@@ -1493,7 +1536,7 @@ def create_closet_today_router(
                 .where(
                     OutfitPlan.queue_state == OutfitPlanQueue.WAITING,
                     OutfitPlan.queue_attempts < QUEUE_STRIKES,
-                    OutfitPlan.day >= today(),
+                    OutfitPlan.day >= (first_day or today()),
                     OutfitPlan.state == OutfitPlanState.PROJECTED,
                 )
                 .order_by(OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.bike)
@@ -1516,15 +1559,32 @@ def create_closet_today_router(
             sent.add((day, occasion, bike))
             row.queue_state = OutfitPlanQueue.RUNNING
             await session.commit()
+            # The Build-around lock and the look-ahead, as GET /today and the
+            # week engine have them. The reserve is settled by the rule picks
+            # (no call); the one model call then runs with the result.
+            lock_id = await kept_lock(session, row.body)
+            projected = await _projection_before(session, profile, day)
+            _, held = await plan_reserved(
+                session,
+                day,
+                occasion,
+                bike,
+                projected=projected,
+                reserved=await _later_pinned_tops(session, profile, day),
+                lock_id=lock_id,
+                use_model=False,
+            )
             # A fresh budget per row: one failure must not skip the rest.
             plan = await make_plan(
                 session,
                 day,
                 occasion,
                 bike,
+                lock_id=lock_id,
                 budget={"failed": False},
                 deadline=deadline,
-                projected=await _projection_before(session, profile, day),
+                projected=projected,
+                reserved=held,
             )
             row = await session.get(OutfitPlan, (day, occasion, bike))
             if row is None:
@@ -2111,7 +2171,13 @@ def create_closet_today_router(
             }
         else:
             queue = {
-                **await _drain(session, profile["plan_budget"], deadline, sent=tried),
+                **await _drain(
+                    session,
+                    profile["plan_budget"],
+                    deadline,
+                    sent=tried,
+                    first_day=day,
+                ),
                 "skipped": None,
             }
         if all(p["ranked_by"] is None for p in plans):
