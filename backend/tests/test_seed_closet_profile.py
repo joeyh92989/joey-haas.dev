@@ -126,3 +126,70 @@ def test_neon_target_without_the_variable_stops(monkeypatch, tmp_path):
     monkeypatch.setattr(migrate_neon, "main_checkout_env", lambda: tmp_path / ".env")
     with pytest.raises(SystemExit):
         script.resolve_url("neon")
+
+
+def test_neon_target_reads_the_main_checkouts_env_file(monkeypatch, tmp_path):
+    monkeypatch.delenv("DATABASE_URL_DIRECT", raising=False)
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    import migrate_neon
+
+    env_file = tmp_path / ".env"
+    env_file.write_text("OTHER=1\nDATABASE_URL_DIRECT='from-file'\n")
+    monkeypatch.setattr(migrate_neon, "main_checkout_env", lambda: env_file)
+    assert script.resolve_url("neon") == "from-file"
+
+
+def test_neon_target_survives_a_failing_git_lookup(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL_DIRECT", raising=False)
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    import migrate_neon
+
+    def fail():
+        raise script.subprocess.CalledProcessError(128, "git")
+
+    monkeypatch.setattr(migrate_neon, "main_checkout_env", fail)
+    with pytest.raises(SystemExit, match="not set"):
+        script.resolve_url("neon")
+
+
+def test_only_the_hostname_is_taken_from_a_url():
+    url = "postgresql://someone:hunter2@db.example.test:5432/name"
+    assert script.host_of(url) == "db.example.test"
+
+
+class _Engine:
+    async def dispose(self):
+        pass
+
+
+@pytest.mark.asyncio
+async def test_run_dry_names_the_target_and_prints_no_url(
+    monkeypatch, capsys, sessionmaker_for_test
+):
+    url = "postgresql://someone:hunter2@localhost:5432/name"
+    monkeypatch.setattr(script, "resolve_url", lambda target: url)
+    monkeypatch.setattr(
+        script,
+        "create_engine_and_sessionmaker",
+        lambda _url: (_Engine(), sessionmaker_for_test),
+    )
+    await script.run(apply=False, target="local")
+    out = capsys.readouterr().out
+    assert "Target: local (host: localhost)" in out
+    assert "Dry run: nothing changed" in out
+    assert "hunter2" not in out and "someone" not in out and "5432" not in out
+    assert await _profile(sessionmaker_for_test) is None
+
+
+@pytest.mark.asyncio
+async def test_local_apply_refuses_a_remote_host(monkeypatch, sessionmaker_for_test):
+    monkeypatch.setattr(
+        script, "resolve_url", lambda target: "postgresql://u:p@db.example.test/n"
+    )
+    monkeypatch.setattr(
+        script,
+        "create_engine_and_sessionmaker",
+        lambda _url: pytest.fail("must not connect"),
+    )
+    with pytest.raises(SystemExit, match="--target neon"):
+        await script.run(apply=True, target="local")

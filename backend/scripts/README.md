@@ -722,13 +722,19 @@ cd backend
 ./.venv/bin/python scripts/seed_closet_profile.py --target neon --apply
 ```
 
-Without `--target neon` the script touches the local database only.
+Without `--target neon` the script touches the local database only: `--target local
+--apply` refuses to write when `DATABASE_URL` points at a host other than
+localhost, 127.0.0.1 or ::1, and says to use `--target neon`. The first output
+line also names the host (hostname only).
 
 **Needs** `DATABASE_URL_DIRECT` for `--target neon`; for local, `backend/.env`
 with every variable `load_config()` requires. Output shows the fields before
 and after, never a connection string.
 
-**Safe to re-run:** a field is written only while it is empty (or, for the
-week, still the default). A value edited on the Profile page is reported as
+**Safe to re-run:** a field is written only while it is unedited. An emptied
+field, or a week equal to the default (office Monday to Friday), counts as
+unedited and is seeded again, so clearing a field on the Profile page and
+re-running brings the seed back. The row is locked while it is read and
+written. A value edited on the Profile page is reported as
 "kept" and left alone, and a second run changes nothing. `dislikes` and every
 other profile field are never touched. A missing profile row is created.

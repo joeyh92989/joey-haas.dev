@@ -16,13 +16,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
 
 from sqlalchemy import select  # noqa: E402
+from sqlalchemy.dialects.postgresql import insert  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
 from closet_routes import DEFAULT_WEEK, OCCASIONS  # noqa: E402
@@ -34,7 +37,10 @@ STYLE_WORDS = ["casual", "smart casual", "put together"]
 # Monday first: WFH Monday and Friday, office Tuesday to Thursday, open weekend.
 WEEK = ["wfh", "office", "office", "office", "wfh", "weekend", "weekend"]
 
-assert len(WEEK) == 7 and all(day in OCCASIONS for day in WEEK)
+if len(WEEK) != 7 or any(day not in OCCASIONS for day in WEEK):
+    raise SystemExit("WEEK must be seven valid occasions, Monday first")
+
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 # field -> (value to set, values that count as "not yet edited")
 FIELDS = {
@@ -48,12 +54,18 @@ async def seed(session: AsyncSession, apply: bool) -> list[tuple[str, str, list,
 
     Writes (and commits) only when `apply`. A field already holding the target
     value is "kept" too, so a second run changes nothing."""
-    row = await session.scalar(select(ClosetProfile).where(ClosetProfile.id == 1))
-    created = row is None
-    if row is None:
-        row = ClosetProfile(id=1)
+    if apply:
+        # The API may create the row at the same moment: insert only if absent,
+        # then lock it so a concurrent edit cannot slip between read and write.
+        await session.execute(
+            insert(ClosetProfile).values(id=1).on_conflict_do_nothing()
+        )
+    query = select(ClosetProfile).where(ClosetProfile.id == 1)
+    row = await session.scalar(query.with_for_update() if apply else query)
+    if row is None:  # dry run, no row yet: show what a first save would hold
+        row = ClosetProfile(id=1, style_words=[], weekly_occasions=[])
     report = []
-    changed = created
+    changed = False
     for field, (target, unedited) in FIELDS.items():
         before = list(getattr(row, field) or [])
         if before in unedited and before != target:
@@ -63,7 +75,6 @@ async def seed(session: AsyncSession, apply: bool) -> list[tuple[str, str, list,
         else:
             report.append((field, "kept", before, before))
     if apply and changed:
-        session.add(row)
         await session.commit()
     else:
         await session.rollback()
@@ -81,13 +92,22 @@ def neon_url() -> str:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import migrate_neon
 
-    env_file = migrate_neon.main_checkout_env()
-    url = (
-        migrate_neon.read_variable(env_file.read_text()) if env_file.exists() else None
+    missing = (
+        f"{NEON_VARIABLE} is not set in the environment or the main checkout's .env"
     )
+    try:
+        env_file = migrate_neon.main_checkout_env()
+        url = migrate_neon.read_variable(env_file.read_text())
+    except (subprocess.CalledProcessError, OSError):
+        raise SystemExit(missing) from None
     if not url:
-        raise SystemExit(f"{NEON_VARIABLE} is not set in the environment or {env_file}")
+        raise SystemExit(missing)
     return url
+
+
+def host_of(url: str) -> str:
+    """Only the hostname of a database URL: no user, password, port or path."""
+    return urlsplit(url).hostname or "unknown"
 
 
 def resolve_url(target: str) -> str:
@@ -99,7 +119,13 @@ def resolve_url(target: str) -> str:
 
 async def run(apply: bool, target: str = "local") -> None:
     url = resolve_url(target)
-    print(f"Target: {target}")
+    host = host_of(url)
+    print(f"Target: {target} (host: {host})")
+    if apply and target == "local" and host not in LOCAL_HOSTS:
+        raise SystemExit(
+            "Refusing to --apply: DATABASE_URL is not a local host. "
+            "Use --target neon for production."
+        )
     engine, factory = create_engine_and_sessionmaker(url)
     try:
         async with factory() as session:
