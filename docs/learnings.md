@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-11-29 · lesson · An outage is not a strike, and a note read twice gets its prefix twice
+The planning queue first counted every failed model call as a strike, so three nights of a provider outage would have marked healthy plans failed; outages (quota, rate limit, overload, 5xx, timeout, network, the run deadline) now stop the run with no strike, and only an unusable answer counts, as the comic tag job always did. The failed line also said "after three tries" twice because the backend stored the prefix and the frontend added it: store the cause only, and build UI fixtures from a note the backend really writes.
+PR #558 branch · docs/planning/2026-11-29-closet-week-engine-design.md
+
 ### 2026-11-29 · decision · Plan state lives on the plan row, and effective() picks the day's row
 Week plans add `state` (projected, pinned, worn) to `outfit_plans` and a `closet_day_overrides` table, rather than a `week_plans` table keyed by day or a re-keyed `outfit_plans` (destructive). The cost is that "the plan for Thursday" is found from the override and the weekly pattern, so `effective()` is the only way any code picks the day's row.
 PR #660 · docs/planning/2026-11-29-closet-week-engine-design.md
