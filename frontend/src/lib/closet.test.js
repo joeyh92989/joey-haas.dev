@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_FILTER,
   NEEDS_DETAILS_FILTER,
@@ -22,6 +22,7 @@ import {
   imageUrl,
   ownerDay,
   MAX_PHOTO_BYTES,
+  runPlanQueue,
   oversizePhoto,
   photosLine,
   profileBody,
@@ -251,6 +252,7 @@ describe('profile form', () => {
     repeat_top_days: 7,
     repeat_outfit_weeks: 3,
     tag_budget: 12,
+    plan_budget: 6,
     occasions: ['office', 'wfh', 'date', 'weekend', 'travel', 'event'],
   }
 
@@ -266,12 +268,14 @@ describe('profile form', () => {
     })
     expect(form.style_words).toBe('minimal, navy')
     expect(form.tag_budget).toBe('12')
+    expect(form.plan_budget).toBe('6')
     const back = profileBody(form)
     expect(back.style_words).toEqual(['minimal', 'navy'])
     expect(back.dislikes).toEqual([])
     expect(back.build_fit).toBeNull()
     expect(back.repeat_top_days).toBe(7)
     expect(back.tag_budget).toBe(12)
+    expect(back.plan_budget).toBe(6)
     expect(back.weekly_bike).toEqual(body.weekly_bike)
   })
 
@@ -292,10 +296,12 @@ describe('profile form', () => {
       repeat_top_days: '',
       repeat_outfit_weeks: '  ',
       tag_budget: '0',
+      plan_budget: '0',
     })
     expect(back.repeat_top_days).toBeNull()
     expect(back.repeat_outfit_weeks).toBeNull()
     expect(back.tag_budget).toBe(0)
+    expect(back.plan_budget).toBe(0)
   })
 
   it('splits a word line and drops blanks', () => {
@@ -484,5 +490,33 @@ describe('imageUrl', () => {
     expect(imageUrl({ image }, { size: 'thumb' })).toMatch(
       /\/image\?v=12&size=thumb$/,
     )
+  })
+})
+
+describe('runPlanQueue', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const stubFetch = (status) => {
+    const fetchMock = vi.fn(async () => ({ ok: status < 300, status }))
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+  it('posts to the queue route with the session cookie', async () => {
+    const fetchMock = stubFetch(200)
+    expect(await runPlanQueue()).toEqual({ ok: true, busy: false, status: 200 })
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toMatch(/\/api\/closet\/plans\/queue\/run$/)
+    expect(options).toMatchObject({ method: 'POST', credentials: 'include' })
+  })
+  it('sends the plan in view as the target', async () => {
+    const fetchMock = stubFetch(200)
+    const target = { day: '2026-11-10', occasion: 'office', bike: false }
+    await runPlanQueue(target)
+    const [, options] = fetchMock.mock.calls[0]
+    expect(JSON.parse(options.body)).toEqual(target)
+    expect(options.headers).toEqual({ 'Content-Type': 'application/json' })
+  })
+  it('reads a 409 as busy', async () => {
+    stubFetch(409)
+    expect(await runPlanQueue()).toEqual({ ok: false, busy: true, status: 409 })
   })
 })

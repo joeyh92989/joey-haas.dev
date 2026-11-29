@@ -25,7 +25,11 @@
 - **The nightly step** (`POST /jobs/plan`, a job route) plans tomorrow once
   per occasion chip in the profile's default week, with tomorrow's default
   bike, so Today paints from a stored row whichever chip is pressed; it
-  writes `plan.last_run`.
+  then drains the plan queue (#558) on the same 270 s deadline, unless the
+  night's model already failed (`queue.skipped`), and writes `plan.last_run`.
+- **The plan queue** (#558): a plan stored without a model answer is
+  `waiting`; `POST /plans/queue/run` ("Try now" on Today, not a job route)
+  gives the next waiting plan one model call under `job_lock`, 409 when busy.
 
 - **Week plans** (#557): `POST /week/plan` plans 1-7 days with the rule picks
   only (no model call), each day seeing the earlier ones as projected wears;
@@ -39,6 +43,20 @@
   and records `worn_garments`. The nightly step and GET /today never
   overwrite a pinned or worn row; an explicit re-plan unpins. `make_week`
   commits per day: a failed run leaves earlier days stored, a re-run converges.
+
+- **The plan queue** (#558): `store()` marks a plan stored without a model
+  answer (the week engine's rows, a day-plan whose model call failed or was
+  skipped, `use_model=False`) `waiting` when it is for today or later and not
+  worn; a model answer sets `none`. `_drain(session, budget, deadline)` gives
+  each waiting row (attempts < 3, by day) one model call, once per run; an
+  unusable answer or another non-transient error is a strike with a note, the
+  third makes the row `failed` (the note then the cause alone). An outage
+  (quota, rate limit, overload, 5xx, timeout, unreachable), no time and no
+  model stop the run with no strike, the row left waiting. The nightly step
+  drains from tomorrow after its plans with `plan_budget` and the same
+  deadline (`plan.last_run.queue`); `POST /plans/queue/run` ("Try now" on
+  Today) drains one call from today under `job_lock` (409 when busy; not a
+  job route).
 
 Admin only, at the router. A separate module from `closet_routes.py`, which
 owns garments, the profile and tagging; this one reads those and writes
@@ -100,6 +118,7 @@ from closet_schemas import (
     FeedbackOut,
     GarmentOut,
     PlanJobOut,
+    QueueRunOut,
     TodayOut,
     WoreOut,
 )
@@ -119,6 +138,7 @@ from models import (
     Outfit,
     OutfitGarment,
     OutfitPlan,
+    OutfitPlanQueue,
     OutfitPlanState,
     OutfitSource,
     Wear,
@@ -143,12 +163,46 @@ WEEK_DAYS_MAX = 7
 WEEK_LOOKBACK_MAX = 28
 UNPINNED_NOTE = "Unpinned: a piece is no longer in the closet"
 NOTHING_TO_WEAR = "Nothing in the closet fits today yet"
-# The nightly job must finish inside nightly.yml's 300 s curl timeout, and a
-# model call can take up to 150 s: past this many seconds, the job's
-# remaining chips are planned from the template without a call.
-JOB_MODEL_BUDGET_S = 200
+# The nightly job must finish inside nightly.yml's 300 s curl timeout. Its
+# model calls share one deadline this many seconds after the job starts: each
+# call is given only what is left, and with under MIN_CALL_SECONDS left the
+# chip is planned from the template without a call.
+JOB_DEADLINE_S = 270
+MIN_CALL_SECONDS = 20
+# A waiting plan the model fails on this many times is `failed` (#558).
+QUEUE_STRIKES = 3
 JOB_SKIP_FAILED = "Planned from the template: the model failed earlier in this run"
 JOB_SKIP_TIME = "Planned from the template: the run was out of time for the model"
+# What `rank` says when no call was made: no strike, and the drain stops.
+NO_CALL_NOTES = (
+    JOB_SKIP_TIME,
+    "No model is configured",
+    "No model key is set on the API service",
+)
+# The wording `recommendations_routes._failure_note` gives an outage.
+OUTAGE_MARKERS = (
+    "used up",  # Gemini's daily quota
+    "quota",
+    "rate limit",
+    "overloaded",
+    "failed with http 5",  # a 5xx
+    "did not answer in time",  # a timeout, and the run deadline's cutoff
+    "could not be reached",  # the network
+)
+
+
+def is_outage(note: str | None) -> bool:
+    """True when a model note names an outage rather than a bad answer.
+
+    An outage (quota, rate limit, overload, a 5xx, a timeout including the
+    run deadline's cutoff, an unreachable model) says nothing about the row
+    that happened to be asked: the drain stops with no strike and leaves it
+    waiting. Anything else -- an unreadable or unusable answer, a refused key,
+    a withdrawn model -- is the call's own failure, so a strike. Reads
+    `_failure_note`'s wording; keep the two in step.
+    """
+    lowered = (note or "").lower()
+    return any(marker in lowered for marker in OUTAGE_MARKERS)
 
 
 def owner_today() -> date:
@@ -183,6 +237,14 @@ class DayPutOut(DayOut):
 class WornGarment(BaseModel):
     slot: GarmentCategory
     id: uuid.UUID
+
+
+class QueueRunIn(BaseModel):
+    """Try now's optional target: the plan on screen, drained first."""
+
+    day: date
+    occasion: str
+    bike: bool
 
 
 class PlanIn(BaseModel):
@@ -638,6 +700,7 @@ def create_closet_today_router(
         budget: dict[str, Any] | None = None,
         with_images: tuple[str, list[Image]] | None = None,
         photos_used: list[bool] | None = None,
+        deadline: float | None = None,
     ) -> tuple[dict | None, str | None]:
         """One model call, or why there was none. Never raises.
 
@@ -646,9 +709,13 @@ def create_closet_today_router(
         text-only `prompt` is tried once, then it is the template as ever.
 
         `budget` is the nightly job's: once a call has failed (quota,
-        overload, timeout) or the run is past `JOB_MODEL_BUDGET_S`, the
-        rest of the run is the template, so the job ends inside the
-        workflow's timeout.
+        overload, timeout) the rest of the run is the template.
+
+        `deadline` is a `time.monotonic()` time (None: none, as for the
+        request paths). Before each call, what is left of it is the call's
+        `budget_seconds`; with under `MIN_CALL_SECONDS` left the call is
+        skipped (`JOB_SKIP_TIME`), so the job ends inside the workflow's
+        timeout.
 
         `photos_used` gets True appended when the answer came from the call
         with photos, so the plan can record whether it was ranked from them."""
@@ -657,14 +724,36 @@ def create_closet_today_router(
         if budget is not None:
             if budget.get("failed"):
                 return None, JOB_SKIP_FAILED
-            if time.monotonic() - budget["started"] > JOB_MODEL_BUDGET_S:
-                return None, JOB_SKIP_TIME
+
+        def out_of_time() -> bool:
+            return (
+                deadline is not None and deadline - time.monotonic() < MIN_CALL_SECONDS
+            )
+
+        async def call(*args: Any, **kwargs: Any) -> dict:
+            """One model call, cut off at the deadline: the providers'
+            timeouts are per phase, so only this bounds the whole call."""
+            if deadline is None:
+                return await provider.complete_json(*args, **kwargs)
+            left = deadline - time.monotonic()
+            try:
+                return await asyncio.wait_for(
+                    provider.complete_json(*args, budget_seconds=left, **kwargs),
+                    timeout=left,
+                )
+            except TimeoutError as error:
+                raise LLMError(
+                    "The model did not answer in time (run deadline)"
+                ) from error
+
+        if out_of_time():
+            return None, JOB_SKIP_TIME
         try:
             provider = provider_factory()
             tried = False
             if with_images is not None:
                 try:
-                    payload = await provider.complete_json(
+                    payload = await call(
                         with_images[0], closet_rank.SCHEMA, images=with_images[1]
                     )
                     tried = True
@@ -673,7 +762,9 @@ def create_closet_today_router(
                 except LLMError as error:
                     logger.warning("closet rank with images failed: %s", error)
             if not tried:
-                payload = await provider.complete_json(prompt, closet_rank.SCHEMA)
+                if out_of_time():
+                    return None, JOB_SKIP_TIME
+                payload = await call(prompt, closet_rank.SCHEMA)
         except LLMError as error:
             logger.warning("closet plan model call failed: %s", error)
             if budget is not None:
@@ -702,6 +793,7 @@ def create_closet_today_router(
         not_this: list[str] | None = None,
         declined: frozenset[str] | None = None,
         budget: dict[str, Any] | None = None,
+        deadline: float | None = None,
         projected: closet.Projection | None = None,
         reserved: frozenset[str] = frozenset(),
         use_model: bool = True,
@@ -780,6 +872,7 @@ def create_closet_today_router(
                 budget,
                 with_images,
                 photos_used,
+                deadline,
             )
             outfits, note = closet_rank.outcome(payload, note, found, recent)
         # Null when ranked from text (setting off, the template, the text-only
@@ -831,7 +924,12 @@ def create_closet_today_router(
 
         `auto` (the nightly step) never overwrites a pinned or worn row. An
         explicit write resets a pinned row to projected, and keeps a worn row
-        worn (with its `worn_garments`): the wear record is the truth."""
+        worn (with its `worn_garments`): the wear record is the truth.
+
+        The plan queue (#558): a plan without a model answer, for today or
+        later and not worn, waits for the drain; a model answer clears the
+        queue. Storing again keeps a waiting row's strikes, and a failed row
+        stays failed: only a model answer clears it."""
         values = {
             "day": date.fromisoformat(body["day"]),
             "occasion": body["occasion"],
@@ -849,12 +947,28 @@ def create_closet_today_router(
             ):
                 body = {**body, "worn_garments": existing.body["worn_garments"]}
                 values["body"] = body
+        queue: dict[str, Any] = {
+            "queue_state": OutfitPlanQueue.NONE,
+            "queue_attempts": 0,
+            "queue_note": None,
+        }
+        worn = existing is not None and existing.state == OutfitPlanState.WORN
+        if body.get("ranked_by") != "model" and values["day"] >= today() and not worn:
+            queue["queue_state"] = OutfitPlanQueue.WAITING
+            if existing is not None and existing.state == OutfitPlanState.PROJECTED:
+                queue["queue_attempts"] = existing.queue_attempts
+                queue["queue_note"] = existing.queue_note
+                if existing.queue_state == OutfitPlanQueue.FAILED:
+                    queue["queue_state"] = OutfitPlanQueue.FAILED
+        elif worn and body.get("ranked_by") != "model":
+            queue = {}  # a worn row is the record: its queue is left alone
         await session.execute(
             insert(OutfitPlan)
-            .values(**values)
+            .values(**values, **queue)
             .on_conflict_do_update(
                 index_elements=[OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.bike],
                 set_={
+                    **queue,
                     "body": body,
                     "planned_at": func.now(),
                     "state": case(
@@ -943,11 +1057,30 @@ def create_closet_today_router(
         return str(lock) if lock in await active_ids(session, {lock}) else None
 
     async def answer(
-        session: AsyncSession, day: date, plan: dict | None, just_now: bool
+        session: AsyncSession,
+        day: date,
+        plan: dict | None,
+        just_now: bool,
+        queued: bool = True,
     ) -> dict[str, Any]:
+        """`queued` False (Match this: a plan that is stored nowhere) leaves
+        the queue fields empty; so does a plan with no stored row."""
         profile = profile_out(await load_profile(session))
         occasion, bike = effective(profile, await load_override(session, day), day)
+        row = (
+            await session.get(OutfitPlan, (day, plan["occasion"], plan["bike"]))
+            if plan is not None and queued
+            else None
+        )
+        # A pinned or worn row is never drained: it reads as not queued.
+        queued_row = row is not None and row.state == OutfitPlanState.PROJECTED
         return {
+            "queue_state": (
+                (row.queue_state.value if queued_row else "none")
+                if row is not None
+                else None
+            ),
+            "queue_note": row.queue_note if queued_row else None,
             "plan": plan,
             "planned_just_now": just_now,
             "worn": await worn_today(session, day),
@@ -1158,6 +1291,34 @@ def create_closet_today_router(
                     break
         return notes
 
+    async def plan_reserved(
+        session: AsyncSession,
+        day: date,
+        occasion: str,
+        bike: bool,
+        *,
+        reserved: frozenset[str],
+        **kwargs: Any,
+    ) -> tuple[dict[str, Any], frozenset[str]]:
+        """`make_plan` keeping `reserved` (the tops of later pinned days) out.
+        The reserve is a preference: when it leaves no lead or a short or
+        relaxed top pool, plan the day again without it. Returns the body and
+        the reserve it was planned with."""
+        body: dict[str, Any] = {}
+        held = reserved
+        for held in (reserved, frozenset()) if reserved else (reserved,):
+            body = await make_plan(
+                session, day, occasion, bike, reserved=held, **kwargs
+            )
+            # The reserve only touches tops: a short or relaxed top pool.
+            if (
+                body["lead"] is not None
+                and "top" not in body.get("short", {})
+                and not body["relaxed"].get("top")
+            ):
+                break
+        return body, held
+
     async def make_week(
         session: AsyncSession, start: date, days: int
     ) -> list[dict[str, Any]]:
@@ -1250,26 +1411,15 @@ def create_closet_today_router(
                 reserved = frozenset().union(
                     *(t for d, t in pinned_tops.items() if d > day)
                 )
-                body = None
-                # The reserve is a preference: when it leaves no lead or a
-                # short pool, plan the day again without it.
-                for held in (reserved, frozenset()) if reserved else (reserved,):
-                    body = await make_plan(
-                        session,
-                        day,
-                        occasion,
-                        bike,
-                        projected=list(projection),
-                        reserved=held,
-                        use_model=False,
-                    )
-                    # The reserve only touches tops: a short or relaxed top pool.
-                    if (
-                        body["lead"] is not None
-                        and "top" not in body.get("short", {})
-                        and not body["relaxed"].get("top")
-                    ):
-                        break
+                body, _ = await plan_reserved(
+                    session,
+                    day,
+                    occasion,
+                    bike,
+                    projected=list(projection),
+                    reserved=reserved,
+                    use_model=False,
+                )
                 if unpinned:
                     notes = body["notes"] = [UNPINNED_NOTE]
                 mine, _ = await _body_day(session, day, body)
@@ -1293,6 +1443,230 @@ def create_closet_today_router(
         return out
 
     router.make_week = make_week  # type: ignore[attr-defined]
+
+    async def _projection_before(
+        session: AsyncSession, profile: dict[str, Any], day: date
+    ) -> list[closet.ProjectedDay]:
+        """What `make_week` would count as worn when planning `day`: the
+        stored, unworn plans from today up to the day before it, inside the
+        repeat window (worn days are already in the closet's wears)."""
+        window = min(
+            max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
+            WEEK_LOOKBACK_MAX,
+        )
+        out: list[closet.ProjectedDay] = []
+        for back in range(window, 0, -1):
+            earlier = day - timedelta(days=back)
+            if earlier < today():
+                continue
+            occasion, bike = effective(
+                profile, await load_override(session, earlier), earlier
+            )
+            row = await session.get(OutfitPlan, (earlier, occasion, bike))
+            if row is None or row.state == OutfitPlanState.WORN:
+                continue
+            seeded, _ = await _body_day(session, earlier, row.body)
+            if seeded is not None:
+                out.append(seeded)
+        return out
+
+    async def _later_pinned_tops(
+        session: AsyncSession, profile: dict[str, Any], day: date
+    ) -> frozenset[str]:
+        """The tops of the pinned plans after `day` inside the repeat window:
+        what `make_week` reserves for an earlier day, for the drain."""
+        window = min(
+            max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
+            WEEK_LOOKBACK_MAX,
+        )
+        found = await session.scalars(
+            select(OutfitPlan).where(
+                OutfitPlan.state == OutfitPlanState.PINNED,
+                OutfitPlan.day > day,
+                OutfitPlan.day <= day + timedelta(days=window),
+            )
+        )
+        tops: set[str] = set()
+        for later in found:
+            if await names_inactive(session, later.body):
+                continue  # planned again, so it holds nothing
+            tops |= (await _body_day(session, later.day, later.body))[1]
+        return frozenset(tops)
+
+    async def _waiting_count(
+        session: AsyncSession, first_day: date | None = None
+    ) -> int:
+        """Waiting plans the drain would take from `first_day` (default today)."""
+        return (
+            await session.scalar(
+                select(func.count())
+                .select_from(OutfitPlan)
+                .where(
+                    OutfitPlan.queue_state == OutfitPlanQueue.WAITING,
+                    OutfitPlan.queue_attempts < QUEUE_STRIKES,
+                    OutfitPlan.day >= (first_day or today()),
+                    OutfitPlan.state == OutfitPlanState.PROJECTED,
+                )
+            )
+            or 0
+        )
+
+    async def _drain(
+        session: AsyncSession,
+        budget: int,
+        deadline: float | None,
+        sent: set[tuple[date, str, bool]] | None = None,
+        first_day: date | None = None,
+        target: tuple[date, str, bool] | None = None,
+    ) -> dict[str, int]:
+        """The plan queue (#558), after the tag queue's `_run`: up to `budget`
+        model calls, one per waiting row, day by day. `sent` is the rows
+        already asked this run (the nightly step passes its own). Rows are
+        taken from `first_day` (default today): the nightly run starts at
+        tomorrow, since it runs in the evening and today's rows are spent;
+        `waiting` counts from there too. `target` (Try now's plan on screen)
+        is drained first when it is waiting.
+
+        An unusable answer (or another non-transient error) is a strike with
+        the model's note (the third makes the row `failed`, the note then being
+        the cause alone) and the row keeps its picks. An outage (`is_outage`),
+        a spent deadline and no model stop the run with no strike, the row
+        left waiting. Returns
+        `{ranked, struck, failed, waiting}`."""
+        sent = set() if sent is None else sent
+        result = {"ranked": 0, "struck": 0, "failed": 0}
+        await session.execute(
+            update(OutfitPlan)
+            .where(OutfitPlan.queue_state == OutfitPlanQueue.RUNNING)
+            .values(queue_state=OutfitPlanQueue.WAITING)
+        )
+        await session.commit()
+        profile = profile_out(await load_profile(session))
+        calls = 0
+        stop = False
+        rows = (
+            await session.execute(
+                select(OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.bike)
+                .where(
+                    OutfitPlan.queue_state == OutfitPlanQueue.WAITING,
+                    OutfitPlan.queue_attempts < QUEUE_STRIKES,
+                    OutfitPlan.day >= (first_day or today()),
+                    OutfitPlan.state == OutfitPlanState.PROJECTED,
+                )
+                .order_by(OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.bike)
+            )
+        ).all()
+        if target is not None and target in {tuple(r) for r in rows}:
+            rows = [target, *(r for r in rows if tuple(r) != target)]
+        for day, occasion, bike in rows:
+            if calls >= budget or stop:
+                break
+            if (day, occasion, bike) in sent:
+                continue
+            row = await session.get(OutfitPlan, (day, occasion, bike))
+            if row is None:
+                continue  # deleted since the list was read
+            await session.refresh(row)
+            if (
+                row.queue_state != OutfitPlanQueue.WAITING
+                or row.state != OutfitPlanState.PROJECTED
+            ):
+                continue  # pinned, worn or changed since the list was read
+            sent.add((day, occasion, bike))
+            row.queue_state = OutfitPlanQueue.RUNNING
+            await session.commit()
+            # The Build-around lock and the look-ahead, as GET /today and the
+            # week engine have them. The reserve is settled by the rule picks
+            # (no call); the one model call then runs with the result.
+            lock_id = await kept_lock(session, row.body)
+            projected = await _projection_before(session, profile, day)
+            _, held = await plan_reserved(
+                session,
+                day,
+                occasion,
+                bike,
+                projected=projected,
+                reserved=await _later_pinned_tops(session, profile, day),
+                lock_id=lock_id,
+                use_model=False,
+            )
+            # A fresh budget per row: one failure must not skip the rest.
+            plan = await make_plan(
+                session,
+                day,
+                occasion,
+                bike,
+                lock_id=lock_id,
+                budget={"failed": False},
+                deadline=deadline,
+                projected=projected,
+                reserved=held,
+            )
+            row = await session.get(OutfitPlan, (day, occasion, bike))
+            if row is None:
+                continue  # deleted while the call ran
+            await session.refresh(row)
+            note = plan["model_note"]
+            no_call = note in NO_CALL_NOTES
+            outage = is_outage(note)
+            if no_call or outage:
+                stop = True
+            if row.state != OutfitPlanState.PROJECTED:
+                # Pinned or worn while the call ran: the owner's row stays as
+                # it is, and the call earns it no strike.
+                if not no_call:
+                    calls += 1
+                row.queue_state = OutfitPlanQueue.NONE
+                row.queue_note = None
+            elif plan["lead"] is None:
+                # Nothing fits any more: there is nothing to rank.
+                row.queue_state = OutfitPlanQueue.NONE
+                row.queue_note = None
+            elif plan["ranked_by"] == "model":
+                calls += 1
+                if await store(session, plan, auto=True):
+                    result["ranked"] += 1
+                else:  # pinned or worn while it ran: the owner's row stays
+                    await session.refresh(row)
+                    if row.queue_state == OutfitPlanQueue.RUNNING:
+                        row.queue_state = OutfitPlanQueue.NONE
+                    await session.commit()
+                continue
+            elif no_call or outage:
+                # No call was made, or the model is down: not this row's
+                # fault, so no strike. It waits, with the reason.
+                if not no_call:
+                    calls += 1
+                row.queue_state = OutfitPlanQueue.WAITING
+                row.queue_note = note
+            else:
+                calls += 1
+                row.queue_attempts += 1
+                row.queue_note = note
+                result["struck"] += 1
+                if row.queue_attempts >= QUEUE_STRIKES:
+                    # `queue_state` already says failed: the note is the cause.
+                    row.queue_state = OutfitPlanQueue.FAILED
+                    row.queue_note = note or "The model could not rank this"
+                    result["failed"] += 1
+                else:
+                    row.queue_state = OutfitPlanQueue.WAITING
+            await session.commit()
+        return {**result, "waiting": await _waiting_count(session, first_day)}
+
+    @router.post("/plans/queue/run", response_model=QueueRunOut)
+    async def run_queue(
+        body: QueueRunIn | None = None,
+        session: AsyncSession = Depends(get_session),
+    ) -> dict[str, int]:
+        """The Today page's Try now: one model call for the next waiting
+        plan, no deadline. A body names the plan on screen, drained first
+        when it is waiting. 409 while the nightly step or a week plan runs."""
+        if job_lock.locked():
+            raise HTTPException(status_code=409, detail="Planning is already running")
+        async with job_lock:
+            target = (body.day, body.occasion, body.bike) if body else None
+            return await _drain(session, 1, None, target=target)
 
     @router.post("/week/plan", response_model=WeekOut)
     async def plan_week(
@@ -1624,7 +1998,7 @@ def create_closet_today_router(
             session, day, occasion, bike, extra=_transient(attributes)
         )
         plan["match"] = attributes
-        return await answer(session, day, plan, True)
+        return await answer(session, day, plan, True, queued=False)
 
     @router.post("/garments/from-match", status_code=201, response_model=GarmentOut)
     async def save_match(
@@ -1772,8 +2146,10 @@ def create_closet_today_router(
         profile = profile_out(await load_profile(session))
         occasion, bike = effective(profile, await load_override(session, day), day)
         week = [o for o in profile.get("weekly_occasions") or [] if o in OCCASIONS]
-        budget: dict[str, Any] = {"started": time.monotonic(), "failed": False}
+        budget: dict[str, Any] = {"failed": False}
+        deadline = time.monotonic() + JOB_DEADLINE_S
         plans = []
+        tried: set[tuple[date, str, bool]] = set()
         for chip in dict.fromkeys([occasion, *week]):
             kept = await session.get(OutfitPlan, (day, chip, bike))
             if kept is not None and kept.state != OutfitPlanState.PROJECTED:
@@ -1787,7 +2163,10 @@ def create_closet_today_router(
                     }
                 )
                 continue
-            plan = await make_plan(session, day, chip, bike, budget=budget)
+            plan = await make_plan(
+                session, day, chip, bike, budget=budget, deadline=deadline
+            )
+            tried.add((day, chip, bike))  # the drain below does not ask it again
             if plan["lead"] is not None:
                 await store(session, plan, auto=True)
             plans.append(
@@ -1797,6 +2176,29 @@ def create_closet_today_router(
                     "note": plan["model_note"],
                 }
             )
+        # The queue shares the nightly deadline; rows asked above wait for
+        # tomorrow night (or the button).
+        if budget["failed"]:
+            # The model just failed (quota, overload, timeout): another call
+            # would only strike an unrelated row for the same outage.
+            queue = {
+                "ranked": 0,
+                "struck": 0,
+                "failed": 0,
+                "waiting": await _waiting_count(session, day),
+                "skipped": "The model failed earlier in this run",
+            }
+        else:
+            queue = {
+                **await _drain(
+                    session,
+                    profile["plan_budget"],
+                    deadline,
+                    sent=tried,
+                    first_day=day,
+                ),
+                "skipped": None,
+            }
         if all(p["ranked_by"] is None for p in plans):
             state = "empty"
         elif all(p["ranked_by"] in ("model", None) for p in plans):
@@ -1816,6 +2218,7 @@ def create_closet_today_router(
             "ranked_by": plans[0]["ranked_by"],
             "note": next((p["note"] for p in plans if p["note"]), None),
             "plans": plans,
+            "queue": queue,
         }
         await _write_status(session, summary)
         logger.info("closet plan: %s", summary)

@@ -366,16 +366,19 @@ async def test_the_profile_reads_defaults_and_round_trips(sessionmaker_for_test)
                 "repeat_top_days": 4,
                 "repeat_outfit_weeks": 2,
                 "tag_budget": 8,
+                "plan_budget": 7,
             },
         )
         after = (await client.get("/api/closet/profile")).json()
     assert before["weekly_occasions"] == ["office"] * 5 + ["weekend"] * 2
     assert before["tag_budget"] == 5
+    assert before["plan_budget"] == 4
     assert before["spring_turn"] == "04-25"
     assert saved.status_code == 200
     assert after == saved.json()
     assert after["style_words"] == ["vintage", "understated"]
     assert after["tag_budget"] == 8
+    assert after["plan_budget"] == 7
     assert after["weekly_bike"][0] is True
     async with sessionmaker_for_test() as session:
         assert await session.scalar(select(func.count(ClosetProfile.id))) == 1
@@ -457,6 +460,9 @@ async def test_a_non_boolean_switch_is_422_and_changes_nothing(
         {"tag_budget": -1},
         {"tag_budget": 51},
         {"tag_budget": None},
+        {"plan_budget": -1},
+        {"plan_budget": 21},
+        {"plan_budget": None},
         {"sizes": {"hat": "L"}},
         {"coloring": {"eyes": "green"}},
         {"style_words": ["x" * 41]},

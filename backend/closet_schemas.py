@@ -183,6 +183,7 @@ class ProfileOut(BaseModel):
     repeat_top_days: int
     repeat_outfit_weeks: int
     tag_budget: int
+    plan_budget: int
     rank_images: bool
     occasions: list[str]
 
@@ -269,6 +270,9 @@ class TodayOut(BaseModel):
     # `match` on Match this's answer). A stored plan that no longer reads is
     # tolerated and planned again, so it cannot be a strict model.
     plan: dict[str, Any] | None
+    # The stored row's queue (#558): none, waiting, running or failed, and why.
+    queue_state: str | None
+    queue_note: str | None
     planned_just_now: bool
     worn: WornOut | None
     defaults: DefaultsOut
@@ -294,6 +298,21 @@ class PlanRunOut(BaseModel):
     note: str | None
 
 
+class QueueRunOut(BaseModel):
+    """`POST /plans/queue/run`, and `queue` in `plan.last_run`."""
+
+    ranked: int
+    struck: int
+    failed: int
+    waiting: int
+
+
+class NightlyQueueOut(QueueRunOut):
+    """The nightly step's `queue`: why the drain did not run, when it did not."""
+
+    skipped: str | None
+
+
 class PlanJobOut(BaseModel):
     """`POST /jobs/plan`: the summary it also stores as `plan.last_run`."""
 
@@ -306,6 +325,7 @@ class PlanJobOut(BaseModel):
     ranked_by: str | None
     note: str | None
     plans: list[PlanRunOut]
+    queue: NightlyQueueOut
 
 
 # --- Review (closet_review_routes) -------------------------------------------

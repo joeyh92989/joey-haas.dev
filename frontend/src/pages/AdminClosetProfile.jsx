@@ -296,6 +296,13 @@ export default function AdminClosetProfile() {
             50,
             '0 turns the nightly tagging off.',
           )}
+          {number(
+            'plan_budget',
+            adminCopy.closetProfile.planBudget,
+            0,
+            20,
+            adminCopy.closetProfile.planBudgetHelp,
+          )}
           <div className={GARMENT_LABEL}>
             <label>
               <input

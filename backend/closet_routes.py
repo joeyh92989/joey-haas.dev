@@ -154,6 +154,8 @@ MAX_NOTES = 2000
 MAX_BUILD_FIT = 500
 TAG_BUDGET_MAX = 50
 DEFAULT_TAG_BUDGET = 5  # the column's default (migration 0014)
+PLAN_BUDGET_MAX = 20
+DEFAULT_PLAN_BUDGET = 4  # the column's default (migration 0035)
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 TURN = re.compile(r"^\d{2}-\d{2}$")
 
@@ -243,6 +245,7 @@ class ProfileFields(BaseModel):
     repeat_top_days: int | None = None
     repeat_outfit_weeks: int | None = None
     tag_budget: int | None = None
+    plan_budget: int | None = None
     rank_images: Any = None
 
 
@@ -523,6 +526,10 @@ def apply_profile_fields(row: ClosetProfile, fields: ProfileFields) -> None:
         row.tag_budget = _bounded(
             _required(fields.tag_budget), 0, TAG_BUDGET_MAX, "The tagging budget"
         )
+    if "plan_budget" in given:
+        row.plan_budget = _bounded(
+            _required(fields.plan_budget), 0, PLAN_BUDGET_MAX, "The plan budget"
+        )
 
 
 def _required(value: int | None) -> int:
@@ -562,6 +569,7 @@ def profile_out(row: ClosetProfile | None) -> dict[str, Any]:
         repeat_top_days=5,
         repeat_outfit_weeks=3,
         tag_budget=DEFAULT_TAG_BUDGET,
+        plan_budget=DEFAULT_PLAN_BUDGET,
     )
     return {
         "sizes": dict(row.sizes or {}),
@@ -576,6 +584,7 @@ def profile_out(row: ClosetProfile | None) -> dict[str, Any]:
         "repeat_top_days": row.repeat_top_days,
         "repeat_outfit_weeks": row.repeat_outfit_weeks,
         "tag_budget": row.tag_budget,
+        "plan_budget": row.plan_budget,
         "occasions": list(OCCASIONS),
     }
 

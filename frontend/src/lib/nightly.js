@@ -203,13 +203,32 @@ function parsed(iso) {
 }
 
 /**
+ * The outfit-plan queue's words after the run's own: plans still waiting
+ * for the model, or why the queue did not run.
+ *
+ * @param {{waiting?: number, skipped?: string|null}|null|undefined} queue
+ *   `last_run.queue` from the plan job.
+ * @param {string} base The run's own note.
+ */
+function planQueueNote(queue, base) {
+  if (!queue) return base
+  const parts = [base]
+  if (queue.skipped) parts.push(`Queue skipped: ${queue.skipped}`)
+  if (queue.waiting > 0)
+    parts.push(
+      `${queue.waiting} ${queue.waiting === 1 ? 'plan' : 'plans'} waiting`,
+    )
+  return parts.join('. ')
+}
+
+/**
  * A Closet job's row from its status summary (`{at, state, ok?,
  * note?}`, or null before its first run): `GET /api/closet/status`. The jobs write their summary on a failed run
  * too, so a state in `job.failed` (default `["failed"]`) or `ok: false` is
  * a failed night.
  *
- * @param {{at?: string, state?: string, ok?: boolean, note?: string}|null|undefined} run
- * @param {{key: string, label: string, runNow: string, runWords?: string, firstRun?: string, hours: number, ok: string, quiet: Record<string, string>, failed?: string[]}} job
+ * @param {{at?: string, state?: string, ok?: boolean, note?: string, queue?: {waiting?: number, skipped?: string|null}}|null|undefined} run
+ * @param {{key: string, label: string, runNow: string, runWords?: string, firstRun?: string, hours: number, ok: string, quiet: Record<string, string>, failed?: string[], queueNote?: (queue: object|undefined, base: string) => string}} job
  *   `quiet` words the run states that succeeded without finding anything;
  *   `runWords` words the link to the page that shows the job: none of these
  *   links starts a job, so none says "Run now";
@@ -241,7 +260,8 @@ function runRow(run, job, age) {
   }
   // An ok run with a note degraded (the finder's template fallback when
   // the model could not rank): say so rather than the schedule line.
-  const summary = run.note || job.quiet[run.state] || job.ok
+  const base = run.note || job.quiet[run.state] || job.ok
+  const summary = job.queueNote ? job.queueNote(run.queue, base) : base
   return { ...row, summary, state: age(at, job.hours) }
 }
 
@@ -361,6 +381,7 @@ export function nightlyJobs(
           empty: 'Nothing to plan from',
           template: 'Planned without the model',
         },
+        queueNote: planQueueNote,
       },
       age,
     ),

@@ -121,12 +121,15 @@ describe('Item URLs (#479)', () => {
         '/shelf/hades/?x=1',
       ),
     )
-    // The slug form is then read by its slug.
-    expect(
-      fetch.mock.calls.some(([url]) =>
-        String(url).includes('/api/public/items/hades'),
-      ),
-    ).toBe(true)
+    // The slug form is then read by its slug. The re-read is a fetch after
+    // the URL changes, so wait for it: under CI load it lands a beat later.
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls.some(([url]) =>
+          String(url).includes('/api/public/items/hades'),
+        ),
+      ).toBe(true),
+    )
   })
 
   it('replaces the entry rather than adding one', async () => {

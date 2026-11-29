@@ -421,7 +421,12 @@ class LLMProvider(Protocol):
     """What the importer needs from a model."""
 
     async def complete_json(
-        self, prompt: str, schema: dict, images: list[Image] | None = None
+        self,
+        prompt: str,
+        schema: dict,
+        images: list[Image] | None = None,
+        *,
+        budget_seconds: float | None = None,
     ) -> dict: ...
 
 
@@ -506,7 +511,12 @@ class GeminiProvider:
         """
         images = images or []
         guard_payload_size(images)
-        budget = TOTAL_BUDGET_SECONDS if budget_seconds is None else budget_seconds
+        # A caller's deadline can only shorten the walk, never lengthen it.
+        budget = (
+            TOTAL_BUDGET_SECONDS
+            if budget_seconds is None
+            else min(budget_seconds, TOTAL_BUDGET_SECONDS)
+        )
         own_trace = trace is None
         trace = trace or CallTrace(len(images))
         try:
@@ -757,11 +767,16 @@ class AnthropicProvider:
         images: list[Image] | None = None,
         *,
         timeout: float = TIMEOUT,
+        budget_seconds: float | None = None,
         trace: CallTrace | None = None,
     ) -> dict:
-        """JSON for ``schema`` from Claude. A ``trace`` passed in is the
+        """JSON for ``schema`` from Claude. ``budget_seconds`` (a caller's
+        deadline) can only shorten ``timeout``. A ``trace`` passed in is the
         caller's to log."""
         import anthropic
+
+        if budget_seconds is not None:
+            timeout = min(timeout, budget_seconds)
 
         images = images or []
         guard_payload_size(images)
@@ -825,16 +840,32 @@ class ChainedProvider:
         self._anthropic = anthropic
 
     async def complete_json(
-        self, prompt: str, schema: dict, images: list[Image] | None = None
+        self,
+        prompt: str,
+        schema: dict,
+        images: list[Image] | None = None,
+        *,
+        budget_seconds: float | None = None,
     ) -> dict:
-        """JSON for ``schema``, free if possible, paid if not."""
+        """JSON for ``schema``, free if possible, paid if not.
+
+        ``budget_seconds`` caps the whole call, Gemini and the handoff alike.
+        Claude's share of it is ANTHROPIC_RESERVE_SECONDS, or half the budget
+        when that is smaller; Gemini gets the rest (never more than its usual
+        TOTAL_BUDGET_SECONDS - ANTHROPIC_RESERVE_SECONDS). Claude's timeout is
+        what is left of the budget, and with under MIN_ATTEMPT_SECONDS left
+        it is not asked and the Gemini error is raised. None: no cap."""
         trace = CallTrace(len(images or []))
+        gemini_budget = TOTAL_BUDGET_SECONDS - ANTHROPIC_RESERVE_SECONDS
+        if budget_seconds is not None:
+            claude_share = min(ANTHROPIC_RESERVE_SECONDS, budget_seconds / 2)
+            gemini_budget = min(gemini_budget, budget_seconds - claude_share)
         try:
             result = await self._gemini.complete_json(
                 prompt,
                 schema,
                 images,
-                budget_seconds=TOTAL_BUDGET_SECONDS - ANTHROPIC_RESERVE_SECONDS,
+                budget_seconds=gemini_budget,
                 final=False,
                 trace=trace,
             )
@@ -849,6 +880,12 @@ class ChainedProvider:
 
         logger.debug("llm handing off to %s: %s", self._anthropic.model, gemini_error)
         timeout = max(TOTAL_BUDGET_SECONDS - trace.elapsed(), ANTHROPIC_RESERVE_SECONDS)
+        if budget_seconds is not None:
+            left = budget_seconds - trace.elapsed()
+            if left < MIN_ATTEMPT_SECONDS:
+                trace.log_failure()
+                raise gemini_error
+            timeout = min(timeout, left)
         try:
             result = await self._anthropic.complete_json(
                 prompt, schema, images, timeout=timeout, trace=trace

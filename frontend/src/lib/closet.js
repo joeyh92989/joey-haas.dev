@@ -1,9 +1,10 @@
 /**
  * The Closet's pure helpers: labels, the season window, the tile's stat line
- * and the page's filter. No fetches and no React, so each is tested alone.
+ * and the page's filter. No React, and no fetches but `runPlanQueue`, so each
+ * is tested alone.
  */
 import { adminCopy } from '../content/adminCopy.js'
-import { API_URL } from './api.js'
+import { API_URL, apiFetch } from './api.js'
 import { DAY, DENVER_TIME, WEEKDAY_LONG_DAY, denverDay } from './formatDate.js'
 
 /** The grid/list choice, under the admin namespace like the shelf's own. */
@@ -323,6 +324,7 @@ export function profileForm(body) {
     repeat_top_days: String(body.repeat_top_days),
     repeat_outfit_weeks: String(body.repeat_outfit_weeks),
     tag_budget: String(body.tag_budget),
+    plan_budget: String(body.plan_budget),
     rank_images: body.rank_images === true,
   }
 }
@@ -351,6 +353,7 @@ export function profileBody(form, loaded) {
     repeat_top_days: numberOrNull(form.repeat_top_days),
     repeat_outfit_weeks: numberOrNull(form.repeat_outfit_weeks),
     tag_budget: numberOrNull(form.tag_budget),
+    plan_budget: numberOrNull(form.plan_budget),
   }
 }
 
@@ -537,4 +540,28 @@ export function outfitReason(outfit) {
   if (!reason) return TEMPLATE_NOTE
   if (/[.!?]$/.test(reason)) return `${reason} Picked without the model.`
   return `${reason} · ${TEMPLATE_NOTE}`
+}
+
+/**
+ * Try now: `POST /api/closet/plans/queue/run` gives the next waiting plan one
+ * model call; `target` (`{day, occasion, bike}`, the plan on screen) is
+ * drained first when it is waiting. `busy` is the 409 (the nightly step or a week plan holds the
+ * lock); a failed request resolves `{ ok: false }`.
+ *
+ * @param {{day: string, occasion: string, bike: boolean}|null} [target]
+ * @returns {Promise<{ok: boolean, busy: boolean, status: number}>}
+ */
+export async function runPlanQueue(target = null) {
+  const response = await apiFetch('/api/closet/plans/queue/run', {
+    method: 'POST',
+    ...(target && {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(target),
+    }),
+  })
+  return {
+    ok: response.ok,
+    busy: response.status === 409,
+    status: response.status,
+  }
 }

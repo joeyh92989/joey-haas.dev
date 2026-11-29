@@ -50,9 +50,11 @@ class FakeProvider:
     def __init__(self, *answers):
         self.answers = list(answers)
         self.calls: list[tuple[str, int]] = []
+        self.budgets: list[float | None] = []
 
-    async def complete_json(self, prompt, schema, images=None):
+    async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
         self.calls.append((prompt, len(images or [])))
+        self.budgets.append(budget_seconds)
         item = self.answers.pop(0) if self.answers else None
         if isinstance(item, Exception):
             raise item
@@ -713,11 +715,150 @@ async def test_the_plan_job_stops_calling_a_failing_model(sessionmaker_for_test)
     assert await count(sessionmaker_for_test, OutfitPlan) == 6
 
 
+class FakeClock:
+    """Stands in for the `time` module inside closet_today_routes."""
+
+    def __init__(self, now=1000.0):
+        self.now = now
+
+    def monotonic(self):
+        return self.now
+
+
+class SlowProvider(FakeProvider):
+    """Each call spends `spend` seconds of the fake clock, then answers."""
+
+    def __init__(self, clock, spend, *answers):
+        super().__init__(*answers)
+        self.clock = clock
+        self.spend = spend
+
+    async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
+        try:
+            return await super().complete_json(prompt, schema, images, budget_seconds)
+        finally:
+            self.clock.now += self.spend
+
+
+def test_the_nightly_deadline_is_270_seconds_and_calls_need_20():
+    assert closet_today_routes.JOB_DEADLINE_S == 270
+    assert closet_today_routes.MIN_CALL_SECONDS == 20
+    assert not hasattr(closet_today_routes, "JOB_MODEL_BUDGET_S")
+
+
+async def test_a_plan_job_call_never_gets_more_than_what_is_left(
+    sessionmaker_for_test, monkeypatch
+):
+    await seed(sessionmaker_for_test)
+    clock = FakeClock()
+    monkeypatch.setattr(closet_today_routes, "time", clock)
+    provider = SlowProvider(clock, 130, *[first_of_each_slot] * 6)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        await client.post("/api/closet/jobs/plan")
+    # Each answer succeeds and takes 130 s (the seed has two ranked chips):
+    # the second call gets what the first left, 270 - 130.
+    assert provider.budgets == [270, 140]
+
+
+async def test_a_plan_job_call_is_cut_off_at_the_deadline(
+    sessionmaker_for_test, monkeypatch
+):
+    await seed(sessionmaker_for_test)
+    monkeypatch.setattr(closet_today_routes, "JOB_DEADLINE_S", 0.2)
+    monkeypatch.setattr(closet_today_routes, "MIN_CALL_SECONDS", 0)
+
+    class Sleeper(FakeProvider):
+        async def complete_json(self, prompt, schema, images=None, **kwargs):
+            self.calls.append((prompt, 0))
+            await asyncio.sleep(5)
+
+    provider = Sleeper()
+    async with client_for(sessionmaker_for_test, provider) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    assert len(provider.calls) == 1  # the timeout is a failure: the rest skip
+    assert "did not answer in time" in summary["plans"][0]["note"]
+    assert summary["plans"][1]["note"] == closet_today_routes.JOB_SKIP_FAILED
+
+
+async def test_the_plan_job_works_with_the_anthropic_only_provider(
+    sessionmaker_for_test, monkeypatch
+):
+    import sys
+
+    from llm import AnthropicProvider
+
+    timeouts = []
+
+    class Client:
+        def __init__(self, **kwargs):
+            timeouts.append(kwargs["timeout"])
+            self.messages = self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def create(self, **_kwargs):
+            raise LLMError("stop here")
+
+    sdk = type("SDK", (), {"AsyncAnthropic": Client, "APIError": RuntimeError})
+    monkeypatch.setitem(sys.modules, "anthropic", sdk)
+    await seed(sessionmaker_for_test)
+    async with client_for(
+        sessionmaker_for_test, AnthropicProvider(api_key="k")
+    ) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    # The call reached the SDK with the deadline-capped timeout (no TypeError).
+    assert timeouts and timeouts[0] <= closet_today_routes.JOB_DEADLINE_S
+    assert "unexpectedly" not in str(summary)
+
+
+async def test_a_plan_job_with_under_20_seconds_left_makes_no_call(
+    sessionmaker_for_test, monkeypatch
+):
+    await seed(sessionmaker_for_test)
+    clock = FakeClock()
+    monkeypatch.setattr(closet_today_routes, "time", clock)
+    # The first chip's call spends 251 s of the 270: 19 s are left.
+    provider = SlowProvider(clock, 251, {"titles": []})
+    async with client_for(sessionmaker_for_test, provider) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    assert len(provider.calls) == 1
+    assert summary["plans"][1]["note"] == closet_today_routes.JOB_SKIP_TIME
+    assert summary["ok"] is True
+
+
+async def test_the_text_retry_is_skipped_when_the_photo_call_used_the_time(
+    sessionmaker_for_test, monkeypatch
+):
+    ids = await seed(sessionmaker_for_test)
+    await paint(sessionmaker_for_test, ids)
+    await switch_on(sessionmaker_for_test)
+    clock = FakeClock()
+    monkeypatch.setattr(closet_today_routes, "time", clock)
+    provider = SlowProvider(clock, 255, LLMError("timed out"))
+    async with client_for(sessionmaker_for_test, provider) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    assert [n for _, n in provider.calls] == [11]  # photos once, no retry
+    assert provider.budgets == [270]
+    assert summary["plans"][0]["note"] == closet_today_routes.JOB_SKIP_TIME
+
+
+async def test_a_request_plan_passes_no_budget(sessionmaker_for_test):
+    await seed(sessionmaker_for_test)
+    provider = FakeProvider(None)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        await client.get("/api/closet/today")
+    assert provider.budgets == [None]
+
+
 async def test_the_plan_job_out_of_time_makes_no_call(
     sessionmaker_for_test, monkeypatch
 ):
     await seed(sessionmaker_for_test)
-    monkeypatch.setattr(closet_today_routes, "JOB_MODEL_BUDGET_S", -1)
+    monkeypatch.setattr(closet_today_routes, "JOB_DEADLINE_S", -1)
     provider = FakeProvider()
     async with client_for(sessionmaker_for_test, provider) as client:
         summary = (await client.post("/api/closet/jobs/plan")).json()
@@ -1001,9 +1142,9 @@ class ImageProvider(FakeProvider):
         super().__init__(*answers)
         self.sent: list[list] = []
 
-    async def complete_json(self, prompt, schema, images=None):
+    async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
         self.sent.append(list(images or []))
-        return await super().complete_json(prompt, schema, images)
+        return await super().complete_json(prompt, schema, images, budget_seconds)
 
 
 def colour_of(image) -> tuple[int, int, int]:

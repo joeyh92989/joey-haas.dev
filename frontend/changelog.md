@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-11-29
+
+- Behind the scenes: plans the model could not rank are now queued and tried again overnight, within a nightly budget of model calls, and the outfit planner can no longer run past its time limit. Today says when a plan is waiting for the model, and the Jobs page counts the plans still waiting.
+
 ## 2026-11-25
 
 - Behind the scenes: the outfit planner can now rank from photos of the shortlisted pieces, not only their descriptions. It is a checkbox on the closet's Profile page, off until it is switched on, and a plan ranked that way says on Today how many pieces had a photo and how many did not.

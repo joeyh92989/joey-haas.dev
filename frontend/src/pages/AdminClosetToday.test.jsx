@@ -79,6 +79,8 @@ function plan(extra = {}) {
 
 function answer(extra = {}, planExtra = {}) {
   return {
+    queue_state: 'none',
+    queue_note: null,
     plan: plan(planExtra),
     planned_just_now: false,
     worn: null,
@@ -413,6 +415,183 @@ describe('AdminClosetToday', () => {
     // The pressed occasion stays when Bike is pressed.
     expect(calls.at(-1).url).toMatch(/occasion=date&bike=true$/)
     expect(calls.every((c) => c.method === 'GET')).toBe(true)
+  })
+
+  it.each(['waiting', 'running'])(
+    'keeps the picks and says a %s plan tries again tonight',
+    async (queue_state) => {
+      stub({ 'GET /api/closet/today': answer({ queue_state }) })
+      renderPage()
+      await screen.findByText('navy oxford')
+      expect(
+        screen.getByText('Waiting for the model. It tries again tonight.'),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('says a failed plan could not be ranked after three tries', async () => {
+    stub({
+      'GET /api/closet/today': answer({
+        queue_state: 'failed',
+        queue_note: 'The model’s answer couldn’t be read (ValueError)',
+      }),
+    })
+    renderPage()
+    await screen.findByText('navy oxford')
+    expect(
+      screen.getByText(
+        'The model could not rank this after three tries: The model’s answer couldn’t be read (ValueError)',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('says a failed plan with no note without a cause', async () => {
+    stub({ 'GET /api/closet/today': answer({ queue_state: 'failed' }) })
+    renderPage()
+    await screen.findByText('navy oxford')
+    expect(
+      screen.getByText('The model could not rank this after three tries.'),
+    ).toBeInTheDocument()
+  })
+
+  describe('Try now', () => {
+    const RUN = 'POST /api/closet/plans/queue/run'
+    const RAN = { ranked: 1, struck: 0, failed: 0, waiting: 0 }
+
+    function reads(...answers) {
+      let n = 0
+      return () => answers[Math.min(n++, answers.length - 1)]
+    }
+
+    it('shows on a waiting plan only, a 44px phone target', async () => {
+      stub({ 'GET /api/closet/today': answer({ queue_state: 'waiting' }) })
+      renderPage()
+      await screen.findByText('navy oxford')
+      const button = screen.getByRole('button', { name: 'Try now' })
+      expect(button.className).toContain('max-[700px]:min-h-11')
+    })
+
+    it.each(['none', 'running', 'failed'])(
+      'is absent for a %s plan',
+      async (queue_state) => {
+        stub({ 'GET /api/closet/today': answer({ queue_state }) })
+        renderPage()
+        await screen.findByText('navy oxford')
+        expect(screen.queryByRole('button', { name: 'Try now' })).toBeNull()
+      },
+    )
+
+    it('runs the queue, reads the plan again and says it was ranked', async () => {
+      const calls = stub({
+        'GET /api/closet/today': reads(
+          answer({ queue_state: 'waiting' }),
+          answer({ queue_state: 'none' }),
+        ),
+        [RUN]: RAN,
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await userEvent.click(screen.getByRole('button', { name: 'Try now' }))
+      expect(
+        await screen.findByText('Ranked by the model.'),
+      ).toBeInTheDocument()
+      expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+        'GET /api/closet/today',
+        RUN,
+        'GET /api/closet/today',
+      ])
+      expect(screen.queryByRole('button', { name: 'Try now' })).toBeNull()
+    })
+
+    it('says why the plan is still waiting', async () => {
+      stub({
+        'GET /api/closet/today': reads(
+          answer({ queue_state: 'waiting' }),
+          answer({
+            queue_state: 'waiting',
+            queue_note: "Gemini's daily quota is used up",
+          }),
+        ),
+        [RUN]: { ...RAN, ranked: 0, waiting: 1 },
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await userEvent.click(screen.getByRole('button', { name: 'Try now' }))
+      expect(
+        await screen.findByText(
+          "Still waiting: Gemini's daily quota is used up",
+        ),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Try now' })).toBeEnabled()
+    })
+
+    it('sends the plan in view, and says no extra line when it failed', async () => {
+      const calls = stub({
+        'GET /api/closet/today': reads(
+          answer({ queue_state: 'waiting' }),
+          answer({
+            queue_state: 'failed',
+            queue_note: 'The model’s answer couldn’t be read (ValueError)',
+          }),
+        ),
+        [RUN]: { ...RAN, ranked: 0, struck: 1, failed: 1 },
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await userEvent.click(screen.getByRole('button', { name: 'Try now' }))
+      expect(
+        await screen.findByText(/could not rank this after three tries/),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/Still waiting/)).toBeNull()
+      expect(screen.queryByText('Ranked by the model.')).toBeNull()
+      expect(calls.find((c) => c.method === 'POST').body).toEqual({
+        day: '2026-11-09',
+        occasion: 'office',
+        bike: false,
+      })
+    })
+
+    it('says planning is already running on a 409', async () => {
+      const calls = stub({
+        'GET /api/closet/today': answer({ queue_state: 'waiting' }),
+        [RUN]: json({ detail: 'Planning is already running' }, 409),
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await userEvent.click(screen.getByRole('button', { name: 'Try now' }))
+      expect(
+        await screen.findByText('Planning is already running.'),
+      ).toBeInTheDocument()
+      expect(calls.filter((c) => c.method === 'GET')).toHaveLength(1)
+    })
+
+    it('shows a pending state and disables the button while it runs', async () => {
+      let finish
+      stub({
+        'GET /api/closet/today': reads(
+          answer({ queue_state: 'waiting' }),
+          answer({ queue_state: 'none' }),
+        ),
+        [RUN]: () => new Promise((resolve) => (finish = () => resolve(RAN))),
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await userEvent.click(screen.getByRole('button', { name: 'Try now' }))
+      expect(screen.getByText('Asking the model…')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Try now' })).toBeDisabled()
+      finish()
+      expect(
+        await screen.findByText('Ranked by the model.'),
+      ).toBeInTheDocument()
+    })
+  })
+
+  it('says nothing about the queue when the plan is not queued', async () => {
+    stub({ 'GET /api/closet/today': answer() })
+    renderPage()
+    await screen.findByText('navy oxford')
+    expect(screen.queryByText(/Waiting for the model/)).toBeNull()
+    expect(screen.queryByText(/could not rank this/)).toBeNull()
   })
 
   it('builds around a garment, and a second press unlocks', async () => {
