@@ -1,5 +1,13 @@
 # Learnings
 
+### 2026-11-29 · decision · Plan state lives on the plan row, and effective() picks the day's row
+Week plans add `state` (projected, pinned, worn) to `outfit_plans` and a `closet_day_overrides` table, rather than a `week_plans` table keyed by day or a re-keyed `outfit_plans` (destructive). The cost is that "the plan for Thursday" is found from the override and the weekly pattern, so `effective()` is the only way any code picks the day's row.
+PR #660 · docs/planning/2026-11-29-closet-week-engine-design.md
+
+### 2026-11-29 · lesson · A new row state must be checked against every old writer of the row
+Adding `pinned` and `worn` to `outfit_plans` left the nightly job, `GET /today` and `POST /plan` overwriting pinned rows through the old `store()` upsert; per-task reviews passed and only the branch-wide `/code-review` caught it. A planned day seeded into the week projection was also counted twice when it was already in `wears`. When a table gains a state, list every insert, update and delete of it in the plan and say what each does with each state.
+PR #660 · docs/planning/2026-11-29-closet-week-engine-design.md
+
 ### 2026-11-24 · decision · Piece feedback is its own table, and a lock beats it
 Turning a piece down is a `garment_feedback` row (kind, optional occasion, optional day), not columns on `garments` or a one-piece `outfits` row: it holds every scope, keeps outfit rows meaning outfits, and gives the Closet page its history. A lock on a turned-down piece keeps the piece, because the lock is the newer and more explicit choice; feedback never edits a tag.
 PR #657 · docs/planning/2026-11-24-closet-piece-feedback-design.md
