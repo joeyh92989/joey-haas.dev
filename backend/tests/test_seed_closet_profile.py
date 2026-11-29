@@ -3,6 +3,7 @@
 import importlib.util
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
@@ -35,6 +36,7 @@ async def _store(sessionmaker, **fields) -> None:
         await session.commit()
 
 
+@pytest.mark.asyncio
 async def test_a_dry_run_writes_nothing(sessionmaker_for_test):
     await _store(sessionmaker_for_test, weekly_occasions=list(DEFAULT_WEEK))
     report = await _seed(sessionmaker_for_test, apply=False)
@@ -43,11 +45,13 @@ async def test_a_dry_run_writes_nothing(sessionmaker_for_test):
     assert row.style_words == [] and row.weekly_occasions == DEFAULT_WEEK
 
 
+@pytest.mark.asyncio
 async def test_a_dry_run_creates_no_row(sessionmaker_for_test):
     await _seed(sessionmaker_for_test, apply=False)
     assert await _profile(sessionmaker_for_test) is None
 
 
+@pytest.mark.asyncio
 async def test_apply_sets_both_fields_and_creates_a_missing_row(sessionmaker_for_test):
     await _seed(sessionmaker_for_test, apply=True)
     row = await _profile(sessionmaker_for_test)
@@ -57,6 +61,7 @@ async def test_apply_sets_both_fields_and_creates_a_missing_row(sessionmaker_for
     ]  # fmt: skip
 
 
+@pytest.mark.asyncio
 async def test_apply_over_the_default_week_and_empty_words(sessionmaker_for_test):
     await _store(sessionmaker_for_test, weekly_occasions=list(DEFAULT_WEEK))
     await _seed(sessionmaker_for_test, apply=True)
@@ -65,6 +70,7 @@ async def test_apply_over_the_default_week_and_empty_words(sessionmaker_for_test
     assert row.style_words == script.STYLE_WORDS
 
 
+@pytest.mark.asyncio
 async def test_a_second_apply_changes_nothing(sessionmaker_for_test):
     await _seed(sessionmaker_for_test, apply=True)
     first = await _profile(sessionmaker_for_test)
@@ -74,6 +80,7 @@ async def test_a_second_apply_changes_nothing(sessionmaker_for_test):
     assert second.updated_at == first.updated_at
 
 
+@pytest.mark.asyncio
 async def test_edited_values_are_kept(sessionmaker_for_test):
     edited_week = ["office"] * 4 + ["wfh"] + ["weekend"] * 2
     await _store(
@@ -88,9 +95,36 @@ async def test_edited_values_are_kept(sessionmaker_for_test):
     assert row.weekly_occasions == edited_week
 
 
+@pytest.mark.asyncio
 async def test_dislikes_are_never_touched(sessionmaker_for_test):
     await _store(sessionmaker_for_test, dislikes=["logos", "itchy wool"])
     await _seed(sessionmaker_for_test, apply=True)
     row = await _profile(sessionmaker_for_test)
     assert row.dislikes == ["logos", "itchy wool"]
     assert row.style_words == script.STYLE_WORDS
+
+
+def test_local_target_uses_database_url(monkeypatch):
+    monkeypatch.setattr(
+        script, "load_config", lambda: SimpleNamespace(database_url="local-name")
+    )
+    monkeypatch.setenv("DATABASE_URL_DIRECT", "neon-name")
+    assert script.resolve_url("local") == "local-name"
+
+
+def test_neon_target_uses_database_url_direct(monkeypatch):
+    monkeypatch.setattr(
+        script, "load_config", lambda: SimpleNamespace(database_url="local-name")
+    )
+    monkeypatch.setenv("DATABASE_URL_DIRECT", "neon-name")
+    assert script.resolve_url("neon") == "neon-name"
+
+
+def test_neon_target_without_the_variable_stops(monkeypatch, tmp_path):
+    monkeypatch.delenv("DATABASE_URL_DIRECT", raising=False)
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    import migrate_neon
+
+    monkeypatch.setattr(migrate_neon, "main_checkout_env", lambda: tmp_path / ".env")
+    with pytest.raises(SystemExit):
+        script.resolve_url("neon")

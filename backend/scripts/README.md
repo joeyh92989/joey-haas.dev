@@ -708,17 +708,25 @@ script sets `style_words` to `casual`, `smart casual`, `put together` and the
 week, Monday first, to `wfh`, `office`, `office`, `office`, `wfh`, `weekend`,
 `weekend`. `DEFAULT_WEEK` in `closet_routes.py` is unchanged.
 
-**Run** (dry run first; `--apply` writes):
+**Target:** `--target local` (default) uses `DATABASE_URL` from `backend/.env`,
+which may be the local dev database. `--target neon` uses `DATABASE_URL_DIRECT`,
+the way `migrate_neon.py` does (from the environment, else the main checkout's
+`backend/.env`). The output starts with `Target: local` or `Target: neon`,
+never the URL.
+
+**Run in production**, from the main checkout (dry run first, then apply):
 
 ```sh
 cd backend
-./.venv/bin/python scripts/seed_closet_profile.py
-./.venv/bin/python scripts/seed_closet_profile.py --apply
+./.venv/bin/python scripts/seed_closet_profile.py --target neon
+./.venv/bin/python scripts/seed_closet_profile.py --target neon --apply
 ```
 
-**Needs** `backend/.env`, read through `load_config()` as the API reads it,
-so every required variable must be set. It uses `DATABASE_URL`. Output shows
-the fields before and after, never the connection string.
+Without `--target neon` the script touches the local database only.
+
+**Needs** `DATABASE_URL_DIRECT` for `--target neon`; for local, `backend/.env`
+with every variable `load_config()` requires. Output shows the fields before
+and after, never a connection string.
 
 **Safe to re-run:** a field is written only while it is empty (or, for the
 week, still the default). A value edited on the Profile page is reported as

@@ -5,13 +5,17 @@ only while it still holds its default or an empty value. A field Joey has
 edited is kept and reported. `dislikes` and every other field are never read
 or written. The row is created when it does not exist yet.
 
-Dry run by default. Reads DATABASE_URL through load_config(), as the API does.
+Dry run by default. `--target local` (the default) reads DATABASE_URL through
+load_config(), as the API does. `--target neon` reads DATABASE_URL_DIRECT the
+way migrate_neon.py does: from the environment, else from the main checkout's
+backend/.env, so it works from a worktree. Only the target's name is printed.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 from pathlib import Path
 
@@ -66,9 +70,37 @@ async def seed(session: AsyncSession, apply: bool) -> list[tuple[str, str, list,
     return report
 
 
-async def run(apply: bool) -> None:
-    config = load_config()
-    engine, factory = create_engine_and_sessionmaker(config.database_url)
+NEON_VARIABLE = "DATABASE_URL_DIRECT"
+
+
+def neon_url() -> str:
+    """DATABASE_URL_DIRECT, from the environment or the main checkout's .env."""
+    url = os.environ.get(NEON_VARIABLE)
+    if url:
+        return url
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import migrate_neon
+
+    env_file = migrate_neon.main_checkout_env()
+    url = (
+        migrate_neon.read_variable(env_file.read_text()) if env_file.exists() else None
+    )
+    if not url:
+        raise SystemExit(f"{NEON_VARIABLE} is not set in the environment or {env_file}")
+    return url
+
+
+def resolve_url(target: str) -> str:
+    """The database URL for `local` (DATABASE_URL) or `neon` (DATABASE_URL_DIRECT)."""
+    if target == "neon":
+        return neon_url()
+    return load_config().database_url
+
+
+async def run(apply: bool, target: str = "local") -> None:
+    url = resolve_url(target)
+    print(f"Target: {target}")
+    engine, factory = create_engine_and_sessionmaker(url)
     try:
         async with factory() as session:
             for field, outcome, before, after in await seed(session, apply):
@@ -88,7 +120,14 @@ def main() -> None:
     parser.add_argument(
         "--apply", action="store_true", help="write the fields (default: dry run)"
     )
-    asyncio.run(run(parser.parse_args().apply))
+    parser.add_argument(
+        "--target",
+        choices=("local", "neon"),
+        default="local",
+        help="local: DATABASE_URL; neon: DATABASE_URL_DIRECT (default: local)",
+    )
+    args = parser.parse_args()
+    asyncio.run(run(args.apply, args.target))
 
 
 if __name__ == "__main__":
