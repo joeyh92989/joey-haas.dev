@@ -544,14 +544,20 @@ export function outfitReason(outfit) {
 
 /**
  * Try now: `POST /api/closet/plans/queue/run` gives the next waiting plan one
- * model call. `busy` is the 409 (the nightly step or a week plan holds the
+ * model call; `target` (`{day, occasion, bike}`, the plan on screen) is
+ * drained first when it is waiting. `busy` is the 409 (the nightly step or a week plan holds the
  * lock); a failed request resolves `{ ok: false }`.
  *
+ * @param {{day: string, occasion: string, bike: boolean}|null} [target]
  * @returns {Promise<{ok: boolean, busy: boolean, status: number}>}
  */
-export async function runPlanQueue() {
+export async function runPlanQueue(target = null) {
   const response = await apiFetch('/api/closet/plans/queue/run', {
     method: 'POST',
+    ...(target && {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(target),
+    }),
   })
   return {
     ok: response.ok,

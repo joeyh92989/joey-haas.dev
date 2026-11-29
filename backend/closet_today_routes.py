@@ -239,6 +239,14 @@ class WornGarment(BaseModel):
     id: uuid.UUID
 
 
+class QueueRunIn(BaseModel):
+    """Try now's optional target: the plan on screen, drained first."""
+
+    day: date
+    occasion: str
+    bike: bool
+
+
 class PlanIn(BaseModel):
     occasion: str | None = None
     bike: bool | None = None
@@ -1485,7 +1493,10 @@ def create_closet_today_router(
             tops |= (await _body_day(session, later.day, later.body))[1]
         return frozenset(tops)
 
-    async def _waiting_count(session: AsyncSession) -> int:
+    async def _waiting_count(
+        session: AsyncSession, first_day: date | None = None
+    ) -> int:
+        """Waiting plans the drain would take from `first_day` (default today)."""
         return (
             await session.scalar(
                 select(func.count())
@@ -1493,7 +1504,7 @@ def create_closet_today_router(
                 .where(
                     OutfitPlan.queue_state == OutfitPlanQueue.WAITING,
                     OutfitPlan.queue_attempts < QUEUE_STRIKES,
-                    OutfitPlan.day >= today(),
+                    OutfitPlan.day >= (first_day or today()),
                     OutfitPlan.state == OutfitPlanState.PROJECTED,
                 )
             )
@@ -1506,12 +1517,15 @@ def create_closet_today_router(
         deadline: float | None,
         sent: set[tuple[date, str, bool]] | None = None,
         first_day: date | None = None,
+        target: tuple[date, str, bool] | None = None,
     ) -> dict[str, int]:
         """The plan queue (#558), after the tag queue's `_run`: up to `budget`
         model calls, one per waiting row, day by day. `sent` is the rows
         already asked this run (the nightly step passes its own). Rows are
         taken from `first_day` (default today): the nightly run starts at
-        tomorrow, since it runs in the evening and today's rows are spent.
+        tomorrow, since it runs in the evening and today's rows are spent;
+        `waiting` counts from there too. `target` (Try now's plan on screen)
+        is drained first when it is waiting.
 
         An unusable answer (or another non-transient error) is a strike with
         the model's note (the third makes the row `failed`, the note then being
@@ -1542,6 +1556,8 @@ def create_closet_today_router(
                 .order_by(OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.bike)
             )
         ).all()
+        if target is not None and target in {tuple(r) for r in rows}:
+            rows = [target, *(r for r in rows if tuple(r) != target)]
         for day, occasion, bike in rows:
             if calls >= budget or stop:
                 break
@@ -1636,18 +1652,21 @@ def create_closet_today_router(
                 else:
                     row.queue_state = OutfitPlanQueue.WAITING
             await session.commit()
-        return {**result, "waiting": await _waiting_count(session)}
+        return {**result, "waiting": await _waiting_count(session, first_day)}
 
     @router.post("/plans/queue/run", response_model=QueueRunOut)
     async def run_queue(
+        body: QueueRunIn | None = None,
         session: AsyncSession = Depends(get_session),
     ) -> dict[str, int]:
         """The Today page's Try now: one model call for the next waiting
-        plan, no deadline. 409 while the nightly step or a week plan runs."""
+        plan, no deadline. A body names the plan on screen, drained first
+        when it is waiting. 409 while the nightly step or a week plan runs."""
         if job_lock.locked():
             raise HTTPException(status_code=409, detail="Planning is already running")
         async with job_lock:
-            return await _drain(session, 1, None)
+            target = (body.day, body.occasion, body.bike) if body else None
+            return await _drain(session, 1, None, target=target)
 
     @router.post("/week/plan", response_model=WeekOut)
     async def plan_week(
@@ -2166,7 +2185,7 @@ def create_closet_today_router(
                 "ranked": 0,
                 "struck": 0,
                 "failed": 0,
-                "waiting": await _waiting_count(session),
+                "waiting": await _waiting_count(session, day),
                 "skipped": "The model failed earlier in this run",
             }
         else:

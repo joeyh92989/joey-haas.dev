@@ -507,6 +507,14 @@ describe('runPlanQueue', () => {
     expect(url).toMatch(/\/api\/closet\/plans\/queue\/run$/)
     expect(options).toMatchObject({ method: 'POST', credentials: 'include' })
   })
+  it('sends the plan in view as the target', async () => {
+    const fetchMock = stubFetch(200)
+    const target = { day: '2026-11-10', occasion: 'office', bike: false }
+    await runPlanQueue(target)
+    const [, options] = fetchMock.mock.calls[0]
+    expect(JSON.parse(options.body)).toEqual(target)
+    expect(options.headers).toEqual({ 'Content-Type': 'application/json' })
+  })
   it('reads a 409 as busy', async () => {
     stubFetch(409)
     expect(await runPlanQueue()).toEqual({ ok: false, busy: true, status: 409 })

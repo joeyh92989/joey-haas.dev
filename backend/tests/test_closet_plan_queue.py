@@ -468,7 +468,31 @@ async def test_the_nightly_drain_starts_at_tomorrow(sessionmaker_for_test):
     assert today_row.queue_state == OutfitPlanQueue.WAITING
     assert today_row.body["ranked_by"] == "template"
     assert later.body["ranked_by"] == "model"
-    assert summary["queue"]["waiting"] == 1
-    # The button keeps today.
+    # The count is the nightly's own: today's row is not promised.
+    assert summary["queue"]["waiting"] == 0
+    # The button keeps today (and counts it).
     result = await drain(sessionmaker_for_test, answers())
     assert result.json()["ranked"] == 1
+
+
+async def test_the_button_drains_the_plan_in_view_first(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 3)
+    middle = DAY + timedelta(days=1)
+    first, second, third = await rows(sessionmaker_for_test)
+    target = {
+        "day": middle.isoformat(),
+        "occasion": second.occasion,
+        "bike": second.bike,
+    }
+    async with client_for(sessionmaker_for_test, answers()) as client:
+        result = await client.post("/api/closet/plans/queue/run", json=target)
+    assert result.json() == {"ranked": 1, "struck": 0, "failed": 0, "waiting": 2}
+    found = await rows(sessionmaker_for_test)
+    assert [r.body["ranked_by"] for r in found] == ["template", "model", "template"]
+    # A target that is not waiting leaves the order as it is.
+    async with client_for(sessionmaker_for_test, answers()) as client:
+        again = await client.post("/api/closet/plans/queue/run", json=target)
+    assert again.json()["ranked"] == 1
+    found = await rows(sessionmaker_for_test)
+    assert [r.body["ranked_by"] for r in found] == ["model", "model", "template"]

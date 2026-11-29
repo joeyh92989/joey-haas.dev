@@ -523,7 +523,15 @@ export default function AdminClosetToday() {
     setTried('')
     let refetch = false
     try {
-      const run = await runPlanQueue()
+      const run = await runPlanQueue(
+        answer.plan
+          ? {
+              day: answer.plan.day,
+              occasion: answer.plan.occasion,
+              bike: answer.plan.bike,
+            }
+          : null,
+      )
       if (run.busy) setTried(adminCopy.closetToday.tryBusy)
       else if (run.status === 401 || run.status === 403) setError(SESSION_ENDED)
       else if (!run.ok) setError(ACTION_ERROR)
@@ -540,9 +548,14 @@ export default function AdminClosetToday() {
     if (!body) return
     take(body)
     const copy = adminCopy.closetToday
-    if (body.queue_state === 'none') setTried(copy.tryRanked)
-    else if (body.queue_note) setTried(copy.tryStillWaiting(body.queue_note))
-    else setTried(copy.tryStillWaitingBare)
+    // A failed plan says so in its own line; nothing more is said here.
+    if (body.queue_state === 'none' && body.plan?.lead) setTried(copy.tryRanked)
+    else if (body.queue_state === 'waiting' || body.queue_state === 'running')
+      setTried(
+        body.queue_note
+          ? copy.tryStillWaiting(body.queue_note)
+          : copy.tryStillWaitingBare,
+      )
   }
 
   async function replan(extra) {

@@ -525,6 +525,32 @@ describe('AdminClosetToday', () => {
       expect(screen.getByRole('button', { name: 'Try now' })).toBeEnabled()
     })
 
+    it('sends the plan in view, and says no extra line when it failed', async () => {
+      const calls = stub({
+        'GET /api/closet/today': reads(
+          answer({ queue_state: 'waiting' }),
+          answer({
+            queue_state: 'failed',
+            queue_note: 'The model’s answer couldn’t be read (ValueError)',
+          }),
+        ),
+        [RUN]: { ...RAN, ranked: 0, struck: 1, failed: 1 },
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await userEvent.click(screen.getByRole('button', { name: 'Try now' }))
+      expect(
+        await screen.findByText(/could not rank this after three tries/),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/Still waiting/)).toBeNull()
+      expect(screen.queryByText('Ranked by the model.')).toBeNull()
+      expect(calls.find((c) => c.method === 'POST').body).toEqual({
+        day: '2026-11-09',
+        occasion: 'office',
+        bike: false,
+      })
+    })
+
     it('says planning is already running on a 409', async () => {
       const calls = stub({
         'GET /api/closet/today': answer({ queue_state: 'waiting' }),
