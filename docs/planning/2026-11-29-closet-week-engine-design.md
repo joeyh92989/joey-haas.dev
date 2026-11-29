@@ -214,54 +214,76 @@ deploy's smoke covers the API boot (schema check at `0034` / `0035`).
 
 ### PR 1: #557, branch `557-closet-week-engine`
 
-1. **Migration `0034` and models.** `outfit_plan_state` enum and
+#### Task 1: Migration `0034` and models
+
+`outfit_plan_state` enum and
    `outfit_plans.state`; `closet_day_overrides`; models in `models.py`. Bump the
    head pin in `tests/test_schema_check.py` to `0034`.
    Tests: `test_migrations.py` (up, down, up), `test_schema_check.py`,
    `test_closet_models.py` (defaults; an existing row reads `projected`).
-2. **Effective day and overrides.** `effective()` beside `defaults_for`; switch
+#### Task 2: Effective day and overrides
+
+`effective()` beside `defaults_for`; switch
    `get_today`, `replan` and `_plan_tomorrow` to it; the three `/days` routes.
    Acceptance: an override changes Today's default chip; NULL fields fall back;
    a past day or a day beyond 14 is a 422; unknown occasion 422.
    Tests: new `tests/test_closet_week.py`.
-3. **Projection and `use_model`.** `Projection` type; `load_pieces` and
+#### Task 3: Projection and `use_model`
+
+`Projection` type; `load_pieces` and
    `recent_keys` read it; `make_plan(projected=, use_model=)`.
    Acceptance: with `use_model=False` no provider is built; a projected day
    counts for `worn_recently`; no `wears` row is written.
    Tests: `test_closet_week.py`; existing `test_closet_today.py` stays green.
-4. **`make_week`, the week route and pin.** Acceptance: seven days do not repeat
+#### Task 4: `make_week`, the week route and pin
+
+Acceptance: seven days do not repeat
    a top when the pool allows (synthetic fixture with 8 tops); a pinned day is
    kept and counts as worn for later days; a pinned day that now repeats gets the
    note and keeps its picks; `start = N + 1` re-plans only later unpinned days;
    pin on a missing row is 404; feedback for a day is respected on that day.
    Tests: `test_closet_week.py`.
-5. **Wore marks worn.** Acceptance: `POST /wore` sets the effective row `worn`;
+#### Task 5: Wore marks worn
+
+Acceptance: `POST /wore` sets the effective row `worn`;
    `make_week` never changes a worn row. Tests: `test_closet_week.py`,
    `test_closet_today.py`.
-6. **Docs.** `backend/CLAUDE.md` Closet section: state, overrides, `effective()`
+#### Task 6: Docs
+
+`backend/CLAUDE.md` Closet section: state, overrides, `effective()`
    as the only way to pick the day's row, `make_week`. The module docstring at
    the top of `closet_today_routes.py`. This doc's status to done in PR 2.
 
 ### PR 2: #558, branch `558-closet-plan-queue`
 
-7. **Migration `0035` and models.** Queue enum and columns, `plan_budget`. Head pin
+#### Task 7: Migration `0035` and models
+
+Queue enum and columns, `plan_budget`. Head pin
    to `0035`. Tests as task 1.
-8. **Deadline.** `ChainedProvider.complete_json(budget_seconds=)`; `rank(deadline=)`;
+#### Task 8: Deadline
+
+`ChainedProvider.complete_json(budget_seconds=)`; `rank(deadline=)`;
    `MIN_CALL_SECONDS`; remove `JOB_MODEL_BUDGET_S`.
    Acceptance: with a fake clock, a call never gets more than `deadline - now`;
    a call is skipped under 20 s left; the nightly deadline is 270 s.
    Tests: `test_llm.py`, `test_closet_today.py`.
-9. **Enqueue and drain.** What waits (above); `_drain`; the nightly step and the
+#### Task 9: Enqueue and drain
+
+What waits (above); `_drain`; the nightly step and the
    button; `plan.last_run.queue`.
    Acceptance: a failed call is retried the next run; the third failure sets
    `failed` and says so; a row is tried once per run; a quota error stops the
    run; a pinned or worn row never queues; a crashed `running` row resets.
    Tests: new `tests/test_closet_plan_queue.py`.
-10. **Today and the Jobs row.** `GET /today` fields; the waiting and failed lines
+#### Task 10: Today and the Jobs row
+
+`GET /today` fields; the waiting and failed lines
     on `AdminClosetToday.jsx` (copy in `content/`); the Jobs note.
     Acceptance: component test for both lines; nightly.test.js for the note.
     Tests: `AdminClosetToday.test.jsx`, `lib/nightly.test.js`.
-11. **Docs and changelog.** `backend/CLAUDE.md` (queue, deadline, budget);
+#### Task 11: Docs and changelog
+
+`backend/CLAUDE.md` (queue, deadline, budget);
     `frontend/changelog.md` "Behind the scenes" line; status `done` here.
 
 Ship notes: two additive migrations (`0034`, `0035`), one per PR, each rehearsed
