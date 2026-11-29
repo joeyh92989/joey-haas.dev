@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-11-29
 
+- The closet's Today page lets each piece be turned down for today, for an occasion, or as too warm or too cold, with Undo. It lists the never rules, and shows how many pieces each rule left for every slot.
 - Behind the scenes: plans the model could not rank are now queued and tried again overnight, within a nightly budget of model calls, and the outfit planner can no longer run past its time limit. Today says when a plan is waiting for the model, and the Jobs page counts the plans still waiting.
 
 ## 2026-11-25

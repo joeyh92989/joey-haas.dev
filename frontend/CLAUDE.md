@@ -374,9 +374,13 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   gave up on); photos for file and link pieces are fetched by
   `lib/useSeedImages.js`, run once per sitting from `CheckStep`. Garment tiles
   and tables ask for the grid rendition (`imageUrl(garment, { size: 'thumb' })`);
-  the edit page and Today's board use the full image. Today's lead outfit is
-  `OutfitBoard` (one stack, real Swap and Build-around buttons per piece in
-  reading order); a piece with no photo draws its `primary_hex`, else the
+  the edit page and Today's board use the full image. Today's outfit is
+  `OutfitRows` (#552, #553): a row per piece with Swap and Build-around, the four
+  answers (not today, never for this occasion, too warm, too cold), a status line
+  and Undo. Below it sit `NeverRules` (the rules in force, each removable) and
+  `FunnelPanel`/`FunnelTable` (pieces left per slot after each rule; the table is
+  reusable for What-if). `OutfitBoard` is the small board only. Its fixture is
+  `src/testing/funnelFixture.js`, a hand copy of the backend's `LITERAL_FUNNEL`. A piece with no photo draws its `primary_hex`, else the
   `--gc-<family>` token for its colour family, else a neutral box. Those
   tokens are the one place raw colour values are allowed (a garment's colour
   is data, the same in both themes). Fixtures for new closet API bodies come

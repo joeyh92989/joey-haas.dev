@@ -118,6 +118,15 @@ only while its item is public. Admin routes stay keyed by id.
   `GET /feedback` and the flags, and returns when the piece is active again. `GET /feedback` rows also carry `name`, `slot`,
   `primary_color` and `primary_hex` (`FeedbackRowOut`) for the never-rules panel on Today. POST takes a
   `day` of today to 7 days ahead. Outfit-level Not this (`outfits.not_this`) is unchanged.
+- **Funnel** (#553): `closet.RULES` is the one ordered table that both `eligible` and
+  `funnel` read, so the counts cannot drift from the picker. `make_plan` stores
+  `body["funnel"]` (`funnel_out`); bodies planned before it have none, and the UI copes.
+  Per slot: `total`, `stages` (in order: turned_down, held when a later pinned day
+  reserves a piece in that slot, season, formality, tagged, bike when on, repeat when
+  it applies), `relaxed` steps, `pool` and `short`; a slot the owner fixed (lock or
+  photo) carries only `fixed`. The footnote's `fit` is now the sum of the day's final
+  pools (fixed slots excluded), not the count of eligible pieces. `GET /feedback` rows
+  carry name, slot and colour for the never-rules panel.
 - **Week plans** (#557, migration `0034`): `outfit_plans.state` is `projected` (planned
   ahead, replaceable), `pinned` (kept by a re-plan; the pin route toggles it) or `worn`
   (set by Wore this). `closet_day_overrides` holds a per-day occasion and/or bike over

@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: UI / UX + feature
 mode: auto
 ---
@@ -663,3 +663,10 @@ backend part waits for Task 1, because both touch `closet_today_routes.py`.
   the row says what changed and that Undo works, then open the funnel and compare
   its pool row with the footnote's "fit today" (they should match from the next
   plan). Check that the never rule shows in the panel.
+
+## Outcome
+
+Shipped as planned, with two deviations:
+
+- The end-to-end test went into the admin suite (`e2e/admin-closet.spec.js`), not a spec of its own.
+- The frontend funnel fixture (`src/testing/funnelFixture.js`) is a hand copy of the backend's `LITERAL_FUNNEL`, not generated from it.
