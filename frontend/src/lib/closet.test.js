@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_FILTER,
   NEEDS_DETAILS_FILTER,
@@ -22,6 +22,7 @@ import {
   imageUrl,
   ownerDay,
   MAX_PHOTO_BYTES,
+  runPlanQueue,
   oversizePhoto,
   photosLine,
   profileBody,
@@ -489,5 +490,25 @@ describe('imageUrl', () => {
     expect(imageUrl({ image }, { size: 'thumb' })).toMatch(
       /\/image\?v=12&size=thumb$/,
     )
+  })
+})
+
+describe('runPlanQueue', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const stubFetch = (status) => {
+    const fetchMock = vi.fn(async () => ({ ok: status < 300, status }))
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+  it('posts to the queue route with the session cookie', async () => {
+    const fetchMock = stubFetch(200)
+    expect(await runPlanQueue()).toEqual({ ok: true, busy: false, status: 200 })
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toMatch(/\/api\/closet\/plans\/queue\/run$/)
+    expect(options).toMatchObject({ method: 'POST', credentials: 'include' })
+  })
+  it('reads a 409 as busy', async () => {
+    stubFetch(409)
+    expect(await runPlanQueue()).toEqual({ ok: false, busy: true, status: 409 })
   })
 })

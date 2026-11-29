@@ -36,6 +36,7 @@ import {
   outfitReason,
   oversizePhoto,
   plannedWords,
+  runPlanQueue,
   sameOutfit,
   swapTile,
   woreGarments,
@@ -420,6 +421,8 @@ export default function AdminClosetToday() {
   // The photo Match this planned around, kept for Save as owned.
   const [photo, setPhoto] = useState(null)
   const [saving, setSaving] = useState(false)
+  // What Try now said last, in one line; '' before it has run.
+  const [tried, setTried] = useState('')
   const busyRef = useRef(false)
   const headingRef = useRef(null)
   // Set when a re-plan should move focus to the card once it lands.
@@ -504,6 +507,42 @@ export default function AdminClosetToday() {
   async function read(next) {
     const body = await call(todayPath(next))
     if (body) take(body)
+  }
+
+  /**
+   * Try now: one model call for the waiting plan, then the stored plan is
+   * read again and the outcome said in a line. A 409 means the nightly step
+   * or a week plan holds the lock.
+   */
+  async function tryNow() {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(true)
+    setPending(adminCopy.closetToday.tryNowRunning)
+    setError(null)
+    setTried('')
+    let refetch = false
+    try {
+      const run = await runPlanQueue()
+      if (run.busy) setTried(adminCopy.closetToday.tryBusy)
+      else if (run.status === 401 || run.status === 403) setError(SESSION_ENDED)
+      else if (!run.ok) setError(ACTION_ERROR)
+      else refetch = true
+    } catch {
+      setError(ACTION_ERROR)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+      setPending('')
+    }
+    if (!refetch) return
+    const body = await call(todayPath(choice))
+    if (!body) return
+    take(body)
+    const copy = adminCopy.closetToday
+    if (body.queue_state === 'none') setTried(copy.tryRanked)
+    else if (body.queue_note) setTried(copy.tryStillWaiting(body.queue_note))
+    else setTried(copy.tryStillWaitingBare)
   }
 
   async function replan(extra) {
@@ -776,6 +815,17 @@ export default function AdminClosetToday() {
                 ))}
               {lead && plan.model_note && <p>Model: {plan.model_note}</p>}
               {queueLine && <p>{queueLine}</p>}
+              {answer.queue_state === 'waiting' && (
+                <button
+                  type="button"
+                  className={btn('ghost', 'sm')}
+                  disabled={busy}
+                  onClick={tryNow}
+                >
+                  {adminCopy.closetToday.tryNow}
+                </button>
+              )}
+              {tried && <p aria-live="polite">{tried}</p>}
             </footer>
           )}
 

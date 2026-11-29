@@ -277,6 +277,12 @@ export const adminCopy = {
   },
   closetToday: {
     queueWaiting: 'Waiting for the model. It tries again tonight.',
+    tryNow: 'Try now',
+    tryNowRunning: 'Asking the model…',
+    tryRanked: 'Ranked by the model.',
+    tryStillWaiting: (note) => `Still waiting: ${note}`,
+    tryStillWaitingBare: 'Still waiting.',
+    tryBusy: 'Planning is already running.',
     queueFailed: 'The model could not rank this after three tries.',
     queueFailedWhy: (note) =>
       `The model could not rank this after three tries: ${note}`,

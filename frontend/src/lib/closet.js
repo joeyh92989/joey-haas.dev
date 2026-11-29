@@ -1,9 +1,10 @@
 /**
  * The Closet's pure helpers: labels, the season window, the tile's stat line
- * and the page's filter. No fetches and no React, so each is tested alone.
+ * and the page's filter. No React, and no fetches but `runPlanQueue`, so each
+ * is tested alone.
  */
 import { adminCopy } from '../content/adminCopy.js'
-import { API_URL } from './api.js'
+import { API_URL, apiFetch } from './api.js'
 import { DAY, DENVER_TIME, WEEKDAY_LONG_DAY, denverDay } from './formatDate.js'
 
 /** The grid/list choice, under the admin namespace like the shelf's own. */
@@ -539,4 +540,22 @@ export function outfitReason(outfit) {
   if (!reason) return TEMPLATE_NOTE
   if (/[.!?]$/.test(reason)) return `${reason} Picked without the model.`
   return `${reason} · ${TEMPLATE_NOTE}`
+}
+
+/**
+ * Try now: `POST /api/closet/plans/queue/run` gives the next waiting plan one
+ * model call. `busy` is the 409 (the nightly step or a week plan holds the
+ * lock); a failed request resolves `{ ok: false }`.
+ *
+ * @returns {Promise<{ok: boolean, busy: boolean, status: number}>}
+ */
+export async function runPlanQueue() {
+  const response = await apiFetch('/api/closet/plans/queue/run', {
+    method: 'POST',
+  })
+  return {
+    ok: response.ok,
+    busy: response.status === 409,
+    status: response.status,
+  }
 }

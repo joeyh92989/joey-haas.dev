@@ -227,8 +227,8 @@ function planQueueNote(queue, base) {
  * too, so a state in `job.failed` (default `["failed"]`) or `ok: false` is
  * a failed night.
  *
- * @param {{at?: string, state?: string, ok?: boolean, note?: string}|null|undefined} run
- * @param {{key: string, label: string, runNow: string, runWords?: string, firstRun?: string, hours: number, ok: string, quiet: Record<string, string>, failed?: string[]}} job
+ * @param {{at?: string, state?: string, ok?: boolean, note?: string, queue?: {waiting?: number, skipped?: string|null}}|null|undefined} run
+ * @param {{key: string, label: string, runNow: string, runWords?: string, firstRun?: string, hours: number, ok: string, quiet: Record<string, string>, failed?: string[], queueNote?: (queue: object|undefined, base: string) => string}} job
  *   `quiet` words the run states that succeeded without finding anything;
  *   `runWords` words the link to the page that shows the job: none of these
  *   links starts a job, so none says "Run now";
