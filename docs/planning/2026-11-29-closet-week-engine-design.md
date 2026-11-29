@@ -295,7 +295,16 @@ no production settings. `outfit_plans` keeps every row.
 PR 1 (#660) merged as 1e5ce981. PR 2 is branch `558-closet-plan-queue`.
 Deviations from the plan:
 
-- The quota-strike rule was confirmed: a quota error costs one strike and stops the run.
+- The quota-strike rule was reversed in the final fix wave (it revises Decision 2):
+  an outage (quota, rate limit, overload, 5xx, timeout including the run deadline,
+  unreachable) stops the run with no strike and leaves the row waiting; only an
+  unusable answer or another non-transient error is a strike. The third strike's
+  note is the cause alone.
+- "Try now" on Today's waiting line runs the button (`POST /plans/queue/run`).
+- The nightly drain starts at tomorrow; the button keeps today.
+- Migration 0035 has no data backfill: pre-0035 template rows join the queue when
+  next stored (rewriting rows in a migration is an always-stop).
+- The drain respects the Build-around lock and the look-ahead (`reserved`).
 - `asyncio.wait_for` was added around each call, since provider timeouts are per phase.
 - `AnthropicProvider` takes `budget_seconds` too, not only `ChainedProvider`.
 - The drain is skipped after a failed nightly (`queue.skipped`).

@@ -157,15 +157,26 @@ only while its item is public. Admin routes stay keyed by id.
   only a model answer clears `failed`. Pinned and worn rows read as not queued and are
   never drained. `_drain(session, budget, deadline, sent)` (after the tag queue's
   `_run`) gives each waiting row (strikes < 3, by day) one model call, once per run (a
-  per-run `sent` set); a failure is a strike with `queue_note`, the third makes the row
-  `failed` (it keeps its picks); a `running` row left by a crash is reset to waiting at
-  the start of a run; a spent deadline or no provider stops the run with no strike; a
-  quota error costs one strike and stops the run. The nightly step drains after
-  tomorrow's chips with the same 270 s deadline (`JOB_DEADLINE_S`) and reports
+  per-run `sent` set). The drain plans each row with its stored Build-around lock
+  (`kept_lock`) and the look-ahead (`reserved` = tops of later pinned rows, with
+  `plan_reserved`'s retry without it, shared with `make_week`). **Strike rule:** only an
+  unusable or unreadable answer, or another non-transient error, is a strike with
+  `queue_note`; the third makes the row `failed` (it keeps its picks; the note is the
+  cause alone, the state says failed). An outage (`is_outage`, read from
+  `_failure_note`'s wording: quota, rate limit, overload, 5xx, timeout including the
+  run-deadline cutoff, unreachable), a spent deadline or no provider stops the run
+  with no strike and leaves the row waiting with the reason as its note. A `running`
+  row left by a crash is reset to waiting at the start of a run. The nightly step
+  drains from tomorrow (its cron runs in the Denver evening, today's rows are spent)
+  after tomorrow's chips with the same 270 s deadline (`JOB_DEADLINE_S`) and reports
   `plan.last_run.queue` `{ranked, struck, failed, waiting, skipped}`; it is skipped
   (`queue.skipped`) when the night's own budget already failed, so one outage does not
-  strike unrelated rows. The button is `POST /plans/queue/run`: one call, no deadline,
-  under `job_lock` (409 when busy; not in `JOB_ROUTES`). **Per-call deadline:**
+  strike unrelated rows. The button ("Try now" on a waiting plan's line on Today) is
+  `POST /plans/queue/run`: one call from today, no deadline, under `job_lock` (409 when
+  busy; not in `JOB_ROUTES`); Today then reads the plan again and says "Ranked by the
+  model." or "Still waiting: <reason>". Migration `0035` does not backfill: rows stored
+  before it join the queue when next stored (rewriting rows in a migration is an
+  always-stop). **Per-call deadline:**
   `rank(deadline=)` (a `time.monotonic()` time) gives each call what is left as
   `budget_seconds`, skips it with under `MIN_CALL_SECONDS` (20) left, and wraps it in
   `asyncio.wait_for`; `ChainedProvider.complete_json` and `AnthropicProvider` take
