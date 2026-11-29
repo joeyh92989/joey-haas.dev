@@ -697,3 +697,44 @@ or `PublicComicStats` changes, then format the JSON the way `format:check` wants
 cd backend && ./.venv/bin/python scripts/export_public_comic_fixtures.py
 cd ../frontend && npx prettier --write e2e/fixtures/api e2e/fixtures/snapshot/comics.json
 ```
+
+## seed_closet_profile.py
+
+Seeds the closet profile's `style_words` and `weekly_occasions` (#554).
+
+**Why:** the profile starts with no style words and the default week (office
+Monday to Friday), so the planner treated a WFH Friday as an office day. The
+script sets `style_words` to `casual`, `smart casual`, `put together` and the
+week, Monday first, to `wfh`, `office`, `office`, `office`, `wfh`, `weekend`,
+`weekend`. `DEFAULT_WEEK` in `closet_routes.py` is unchanged.
+
+**Target:** `--target local` (default) uses `DATABASE_URL` from `backend/.env`,
+which may be the local dev database. `--target neon` uses `DATABASE_URL_DIRECT`,
+the way `migrate_neon.py` does (from the environment, else the main checkout's
+`backend/.env`). The output starts with `Target: local` or `Target: neon`,
+never the URL.
+
+**Run in production**, from the main checkout (dry run first, then apply):
+
+```sh
+cd backend
+./.venv/bin/python scripts/seed_closet_profile.py --target neon
+./.venv/bin/python scripts/seed_closet_profile.py --target neon --apply
+```
+
+Without `--target neon` the script touches the local database only: `--target local
+--apply` refuses to write when `DATABASE_URL` points at a host other than
+localhost, 127.0.0.1 or ::1, and says to use `--target neon`. The first output
+line also names the host (hostname only).
+
+**Needs** `DATABASE_URL_DIRECT` for `--target neon`; for local, `backend/.env`
+with every variable `load_config()` requires. Output shows the fields before
+and after, never a connection string.
+
+**Safe to re-run:** a field is written only while it is unedited. An emptied
+field, or a week equal to the default (office Monday to Friday), counts as
+unedited and is seeded again, so clearing a field on the Profile page and
+re-running brings the seed back. The row is locked while it is read and
+written. A value edited on the Profile page is reported as
+"kept" and left alone, and a second run changes nothing. `dislikes` and every
+other profile field are never touched. A missing profile row is created.
