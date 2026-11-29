@@ -697,3 +697,30 @@ or `PublicComicStats` changes, then format the JSON the way `format:check` wants
 cd backend && ./.venv/bin/python scripts/export_public_comic_fixtures.py
 cd ../frontend && npx prettier --write e2e/fixtures/api e2e/fixtures/snapshot/comics.json
 ```
+
+## seed_closet_profile.py
+
+Seeds the closet profile's `style_words` and `weekly_occasions` (#554).
+
+**Why:** the profile starts with no style words and the default week (office
+Monday to Friday), so the planner treated a WFH Friday as an office day. The
+script sets `style_words` to `casual`, `smart casual`, `put together` and the
+week, Monday first, to `wfh`, `office`, `office`, `office`, `wfh`, `weekend`,
+`weekend`. `DEFAULT_WEEK` in `closet_routes.py` is unchanged.
+
+**Run** (dry run first; `--apply` writes):
+
+```sh
+cd backend
+./.venv/bin/python scripts/seed_closet_profile.py
+./.venv/bin/python scripts/seed_closet_profile.py --apply
+```
+
+**Needs** `backend/.env`, read through `load_config()` as the API reads it,
+so every required variable must be set. It uses `DATABASE_URL`. Output shows
+the fields before and after, never the connection string.
+
+**Safe to re-run:** a field is written only while it is empty (or, for the
+week, still the default). A value edited on the Profile page is reported as
+"kept" and left alone, and a second run changes nothing. `dislikes` and every
+other profile field are never touched. A missing profile row is created.
