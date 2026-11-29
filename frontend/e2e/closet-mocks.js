@@ -1,7 +1,10 @@
 // Filled Closet API answers for the browser tests (#535). The admin suite's
 // database has no garments, so the filled states are routed here, in the
 // page, over the signed-in session. The shapes are the ones the unit tests
-// use. Nothing is written: a PATCH, POST or DELETE answers with the body.
+// use. Nothing is written: a PATCH, POST or DELETE answers with the body,
+// except Today's feedback and re-plan, which are stateful per page (#552).
+
+import { LITERAL_FUNNEL } from '../src/testing/funnelFixture.js'
 
 const PIXEL =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg=='
@@ -88,6 +91,17 @@ const outfit = (names, reason) => ({
   ranked_by: 'model',
 })
 
+// The backend funnel (LITERAL_FUNNEL, copied from the Python test) is the one
+// with a piece turned down. The plan before any answer has that piece back in
+// the top slot: one more at every stage and in the pool.
+function withoutTurnedDown(funnel) {
+  const copy = structuredClone(funnel)
+  copy.top.total += 1
+  for (const stage of copy.top.stages) stage.count += 1
+  copy.top.pool += 1
+  return copy
+}
+
 export const TODAY = {
   plan: {
     day: '2026-11-09',
@@ -119,6 +133,7 @@ export const TODAY = {
     ],
     footnote: { active: 40, fit: 22, skipped_recent: 3 },
     lock: null,
+    funnel: withoutTurnedDown(LITERAL_FUNNEL),
   },
   planned_just_now: false,
   worn: null,
@@ -190,8 +205,25 @@ export const PROFILE = {
   occasions: ['office', 'wfh', 'date', 'weekend', 'travel', 'event'],
 }
 
+// The plan after a turned-down top: another top leads, the funnel shows it.
+export const REPLANNED = {
+  ...TODAY,
+  planned_just_now: true,
+  plan: {
+    ...TODAY.plan,
+    lead: outfit(
+      ['grey tee', 'grey chinos', 'white sneakers'],
+      'Easy for a mild day.',
+    ),
+    funnel: LITERAL_FUNNEL,
+  },
+}
+
 /** Routes `/api/closet/**` to the fixtures above on `page`. */
 export async function mockCloset(page) {
+  // The feedback rows this page has saved; Today's plan follows them.
+  let rows = []
+  let nextId = 1
   await page.route('**/api/closet/**', async (route) => {
     const request = route.request()
     const { pathname } = new URL(request.url())
@@ -201,7 +233,35 @@ export async function mockCloset(page) {
         body: Buffer.from(PIXEL, 'base64'),
         contentType: 'image/png',
       })
+    if (pathname === '/api/closet/feedback' && request.method() === 'POST') {
+      const body = request.postDataJSON()
+      const tileOf = TODAY.plan.lead.garments.find(
+        (g) => g.id === body.garment_id,
+      )
+      const row = {
+        id: `f${nextId++}`,
+        garment_id: body.garment_id,
+        kind: body.kind,
+        occasion: body.occasion ?? null,
+        day: body.kind === 'never_for_occasion' ? null : TODAY.plan.day,
+        name: tileOf?.name ?? 'piece',
+        slot: tileOf?.slot ?? 'top',
+        primary_color: 'navy',
+        primary_hex: tileOf?.primary_hex ?? '#334455',
+        created_at: '2026-11-09T07:00:00Z',
+      }
+      rows.push(row)
+      return route.fulfill({ status: 201, json: row })
+    }
+    if (/\/feedback\/f\d+$/.test(pathname) && request.method() === 'DELETE') {
+      const id = pathname.split('/').pop()
+      rows = rows.filter((r) => r.id !== id)
+      return route.fulfill({ status: 204 })
+    }
+    if (pathname === '/api/closet/plan' && request.method() === 'POST')
+      return json(rows.length ? REPLANNED : TODAY)
     if (request.method() !== 'GET') return json(request.postDataJSON?.() ?? {})
+    if (pathname === '/api/closet/feedback') return json({ feedback: rows })
     if (pathname === '/api/closet/garments')
       return json({ garments: GARMENTS, counts })
     if (pathname.startsWith('/api/closet/garments/')) return json(GARMENTS[0])
