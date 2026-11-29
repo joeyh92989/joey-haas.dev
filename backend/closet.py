@@ -57,7 +57,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 import weather
@@ -551,18 +551,55 @@ def slot_fallback(
     )[:CANDIDATES_PER_SLOT]
 
 
+@dataclass(frozen=True)
+class ProjectedDay:
+    """A day already planned in this run (the week engine): counted like a
+    wear by the days after it, never stored as one."""
+
+    day: date
+    garment_ids: frozenset[str]
+    outfit_key: frozenset[str]
+
+
+Projection = Sequence[ProjectedDay]
+
+
 def recent_keys(
     outfits: Iterable[tuple[date, Iterable[tuple[str, str]]]],
     request: Request,
+    projected: Projection = (),
 ) -> set[frozenset[str]]:
     """The keys of outfits worn within `repeat_outfit_weeks` weeks before
-    the day, from `(worn_on, [(slot, garment id)])`."""
+    the day, from `(worn_on, [(slot, garment id)])`, plus the projected
+    days' keys in the same window."""
     since = request.day - timedelta(weeks=request.repeat_outfit_weeks)
-    return {
+    keys = {
         outfit_key(slots)
         for worn_on, slots in outfits
         if since <= worn_on < request.day
     }
+    keys |= {p.outfit_key for p in projected if since <= p.day < request.day}
+    return keys
+
+
+def with_projection(
+    pieces: Iterable[Piece], projected: Projection, day: date, window_days: int
+) -> list[Piece]:
+    """`pieces` with each projected day before `day` counted as a wear: it
+    moves `last_worn` up and adds to `wears_30` inside the window."""
+    before = [p for p in projected if p.day < day]
+    since = day - timedelta(days=window_days)
+    out = []
+    for piece in pieces:
+        days = [p.day for p in before if piece.id in p.garment_ids]
+        if days:
+            piece = replace(
+                piece,
+                last_worn=max([d for d in (piece.last_worn, *days) if d]),
+                wears_30=piece.wears_30 + sum(1 for d in days if d > since),
+            )
+        out.append(piece)
+    return out
 
 
 def fixed_reason(fixed: Piece | None) -> str | None:

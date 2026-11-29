@@ -117,6 +117,37 @@ only while its item is public. Admin routes stay keyed by id.
   plan, as for an inactive piece). Feedback on a non-active piece is hidden from
   `GET /feedback` and the flags, and returns when the piece is active again. POST takes a
   `day` of today to 7 days ahead. Outfit-level Not this (`outfits.not_this`) is unchanged.
+- **Week plans** (#557, migration `0034`): `outfit_plans.state` is `projected` (planned
+  ahead, replaceable), `pinned` (kept by a re-plan; the pin route toggles it) or `worn`
+  (set by Wore this). `closet_day_overrides` holds a per-day occasion and/or bike over
+  the weekly pattern; `GET /days` (at most 31 dates), `PUT`/`DELETE /days/{day}` take a
+  day in today..+14, a NULL field means the weekly pattern, and PUT replaces the whole
+  override. `effective()` is the only way to pick a day's occasion and bike (every
+  former `defaults_for` caller uses it). `make_week` plans rule picks only (no model
+  call), in order, each day seeing the earlier planned days as projected wears
+  (`closet.with_projection`); the seed reads today-on unworn rows. Worn days and past
+  wears come from `wears` (`worn_history`) and are never projected. Kept pinned and
+  worn rows keep their garments; only their repeat notes are rewritten. The projection
+  holds planned or pinned days (rows seeded from today on and those the run makes or
+  keeps pinned). Repeat notes check a separate history that includes real wears.
+  **Pins are never overwritten by automatic paths:** the nightly step skips a chip whose
+  row is pinned or worn, and `GET /today` serves a pinned or worn row as it is and never
+  deletes one (a pinned row naming an inactive piece is the exception: it is unpinned
+  and planned again, with the note "Unpinned: a piece is no longer in the closet", and
+  `make_week` does the same for a kept pinned day). An explicit re-plan (`POST /plan`:
+  chip, Build around, Not this) resets a pinned row to projected and leaves a worn row
+  worn. Wore this marks the day's effective row `worn` in the same transaction and
+  writes `worn_garments` (the ids actually worn) into its body; repeat notes and history
+  read `worn_garments` when present, else the lead. **Look-ahead:** the projection only
+  counts earlier days, so `make_week` passes the tops of the run's later pinned days as
+  `reserved` (excluded for earlier days; a day whose plan then has no lead or a short or
+  relaxed top pool is planned again without it). **Override change:** `PUT`/`DELETE /days/{day}` that moves the effective
+  (occasion, bike) unpins a pinned row under the old key (PUT answers `unpinned: true`;
+  DELETE is 204 and gives no body) and answers 409 "This day is already worn" for a worn
+  one. `POST /week/plan` takes 1-7 days, runs under `job_lock` and answers 409 when
+  busy, and commits per day: a failed run leaves earlier days stored and a re-run
+  converges. `POST /plans/{day}/pin`: 404 with no row, 409 when worn. None of these
+  routes is in `JOB_ROUTES`.
 - **Garment photos are 800px** (`closet_images.GARMENT_LONG_EDGE`; shelf and
   Match-this photos stay 400). `GET /api/closet/garments/{id}/image?size=thumb`
   makes the 400px rendition on read, with its own ETag; older garments stay

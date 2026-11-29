@@ -99,6 +99,7 @@ def _diff_against_models(connection) -> list:
     before_tag_scale = version is not None and version < "0031"
     before_graphic = version is not None and version < "0032"
     before_feedback = version is not None and version < "0033"
+    before_week_engine = version is not None and version < "0034"
     return [
         entry
         for entry in diff
@@ -111,7 +112,19 @@ def _diff_against_models(connection) -> list:
         and not (before_tag_scale and _is_tag_scale_addition(entry))
         and not (before_graphic and _is_graphic_addition(entry))
         and not (before_feedback and _is_feedback_addition(entry))
+        and not (before_week_engine and _is_week_engine_addition(entry))
     ]
+
+
+def _is_week_engine_addition(entry) -> bool:
+    """The autogenerate entries for 0034's column and table."""
+    if entry[0] == "add_table":
+        return entry[1].name == "closet_day_overrides"
+    return (
+        entry[0] == "add_column"
+        and entry[2] == "outfit_plans"
+        and entry[3].name == "state"
+    )
 
 
 def _is_feedback_addition(entry) -> bool:
@@ -2682,3 +2695,57 @@ async def test_0033_rows_go_with_their_garment_and_a_repeat_is_refused(
         assert (
             await connection.scalar(text("SELECT count(*) FROM garment_feedback")) == 0
         )
+
+
+# --- Revision 0034: plan state and day overrides (#557). ---------------------
+
+
+@pytest.mark.asyncio
+async def test_0034_cycle_matches_the_models_and_drops_the_type(clean_database):
+    assert _alembic("upgrade", "0033").returncode == 0
+    assert "closet_day_overrides" not in await _tables(clean_database)
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    assert "closet_day_overrides" in await _tables(clean_database)
+    async with clean_database.connect() as connection:
+        diff = await connection.run_sync(_diff_against_models)
+    assert diff == []
+    down = _alembic("downgrade", "0033")
+    assert down.returncode == 0, down.stderr
+    assert "closet_day_overrides" not in await _tables(clean_database)
+    async with clean_database.connect() as connection:
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM pg_type WHERE typname = 'outfit_plan_state'")
+            )
+            == 0
+        )
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE table_name = 'outfit_plans' AND column_name = 'state'"
+                )
+            )
+            == 0
+        )
+        diff = await connection.run_sync(_diff_against_models)
+    assert diff == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+@pytest.mark.asyncio
+async def test_0034_existing_plan_rows_read_projected(clean_database):
+    assert _alembic("upgrade", "0033").returncode == 0
+    async with clean_database.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO outfit_plans (day, occasion, bike, body) "
+                "VALUES ('2026-11-10', 'office', false, '{}'::jsonb)"
+            )
+        )
+    assert _alembic("upgrade", "head").returncode == 0
+    async with clean_database.connect() as connection:
+        state = await connection.scalar(text("SELECT state::text FROM outfit_plans"))
+    assert state == "projected"
