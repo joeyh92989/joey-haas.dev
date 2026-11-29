@@ -377,7 +377,8 @@ def test_candidates_filter_rank_and_count():
     # the linen shirt (cut under 50 F) comes back and the plan says so.
     assert {s.piece.id for s in found.by_slot["top"]} == {"t1", "t2", "t3"}
     assert found.relaxed["top"] == ("season",)
-    assert (found.active, found.fit, found.skipped_recent) == (11, 9, 1)
+    # fit is the sum of the final pools (the relaxed top slot counts its three).
+    assert (found.active, found.fit, found.skipped_recent) == (11, 10, 1)
 
 
 def test_a_warm_day_has_no_layers_and_drops_their_slots():

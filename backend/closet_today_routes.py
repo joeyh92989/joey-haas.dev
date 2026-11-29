@@ -846,6 +846,7 @@ def create_closet_today_router(
         await session.commit()
 
         found = closet.candidates(pieces, request, read)
+        funnel = closet.funnel_out(closet.funnel(pieces, request, read, held=reserved))
         photos_used: list[bool] = []
         sent = window = 0
         sentence = closet.read_sentence(read, bike, f"{day:%B}")
@@ -914,6 +915,7 @@ def create_closet_today_router(
             "lock": lock_id,
             "photos": photo_note,
             "relaxed": {slot: list(steps) for slot, steps in found.relaxed.items()},
+            "funnel": funnel,
             **extra,
         }
 

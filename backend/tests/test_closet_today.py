@@ -230,6 +230,34 @@ async def test_today_plans_with_the_model_and_stores_the_plan(sessionmaker_for_t
     assert await count(sessionmaker_for_test, OutfitPlan) == 1
 
 
+async def test_the_plan_body_carries_a_funnel_per_slot(sessionmaker_for_test):
+    await seed(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        plan = (await client.get("/api/closet/today")).json()["plan"]
+    assert list(plan["funnel"]) == SLOTS  # one per slot of the day, in order
+    for entry in plan["funnel"].values():
+        assert set(entry) == {"total", "stages", "relaxed", "pool", "short", "fixed"}
+    shown = sum(f["pool"] for f in plan["funnel"].values() if not f["fixed"])
+    assert plan["footnote"]["fit"] == shown
+
+
+async def test_a_stored_body_without_a_funnel_is_served_as_it_is(
+    sessionmaker_for_test,
+):
+    await seed(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await client.get("/api/closet/today")).json()["plan"]
+        async with sessionmaker_for_test() as session:
+            row = (await session.execute(select(OutfitPlan))).scalars().one()
+            old = {k: v for k, v in row.body.items() if k != "funnel"}
+            row.body = old
+            await session.commit()
+        again = (await client.get("/api/closet/today")).json()
+    assert again["planned_just_now"] is False
+    assert again["plan"] == old
+    assert "funnel" in first
+
+
 async def test_a_model_failure_is_the_template_plan_with_the_note(
     sessionmaker_for_test,
 ):
