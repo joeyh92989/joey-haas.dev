@@ -5,6 +5,7 @@ import FilterChips from '../components/FilterChips.jsx'
 import OutfitBoard from '../components/OutfitBoard.jsx'
 import OutfitRows from '../components/OutfitRows.jsx'
 import { Swatch } from '../components/OutfitSwatches.jsx'
+import NeverRules from '../components/NeverRules.jsx'
 import Sheet from '../components/Sheet.jsx'
 import SwapSheet from '../components/SwapSheet.jsx'
 import {
@@ -1032,6 +1033,8 @@ export default function AdminClosetToday() {
               </p>
             </section>
           )}
+
+          {lead && <NeverRules occasion={choice.occasion} refreshKey={last} />}
 
           {lead && alternatives.length > 0 && (
             <ul

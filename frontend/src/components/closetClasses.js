@@ -217,6 +217,20 @@ export const ROW_STATUS_LINE =
 /** The status line and the funnel (Tasks 3 and 4). */
 export const ROW_STATUS = '[grid-area:more] grid gap-[0.6rem] empty:hidden'
 
+// ---- The never rules panel (#552) -----------------------------------------
+
+export const RULES_PANEL = 'p-0'
+export const RULES_HEAD =
+  'flex min-h-11 w-full items-center justify-between gap-3 px-4 py-[0.7rem] text-left'
+export const RULES_BODY = 'grid gap-3 border-t border-t-border px-4 pt-3 pb-4'
+export const RULES_GROUP_TITLE =
+  'm-0 pt-[0.6rem] pb-[0.2rem] font-mono text-[0.75rem] font-normal text-(--text-2)'
+export const RULES_ROW =
+  'flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-t-border py-2 first:border-t-0'
+export const RULES_SWATCH =
+  'block w-8 flex-none aspect-[4/5] overflow-hidden rounded-[3px] border border-border'
+export const RULES_TEXT = 'grid min-w-0 flex-[1_1_10rem]'
+
 // ---- The list view and the toolbar (#536, slice D5) -----------------------
 
 /** The Closet's toolbar: filters at the start, view and add at the end. */

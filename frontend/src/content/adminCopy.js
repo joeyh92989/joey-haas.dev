@@ -325,6 +325,26 @@ export const adminCopy = {
         accessory: 'accessory',
       },
     },
+    // The never-for-an-occasion rules under the outfit (#552).
+    rules: {
+      title: 'Never rules',
+      summary: (chip, all) => `${chip.count} for ${chip.label} · ${all} in all`,
+      loading: 'Loading…',
+      loadFailed:
+        'The rules could not be read. Close the panel and open it again.',
+      empty: 'No rules. Never for an occasion on a piece adds one.',
+      group: (occasion) => `Never for ${occasion}`,
+      added: (when) => `added ${when}`,
+      remove: 'Remove',
+      removeName: (name, occasion) =>
+        `Remove the rule, ${name} never for ${occasion}`,
+      removeThe: 'Remove the rule',
+      detail: (name, occasion) =>
+        `The ${name} can be picked for ${occasion} again.`,
+      removed: (name, occasion) =>
+        `Removed. The ${name} can be picked for ${occasion} again.`,
+      notReplanned: 'Today stays as planned until you plan again.',
+    },
     alternatives: 'Alternatives',
     buildAround: 'Build around',
     builtAround: 'Built around',

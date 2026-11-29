@@ -115,7 +115,8 @@ only while its item is public. Admin routes stay keyed by id.
   feedback. A stored plan naming a piece turned down for its day and occasion (the lock
   excepted) is stale and re-planned on the next `GET /today` (`stored_only` answers no
   plan, as for an inactive piece). Feedback on a non-active piece is hidden from
-  `GET /feedback` and the flags, and returns when the piece is active again. POST takes a
+  `GET /feedback` and the flags, and returns when the piece is active again. `GET /feedback` rows also carry `name`, `slot`,
+  `primary_color` and `primary_hex` (`FeedbackRowOut`) for the never-rules panel on Today. POST takes a
   `day` of today to 7 days ahead. Outfit-level Not this (`outfits.not_this`) is unchanged.
 - **Week plans** (#557, migration `0034`): `outfit_plans.state` is `projected` (planned
   ahead, replaceable), `pinned` (kept by a re-plan; the pin route toggles it) or `worn`

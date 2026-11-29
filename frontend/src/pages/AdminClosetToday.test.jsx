@@ -1547,6 +1547,50 @@ describe('AdminClosetToday', () => {
       expect(within(group).getAllByRole('button')).toHaveLength(4)
     })
 
+    it('lists a never answer in the rules panel without a reload', async () => {
+      const rule = {
+        id: 'fb1',
+        garment_id: 't1',
+        kind: 'never_for_occasion',
+        occasion: 'office',
+        day: null,
+        created_at: '2026-11-29T12:00:00Z',
+        name: 'navy oxford',
+        slot: 'top',
+        primary_color: 'navy',
+        primary_hex: '#334455',
+      }
+      let rows = []
+      const calls = stub({
+        ...routes(),
+        'GET /api/closet/feedback': () =>
+          json({ day: '2026-11-09', feedback: rows }),
+        'POST /api/closet/feedback': () => {
+          rows = [rule]
+          return json(rule, 201)
+        },
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await userEvent.click(
+        screen.getByRole('button', { name: /^Never rules/ }),
+      )
+      expect(await screen.findByText(/^No rules\./)).toBeInTheDocument()
+      await press('Never for Office, navy oxford')
+      await within(card()).findByText(/Swapped the top/)
+      expect(
+        await screen.findByRole('button', {
+          name: 'Remove the rule, navy oxford never for Office',
+        }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: /^Never rules/ }),
+      ).toHaveTextContent('1 for Office · 1 in all')
+      expect(
+        calls.filter((c) => c.path === '/api/closet/feedback').length,
+      ).toBeGreaterThan(2)
+    })
+
     it('puts focus on Undo after a new answer, and Undo deletes and plans again', async () => {
       const calls = stub(routes())
       renderPage()

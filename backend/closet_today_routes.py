@@ -1838,7 +1838,32 @@ def create_closet_today_router(
         every `never_for_occasion`."""
         when = day or today()
         rows = await feedback_in_force(session, when)
-        return {"day": when, "feedback": [_feedback_out(r) for r, _ in rows]}
+        pieces = {
+            gid: (category, colour, hexcode)
+            for gid, category, colour, hexcode in (
+                await session.execute(
+                    select(
+                        Garment.id,
+                        Garment.category,
+                        Garment.primary_color,
+                        Garment.primary_hex,
+                    ).where(Garment.id.in_({r.garment_id for r, _ in rows}))
+                )
+            ).all()
+        }
+        out = []
+        for row, label in rows:
+            category, colour, hexcode = pieces[row.garment_id]
+            out.append(
+                {
+                    **_feedback_out(row),
+                    "name": label,
+                    "slot": category.value if category else None,
+                    "primary_color": colour,
+                    "primary_hex": hexcode,
+                }
+            )
+        return {"day": when, "feedback": out}
 
     def _day_out(profile: dict[str, Any], day: date, row: ClosetDayOverride | None):
         occasion, bike = effective(profile, row, day)

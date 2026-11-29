@@ -102,11 +102,21 @@ class FeedbackOut(BaseModel):
     created_at: datetime
 
 
+class FeedbackRowOut(FeedbackOut):
+    """A `GET /feedback` row: the feedback plus the piece it is about, so the
+    never-rules panel can list it without a second read (#552)."""
+
+    name: str
+    slot: str | None
+    primary_color: str | None
+    primary_hex: str | None
+
+
 class FeedbackListOut(BaseModel):
     """`GET /feedback`: the rows in force for a day."""
 
     day: date
-    feedback: list[FeedbackOut]
+    feedback: list[FeedbackRowOut]
 
 
 class ProductSizeOut(BaseModel):

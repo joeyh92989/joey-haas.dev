@@ -157,6 +157,20 @@ async def test_today_bodies_keep_their_exact_keys(sessionmaker_for_test):
     assert set(run) == {"ranked", "struck", "failed", "waiting"}
 
 
+async def test_feedback_bodies_keep_their_exact_keys(sessionmaker_for_test):
+    ids = await today.seed(sessionmaker_for_test)
+    sent = {"garment_id": ids["navy oxford"], "kind": "not_today"}
+    async with today.client_for(sessionmaker_for_test, no_model=True) as client:
+        added = (await client.post("/api/closet/feedback", json=sent)).json()
+        listed = (await client.get("/api/closet/feedback")).json()
+    keys = {"id", "garment_id", "kind", "occasion", "day", "created_at"}
+    assert set(added) == keys
+    assert set(listed) == {"day", "feedback"}
+    assert set(listed["feedback"][0]) == keys | {
+        "name", "slot", "primary_color", "primary_hex",
+    }  # fmt: skip
+
+
 async def test_review_bodies_keep_their_exact_keys(sessionmaker_for_test):
     ids = await review.seed(sessionmaker_for_test)
     async with review.client_for(sessionmaker_for_test, no_model=True) as client:
