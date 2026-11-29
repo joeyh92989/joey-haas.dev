@@ -307,6 +307,12 @@ class QueueRunOut(BaseModel):
     waiting: int
 
 
+class NightlyQueueOut(QueueRunOut):
+    """The nightly step's `queue`: why the drain did not run, when it did not."""
+
+    skipped: str | None
+
+
 class PlanJobOut(BaseModel):
     """`POST /jobs/plan`: the summary it also stores as `plan.last_run`."""
 
@@ -319,7 +325,7 @@ class PlanJobOut(BaseModel):
     ranked_by: str | None
     note: str | None
     plans: list[PlanRunOut]
-    queue: QueueRunOut
+    queue: NightlyQueueOut
 
 
 # --- Review (closet_review_routes) -------------------------------------------

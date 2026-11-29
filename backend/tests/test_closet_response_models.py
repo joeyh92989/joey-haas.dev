@@ -149,7 +149,9 @@ async def test_today_bodies_keep_their_exact_keys(sessionmaker_for_test):
         "queue",
     }  # fmt: skip
     assert set(job["plans"][0]) == {"occasion", "ranked_by", "note"}
-    assert set(job["queue"]) == {"ranked", "struck", "failed", "waiting"}
+    assert set(job["queue"]) == {
+        "ranked", "struck", "failed", "waiting", "skipped",
+    }  # fmt: skip
     async with today.client_for(sessionmaker_for_test, no_model=True) as client:
         run = (await client.post("/api/closet/plans/queue/run")).json()
     assert set(run) == {"ranked", "struck", "failed", "waiting"}

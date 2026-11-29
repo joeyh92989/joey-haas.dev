@@ -148,14 +148,19 @@ async def test_storing_again_keeps_strikes_and_never_clears_failed(
 async def test_a_row_is_tried_once_per_run(sessionmaker_for_test):
     await seed_week(sessionmaker_for_test)
     await week(sessionmaker_for_test, 2, 2)
-    provider = FakeProvider(*[FAIL] * 20)
+    # Tomorrow's two chips are ranked; each queued row then gets exactly one
+    # call though the budget (4) allows more.
+    provider = FakeProvider(pick_any, pick_any, *[FAIL] * 20)
     async with client_for(sessionmaker_for_test, provider) as client:
         summary = (await client.post("/api/closet/jobs/plan")).json()
-    # Tomorrow's chips: the first call fails and the rest skip; each queued
-    # row then gets exactly one call though the budget (4) allows more. The
-    # two chips' template rows wait too (not asked again tonight).
-    assert len(provider.calls) == 1 + 2
-    assert summary["queue"] == {"ranked": 0, "struck": 2, "failed": 0, "waiting": 4}
+    assert len(provider.calls) == 2 + 2
+    assert summary["queue"] == {
+        "ranked": 0,
+        "struck": 2,
+        "failed": 0,
+        "waiting": 2,
+        "skipped": None,
+    }
     queued = [
         r for r in await rows(sessionmaker_for_test) if r.day >= DAY + timedelta(days=2)
     ]
@@ -165,13 +170,17 @@ async def test_a_row_is_tried_once_per_run(sessionmaker_for_test):
 async def test_a_quota_error_is_one_strike_and_stops_the_run(sessionmaker_for_test):
     await seed_week(sessionmaker_for_test)
     await week(sessionmaker_for_test, 2, 3)
-    provider = FakeProvider(*[daily_quota()] * 20)
+    provider = FakeProvider(pick_any, pick_any, *[daily_quota()] * 20)
     async with client_for(sessionmaker_for_test, provider) as client:
         summary = (await client.post("/api/closet/jobs/plan")).json()
-    assert (
-        len(provider.calls) == 1 + 1
-    )  # the first chip, then the first row; both chips' rows wait too
-    assert summary["queue"] == {"ranked": 0, "struck": 1, "failed": 0, "waiting": 5}
+    assert len(provider.calls) == 2 + 1  # two chips, then the first row only
+    assert summary["queue"] == {
+        "ranked": 0,
+        "struck": 1,
+        "failed": 0,
+        "waiting": 3,
+        "skipped": None,
+    }
     queued = [
         r for r in await rows(sessionmaker_for_test) if r.day >= DAY + timedelta(days=2)
     ]
@@ -283,7 +292,52 @@ async def test_the_nightly_summary_carries_the_queue(sessionmaker_for_test):
     await week(sessionmaker_for_test, 2, 1)
     async with client_for(sessionmaker_for_test, answers()) as client:
         summary = (await client.post("/api/closet/jobs/plan")).json()
-    assert summary["queue"] == {"ranked": 1, "struck": 0, "failed": 0, "waiting": 0}
+    assert summary["queue"] == {
+        "ranked": 1,
+        "struck": 0,
+        "failed": 0,
+        "waiting": 0,
+        "skipped": None,
+    }
     async with sessionmaker_for_test() as session:
         status = await session.get(ClosetSetting, "plan.last_run")
     assert status.value["queue"] == summary["queue"]
+
+
+async def test_the_nightly_drain_is_skipped_after_a_chip_failed(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 2, 2)
+    provider = FakeProvider(*[daily_quota()] * 20)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    assert len(provider.calls) == 1  # the first chip only: no drain call
+    assert summary["queue"]["struck"] == 0
+    assert summary["queue"]["skipped"]
+    assert summary["queue"]["waiting"] == 4
+    queued = [
+        r for r in await rows(sessionmaker_for_test) if r.day >= DAY + timedelta(days=2)
+    ]
+    assert [r.queue_attempts for r in queued] == [0, 0]
+
+
+@pytest.mark.parametrize("answer", [pick_any, FAIL])
+async def test_a_row_pinned_during_the_call_is_left_alone(
+    sessionmaker_for_test, answer
+):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 1)
+    before = (await rows(sessionmaker_for_test))[0].body
+
+    class Pinning(FakeProvider):
+        async def complete_json(self, *args, **kwargs):
+            async with sessionmaker_for_test() as session:
+                (row,) = (await session.scalars(select(OutfitPlan))).all()
+                row.state = OutfitPlanState.PINNED
+                await session.commit()
+            return await super().complete_json(*args, **kwargs)
+
+    result = await drain(sessionmaker_for_test, Pinning(answer))
+    (row,) = await rows(sessionmaker_for_test)
+    assert result.json() == {"ranked": 0, "struck": 0, "failed": 0, "waiting": 0}
+    assert row.state == OutfitPlanState.PINNED and row.body == before
+    assert row.queue_state == OutfitPlanQueue.NONE and row.queue_attempts == 0

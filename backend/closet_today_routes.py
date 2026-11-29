@@ -1497,7 +1497,13 @@ def create_closet_today_router(
             row = await session.get(OutfitPlan, (day, occasion, bike))
             await session.refresh(row)
             note = plan["model_note"]
-            if plan["lead"] is None:
+            if row.state != OutfitPlanState.PROJECTED:
+                # Pinned or worn while the call ran: the owner's row stays as
+                # it is, and the call earns it no strike.
+                calls += 1
+                row.queue_state = OutfitPlanQueue.NONE
+                row.queue_note = None
+            elif plan["lead"] is None:
                 # Nothing fits any more: there is nothing to rank.
                 row.queue_state = OutfitPlanQueue.NONE
                 row.queue_note = None
@@ -1509,6 +1515,7 @@ def create_closet_today_router(
                     await session.refresh(row)
                     if row.queue_state == OutfitPlanQueue.RUNNING:
                         row.queue_state = OutfitPlanQueue.NONE
+                    await session.commit()
                 continue
             elif note in NO_CALL_NOTES:
                 row.queue_state = OutfitPlanQueue.WAITING  # not a strike
@@ -2054,7 +2061,21 @@ def create_closet_today_router(
             )
         # The queue shares the nightly deadline; rows asked above wait for
         # tomorrow night (or the button).
-        queue = await _drain(session, profile["plan_budget"], deadline, sent=tried)
+        if budget["failed"]:
+            # The model just failed (quota, overload, timeout): another call
+            # would only strike an unrelated row for the same outage.
+            queue = {
+                "ranked": 0,
+                "struck": 0,
+                "failed": 0,
+                "waiting": await _waiting_count(session),
+                "skipped": "The model failed earlier in this run",
+            }
+        else:
+            queue = {
+                **await _drain(session, profile["plan_budget"], deadline, sent=tried),
+                "skipped": None,
+            }
         if all(p["ranked_by"] is None for p in plans):
             state = "empty"
         elif all(p["ranked_by"] in ("model", None) for p in plans):
