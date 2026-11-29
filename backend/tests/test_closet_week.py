@@ -498,3 +498,67 @@ async def test_a_past_wear_with_no_plan_row_counts_for_the_note(
         again = (await plan_week(client, 0, 1)).json()["days"]
     assert day_top(first[0]) in ids.values()
     assert again[0]["notes"] == [f"Repeats the top from {(DAY - timedelta(days=1)):%A}"]
+
+
+async def row_state(factory, occasion, bike=False):
+    async with factory() as session:
+        row = await session.get(OutfitPlan, (DAY, occasion, bike))
+        return None if row is None else (row.state, row.body)
+
+
+async def test_wore_marks_the_effective_row_worn_and_make_week_keeps_it(
+    sessionmaker_for_test,
+):
+    ids = await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        planned = (await plan_week(client, 0, 1)).json()["days"]
+        async with sessionmaker_for_test() as session:
+            session.add(
+                OutfitPlan(
+                    day=DAY,
+                    occasion="weekend",
+                    bike=False,
+                    body={"chip": True},
+                )
+            )
+            await session.commit()
+        worn = await client.post(
+            "/api/closet/wore",
+            json={
+                "occasion": "office",
+                "bike": False,
+                "source": "planned",
+                "garments": [
+                    {"slot": "top", "id": ids["top 0"]},
+                    {"slot": "bottom", "id": ids["chinos"]},
+                    {"slot": "shoes", "id": ids["sneakers"]},
+                ],
+            },
+        )
+        state, body = await row_state(sessionmaker_for_test, "office")
+        chip_state, _ = await row_state(sessionmaker_for_test, "weekend")
+        again = (await plan_week(client, 0, 2)).json()["days"]
+        pinned = await pin(client, 0)
+    assert worn.status_code == 201
+    assert state == OutfitPlanState.WORN
+    assert body == planned[0]["plan"]
+    assert chip_state == OutfitPlanState.PROJECTED
+    assert again[0]["state"] == "worn"
+    assert again[0]["plan"] == planned[0]["plan"]
+    assert pinned.status_code == 409
+
+
+async def test_wore_with_no_stored_row_creates_none(sessionmaker_for_test):
+    ids = await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        worn = await client.post(
+            "/api/closet/wore",
+            json={
+                "occasion": "office",
+                "bike": False,
+                "source": "planned",
+                "garments": [{"slot": "top", "id": ids["top 0"]}],
+            },
+        )
+    assert worn.status_code == 201
+    assert await count(sessionmaker_for_test, OutfitPlan) == 0

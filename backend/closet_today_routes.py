@@ -55,7 +55,7 @@ from fastapi import (
     UploadFile,
 )
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -1563,6 +1563,19 @@ def create_closet_today_router(
             .on_conflict_do_update(
                 constraint="ux_wears_garment_day", set_={"outfit_id": outfit.id}
             )
+        )
+        # The day's effective plan row (not a chip) becomes worn, in this
+        # transaction; no row is created when none is stored.
+        profile = profile_out(await load_profile(session))
+        occasion, bike = effective(profile, await load_override(session, day), day)
+        await session.execute(
+            update(OutfitPlan)
+            .where(
+                OutfitPlan.day == day,
+                OutfitPlan.occasion == occasion,
+                OutfitPlan.bike == bike,
+            )
+            .values(state=OutfitPlanState.WORN)
         )
         await session.commit()
         return {"worn": await worn_today(session, day)}
