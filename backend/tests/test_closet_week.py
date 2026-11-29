@@ -4,8 +4,9 @@ from datetime import timedelta
 
 import pytest
 
-from closet_today_routes import effective
-from models import ClosetDayOverride
+import closet
+from closet_today_routes import create_closet_today_router, effective
+from models import ClosetDayOverride, Wear
 from tests.test_closet_today import DAY, client_for, count, seed
 
 pytestmark = pytest.mark.asyncio
@@ -112,3 +113,90 @@ async def test_days_routes_are_401_signed_out(sessionmaker_for_test):
         assert (
             await client.put(f"/api/closet/days/{iso(0)}", json={})
         ).status_code == 401
+
+
+def planner(factory, provider_factory=None):
+    return create_closet_today_router(
+        factory, provider_factory=provider_factory, today=lambda: DAY
+    ).make_plan
+
+
+def boom():
+    raise AssertionError("a provider was built")
+
+
+def tops_of(plan):
+    return {g["id"] for g in plan["lead"]["garments"] if g["slot"] == "top"}
+
+
+async def test_use_model_false_builds_no_provider(sessionmaker_for_test):
+    await seed(sessionmaker_for_test)
+    make_plan = planner(sessionmaker_for_test, boom)
+    async with sessionmaker_for_test() as session:
+        plan = await make_plan(session, DAY, "office", False, use_model=False)
+    assert plan["ranked_by"] == "template"
+    assert plan["model_note"] is None
+    assert plan["lead"] is not None
+
+
+async def test_projected_top_counts_as_worn_recently(sessionmaker_for_test):
+    ids = await seed(sessionmaker_for_test)
+    make_plan = planner(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        base = await make_plan(session, DAY, "office", False, use_model=False)
+    (top,) = tops_of(base)
+    yesterday = closet.ProjectedDay(
+        DAY - timedelta(days=1),
+        frozenset({top}),
+        frozenset({top}),
+    )
+    async with sessionmaker_for_test() as session:
+        plan = await make_plan(
+            session, DAY, "office", False, projected=[yesterday], use_model=False
+        )
+        assert top not in tops_of(plan)
+    assert await count(sessionmaker_for_test, Wear) == 0
+    assert set(ids.values()) >= tops_of(plan)
+
+
+async def test_only_days_before_the_plans_day_count(sessionmaker_for_test):
+    await seed(sessionmaker_for_test)
+    make_plan = planner(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        base = await make_plan(session, DAY, "office", False, use_model=False)
+    (top,) = tops_of(base)
+    later = [
+        closet.ProjectedDay(DAY, frozenset({top}), frozenset({top})),
+        closet.ProjectedDay(
+            DAY + timedelta(days=1), frozenset({top}), frozenset({top})
+        ),
+    ]
+    async with sessionmaker_for_test() as session:
+        plan = await make_plan(
+            session, DAY, "office", False, projected=later, use_model=False
+        )
+    assert tops_of(plan) == {top}
+
+
+async def test_with_projection_moves_last_worn_and_counts_the_window():
+    piece = closet.Piece(id="a", name="a", category="top", wears_30=1)
+    other = closet.Piece(id="b", name="b", category="top")
+    day = DAY
+    projected = [
+        closet.ProjectedDay(day - timedelta(days=2), frozenset({"a"}), frozenset()),
+        closet.ProjectedDay(day - timedelta(days=1), frozenset({"a"}), frozenset()),
+    ]
+    a, b = closet.with_projection([piece, other], projected, day, 30)
+    assert a.last_worn == day - timedelta(days=1)
+    assert a.wears_30 == 3
+    assert b == other
+
+
+async def test_recent_keys_include_projected_outfits_in_the_window():
+    request = closet.Request(day=DAY, occasion="office", repeat_outfit_weeks=2)
+    inside = closet.ProjectedDay(
+        DAY - timedelta(days=1), frozenset(), frozenset({"x", "y"})
+    )
+    outside = closet.ProjectedDay(DAY, frozenset(), frozenset({"z"}))
+    keys = closet.recent_keys([], request, [inside, outside])
+    assert keys == {frozenset({"x", "y"})}

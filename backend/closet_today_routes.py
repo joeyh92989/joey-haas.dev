@@ -615,11 +615,20 @@ def create_closet_today_router(
         not_this: list[str] | None = None,
         declined: frozenset[str] | None = None,
         budget: dict[str, Any] | None = None,
+        projected: closet.Projection | None = None,
+        use_model: bool = True,
     ) -> dict[str, Any]:
-        """The plan's body for one day, occasion and bike; stores nothing."""
+        """The plan's body for one day, occasion and bike; stores nothing.
+
+        `projected` is the week engine's days already planned in this run:
+        those before `day` count as wears for the repeat rules and are never
+        stored as wears. `use_model=False` is the rule picks only: no model
+        call and no provider built, `ranked_by` "template", no model note."""
         profile_row = await load_profile(session)
         profile = profile_out(profile_row)
         pieces, rows, photos = await load_pieces(session, day)
+        if projected:
+            pieces = closet.with_projection(pieces, projected, day, WEARS_WINDOW_DAYS)
         if lock_id is not None and lock_id not in rows:
             raise _unprocessable("Only an active garment can be built around")
         turned = await feedback_in_force(session, day, occasion)
@@ -643,7 +652,9 @@ def create_closet_today_router(
         read = closet.read_weather(await weather.hours_for_day(session, day), day)
         since = day - timedelta(weeks=request.repeat_outfit_weeks)
         recent = closet.recent_keys(
-            await worn_outfits(session, since, day - timedelta(days=1)), request
+            await worn_outfits(session, since, day - timedelta(days=1)),
+            request,
+            projected or (),
         )
         recent |= await declined_today(session, day, occasion, bike)
         if declined:
@@ -658,6 +669,8 @@ def create_closet_today_router(
         sentence = closet.read_sentence(read, bike, f"{day:%B}")
         if not closet.template(found, recent):
             outfits, note = [], NOTHING_TO_WEAR
+        elif not use_model:
+            outfits, note = closet.template(found, recent), None
         else:
             args = (found, request, read, sentence, profile, reasons)
             with_images = None
@@ -1386,4 +1399,6 @@ def create_closet_today_router(
         logger.info("closet plan: %s", summary)
         return summary
 
+    # The week engine (#557) and its tests plan through this.
+    router.make_plan = make_plan  # type: ignore[attr-defined]
     return router
