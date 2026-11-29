@@ -137,6 +137,7 @@ DAYS_RANGE_MAX = 31
 WEEK_DAYS_MAX = 7
 # The look-back the week engine seeds its projection from, in days.
 WEEK_LOOKBACK_MAX = 28
+MIN_TOPS_AFTER_RESERVE = 3
 UNPINNED_NOTE = "Unpinned: a piece is no longer in the closet"
 NOTHING_TO_WEAR = "Nothing in the closet fits today yet"
 # The nightly job must finish inside nightly.yml's 300 s curl timeout, and a
@@ -699,6 +700,7 @@ def create_closet_today_router(
         declined: frozenset[str] | None = None,
         budget: dict[str, Any] | None = None,
         projected: closet.Projection | None = None,
+        reserved: frozenset[str] = frozenset(),
         use_model: bool = True,
     ) -> dict[str, Any]:
         """The plan's body for one day, occasion and bike; stores nothing.
@@ -706,7 +708,9 @@ def create_closet_today_router(
         `projected` is the week engine's days already planned in this run:
         those before `day` count as wears for the repeat rules and are never
         stored as wears. `use_model=False` is the rule picks only: no model
-        call and no provider built, `ranked_by` "template", no model note."""
+        call and no provider built, `ranked_by` "template", no model note.
+        `reserved` is the tops of later pinned days: excluded here while at
+        least MIN_TOPS_AFTER_RESERVE other tops remain, else ignored."""
         profile_row = await load_profile(session)
         profile = profile_out(profile_row)
         pieces, rows, photos = await load_pieces(session, day)
@@ -715,6 +719,11 @@ def create_closet_today_router(
         if lock_id is not None and lock_id not in rows:
             raise _unprocessable("Only an active garment can be built around")
         turned = await feedback_in_force(session, day, occasion)
+        if reserved and (
+            sum(1 for p in pieces if p.category == "top" and p.id not in reserved)
+            < MIN_TOPS_AFTER_RESERVE
+        ):
+            reserved = frozenset()
         request = closet.Request(
             day=day,
             occasion=occasion,
@@ -723,7 +732,7 @@ def create_closet_today_router(
             repeat_outfit_weeks=profile["repeat_outfit_weeks"],
             lock=lock_id,
             extra=extra,
-            excluded=frozenset(str(row.garment_id) for row, _ in turned),
+            excluded=frozenset(str(row.garment_id) for row, _ in turned) | reserved,
         )
         # A lock wins over feedback (the owner's newer choice): the prompt does
         # not call the locked piece turned down.
@@ -1189,13 +1198,34 @@ def create_closet_today_router(
             if row.state != OutfitPlanState.WORN:  # worn: in `wears` already
                 projection.append(seeded)
 
+        async def kept(row: OutfitPlan | None) -> bool:
+            """A pinned or worn row the run keeps. A pinned one naming a piece
+            no longer in the closet is not kept: it is planned again."""
+            if row is None or row.state == OutfitPlanState.PROJECTED:
+                return False
+            return row.state == OutfitPlanState.WORN or not await names_inactive(
+                session, row.body
+            )
+
+        # Look-ahead: the tops of the run's pinned days. An earlier day cannot
+        # see a later day in the projection, so it gets these as `reserved`.
+        pinned_tops: dict[date, set[str]] = {}
+        for offset in range(days):
+            day = start + timedelta(days=offset)
+            occasion, bike = effective(profile, await load_override(session, day), day)
+            row = await session.get(OutfitPlan, (day, occasion, bike))
+            if row is not None and row.state == OutfitPlanState.PINNED:
+                if await kept(row):
+                    pinned_tops[day] = (await _body_day(session, day, row.body))[1]
+
         out: list[dict[str, Any]] = []
         for offset in range(days):
             day = start + timedelta(days=offset)
             occasion, bike = effective(profile, await load_override(session, day), day)
             row = await session.get(OutfitPlan, (day, occasion, bike))
             notes: list[str] = []
-            if row is not None and row.state != OutfitPlanState.PROJECTED:
+            if await kept(row):
+                assert row is not None
                 state = row.state
                 body = dict(row.body)
                 mine, tops = await _body_day(session, day, body)
@@ -1217,6 +1247,7 @@ def create_closet_today_router(
                     row.body = body
                     await session.commit()
             else:
+                unpinned = row is not None and row.state == OutfitPlanState.PINNED
                 state = OutfitPlanState.PROJECTED
                 body = await make_plan(
                     session,
@@ -1224,8 +1255,13 @@ def create_closet_today_router(
                     occasion,
                     bike,
                     projected=list(projection),
+                    reserved=frozenset().union(
+                        *(t for d, t in pinned_tops.items() if d > day)
+                    ),
                     use_model=False,
                 )
+                if unpinned:
+                    notes = body["notes"] = [UNPINNED_NOTE]
                 mine, _ = await _body_day(session, day, body)
                 if mine is not None:
                     await store(session, body)

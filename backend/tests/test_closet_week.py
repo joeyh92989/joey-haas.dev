@@ -838,3 +838,79 @@ async def test_changing_a_worn_days_override_is_409(sessionmaker_for_test):
     assert put.status_code == 409 and delete.status_code == 409
     assert put.json()["detail"] == "This day is already worn"
     assert same.status_code == 200  # the effective row is unchanged
+
+
+# --- pinned rows naming dead pieces, and the look-ahead (F4, F5) ----------------
+
+
+async def test_a_kept_pinned_row_with_an_inactive_piece_is_planned_again(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 3)).json()["days"]
+        await pin(client, 1)
+        async with sessionmaker_for_test() as session:
+            garment = await session.get(Garment, uuid.UUID(day_top(first[1])))
+            garment.status = GarmentStatus.PACKED
+            await session.commit()
+        again = (await plan_week(client, 0, 3)).json()["days"]
+    assert again[1]["state"] == "projected"
+    assert day_top(again[1]) != day_top(first[1])
+    note = "Unpinned: a piece is no longer in the closet"
+    assert again[1]["notes"] == [note] and again[1]["plan"]["notes"] == [note]
+    assert (await tomorrow_row(sessionmaker_for_test)).state == (
+        OutfitPlanState.PROJECTED
+    )
+
+
+async def test_a_worn_row_with_an_inactive_piece_is_kept(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 1)).json()["days"]
+        async with sessionmaker_for_test() as session:
+            row = await session.get(OutfitPlan, (DAY, "office", False))
+            row.state = OutfitPlanState.WORN
+            garment = await session.get(Garment, uuid.UUID(day_top(first[0])))
+            garment.status = GarmentStatus.PACKED
+            await session.commit()
+        again = (await plan_week(client, 0, 1)).json()["days"]
+    assert again[0]["state"] == "worn"
+    assert again[0]["plan"]["lead"] == first[0]["plan"]["lead"]
+
+
+async def test_earlier_days_leave_a_later_pinned_top_alone(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 5)).json()["days"]
+        # The pinned Friday holds the top Monday would otherwise pick.
+        mondays_top = day_top(first[0])
+        await pin(client, 4)
+        async with sessionmaker_for_test() as session:
+            row = await session.get(
+                OutfitPlan, (DAY + timedelta(days=4), first[4]["occasion"], False)
+            )
+            row.body = {**row.body, "lead": swap_top(row.body["lead"], mondays_top)}
+            await session.commit()
+        again = (await plan_week(client, 0, 5)).json()["days"]
+    assert mondays_top not in {day_top(d) for d in again[:4]}
+    assert day_top(again[4]) == mondays_top
+    assert again[4]["notes"] == []
+    assert len({day_top(d) for d in again}) == 5
+
+
+async def test_the_reserve_is_ignored_when_it_would_leave_fewer_than_three_tops(
+    sessionmaker_for_test,
+):
+    ids = await seed_week(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        for name in TOPS[3:]:
+            garment = await session.get(Garment, uuid.UUID(ids[name]))
+            garment.status = GarmentStatus.PACKED
+        await session.commit()
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 2)).json()["days"]
+        await pin(client, 1)
+        again = (await plan_week(client, 0, 2)).json()["days"]
+    assert again[0]["plan"]["lead"] is not None  # three tops: reserved top still free
+    assert first[1]["plan"]["lead"] == again[1]["plan"]["lead"]
