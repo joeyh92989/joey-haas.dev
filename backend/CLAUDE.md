@@ -126,7 +126,9 @@ only while its item is public. Admin routes stay keyed by id.
   it). `make_week` plans rule picks only (no model call), in order, each day seeing the
   earlier planned days as projected wears (`closet.with_projection`); the seed reads
   today-on unworn rows. Worn days and past wears come from `wears` (`worn_history`),
-  are never projected, and kept pinned/worn rows stay unchanged. Repeat notes check a
+  are never projected. Kept pinned and worn rows keep their garments; only their repeat
+  notes are rewritten. The projection holds planned or pinned days (rows seeded from
+  today on and those the run makes or keeps pinned). Repeat notes check a
   separate history that includes real wears. `POST /week/plan` takes 1-7 days, runs
   under `job_lock` and answers 409 when busy. `POST /plans/{day}/pin`: 404 with no
   row, 409 when worn. Wore this marks the effective row worn in the same transaction.

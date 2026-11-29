@@ -21,6 +21,7 @@ NO_MODEL = {
     ("delete", "/api/closet/garments/{garment_id}"),
     ("get", "/api/closet/garments/{garment_id}/image"),
     ("delete", "/api/closet/feedback/{feedback_id}"),
+    ("delete", "/api/closet/days/{day}"),
 }
 
 GARMENT_KEYS = {
@@ -59,7 +60,9 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
             schema = ok.get("content", {}).get("application/json", {}).get("schema")
             if schema in (None, {}) or schema == {"type": "object"}:
                 unpinned.append(f"{method.upper()} {path}")
-    assert seen == 33
+    # 33 + the week engine's five (#557): GET /days, PUT and DELETE /days/{day},
+    # POST /week/plan, POST /plans/{day}/pin.
+    assert seen == 38
     assert unpinned == []
 
 
@@ -186,3 +189,30 @@ async def test_the_photo_route_answers_a_garment_body(sessionmaker_for_test):
             files={"photo": ("a.jpg", garments.jpeg(), "image/jpeg")},
         )
     assert set(response.json()) == GARMENT_KEYS
+
+
+async def test_week_bodies_keep_their_exact_keys(sessionmaker_for_test):
+    from tests.test_closet_week import DAY, iso, pin, plan_week, seed_week
+
+    await seed_week(sessionmaker_for_test)
+    async with today.client_for(sessionmaker_for_test, no_model=True) as client:
+        put = (
+            await client.put(f"/api/closet/days/{iso(3)}", json={"bike": True})
+        ).json()
+        listed = (
+            await client.get(f"/api/closet/days?from={iso(0)}&to={iso(0)}")
+        ).json()
+        week = (await plan_week(client, 0, 1)).json()
+        pinned = (await pin(client, 0)).json()
+    assert set(put) == {"day", "occasion", "bike", "override"}
+    assert set(put["override"]) == {"occasion", "bike"}
+    assert set(listed[0]) == {"day", "occasion", "bike", "override"}
+    assert set(week) == {"days"}
+    assert set(week["days"][0]) == {"day", "occasion", "bike", "state", "plan", "notes"}
+    assert set(week["days"][0]["plan"]) >= PLAN_KEYS - {"short"}
+    assert pinned == {
+        "day": DAY.isoformat(),
+        "occasion": "office",
+        "bike": False,
+        "state": "pinned",
+    }
