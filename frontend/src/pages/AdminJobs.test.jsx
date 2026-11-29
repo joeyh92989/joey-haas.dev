@@ -130,6 +130,7 @@ const called = (fetch, path) =>
   fetch.mock.calls.some(([url]) => String(url).endsWith(path))
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -188,6 +189,10 @@ describe('Admin Jobs', () => {
   })
 
   it('has headers, a purpose, and a last and next run on every row', async () => {
+    // A Wednesday afternoon: the Sunday-evening jobs (Discover) are days away. On a real
+    // Sunday before the nightly they are "in 2 hours", and the last assertion failed (#660).
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-25T20:00:00Z'))
     stubApi()
     renderAt()
     const panel = await screen.findByRole('region', { name: 'Nightly jobs' })
