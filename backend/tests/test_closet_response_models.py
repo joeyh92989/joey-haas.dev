@@ -204,7 +204,7 @@ async def test_week_bodies_keep_their_exact_keys(sessionmaker_for_test):
         ).json()
         week = (await plan_week(client, 0, 1)).json()
         pinned = (await pin(client, 0)).json()
-    assert set(put) == {"day", "occasion", "bike", "override"}
+    assert set(put) == {"day", "occasion", "bike", "override", "unpinned"}
     assert set(put["override"]) == {"occasion", "bike"}
     assert set(listed[0]) == {"day", "occasion", "bike", "override"}
     assert set(week) == {"days"}

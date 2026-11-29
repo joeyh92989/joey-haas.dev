@@ -172,6 +172,10 @@ class DayOut(BaseModel):
     override: DayOverrideOut | None
 
 
+class DayPutOut(DayOut):
+    unpinned: bool
+
+
 class WornGarment(BaseModel):
     slot: GarmentCategory
     id: uuid.UUID
@@ -1457,40 +1461,60 @@ def create_closet_today_router(
             for d in (from_ + timedelta(days=i) for i in range((to - from_).days + 1))
         ]
 
-    @router.put("/days/{day}", response_model=DayOut)
+    async def _set_override(
+        session: AsyncSession, day: date, occasion: str | None, bike: bool | None
+    ) -> tuple[ClosetDayOverride | None, bool]:
+        """Replace the day's whole override (both None clears it). When that
+        moves the day's effective row, a pinned row under the old key is
+        unpinned (True) and a worn one refuses the change (409)."""
+        profile = profile_out(await load_profile(session))
+        row = await load_override(session, day)
+        old_key = effective(profile, row, day)
+        new_row = (
+            None
+            if occasion is None and bike is None
+            else ClosetDayOverride(day=day, occasion=occasion, bike=bike)
+        )
+        unpinned = False
+        if effective(profile, new_row, day) != old_key:
+            old = await session.get(OutfitPlan, (day, *old_key))
+            if old is not None and old.state == OutfitPlanState.WORN:
+                raise HTTPException(status_code=409, detail="This day is already worn")
+            if old is not None and old.state == OutfitPlanState.PINNED:
+                old.state = OutfitPlanState.PROJECTED
+                unpinned = True
+        if new_row is None:
+            if row is not None:
+                await session.delete(row)
+        elif row is None:
+            session.add(new_row)
+            row = new_row
+        else:
+            row.occasion, row.bike = occasion, bike
+        await session.commit()
+        return (None if new_row is None else row), unpinned
+
+    @router.put("/days/{day}", response_model=DayPutOut)
     async def put_day(
         day: date, body: DayIn, session: AsyncSession = Depends(get_session)
     ) -> dict[str, Any]:
-        """Set the day's occasion and/or bike over the weekly pattern. Both
-        null clears the override."""
+        """Set the day's occasion and/or bike over the weekly pattern,
+        replacing the whole override. Both null clears it. Changing the day's
+        effective row unpins a pinned plan under the old one (`unpinned`)."""
         _check_override_day(day)
         if body.occasion is not None and body.occasion not in OCCASIONS:
             raise _unprocessable(f"{body.occasion} is not an occasion")
-        row = await load_override(session, day)
-        if body.occasion is None and body.bike is None:
-            if row is not None:
-                await session.delete(row)
-                await session.commit()
-            row = None
-        elif row is None:
-            row = ClosetDayOverride(day=day, occasion=body.occasion, bike=body.bike)
-            session.add(row)
-            await session.commit()
-        else:
-            row.occasion, row.bike = body.occasion, body.bike
-            await session.commit()
+        row, unpinned = await _set_override(session, day, body.occasion, body.bike)
         profile = profile_out(await load_profile(session))
-        return _day_out(profile, day, row)
+        return {**_day_out(profile, day, row), "unpinned": unpinned}
 
     @router.delete("/days/{day}", status_code=204)
     async def delete_day(
         day: date, session: AsyncSession = Depends(get_session)
     ) -> Response:
+        """Clear the override; unpins and refuses like PUT (no body to say so)."""
         _check_override_day(day)
-        await session.execute(
-            delete(ClosetDayOverride).where(ClosetDayOverride.day == day)
-        )
-        await session.commit()
+        await _set_override(session, day, None, None)
         return Response(status_code=204)
 
     async def _thumbnail(photo: UploadFile):

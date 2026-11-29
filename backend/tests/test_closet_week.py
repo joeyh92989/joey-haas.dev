@@ -55,6 +55,7 @@ async def test_put_upserts_and_today_default_follows(sessionmaker_for_test):
         "occasion": "weekend",
         "bike": True,
         "override": {"occasion": "weekend", "bike": True},
+        "unpinned": False,
     }
     assert again.json()["override"] == {"occasion": None, "bike": False}
     assert again.json()["occasion"] == "office"  # NULL falls back
@@ -782,3 +783,58 @@ async def test_wore_marks_the_override_flipped_row(sessionmaker_for_test):
     assert ids["top 0"] in weekend.body["worn_garments"]
     assert office.state == OutfitPlanState.PROJECTED
     assert "worn_garments" not in office.body
+
+
+# --- changing an override moves the day's effective row (F3) -------------------
+
+
+async def test_override_change_unpins_the_old_pinned_row(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 1, 1)
+        await pin(client, 1)
+        put = await client.put(
+            f"/api/closet/days/{iso(1)}", json={"occasion": "weekend"}
+        )
+        same = await client.put(f"/api/closet/days/{iso(2)}", json={"bike": False})
+    assert put.status_code == 200 and put.json()["unpinned"] is True
+    assert same.json()["unpinned"] is False
+    assert (
+        await tomorrow_row(sessionmaker_for_test)
+    ).state == OutfitPlanState.PROJECTED
+
+
+async def test_delete_override_unpins_the_old_pinned_row(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await client.put(f"/api/closet/days/{iso(1)}", json={"occasion": "weekend"})
+        await plan_week(client, 1, 1)
+        await pin(client, 1)
+        cleared = await client.delete(f"/api/closet/days/{iso(1)}")
+    assert cleared.status_code == 204
+    async with sessionmaker_for_test() as session:
+        row = await session.get(OutfitPlan, (DAY + timedelta(days=1), "weekend", False))
+    assert row.state == OutfitPlanState.PROJECTED
+
+
+async def test_changing_a_worn_days_override_is_409(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await client.put(f"/api/closet/days/{iso(1)}", json={"occasion": "weekend"})
+        await plan_week(client, 1, 1)
+        async with sessionmaker_for_test() as session:
+            row = await session.get(
+                OutfitPlan, (DAY + timedelta(days=1), "weekend", False)
+            )
+            row.state = OutfitPlanState.WORN
+            await session.commit()
+        put = await client.put(
+            f"/api/closet/days/{iso(1)}", json={"occasion": "office"}
+        )
+        delete = await client.delete(f"/api/closet/days/{iso(1)}")
+        same = await client.put(
+            f"/api/closet/days/{iso(1)}", json={"occasion": "weekend"}
+        )
+    assert put.status_code == 409 and delete.status_code == 409
+    assert put.json()["detail"] == "This day is already worn"
+    assert same.status_code == 200  # the effective row is unchanged
