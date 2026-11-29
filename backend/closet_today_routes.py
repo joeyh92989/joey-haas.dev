@@ -25,7 +25,11 @@
 - **The nightly step** (`POST /jobs/plan`, a job route) plans tomorrow once
   per occasion chip in the profile's default week, with tomorrow's default
   bike, so Today paints from a stored row whichever chip is pressed; it
-  writes `plan.last_run`.
+  then drains the plan queue (#558) on the same 270 s deadline, unless the
+  night's model already failed (`queue.skipped`), and writes `plan.last_run`.
+- **The plan queue** (#558): a plan stored without a model answer is
+  `waiting`; `POST /plans/queue/run` (Plan now, not a job route) gives the
+  next waiting plan one model call under `job_lock`, 409 when busy.
 
 - **Week plans** (#557): `POST /week/plan` plans 1-7 days with the rule picks
   only (no model call), each day seeing the earlier ones as projected wears;

@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: architectural (data model) + feature
 mode: auto
 ---
@@ -289,3 +289,15 @@ What waits (above); `_drain`; the nightly step and the
 Ship notes: two additive migrations (`0034`, `0035`), one per PR, each rehearsed
 by `neon-rehearsal` and applied by the Deploy API workflow on merge. No env vars,
 no production settings. `outfit_plans` keeps every row.
+
+## Outcome (2026-11-29)
+
+PR 1 (#660) merged as 1e5ce981. PR 2 is branch `558-closet-plan-queue`.
+Deviations from the plan:
+
+- The quota-strike rule was confirmed: a quota error costs one strike and stops the run.
+- `asyncio.wait_for` was added around each call, since provider timeouts are per phase.
+- `AnthropicProvider` takes `budget_seconds` too, not only `ChainedProvider`.
+- The drain is skipped after a failed nightly (`queue.skipped`).
+- `store(auto=)` protects pinned and worn rows (from PR 1's fix wave).
+- The look-ahead (`reserved` tops for later pinned days) was added in PR 1.

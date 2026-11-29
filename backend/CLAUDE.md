@@ -148,6 +148,31 @@ only while its item is public. Admin routes stay keyed by id.
   busy, and commits per day: a failed run leaves earlier days stored and a re-run
   converges. `POST /plans/{day}/pin`: 404 with no row, 409 when worn. None of these
   routes is in `JOB_ROUTES`.
+- **Planning queue** (#558, migration `0035`): `outfit_plans` gains `queue_state`
+  (`none`, `waiting`, `running`, `failed`), `queue_attempts` (strikes) and `queue_note`;
+  `profile.plan_budget` (default 4, 0..20) is the nightly drain's call count. `store()`
+  marks a row `waiting` when it has no model answer (week engine rows, a day plan whose
+  call failed or was skipped, `use_model=False`), is for today or later and is not worn;
+  a model answer clears it to `none`, a re-store keeps a waiting row's strikes, and
+  only a model answer clears `failed`. Pinned and worn rows read as not queued and are
+  never drained. `_drain(session, budget, deadline, sent)` (after the tag queue's
+  `_run`) gives each waiting row (strikes < 3, by day) one model call, once per run (a
+  per-run `sent` set); a failure is a strike with `queue_note`, the third makes the row
+  `failed` (it keeps its picks); a `running` row left by a crash is reset to waiting at
+  the start of a run; a spent deadline or no provider stops the run with no strike; a
+  quota error costs one strike and stops the run. The nightly step drains after
+  tomorrow's chips with the same 270 s deadline (`JOB_DEADLINE_S`) and reports
+  `plan.last_run.queue` `{ranked, struck, failed, waiting, skipped}`; it is skipped
+  (`queue.skipped`) when the night's own budget already failed, so one outage does not
+  strike unrelated rows. The button is `POST /plans/queue/run`: one call, no deadline,
+  under `job_lock` (409 when busy; not in `JOB_ROUTES`). **Per-call deadline:**
+  `rank(deadline=)` (a `time.monotonic()` time) gives each call what is left as
+  `budget_seconds`, skips it with under `MIN_CALL_SECONDS` (20) left, and wraps it in
+  `asyncio.wait_for`; `ChainedProvider.complete_json` and `AnthropicProvider` take
+  `budget_seconds` (it only shortens their timeouts, Gemini capped at
+  `TOTAL_BUDGET_SECONDS`). `JOB_MODEL_BUDGET_S` is gone. `GET /today` answers
+  `queue_state` and `queue_note`, `plan_budget` is on the profile; Today shows the
+  waiting and failed lines and the Jobs row says "N plans waiting".
 - **Garment photos are 800px** (`closet_images.GARMENT_LONG_EDGE`; shelf and
   Match-this photos stay 400). `GET /api/closet/garments/{id}/image?size=thumb`
   makes the 400px rendition on read, with its own ETag; older garments stay
