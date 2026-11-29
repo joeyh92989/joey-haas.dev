@@ -1067,7 +1067,8 @@ def create_closet_today_router(
                         if g["slot"] == "top" and not g.get("transient")
                     }
                     notes = _repeat_notes(mine, projection, profile, tops)
-                    projection.append(mine)
+                    if state == OutfitPlanState.PINNED:
+                        projection.append(mine)  # a worn day is in `wears`
                 if notes:
                     body["notes"] = notes
                 else:

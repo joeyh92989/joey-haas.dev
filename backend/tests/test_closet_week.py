@@ -433,3 +433,30 @@ async def test_the_seed_skips_past_days_and_worn_days(
         response = await plan_week(client, 1, 1)
     assert response.status_code == 200
     assert seen == []  # an empty projection is never applied
+
+
+async def test_a_worn_day_inside_the_run_is_not_projected(
+    sessionmaker_for_test, monkeypatch
+):
+    await seed_week(sessionmaker_for_test)
+    seen = []
+    real = closet.with_projection
+
+    def spy(pieces, projected, *args):
+        seen.append(list(projected))
+        return real(pieces, projected, *args)
+
+    monkeypatch.setattr(closet, "with_projection", spy)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        planned = (await plan_week(client, 0, 1)).json()["days"]
+        async with sessionmaker_for_test() as session:
+            row = await session.get(OutfitPlan, (DAY, "office", False))
+            row.state = OutfitPlanState.WORN
+            session.add(Wear(garment_id=uuid.UUID(day_top(planned[0])), worn_on=DAY))
+            await session.commit()
+        seen.clear()
+        response = await plan_week(client, 0, 2)
+    days = response.json()["days"]
+    assert days[0]["state"] == "worn"
+    assert seen == []  # today's wear is read from `wears`, not projected
+    assert day_top(days[1]) != day_top(days[0])
