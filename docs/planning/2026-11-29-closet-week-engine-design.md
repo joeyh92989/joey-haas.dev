@@ -1,7 +1,7 @@
 ---
 status: planned
 kind: architectural (data model) + feature
-mode: gated
+mode: auto
 ---
 
 # Closet picker: week plan engine and planning queue (#557, #558)
