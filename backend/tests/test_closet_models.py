@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import func, select
 
 from models import (
+    ClosetDayOverride,
     ClosetProfile,
     ClosetSetting,
     Garment,
@@ -22,6 +23,7 @@ from models import (
     Outfit,
     OutfitGarment,
     OutfitPlan,
+    OutfitPlanState,
     OutfitSource,
     Wear,
 )
@@ -91,3 +93,37 @@ async def test_closet_rows_round_trip(sessionmaker_for_test):
             count = await session.scalar(select(func.count()).select_from(model))
             assert count == 0, model.__name__
         assert await session.scalar(select(func.count()).select_from(Outfit)) == 1
+
+
+@pytest.mark.asyncio
+async def test_plan_state_defaults_to_projected(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        session.add(
+            OutfitPlan(day=date(2026, 11, 10), occasion="office", bike=False, body={})
+        )
+        await session.commit()
+    async with sessionmaker_for_test() as session:
+        plan = (await session.execute(select(OutfitPlan))).scalar_one()
+        assert plan.state is OutfitPlanState.PROJECTED
+        plan.state = OutfitPlanState.PINNED
+        await session.commit()
+    async with sessionmaker_for_test() as session:
+        plan = (await session.execute(select(OutfitPlan))).scalar_one()
+        assert plan.state is OutfitPlanState.PINNED
+
+
+@pytest.mark.asyncio
+async def test_day_override_round_trips_with_null_fields(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        session.add(ClosetDayOverride(day=date(2026, 11, 12)))
+        session.add(
+            ClosetDayOverride(day=date(2026, 11, 13), occasion="casual", bike=True)
+        )
+        await session.commit()
+    async with sessionmaker_for_test() as session:
+        empty = await session.get(ClosetDayOverride, date(2026, 11, 12))
+        assert empty.occasion is None
+        assert empty.bike is None
+        assert empty.updated_at is not None
+        full = await session.get(ClosetDayOverride, date(2026, 11, 13))
+        assert (full.occasion, full.bike) == ("casual", True)

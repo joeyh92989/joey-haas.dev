@@ -1173,10 +1173,17 @@ class Wear(Base):
     created_at: Mapped[datetime] = _now_column()
 
 
+class OutfitPlanState(str, enum.Enum):
+    PROJECTED = "projected"
+    PINNED = "pinned"
+    WORN = "worn"
+
+
 class OutfitPlan(Base):
     """A stored day plan (migration 0014; written from PR C), one per day x
     occasion x bike, overwritten by a re-plan. `body` holds the lead, the
-    alternatives, the reasons, `ranked_by`, `model_note` and `planned_at`."""
+    alternatives, the reasons, `ranked_by`, `model_note` and `planned_at`.
+    `state` (migration 0034) is projected, pinned or worn."""
 
     __tablename__ = "outfit_plans"
 
@@ -1185,6 +1192,33 @@ class OutfitPlan(Base):
     bike: Mapped[bool] = mapped_column(Boolean, primary_key=True)
     body: Mapped[dict] = mapped_column(JSONB, nullable=False)
     planned_at: Mapped[datetime] = _now_column()
+    state: Mapped[OutfitPlanState] = mapped_column(
+        Enum(
+            OutfitPlanState,
+            name="outfit_plan_state",
+            values_callable=lambda e: [m.value for m in e],
+        ),
+        nullable=False,
+        default=OutfitPlanState.PROJECTED,
+        server_default=OutfitPlanState.PROJECTED.value,
+    )
+
+
+class ClosetDayOverride(Base):
+    """A per-date override of the weekly pattern (migration 0034). NULL in a
+    field means "use the weekly pattern" for that field."""
+
+    __tablename__ = "closet_day_overrides"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    occasion: Mapped[str | None] = mapped_column(String(20))
+    bike: Mapped[bool | None] = mapped_column(Boolean)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
 
 
 class ClosetProfile(Base):
