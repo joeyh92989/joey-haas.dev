@@ -12,6 +12,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
+import closet_today_routes
 from closet_today_routes import create_closet_today_router
 from llm import LLMError
 from models import (
@@ -119,12 +120,12 @@ async def test_the_third_failure_sets_failed_and_says_so(sessionmaker_for_test):
     assert runs[2].json() == {"ranked": 0, "struck": 1, "failed": 1, "waiting": 0}
     (row,) = await rows(sessionmaker_for_test)
     assert row.queue_state == OutfitPlanQueue.FAILED and row.queue_attempts == 3
-    assert "after 3 tries" in row.queue_note
+    assert row.queue_note == "The model did not answer"  # the cause alone
     async with client_for(sessionmaker_for_test, provider) as client:
         today = (await client.get("/api/closet/today?stored_only=true")).json()
         again = await client.post("/api/closet/plans/queue/run")
     assert today["queue_state"] == "failed"
-    assert "after 3 tries" in today["queue_note"]
+    assert today["queue_note"] == "The model did not answer"
     assert again.json()["waiting"] == 0
     assert len(provider.calls) == 3  # a failed row is not asked again
 
@@ -167,7 +168,7 @@ async def test_a_row_is_tried_once_per_run(sessionmaker_for_test):
     assert [r.queue_attempts for r in queued] == [1, 1]
 
 
-async def test_a_quota_error_is_one_strike_and_stops_the_run(sessionmaker_for_test):
+async def test_a_quota_error_stops_the_run_with_no_strike(sessionmaker_for_test):
     await seed_week(sessionmaker_for_test)
     await week(sessionmaker_for_test, 2, 3)
     provider = FakeProvider(pick_any, pick_any, *[daily_quota()] * 20)
@@ -176,7 +177,7 @@ async def test_a_quota_error_is_one_strike_and_stops_the_run(sessionmaker_for_te
     assert len(provider.calls) == 2 + 1  # two chips, then the first row only
     assert summary["queue"] == {
         "ranked": 0,
-        "struck": 1,
+        "struck": 0,
         "failed": 0,
         "waiting": 3,
         "skipped": None,
@@ -184,8 +185,72 @@ async def test_a_quota_error_is_one_strike_and_stops_the_run(sessionmaker_for_te
     queued = [
         r for r in await rows(sessionmaker_for_test) if r.day >= DAY + timedelta(days=2)
     ]
-    assert [r.queue_attempts for r in queued] == [1, 0, 0]
+    assert [r.queue_attempts for r in queued] == [0, 0, 0]
     assert {r.queue_state for r in queued} == {OutfitPlanQueue.WAITING}
+    assert "quota" in queued[0].queue_note  # the reason, for Today
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        LLMError("Gemini is overloaded (503); try again"),
+        LLMError("Gemini rate limit reached (429)"),
+        LLMError("Gemini returned HTTP 502"),
+        LLMError("Gemini request failed: boom"),
+        LLMError("The model did not answer in time (run deadline)"),
+    ],
+)
+async def test_an_outage_is_no_strike_and_stops_the_run(sessionmaker_for_test, error):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 3)
+    provider = FakeProvider(error, *[pick_any] * 20)
+    result = await drain(sessionmaker_for_test, provider)
+    assert result.json() == {"ranked": 0, "struck": 0, "failed": 0, "waiting": 3}
+    found = await rows(sessionmaker_for_test)
+    assert [r.queue_attempts for r in found] == [0, 0, 0]
+    assert {r.queue_state for r in found} == {OutfitPlanQueue.WAITING}
+    assert len(provider.calls) == 1
+
+
+async def test_the_deadline_cutoff_is_no_strike(sessionmaker_for_test, monkeypatch):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 2, 2)
+    # The run has a short deadline: the drain's call is cut off by wait_for.
+    monkeypatch.setattr(closet_today_routes, "JOB_DEADLINE_S", 1.5)
+    monkeypatch.setattr(closet_today_routes, "MIN_CALL_SECONDS", 0.05)
+
+    class Slow(FakeProvider):
+        async def complete_json(self, *args, **kwargs):
+            if len(self.calls) >= 2:  # the two chips answer; the drain does not
+                await asyncio.sleep(10)
+            return await super().complete_json(*args, **kwargs)
+
+    provider = Slow(*[pick_any] * 40)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    assert len(provider.calls) == 2  # the cut-off call never recorded
+    assert summary["queue"]["struck"] == 0 and summary["queue"]["waiting"] == 2
+    queued = [
+        r for r in await rows(sessionmaker_for_test) if r.day >= DAY + timedelta(days=2)
+    ]
+    assert [r.queue_attempts for r in queued] == [0, 0]
+    assert {r.queue_state for r in queued} == {OutfitPlanQueue.WAITING}
+
+
+async def test_an_unreadable_answer_is_a_strike(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 1)
+
+    def broken(prompt):
+        raise ValueError("not json")
+
+    provider = answers(broken, broken, broken)
+    runs = [await drain(sessionmaker_for_test, provider) for _ in range(3)]
+    assert runs[0].json() == {"ranked": 0, "struck": 1, "failed": 0, "waiting": 1}
+    assert runs[2].json() == {"ranked": 0, "struck": 1, "failed": 1, "waiting": 0}
+    (row,) = await rows(sessionmaker_for_test)
+    assert row.queue_state == OutfitPlanQueue.FAILED and row.queue_attempts == 3
+    assert row.queue_note == "The model’s answer couldn’t be read (ValueError)"
 
 
 async def test_pinned_and_worn_rows_never_queue(sessionmaker_for_test):

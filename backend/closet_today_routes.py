@@ -28,8 +28,8 @@
   then drains the plan queue (#558) on the same 270 s deadline, unless the
   night's model already failed (`queue.skipped`), and writes `plan.last_run`.
 - **The plan queue** (#558): a plan stored without a model answer is
-  `waiting`; `POST /plans/queue/run` (Plan now, not a job route) gives the
-  next waiting plan one model call under `job_lock`, 409 when busy.
+  `waiting`; `POST /plans/queue/run` ("Try now" on Today, not a job route)
+  gives the next waiting plan one model call under `job_lock`, 409 when busy.
 
 - **Week plans** (#557): `POST /week/plan` plans 1-7 days with the rule picks
   only (no model call), each day seeing the earlier ones as projected wears;
@@ -48,13 +48,15 @@
   answer (the week engine's rows, a day-plan whose model call failed or was
   skipped, `use_model=False`) `waiting` when it is for today or later and not
   worn; a model answer sets `none`. `_drain(session, budget, deadline)` gives
-  each waiting row (attempts < 3, by day) one model call, once per run; a
-  failure is a strike with a note, the third makes the row `failed`; no time,
-  no model stops the run with no strike, and a quota error is a strike that
-  stops it. The nightly
-  step drains after tomorrow's plans with `plan_budget` and the same deadline
-  (`plan.last_run.queue`); `POST /plans/queue/run` drains one call under
-  `job_lock` (409 when busy; not a job route).
+  each waiting row (attempts < 3, by day) one model call, once per run; an
+  unusable answer or another non-transient error is a strike with a note, the
+  third makes the row `failed` (the note then the cause alone). An outage
+  (quota, rate limit, overload, 5xx, timeout, unreachable), no time and no
+  model stop the run with no strike, the row left waiting. The nightly step
+  drains from tomorrow after its plans with `plan_budget` and the same
+  deadline (`plan.last_run.queue`); `POST /plans/queue/run` ("Try now" on
+  Today) drains one call from today under `job_lock` (409 when busy; not a
+  job route).
 
 Admin only, at the router. A separate module from `closet_routes.py`, which
 owns garments, the profile and tagging; this one reads those and writes
@@ -177,6 +179,30 @@ NO_CALL_NOTES = (
     "No model is configured",
     "No model key is set on the API service",
 )
+# The wording `recommendations_routes._failure_note` gives an outage.
+OUTAGE_MARKERS = (
+    "used up",  # Gemini's daily quota
+    "quota",
+    "rate limit",
+    "overloaded",
+    "failed with http 5",  # a 5xx
+    "did not answer in time",  # a timeout, and the run deadline's cutoff
+    "could not be reached",  # the network
+)
+
+
+def is_outage(note: str | None) -> bool:
+    """True when a model note names an outage rather than a bad answer.
+
+    An outage (quota, rate limit, overload, a 5xx, a timeout including the
+    run deadline's cutoff, an unreachable model) says nothing about the row
+    that happened to be asked: the drain stops with no strike and leaves it
+    waiting. Anything else -- an unreadable or unusable answer, a refused key,
+    a withdrawn model -- is the call's own failure, so a strike. Reads
+    `_failure_note`'s wording; keep the two in step.
+    """
+    lowered = (note or "").lower()
+    return any(marker in lowered for marker in OUTAGE_MARKERS)
 
 
 def owner_today() -> date:
@@ -1444,10 +1470,11 @@ def create_closet_today_router(
         model calls, one per waiting row, day by day. `sent` is the rows
         already asked this run (the nightly step passes its own).
 
-        A failed call is a strike with the model's note (the third makes the
-        row `failed`) and the row keeps its picks. A quota error is a
-        strike and stops the run; a spent deadline and no model stop it with
-        no strike. Returns
+        An unusable answer (or another non-transient error) is a strike with
+        the model's note (the third makes the row `failed`, the note then being
+        the cause alone) and the row keeps its picks. An outage (`is_outage`),
+        a spent deadline and no model stop the run with no strike, the row
+        left waiting. Returns
         `{ranked, struck, failed, waiting}`."""
         sent = set() if sent is None else sent
         result = {"ranked": 0, "struck": 0, "failed": 0}
@@ -1478,10 +1505,11 @@ def create_closet_today_router(
             if (day, occasion, bike) in sent:
                 continue
             row = await session.get(OutfitPlan, (day, occasion, bike))
+            if row is None:
+                continue  # deleted since the list was read
             await session.refresh(row)
             if (
-                row is None
-                or row.queue_state != OutfitPlanQueue.WAITING
+                row.queue_state != OutfitPlanQueue.WAITING
                 or row.state != OutfitPlanState.PROJECTED
             ):
                 continue  # pinned, worn or changed since the list was read
@@ -1499,12 +1527,19 @@ def create_closet_today_router(
                 projected=await _projection_before(session, profile, day),
             )
             row = await session.get(OutfitPlan, (day, occasion, bike))
+            if row is None:
+                continue  # deleted while the call ran
             await session.refresh(row)
             note = plan["model_note"]
+            no_call = note in NO_CALL_NOTES
+            outage = is_outage(note)
+            if no_call or outage:
+                stop = True
             if row.state != OutfitPlanState.PROJECTED:
                 # Pinned or worn while the call ran: the owner's row stays as
                 # it is, and the call earns it no strike.
-                calls += 1
+                if not no_call:
+                    calls += 1
                 row.queue_state = OutfitPlanQueue.NONE
                 row.queue_note = None
             elif plan["lead"] is None:
@@ -1521,23 +1556,22 @@ def create_closet_today_router(
                         row.queue_state = OutfitPlanQueue.NONE
                     await session.commit()
                 continue
-            elif note in NO_CALL_NOTES:
-                row.queue_state = OutfitPlanQueue.WAITING  # not a strike
-                stop = True
+            elif no_call or outage:
+                # No call was made, or the model is down: not this row's
+                # fault, so no strike. It waits, with the reason.
+                if not no_call:
+                    calls += 1
+                row.queue_state = OutfitPlanQueue.WAITING
+                row.queue_note = note
             else:
                 calls += 1
-                # A quota error is a strike too, and ends the run.
-                if note is not None and ("used up" in note or "quota" in note.lower()):
-                    stop = True
                 row.queue_attempts += 1
                 row.queue_note = note
                 result["struck"] += 1
                 if row.queue_attempts >= QUEUE_STRIKES:
+                    # `queue_state` already says failed: the note is the cause.
                     row.queue_state = OutfitPlanQueue.FAILED
-                    row.queue_note = (
-                        f"The model could not rank this after {QUEUE_STRIKES} tries"
-                        + (f": {note}" if note else "")
-                    )
+                    row.queue_note = note or "The model could not rank this"
                     result["failed"] += 1
                 else:
                     row.queue_state = OutfitPlanQueue.WAITING
@@ -1548,7 +1582,7 @@ def create_closet_today_router(
     async def run_queue(
         session: AsyncSession = Depends(get_session),
     ) -> dict[str, int]:
-        """The Today page's Plan now: one model call for the next waiting
+        """The Today page's Try now: one model call for the next waiting
         plan, no deadline. 409 while the nightly step or a week plan runs."""
         if job_lock.locked():
             raise HTTPException(status_code=409, detail="Planning is already running")
