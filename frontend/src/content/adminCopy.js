@@ -286,6 +286,45 @@ export const adminCopy = {
     queueFailed: 'The model could not rank this after three tries.',
     queueFailedWhy: (note) =>
       `The model could not rank this after three tries: ${note}`,
+    // Turning a piece down from its row (#552, #553).
+    answers: {
+      groupLabel: (name) => `Turn down the ${name}`,
+      notToday: 'Not today',
+      neverFor: (occasion) => `Never for ${occasion}`,
+      tooCold: 'Too cold',
+      tooWarm: 'Too warm',
+      // The reason, as the status line says it: "you said ...".
+      said: {
+        not_today: 'not today',
+        too_cold: 'too cold',
+        too_warm: 'too warm',
+        never_for_occasion: (occasion) => `never for ${occasion}`,
+      },
+      swappedLine: (word, why) => `Swapped the ${word}: you said ${why}.`,
+      noOtherLine: (word, why) =>
+        `No other ${word} fits today: you said ${why}.`,
+      alsoNew: (slots) => `Also new: ${slots}.`,
+      checkWarmth: (name) =>
+        `Closet now suggests checking the ${name}'s warmth.`,
+      already: (name) => `The ${name} was already turned down.`,
+      replanFailed: 'Saved, but today could not be planned again.',
+      undoneReplanFailed: 'Undone, but today could not be planned again.',
+      undone: 'Undone.',
+      isBack: (name) => `The ${name} is back.`,
+      inFor: (name) => `in for the ${name}`,
+      undo: 'Undo',
+      saving: 'Saving…',
+      undoing: 'Undoing…',
+      // Slot words for "Swapped the coat".
+      slotWords: {
+        top: 'top',
+        bottom: 'bottom',
+        shoes: 'shoes',
+        outer: 'coat',
+        mid: 'mid layer',
+        accessory: 'accessory',
+      },
+    },
     alternatives: 'Alternatives',
     buildAround: 'Build around',
     builtAround: 'Built around',

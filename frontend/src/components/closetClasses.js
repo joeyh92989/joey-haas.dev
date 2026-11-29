@@ -207,7 +207,13 @@ export const ROW_ACTS = 'mt-1 flex flex-wrap gap-1'
 export const ROW_BTN = 'max-[700px]:min-h-11 [.admin-app-phone_&]:min-h-11'
 /** The answers (Task 3). Empty until then: it takes no room. */
 export const ROW_FB =
-  '[grid-area:fb] grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.35rem] empty:hidden max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] [.admin-app-phone_&]:grid-cols-[repeat(4,minmax(0,1fr))]'
+  '[grid-area:fb] grid grid-cols-[minmax(0,1fr)] empty:hidden'
+/** The four answers inside it: two across, four on a phone. */
+export const ROW_ANSWER =
+  'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.35rem] max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] [.admin-app-phone_&]:grid-cols-[repeat(4,minmax(0,1fr))]'
+/** The status line under a row: marked by the highlighter bar. */
+export const ROW_STATUS_LINE =
+  'm-0 border-l-[3px] border-l-[var(--highlight)] py-[0.15rem] pl-[0.6rem] text-[0.875rem] text-foreground'
 /** The status line and the funnel (Tasks 3 and 4). */
 export const ROW_STATUS = '[grid-area:more] grid gap-[0.6rem] empty:hidden'
 

@@ -24,6 +24,13 @@ import {
   withDeadline,
 } from '../lib/waits.js'
 import {
+  answerKinds,
+  describeChange,
+  feedbackBody,
+  newPiece,
+  undoText,
+} from '../lib/closetFeedback.js'
+import {
   NOT_THIS_REASONS,
   OCCASION_LABELS,
   PHOTO_ACCEPT,
@@ -54,6 +61,8 @@ import {
   GARMENT_SLOT,
   GARMENT_TILE,
   PRESSED,
+  ROW_ANSWER,
+  ROW_STATUS_LINE,
   TODAY,
   TODAY_ACTS,
   TODAY_ALT,
@@ -249,6 +258,64 @@ function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
   )
 }
 
+/** A piece's four answers: one press each, 44px tall on a phone. */
+function AnswerButtons({ tile, occasion, busy, onAnswer }) {
+  return (
+    <div
+      className={`outfit-row-answers ${ROW_ANSWER}`}
+      role="group"
+      aria-label={adminCopy.closetToday.answers.groupLabel(tile.name)}
+    >
+      {answerKinds(occasion).map(({ kind, label }) => (
+        <button
+          key={kind}
+          type="button"
+          className={`${chipBtn} whitespace-normal`}
+          data-answer={kind}
+          aria-label={`${label}, ${tile.name}`}
+          disabled={busy}
+          onClick={() => onAnswer(tile, kind)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** What the last answer did, with Undo while the row can still be deleted. */
+function AnswerStatus({ last, busy, onUndo }) {
+  const copy = adminCopy.closetToday.answers
+  return (
+    <>
+      <p
+        className={`outfit-row-answer-status ${ROW_STATUS_LINE}`}
+        role="status"
+        tabIndex={-1}
+        data-answer-status
+      >
+        {last.text}{' '}
+        {last.feedbackId && (
+          <button
+            type="button"
+            className="link-button max-[700px]:min-h-11"
+            data-undo
+            disabled={busy}
+            onClick={onUndo}
+          >
+            {copy.undo}
+          </button>
+        )}
+      </p>
+      {last.inFor && (
+        <span className="outfit-row-in-for text-[0.75rem] text-muted-foreground">
+          {copy.inFor(last.inFor)}
+        </span>
+      )}
+    </>
+  )
+}
+
 /** The lead: the outfit board, the reason, and what to do with it. */
 function OutfitCard({
   outfit,
@@ -265,6 +332,10 @@ function OutfitCard({
   onSwapSlot,
   onMatch,
   onNotThis,
+  occasion,
+  last,
+  onAnswer,
+  onUndo,
 }) {
   const [asking, setAsking] = useState(false)
   const transient = outfit.garments.some((g) => g.transient)
@@ -290,7 +361,33 @@ function OutfitCard({
         onLock={onLock}
         onSwap={onSwapSlot}
         onSave={onSave}
+        answers={
+          wornState
+            ? undefined
+            : (tile) =>
+                tile.transient ? null : (
+                  <AnswerButtons
+                    tile={tile}
+                    occasion={occasion}
+                    busy={busy}
+                    onAnswer={onAnswer}
+                  />
+                )
+        }
+        status={
+          wornState
+            ? undefined
+            : (tile) =>
+                last && last.tileId === tile.id ? (
+                  <AnswerStatus last={last} busy={busy} onUndo={onUndo} />
+                ) : null
+        }
       />
+      {last &&
+        !wornState &&
+        !outfit.garments.some((g) => g.id === last.tileId) && (
+          <AnswerStatus last={last} busy={busy} onUndo={onUndo} />
+        )}
       <p className={`today-reason ${TODAY_REASON}`}>{outfitReason(outfit)}</p>
       {wornState ? (
         <p className={`today-worn ${TODAY_WORN}`}>
@@ -424,10 +521,33 @@ export default function AdminClosetToday() {
   const [saving, setSaving] = useState(false)
   // What Try now said last, in one line; '' before it has run.
   const [tried, setTried] = useState('')
+  // What the last answer did: {slot, tileId, text, feedbackId, inFor, lock}.
+  const [last, setLast] = useState(null)
   const busyRef = useRef(false)
+  // Held across an answer's save and re-plan, so a second press cannot slip between them.
+  const answeringRef = useRef(false)
+  // The status of the last response, for 201 against 200.
+  const statusRef = useRef(0)
+  // Where focus goes once the next render lands: 'undo' or a slot's Not today.
+  const focusAfter = useRef(null)
   const headingRef = useRef(null)
   // Set when a re-plan should move focus to the card once it lands.
   const focusCard = useRef(false)
+
+  useEffect(() => {
+    const target = focusAfter.current
+    if (!target) return
+    focusAfter.current = null
+    const root = document.querySelector('.today')
+    const found =
+      target === 'undo'
+        ? (root?.querySelector('[data-undo]') ??
+          root?.querySelector('[data-answer-status]'))
+        : root?.querySelector(
+            `.outfit-row[data-slot="${target}"] [data-answer="not_today"]`,
+          )
+    found?.focus()
+  }, [last])
 
   useEffect(() => {
     if (!focusCard.current || !lead) return
@@ -448,6 +568,7 @@ export default function AdminClosetToday() {
       bike: plan?.bike ?? body.defaults.bike,
     })
     setWorn(body.worn)
+    setLast(null)
   }
 
   /**
@@ -462,6 +583,7 @@ export default function AdminClosetToday() {
     setError(null)
     try {
       const response = await apiFetch(path, options)
+      statusRef.current = response.status
       if (response.status === 401 || response.status === 403) {
         setError(SESSION_ENDED)
         return null
@@ -470,6 +592,7 @@ export default function AdminClosetToday() {
         setError(await errorMessage(response))
         return null
       }
+      if (response.status === 204) return {}
       return await response.json()
     } catch {
       setError(ACTION_ERROR)
@@ -573,6 +696,7 @@ export default function AdminClosetToday() {
     const occasion = next.occasion ?? choice.occasion // the pressed chip stays
     const bike = Boolean(next.bike)
     if (occasion === choice.occasion && bike === choice.bike) return
+    setLast(null)
     read({ occasion, bike })
   }
 
@@ -580,6 +704,111 @@ export default function AdminClosetToday() {
     // A second press unlocks: the day's stored plan again.
     if (answer.plan?.lock === tile.id) read(choice)
     else replan({ lock: tile.id })
+  }
+
+  /**
+   * One answer on a piece: save it, then plan again. The lock stays unless
+   * the answer is on the locked piece. A failed save changes nothing; a
+   * failed re-plan keeps Undo, since the row was saved.
+   */
+  async function answerPiece(tile, kind) {
+    if (busyRef.current || answeringRef.current) return
+    answeringRef.current = true
+    try {
+      const copy = adminCopy.closetToday.answers
+      const before = answer.plan
+      const lock = before?.lock ?? null
+      const saved = await call(
+        '/api/closet/feedback',
+        {
+          method: 'POST',
+          headers: JSON_HEADERS,
+          body: JSON.stringify(feedbackBody(tile.id, kind, choice.occasion)),
+        },
+        copy.saving,
+      )
+      if (!saved) return
+      const existed = statusRef.current === 200
+      const feedbackId = existed ? null : saved.id
+      const next = await replan(lock && lock !== tile.id ? { lock } : {})
+      if (!next) {
+        setLast({
+          slot: tile.slot,
+          tileId: tile.id,
+          name: tile.name,
+          text: copy.replanFailed,
+          feedbackId,
+          lock,
+        })
+        focusAfter.current = 'undo'
+        return
+      }
+      const info = describeChange(before, next.plan, {
+        kind,
+        slot: tile.slot,
+        oldName: tile.name,
+        occasion: choice.occasion,
+        existed,
+      })
+      const now = newPiece(before, next.plan, tile.slot)
+      setLast({
+        slot: tile.slot,
+        tileId: now?.id ?? null,
+        name: tile.name,
+        text: info.text,
+        feedbackId,
+        inFor: now ? tile.name : null,
+        lock,
+      })
+      focusAfter.current = 'undo'
+    } finally {
+      answeringRef.current = false
+    }
+  }
+
+  /** Undo: delete the row, plan again, say the piece is back. */
+  async function undoAnswer() {
+    if (busyRef.current || answeringRef.current || !last?.feedbackId) return
+    answeringRef.current = true
+    try {
+      const copy = adminCopy.closetToday.answers
+      const done = last
+      const gone = await call(
+        `/api/closet/feedback/${done.feedbackId}`,
+        { method: 'DELETE' },
+        copy.undoing,
+      )
+      if (!gone) return
+      const before = answer.plan
+      const next = await replan(done.lock ? { lock: done.lock } : {})
+      if (!next) {
+        setLast({
+          slot: done.slot,
+          tileId: done.tileId,
+          name: done.name,
+          text: copy.undoneReplanFailed,
+          feedbackId: null,
+          lock: done.lock,
+        })
+        focusAfter.current = done.slot
+        return
+      }
+      const { name } = done
+      setLast({
+        slot: done.slot,
+        tileId:
+          next.plan?.lead?.garments.find(
+            (g) => g.slot === done.slot && g.name === name,
+          )?.id ?? null,
+        name,
+        text: undoText(before, next.plan, done.slot, name),
+        feedbackId: null,
+        lock: done.lock,
+      })
+      focusAfter.current = done.slot
+    } finally {
+      answeringRef.current = false
+    }
   }
 
   async function matchGarment(garment) {
@@ -656,12 +885,14 @@ export default function AdminClosetToday() {
     setAlternatives(alternatives.map((alt, i) => (i === index ? lead : alt)))
     setLead(chosen)
     setChanging(true)
+    setLast(null)
   }
 
   function swapped(tile) {
     setSwapOpen(false)
     setLead((current) => ({ ...swapTile(current, tile), swapped: true }))
     setChanging(true)
+    setLast(null)
   }
 
   /**
@@ -786,6 +1017,10 @@ export default function AdminClosetToday() {
               }}
               onMatch={() => setMatchOpen(true)}
               onNotThis={notThis}
+              occasion={choice.occasion}
+              last={last}
+              onAnswer={answerPiece}
+              onUndo={undoAnswer}
             />
           ) : (
             <section className={`${closetCard} today-card ${TODAY_CARD}`}>
