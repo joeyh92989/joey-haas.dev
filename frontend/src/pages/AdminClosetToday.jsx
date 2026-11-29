@@ -630,7 +630,9 @@ export default function AdminClosetToday() {
     answer?.queue_state === 'waiting' || answer?.queue_state === 'running'
       ? adminCopy.closetToday.queueWaiting
       : answer?.queue_state === 'failed'
-        ? adminCopy.closetToday.queueFailed
+        ? answer.queue_note
+          ? adminCopy.closetToday.queueFailedWhy(answer.queue_note)
+          : adminCopy.closetToday.queueFailed
         : null
   let wornState = null
   if (worn && !changing && lead)

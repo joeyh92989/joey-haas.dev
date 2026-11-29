@@ -278,6 +278,8 @@ export const adminCopy = {
   closetToday: {
     queueWaiting: 'Waiting for the model. It tries again tonight.',
     queueFailed: 'The model could not rank this after three tries.',
+    queueFailedWhy: (note) =>
+      `The model could not rank this after three tries: ${note}`,
     alternatives: 'Alternatives',
     buildAround: 'Build around',
     builtAround: 'Built around',

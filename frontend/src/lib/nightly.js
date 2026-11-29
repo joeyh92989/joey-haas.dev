@@ -203,20 +203,6 @@ function parsed(iso) {
 }
 
 /**
- * A Closet job's row from its status summary (`{at, state, ok?,
- * note?}`, or null before its first run): `GET /api/closet/status`. The jobs write their summary on a failed run
- * too, so a state in `job.failed` (default `["failed"]`) or `ok: false` is
- * a failed night.
- *
- * @param {{at?: string, state?: string, ok?: boolean, note?: string}|null|undefined} run
- * @param {{key: string, label: string, runNow: string, runWords?: string, firstRun?: string, hours: number, ok: string, quiet: Record<string, string>, failed?: string[]}} job
- *   `quiet` words the run states that succeeded without finding anything;
- *   `runWords` words the link to the page that shows the job: none of these
- *   links starts a job, so none says "Run now";
- *   `firstRun` says when a weekly job that has never run will first run.
- * @param {(at: number|null, hours: number) => string} age
- */
-/**
  * The outfit-plan queue's words after the run's own: plans still waiting
  * for the model, or why the queue did not run.
  *
@@ -235,6 +221,20 @@ function planQueueNote(queue, base) {
   return parts.join('. ')
 }
 
+/**
+ * A Closet job's row from its status summary (`{at, state, ok?,
+ * note?}`, or null before its first run): `GET /api/closet/status`. The jobs write their summary on a failed run
+ * too, so a state in `job.failed` (default `["failed"]`) or `ok: false` is
+ * a failed night.
+ *
+ * @param {{at?: string, state?: string, ok?: boolean, note?: string}|null|undefined} run
+ * @param {{key: string, label: string, runNow: string, runWords?: string, firstRun?: string, hours: number, ok: string, quiet: Record<string, string>, failed?: string[]}} job
+ *   `quiet` words the run states that succeeded without finding anything;
+ *   `runWords` words the link to the page that shows the job: none of these
+ *   links starts a job, so none says "Run now";
+ *   `firstRun` says when a weekly job that has never run will first run.
+ * @param {(at: number|null, hours: number) => string} age
+ */
 function runRow(run, job, age) {
   const at = parsed(run?.at)
   const row = { key: job.key, label: job.label, at, runNow: job.runNow }

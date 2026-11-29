@@ -439,6 +439,17 @@ describe('AdminClosetToday', () => {
     renderPage()
     await screen.findByText('navy oxford')
     expect(
+      screen.getByText(
+        'The model could not rank this after three tries: Gemini timed out',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('says a failed plan with no note without a cause', async () => {
+    stub({ 'GET /api/closet/today': answer({ queue_state: 'failed' }) })
+    renderPage()
+    await screen.findByText('navy oxford')
+    expect(
       screen.getByText('The model could not rank this after three tries.'),
     ).toBeInTheDocument()
   })
