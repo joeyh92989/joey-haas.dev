@@ -64,7 +64,7 @@ from fastapi import (
     UploadFile,
 )
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -137,6 +137,7 @@ DAYS_RANGE_MAX = 31
 WEEK_DAYS_MAX = 7
 # The look-back the week engine seeds its projection from, in days.
 WEEK_LOOKBACK_MAX = 28
+UNPINNED_NOTE = "Unpinned: a piece is no longer in the closet"
 NOTHING_TO_WEAR = "Nothing in the closet fits today yet"
 # The nightly job must finish inside nightly.yml's 300 s curl timeout, and a
 # model call can take up to 150 s: past this many seconds, the job's
@@ -812,22 +813,52 @@ def create_closet_today_router(
             **extra,
         }
 
-    async def store(session: AsyncSession, body: dict[str, Any]) -> None:
+    async def store(
+        session: AsyncSession, body: dict[str, Any], *, auto: bool = False
+    ) -> bool:
+        """Write the day's plan row; True when written.
+
+        `auto` (the nightly step) never overwrites a pinned or worn row. An
+        explicit write resets a pinned row to projected, and keeps a worn row
+        worn (with its `worn_garments`): the wear record is the truth."""
         values = {
             "day": date.fromisoformat(body["day"]),
             "occasion": body["occasion"],
             "bike": body["bike"],
             "body": body,
         }
+        existing = await session.get(
+            OutfitPlan, (values["day"], values["occasion"], values["bike"])
+        )
+        if existing is not None:
+            if auto and existing.state != OutfitPlanState.PROJECTED:
+                return False
+            if existing.state == OutfitPlanState.WORN and existing.body.get(
+                "worn_garments"
+            ):
+                body = {**body, "worn_garments": existing.body["worn_garments"]}
+                values["body"] = body
         await session.execute(
             insert(OutfitPlan)
             .values(**values)
             .on_conflict_do_update(
                 index_elements=[OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.bike],
-                set_={"body": body, "planned_at": func.now()},
+                set_={
+                    "body": body,
+                    "planned_at": func.now(),
+                    "state": case(
+                        (
+                            OutfitPlan.state == OutfitPlanState.PINNED,
+                            OutfitPlanState.PROJECTED,
+                        ),
+                        else_=OutfitPlan.state,
+                    ),
+                },
+                where=(OutfitPlan.state == OutfitPlanState.PROJECTED) if auto else None,
             )
         )
         await session.commit()
+        return True
 
     async def stored(
         session: AsyncSession, day: date, occasion: str, bike: bool
@@ -930,13 +961,27 @@ def create_closet_today_router(
         )
         occasion = _occasion(occasion, default_occasion)
         bike = default_bike if bike is None else bike
-        plan = await stored(session, day, occasion, bike)
+        row = await session.get(OutfitPlan, (day, occasion, bike))
+        plan = dict(row.body) if row is not None else None
+        kept = row is not None and row.state != OutfitPlanState.PROJECTED
+        # A worn row is the day's record and a pinned one is the owner's
+        # choice: both are served as they are, never re-planned or deleted
+        # here. The exception is a pinned plan naming a garment since deleted
+        # or no longer active, which is unpinned and planned again (#557).
+        unpinned = (
+            row is not None
+            and row.state == OutfitPlanState.PINNED
+            and await names_inactive(session, plan)
+        )
+        if kept and not unpinned:
+            return await answer(session, day, plan, False)
         # A plan naming a garment since deleted, packed, listed or gone, or
         # turned down for today (#551), is stale: plan again for the same
         # occasion and bike it was stored under.
         lock_id = None
         stale = plan is not None and (
-            await names_inactive(session, plan)
+            unpinned
+            or await names_inactive(session, plan)
             or await names_turned_down(session, plan, day, occasion)
         )
         if stale:
@@ -948,15 +993,27 @@ def create_closet_today_router(
             return await answer(session, day, plan, False)
         plan = await make_plan(session, day, occasion, bike, lock_id=lock_id)
         if plan["lead"] is not None:
+            if unpinned:
+                plan["notes"] = [UNPINNED_NOTE]
             await store(session, plan)
         elif stale:
             # No new lead: drop the stale row so later reads (and stored_only)
-            # don't recheck it and agree there is no plan.
+            # don't recheck it and agree there is no plan. Only a projected
+            # row is deleted: a pinned one with a dead piece is unpinned first.
+            where = (
+                OutfitPlan.day == day,
+                OutfitPlan.occasion == occasion,
+                OutfitPlan.bike == bike,
+            )
+            if unpinned:
+                await session.execute(
+                    update(OutfitPlan)
+                    .where(*where)
+                    .values(state=OutfitPlanState.PROJECTED)
+                )
             await session.execute(
                 delete(OutfitPlan).where(
-                    OutfitPlan.day == day,
-                    OutfitPlan.occasion == occasion,
-                    OutfitPlan.bike == bike,
+                    *where, OutfitPlan.state == OutfitPlanState.PROJECTED
                 )
             )
             await session.commit()
@@ -1633,9 +1690,21 @@ def create_closet_today_router(
         budget: dict[str, Any] = {"started": time.monotonic(), "failed": False}
         plans = []
         for chip in dict.fromkeys([occasion, *week]):
+            kept = await session.get(OutfitPlan, (day, chip, bike))
+            if kept is not None and kept.state != OutfitPlanState.PROJECTED:
+                # A pinned or worn row is the owner's or the record: the
+                # nightly step plans around it, never over it (#557).
+                plans.append(
+                    {
+                        "occasion": chip,
+                        "ranked_by": kept.body.get("ranked_by"),
+                        "note": None,
+                    }
+                )
+                continue
             plan = await make_plan(session, day, chip, bike, budget=budget)
             if plan["lead"] is not None:
-                await store(session, plan)
+                await store(session, plan, auto=True)
             plans.append(
                 {
                     "occasion": chip,

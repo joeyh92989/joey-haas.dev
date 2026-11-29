@@ -562,3 +562,145 @@ async def test_wore_with_no_stored_row_creates_none(sessionmaker_for_test):
         )
     assert worn.status_code == 201
     assert await count(sessionmaker_for_test, OutfitPlan) == 0
+
+
+# --- pinned and worn rows are never overwritten by automatic paths (F1) -------
+
+
+async def tomorrow_row(factory, offset=1):
+    async with factory() as session:
+        return await session.get(
+            OutfitPlan, (DAY + timedelta(days=offset), "office", False)
+        )
+
+
+async def test_the_nightly_step_never_overwrites_a_pinned_row(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 2)).json()["days"]
+        await pin(client, 1)
+        job = await client.post("/api/closet/jobs/plan")
+    row = await tomorrow_row(sessionmaker_for_test)
+    assert job.status_code == 200
+    assert row.state == OutfitPlanState.PINNED
+    assert row.body["lead"] == first[1]["plan"]["lead"]
+    assert row.body == first[1]["plan"]
+
+
+async def test_today_serves_a_pinned_row_as_it_is(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 1)).json()["days"]
+        await pin(client, 0)
+        # Turned down since: a projected row would be stale, a pinned one is not.
+        await client.post(
+            "/api/closet/feedback",
+            json={"garment_id": day_top(first[0]), "kind": "not_today"},
+        )
+        today = (await client.get("/api/closet/today")).json()
+    assert today["planned_just_now"] is False
+    assert today["plan"] == first[0]["plan"]
+    assert (await tomorrow_row(sessionmaker_for_test, 0)).state == (
+        OutfitPlanState.PINNED
+    )
+
+
+async def test_today_replans_a_pinned_row_naming_an_inactive_piece(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 1)).json()["days"]
+        await pin(client, 0)
+        async with sessionmaker_for_test() as session:
+            garment = await session.get(Garment, uuid.UUID(day_top(first[0])))
+            garment.status = GarmentStatus.PACKED
+            await session.commit()
+        today = (await client.get("/api/closet/today")).json()
+    assert today["planned_just_now"] is True
+    assert day_top({"plan": today["plan"]}) != day_top(first[0])
+    assert today["plan"]["notes"] == ["Unpinned: a piece is no longer in the closet"]
+    row = await tomorrow_row(sessionmaker_for_test, 0)
+    assert row.state == OutfitPlanState.PROJECTED
+
+
+async def test_today_never_replans_or_deletes_a_worn_row(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 1)).json()["days"]
+        async with sessionmaker_for_test() as session:
+            row = await session.get(OutfitPlan, (DAY, "office", False))
+            row.state = OutfitPlanState.WORN
+            garment = await session.get(Garment, uuid.UUID(day_top(first[0])))
+            garment.status = GarmentStatus.PACKED
+            await session.commit()
+        today = (await client.get("/api/closet/today")).json()
+        only = (await client.get("/api/closet/today?stored_only=true")).json()
+    assert today["plan"] == first[0]["plan"] == only["plan"]
+    assert (await tomorrow_row(sessionmaker_for_test, 0)).state == (
+        OutfitPlanState.WORN
+    )
+
+
+async def test_an_explicit_replan_unpins_the_row(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+        await pin(client, 0)
+        replanned = await client.post("/api/closet/plan", json={})
+    assert replanned.status_code == 200
+    assert (await tomorrow_row(sessionmaker_for_test, 0)).state == (
+        OutfitPlanState.PROJECTED
+    )
+
+
+async def test_an_explicit_replan_keeps_a_worn_row_worn(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+        async with sessionmaker_for_test() as session:
+            row = await session.get(OutfitPlan, (DAY, "office", False))
+            row.state = OutfitPlanState.WORN
+            row.body = {**row.body, "worn_garments": ["kept-id"]}
+            await session.commit()
+        await client.post("/api/closet/plan", json={})
+    row = await tomorrow_row(sessionmaker_for_test, 0)
+    assert row.state == OutfitPlanState.WORN
+    assert row.body["worn_garments"] == ["kept-id"]
+
+
+async def pack_all(factory, ids):
+    async with factory() as session:
+        for gid in ids.values():
+            garment = await session.get(Garment, uuid.UUID(gid))
+            garment.status = GarmentStatus.PACKED
+        await session.commit()
+
+
+async def test_the_stale_delete_spares_a_worn_row(sessionmaker_for_test):
+    ids = await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 1)).json()["days"]
+        async with sessionmaker_for_test() as session:
+            row = await session.get(OutfitPlan, (DAY, "office", False))
+            row.state = OutfitPlanState.WORN
+            await session.commit()
+        await pack_all(sessionmaker_for_test, ids)
+        today = (await client.get("/api/closet/today")).json()
+    assert today["plan"] == first[0]["plan"]
+    assert (await tomorrow_row(sessionmaker_for_test, 0)).state == (
+        OutfitPlanState.WORN
+    )
+
+
+async def test_a_pinned_row_with_dead_pieces_and_no_new_lead_is_unpinned_first(
+    sessionmaker_for_test,
+):
+    ids = await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+        await pin(client, 0)
+        await pack_all(sessionmaker_for_test, ids)
+        today = (await client.get("/api/closet/today")).json()
+    assert today["plan"]["lead"] is None
+    assert await tomorrow_row(sessionmaker_for_test, 0) is None
