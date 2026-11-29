@@ -17,8 +17,6 @@ script = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = script
 spec.loader.exec_module(script)
 
-pytestmark = pytest.mark.asyncio
-
 
 async def _profile(sessionmaker) -> ClosetProfile | None:
     async with sessionmaker() as session:
