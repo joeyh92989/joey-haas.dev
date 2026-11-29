@@ -117,6 +117,20 @@ only while its item is public. Admin routes stay keyed by id.
   plan, as for an inactive piece). Feedback on a non-active piece is hidden from
   `GET /feedback` and the flags, and returns when the piece is active again. POST takes a
   `day` of today to 7 days ahead. Outfit-level Not this (`outfits.not_this`) is unchanged.
+- **Week plans** (#557, migration `0034`): `outfit_plans.state` is `projected` (planned
+  ahead, replaceable), `pinned` (kept by a re-plan; the pin route toggles it) or `worn`
+  (set by Wore this). `closet_day_overrides` holds a per-day occasion and/or bike over
+  the weekly pattern; `GET /days` (at most 31 dates), `PUT`/`DELETE /days/{day}` take a
+  day in today..+14, and a NULL field means the weekly pattern. `effective()` is the
+  only way to pick a day's occasion and bike (every former `defaults_for` caller uses
+  it). `make_week` plans rule picks only (no model call), in order, each day seeing the
+  earlier planned days as projected wears (`closet.with_projection`); the seed reads
+  today-on unworn rows. Worn days and past wears come from `wears` (`worn_history`),
+  are never projected, and kept pinned/worn rows stay unchanged. Repeat notes check a
+  separate history that includes real wears. `POST /week/plan` takes 1-7 days, runs
+  under `job_lock` and answers 409 when busy. `POST /plans/{day}/pin`: 404 with no
+  row, 409 when worn. Wore this marks the effective row worn in the same transaction.
+  None of these routes is in `JOB_ROUTES`.
 - **Garment photos are 800px** (`closet_images.GARMENT_LONG_EDGE`; shelf and
   Match-this photos stay 400). `GET /api/closet/garments/{id}/image?size=thumb`
   makes the 400px rendition on read, with its own ETag; older garments stay

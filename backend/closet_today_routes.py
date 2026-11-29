@@ -27,6 +27,15 @@
   bike, so Today paints from a stored row whichever chip is pressed; it
   writes `plan.last_run`.
 
+- **Week plans** (#557): `POST /week/plan` plans 1-7 days with the rule picks
+  only (no model call), each day seeing the earlier ones as projected wears;
+  pinned and worn rows are kept. It runs under `job_lock` (409 when busy) and is
+  not a job route. `POST /plans/{day}/pin` pins or unpins a day (404 without a
+  plan, 409 when worn). `GET /days`, `PUT` and `DELETE /days/{day}` read and
+  set the per-day occasion and bike override (today..+14, NULL falls back to
+  the weekly pattern); `effective()` picks the day's row. Wore this marks the
+  day's plan `worn`.
+
 Admin only, at the router. A separate module from `closet_routes.py`, which
 owns garments, the profile and tagging; this one reads those and writes
 only plans, outfits and wears (and a garment on Save as owned).
