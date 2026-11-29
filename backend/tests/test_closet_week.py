@@ -6,8 +6,17 @@ import pytest
 
 import closet
 from closet_today_routes import create_closet_today_router, effective
-from models import ClosetDayOverride, Wear
-from tests.test_closet_today import DAY, client_for, count, seed
+from models import (
+    ClosetDayOverride,
+    Garment,
+    GarmentCategory,
+    GarmentImage,
+    GarmentStatus,
+    OutfitPlan,
+    OutfitPlanState,
+    Wear,
+)
+from tests.test_closet_today import DAY, _webp, client_for, count, seed
 
 pytestmark = pytest.mark.asyncio
 
@@ -200,3 +209,186 @@ async def test_recent_keys_include_projected_outfits_in_the_window():
     outside = closet.ProjectedDay(DAY, frozenset(), frozenset({"z"}))
     keys = closet.recent_keys([], request, [inside, outside])
     assert keys == {frozenset({"x", "y"})}
+
+
+# --- make_week and pin -------------------------------------------------------
+
+TOPS = [f"top {n}" for n in range(8)]
+
+
+async def seed_week(factory) -> dict[str, str]:
+    """Eight tops, two of everything else, all active and office-formal."""
+    ids = {}
+    async with factory() as session:
+        rows = (
+            [("wool coat", "outer", 4), ("grey sweater", "mid", 3)]
+            + [(name, "top", 2) for name in TOPS]
+            + [("grey trousers", "bottom", 2), ("chinos", "bottom", 2)]
+            + [("brown boots", "shoes", 3), ("sneakers", "shoes", 2)]
+        )
+        for name, category, warmth in rows:
+            row = Garment(
+                name=name,
+                category=GarmentCategory(category),
+                warmth=warmth,
+                formality=3,
+                seasons=[],
+                status=GarmentStatus.ACTIVE,
+                tag_attempts=0,
+            )
+            session.add(row)
+            await session.flush()
+            session.add(
+                GarmentImage(garment_id=row.id, webp=_webp(), width=40, height=30)
+            )
+            ids[name] = str(row.id)
+        await session.commit()
+    return ids
+
+
+async def plan_week(client, start, days):
+    return await client.post(
+        "/api/closet/week/plan", json={"start": iso(start), "days": days}
+    )
+
+
+def day_top(entry):
+    (top,) = tops_of(entry["plan"])
+    return top
+
+
+async def test_seven_days_do_not_repeat_a_top(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        response = await plan_week(client, 0, 7)
+    assert response.status_code == 200
+    days = response.json()["days"]
+    assert [d["day"] for d in days] == [iso(n) for n in range(7)]
+    assert {d["state"] for d in days} == {"projected"}
+    assert len({day_top(d) for d in days}) == 7
+    assert all(d["plan"]["ranked_by"] == "template" for d in days)
+    assert await count(sessionmaker_for_test, OutfitPlan) == 7
+    assert await count(sessionmaker_for_test, Wear) == 0
+
+
+async def pin(client, offset, pinned=True):
+    return await client.post(
+        f"/api/closet/plans/{iso(offset)}/pin", json={"pinned": pinned}
+    )
+
+
+async def test_a_pinned_day_is_kept_and_counts_as_worn(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 3)).json()["days"]
+        pinned = await pin(client, 1)
+        second = (await plan_week(client, 0, 3)).json()["days"]
+    assert pinned.status_code == 200 and pinned.json()["state"] == "pinned"
+    assert second[1]["state"] == "pinned"
+    assert second[1]["plan"]["lead"] == first[1]["plan"]["lead"]
+    assert day_top(second[1]) == day_top(first[1])
+    assert day_top(second[2]) != day_top(second[1])
+    assert day_top(second[2]) != day_top(second[0])
+
+
+async def test_a_pinned_day_that_now_repeats_gets_a_note(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 2)).json()["days"]
+        await pin(client, 1)
+        # Day 0 is planned again with the pinned top the only one it may not
+        # keep: force the repeat by pinning day 1 and pinning day 0 to the same
+        # top through the stored body.
+        async with sessionmaker_for_test() as session:
+            row = await session.get(OutfitPlan, (DAY, "office", False))
+            other = await session.get(
+                OutfitPlan, (DAY + timedelta(days=1), "office", False)
+            )
+            row.body = {**row.body, "lead": other.body["lead"]}
+            row.state = OutfitPlanState.PINNED
+            await session.commit()
+        again = (await plan_week(client, 0, 2)).json()["days"]
+    weekday = DAY.strftime("%A")
+    assert again[0]["notes"] == []
+    assert again[1]["notes"] == [f"Repeats the top from {weekday}"]
+    assert again[1]["plan"]["notes"] == again[1]["notes"]
+    assert again[1]["plan"]["lead"] == first[1]["plan"]["lead"]
+    assert again[1]["state"] == "pinned"
+
+
+async def test_start_after_a_day_replans_only_later_unpinned_days(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 4)).json()["days"]
+        await pin(client, 2)
+        later = (await plan_week(client, 1, 3)).json()["days"]
+        async with sessionmaker_for_test() as session:
+            day_zero = await session.get(OutfitPlan, (DAY, "office", False))
+        zero = day_zero.body
+    assert zero["lead"] == first[0]["plan"]["lead"]
+    assert [d["day"] for d in later] == [iso(1), iso(2), iso(3)]
+    assert later[1]["plan"]["lead"] == first[2]["plan"]["lead"]
+    tops = {day_top(d) for d in later} | {day_top(first[0])}
+    assert len(tops) == 4  # day 0 counted as worn for the later days
+
+
+async def test_pin_needs_a_plan_and_a_worn_row_is_409(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        missing = await pin(client, 3)
+        await plan_week(client, 0, 1)
+        async with sessionmaker_for_test() as session:
+            row = await session.get(OutfitPlan, (DAY, "office", False))
+            row.state = OutfitPlanState.WORN
+            await session.commit()
+        worn = await pin(client, 0)
+        unworn = await pin(client, 0, False)
+    assert missing.status_code == 404
+    assert worn.status_code == 409 and unworn.status_code == 409
+
+
+async def test_unpin_sets_projected_and_the_day_replans(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+        await pin(client, 0)
+        off = await pin(client, 0, False)
+    assert off.json() == {
+        "day": iso(0),
+        "occasion": "office",
+        "bike": False,
+        "state": "projected",
+    }
+
+
+async def test_feedback_applies_to_its_day_only(sessionmaker_for_test):
+    ids = await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        base = (await plan_week(client, 0, 3)).json()["days"]
+        target = day_top(base[1])
+        await client.post(
+            "/api/closet/feedback",
+            json={"garment_id": target, "kind": "not_today", "day": iso(1)},
+        )
+        after = (await plan_week(client, 0, 3)).json()["days"]
+    assert target in ids.values()
+    assert day_top(after[1]) != target
+    assert day_top(after[0]) == day_top(base[0])
+
+
+@pytest.mark.parametrize(
+    "start,days",
+    [(-1, 1), (15, 1), (12, 4), (0, 0), (0, 8)],
+)
+async def test_week_range_is_422(sessionmaker_for_test, start, days):
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        response = await plan_week(client, start, days)
+    assert response.status_code == 422
+
+
+async def test_week_routes_are_401_signed_out(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test, signed_in=False) as client:
+        assert (await plan_week(client, 0, 1)).status_code == 401
+        assert (await pin(client, 0)).status_code == 401

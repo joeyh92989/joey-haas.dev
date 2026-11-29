@@ -106,6 +106,7 @@ from models import (
     Outfit,
     OutfitGarment,
     OutfitPlan,
+    OutfitPlanState,
     OutfitSource,
     Wear,
 )
@@ -124,6 +125,9 @@ FEEDBACK_DAYS_AHEAD = 7
 OVERRIDE_DAYS_AHEAD = 14
 # GET /days answers at most this many dates.
 DAYS_RANGE_MAX = 31
+WEEK_DAYS_MAX = 7
+# The look-back the week engine seeds its projection from, in days.
+WEEK_LOOKBACK_MAX = 28
 NOTHING_TO_WEAR = "Nothing in the closet fits today yet"
 # The nightly job must finish inside nightly.yml's 300 s curl timeout, and a
 # model call can take up to 150 s: past this many seconds, the job's
@@ -171,6 +175,35 @@ class PlanIn(BaseModel):
     # Not this: the lead as it was on screen (after any swap), so what is
     # recorded is what was turned down. The stored lead stands in without it.
     declined: list[WornGarment] | None = Field(default=None, min_length=1, max_length=6)
+
+
+class WeekIn(BaseModel):
+    start: date
+    days: int = Field(ge=1, le=WEEK_DAYS_MAX)
+
+
+class WeekDayOut(BaseModel):
+    day: date
+    occasion: str
+    bike: bool
+    state: str
+    plan: dict[str, Any] | None
+    notes: list[str]
+
+
+class WeekOut(BaseModel):
+    days: list[WeekDayOut]
+
+
+class PinIn(BaseModel):
+    pinned: bool
+
+
+class PinOut(BaseModel):
+    day: date
+    occasion: str
+    bike: bool
+    state: str
 
 
 class FeedbackIn(BaseModel):
@@ -950,6 +983,162 @@ def create_closet_today_router(
         if plan["lead"] is not None and plan["lock"] is None:
             await store(session, plan)
         return await answer(session, day, plan, True)
+
+    def _projected_day(day: date, body: dict[str, Any]) -> closet.ProjectedDay | None:
+        """A stored plan's lead as a projected day, or None without a lead."""
+        lead = body.get("lead")
+        if not lead:
+            return None
+        garments = [g for g in lead["garments"] if not g.get("transient")]
+        return closet.ProjectedDay(
+            day,
+            frozenset(g["id"] for g in garments),
+            closet.outfit_key((g["slot"], g["id"]) for g in garments),
+        )
+
+    def _repeat_notes(
+        projected: closet.ProjectedDay,
+        earlier: list[closet.ProjectedDay],
+        profile: dict[str, Any],
+        tops: set[str],
+    ) -> list[str]:
+        """Why a kept day now repeats an earlier day of the run (#557)."""
+        top_days = profile["repeat_top_days"]
+        outfit_days = profile["repeat_outfit_weeks"] * 7
+        notes: list[str] = []
+        for p in reversed(earlier):
+            gap = (projected.day - p.day).days
+            if gap <= 0:
+                continue
+            if gap <= top_days and tops & p.garment_ids:
+                notes.append(f"Repeats the top from {p.day:%A}")
+                break
+        if not notes:
+            for p in reversed(earlier):
+                gap = (projected.day - p.day).days
+                if 0 < gap <= outfit_days and projected.outfit_key == p.outfit_key:
+                    notes.append(f"Repeats the outfit from {p.day:%A}")
+                    break
+        return notes
+
+    async def make_week(
+        session: AsyncSession, start: date, days: int
+    ) -> list[dict[str, Any]]:
+        """Plan `start .. start + days - 1` with the rule picks only. Days
+        before `start` that have a stored plan seed the projection (they count
+        as worn); a pinned or worn day is kept, with a note when it now
+        repeats; the rest are planned and stored as `projected`."""
+        profile = profile_out(await load_profile(session))
+        window = min(
+            max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
+            WEEK_LOOKBACK_MAX,
+        )
+
+        async def row_for(day: date) -> OutfitPlan | None:
+            occasion, bike = effective(profile, await load_override(session, day), day)
+            return await session.get(OutfitPlan, (day, occasion, bike))
+
+        projection: list[closet.ProjectedDay] = []
+        for back in range(window, 0, -1):
+            day = start - timedelta(days=back)
+            row = await row_for(day)
+            seeded = _projected_day(day, row.body) if row is not None else None
+            if seeded is not None:
+                projection.append(seeded)
+
+        out: list[dict[str, Any]] = []
+        for offset in range(days):
+            day = start + timedelta(days=offset)
+            occasion, bike = effective(profile, await load_override(session, day), day)
+            row = await session.get(OutfitPlan, (day, occasion, bike))
+            notes: list[str] = []
+            if row is not None and row.state != OutfitPlanState.PROJECTED:
+                state = row.state
+                body = dict(row.body)
+                mine = _projected_day(day, body)
+                if mine is not None:
+                    tops = {
+                        g["id"]
+                        for g in body["lead"]["garments"]
+                        if g["slot"] == "top" and not g.get("transient")
+                    }
+                    notes = _repeat_notes(mine, projection, profile, tops)
+                    projection.append(mine)
+                if notes:
+                    body["notes"] = notes
+                else:
+                    body.pop("notes", None)
+                if body != row.body:
+                    row.body = body
+                    await session.commit()
+            else:
+                state = OutfitPlanState.PROJECTED
+                body = await make_plan(
+                    session,
+                    day,
+                    occasion,
+                    bike,
+                    projected=list(projection),
+                    use_model=False,
+                )
+                mine = _projected_day(day, body)
+                if mine is not None:
+                    await store(session, body)
+                    projection.append(mine)
+                elif row is not None:
+                    await session.delete(row)
+                    await session.commit()
+            out.append(
+                {
+                    "day": day,
+                    "occasion": occasion,
+                    "bike": bike,
+                    "state": state.value,
+                    "plan": body,
+                    "notes": notes,
+                }
+            )
+        return out
+
+    router.make_week = make_week  # type: ignore[attr-defined]
+
+    @router.post("/week/plan", response_model=WeekOut)
+    async def plan_week(
+        body: WeekIn, session: AsyncSession = Depends(get_session)
+    ) -> dict[str, Any]:
+        """Plan the week from `start` (rule picks only; the queue ranks them
+        later). Pinned and worn days are kept; the rest are planned again."""
+        last = body.start + timedelta(days=body.days - 1)
+        _check_override_day(body.start)
+        _check_override_day(last)
+        if job_lock.locked():
+            raise HTTPException(status_code=409, detail="Planning is already running")
+        async with job_lock:
+            return {"days": await make_week(session, body.start, body.days)}
+
+    @router.post("/plans/{day}/pin", response_model=PinOut)
+    async def pin_plan(
+        day: date, body: PinIn, session: AsyncSession = Depends(get_session)
+    ) -> dict[str, Any]:
+        """Pin the day's plan so a re-plan keeps it, or unpin it."""
+        occasion, bike = effective(
+            profile_out(await load_profile(session)),
+            await load_override(session, day),
+            day,
+        )
+        row = await session.get(OutfitPlan, (day, occasion, bike))
+        if row is None:
+            raise HTTPException(status_code=404, detail="No plan for that day")
+        if row.state == OutfitPlanState.WORN:
+            raise HTTPException(status_code=409, detail="That outfit was worn")
+        row.state = OutfitPlanState.PINNED if body.pinned else OutfitPlanState.PROJECTED
+        await session.commit()
+        return {
+            "day": day,
+            "occasion": occasion,
+            "bike": bike,
+            "state": row.state.value,
+        }
 
     @router.get("/candidates", response_model=CandidatesOut)
     async def candidates(
