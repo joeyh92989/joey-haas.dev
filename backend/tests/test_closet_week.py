@@ -541,10 +541,10 @@ async def test_wore_marks_the_effective_row_worn_and_make_week_keeps_it(
         pinned = await pin(client, 0)
     assert worn.status_code == 201
     assert state == OutfitPlanState.WORN
-    assert body == planned[0]["plan"]
+    assert {k: v for k, v in body.items() if k != "worn_garments"} == planned[0]["plan"]
     assert chip_state == OutfitPlanState.PROJECTED
     assert again[0]["state"] == "worn"
-    assert again[0]["plan"] == planned[0]["plan"]
+    assert again[0]["plan"] == body
     assert pinned.status_code == 409
 
 
@@ -704,3 +704,81 @@ async def test_a_pinned_row_with_dead_pieces_and_no_new_lead_is_unpinned_first(
         today = (await client.get("/api/closet/today")).json()
     assert today["plan"]["lead"] is None
     assert await tomorrow_row(sessionmaker_for_test, 0) is None
+
+
+# --- Wore records what was worn (F2) -------------------------------------------
+
+
+def swap_top(lead, top_id):
+    garments = [
+        {**g, "id": top_id} if g["slot"] == "top" else g for g in lead["garments"]
+    ]
+    return {**lead, "garments": garments}
+
+
+async def wore_top(client, ids, name, occasion="office"):
+    return await client.post(
+        "/api/closet/wore",
+        json={
+            "occasion": occasion,
+            "bike": False,
+            "source": "planned",
+            "garments": [
+                {"slot": "top", "id": ids[name]},
+                {"slot": "bottom", "id": ids["chinos"]},
+                {"slot": "shoes", "id": ids["sneakers"]},
+            ],
+        },
+    )
+
+
+async def test_wore_records_worn_garments_and_notes_follow_them(
+    sessionmaker_for_test,
+):
+    ids = await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        planned = (await plan_week(client, 0, 3)).json()["days"]
+        lead_top = day_top(planned[0])
+        worn_name = next(n for n in TOPS if ids[n] != lead_top)
+        await pin(client, 1)
+        await pin(client, 2)
+        async with sessionmaker_for_test() as session:
+            one = await session.get(
+                OutfitPlan, (DAY + timedelta(days=1), "office", False)
+            )
+            two = await session.get(
+                OutfitPlan, (DAY + timedelta(days=2), "office", False)
+            )
+            one.body = {**one.body, "lead": swap_top(one.body["lead"], ids[worn_name])}
+            two.body = {**two.body, "lead": swap_top(two.body["lead"], lead_top)}
+            await session.commit()
+        assert (await wore_top(client, ids, worn_name)).status_code == 201
+        row = await tomorrow_row(sessionmaker_for_test, 0)
+        again = (await plan_week(client, 0, 3)).json()["days"]
+    assert row.state == OutfitPlanState.WORN
+    assert row.body["worn_garments"] == [
+        ids[worn_name],
+        ids["chinos"],
+        ids["sneakers"],
+    ]
+    assert row.body["lead"] == planned[0]["plan"]["lead"]  # body otherwise as planned
+    weekday = DAY.strftime("%A")
+    assert again[1]["notes"] == [f"Repeats the top from {weekday}"]
+    assert again[2]["notes"] == []  # the lead A was not worn
+
+
+async def test_wore_marks_the_override_flipped_row(sessionmaker_for_test):
+    ids = await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)  # the office row
+        await client.put(f"/api/closet/days/{iso(0)}", json={"occasion": "weekend"})
+        await plan_week(client, 0, 1)  # the weekend row
+        worn = await wore_top(client, ids, "top 0", occasion="office")
+    assert worn.status_code == 201
+    async with sessionmaker_for_test() as session:
+        weekend = await session.get(OutfitPlan, (DAY, "weekend", False))
+        office = await session.get(OutfitPlan, (DAY, "office", False))
+    assert weekend.state == OutfitPlanState.WORN
+    assert ids["top 0"] in weekend.body["worn_garments"]
+    assert office.state == OutfitPlanState.PROJECTED
+    assert "worn_garments" not in office.body

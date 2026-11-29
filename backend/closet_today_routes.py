@@ -1086,16 +1086,40 @@ def create_closet_today_router(
             await store(session, plan)
         return await answer(session, day, plan, True)
 
-    def _projected_day(day: date, body: dict[str, Any]) -> closet.ProjectedDay | None:
-        """A stored plan's lead as a projected day, or None without a lead."""
+    async def _body_day(
+        session: AsyncSession, day: date, body: dict[str, Any]
+    ) -> tuple[closet.ProjectedDay | None, set[str]]:
+        """A stored plan as a projected day, with its top ids: what was worn
+        (`worn_garments`) when the row is worn, else the lead's garments."""
+        worn = body.get("worn_garments")
+        if worn:
+            rows = (
+                await session.execute(
+                    select(Garment.id, Garment.category).where(
+                        Garment.id.in_([uuid.UUID(g) for g in worn])
+                    )
+                )
+            ).all()
+            slots = [(c.value, str(i)) for i, c in rows if c is not None]
+            return (
+                closet.ProjectedDay(
+                    day,
+                    frozenset(str(g) for g in worn),
+                    closet.outfit_key(slots),
+                ),
+                {i for slot, i in slots if slot == "top"},
+            )
         lead = body.get("lead")
         if not lead:
-            return None
+            return None, set()
         garments = [g for g in lead["garments"] if not g.get("transient")]
-        return closet.ProjectedDay(
-            day,
-            frozenset(g["id"] for g in garments),
-            closet.outfit_key((g["slot"], g["id"]) for g in garments),
+        return (
+            closet.ProjectedDay(
+                day,
+                frozenset(g["id"] for g in garments),
+                closet.outfit_key((g["slot"], g["id"]) for g in garments),
+            ),
+            {g["id"] for g in garments if g["slot"] == "top"},
         )
 
     def _repeat_notes(
@@ -1154,7 +1178,7 @@ def create_closet_today_router(
             row = await row_for(day)
             if row is None:
                 continue
-            seeded = _projected_day(day, row.body)
+            seeded, _ = await _body_day(session, day, row.body)
             if seeded is None:
                 continue
             history.append(seeded)
@@ -1170,13 +1194,8 @@ def create_closet_today_router(
             if row is not None and row.state != OutfitPlanState.PROJECTED:
                 state = row.state
                 body = dict(row.body)
-                mine = _projected_day(day, body)
+                mine, tops = await _body_day(session, day, body)
                 if mine is not None:
-                    tops = {
-                        g["id"]
-                        for g in body["lead"]["garments"]
-                        if g["slot"] == "top" and not g.get("transient")
-                    }
                     notes = _repeat_notes(
                         mine,
                         sorted(history, key=lambda p: p.day),
@@ -1203,7 +1222,7 @@ def create_closet_today_router(
                     projected=list(projection),
                     use_model=False,
                 )
-                mine = _projected_day(day, body)
+                mine, _ = await _body_day(session, day, body)
                 if mine is not None:
                     await store(session, body)
                     projection.append(mine)
@@ -1634,15 +1653,11 @@ def create_closet_today_router(
         # transaction; no row is created when none is stored.
         profile = profile_out(await load_profile(session))
         occasion, bike = effective(profile, await load_override(session, day), day)
-        await session.execute(
-            update(OutfitPlan)
-            .where(
-                OutfitPlan.day == day,
-                OutfitPlan.occasion == occasion,
-                OutfitPlan.bike == bike,
-            )
-            .values(state=OutfitPlanState.WORN)
-        )
+        row = await session.get(OutfitPlan, (day, occasion, bike))
+        if row is not None:
+            # What was worn, not the lead the row was planned with.
+            row.body = {**row.body, "worn_garments": [str(g.id) for g in body.garments]}
+            row.state = OutfitPlanState.WORN
         await session.commit()
         return {"worn": await worn_today(session, day)}
 
