@@ -141,7 +141,6 @@ DAYS_RANGE_MAX = 31
 WEEK_DAYS_MAX = 7
 # The look-back the week engine seeds its projection from, in days.
 WEEK_LOOKBACK_MAX = 28
-MIN_TOPS_AFTER_RESERVE = 3
 UNPINNED_NOTE = "Unpinned: a piece is no longer in the closet"
 NOTHING_TO_WEAR = "Nothing in the closet fits today yet"
 # The nightly job must finish inside nightly.yml's 300 s curl timeout, and a
@@ -713,8 +712,8 @@ def create_closet_today_router(
         those before `day` count as wears for the repeat rules and are never
         stored as wears. `use_model=False` is the rule picks only: no model
         call and no provider built, `ranked_by` "template", no model note.
-        `reserved` is the tops of later pinned days: excluded here while at
-        least MIN_TOPS_AFTER_RESERVE other tops remain, else ignored."""
+        `reserved` is the tops of later pinned days, excluded here; the week
+        engine plans again without it when that leaves no lead or a short pool."""
         profile_row = await load_profile(session)
         profile = profile_out(profile_row)
         pieces, rows, photos = await load_pieces(session, day)
@@ -723,11 +722,6 @@ def create_closet_today_router(
         if lock_id is not None and lock_id not in rows:
             raise _unprocessable("Only an active garment can be built around")
         turned = await feedback_in_force(session, day, occasion)
-        if reserved and (
-            sum(1 for p in pieces if p.category == "top" and p.id not in reserved)
-            < MIN_TOPS_AFTER_RESERVE
-        ):
-            reserved = frozenset()
         request = closet.Request(
             day=day,
             occasion=occasion,
@@ -1253,17 +1247,29 @@ def create_closet_today_router(
             else:
                 unpinned = row is not None and row.state == OutfitPlanState.PINNED
                 state = OutfitPlanState.PROJECTED
-                body = await make_plan(
-                    session,
-                    day,
-                    occasion,
-                    bike,
-                    projected=list(projection),
-                    reserved=frozenset().union(
-                        *(t for d, t in pinned_tops.items() if d > day)
-                    ),
-                    use_model=False,
+                reserved = frozenset().union(
+                    *(t for d, t in pinned_tops.items() if d > day)
                 )
+                body = None
+                # The reserve is a preference: when it leaves no lead or a
+                # short pool, plan the day again without it.
+                for held in (reserved, frozenset()) if reserved else (reserved,):
+                    body = await make_plan(
+                        session,
+                        day,
+                        occasion,
+                        bike,
+                        projected=list(projection),
+                        reserved=held,
+                        use_model=False,
+                    )
+                    # The reserve only touches tops: a short or relaxed top pool.
+                    if (
+                        body["lead"] is not None
+                        and "top" not in body.get("short", {})
+                        and not body["relaxed"].get("top")
+                    ):
+                        break
                 if unpinned:
                     notes = body["notes"] = [UNPINNED_NOTE]
                 mine, _ = await _body_day(session, day, body)

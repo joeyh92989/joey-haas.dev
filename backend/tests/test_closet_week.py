@@ -903,21 +903,39 @@ async def test_earlier_days_leave_a_later_pinned_top_alone(sessionmaker_for_test
     assert len({day_top(d) for d in again}) == 5
 
 
-async def test_the_reserve_is_ignored_when_it_would_leave_fewer_than_three_tops(
+async def test_the_reserve_gives_way_when_it_would_leave_no_lead(
     sessionmaker_for_test,
 ):
     ids = await seed_week(sessionmaker_for_test)
     async with sessionmaker_for_test() as session:
-        for name in TOPS[3:]:
+        for name in TOPS[4:]:
             garment = await session.get(Garment, uuid.UUID(ids[name]))
             garment.status = GarmentStatus.PACKED
         await session.commit()
     async with client_for(sessionmaker_for_test, no_model=True) as client:
-        first = (await plan_week(client, 0, 2)).json()["days"]
-        await pin(client, 1)
-        again = (await plan_week(client, 0, 2)).json()["days"]
-    assert again[0]["plan"]["lead"] is not None  # three tops: reserved top still free
-    assert first[1]["plan"]["lead"] == again[1]["plan"]["lead"]
+        first = (await plan_week(client, 0, 4)).json()["days"]
+        reserved = day_top(first[3])
+        async with sessionmaker_for_test() as session:
+            session.add(
+                OutfitPlan(
+                    day=DAY + timedelta(days=4),
+                    occasion="weekend",
+                    bike=False,
+                    state=OutfitPlanState.PINNED,
+                    body={
+                        **first[3]["plan"],
+                        "day": iso(4),
+                        "occasion": "weekend",
+                    },
+                )
+            )
+            await session.commit()
+        again = (await plan_week(client, 0, 5)).json()["days"]
+    assert all(d["plan"]["lead"] is not None for d in again)
+    assert reserved in {day_top(d) for d in again[:4]}  # the only fit left
+    assert day_top(again[4]) == reserved
+    assert again[4]["notes"] and again[4]["notes"][0].startswith("Repeats the top")
+    assert await count(sessionmaker_for_test, OutfitPlan) == 5
 
 
 # --- the override feeds the nightly step and the re-plan (F6), the lock (F8) ----

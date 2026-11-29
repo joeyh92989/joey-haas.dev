@@ -140,8 +140,8 @@ only while its item is public. Admin routes stay keyed by id.
   writes `worn_garments` (the ids actually worn) into its body; repeat notes and history
   read `worn_garments` when present, else the lead. **Look-ahead:** the projection only
   counts earlier days, so `make_week` passes the tops of the run's later pinned days as
-  `reserved` (excluded for earlier days while at least 3 other tops remain, else
-  ignored). **Override change:** `PUT`/`DELETE /days/{day}` that moves the effective
+  `reserved` (excluded for earlier days; a day whose plan then has no lead or a short or
+  relaxed top pool is planned again without it). **Override change:** `PUT`/`DELETE /days/{day}` that moves the effective
   (occasion, bike) unpins a pinned row under the old key (PUT answers `unpinned: true`;
   DELETE is 204 and gives no body) and answers 409 "This day is already worn" for a worn
   one. `POST /week/plan` takes 1-7 days, runs under `job_lock` and answers 409 when
