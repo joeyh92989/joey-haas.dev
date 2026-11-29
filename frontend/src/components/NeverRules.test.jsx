@@ -31,14 +31,20 @@ function reply(body, status = 200) {
 }
 
 /** Stubs fetch; `state.rows` is what GET /feedback answers. */
-function stub({ rows = RULES, remove } = {}) {
-  const state = { rows, calls: [] }
+function stub({ rows = RULES, remove, failReads = 0 } = {}) {
+  const state = { rows, calls: [], failReads }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url, options = {}) => {
       const method = options.method ?? 'GET'
       const path = new URL(String(url), 'http://x').pathname
       state.calls.push(`${method} ${path}`)
+      if (method === 'GET' && path === '/api/closet/feedback') {
+        if (state.failReads > 0) {
+          state.failReads -= 1
+          return reply({ detail: 'down' }, 500)
+        }
+      }
       if (method === 'GET' && path === '/api/closet/feedback')
         return reply({ day: '2026-11-29', feedback: state.rows })
       if (method === 'DELETE') {
@@ -191,5 +197,71 @@ describe('NeverRules', () => {
     const list = await screen.findByRole('list')
     expect(within(list).getByText('navy chinos')).toBeInTheDocument()
     expect(toggle()).toHaveTextContent('1 for Office · 1 in all')
+  })
+
+  it('tries again after a failed first load, by reopening or by the button', async () => {
+    const state = stub({ failReads: 2 })
+    render(<NeverRules occasion="office" />)
+    await userEvent.click(toggle())
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The rules could not be read.',
+    )
+    // Shut and open again: it reads again (still failing).
+    await userEvent.click(toggle())
+    await userEvent.click(toggle())
+    await screen.findByRole('alert')
+    expect(
+      state.calls.filter((c) => c === 'GET /api/closet/feedback'),
+    ).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('grey chinos')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('says the removal failed on a network error, not that the read failed', async () => {
+    stub({
+      remove: () => {
+        throw new Error('offline')
+      },
+    })
+    render(<NeverRules occasion="office" />)
+    await userEvent.click(toggle())
+    await screen.findByText('black jeans')
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove the rule, black jeans never for Office',
+      }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove the rule, black jeans' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The rule could not be removed.',
+    )
+    expect(screen.getByText('black jeans')).toBeInTheDocument()
+  })
+
+  it('reads the list again when the delete finds the rule already gone', async () => {
+    const state = stub({
+      remove: () => {
+        state.rows = state.rows.filter((r) => r.id !== 'r2')
+        return reply({ detail: 'No such feedback' }, 404)
+      },
+    })
+    render(<NeverRules occasion="office" />)
+    await userEvent.click(toggle())
+    await screen.findByText('black jeans')
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove the rule, black jeans never for Office',
+      }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove the rule, black jeans' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No such feedback',
+    )
+    await waitFor(() => expect(screen.queryByText('black jeans')).toBeNull())
   })
 })

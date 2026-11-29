@@ -51,6 +51,7 @@ export default function NeverRules({ occasion, refreshKey = null }) {
   // null until the first load lands; then every never rule in force.
   const [rules, setRules] = useState(null)
   const [error, setError] = useState(null)
+  const [removeError, setRemoveError] = useState(null)
   const [note, setNote] = useState(null)
   const wanted = useRef(false)
   const latest = useRef(0)
@@ -83,28 +84,30 @@ export default function NeverRules({ occasion, refreshKey = null }) {
   }, [note])
 
   function toggle() {
-    if (!open && !wanted.current) {
+    if (!open) {
       wanted.current = true
-      load()
+      if (rules === null) load()
     }
     setOpen(!open)
   }
 
   async function remove(rule) {
     setNote(null)
+    setRemoveError(null)
     try {
       const response = await apiFetch(`/api/closet/feedback/${rule.id}`, {
         method: 'DELETE',
       })
       if (!response.ok) {
-        setError(await errorMessage(response))
+        // The rule may already be gone (404): read the list again.
+        setRemoveError(await errorMessage(response))
+        await load()
         return
       }
     } catch {
-      setError(copy.loadFailed)
+      setRemoveError(copy.removeFailed)
       return
     }
-    setError(null)
     focusNote.current = true
     setNote(copy.removed(rule.name, word(rule.occasion)))
     await load()
@@ -138,7 +141,19 @@ export default function NeverRules({ occasion, refreshKey = null }) {
         <div id={bodyId} className={RULES_BODY}>
           {error && (
             <p className="admin-error m-0" role="alert">
-              {error}
+              {error}{' '}
+              <button
+                type="button"
+                className={btn('plain', 'sm')}
+                onClick={load}
+              >
+                {copy.tryAgain}
+              </button>
+            </p>
+          )}
+          {removeError && (
+            <p className="admin-error m-0" role="alert">
+              {removeError}
             </p>
           )}
           {note && (

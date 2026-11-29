@@ -1838,19 +1838,17 @@ def create_closet_today_router(
         every `never_for_occasion`."""
         when = day or today()
         rows = await feedback_in_force(session, when)
-        pieces = {
-            gid: (category, colour, hexcode)
-            for gid, category, colour, hexcode in (
-                await session.execute(
-                    select(
-                        Garment.id,
-                        Garment.category,
-                        Garment.primary_color,
-                        Garment.primary_hex,
-                    ).where(Garment.id.in_({r.garment_id for r, _ in rows}))
-                )
-            ).all()
-        }
+        pieces = {}
+        if rows:
+            found = await session.execute(
+                select(
+                    Garment.id,
+                    Garment.category,
+                    Garment.primary_color,
+                    Garment.primary_hex,
+                ).where(Garment.id.in_({r.garment_id for r, _ in rows}))
+            )
+            pieces = {gid: rest for gid, *rest in found.all()}
         out = []
         for row, label in rows:
             category, colour, hexcode = pieces[row.garment_id]

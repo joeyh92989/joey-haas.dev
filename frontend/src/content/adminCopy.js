@@ -330,8 +330,9 @@ export const adminCopy = {
       title: 'Never rules',
       summary: (chip, all) => `${chip.count} for ${chip.label} · ${all} in all`,
       loading: 'Loading…',
-      loadFailed:
-        'The rules could not be read. Close the panel and open it again.',
+      loadFailed: 'The rules could not be read.',
+      tryAgain: 'Try again',
+      removeFailed: 'The rule could not be removed.',
       empty: 'No rules. Never for an occasion on a piece adds one.',
       group: (occasion) => `Never for ${occasion}`,
       added: (when) => `added ${when}`,
