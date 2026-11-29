@@ -329,6 +329,42 @@ async def worn_outfits(
     return list(grouped.values())
 
 
+async def worn_history(
+    session: AsyncSession, since: date, until: date
+) -> list[closet.ProjectedDay]:
+    """What was actually worn from `since` to `until`, one `ProjectedDay` per
+    outfit, plus a day that has wears but no outfit (its garments only)."""
+    out = [
+        closet.ProjectedDay(
+            worn_on,
+            frozenset(garment for _, garment in slots),
+            closet.outfit_key(slots),
+        )
+        for worn_on, slots in await worn_outfits(session, since, until)
+    ]
+    covered = {p.day for p in out}
+    rows = (
+        await session.execute(
+            select(Wear.worn_on, Wear.garment_id, Garment.category)
+            .join(Garment, Garment.id == Wear.garment_id)
+            .where(Wear.worn_on >= since, Wear.worn_on <= until)
+        )
+    ).all()
+    loose: dict[date, list[tuple[str, str]]] = {}
+    for worn_on, garment_id, category in rows:
+        if worn_on not in covered and category is not None:
+            loose.setdefault(worn_on, []).append((category.value, str(garment_id)))
+    for worn_on, slots in loose.items():
+        out.append(
+            closet.ProjectedDay(
+                worn_on,
+                frozenset(garment for _, garment in slots),
+                closet.outfit_key(slots),
+            )
+        )
+    return out
+
+
 async def declined_today(
     session: AsyncSession, day: date, occasion: str, bike: bool
 ) -> set[frozenset[str]]:
@@ -1038,16 +1074,25 @@ def create_closet_today_router(
             occasion, bike = effective(profile, await load_override(session, day), day)
             return await session.get(OutfitPlan, (day, occasion, bike))
 
+        # `projection` is what the planner counts as worn (never what `wears`
+        # already holds); `history` adds the worn days, for the repeat notes.
         projection: list[closet.ProjectedDay] = []
+        history: list[closet.ProjectedDay] = []
+        first = start - timedelta(days=window)
+        for entry in await worn_history(session, first, start - timedelta(days=1)):
+            history.append(entry)
         for back in range(window, 0, -1):
             day = start - timedelta(days=back)
             if day < today():
                 continue  # a past day's wears are already in the closet's wears
             row = await row_for(day)
-            if row is None or row.state == OutfitPlanState.WORN:
-                continue  # a worn day is in `wears`, which load_pieces reads
+            if row is None:
+                continue
             seeded = _projected_day(day, row.body)
-            if seeded is not None:
+            if seeded is None:
+                continue
+            history.append(seeded)
+            if row.state != OutfitPlanState.WORN:  # worn: in `wears` already
                 projection.append(seeded)
 
         out: list[dict[str, Any]] = []
@@ -1066,7 +1111,13 @@ def create_closet_today_router(
                         for g in body["lead"]["garments"]
                         if g["slot"] == "top" and not g.get("transient")
                     }
-                    notes = _repeat_notes(mine, projection, profile, tops)
+                    notes = _repeat_notes(
+                        mine,
+                        sorted(history, key=lambda p: p.day),
+                        profile,
+                        tops,
+                    )
+                    history.append(mine)
                     if state == OutfitPlanState.PINNED:
                         projection.append(mine)  # a worn day is in `wears`
                 if notes:
@@ -1090,6 +1141,7 @@ def create_closet_today_router(
                 if mine is not None:
                     await store(session, body)
                     projection.append(mine)
+                    history.append(mine)
                 elif row is not None:
                     await session.delete(row)
                     await session.commit()

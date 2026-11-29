@@ -460,3 +460,41 @@ async def test_a_worn_day_inside_the_run_is_not_projected(
     assert days[0]["state"] == "worn"
     assert seen == []  # today's wear is read from `wears`, not projected
     assert day_top(days[1]) != day_top(days[0])
+
+
+async def test_a_pinned_day_repeating_a_worn_day_gets_the_note(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 2)
+        await pin(client, 1)
+        async with sessionmaker_for_test() as session:
+            row = await session.get(OutfitPlan, (DAY, "office", False))
+            other = await session.get(
+                OutfitPlan, (DAY + timedelta(days=1), "office", False)
+            )
+            row.body = {**row.body, "lead": other.body["lead"]}
+            row.state = OutfitPlanState.WORN
+            await session.commit()
+        again = (await plan_week(client, 0, 2)).json()["days"]
+    assert again[0]["state"] == "worn"
+    assert again[1]["notes"] == [f"Repeats the top from {DAY:%A}"]
+
+
+async def test_a_past_wear_with_no_plan_row_counts_for_the_note(
+    sessionmaker_for_test,
+):
+    ids = await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 1)).json()["days"]
+        await pin(client, 0)
+        async with sessionmaker_for_test() as session:
+            session.add(
+                Wear(
+                    garment_id=uuid.UUID(day_top(first[0])),
+                    worn_on=DAY - timedelta(days=1),
+                )
+            )
+            await session.commit()
+        again = (await plan_week(client, 0, 1)).json()["days"]
+    assert day_top(first[0]) in ids.values()
+    assert again[0]["notes"] == [f"Repeats the top from {(DAY - timedelta(days=1)):%A}"]
