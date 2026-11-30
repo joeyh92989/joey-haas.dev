@@ -100,7 +100,6 @@ export function describeChange(
       ? said(OCCASION_LABELS[occasion] ?? occasion)
       : said
   const word = slotWord(slot)
-  const replacement = newPiece(before, after, slot)
   const gone = !garmentsOf(after).some((g) => g.slot === slot)
   let first
   if (existed) first = copy.already(oldName)
@@ -113,7 +112,7 @@ export function describeChange(
     parts.push(copy.checkWarmth(oldName))
   const also = otherSlots(before, after, slot)
   if (also) parts.push(also)
-  return { text: parts.join(' '), slots, replacement }
+  return { text: parts.join(' '), slots }
 }
 
 /**
@@ -123,12 +122,11 @@ export function describeChange(
  * @param {object} before The plan on screen before Undo.
  * @param {object} after The plan the new re-plan returned.
  * @param {string} slot The piece's slot.
- * @param {string} oldName The piece that was turned down.
+ * @param {string} oldId The piece that was turned down, to find it again.
+ * @param {string} oldName Its name, for the line.
  */
-export function undoText(before, after, slot, oldName) {
-  const back = garmentsOf(after).some(
-    (g) => g.slot === slot && g.name === oldName,
-  )
+export function undoText(before, after, slot, oldId, oldName) {
+  const back = garmentsOf(after).some((g) => g.slot === slot && g.id === oldId)
   const parts = [copy.undone]
   if (back) parts.push(copy.isBack(oldName))
   const also = otherSlots(before, after, slot)

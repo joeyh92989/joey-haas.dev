@@ -15,6 +15,7 @@ import {
   RULES_HEAD,
   RULES_PANEL,
   RULES_ROW,
+  RULES_SUMMARY,
   RULES_SWATCH,
   RULES_TEXT,
 } from './closetClasses.js'
@@ -38,12 +39,12 @@ function grouped(rules, chip) {
 /**
  * The never-for-an-occasion rules, under the outfit: a disclosure that is
  * shut by default, loads on first open and again whenever `refreshKey`
- * changes (an answer or an Undo on Today). Removing a rule asks in place
+ * changes (a rule added or removed on Today, by an answer, an Undo or Remove). Removing a rule asks in place
  * and does not plan again: the outfit on screen stays as it is.
  *
  * @param {object} props
  * @param {string} props.occasion  The occasion chip in view; its rules list first.
- * @param {unknown} [props.refreshKey]  Changes when an answer may have added a rule.
+ * @param {unknown} [props.refreshKey]  Bumped when a feedback row was added or deleted outside the panel.
  */
 export default function NeverRules({ occasion, refreshKey = null }) {
   const bodyId = useId()
@@ -57,8 +58,10 @@ export default function NeverRules({ occasion, refreshKey = null }) {
   const latest = useRef(0)
   const noteRef = useRef(null)
   const focusNote = useRef(false)
+  const removeRef = useRef(null)
+  const focusRemove = useRef(false)
 
-  async function load() {
+  async function load(keepRemoveError = false) {
     const mine = ++latest.current
     try {
       const response = await apiFetch('/api/closet/feedback')
@@ -67,6 +70,7 @@ export default function NeverRules({ occasion, refreshKey = null }) {
       if (mine !== latest.current) return
       setRules(body.feedback.filter((row) => row.kind === 'never_for_occasion'))
       setError(null)
+      if (!keepRemoveError) setRemoveError(null)
     } catch {
       if (mine === latest.current) setError(copy.loadFailed)
     }
@@ -82,6 +86,12 @@ export default function NeverRules({ occasion, refreshKey = null }) {
     focusNote.current = false
     noteRef.current?.focus()
   }, [note])
+
+  useEffect(() => {
+    if (!removeError || !focusRemove.current) return
+    focusRemove.current = false
+    removeRef.current?.focus()
+  }, [removeError])
 
   function toggle() {
     if (!open) {
@@ -100,8 +110,9 @@ export default function NeverRules({ occasion, refreshKey = null }) {
       })
       if (!response.ok) {
         // The rule may already be gone (404): read the list again.
+        focusRemove.current = true
         setRemoveError(await errorMessage(response))
-        await load()
+        await load(true)
         return
       }
     } catch {
@@ -130,11 +141,7 @@ export default function NeverRules({ occasion, refreshKey = null }) {
         >
           <span aria-hidden="true">{open ? '▾' : '▸'}</span>
           <span>{copy.title}</span>
-          {summary && (
-            <span className="ml-auto font-mono text-[0.75rem] font-normal text-(--text-2)">
-              {summary}
-            </span>
-          )}
+          {summary && <span className={RULES_SUMMARY}>{summary}</span>}
         </button>
       </h2>
       {open && (
@@ -145,14 +152,19 @@ export default function NeverRules({ occasion, refreshKey = null }) {
               <button
                 type="button"
                 className={btn('plain', 'sm')}
-                onClick={load}
+                onClick={() => load()}
               >
                 {copy.tryAgain}
               </button>
             </p>
           )}
           {removeError && (
-            <p className="admin-error m-0" role="alert">
+            <p
+              ref={removeRef}
+              className="admin-error m-0"
+              role="alert"
+              tabIndex={-1}
+            >
               {removeError}
             </p>
           )}

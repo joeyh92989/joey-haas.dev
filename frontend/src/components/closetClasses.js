@@ -205,23 +205,37 @@ export const ROW_NAME =
 /** Swap and Build around: 44px tall on a phone. */
 export const ROW_ACTS = 'mt-1 flex flex-wrap gap-1'
 export const ROW_BTN = 'max-[700px]:min-h-11 [.admin-app-phone_&]:min-h-11'
-/** The answers (Task 3). Empty until then: it takes no room. */
+/** The answers' box: it takes no room when a row has none. */
 export const ROW_FB =
   '[grid-area:fb] grid grid-cols-[minmax(0,1fr)] empty:hidden'
-/** The four answers inside it: two across, four on a phone. */
+/** The four answers inside it: two across, four on a phone, two by two again
+ *  under 360px. */
 export const ROW_ANSWER =
-  'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.35rem] max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] [.admin-app-phone_&]:grid-cols-[repeat(4,minmax(0,1fr))]'
+  'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.35rem] max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] [.admin-app-phone_&]:grid-cols-[repeat(4,minmax(0,1fr))] max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))]'
+/** One answer: the label wraps to two lines inside the button (12px on a
+ *  phone, as the mockup has it) and the button stays 44px tall. */
+export const ROW_ANSWER_BTN =
+  'whitespace-normal! max-[700px]:px-1 max-[700px]:text-[0.75rem] max-[700px]:leading-[1.25] [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:px-1 [.admin-app-phone_&]:text-[0.75rem] [.admin-app-phone_&]:leading-[1.25]'
+/** Undo, in the status line: a 44px target on a phone. */
+export const ROW_UNDO =
+  'max-[700px]:min-h-11 max-[700px]:min-w-11 [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:min-w-11'
+/** The qualifier under a row's usage line ("in for the ..."): mono, muted. */
+export const ROW_IN_FOR = `${GARMENT_STAT}`
 /** The status line under a row: marked by the highlighter bar. */
 export const ROW_STATUS_LINE =
   'm-0 border-l-[3px] border-l-[var(--highlight)] py-[0.15rem] pl-[0.6rem] text-[0.875rem] text-foreground'
-/** The status line and the funnel (Tasks 3 and 4). */
+/** The row's status line (what the last answer did, with Undo). */
 export const ROW_STATUS = '[grid-area:more] grid gap-[0.6rem] empty:hidden'
 
 // ---- The never rules panel (#552) -----------------------------------------
 
 export const RULES_PANEL = 'p-0'
+/** The title at the start, the summary at the end; on a narrow screen the
+ *  summary drops under the title. */
 export const RULES_HEAD =
-  'flex min-h-11 w-full items-center justify-between gap-3 px-4 py-[0.7rem] text-left'
+  'flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-[0.7rem] text-left'
+export const RULES_SUMMARY =
+  'ml-auto font-mono text-[0.75rem] font-normal text-(--text-2) max-[400px]:ml-0 max-[400px]:basis-full max-[400px]:pl-[1.65rem]'
 export const RULES_BODY = 'grid gap-3 border-t border-t-border px-4 pt-3 pb-4'
 export const RULES_GROUP_TITLE =
   'm-0 pt-[0.6rem] pb-[0.2rem] font-mono text-[0.75rem] font-normal text-(--text-2)'
@@ -241,8 +255,10 @@ export const FUNNEL_TABLE =
 export const FUNNEL_TH_COL =
   'border-b border-b-border px-2 py-[0.4rem] text-right align-bottom font-mono text-[0.75rem] font-normal text-(--text-2) max-[700px]:px-1'
 export const FUNNEL_TH_ROW =
-  'border-b border-b-border px-2 py-[0.4rem] text-left align-top font-normal max-[700px]:px-1'
-export const FUNNEL_NOTE = 'block font-mono text-[0.6875rem] max-[700px]:hidden'
+  'border-b border-b-border px-2 py-[0.4rem] text-left align-top font-normal max-[700px]:min-w-28 max-[700px]:px-1'
+/** Regular and muted on every row, whatever the row's own colour. */
+export const FUNNEL_NOTE =
+  'block font-mono text-[0.6875rem] font-normal text-(--text-2)'
 export const FUNNEL_TD =
   'border-b border-b-border px-2 py-[0.4rem] text-right align-top font-mono max-[700px]:px-1'
 /** One colour per cell, never two (they would fight in the cascade): muted
@@ -256,7 +272,9 @@ export const FUNNEL_BADGE =
 export const FUNNEL_POOL = 'font-semibold text-foreground'
 export const FUNNEL_SHORT =
   'block text-[0.6875rem] font-normal text-(--warn-text)'
-export const FUNNEL_FOOT = 'm-0 px-4 pt-2 pb-3 text-[0.8125rem] text-(--text-2)'
+/** Lines up with the table's row labels: the wrap pads 0.5rem, the label 0.5rem (0.25rem on a phone). */
+export const FUNNEL_FOOT =
+  'm-0 px-2 pt-2 pb-3 text-[0.8125rem] text-(--text-2) max-[700px]:px-1'
 
 // ---- The list view and the toolbar (#536, slice D5) -----------------------
 

@@ -19,6 +19,7 @@ import {
   RULES_BODY,
   RULES_HEAD,
   RULES_PANEL,
+  RULES_SUMMARY,
 } from './closetClasses.js'
 
 const copy = adminCopy.closetToday.funnel
@@ -107,7 +108,12 @@ export function FunnelTable({ funnel, occasion }) {
   const table = funnelTable({ funnel })
   if (!table) return null
   return (
-    <div className={TABLE_WRAP}>
+    <div
+      className={TABLE_WRAP}
+      role="region"
+      aria-label={copy.region}
+      tabIndex={0}
+    >
       <table className={FUNNEL_TABLE}>
         <caption className="sr-only">{copy.caption}</caption>
         <thead>
@@ -174,9 +180,7 @@ export default function FunnelPanel({ plan }) {
         >
           <span aria-hidden="true">{open ? '▾' : '▸'}</span>
           <span>{copy.title}</span>
-          <span className="ml-auto font-mono text-[0.75rem] font-normal text-(--text-2)">
-            {copy.summary(slots, relaxed)}
-          </span>
+          <span className={RULES_SUMMARY}>{copy.summary(slots, relaxed)}</span>
         </button>
       </h2>
       {open && (

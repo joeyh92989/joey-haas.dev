@@ -64,7 +64,10 @@ import {
   GARMENT_TILE,
   PRESSED,
   ROW_ANSWER,
+  ROW_ANSWER_BTN,
+  ROW_IN_FOR,
   ROW_STATUS_LINE,
+  ROW_UNDO,
   TODAY,
   TODAY_ACTS,
   TODAY_ALT,
@@ -272,7 +275,7 @@ function AnswerButtons({ tile, occasion, busy, onAnswer }) {
         <button
           key={kind}
           type="button"
-          className={`${chipBtn} whitespace-normal`}
+          className={`${chipBtn} ${ROW_ANSWER_BTN}`}
           data-answer={kind}
           aria-label={`${label}, ${tile.name}`}
           disabled={busy}
@@ -288,33 +291,29 @@ function AnswerButtons({ tile, occasion, busy, onAnswer }) {
 /** What the last answer did, with Undo while the row can still be deleted. */
 function AnswerStatus({ last, busy, onUndo }) {
   const copy = adminCopy.closetToday.answers
+  const textId = useId()
+  // The card's own status region announces the text; this line is the sight
+  // of it, and Undo is described by it.
   return (
-    <>
-      <p
-        className={`outfit-row-answer-status ${ROW_STATUS_LINE}`}
-        role="status"
-        tabIndex={-1}
-        data-answer-status
-      >
-        {last.text}{' '}
-        {last.feedbackId && (
-          <button
-            type="button"
-            className="link-button max-[700px]:min-h-11"
-            data-undo
-            disabled={busy}
-            onClick={onUndo}
-          >
-            {copy.undo}
-          </button>
-        )}
-      </p>
-      {last.inFor && (
-        <span className="outfit-row-in-for text-[0.75rem] text-muted-foreground">
-          {copy.inFor(last.inFor)}
-        </span>
+    <p
+      className={`outfit-row-answer-status ${ROW_STATUS_LINE}`}
+      tabIndex={-1}
+      data-answer-status
+    >
+      <span id={textId}>{last.text}</span>{' '}
+      {last.feedbackId && (
+        <button
+          type="button"
+          className={`link-button ${ROW_UNDO}`}
+          data-undo
+          aria-describedby={textId}
+          disabled={busy}
+          onClick={onUndo}
+        >
+          {copy.undo}
+        </button>
       )}
-    </>
+    </p>
   )
 }
 
@@ -343,31 +342,41 @@ function OutfitCard({
   const transient = outfit.garments.some((g) => g.transient)
 
   return (
-    <section
-      className={`${closetCard} today-card ${TODAY_CARD}`}
-      aria-labelledby="today-wear"
-    >
-      <p
-        className={`today-kicker ${TODAY_KICKER}`}
-        id="today-wear"
-        tabIndex={-1}
-        ref={headingRef}
-      >
-        {adminCopy.closetToday.wearThis}
+    <>
+      {/* One region, always mounted, so a screen reader hears each answer;
+          the row's line is the sight of it. */}
+      <p className="sr-only" role="status" data-answer-live>
+        {wornState ? '' : (last?.text ?? '')}
       </p>
-      <OutfitRows
-        garments={outfit.garments}
-        lockId={lockId}
-        busy={busy}
-        saving={saving}
-        onLock={onLock}
-        onSwap={onSwapSlot}
-        onSave={onSave}
-        answers={
-          wornState
-            ? undefined
-            : (tile) =>
-                tile.transient ? null : (
+      <section
+        className={`${closetCard} today-card ${TODAY_CARD}`}
+        aria-labelledby="today-wear"
+      >
+        <p
+          className={`today-kicker ${TODAY_KICKER}`}
+          id="today-wear"
+          tabIndex={-1}
+          ref={headingRef}
+        >
+          {adminCopy.closetToday.wearThis}
+        </p>
+        {transient && !wornState && (
+          <p className="m-0 text-[0.875rem] text-muted-foreground">
+            {adminCopy.closetToday.answers.photoFirst}
+          </p>
+        )}
+        <OutfitRows
+          garments={outfit.garments}
+          lockId={lockId}
+          busy={busy}
+          saving={saving}
+          onLock={onLock}
+          onSwap={onSwapSlot}
+          onSave={onSave}
+          answers={
+            wornState || transient
+              ? undefined
+              : (tile) => (
                   <AnswerButtons
                     tile={tile}
                     occasion={occasion}
@@ -375,92 +384,103 @@ function OutfitCard({
                     onAnswer={onAnswer}
                   />
                 )
-        }
-        status={
-          wornState
-            ? undefined
-            : (tile) =>
-                last && last.tileId === tile.id ? (
-                  <AnswerStatus last={last} busy={busy} onUndo={onUndo} />
-                ) : null
-        }
-      />
-      {last &&
-        !wornState &&
-        !outfit.garments.some((g) => g.id === last.tileId) && (
-          <AnswerStatus last={last} busy={busy} onUndo={onUndo} />
-        )}
-      <p className={`today-reason ${TODAY_REASON}`}>{outfitReason(outfit)}</p>
-      {wornState ? (
-        <p className={`today-worn ${TODAY_WORN}`}>
-          <span>
-            {wornState === 'this' ? 'Worn ✓' : 'Worn today: another outfit'}
-          </span>
-          <span aria-hidden="true"> · </span>
-          <button type="button" className="link-button" onClick={onChange}>
-            {adminCopy.closetToday.change}
-          </button>
-        </p>
-      ) : (
-        <div className={`today-acts ${TODAY_ACTS}`}>
-          <button
-            type="button"
-            className={btn('primary')}
-            disabled={busy || transient}
-            onClick={onWore}
-          >
-            {adminCopy.closetToday.woreThis}
-          </button>
-          <button
-            type="button"
-            className={btn()}
-            disabled={busy}
-            onClick={onSwap}
-          >
-            {adminCopy.closetToday.swapPiece}
-          </button>
-          <button
-            type="button"
-            className={btn('ghost')}
-            disabled={busy}
-            onClick={onMatch}
-          >
-            {adminCopy.closetToday.matchThis}
-          </button>
-          <button
-            type="button"
-            className={btn('ghost')}
-            aria-expanded={asking}
-            disabled={busy}
-            onClick={() => setAsking((open) => !open)}
-          >
-            {adminCopy.closetToday.notThis}
-          </button>
-        </div>
-      )}
-      {asking && !wornState && (
-        <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label={adminCopy.closetToday.whyNotThis}
-        >
-          {NOT_THIS_REASONS.map((reason) => (
-            <button
-              key={reason.value}
-              type="button"
-              className={chipBtn}
-              disabled={busy}
-              onClick={() => {
-                setAsking(false)
-                onNotThis(reason.value)
-              }}
-            >
-              {reason.label}
+          }
+          inFor={
+            wornState
+              ? undefined
+              : (tile) =>
+                  last?.inFor && last.tileId === tile.id ? (
+                    <span className={`outfit-row-in-for ${ROW_IN_FOR}`}>
+                      {adminCopy.closetToday.answers.inFor(last.inFor)}
+                    </span>
+                  ) : null
+          }
+          status={
+            wornState
+              ? undefined
+              : (tile) =>
+                  last && last.tileId === tile.id ? (
+                    <AnswerStatus last={last} busy={busy} onUndo={onUndo} />
+                  ) : null
+          }
+        />
+        {last &&
+          !wornState &&
+          !outfit.garments.some((g) => g.id === last.tileId) && (
+            <AnswerStatus last={last} busy={busy} onUndo={onUndo} />
+          )}
+        <p className={`today-reason ${TODAY_REASON}`}>{outfitReason(outfit)}</p>
+        {wornState ? (
+          <p className={`today-worn ${TODAY_WORN}`}>
+            <span>
+              {wornState === 'this' ? 'Worn ✓' : 'Worn today: another outfit'}
+            </span>
+            <span aria-hidden="true"> · </span>
+            <button type="button" className="link-button" onClick={onChange}>
+              {adminCopy.closetToday.change}
             </button>
-          ))}
-        </div>
-      )}
-    </section>
+          </p>
+        ) : (
+          <div className={`today-acts ${TODAY_ACTS}`}>
+            <button
+              type="button"
+              className={btn('primary')}
+              disabled={busy || transient}
+              onClick={onWore}
+            >
+              {adminCopy.closetToday.woreThis}
+            </button>
+            <button
+              type="button"
+              className={btn()}
+              disabled={busy}
+              onClick={onSwap}
+            >
+              {adminCopy.closetToday.swapPiece}
+            </button>
+            <button
+              type="button"
+              className={btn('ghost')}
+              disabled={busy}
+              onClick={onMatch}
+            >
+              {adminCopy.closetToday.matchThis}
+            </button>
+            <button
+              type="button"
+              className={btn('ghost')}
+              aria-expanded={asking}
+              disabled={busy}
+              onClick={() => setAsking((open) => !open)}
+            >
+              {adminCopy.closetToday.notThis}
+            </button>
+          </div>
+        )}
+        {asking && !wornState && (
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label={adminCopy.closetToday.whyNotThis}
+          >
+            {NOT_THIS_REASONS.map((reason) => (
+              <button
+                key={reason.value}
+                type="button"
+                className={chipBtn}
+                disabled={busy}
+                onClick={() => {
+                  setAsking(false)
+                  onNotThis(reason.value)
+                }}
+              >
+                {reason.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
   )
 }
 
@@ -525,6 +545,8 @@ export default function AdminClosetToday() {
   const [tried, setTried] = useState('')
   // What the last answer did: {slot, tileId, text, feedbackId, inFor, lock}.
   const [last, setLast] = useState(null)
+  // Bumped when a feedback row is added or deleted, so the never rules read again.
+  const [rulesKey, setRulesKey] = useState(0)
   const busyRef = useRef(false)
   // Held across an answer's save and re-plan, so a second press cannot slip between them.
   const answeringRef = useRef(false)
@@ -718,7 +740,8 @@ export default function AdminClosetToday() {
     answeringRef.current = true
     try {
       const copy = adminCopy.closetToday.answers
-      const before = answer.plan
+      // The outfit on screen: a Wear this instead or a Swap is not in the stored plan.
+      const before = answer.plan && { ...answer.plan, lead }
       const lock = before?.lock ?? null
       const saved = await call(
         '/api/closet/feedback',
@@ -731,6 +754,7 @@ export default function AdminClosetToday() {
       )
       if (!saved) return
       const existed = statusRef.current === 200
+      if (!existed) setRulesKey((n) => n + 1)
       const feedbackId = existed ? null : saved.id
       const next = await replan(lock && lock !== tile.id ? { lock } : {})
       if (!next) {
@@ -738,6 +762,7 @@ export default function AdminClosetToday() {
           slot: tile.slot,
           tileId: tile.id,
           name: tile.name,
+          oldId: tile.id,
           text: copy.replanFailed,
           feedbackId,
           lock,
@@ -757,6 +782,7 @@ export default function AdminClosetToday() {
         slot: tile.slot,
         tileId: now?.id ?? null,
         name: tile.name,
+        oldId: tile.id,
         text: info.text,
         feedbackId,
         inFor: now ? tile.name : null,
@@ -780,14 +806,20 @@ export default function AdminClosetToday() {
         { method: 'DELETE' },
         copy.undoing,
       )
-      if (!gone) return
-      const before = answer.plan
+      // A 404 means the rule is already gone: the same end as a delete.
+      if (!gone) {
+        if (statusRef.current !== 404) return
+        setError(null)
+      }
+      setRulesKey((n) => n + 1)
+      const before = answer.plan && { ...answer.plan, lead }
       const next = await replan(done.lock ? { lock: done.lock } : {})
       if (!next) {
         setLast({
           slot: done.slot,
           tileId: done.tileId,
           name: done.name,
+          oldId: done.oldId,
           text: copy.undoneReplanFailed,
           feedbackId: null,
           lock: done.lock,
@@ -800,10 +832,11 @@ export default function AdminClosetToday() {
         slot: done.slot,
         tileId:
           next.plan?.lead?.garments.find(
-            (g) => g.slot === done.slot && g.name === name,
+            (g) => g.slot === done.slot && g.id === done.oldId,
           )?.id ?? null,
         name,
-        text: undoText(before, next.plan, done.slot, name),
+        oldId: done.oldId,
+        text: undoText(before, next.plan, done.slot, done.oldId, name),
         feedbackId: null,
         lock: done.lock,
       })
@@ -1035,7 +1068,9 @@ export default function AdminClosetToday() {
             </section>
           )}
 
-          {lead && <NeverRules occasion={choice.occasion} refreshKey={last} />}
+          {lead && (
+            <NeverRules occasion={choice.occasion} refreshKey={rulesKey} />
+          )}
 
           {lead && alternatives.length > 0 && (
             <ul

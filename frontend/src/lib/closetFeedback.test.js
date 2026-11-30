@@ -52,7 +52,6 @@ describe('describeChange', () => {
     const out = describeChange(BEFORE, after, info)
     expect(out.text).toBe('Swapped the top: you said not today.')
     expect(out.slots).toEqual(['top'])
-    expect(out.replacement.id).toBe('t2')
   })
 
   it('says no other piece fits when the slot empties', () => {
@@ -62,7 +61,6 @@ describe('describeChange', () => {
     ])
     const out = describeChange(BEFORE, after, info)
     expect(out.text).toBe('No other top fits today: you said not today.')
-    expect(out.replacement).toBeNull()
   })
 
   it('adds the steps the re-plan relaxed, not the ones already relaxed', () => {
@@ -153,6 +151,7 @@ describe('undoText', () => {
         planOf([g('top', 't2', 'grey tee')]),
         BEFORE,
         'top',
+        't1',
         'navy oxford',
       ),
     ).toBe('Undone. The navy oxford is back. Also new: bottom, shoes.')
@@ -160,6 +159,6 @@ describe('undoText', () => {
 
   it('says only Undone when the piece did not return', () => {
     const now = planOf([g('top', 't2', 'grey tee')])
-    expect(undoText(now, now, 'top', 'navy oxford')).toBe('Undone.')
+    expect(undoText(now, now, 'top', 't1', 'navy oxford')).toBe('Undone.')
   })
 })

@@ -289,6 +289,8 @@ export const adminCopy = {
     // Turning a piece down from its row (#552, #553).
     answers: {
       groupLabel: (name) => `Turn down the ${name}`,
+      // Shown instead of the answers while the outfit holds a photographed piece.
+      photoFirst: 'Save the photographed piece to answer here.',
       notToday: 'Not today',
       neverFor: (occasion) => `Never for ${occasion}`,
       tooCold: 'Too cold',
@@ -352,6 +354,7 @@ export const adminCopy = {
       summary: (slots, relaxed) =>
         `${slots} slots · ${relaxed.length ? `${relaxed.join(', ')} relaxed` : 'nothing relaxed'}`,
       caption: 'Pieces left in each slot after each rule',
+      region: 'How the pieces were picked, a table that scrolls sideways',
       ruleHeading: 'Rule',
       total: 'in the closet',
       pool: 'in the pool',
@@ -386,7 +389,7 @@ export const adminCopy = {
         untagged: { label: 'pieces missing details used' },
       },
       stepsNote:
-        'A slot with fewer than 3 relaxes formality, then shorts and linen, then missing details. Turned-down pieces, the bike rule and the repeat rule are never relaxed.',
+        'A slot with too few pieces relaxes formality, then shorts and linen, then missing details. Turned-down pieces, the bike rule and the repeat rule are never relaxed.',
     },
     alternatives: 'Alternatives',
     buildAround: 'Build around',

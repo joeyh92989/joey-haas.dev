@@ -26,9 +26,8 @@ const copy = adminCopy.closetToday
  * picture, slot, name, colour, qualifier, and the piece's own Swap and
  * Build around (or Save as owned for a piece not yet in the closet).
  *
- * Each row also has an answers slot and a status slot, both empty and
- * collapsed until a caller fills them: `answers(tile)` and `status(tile)`
- * render into them. They sit in the row so the answers read as the piece's
+ * Each row also has an answers slot and a status slot, both collapsed when
+ * empty: `answers(tile)` and `status(tile)` render into them. They sit in the row so the answers read as the piece's
  * own and the phone layout can stack them under the text.
  *
  * @param {object} props
@@ -41,6 +40,8 @@ const copy = adminCopy.closetToday
  * @param {() => void} props.onSave
  * @param {(tile: object) => import('react').ReactNode} [props.answers]
  * @param {(tile: object) => import('react').ReactNode} [props.status]
+ * @param {(tile: object) => import('react').ReactNode} [props.inFor] A mono
+ *   qualifier under the usage line ("in for the ...").
  */
 export default function OutfitRows({
   garments,
@@ -52,6 +53,7 @@ export default function OutfitRows({
   onSave,
   answers,
   status,
+  inFor,
 }) {
   const { rows, aside } = boardLayout(garments)
   const tiles = [...rows.flat(), ...aside]
@@ -86,6 +88,7 @@ export default function OutfitRows({
                 <span className={`outfit-row-stat ${GARMENT_STAT}`}>
                   {tile.qualifier}
                 </span>
+                {inFor?.(tile)}
                 <span className={`outfit-row-acts ${ROW_ACTS}`}>
                   <button
                     type="button"

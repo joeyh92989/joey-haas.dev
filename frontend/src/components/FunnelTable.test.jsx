@@ -2,6 +2,7 @@ import '@testing-library/jest-dom'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { adminCopy } from '../content/adminCopy.js'
 import { funnelTable } from '../lib/closet.js'
 import { LITERAL_FUNNEL } from '../testing/funnelFixture.js'
 import FunnelPanel, { FunnelTable } from './FunnelTable.jsx'
@@ -130,6 +131,15 @@ describe('FunnelTable', () => {
     ])
     for (const h of screen.getAllByRole('rowheader'))
       expect(h).toHaveAttribute('scope', 'row')
+  })
+
+  it('scrolls in a labelled region a keyboard can reach', () => {
+    render(<FunnelTable funnel={LITERAL_FUNNEL} occasion="office" />)
+    const region = screen.getByRole('region', {
+      name: adminCopy.closetToday.funnel.region,
+    })
+    expect(region).toHaveAttribute('tabindex', '0')
+    expect(within(region).getByRole('table')).toBeInTheDocument()
   })
 
   it('shows the numbers from the fixture, with the rule words and notes', () => {

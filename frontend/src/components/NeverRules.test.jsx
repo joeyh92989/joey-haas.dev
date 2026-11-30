@@ -263,5 +263,25 @@ describe('NeverRules', () => {
       'No such feedback',
     )
     await waitFor(() => expect(screen.queryByText('black jeans')).toBeNull())
+    // The reload does not wipe the line, and focus lands on it.
+    expect(screen.getByRole('alert')).toHaveFocus()
+  })
+
+  it('clears a removal error when a later read lands', async () => {
+    stub({ remove: () => reply({ detail: 'No such feedback' }, 404) })
+    const { rerender } = render(<NeverRules occasion="office" refreshKey={0} />)
+    await userEvent.click(toggle())
+    await screen.findByText('black jeans')
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove the rule, black jeans never for Office',
+      }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove the rule, black jeans' }),
+    )
+    await screen.findByRole('alert')
+    rerender(<NeverRules occasion="office" refreshKey={1} />)
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 })
