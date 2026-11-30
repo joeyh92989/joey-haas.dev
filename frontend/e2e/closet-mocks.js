@@ -8,6 +8,7 @@
 import { LITERAL_FUNNEL } from '../src/testing/funnelFixture.js'
 import { WEEK_EDIT } from '../src/testing/weekEditFixture.js'
 import { WEEK_READ } from '../src/testing/weekFixture.js'
+import { WHATIF } from '../src/testing/whatIfFixture.js'
 
 const PIXEL =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg=='
@@ -537,6 +538,8 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
     getWorn: () => worn,
   })
   page.closetWeek = server
+  // What-if (#564): the query of every GET, for a test to count.
+  page.whatIfCalls = []
   await page.route('**/api/closet/**', async (route) => {
     const request = route.request()
     const { pathname, searchParams } = new URL(request.url())
@@ -612,6 +615,28 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
     }
     if (pathname === '/api/closet/plan' && request.method() === 'POST')
       return json(rows.length ? REPLANNED : TODAY)
+    if (pathname === '/api/closet/whatif' && request.method() === 'GET') {
+      page.whatIfCalls.push(searchParams.toString())
+      const low = searchParams.get('low')
+      const high = searchParams.get('high')
+      if (low !== null && high !== null && Number(low) > Number(high))
+        return fail(422, 'The low must not be above the high')
+      const occasion = searchParams.get('occasion')
+      const bike = searchParams.get('bike')
+      const typed = low !== null && Number(high) <= 40
+      const base =
+        occasion === 'event'
+          ? WHATIF.nothing_fits
+          : typed
+            ? WHATIF.typed_cold
+            : WHATIF.forecast
+      return json({
+        ...base,
+        day: searchParams.get('day') ?? base.day,
+        occasion: occasion ?? base.occasion,
+        bike: bike === null ? base.bike : bike === 'true',
+      })
+    }
     if (request.method() !== 'GET') return json(request.postDataJSON?.() ?? {})
     if (pathname === '/api/closet/feedback') return json({ feedback: rows })
     if (pathname === '/api/closet/garments')

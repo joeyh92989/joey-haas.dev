@@ -15,6 +15,7 @@ const ROUTES = [
   '/admin/closet/today',
   '/admin/closet',
   '/admin/closet/week',
+  '/admin/closet/week?view=whatif',
   '/admin/closet/review',
   '/admin/closet/profile',
   '/admin/closet/add',
@@ -1010,6 +1011,218 @@ for (const [theme, size] of THEMES.flatMap((t) =>
   })
 }
 
+// Closet → Week → What-if (#564): the rule picks for a date, an occasion and a
+// temperature. The mock answers from the backend's fixture (`typed_cold` for a
+// low and high up to 40, `nothing_fits` for Event, else `forecast`) and counts
+// every read in `page.whatIfCalls`. Nothing may be written.
+const WHATIF_SIZES = [WIDTHS[1], WIDTHS[2]]
+const lowField = (page) => page.getByLabel('Low, °F')
+const highField = (page) => page.getByLabel('High, °F')
+const picks = (page) => page.getByRole('region', { name: 'The picks' })
+const notStored = (page) => page.getByText(/^Not stored\./)
+
+/** Every request this page makes that is not a GET to the Closet API. */
+function watchWrites(page) {
+  const writes = []
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url())
+    if (pathname.startsWith('/api/closet/') && request.method() !== 'GET')
+      writes.push(`${request.method()} ${pathname}`)
+  })
+  return writes
+}
+
+for (const size of WHATIF_SIZES) {
+  test(`What-if from the Week at ${size.width}px`, async ({ page }) => {
+    const writes = watchWrites(page)
+    await open(page, '/admin/closet/week', size)
+    await expect(ledgerRows(page)).toHaveCount(7)
+    await page.getByRole('button', { name: 'What-if', exact: true }).click()
+    await expect(page).toHaveURL(/view=whatif/)
+
+    // The server's defaults fill the form: the forecast's day and temperatures.
+    await expect(picks(page)).toBeVisible()
+    await expect(page.getByLabel('Date')).toHaveValue('2026-11-10')
+    await expect(lowField(page)).toHaveValue('30')
+    await expect(highField(page)).toHaveValue('48')
+    await expect(
+      page.getByRole('button', { name: 'Office', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Bike' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    await expect(
+      page.getByText(/^Temperatures from the forecast/),
+    ).toBeVisible()
+    await expect(notStored(page)).toBeVisible()
+    // The funnel is on the page, under the picks.
+    await expect(picks(page).locator('table')).toBeVisible()
+    expect(await sideways(page)).toBeLessThanOrEqual(0)
+
+    // The date: the read names the day.
+    await page.getByLabel('Date').fill('2026-11-12')
+    await expect.poll(() => page.whatIfCalls.at(-1)).toBe('day=2026-11-12')
+    await expect(picks(page).getByRole('heading').first()).toContainText(
+      'Nov 12',
+    )
+
+    // Occasion and Bike send their values at once.
+    await page.getByRole('button', { name: 'Date', exact: true }).click()
+    await expect
+      .poll(() => page.whatIfCalls.at(-1))
+      .toBe('day=2026-11-12&occasion=date')
+    await expect(page.getByText(/^Usually Office on/)).toBeVisible()
+    await page.getByRole('button', { name: 'Bike' }).click()
+    await expect
+      .poll(() => page.whatIfCalls.at(-1))
+      .toBe('day=2026-11-12&occasion=date&bike=true')
+    await expect(picks(page).getByRole('heading').first()).toContainText(
+      'by bike',
+    )
+    await page.getByRole('button', { name: 'Use the usual' }).click()
+    await expect.poll(() => page.whatIfCalls.at(-1)).toBe('day=2026-11-12')
+    await expect(page.getByText(/^Usually /)).toHaveCount(0)
+
+    // Low and High are debounced: typed quickly, one read for the pair.
+    const before = page.whatIfCalls.length
+    await lowField(page).fill('20')
+    await highField(page).fill('35')
+    await expect
+      .poll(() => page.whatIfCalls.at(-1))
+      .toBe('day=2026-11-12&low=20&high=35')
+    await expect(picks(page)).toContainText('Outer')
+    await expect(notStored(page)).toBeVisible()
+    await expect(page.getByText(/^Temperatures you typed/)).toBeVisible()
+    // Typing "35" or "20" key by key never sent half a number.
+    expect(page.whatIfCalls.slice(before)).toEqual([
+      'day=2026-11-12&low=20&high=35',
+    ])
+    expect(await sideways(page)).toBeLessThanOrEqual(0)
+
+    // Use the forecast drops the typed pair.
+    await page.getByRole('button', { name: 'Use the forecast' }).click()
+    await expect.poll(() => page.whatIfCalls.at(-1)).toBe('day=2026-11-12')
+    await expect(lowField(page)).toHaveValue('30')
+    await expect(
+      page.getByRole('button', { name: 'Use the forecast' }),
+    ).toHaveCount(0)
+
+    // Event: nothing fits, and the funnel says why.
+    await page.getByRole('button', { name: 'Event', exact: true }).click()
+    await expect(
+      picks(page).getByText('Nothing in the closet fits these inputs.'),
+    ).toBeVisible()
+    await expect(picks(page).locator('table')).toBeVisible()
+    await expect(notStored(page)).toBeVisible()
+
+    // A low above the high: the alert, and nothing is sent.
+    const calls = page.whatIfCalls.length
+    await lowField(page).fill('50')
+    await highField(page).fill('40')
+    await expect(page.getByRole('alert')).toContainText(
+      'The low must not be above the high.',
+    )
+    await expect(
+      page.getByText(/^These picks are for the last valid/),
+    ).toBeVisible()
+    expect(page.whatIfCalls).toHaveLength(calls)
+    expect(await sideways(page)).toBeLessThanOrEqual(0)
+
+    // Back to the week: the ledger, with focus on What-if.
+    await page.getByRole('button', { name: 'Back to the week' }).click()
+    await expect(ledgerRows(page)).toHaveCount(7)
+    await expect(page.locator('[data-week-whatif]')).toBeFocused()
+    await expect(page).not.toHaveURL(/view=/)
+    expect(writes).toEqual([])
+  })
+
+  test(`What-if answers a refusal and a failure at ${size.width}px`, async ({
+    page,
+  }) => {
+    let down = true
+    await page.route('**/api/closet/whatif*', (route) =>
+      down ? route.fulfill({ status: 500, json: {} }) : route.fallback(),
+    )
+    await open(page, '/admin/closet/week?view=whatif', size)
+    await expect(page.getByRole('alert')).toContainText(
+      'The picks could not be worked out.',
+    )
+    await expect(picks(page)).toHaveCount(0)
+    down = false
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(picks(page)).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+
+    // The server's own 422 words are shown when the server refuses.
+    await page.route('**/api/closet/whatif*', (route) =>
+      route.request().url().includes('occasion=wfh')
+        ? route.fulfill({
+            status: 422,
+            json: { detail: 'Give both a low and a high, or neither' },
+          })
+        : route.fallback(),
+    )
+    await page.getByRole('button', { name: 'WFH', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText(
+      'Give both a low and a high, or neither',
+    )
+    await expect(picks(page)).toBeVisible()
+  })
+}
+
+test('What-if targets are 44px on a phone', async ({ page }) => {
+  await open(page, '/admin/closet/week?view=whatif', WIDTHS[1])
+  await expect(picks(page)).toBeVisible()
+  await lowField(page).fill('20')
+  await highField(page).fill('35')
+  await expect(
+    page.getByRole('button', { name: 'Use the forecast' }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Date', exact: true }).click()
+  await expect(page.getByText(/^Usually /)).toBeVisible()
+  const short = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll(
+        'main button, main input, main .whatif-form button, header button',
+      ),
+    ]
+      .filter((el) => el.getBoundingClientRect().height > 0)
+      .filter((el) => !el.closest('table'))
+      .map((el) => [
+        el.getAttribute('aria-label') ??
+          (el.textContent.trim().slice(0, 24) || el.id),
+        Math.round(el.getBoundingClientRect().height),
+      ])
+      .filter(([, h]) => h < 44),
+  )
+  expect(short).toEqual([])
+})
+
+for (const [theme, size] of THEMES.flatMap((t) =>
+  WHATIF_SIZES.map((w) => [t, w]),
+)) {
+  test(`axe finds no serious violation on What-if, picks and funnel at ${size.width}px, ${theme}`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/week?view=whatif', size, theme)
+    await expect(picks(page).locator('table')).toBeVisible()
+    await lowField(page).fill('20')
+    await highField(page).fill('35')
+    await expect(page.getByText(/^Temperatures you typed/)).toBeVisible()
+    expect(await axeFresh(page)).toEqual([])
+    // The refusal and the nothing-fits states too.
+    await page.getByRole('button', { name: 'Event', exact: true }).click()
+    await expect(
+      picks(page).getByText('Nothing in the closet fits these inputs.'),
+    ).toBeVisible()
+    await lowField(page).fill('50')
+    await highField(page).fill('40')
+    await expect(page.getByRole('alert')).toBeVisible()
+    expect(await axeFresh(page)).toEqual([])
+  })
+}
+
 // Review shots: set E2E_SHOT_DIR to save each Closet page at the four
 // widths in both themes.
 test('closet review shots', async ({ page }) => {
@@ -1019,7 +1232,7 @@ test('closet review shots', async ({ page }) => {
     for (const size of WIDTHS) {
       for (const route of ROUTES) {
         await open(page, route, size, theme)
-        const name = route.replace(/^\/admin\//, '').replace(/\//g, '-')
+        const name = route.replace(/^\/admin\//, '').replace(/[/?=]/g, '-')
         await page.screenshot({
           path: `${process.env.E2E_SHOT_DIR}/closet-${name}-${size.width}-${theme}.png`,
           fullPage: true,
