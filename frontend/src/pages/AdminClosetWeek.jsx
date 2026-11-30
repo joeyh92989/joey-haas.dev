@@ -98,6 +98,10 @@ export default function AdminClosetWeek() {
   const [loopLine, setLoopLine] = useState(null)
   const [asking, setAsking] = useState(false)
   const focusLast = useRef(false)
+  const focusLoop = useRef(false)
+  const loopRef = useRef(null)
+  // Redo the week's box is drawn between the header and the ledger.
+  const [confirmSlot, setConfirmSlot] = useState(null)
   // Leaving the page, or reading another week, stops a running loop.
   const controller = useRef(new AbortController())
   const alive = useRef(true)
@@ -191,6 +195,12 @@ export default function AdminClosetWeek() {
     target?.focus()
   }, [last])
 
+  useEffect(() => {
+    if (!loopLine || !focusLoop.current) return
+    focusLoop.current = false
+    loopRef.current?.focus()
+  }, [loopLine])
+
   const days = week?.days ?? []
 
   /** Wore this recorded: read the week again, with the same day open. */
@@ -220,6 +230,10 @@ export default function AdminClosetWeek() {
     setReloadable(false)
     try {
       await work(controller.current.signal)
+    } catch (error) {
+      // Leaving the page or reading another week aborts a write mid-flight:
+      // that is the page going away, not a failure.
+      if (error?.name !== 'AbortError') throw error
     } finally {
       busyRef.current = false
       if (alive.current) setBusy(false)
@@ -311,7 +325,25 @@ export default function AdminClosetWeek() {
         (pinned &&
           (entry.occasion !== entry.usual.occasion ||
             entry.bike !== entry.usual.bike))
-      const plan = await planDays(entry.day, 1, 'fill', { signal })
+      // The day's effective row moves when the occasion or Bike changes (and
+      // Back to the usual goes to the weekly pattern).
+      const next = {
+        occasion:
+          field === 'occasion'
+            ? value
+            : field === null
+              ? entry.usual.occasion
+              : entry.occasion,
+        bike:
+          field === 'bike'
+            ? value
+            : field === null
+              ? entry.usual.bike
+              : entry.bike,
+      }
+      const rekeyed =
+        next.occasion !== entry.occasion || next.bike !== entry.bike
+      const plan = await planDays(entry.day, 1, 'fill', { signal, rekeyed })
       if (signal.aborted) return undefined
       const moved = plan.ok ? (plan.body.moved ?? []) : []
       const after = await readAgain(signal)
@@ -373,7 +405,17 @@ export default function AdminClosetWeek() {
           },
           context(),
         ),
-        undo: { kind: 'swap', slot, oldId: was.id, wasPinned, moved },
+        undo: {
+          kind: 'swap',
+          slot,
+          oldId: was.id,
+          wasPinned,
+          moved,
+          // A swap off the Build-around piece cleared the lock, and a swap
+          // back does not set it again (a Today-only choice).
+          lockCleared:
+            String(entry.plan.lock) === String(was.id) && tile.id !== was.id,
+        },
         diff: weekChanges(before, after),
         moved,
       })
@@ -522,6 +564,7 @@ export default function AdminClosetWeek() {
             moved: done.moved,
             replanFailed,
             wasPinned: done.wasPinned,
+            lockCleared: done.lockCleared,
             pinFailed,
           },
           context(),
@@ -657,6 +700,7 @@ export default function AdminClosetWeek() {
       refused: queue.stoppedBy === 'outage' && !queue.ranked && !queue.struck,
     })
     setAnnounce(text)
+    focusLoop.current = true
   }
 
   /** Redo the week: queue every projected day, then the model's turn. */
@@ -815,6 +859,7 @@ export default function AdminClosetWeek() {
                 week={week}
                 busy={busy}
                 // The confirm closes at once; the loop runs behind it.
+                into={confirmSlot}
                 onRedo={() => {
                   onRedoWeek()
                 }}
@@ -823,6 +868,7 @@ export default function AdminClosetWeek() {
           </>
         )}
       </AdminPageHeader>
+      <div ref={setConfirmSlot} className="empty:hidden" />
       <LoadState
         loading={status === 'loading'}
         failed={status === 'error'}
@@ -854,6 +900,9 @@ export default function AdminClosetWeek() {
       )}
       {(loopLine || asking) && (
         <p
+          ref={loopRef}
+          tabIndex={-1}
+          data-week-loop
           className={`${WEEK_LOOP_LINE} ${loopLine?.refused ? WEEK_REFUSED : ''}`}
         >
           {asking ? `${edit.asking} ` : ''}

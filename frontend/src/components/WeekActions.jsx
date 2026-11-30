@@ -1,11 +1,16 @@
 import { adminCopy } from '../content/adminCopy.js'
-import { planBanner, redoTargets } from '../lib/closetWeekEdit.js'
+import {
+  MODEL_DAYS_PER_PRESS,
+  planBanner,
+  redoTargets,
+} from '../lib/closetWeekEdit.js'
 import { WEEKDAY_LONG } from '../lib/formatDate.js'
 import {
   btn,
   closetCard,
   WEEK_BANNER,
   WEEK_CONFIRM,
+  WEEK_CONFIRM_BOX,
   WEEK_NOTE,
 } from './closetClasses.js'
 import ConfirmDelete from './ConfirmDelete.jsx'
@@ -24,8 +29,10 @@ const dayName = (iso) => WEEKDAY_LONG.format(new Date(iso))
  * @param {object} props.week The week read.
  * @param {boolean} props.busy A write or a loop is running.
  * @param {() => (void|Promise<void>)} props.onRedo Runs from "Redo N days".
+ * @param {HTMLElement|null} [props.into] Where the armed box is drawn (the
+ *   page's slot between the header and the ledger); inline when none.
  */
-export function RedoWeek({ week, busy, onRedo }) {
+export function RedoWeek({ week, busy, onRedo, into = null }) {
   const targets = redoTargets(week)
   const kept = targets.pinned.map(dayName)
   const detail =
@@ -45,10 +52,15 @@ export function RedoWeek({ week, busy, onRedo }) {
         armedClassName={{
           confirm: btn('primary', 'sm'),
           keep: btn('ghost', 'sm'),
+          box: WEEK_CONFIRM_BOX,
         }}
+        into={into}
         disabled={busy || targets.count === 0}
         onConfirm={onRedo}
       />
+      {!busy && targets.count === 0 && (
+        <span className={WEEK_NOTE}>{edit.redoNone}</span>
+      )}
     </div>
   )
 }
@@ -90,7 +102,11 @@ export function PlanBanner({ week, busy, onPlan }) {
         >
           {edit.planWeek}
         </button>
-        <span className={WEEK_NOTE}>{edit.planHelp}</span>
+        <span className={WEEK_NOTE}>
+          {edit.planHelp(
+            Math.min(Math.max(week.plan_budget ?? 0, 0), MODEL_DAYS_PER_PRESS),
+          )}
+        </span>
       </div>
     </section>
   )

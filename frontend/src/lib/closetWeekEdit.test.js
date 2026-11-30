@@ -102,6 +102,33 @@ describe('weekChanges', () => {
   })
 })
 
+describe('Undo after a swap that cleared the lock', () => {
+  it('says the Build-around lock was cleared', () => {
+    expect(
+      statusText(
+        'undo',
+        {
+          day: '2026-11-11',
+          kind: 'swap',
+          wasPinned: false,
+          lockCleared: true,
+        },
+        { today: TODAY },
+      ),
+    ).toBe('Undone. The Build-around lock was cleared.')
+  })
+})
+
+describe('weekChanges by id', () => {
+  it('sees a swap for a piece with the same name as the one it replaced', () => {
+    const after = structuredClone(WEEK_READ)
+    const top = after.days[3].plan.lead.garments.find((t) => t.slot === 'top')
+    top.id = '00000000-0000-4000-8000-0000000000bb'
+    const { changed } = weekChanges(WEEK_READ, after)
+    expect(changed['2026-11-11']).toEqual({ top: top.name })
+  })
+})
+
 describe('redoTargets and planBanner', () => {
   const week = { ...WEEK_READ, edit_until: '2026-11-24' }
   it('leaves out past, worn and pinned days', () => {
@@ -161,6 +188,23 @@ describe('runQueue', () => {
       ranked: 2,
       left: ['2026-11-14'],
     })
+  })
+
+  it('does not claim a result for a day that was not waiting', async () => {
+    stub((url) =>
+      url.includes('queue/run')
+        ? run({ ranked: 0, struck: 0, failed: 0, waiting: 0, moved: [] })
+        : reply(200, week({ '2026-11-11': { queue_state: 'none' } })),
+    )
+    const out = await runQueue(['2026-11-11'], entries, 4)
+    expect(out.notWaiting).toEqual(['2026-11-11'])
+    expect(
+      statusText(
+        'redo',
+        { day: '2026-11-11', queue: out },
+        { today: TODAY, now: Date.parse('2026-11-10T12:00:00Z') },
+      ),
+    ).toBe('Wednesday is not waiting for the model, so nothing was asked.')
   })
 
   it('makes no call with a budget of 0', async () => {
@@ -310,9 +354,7 @@ describe('statusText', () => {
         { day: '2026-11-11', word: 'top', newName: 'a', oldName: 'b' },
         ctx,
       ),
-    ).toBe(
-      'Swapped the top on Wednesday: a in for the b. Wednesday is pinned now.',
-    )
+    ).toBe('Swapped and pinned the top on Wednesday: a in for the b.')
     expect(
       statusText(
         'answer',
@@ -382,6 +424,38 @@ describe('statusText', () => {
         ctx,
       ),
     ).toBe('The week could not be read again; 1 day is still waiting.')
+  })
+  it('names today on its own when it is among the days left, and tells the later days apart', () => {
+    const queue = {
+      stoppedBy: 'budget',
+      ranked: 0,
+      struck: 0,
+      left: [TODAY, '2026-11-13'],
+      budget: 4,
+    }
+    const line = statusText(
+      'week',
+      { kind: 'redo', total: 2, changedDays: 0, pieces: 0, pinned: [], queue },
+      ctx,
+    )
+    expect(line).toContain(
+      'Tuesday waits too, but tonight’s run starts from tomorrow. Use Try now on Today.',
+    )
+    expect(line).toContain(
+      'Friday waits for the queue, which next runs tonight at about 5:17 PM.',
+    )
+    expect(line).not.toContain('Tuesday and Friday')
+    const refused = statusText(
+      'week',
+      {
+        kind: 'redo',
+        total: 2,
+        queue: { ...queue, stoppedBy: 'outage', cause: 'Out of quota.' },
+      },
+      ctx,
+    )
+    expect(refused).toContain('Tuesday waits too, but tonight’s run starts')
+    expect(refused).toContain('The queue next runs tonight')
   })
   it('says the week lines', () => {
     const queue = {

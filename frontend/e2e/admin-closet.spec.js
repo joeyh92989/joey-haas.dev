@@ -716,9 +716,8 @@ for (const size of EDIT_SIZES) {
       await expect(sheet).toBeHidden()
       const line = statusOf(page, WED)
       await expect(line).toContainText(
-        'Swapped the top on Wednesday: top 2 in for the top 1.',
+        'Swapped and pinned the top on Wednesday: top 2 in for the top 1.',
       )
-      await expect(line).toContainText('Wednesday is pinned now.')
       await expect(row).toContainText('top 2')
       await expect(row.getByRole('button', { name: 'Unpin' })).toBeVisible()
       await row.getByRole('button', { name: 'Undo' }).click()
@@ -839,7 +838,8 @@ for (const size of EDIT_SIZES) {
       await page.keyboard.press('Enter')
       const keep = page.getByRole('button', { name: 'Keep this plan' })
       await expect(keep).toBeFocused()
-      const group = page.getByRole('group', { name: 'Redo the week' })
+      // The armed box sits between the header and the ledger.
+      const group = page.locator('[data-confirm-box]')
       await expect(group).toContainText(
         '3 days will be planned again by the model, 0 of them already ranked by it.',
       )
@@ -953,7 +953,7 @@ test('Week edit targets are 44px on a phone', async ({ page }) => {
   await page.getByRole('button', { name: 'Redo the week' }).click()
   expect(await measure()).toEqual([])
   const armed = await page
-    .getByRole('group', { name: 'Redo the week' })
+    .locator('[data-confirm-box]')
     .getByRole('button')
     .evaluateAll((els) =>
       els.map((el) => Math.round(el.getBoundingClientRect().height)),

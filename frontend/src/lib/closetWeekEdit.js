@@ -50,9 +50,23 @@ async function send(path, method, payload, { signal } = {}) {
   return { ok: response.ok, status: response.status, body }
 }
 
-/** `POST /api/closet/week/plan`: `mode` is replace, fill or redo. */
-export function planDays(start, days, mode, options) {
-  return send('/api/closet/week/plan', 'POST', { start, days, mode }, options)
+/**
+ * `POST /api/closet/week/plan`: `mode` is replace, fill or redo. `rekeyed`
+ * says an override just moved the day's effective row, so a plan kept under
+ * the new key counts as a changed lead for the follow-on check.
+ */
+export function planDays(
+  start,
+  days,
+  mode,
+  { rekeyed = false, ...options } = {},
+) {
+  return send(
+    '/api/closet/week/plan',
+    'POST',
+    { start, days, mode, ...(rekeyed && { rekeyed: true }) },
+    options,
+  )
 }
 
 /** `POST /api/closet/plans/{day}/pin`. */
@@ -317,7 +331,8 @@ export function isOutageNote(note) {
  * @param {string|null} [options.weekDay] The `?day=` the page reads with.
  * @param {(step: {day: string, week: object, result: object}) => void} [options.onStep]
  * @returns {Promise<{ranked: number, struck: number, calls: number,
- *   moved: string[], struckDays: string[], left: string[],
+ *   moved: string[], struckDays: string[], notWaiting: string[],
+ *   left: string[],
  *   stoppedBy: 'outage'|'busy'|'refused'|'budget'|'aborted'|'unread'|null,
  *   cause: string|null, budget: number, week: object|null}>}
  */
@@ -334,6 +349,7 @@ export async function runQueue(
     calls: 0,
     moved: [],
     struckDays: [],
+    notWaiting: [],
     left: [],
     stoppedBy: null,
     cause: null,
@@ -418,6 +434,9 @@ export async function runQueue(
         queue.unshift(day)
         break
       }
+      // The call answered nothing and the day is not waiting: the server had
+      // no plan of this day to ask about, so the page claims no result.
+      if (after && after.queue_state !== 'waiting') out.notWaiting.push(day)
     }
   }
   out.left = queue
@@ -435,8 +454,8 @@ function occasionWords(occasion, bike) {
   return `${label}${bike ? copy.bikeSuffix : ''}`
 }
 
-/** The suffix naming days the follow-on check moved. */
-function movedSuffix(moved, from) {
+/** The suffix naming days the follow-on check moved (Today's Try now too). */
+export function movedSuffix(moved, from) {
   if (!moved?.length) return ''
   return edit.movedToo(names(moved), dayName(from), moved.length > 1)
 }
@@ -444,6 +463,18 @@ function movedSuffix(moved, from) {
 /** What the page says when the model could not answer, for one day or many. */
 function refusedTail(r, ctx, many = false) {
   const stays = many ? edit.refusedStaysMany : edit.refusedStays
+  if (many) {
+    // Tonight's run starts from tomorrow: today's row is named on its own.
+    const left = r.queue?.left ?? []
+    const later = left.filter((day) => day !== ctx.today)
+    if (left.includes(ctx.today)) {
+      return (
+        `${stays}` +
+        (later.length ? ` ${edit.nextRun(nextRun(ctx.now))}` : '') +
+        edit.weekWaitsToday(dayName(ctx.today))
+      )
+    }
+  }
   const when =
     !many && r.day === ctx.today
       ? edit.nextRunToday
@@ -472,13 +503,19 @@ export function statusText(action, r, { today, now = Date.now() } = {}) {
     }
     case 'swap':
       return (
-        `${edit.swapped(r.word, day, r.newName, r.oldName)} ` +
-        (r.wasPinned ? edit.stillPinned(day) : edit.pinnedNow(day)) +
+        edit.swapped(r.word, day, r.newName, r.oldName, !r.wasPinned) +
+        (r.wasPinned ? ` ${edit.stillPinned(day)}` : '') +
         movedSuffix(r.moved, r.day)
       )
     case 'answer': {
       if (r.replanFailed) return edit.savedNotPlanned(day, bare(r.error))
-      if (r.existed) return edit.alreadyDone(r.oldName)
+      if (r.existed) {
+        return (
+          edit.alreadyDone(r.oldName) +
+          (r.unpinned ? ` ${edit.wasUnpinned(day)}` : '') +
+          movedSuffix(r.moved, r.day)
+        )
+      }
       const why =
         r.kind === 'not_today'
           ? r.day === today
@@ -507,6 +544,7 @@ export function statusText(action, r, { today, now = Date.now() } = {}) {
     }
     case 'undo': {
       if (r.replanFailed) return edit.undoneNotPlanned(day)
+      const lock = r.lockCleared ? ` ${edit.lockCleared}` : ''
       const stays = r.moved?.length
         ? edit.undoneStays(names(r.moved), r.moved.length > 1)
         : ''
@@ -517,7 +555,7 @@ export function statusText(action, r, { today, now = Date.now() } = {}) {
           stays
         )
       }
-      return (r.pinFailed ? edit.undoneNoPin : edit.undone) + stays
+      return (r.pinFailed ? edit.undoneNoPin : edit.undone) + lock + stays
     }
     case 'planning':
       return edit.planning(day)
@@ -548,6 +586,7 @@ function queueResultText(action, r, ctx) {
   if (q?.stoppedBy === 'outage') {
     return `${head(bare(q.cause) || edit.noCause)} ${refusedTail(r, ctx)}`
   }
+  if (q?.notWaiting?.includes(r.day)) return edit.notWaiting(day)
   if (q?.struck) {
     const tries = q.week?.days.find(
       (item) => item.day === r.day,
@@ -601,8 +640,12 @@ function weekText(r, ctx) {
     line += edit.weekKept(names(r.pinned), r.pinned.length > 1)
   }
   line += stop
-  if (waits) {
-    line += edit.weekWaits(names(q.left), q.left.length > 1, time)
+  // Tonight's run starts from tomorrow: today's row waits for Try now, only
+  // the later days wait for the queue.
+  const later = q.left.filter((day) => day !== ctx.today)
+  if (later.length < waits) line += edit.weekWaitsToday(dayName(ctx.today))
+  if (later.length) {
+    line += edit.weekWaits(names(later), later.length > 1, time)
   }
   return line
 }

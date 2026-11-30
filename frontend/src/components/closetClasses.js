@@ -193,10 +193,10 @@ export const PIECE_COLOR = 'text-[0.8125rem] text-muted-foreground'
  *  answers under the text, still inside the row. */
 export const ROWS = 'grid list-none'
 export const ROW =
-  "group/row grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-[0.9rem] gap-y-2 border-t border-t-border py-3 [grid-template-areas:'pic_text_fb'_'more_more_more'] first:border-t-0 first:pt-0 max-[700px]:grid-cols-[3.5rem_minmax(0,1fr)] max-[700px]:gap-x-3 max-[700px]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more'] [.admin-app-phone_&]:grid-cols-[3.5rem_minmax(0,1fr)] [.admin-app-phone_&]:gap-x-3 [.admin-app-phone_&]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more']"
+  "group/row grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-[0.9rem] gap-y-2 border-t border-t-border py-3 [grid-template-areas:'pic_text_fb'_'more_more_more'] first:border-t-0 first:pt-0 max-[700px]:grid-cols-[3.5rem_minmax(0,1fr)] max-[700px]:gap-x-3 max-[700px]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more'] @max-[700px]:grid-cols-[3.5rem_minmax(0,1fr)] @max-[700px]:gap-x-3 @max-[700px]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more'] [.admin-app-phone_&]:grid-cols-[3.5rem_minmax(0,1fr)] [.admin-app-phone_&]:gap-x-3 [.admin-app-phone_&]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more']"
 /** The picture: square, the locked piece outlined in --accent. */
 export const ROW_PIC =
-  '[grid-area:pic] flex aspect-square w-[4.5rem] items-center justify-center overflow-hidden rounded-md border border-border group-data-[locked=true]/row:outline-2 group-data-[locked=true]/row:outline-offset-2 group-data-[locked=true]/row:outline-solid group-data-[locked=true]/row:outline-primary group-data-[transient=true]/row:border-dashed max-[700px]:w-14 max-[700px]:self-start [.admin-app-phone_&]:w-14 [.admin-app-phone_&]:self-start'
+  '[grid-area:pic] flex aspect-square w-[4.5rem] items-center justify-center overflow-hidden rounded-md border border-border group-data-[locked=true]/row:outline-2 group-data-[locked=true]/row:outline-offset-2 group-data-[locked=true]/row:outline-solid group-data-[locked=true]/row:outline-primary group-data-[transient=true]/row:border-dashed max-[700px]:w-14 max-[700px]:self-start @max-[700px]:w-14 @max-[700px]:self-start [.admin-app-phone_&]:w-14 [.admin-app-phone_&]:self-start'
 export const ROW_TEXT = '[grid-area:text] grid min-w-0 gap-[0.1rem]'
 export const ROW_TOP = 'flex flex-wrap items-baseline gap-x-2 gap-y-[0.1rem]'
 export const ROW_SLOT = `${GARMENT_STAT}`
@@ -204,21 +204,33 @@ export const ROW_NAME =
   'text-[0.875rem] text-foreground [overflow-wrap:anywhere]'
 /** Swap and Build around: 44px tall on a phone. */
 export const ROW_ACTS = 'mt-1 flex flex-wrap gap-1'
-export const ROW_BTN = 'max-[700px]:min-h-11 [.admin-app-phone_&]:min-h-11'
+export const ROW_BTN =
+  'max-[700px]:min-h-11 @max-[700px]:min-h-11 [.admin-app-phone_&]:min-h-11'
+/**
+ * The Week page's rows (`data-acts="beside"`): Swap is its own grid item, under
+ * the text on a wide ledger and beside the name once the ledger (or the
+ * phone) is narrow, as the mockup draws it. A data attribute outranks the
+ * base row's classes, so the order of the two strings does not matter.
+ */
+export const ROW_BESIDE =
+  "data-[acts=beside]:[grid-template-areas:'pic_text_fb'_'pic_acts_fb'_'more_more_more'] data-[acts=beside]:max-[700px]:grid-cols-[3.5rem_minmax(0,1fr)_auto] data-[acts=beside]:max-[700px]:[grid-template-areas:'pic_text_acts'_'fb_fb_fb'_'more_more_more'] data-[acts=beside]:@max-[700px]:grid-cols-[3.5rem_minmax(0,1fr)_auto] data-[acts=beside]:@max-[700px]:[grid-template-areas:'pic_text_acts'_'fb_fb_fb'_'more_more_more'] [.admin-app-phone_&]:data-[acts=beside]:grid-cols-[3.5rem_minmax(0,1fr)_auto] [.admin-app-phone_&]:data-[acts=beside]:[grid-template-areas:'pic_text_acts'_'fb_fb_fb'_'more_more_more']"
+/** Swap, beside the name: a grid item of its own, not inside the text. */
+export const ROW_ACTS_BESIDE =
+  '[grid-area:acts] -mt-1 flex flex-wrap gap-1 self-start max-[700px]:mt-0 @max-[700px]:mt-0 [.admin-app-phone_&]:mt-0'
 /** The answers' box: it takes no room when a row has none. */
 export const ROW_FB =
   '[grid-area:fb] grid grid-cols-[minmax(0,1fr)] empty:hidden'
 /** The four answers inside it: two across, four on a phone, two by two again
  *  under 360px. */
 export const ROW_ANSWER =
-  'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.35rem] max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] [.admin-app-phone_&]:grid-cols-[repeat(4,minmax(0,1fr))] max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))] [.admin-app-phone_&]:max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))]'
+  'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.35rem] max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] @max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] [.admin-app-phone_&]:grid-cols-[repeat(4,minmax(0,1fr))] max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))] @max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))] [.admin-app-phone_&]:max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))]'
 /** One answer: the label wraps to two lines inside the button (12px on a
  *  phone, as the mockup has it) and the button stays 44px tall. */
 export const ROW_ANSWER_BTN =
-  'whitespace-normal! max-[700px]:px-1 max-[700px]:text-[0.75rem] max-[700px]:leading-[1.25] [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:px-1 [.admin-app-phone_&]:text-[0.75rem] [.admin-app-phone_&]:leading-[1.25]'
+  'whitespace-normal! max-[700px]:px-1 max-[700px]:text-[0.75rem] max-[700px]:leading-[1.25] @max-[700px]:min-h-11 @max-[700px]:px-1 @max-[700px]:text-[0.75rem] @max-[700px]:leading-[1.25] [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:px-1 [.admin-app-phone_&]:text-[0.75rem] [.admin-app-phone_&]:leading-[1.25]'
 /** Undo, in the status line: a 44px target on a phone. */
 export const ROW_UNDO =
-  'max-[700px]:min-h-11 max-[700px]:min-w-11 [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:min-w-11'
+  'max-[700px]:min-h-11 max-[700px]:min-w-11 @max-[700px]:min-h-11 @max-[700px]:min-w-11 [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:min-w-11'
 /** The qualifier under a row's usage line ("in for the ..."): mono, muted. */
 export const ROW_IN_FOR = `${GARMENT_STAT}`
 /** The status line under a row: marked by the highlighter bar. */
@@ -326,7 +338,7 @@ export const WEEK_DATE_TEXT =
   'font-display text-[1.125rem] leading-[1.2] font-medium text-foreground'
 /** The month and day under the weekday. */
 export const WEEK_DATE_SUB =
-  'font-mono text-[0.75rem] font-normal text-(--text-2)'
+  'font-mono text-[0.75rem] font-normal whitespace-nowrap text-(--text-2)'
 /** A mark in the state column ("Tomorrow"). It sits inside the day's h2, so it
  *  sets its own family and weight. */
 export const WEEK_MARK =
@@ -405,12 +417,23 @@ export const WEEK_CONTROL_LABEL =
 export const WEEK_CHIPS =
   '-m-1 flex flex-nowrap items-center gap-2 overflow-x-auto scroll-px-2 p-1 [&>*]:shrink-0 [&>:last-child]:me-1'
 export const WEEK_CONTROL_ROW = 'flex flex-wrap items-center gap-2'
-/** The visible status line under an acted-on day, with Undo beside it. */
+/** 44px targets once the ledger (the day head's container) is narrow: the
+ *  controls stack on the same container the piece rows do, not the viewport. */
+export const WEEK_TAP = '@max-[700px]:min-h-11'
+/** The visible status line under an acted-on day, with Undo beside it: ink
+ *  text (`--text`) on a 3px highlighter rule, as the mockup's `.status`. The
+ *  week's loop line draws the same look. */
 export const WEEK_STATUS_LINE =
-  'm-0 flex flex-wrap items-baseline gap-x-2 border-l-[3px] border-l-(--highlight) py-[0.15rem] pl-[0.6rem] text-[0.875rem] text-(--text-2)'
-/** A refused redo: the warn text role, not the warn mark colour. */
-export const WEEK_REFUSED = 'text-(--warn-text)'
+  'm-0 flex flex-wrap items-baseline gap-x-2 border-l-[3px] border-l-(--highlight) py-[0.15rem] pl-[0.6rem] text-[0.875rem] text-foreground'
+/** A waiting or refused line: the rule turns to the warn mark colour. */
+export const WEEK_REFUSED = 'border-l-(--warn)!'
 /** The Redo the week confirm, and the Plan my week banner, under the header. */
 export const WEEK_CONFIRM = 'flex flex-wrap items-center gap-2'
+/** The armed confirm: a bordered, padded box between the header and the
+ *  ledger; the detail takes the first line, the buttons the next. */
+export const WEEK_CONFIRM_BOX =
+  'flex flex-wrap items-center gap-2 mb-4 rounded-md border border-line-card bg-background px-3 py-[0.6rem] text-[0.875rem] text-foreground'
 export const WEEK_BANNER = 'grid gap-2 p-4'
-export const WEEK_LOOP_LINE = 'm-0 text-[0.875rem] text-(--text-2)'
+/** The week's status line: the day status look, a rem clear above and below. */
+export const WEEK_LOOP_LINE =
+  'my-4 flex flex-wrap items-baseline gap-x-2 border-l-[3px] border-l-(--highlight) py-[0.15rem] pl-[0.6rem] text-[0.875rem] text-foreground'

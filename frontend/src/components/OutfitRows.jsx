@@ -7,6 +7,8 @@ import {
   pieceBtn,
   ROW,
   ROW_ACTS,
+  ROW_ACTS_BESIDE,
+  ROW_BESIDE,
   ROW_BTN,
   ROW_FB,
   ROW_NAME,
@@ -44,6 +46,8 @@ const copy = adminCopy.closetToday
  *   qualifier under the usage line ("in for the ...").
  * @param {(tile: object) => string} [props.swapLabel] Swap's accessible
  *   name; the Week page adds the day.
+ * @param {boolean} [props.actsBeside] The Week page's layout: Swap is a
+ *   grid item of its own, beside the name on a phone. Default `false`.
  * @param {boolean} [props.canLock] Build around (and Save as owned) are
  *   offered; the Week page passes `false`, since a stored week row never
  *   holds a transient piece. Default `true`.
@@ -65,6 +69,7 @@ export default function OutfitRows({
   inFor,
   swapLabel,
   canLock = true,
+  actsBeside = false,
   readOnly = false,
 }) {
   const { rows, aside } = boardLayout(garments)
@@ -74,10 +79,49 @@ export default function OutfitRows({
       <ul className={`outfit-rows-list ${ROWS}`}>
         {tiles.map((tile) => {
           const locked = tile.id === lockId
+          const actsNode = !readOnly && (
+            <span
+              className={`outfit-row-acts ${actsBeside ? ROW_ACTS_BESIDE : ROW_ACTS}`}
+            >
+              <button
+                type="button"
+                className={`${pieceBtn} ${ROW_BTN}`}
+                aria-label={
+                  swapLabel?.(tile) ?? `${copy.swap} the ${tile.name}`
+                }
+                disabled={busy}
+                onClick={() => onSwap(tile.slot)}
+              >
+                {copy.swap}
+              </button>
+              {!canLock ? null : tile.transient ? (
+                <button
+                  type="button"
+                  className={`${pieceBtn} ${ROW_BTN}`}
+                  disabled={saving || busy}
+                  onClick={onSave}
+                >
+                  {saving ? copy.saving : copy.saveAsOwned}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={`${pieceBtn} ${ROW_BTN}`}
+                  aria-pressed={locked}
+                  aria-label={`${locked ? copy.builtAround : copy.buildAround} the ${tile.name}`}
+                  disabled={busy}
+                  onClick={() => onLock(tile)}
+                >
+                  {locked ? copy.builtAround : copy.buildAround}
+                </button>
+              )}
+            </span>
+          )
           return (
             <li
               key={`${tile.slot}-${tile.id}`}
-              className={`outfit-row ${ROW}`}
+              className={`outfit-row ${ROW}${actsBeside ? ` ${ROW_BESIDE}` : ''}`}
+              data-acts={actsBeside ? 'beside' : undefined}
               data-slot={tile.slot}
               data-locked={locked ? 'true' : undefined}
               data-transient={tile.transient ? 'true' : undefined}
@@ -101,43 +145,9 @@ export default function OutfitRows({
                   {tile.qualifier}
                 </span>
                 {inFor?.(tile)}
-                {!readOnly && (
-                  <span className={`outfit-row-acts ${ROW_ACTS}`}>
-                    <button
-                      type="button"
-                      className={`${pieceBtn} ${ROW_BTN}`}
-                      aria-label={
-                        swapLabel?.(tile) ?? `${copy.swap} the ${tile.name}`
-                      }
-                      disabled={busy}
-                      onClick={() => onSwap(tile.slot)}
-                    >
-                      {copy.swap}
-                    </button>
-                    {!canLock ? null : tile.transient ? (
-                      <button
-                        type="button"
-                        className={`${pieceBtn} ${ROW_BTN}`}
-                        disabled={saving || busy}
-                        onClick={onSave}
-                      >
-                        {saving ? copy.saving : copy.saveAsOwned}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className={`${pieceBtn} ${ROW_BTN}`}
-                        aria-pressed={locked}
-                        aria-label={`${locked ? copy.builtAround : copy.buildAround} the ${tile.name}`}
-                        disabled={busy}
-                        onClick={() => onLock(tile)}
-                      >
-                        {locked ? copy.builtAround : copy.buildAround}
-                      </button>
-                    )}
-                  </span>
-                )}
+                {!actsBeside && actsNode}
               </div>
+              {actsBeside && actsNode}
               <div className={`outfit-row-fb ${ROW_FB}`}>{answers?.(tile)}</div>
               <div className={`outfit-row-status ${ROW_STATUS}`}>
                 {status?.(tile)}

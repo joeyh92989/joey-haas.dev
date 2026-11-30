@@ -521,6 +521,24 @@ describe('AdminClosetToday', () => {
       expect(screen.queryByRole('button', { name: 'Try now' })).toBeNull()
     })
 
+    it('names the later days the follow-on check moved', async () => {
+      stub({
+        'GET /api/closet/today': reads(
+          answer({ queue_state: 'waiting' }),
+          answer({ queue_state: 'none' }),
+        ),
+        [RUN]: { ...RAN, moved: ['2026-11-12', '2026-11-13'] },
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await userEvent.click(screen.getByRole('button', { name: 'Try now' }))
+      expect(
+        await screen.findByText(
+          /^Ranked by the model\. Thursday and Friday moved too, so they do not repeat /,
+        ),
+      ).toBeInTheDocument()
+    })
+
     it('says why the plan is still waiting', async () => {
       stub({
         'GET /api/closet/today': reads(

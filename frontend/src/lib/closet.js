@@ -549,7 +549,9 @@ export function outfitReason(outfit) {
  * lock); a failed request resolves `{ ok: false }`.
  *
  * @param {{day: string, occasion: string, bike: boolean}|null} [target]
- * @returns {Promise<{ok: boolean, busy: boolean, status: number}>}
+ * @returns {Promise<{ok: boolean, busy: boolean, status: number,
+ *   moved: string[]}>} `moved` is the later days of the target's week the
+ *   follow-on check planned again (#563); empty without a target.
  */
 export async function runPlanQueue(target = null) {
   const response = await apiFetch('/api/closet/plans/queue/run', {
@@ -559,10 +561,20 @@ export async function runPlanQueue(target = null) {
       body: JSON.stringify(target),
     }),
   })
+  let moved = []
+  if (response.ok) {
+    try {
+      const body = await response.json()
+      if (Array.isArray(body?.moved)) moved = body.moved
+    } catch {
+      // An answer with no body: nothing moved.
+    }
+  }
   return {
     ok: response.ok,
     busy: response.status === 409,
     status: response.status,
+    moved,
   }
 }
 

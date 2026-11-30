@@ -111,10 +111,12 @@ function WeekStatusLine({ day, last, busy, onUndo }) {
 
 /**
  * An open day. Read only (past, worn and far-off days, and any page that
- * passes no `edit`): the weather, the outfit's rows without edits, the the weather, the outfit's rows without edits, the
+ * passes no `edit`): the weather, the outfit's rows without edits, the
  * reason, the alternatives' names and how the pieces were picked. Today's
  * row alone gets Wore this (`POST /api/closet/wore`, no Undo); the page
- * reads the week again after it posts.
+ * reads the week again after it posts. An editable day also gets its
+ * controls, and the status line of the last write sits first in the body,
+ * under the day's head.
  *
  * @param {object} props
  * @param {object} props.entry One day of `GET /api/closet/week`.
@@ -149,6 +151,15 @@ export default function WeekDayDetails({
   const busyAll = busy || Boolean(edit?.busy)
   const lastHere = edit?.last?.day === entry.day ? edit.last : null
   const dayName = WEEKDAY_LONG.format(new Date(entry.day))
+  // Why an open day cannot be changed (a worn day, or one past the window).
+  const notEditable =
+    edit && !controls && week?.edit_until ? (
+      entry.state === 'worn' ? (
+        <p className={WEEK_NOTE}>{copy.edit.notEditableWorn}</p>
+      ) : entry.day > week.edit_until ? (
+        <p className={WEEK_NOTE}>{copy.edit.notEditableFar}</p>
+      ) : null
+    ) : null
   const statusLine = lastHere && (
     <WeekStatusLine
       day={entry.day}
@@ -197,6 +208,8 @@ export default function WeekDayDetails({
   if (!plan) {
     return (
       <>
+        {statusLine}
+        {notEditable}
         <p className={WEEK_NOTE}>
           {controls ? (
             copy.edit.notPlanned
@@ -208,7 +221,6 @@ export default function WeekDayDetails({
             copy.notPlannedOpen
           )}
         </p>
-        {statusLine}
         {status}
       </>
     )
@@ -218,7 +230,9 @@ export default function WeekDayDetails({
   const alternatives = plan.alternatives ?? []
   return (
     <>
+      {statusLine}
       <WeatherStrip weather={weatherFor(entry)} />
+      {notEditable}
       {controls?.override && (
         <WeekDayControls
           entry={entry}
@@ -237,6 +251,7 @@ export default function WeekDayDetails({
           canLock={false}
           swapLabel={(tile) => copy.edit.swapDay(tile.name, dayName)}
           busy={busyAll}
+          actsBeside
           onSwap={setSwapSlot}
           answers={(tile) => (
             <WeekAnswers
@@ -268,10 +283,11 @@ export default function WeekDayDetails({
           slot={swapSlot ?? undefined}
           day={entry.day}
           onClose={() => setSwapSlot(null)}
+          noModelCall={entry.day !== today}
           onChoose={(tile) => {
-            const slot = swapSlot
+            // The slot chip may have moved inside the sheet: the tile knows.
             setSwapSlot(null)
-            edit.onSwap(entry, slot, tile)
+            edit.onSwap(entry, tile.slot, tile)
           }}
         />
       )}
@@ -303,14 +319,13 @@ export default function WeekDayDetails({
           <button
             type="button"
             className={`${btn('primary')} ${ROW_BTN}`}
-            disabled={busy || done}
+            disabled={busyAll || done}
             onClick={wore}
           >
             {copy.woreThis}
           </button>
         </div>
       )}
-      {statusLine}
       <HowPicked plan={plan} />
       {status}
     </>

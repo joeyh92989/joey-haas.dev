@@ -238,4 +238,24 @@ describe('ConfirmDelete, naming what goes', () => {
       screen.getByRole('button', { name: 'Keep this plan' }),
     ).toBeInTheDocument()
   })
+
+  it('draws the armed buttons into another element, leaving the first button in place', async () => {
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    const onConfirm = vi.fn()
+    render(<ConfirmDelete onConfirm={onConfirm} into={slot} detail="Sure?" />)
+    const first = screen.getByRole('button', { name: 'Delete' })
+    await userEvent.click(first)
+    expect(first).toBeDisabled()
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    expect(slot).toContainElement(
+      screen.getByRole('button', { name: 'Keep it' }),
+    )
+    expect(slot).toHaveTextContent('Sure?')
+    await userEvent.keyboard('{Escape}')
+    expect(slot).toBeEmptyDOMElement()
+    expect(first).toBeEnabled()
+    expect(first).toHaveFocus()
+    slot.remove()
+  })
 })

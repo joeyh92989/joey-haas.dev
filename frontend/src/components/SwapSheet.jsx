@@ -37,6 +37,8 @@ const edit = adminCopy.closetWeek.edit
  * @param {string} [props.day] The Week page's day ('YYYY-MM-DD'): the
  *   candidates are that day's, and the title and subtitle name it. Today
  *   passes none.
+ * @param {boolean} [props.noModelCall] Say so under the title (a Week day
+ *   other than today: the pick is the owner's, nothing is ranked).
  * @param {() => void} props.onClose
  * @param {(tile: object) => void} props.onChoose
  */
@@ -47,6 +49,7 @@ export default function SwapSheet({
   bike,
   slot,
   day,
+  noModelCall = false,
   onClose,
   onChoose,
 }) {
@@ -65,6 +68,7 @@ export default function SwapSheet({
           occasion={occasion}
           bike={bike}
           day={day}
+          noModelCall={noModelCall}
           initialSlot={slot ?? outfit.garments[0]?.slot}
           onClose={onClose}
           onChoose={onChoose}
@@ -80,6 +84,7 @@ function SwapBody({
   occasion,
   bike,
   day,
+  noModelCall,
   initialSlot,
   onClose,
   onChoose,
@@ -122,7 +127,10 @@ function SwapBody({
           : 'Swap a piece'}
       </h2>
       {day && current && (
-        <p className="muted m-0">{edit.inPlaceOf(current.name)}</p>
+        <p className="muted m-0">
+          {edit.inPlaceOf(current.name)}
+          {noModelCall ? ` ${edit.noModelCall}` : ''}
+        </p>
       )}
       <div className={SWAP_SLOTS} role="group" aria-label="Slot">
         {outfit.garments.map((g) => (

@@ -15,6 +15,7 @@ import {
   WEEK_CONTROL_ROW,
   WEEK_CONTROLS,
   WEEK_NOTE,
+  WEEK_TAP,
 } from './closetClasses.js'
 
 const copy = adminCopy.closetWeek
@@ -53,16 +54,19 @@ export default function WeekDayControls({
       <p className={WEEK_CONTROL_LABEL}>
         {entry.override ? edit.occasionChanged(usualWords) : edit.occasionUsual}
       </p>
+      {/* Focusable, so a keyboard can scroll it (and reach every chip) while
+          a write holds the buttons disabled. */}
       <div
         className={WEEK_CHIPS}
         role="group"
         aria-label={edit.occasionGroup(day)}
+        tabIndex={0}
       >
         {Object.entries(OCCASION_LABELS).map(([key, label]) => (
           <button
             key={key}
             type="button"
-            className={`${chipBtn} ${PRESSED}`}
+            className={`${chipBtn} ${PRESSED} ${WEEK_TAP}`}
             aria-pressed={entry.occasion === key}
             disabled={busy}
             onClick={() => entry.occasion !== key && onOccasion(key)}
@@ -70,21 +74,21 @@ export default function WeekDayControls({
             {label}
           </button>
         ))}
+      </div>
+      <div className={WEEK_CONTROL_ROW}>
         <button
           type="button"
-          className={`${chipBtn} ${PRESSED}`}
+          className={`${chipBtn} ${PRESSED} ${WEEK_TAP}`}
           aria-pressed={entry.bike}
           disabled={busy}
           onClick={onBike}
         >
           {edit.bike}
         </button>
-      </div>
-      <div className={WEEK_CONTROL_ROW}>
         {entry.override && (
           <button
             type="button"
-            className={btn('ghost', 'sm')}
+            className={`${btn('ghost', 'sm')} ${WEEK_TAP}`}
             disabled={busy}
             onClick={onBackToUsual}
           >
@@ -93,7 +97,7 @@ export default function WeekDayControls({
         )}
         <button
           type="button"
-          className={`${btn('plain', 'sm')} ${PRESSED}`}
+          className={`${btn('plain', 'sm')} ${PRESSED} ${WEEK_TAP}`}
           aria-pressed={pinned}
           disabled={busy}
           onClick={onPin}
@@ -102,7 +106,7 @@ export default function WeekDayControls({
         </button>
         <button
           type="button"
-          className={btn('ghost', 'sm')}
+          className={`${btn('ghost', 'sm')} ${WEEK_TAP}`}
           disabled={busy || pinned}
           aria-describedby={pinned ? hintId : undefined}
           onClick={onRedo}

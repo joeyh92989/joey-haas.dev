@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CONFIRM_DETAIL } from './adminFormClasses.js'
 
 /**
@@ -28,8 +29,12 @@ import { CONFIRM_DETAIL } from './adminFormClasses.js'
  *   or there is nothing to act on).
  * @param {() => void} [props.onArm]  Called when the first button is
  *   pressed, so the page can fetch `detail`.
- * @param {{confirm?: string, keep?: string}} [props.armedClassName]  Classes
- *   for the two buttons shown once armed, in place of the legacy `.btn danger`
+ * @param {HTMLElement|null} [props.into]  An element to draw the armed
+ *   detail and buttons into (Redo the week's box under the header). The first
+ *   button then stays where it is, off while armed; without it the armed
+ *   buttons take its place.
+ * @param {{confirm?: string, keep?: string, box?: string}} [props.armedClassName]  Classes
+ *   for the two buttons shown once armed (`box` wraps them when `into` is set), in place of the legacy `.btn danger`
  *   and `.btn ghost` look (the shelf lists draw them from the Button look).
  */
 export default function ConfirmDelete({
@@ -46,6 +51,7 @@ export default function ConfirmDelete({
   disabled = false,
   onArm,
   armedClassName,
+  into = null,
 }) {
   const detailId = useId()
   const [confirming, setConfirming] = useState(false)
@@ -90,57 +96,57 @@ export default function ConfirmDelete({
     close()
   }
 
-  if (confirming) {
-    return (
-      <>
-        {(intro || detail) && (
-          <span
-            className={`confirm-detail ${CONFIRM_DETAIL}`}
-            id={detailId}
-            role="status"
-          >
-            {intro} {detail}
-          </span>
-        )}
-        <button
-          type="button"
-          className={armedClassName?.confirm ?? 'btn danger'}
-          aria-label={
-            subject
-              ? confirmLabel === 'Delete for good'
-                ? `Delete ${subject} for good`
-                : `${confirmLabel}, ${subject}`
-              : undefined
-          }
-          aria-describedby={detail ? detailId : undefined}
-          onKeyDown={escapeKeeps}
-          disabled={busy || !ready}
-          aria-busy={busy}
-          onClick={confirm}
+  const armed = (
+    <>
+      {(intro || detail) && (
+        <span
+          className={`confirm-detail ${CONFIRM_DETAIL}`}
+          id={detailId}
+          role="status"
         >
-          {confirmLabel}
-        </button>
-        <button
-          type="button"
-          ref={keepRef}
-          className={armedClassName?.keep ?? 'btn ghost'}
-          aria-label={subject ? `Keep ${subject}` : undefined}
-          disabled={busy}
-          onKeyDown={escapeKeeps}
-          onClick={close}
-        >
-          {keepLabel}
-        </button>
-      </>
-    )
-  }
-  return (
+          {intro} {detail}
+        </span>
+      )}
+      <button
+        type="button"
+        className={armedClassName?.confirm ?? 'btn danger'}
+        aria-label={
+          subject
+            ? confirmLabel === 'Delete for good'
+              ? `Delete ${subject} for good`
+              : `${confirmLabel}, ${subject}`
+            : undefined
+        }
+        aria-describedby={detail ? detailId : undefined}
+        onKeyDown={escapeKeeps}
+        disabled={busy || !ready}
+        aria-busy={busy}
+        onClick={confirm}
+      >
+        {confirmLabel}
+      </button>
+      <button
+        type="button"
+        ref={keepRef}
+        className={armedClassName?.keep ?? 'btn ghost'}
+        aria-label={subject ? `Keep ${subject}` : undefined}
+        disabled={busy}
+        onKeyDown={escapeKeeps}
+        onClick={close}
+      >
+        {keepLabel}
+      </button>
+    </>
+  )
+  if (confirming && !into) return armed
+  const first = (
     <button
       type="button"
       ref={deleteRef}
       className={className}
-      disabled={disabled}
+      disabled={disabled || (confirming && Boolean(into))}
       aria-label={name ?? (subject ? `${label} ${subject}` : undefined)}
+      aria-expanded={into ? confirming : undefined}
       onClick={() => {
         setConfirming(true)
         onArm?.()
@@ -148,5 +154,17 @@ export default function ConfirmDelete({
     >
       {label}
     </button>
+  )
+  if (!confirming || !into) return first
+  return (
+    <>
+      {first}
+      {createPortal(
+        <div className={armedClassName?.box} data-confirm-box>
+          {armed}
+        </div>,
+        into,
+      )}
+    </>
   )
 }

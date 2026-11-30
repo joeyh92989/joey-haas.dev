@@ -562,6 +562,7 @@ export const adminCopy = {
       undo: 'Undo',
       answerName: (label, piece) => `${label}, ${piece}`,
       inPlaceOf: (name) => `In place of the ${name}.`,
+      noModelCall: 'No model call.',
       nothingElseFits: (day) =>
         `Nothing else fits this slot ${day ? 'that day' : 'today'}.`,
       asking: 'Asking the model…',
@@ -586,9 +587,9 @@ export const adminCopy = {
         `${n} ${n === 1 ? 'piece' : 'pieces'} changed on ${day}.`,
       samePieces: 'The same pieces still fit.',
       wasUnpinned: (day) => `${day} was unpinned.`,
-      swapped: (word, day, now, was) =>
-        `Swapped the ${word} on ${day}: ${now} in for the ${was}.`,
-      pinnedNow: (day) => `${day} is pinned now.`,
+      // A swap pins the day (the spec's ruling): the line says "and pinned".
+      swapped: (word, day, now, was, pinned = false) =>
+        `Swapped${pinned ? ' and pinned' : ''} the ${word} on ${day}: ${now} in for the ${was}.`,
       stillPinned: (day) => `${day} stays pinned.`,
       answerSwapped: (word, day, why) =>
         `Swapped the ${word} on ${day}: you said ${why}.`,
@@ -603,6 +604,7 @@ export const adminCopy = {
       movedToo: (days, from, many) =>
         ` ${days} moved too, so ${many ? 'they do' : 'it does'} not repeat ${from}.`,
       undone: 'Undone.',
+      lockCleared: 'The Build-around lock was cleared.',
       undoneNoPin: 'Undone, but the pin could not be set back.',
       undoneStays: (days, many) =>
         ` ${days} ${many ? 'stay' : 'stays'} as re-planned.`,
@@ -622,6 +624,8 @@ export const adminCopy = {
       plannedRules: (day) => `Planned ${day} by rules.`,
       refused: (cause) => `Not redone: ${cause}.`,
       notPlannedAgain: (cause) => `Not planned by the model: ${cause}.`,
+      notWaiting: (day) =>
+        `${day} is not waiting for the model, so nothing was asked.`,
       refusedStays: 'The plan stays on screen, marked waiting.',
       refusedStaysMany: 'The plans stay on screen, marked waiting.',
       nextRun: (time) => `The queue next runs tonight at about ${time}.`,
@@ -645,6 +649,8 @@ export const adminCopy = {
         ` ${days} ${many ? 'are' : 'is'} pinned and ${many ? 'were' : 'was'} kept.`,
       weekWaits: (days, many, time) =>
         ` ${days} ${many ? 'wait' : 'waits'} for the queue, which next runs tonight at about ${time}.`,
+      weekWaitsToday: (day) =>
+        ` ${day} waits too, but tonight’s run starts from tomorrow. Use Try now on Today.`,
       weekUnread: (n) =>
         n > 0
           ? `The week could not be read again; ${n} ${n === 1 ? 'day is' : 'days are'} still waiting.`
@@ -652,8 +658,10 @@ export const adminCopy = {
       weekStopped: (cause) => ` Stopped: ${cause}.`,
       // Plan my week.
       planWeek: 'Plan my week',
-      planHelp:
-        'Rule picks now. The model ranks up to 2 days now and the rest tonight.',
+      planHelp: (n) =>
+        n > 0
+          ? `Rule picks now. The model ranks up to ${n} ${n === 1 ? 'day' : 'days'} now and the rest tonight.`
+          : 'Rule picks now. The plan budget is 0 in Profile, so the model ranks none.',
       missingDays: (n) =>
         `${n} ${n === 1 ? 'day is' : 'days are'} not planned yet.`,
       staleDay: (day) => `${day}’s plan is out of date.`,
