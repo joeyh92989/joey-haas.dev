@@ -4,6 +4,7 @@ import asyncio
 import copy
 import json
 import os
+import re
 import uuid
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -142,6 +143,47 @@ async def seed_the_week(factory):
     return {"gone": gone_id, "sat_top": top}
 
 
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+STAMP = re.compile(
+    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})"
+)
+
+
+def normalised(body):
+    """The body as text with every uuid mapped, in order of first appearance, to
+    00000000-0000-4000-8000-0000000000NN, and every timestamp and photo cache
+    key set to a constant, so the fixture is stable across runs."""
+    text = json.dumps(body, indent=2, sort_keys=True)
+    seen = {}
+
+    def swap(match):
+        n = seen.setdefault(match.group(0), len(seen) + 1)
+        return f"00000000-0000-4000-8000-{n:012d}"
+
+    text = STAMP.sub("2026-11-10T06:00:00+00:00", text)
+    text = re.sub(r"v=\d+", "v=1", text)  # a photo URL's cache key is a clock
+    return UUID.sub(swap, text) + "\n"
+
+
+async def seeded_week_text(factory):
+    await seed_the_week(factory)
+    async with read_client(factory) as client:
+        return normalised((await client.get("/api/closet/week")).json())
+
+
+async def test_the_fixture_matches_the_route(sessionmaker_for_test):
+    """Task 2's fixture is this very body: drift fails here. To refresh it, run
+    the writer below (WRITE_WEEK_READ_FIXTURE=1)."""
+    assert await seeded_week_text(sessionmaker_for_test) == FIXTURE.read_text()
+
+
+@pytest.mark.skipif(
+    not os.environ.get("WRITE_WEEK_READ_FIXTURE"), reason="a writer, not a check"
+)
+async def test_write_the_fixture(sessionmaker_for_test):
+    FIXTURE.write_text(await seeded_week_text(sessionmaker_for_test))
+
+
 def by_day(body):
     return {d["day"]: d for d in body["days"]}
 
@@ -198,8 +240,6 @@ async def test_the_seeded_week_reads_as_stored(sessionmaker_for_test):
     )  # fmt: skip
     assert (sat["state"], sat["stale"]) == ("projected", "turned_down")
     assert extra["sat_top"] in lead_ids(sat["plan"])
-    if os.environ.get("WRITE_WEEK_READ_FIXTURE"):
-        FIXTURE.write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
 
 
 async def test_a_lock_on_the_turned_down_piece_clears_stale(sessionmaker_for_test):

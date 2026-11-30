@@ -34,8 +34,8 @@
             "garments": [
               {
                 "color_name": null,
-                "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-                "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000001",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
                 "name": "wool coat",
                 "primary_color": null,
                 "primary_hex": null,
@@ -46,8 +46,8 @@
               },
               {
                 "color_name": null,
-                "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-                "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000002",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
                 "name": "grey sweater",
                 "primary_color": null,
                 "primary_hex": null,
@@ -58,8 +58,8 @@
               },
               {
                 "color_name": null,
-                "id": "59467617-df68-4173-a7a6-c021a42f52f8",
-                "image": "/api/closet/garments/59467617-df68-4173-a7a6-c021a42f52f8/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000003",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000003/image?v=1",
                 "name": "top 1",
                 "primary_color": null,
                 "primary_hex": null,
@@ -70,8 +70,8 @@
               },
               {
                 "color_name": null,
-                "id": "c2427201-fb95-4f10-9d40-db517d288797",
-                "image": "/api/closet/garments/c2427201-fb95-4f10-9d40-db517d288797/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000004",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
                 "name": "grey trousers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -82,8 +82,8 @@
               },
               {
                 "color_name": null,
-                "id": "2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e",
-                "image": "/api/closet/garments/2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000005",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
                 "name": "sneakers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -100,8 +100,8 @@
             "garments": [
               {
                 "color_name": null,
-                "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-                "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000001",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
                 "name": "wool coat",
                 "primary_color": null,
                 "primary_hex": null,
@@ -112,8 +112,8 @@
               },
               {
                 "color_name": null,
-                "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-                "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000002",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
                 "name": "grey sweater",
                 "primary_color": null,
                 "primary_hex": null,
@@ -124,8 +124,8 @@
               },
               {
                 "color_name": null,
-                "id": "2a4ac3df-a964-4d59-9191-3338ad272bc2",
-                "image": "/api/closet/garments/2a4ac3df-a964-4d59-9191-3338ad272bc2/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000006",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1",
                 "name": "top 2",
                 "primary_color": null,
                 "primary_hex": null,
@@ -136,8 +136,8 @@
               },
               {
                 "color_name": null,
-                "id": "c2427201-fb95-4f10-9d40-db517d288797",
-                "image": "/api/closet/garments/c2427201-fb95-4f10-9d40-db517d288797/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000004",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
                 "name": "grey trousers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -148,8 +148,8 @@
               },
               {
                 "color_name": null,
-                "id": "2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e",
-                "image": "/api/closet/garments/2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000005",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
                 "name": "sneakers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -326,8 +326,8 @@
           "garments": [
             {
               "color_name": null,
-              "id": "9c425e30-3608-4f6b-af42-87b0d20c57f2",
-              "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000007",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
               "name": "wool coat",
               "primary_color": null,
               "primary_hex": null,
@@ -338,8 +338,8 @@
             },
             {
               "color_name": null,
-              "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-              "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000002",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
               "name": "grey sweater",
               "primary_color": null,
               "primary_hex": null,
@@ -350,8 +350,8 @@
             },
             {
               "color_name": null,
-              "id": "9c425e30-3608-4f6b-af42-87b0d20c57f2",
-              "image": "/api/closet/garments/9c425e30-3608-4f6b-af42-87b0d20c57f2/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000007",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000007/image?v=1",
               "name": "top 0",
               "primary_color": null,
               "primary_hex": null,
@@ -362,8 +362,8 @@
             },
             {
               "color_name": null,
-              "id": "eac4e251-9b6a-4cc8-a684-18819ee5fe58",
-              "image": "/api/closet/garments/eac4e251-9b6a-4cc8-a684-18819ee5fe58/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000008",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1",
               "name": "chinos",
               "primary_color": null,
               "primary_hex": null,
@@ -374,8 +374,8 @@
             },
             {
               "color_name": null,
-              "id": "2ab9aba8-c72e-4835-9ac5-5fcb6e393689",
-              "image": "/api/closet/garments/2ab9aba8-c72e-4835-9ac5-5fcb6e393689/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000009",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1",
               "name": "brown boots",
               "primary_color": null,
               "primary_hex": null,
@@ -392,7 +392,7 @@
         "model_note": null,
         "occasion": "office",
         "photos": null,
-        "planned_at": "2026-11-30T00:52:57.388107+00:00",
+        "planned_at": "2026-11-10T06:00:00+00:00",
         "ranked_by": "template",
         "relaxed": {},
         "short": {
@@ -439,8 +439,8 @@
             "garments": [
               {
                 "color_name": null,
-                "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-                "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000001",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
                 "name": "wool coat",
                 "primary_color": null,
                 "primary_hex": null,
@@ -451,8 +451,8 @@
               },
               {
                 "color_name": null,
-                "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-                "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000002",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
                 "name": "grey sweater",
                 "primary_color": null,
                 "primary_hex": null,
@@ -463,8 +463,8 @@
               },
               {
                 "color_name": null,
-                "id": "59467617-df68-4173-a7a6-c021a42f52f8",
-                "image": "/api/closet/garments/59467617-df68-4173-a7a6-c021a42f52f8/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000003",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000003/image?v=1",
                 "name": "top 1",
                 "primary_color": null,
                 "primary_hex": null,
@@ -475,8 +475,8 @@
               },
               {
                 "color_name": null,
-                "id": "c2427201-fb95-4f10-9d40-db517d288797",
-                "image": "/api/closet/garments/c2427201-fb95-4f10-9d40-db517d288797/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000004",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
                 "name": "grey trousers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -487,8 +487,8 @@
               },
               {
                 "color_name": null,
-                "id": "2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e",
-                "image": "/api/closet/garments/2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000005",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
                 "name": "sneakers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -505,8 +505,8 @@
             "garments": [
               {
                 "color_name": null,
-                "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-                "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000001",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
                 "name": "wool coat",
                 "primary_color": null,
                 "primary_hex": null,
@@ -517,8 +517,8 @@
               },
               {
                 "color_name": null,
-                "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-                "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000002",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
                 "name": "grey sweater",
                 "primary_color": null,
                 "primary_hex": null,
@@ -529,8 +529,8 @@
               },
               {
                 "color_name": null,
-                "id": "2a4ac3df-a964-4d59-9191-3338ad272bc2",
-                "image": "/api/closet/garments/2a4ac3df-a964-4d59-9191-3338ad272bc2/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000006",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1",
                 "name": "top 2",
                 "primary_color": null,
                 "primary_hex": null,
@@ -541,8 +541,8 @@
               },
               {
                 "color_name": null,
-                "id": "c2427201-fb95-4f10-9d40-db517d288797",
-                "image": "/api/closet/garments/c2427201-fb95-4f10-9d40-db517d288797/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000004",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
                 "name": "grey trousers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -553,8 +553,8 @@
               },
               {
                 "color_name": null,
-                "id": "2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e",
-                "image": "/api/closet/garments/2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000005",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
                 "name": "sneakers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -731,8 +731,8 @@
           "garments": [
             {
               "color_name": null,
-              "id": "cefea2b1-68b2-4a3e-b6d8-ba2c3fb86709",
-              "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000010",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
               "name": "wool coat",
               "primary_color": null,
               "primary_hex": null,
@@ -743,8 +743,8 @@
             },
             {
               "color_name": null,
-              "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-              "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000002",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
               "name": "grey sweater",
               "primary_color": null,
               "primary_hex": null,
@@ -755,8 +755,8 @@
             },
             {
               "color_name": null,
-              "id": "9c425e30-3608-4f6b-af42-87b0d20c57f2",
-              "image": "/api/closet/garments/9c425e30-3608-4f6b-af42-87b0d20c57f2/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000007",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000007/image?v=1",
               "name": "top 0",
               "primary_color": null,
               "primary_hex": null,
@@ -767,8 +767,8 @@
             },
             {
               "color_name": null,
-              "id": "eac4e251-9b6a-4cc8-a684-18819ee5fe58",
-              "image": "/api/closet/garments/eac4e251-9b6a-4cc8-a684-18819ee5fe58/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000008",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1",
               "name": "chinos",
               "primary_color": null,
               "primary_hex": null,
@@ -779,8 +779,8 @@
             },
             {
               "color_name": null,
-              "id": "2ab9aba8-c72e-4835-9ac5-5fcb6e393689",
-              "image": "/api/closet/garments/2ab9aba8-c72e-4835-9ac5-5fcb6e393689/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000009",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1",
               "name": "brown boots",
               "primary_color": null,
               "primary_hex": null,
@@ -797,7 +797,7 @@
         "model_note": null,
         "occasion": "office",
         "photos": null,
-        "planned_at": "2026-11-30T00:52:57.388107+00:00",
+        "planned_at": "2026-11-10T06:00:00+00:00",
         "ranked_by": "template",
         "relaxed": {},
         "short": {
@@ -844,8 +844,8 @@
             "garments": [
               {
                 "color_name": null,
-                "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-                "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000001",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
                 "name": "wool coat",
                 "primary_color": null,
                 "primary_hex": null,
@@ -856,8 +856,8 @@
               },
               {
                 "color_name": null,
-                "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-                "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000002",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
                 "name": "grey sweater",
                 "primary_color": null,
                 "primary_hex": null,
@@ -868,8 +868,8 @@
               },
               {
                 "color_name": null,
-                "id": "2a4ac3df-a964-4d59-9191-3338ad272bc2",
-                "image": "/api/closet/garments/2a4ac3df-a964-4d59-9191-3338ad272bc2/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000006",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1",
                 "name": "top 2",
                 "primary_color": null,
                 "primary_hex": null,
@@ -880,8 +880,8 @@
               },
               {
                 "color_name": null,
-                "id": "eac4e251-9b6a-4cc8-a684-18819ee5fe58",
-                "image": "/api/closet/garments/eac4e251-9b6a-4cc8-a684-18819ee5fe58/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000008",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1",
                 "name": "chinos",
                 "primary_color": null,
                 "primary_hex": null,
@@ -892,8 +892,8 @@
               },
               {
                 "color_name": null,
-                "id": "2ab9aba8-c72e-4835-9ac5-5fcb6e393689",
-                "image": "/api/closet/garments/2ab9aba8-c72e-4835-9ac5-5fcb6e393689/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000009",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1",
                 "name": "brown boots",
                 "primary_color": null,
                 "primary_hex": null,
@@ -910,8 +910,8 @@
             "garments": [
               {
                 "color_name": null,
-                "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-                "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000001",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
                 "name": "wool coat",
                 "primary_color": null,
                 "primary_hex": null,
@@ -922,8 +922,8 @@
               },
               {
                 "color_name": null,
-                "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-                "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000002",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
                 "name": "grey sweater",
                 "primary_color": null,
                 "primary_hex": null,
@@ -934,8 +934,8 @@
               },
               {
                 "color_name": null,
-                "id": "7cbe1736-67bb-4546-90bd-5e4ef74ec16c",
-                "image": "/api/closet/garments/7cbe1736-67bb-4546-90bd-5e4ef74ec16c/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000011",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000011/image?v=1",
                 "name": "top 3",
                 "primary_color": null,
                 "primary_hex": null,
@@ -946,8 +946,8 @@
               },
               {
                 "color_name": null,
-                "id": "eac4e251-9b6a-4cc8-a684-18819ee5fe58",
-                "image": "/api/closet/garments/eac4e251-9b6a-4cc8-a684-18819ee5fe58/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000008",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1",
                 "name": "chinos",
                 "primary_color": null,
                 "primary_hex": null,
@@ -958,8 +958,8 @@
               },
               {
                 "color_name": null,
-                "id": "2ab9aba8-c72e-4835-9ac5-5fcb6e393689",
-                "image": "/api/closet/garments/2ab9aba8-c72e-4835-9ac5-5fcb6e393689/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000009",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1",
                 "name": "brown boots",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1136,8 +1136,8 @@
           "garments": [
             {
               "color_name": null,
-              "id": "cefea2b1-68b2-4a3e-b6d8-ba2c3fb86709",
-              "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000010",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
               "name": "wool coat",
               "primary_color": null,
               "primary_hex": null,
@@ -1148,8 +1148,8 @@
             },
             {
               "color_name": null,
-              "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-              "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000002",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
               "name": "grey sweater",
               "primary_color": null,
               "primary_hex": null,
@@ -1160,8 +1160,8 @@
             },
             {
               "color_name": null,
-              "id": "59467617-df68-4173-a7a6-c021a42f52f8",
-              "image": "/api/closet/garments/59467617-df68-4173-a7a6-c021a42f52f8/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000003",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000003/image?v=1",
               "name": "top 1",
               "primary_color": null,
               "primary_hex": null,
@@ -1172,8 +1172,8 @@
             },
             {
               "color_name": null,
-              "id": "c2427201-fb95-4f10-9d40-db517d288797",
-              "image": "/api/closet/garments/c2427201-fb95-4f10-9d40-db517d288797/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000004",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
               "name": "grey trousers",
               "primary_color": null,
               "primary_hex": null,
@@ -1184,8 +1184,8 @@
             },
             {
               "color_name": null,
-              "id": "2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e",
-              "image": "/api/closet/garments/2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000005",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
               "name": "sneakers",
               "primary_color": null,
               "primary_hex": null,
@@ -1202,7 +1202,7 @@
         "model_note": null,
         "occasion": "office",
         "photos": null,
-        "planned_at": "2026-11-30T00:52:57.393773+00:00",
+        "planned_at": "2026-11-10T06:00:00+00:00",
         "ranked_by": "template",
         "relaxed": {},
         "short": {
@@ -1249,8 +1249,8 @@
             "garments": [
               {
                 "color_name": null,
-                "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-                "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000001",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
                 "name": "wool coat",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1261,8 +1261,8 @@
               },
               {
                 "color_name": null,
-                "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-                "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000002",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
                 "name": "grey sweater",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1273,8 +1273,8 @@
               },
               {
                 "color_name": null,
-                "id": "7cbe1736-67bb-4546-90bd-5e4ef74ec16c",
-                "image": "/api/closet/garments/7cbe1736-67bb-4546-90bd-5e4ef74ec16c/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000011",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000011/image?v=1",
                 "name": "top 3",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1285,8 +1285,8 @@
               },
               {
                 "color_name": null,
-                "id": "c2427201-fb95-4f10-9d40-db517d288797",
-                "image": "/api/closet/garments/c2427201-fb95-4f10-9d40-db517d288797/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000004",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
                 "name": "grey trousers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1297,8 +1297,8 @@
               },
               {
                 "color_name": null,
-                "id": "2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e",
-                "image": "/api/closet/garments/2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000005",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
                 "name": "sneakers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1315,8 +1315,8 @@
             "garments": [
               {
                 "color_name": null,
-                "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-                "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000001",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
                 "name": "wool coat",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1327,8 +1327,8 @@
               },
               {
                 "color_name": null,
-                "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-                "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000002",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
                 "name": "grey sweater",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1339,8 +1339,8 @@
               },
               {
                 "color_name": null,
-                "id": "0d44f776-5193-4fb5-85d9-0be2a4c62a35",
-                "image": "/api/closet/garments/0d44f776-5193-4fb5-85d9-0be2a4c62a35/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000012",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000012/image?v=1",
                 "name": "top 4",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1351,8 +1351,8 @@
               },
               {
                 "color_name": null,
-                "id": "c2427201-fb95-4f10-9d40-db517d288797",
-                "image": "/api/closet/garments/c2427201-fb95-4f10-9d40-db517d288797/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000004",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
                 "name": "grey trousers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1363,8 +1363,8 @@
               },
               {
                 "color_name": null,
-                "id": "2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e",
-                "image": "/api/closet/garments/2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000005",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
                 "name": "sneakers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1541,8 +1541,8 @@
           "garments": [
             {
               "color_name": null,
-              "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-              "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000001",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
               "name": "wool coat",
               "primary_color": null,
               "primary_hex": null,
@@ -1553,8 +1553,8 @@
             },
             {
               "color_name": null,
-              "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-              "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000002",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
               "name": "grey sweater",
               "primary_color": null,
               "primary_hex": null,
@@ -1565,8 +1565,8 @@
             },
             {
               "color_name": null,
-              "id": "2a4ac3df-a964-4d59-9191-3338ad272bc2",
-              "image": "/api/closet/garments/2a4ac3df-a964-4d59-9191-3338ad272bc2/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000006",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1",
               "name": "top 2",
               "primary_color": null,
               "primary_hex": null,
@@ -1577,8 +1577,8 @@
             },
             {
               "color_name": null,
-              "id": "eac4e251-9b6a-4cc8-a684-18819ee5fe58",
-              "image": "/api/closet/garments/eac4e251-9b6a-4cc8-a684-18819ee5fe58/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000008",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1",
               "name": "chinos",
               "primary_color": null,
               "primary_hex": null,
@@ -1589,8 +1589,8 @@
             },
             {
               "color_name": null,
-              "id": "2ab9aba8-c72e-4835-9ac5-5fcb6e393689",
-              "image": "/api/closet/garments/2ab9aba8-c72e-4835-9ac5-5fcb6e393689/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000009",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1",
               "name": "brown boots",
               "primary_color": null,
               "primary_hex": null,
@@ -1607,7 +1607,7 @@
         "model_note": null,
         "occasion": "office",
         "photos": null,
-        "planned_at": "2026-11-30T00:52:57.398009+00:00",
+        "planned_at": "2026-11-10T06:00:00+00:00",
         "ranked_by": "template",
         "relaxed": {},
         "short": {
@@ -1679,8 +1679,8 @@
             "garments": [
               {
                 "color_name": null,
-                "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-                "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000001",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
                 "name": "wool coat",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1691,8 +1691,8 @@
               },
               {
                 "color_name": null,
-                "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-                "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000002",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
                 "name": "grey sweater",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1703,8 +1703,8 @@
               },
               {
                 "color_name": null,
-                "id": "977ebf18-1ce6-4ec8-b202-4596a4a874fa",
-                "image": "/api/closet/garments/977ebf18-1ce6-4ec8-b202-4596a4a874fa/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000013",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000013/image?v=1",
                 "name": "top 5",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1715,8 +1715,8 @@
               },
               {
                 "color_name": null,
-                "id": "c2427201-fb95-4f10-9d40-db517d288797",
-                "image": "/api/closet/garments/c2427201-fb95-4f10-9d40-db517d288797/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000004",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
                 "name": "grey trousers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1727,8 +1727,8 @@
               },
               {
                 "color_name": null,
-                "id": "2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e",
-                "image": "/api/closet/garments/2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000005",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
                 "name": "sneakers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1745,8 +1745,8 @@
             "garments": [
               {
                 "color_name": null,
-                "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-                "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000001",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
                 "name": "wool coat",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1757,8 +1757,8 @@
               },
               {
                 "color_name": null,
-                "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-                "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000002",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
                 "name": "grey sweater",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1769,8 +1769,8 @@
               },
               {
                 "color_name": null,
-                "id": "b4ec3996-f4ae-442a-94ff-47fc5c944466",
-                "image": "/api/closet/garments/b4ec3996-f4ae-442a-94ff-47fc5c944466/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000014",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000014/image?v=1",
                 "name": "top 6",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1781,8 +1781,8 @@
               },
               {
                 "color_name": null,
-                "id": "c2427201-fb95-4f10-9d40-db517d288797",
-                "image": "/api/closet/garments/c2427201-fb95-4f10-9d40-db517d288797/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000004",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
                 "name": "grey trousers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1793,8 +1793,8 @@
               },
               {
                 "color_name": null,
-                "id": "2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e",
-                "image": "/api/closet/garments/2b45fe81-a932-4f9d-a3aa-0d32ab1dcb1e/image?v=1795999977329238",
+                "id": "00000000-0000-4000-8000-000000000005",
+                "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
                 "name": "sneakers",
                 "primary_color": null,
                 "primary_hex": null,
@@ -1971,8 +1971,8 @@
           "garments": [
             {
               "color_name": null,
-              "id": "39159523-3ff2-42b1-9694-7a89c256e5e7",
-              "image": "/api/closet/garments/39159523-3ff2-42b1-9694-7a89c256e5e7/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000001",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
               "name": "wool coat",
               "primary_color": null,
               "primary_hex": null,
@@ -1983,8 +1983,8 @@
             },
             {
               "color_name": null,
-              "id": "a4752221-14c8-4343-a171-560f5a956cb4",
-              "image": "/api/closet/garments/a4752221-14c8-4343-a171-560f5a956cb4/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000002",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
               "name": "grey sweater",
               "primary_color": null,
               "primary_hex": null,
@@ -1995,8 +1995,8 @@
             },
             {
               "color_name": null,
-              "id": "0d44f776-5193-4fb5-85d9-0be2a4c62a35",
-              "image": "/api/closet/garments/0d44f776-5193-4fb5-85d9-0be2a4c62a35/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000012",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000012/image?v=1",
               "name": "top 4",
               "primary_color": null,
               "primary_hex": null,
@@ -2007,8 +2007,8 @@
             },
             {
               "color_name": null,
-              "id": "eac4e251-9b6a-4cc8-a684-18819ee5fe58",
-              "image": "/api/closet/garments/eac4e251-9b6a-4cc8-a684-18819ee5fe58/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000008",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1",
               "name": "chinos",
               "primary_color": null,
               "primary_hex": null,
@@ -2019,8 +2019,8 @@
             },
             {
               "color_name": null,
-              "id": "2ab9aba8-c72e-4835-9ac5-5fcb6e393689",
-              "image": "/api/closet/garments/2ab9aba8-c72e-4835-9ac5-5fcb6e393689/image?v=1795999977329238",
+              "id": "00000000-0000-4000-8000-000000000009",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1",
               "name": "brown boots",
               "primary_color": null,
               "primary_hex": null,
@@ -2037,7 +2037,7 @@
         "model_note": null,
         "occasion": "weekend",
         "photos": null,
-        "planned_at": "2026-11-30T00:52:57.405729+00:00",
+        "planned_at": "2026-11-10T06:00:00+00:00",
         "ranked_by": "template",
         "relaxed": {},
         "short": {
