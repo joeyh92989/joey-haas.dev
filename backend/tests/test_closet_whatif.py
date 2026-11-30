@@ -436,8 +436,7 @@ async def test_the_422_words_for_the_page(sessionmaker_for_test):
         edge_ahead = await get(client, day=iso(WHATIF_AHEAD))
     assert one.json()["detail"] == "Give both a low and a high, or neither"
     assert order.json()["detail"] == "The low must not be above the high"
-    assert "7 days back" in early.json()["detail"]
-    assert "365 days ahead" in early.json()["detail"]
+    assert early.json()["detail"] == "Pick a day from 7 days back to 365 days ahead"
     assert edge_back.status_code == 200 and edge_ahead.status_code == 200
 
 

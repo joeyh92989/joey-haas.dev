@@ -125,9 +125,11 @@ body or fixture gains a key; the route says where the temperatures came from in 
 `temps` field. `closet_rank.build_prompt` reads `read.forecast` (`closet_rank.py:246`) but
 is never reached with `use_model=False`.
 
-A typed read is dry: no rain, no snow (Open question 3). Untyped, the route passes
-`read=None` and `make_plan` reads the day exactly as it does now (`:944`), wet and snow
-included, so a what-if on today with the defaults is the picker's own question.
+A typed read is dry: no rain, no snow (Open question 3). Untyped, the route reads the
+day's hours once, with the same `read_weather` call `make_plan` makes, and passes that
+read in (`read=typed if typed is not None else day_read`). The same read also answers
+`day_weather`, so the request reads the hours once, and a what-if on today with the
+defaults is the picker's own question, wet and snow included.
 
 **Question 3: what does What-if count?**
 

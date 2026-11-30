@@ -937,8 +937,8 @@ def create_closet_today_router(
     ) -> dict[str, Any]:
         """The plan's body for one day, occasion and bike; stores nothing.
 
-        `read` is What-if's typed weather (#564), used in place of the day's
-        cached hours; every other caller leaves it None.
+        `read` is a given weather read (What-if's, #564), used in place of the
+        day's cached hours; every other caller leaves it None.
 
         `projected` is the week engine's days already planned in this run:
         those before `day` count as wears for the repeat rules and are never
@@ -1474,7 +1474,7 @@ def create_closet_today_router(
         day = now if day is None else day
         if not first <= day <= last:
             raise _unprocessable(
-                f"day must be from {WEEK_READ_BACK} days back to "
+                f"Pick a day from {WEEK_READ_BACK} days back to "
                 f"{WHATIF_AHEAD} days ahead"
             )
         if (low is None) != (high is None):
@@ -1496,7 +1496,12 @@ def create_closet_today_router(
         # The day's hours are read once: the same read answers `day_weather`
         # and, untyped, is the picker's own question.
         plan = await make_plan(
-            session, day, occasion, bike, read=typed or day_read, use_model=False
+            session,
+            day,
+            occasion,
+            bike,
+            read=typed if typed is not None else day_read,
+            use_model=False,
         )
         return {
             "today": now,
