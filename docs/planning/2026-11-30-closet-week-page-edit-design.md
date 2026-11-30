@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: UI / UX + feature + architectural (routes change)
 mode: auto
 ---
@@ -966,3 +966,18 @@ No agent claims green before reading CI.
 - Open question 2 (queue job spending calls on rows an override left behind): file a follow-up story under #539; out of scope here.
 - Open question 3 (the client model loop holding the page): ask the model for at most **2** days per press (not the full `plan_budget`), with a visible "Asking the model…" line and the page usable meanwhile; the rest waits for tonight. Cost if wrong: a press ranks fewer days.
 - Open question 4 (does a swap pin the day): **yes** — a hand-picked piece is a choice the planner must not overwrite; the status line says "Swapped and pinned". Cost if wrong: an unpin tap.
+
+## Outcome
+
+Shipped as one PR (#563): backend `mode`, `follow_on`, swap, `GET /candidates?day=` and the 14-day horizon; frontend `WeekDayControls`, `WeekActions`, `lib/closetWeekEdit.js`, the Try now loop and Undo. No migration.
+
+Deviations from the plan, all by ruling or review:
+
+- **Two model days a press**, not the full `plan_budget` (open question 3).
+- **`GET /week` also answers `queue_attempts` per day and `queue_strikes`** so the struck line can say "(1 of 3 tries)". The plan named only `usual`, `edit_until` and `plan_budget`.
+- **Redo the week sends one `redo` call per run of consecutive target days**, not one call for the whole span: the server plans an empty day in `redo` mode too, and the confirm counted none.
+- **Another 4xx from Try now stops the loop as `refused`**, with the server's words, not as an outage.
+- **Writes carry the page's abort signal.** Leaving the page or changing `?day=` stops a write chain, and Tomorrow and Back to this week are off while a write runs.
+- **Undo says when a pin could not be set back**, instead of swallowing it.
+- **The Week chips' scroller pads and cancels with a negative margin** so a focus ring is whole.
+- **The changelog line went under 2026-11-29**, an existing heading, so no new visual baseline run is needed.
