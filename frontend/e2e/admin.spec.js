@@ -252,14 +252,27 @@ for (const width of [320, 360, 390]) {
           badge.textContent = '12'
           add.append(badge)
         }
+        const current = row.querySelector('[aria-current]')
+        const box = row.getBoundingClientRect()
+        const cur = current?.getBoundingClientRect()
         return {
           scroll: row.scrollWidth,
           client: row.clientWidth,
           page:
             document.documentElement.scrollWidth -
             document.documentElement.clientWidth,
+          currentInView:
+            !cur || (cur.left >= box.left - 1 && cur.right <= box.right + 1),
         }
       }, BADGE_SEGMENT)
+      // The Closet has six segments since the Week page (#562): on a narrow
+      // phone its row scrolls sideways by design (the current segment kept in
+      // view), so it is held to that instead of fitting. Every other area fits.
+      if (route.startsWith('/admin/closet')) {
+        expect(fit.page, 'page scrolls sideways').toBeLessThanOrEqual(0)
+        expect(fit.currentInView, 'current segment in view').toBe(true)
+        return
+      }
       expect(
         fit.scroll,
         'segment row scrolls inside itself',
