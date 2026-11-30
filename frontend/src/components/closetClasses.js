@@ -403,7 +403,7 @@ export const WEEK_CONTROL_LABEL =
  * scroller would clip; the negative margin cancels it, as `chip-row` does.
  */
 export const WEEK_CHIPS =
-  '-m-1 flex flex-nowrap items-center gap-2 overflow-x-auto p-1 [&>*]:shrink-0'
+  '-m-1 flex flex-nowrap items-center gap-2 overflow-x-auto scroll-px-2 p-1 [&>*]:shrink-0 [&>:last-child]:me-1'
 export const WEEK_CONTROL_ROW = 'flex flex-wrap items-center gap-2'
 /** The visible status line under an acted-on day, with Undo beside it. */
 export const WEEK_STATUS_LINE =
