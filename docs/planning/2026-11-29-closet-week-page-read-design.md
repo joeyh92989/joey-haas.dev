@@ -153,7 +153,7 @@ The fields `day`, `occasion`, `bike`, `override`, `state`, `plan` and `notes` re
   does not plan the day again. Today still plans its own day when opened, and the next
   week plan (#560's baseline, or #563's Redo) fixes the rest.
 - **A second place that knows the queue rule.** The rule moves into one helper,
-  `read_row(session, row, day, occasion)`. `answer()` calls it too, so the two readers
+  `queue_fields(row)`, which `answer()` calls too, so the two readers
   cannot drift.
 - **The weather is read on every open.** That costs one indexed query over at most
   seven days of `weather_hours`.
