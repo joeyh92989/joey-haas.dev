@@ -101,6 +101,12 @@ export const WEEKDAY_LONG_DAY = utc({
   day: 'numeric',
 })
 
+/** "Friday". */
+export const WEEKDAY_LONG = utc({ weekday: 'long' })
+
+/** "December". */
+export const MONTH_LONG = utc({ month: 'long' })
+
 /** "Nov 2026". */
 export const MONTH_YEAR = utc({ month: 'short', year: 'numeric' })
 

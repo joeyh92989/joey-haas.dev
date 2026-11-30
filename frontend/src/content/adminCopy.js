@@ -493,4 +493,46 @@ export const adminCopy = {
     backToCloset: '← Closet',
     title: 'Garment',
   },
+  closetWeek: {
+    // The state word on a day's row. The glyph beside it only repeats it.
+    state: {
+      projected: 'Projected',
+      pinned: 'Pinned',
+      worn: 'Worn',
+      notMarkedWorn: 'Not marked worn',
+      nothingRecorded: 'Nothing recorded',
+      notPlanned: 'Not planned yet',
+    },
+    // The queue line. The note stores the cause only; the prefix is here.
+    queueWaitingTonight: (time) =>
+      `Waiting for the model. It tries again tonight at about ${time}.`,
+    queueWaitingToday: 'Waiting for the model. Try now is on Today.',
+    queueRunning: 'Being planned now…',
+    queueFailed: 'The model could not rank this after three tries.',
+    queueFailedWhy: (note) =>
+      `The model could not rank this after three tries: ${note}`,
+    staleInactive: 'Out of date: a piece in it is no longer in the closet.',
+    staleTurnedDown: 'Out of date: a piece in it was turned down for this day.',
+    // The footnote's honesty lines.
+    rulePicks: 'Rule picks, not ranked by the model',
+    rankedByModel: 'Ranked by the model',
+    rankedMixed: (model, rule) =>
+      `${model} ${model === 1 ? 'day' : 'days'} ranked by the model, ${rule} rule ${rule === 1 ? 'pick' : 'picks'}`,
+    pinnedDays: (n) => `${n} ${n === 1 ? 'day' : 'days'} pinned`,
+    wornDays: (n) => `${n} ${n === 1 ? 'day' : 'days'} worn`,
+    textRanked: (n) =>
+      `${n} ${n === 1 ? 'piece' : 'pieces'} ranked from text for lack of a photo.`,
+    allRankedFromPhotos: 'Every model-ranked piece was ranked from its photo.',
+    fromNormals: (days, months) =>
+      `${days} planned from ${months} normals, not a forecast.`,
+    allForecast: 'Every day is planned from a forecast.',
+    waitingDays: (days, time) =>
+      `${days} waiting for the model. The queue next runs tonight at about ${time}.`,
+    timezone: 'Days follow America/Denver.',
+    // "Friday and Saturday", "Mon, Wed and Fri".
+    listAnd: (items) =>
+      items.length < 3
+        ? items.join(' and ')
+        : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`,
+  },
 }
