@@ -175,3 +175,7 @@ PR #657 · docs/planning/2026-11-24-closet-piece-feedback-design.md
 ### 2026-11-25 · lesson · A test workaround can hide the bug it works around
 #549's implementer gave a test a budget of one to stop a piece being asked twice; the second ask was the bug (three strikes in one night). When a subagent bends a test around a behaviour, check that behaviour before accepting the test. Fixed with a per-run `sent` set.
 PR #655 · docs/planning/2026-11-24-closet-fill-blanks-design.md
+
+### 2026-11-29 · decision · A read-only page gets its own GET; the week planner is a write
+`POST /api/closet/week/plan` plans and stores, so a page that called it on open would replace model-ranked plans with rule picks on every visit. The Week page reads `GET /api/closet/week?day=`, which plans, stores and commits nothing and labels a stale plan instead of fixing it. A worn day also returns what was worn (`worn`), since the plan's lead is not that.
+PR #562 · docs/planning/2026-11-29-closet-week-page-read-design.md

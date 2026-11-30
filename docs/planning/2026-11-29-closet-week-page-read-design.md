@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: UI / UX + architectural (a new read route)
 mode: auto
 ---
@@ -719,3 +719,22 @@ Batches (agents.md: two at once, disjoint by file): **Tasks 1 and 2 in parallel*
 - Accepted: `GET /api/closet/week?day=` (read only), stale plans labelled not fixed, server-owned today.
 - **Phone navigation, revised:** no new More sheet in the admin shell (that is shell scope this story does not need). If the Closet segments do not fit at 320px with Week added, the segment row scrolls horizontally like the occasion chip row (44px targets kept, the current segment scrolled into view). Cost if wrong: a less tidy phone nav; a sheet can follow later.
 - Expect "Not planned yet" on most future days until #563 adds Plan the week; the page says so in one line rather than looking broken.
+
+## Outcome
+
+Shipped as #562. Deviations from the plan above:
+
+- **No phone More sheet.** The Closet's six segments scroll sideways in the `AdminShell`
+  strip on a phone, and the current one is moved into view by the strip's `scrollLeft`.
+- **`GET /week` gained `worn`.** A worn day's entry carries the tiles of what was worn,
+  resolved from `worn_garments` in one select; the pre-final review found that the plan's
+  lead is not what was worn. A deleted garment has no tile, and the page says how many
+  worn pieces are no longer in the closet.
+- **`shownTiles(entry)`** reads `entry.worn` on a worn day and the lead otherwise; it no
+  longer searches the lead and alternatives for ids.
+- Wore this stays off once recorded; a failed re-read says "Recorded as worn. The week
+  could not be read again." The "This week's pieces" body is always mounted.
+
+For #563, the seams: the `actions` slot on `WeekDayRow`, `OutfitRows readOnly`, `?day=`,
+and `read_row` (shared with `answer()`). The issue boxes and the note on #563 are for the
+controller to tick, since they live on GitHub.
