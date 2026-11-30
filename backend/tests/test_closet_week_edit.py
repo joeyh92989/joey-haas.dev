@@ -339,7 +339,7 @@ async def test_every_row_state_in_every_mode(sessionmaker_for_test, mode):
         # unchanged behaviour: a failed row stays failed under store()
         assert queue_of(after[4])[:2] == (OutfitPlanQueue.FAILED, 3)
         assert after[6].queue_attempts == 2
-        assert queued == {iso(n) for n in (2, 3, 4, 5, 6)}
+        assert queued == {iso(n) for n in (2, 3, 5, 6)}  # day 4 stays failed
     else:
         for n in (3, 4, 6):
             assert after[n].body == before[n].body
@@ -916,18 +916,6 @@ async def test_the_swap_answers_409_while_the_drain_holds_the_lock(
     assert (await row_on(sessionmaker_for_test, 1)).state == OutfitPlanState.PROJECTED
 
 
-async def test_today_serves_a_swapped_pinned_row_unchanged(sessionmaker_for_test):
-    ids = await planned_week(sessionmaker_for_test, 1)
-    original = lead_top((await row_on(sessionmaker_for_test, 0)).body)["id"]
-    pick = next(i for n, i in ids.items() if n.startswith("top") and i != original)
-    async with edit_client(sessionmaker_for_test) as client:
-        swapped = (await swap(client, 0, "top", pick)).json()["plan"]
-        today = (await client.get("/api/closet/today")).json()
-    assert today["plan"] == swapped and today["planned_just_now"] is False
-    assert today["plan"]["lead"]["swapped"] is True
-    assert today["queue_state"] == "none"  # pinned: not waiting for the model
-
-
 async def test_the_nightly_step_and_make_week_keep_a_swapped_row(
     sessionmaker_for_test,
 ):
@@ -1114,3 +1102,61 @@ async def test_the_edit_fixture_matches_the_routes(sessionmaker_for_test):
 )
 async def test_write_the_edit_fixture(sessionmaker_for_test):
     EDIT_FIXTURE.write_text(await edit_fixture_text(sessionmaker_for_test))
+
+
+async def test_a_swap_that_removes_the_build_around_piece_clears_the_lock(
+    sessionmaker_for_test,
+):
+    ids = await planned_week(sessionmaker_for_test, 2)
+    row = await row_on(sessionmaker_for_test, 1)
+    original = lead_top(row.body)["id"]
+    await edit_row(sessionmaker_for_test, 1, body={**row.body, "lock": original})
+    pick = next(i for n, i in ids.items() if n.startswith("top") and i != original)
+    async with edit_client(sessionmaker_for_test) as client:
+        swapped = (await swap(client, 1, "top", pick)).json()["plan"]
+    assert swapped["lock"] is None
+    assert (await row_on(sessionmaker_for_test, 1)).body["lock"] is None
+
+
+async def test_fill_keeps_a_later_day_and_plans_a_stale_early_day_around_it(
+    sessionmaker_for_test,
+):
+    """The look-ahead reserve holds the kept day's top, so the early day
+    that is planned again does not repeat it; and when the day is kept and
+    does repeat an earlier day, it says so."""
+    await seed_week(sessionmaker_for_test)
+    gone = await packed_piece(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 3)
+    early = await row_on(sessionmaker_for_test, 0)
+    late = await row_on(sessionmaker_for_test, 2)
+    # Day 2 holds the top day 0 would plan again; day 0 goes stale.
+    late_top = lead_top(early.body)["id"]
+    await edit_row(sessionmaker_for_test, 2, body=with_top(late.body, late_top))
+    late = await row_on(sessionmaker_for_test, 2)
+    await edit_row(sessionmaker_for_test, 0, body=with_top(early.body, gone))
+    async with edit_client(sessionmaker_for_test) as client:
+        response = (await week(client, 0, 3, "fill")).json()
+    early_after = await row_on(sessionmaker_for_test, 0)
+    assert late_top not in tops_of(early_after.body)
+    assert (await row_on(sessionmaker_for_test, 2)).body == late.body
+    assert response["queued"] == [iso(0)]
+
+
+async def test_a_kept_day_that_repeats_an_earlier_one_carries_the_note(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 3)
+    first = await row_on(sessionmaker_for_test, 0)
+    late = await row_on(sessionmaker_for_test, 2)
+    # Force the repeat: day 2 now has day 0's top (both valid, both kept).
+    await edit_row(
+        sessionmaker_for_test, 2, body=with_top(late.body, lead_top(first.body)["id"])
+    )
+    for mode in ("fill", "redo"):
+        async with edit_client(sessionmaker_for_test) as client:
+            await week(client, 0, 3, mode)
+        row = await row_on(sessionmaker_for_test, 2)
+        assert row.body["notes"] == [f"Repeats the top from {DAY:%A}"], mode

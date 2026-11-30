@@ -226,6 +226,14 @@ def is_outage(note: str | None) -> bool:
     return any(marker in lowered for marker in OUTAGE_MARKERS)
 
 
+def _window(profile: dict[str, Any]) -> int:
+    """The repeat window in days the week engine looks back and ahead over."""
+    return min(
+        max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
+        WEEK_LOOKBACK_MAX,
+    )
+
+
 def owner_today() -> date:
     return datetime.now(OWNER_TZ).date()
 
@@ -1574,10 +1582,7 @@ def create_closet_today_router(
         week the follow-on check planned again, `queued` the days now
         waiting for the model because of this call."""
         profile = profile_out(await load_profile(session))
-        window = min(
-            max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
-            WEEK_LOOKBACK_MAX,
-        )
+        window = _window(profile)
 
         async def row_for(day: date) -> OutfitPlan | None:
             occasion, bike = effective(profile, await load_override(session, day), day)
@@ -1613,7 +1618,19 @@ def create_closet_today_router(
                 session, row.body
             )
 
-        # Look-ahead: the tops of the run's pinned days. An earlier day cannot
+        async def keeps_valid(row: OutfitPlan | None, day: date, occasion: str) -> bool:
+            """`fill` and `redo` keep a projected day whose plan is valid."""
+            if (
+                mode == "replace"
+                or row is None
+                or row.state != OutfitPlanState.PROJECTED
+                or (await _body_day(session, day, row.body))[0] is None
+            ):
+                return False
+            return (await read_row(session, row, day, occasion))["stale"] is None
+
+        # Look-ahead: the tops of the run's pinned days, and in `fill` and
+        # `redo` of the valid projected days it keeps. An earlier day cannot
         # see a later day in the projection, so it gets these as `reserved`.
         pinned_tops: dict[date, set[str]] = {}
         for offset in range(days):
@@ -1623,6 +1640,9 @@ def create_closet_today_router(
             if row is not None and row.state == OutfitPlanState.PINNED:
                 if await kept(row):
                     pinned_tops[day] = (await _body_day(session, day, row.body))[1]
+            elif await keeps_valid(row, day, occasion):
+                assert row is not None
+                pinned_tops[day] = (await _body_day(session, day, row.body))[1]
 
         out: list[dict[str, Any]] = []
         queued: list[date] = []
@@ -1637,21 +1657,24 @@ def create_closet_today_router(
                 if row is not None
                 else None
             )
-            keep_valid = False
-            if (
-                mode != "replace"
-                and row is not None
-                and row.state == OutfitPlanState.PROJECTED
-                and old_day is not None
-            ):
-                keep_valid = (await read_row(session, row, day, occasion))[
-                    "stale"
-                ] is None
+            keep_valid = await keeps_valid(row, day, occasion)
             if keep_valid:
                 assert row is not None and old_day is not None
                 state = row.state
                 body = dict(row.body)
-                notes = list(body.get("notes") or [])
+                # A kept day can now repeat an earlier day of this very run
+                # (the reserve is only a preference): say so, as for a pin.
+                tops = (await _body_day(session, day, body))[1]
+                notes = _repeat_notes(
+                    old_day, sorted(history, key=lambda p: p.day), profile, tops
+                )
+                if notes != list(body.get("notes") or []):
+                    if notes:
+                        body["notes"] = notes
+                    else:
+                        body.pop("notes", None)
+                    row.body = body
+                    await session.commit()
                 history.append(old_day)
                 projection.append(old_day)
                 if mode == "redo":
@@ -1721,7 +1744,15 @@ def create_closet_today_router(
                             )
                         )
                         await session.commit()
-                    queued.append(day)
+                    waiting = await session.scalar(
+                        select(OutfitPlan.queue_state).where(
+                            OutfitPlan.day == day,
+                            OutfitPlan.occasion == occasion,
+                            OutfitPlan.bike == bike,
+                        )
+                    )
+                    if waiting == OutfitPlanQueue.WAITING:  # not a failed row
+                        queued.append(day)
                     projection.append(mine)
                     history.append(mine)
                     if mine != old_day:
@@ -1796,10 +1827,7 @@ def create_closet_today_router(
             if row.state == OutfitPlanState.PINNED:
                 if await names_inactive(session, row.body):
                     continue  # GET /today unpins it; not this walk's business
-                window = min(
-                    max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
-                    WEEK_LOOKBACK_MAX,
-                )
+                window = _window(profile)
                 earlier = [
                     *await worn_history(
                         session, current - timedelta(days=window), current
@@ -1849,10 +1877,7 @@ def create_closet_today_router(
         """What `make_week` would count as worn when planning `day`: the
         stored, unworn plans from today up to the day before it, inside the
         repeat window (worn days are already in the closet's wears)."""
-        window = min(
-            max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
-            WEEK_LOOKBACK_MAX,
-        )
+        window = _window(profile)
         out: list[closet.ProjectedDay] = []
         for back in range(window, 0, -1):
             earlier = day - timedelta(days=back)
@@ -1874,10 +1899,7 @@ def create_closet_today_router(
     ) -> frozenset[str]:
         """The tops of the pinned plans after `day` inside the repeat window:
         what `make_week` reserves for an earlier day, for the drain."""
-        window = min(
-            max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
-            WEEK_LOOKBACK_MAX,
-        )
+        window = _window(profile)
         found = await session.scalars(
             select(OutfitPlan).where(
                 OutfitPlan.state == OutfitPlanState.PINNED,
@@ -2257,6 +2279,10 @@ def create_closet_today_router(
             before, _ = await _body_day(session, day, plan)
             current = lead["garments"][at]["id"]
             lead["garments"][at] = _tile(slot, piece, day, bike, photos, rows)
+            if str(plan.get("lock")) == str(current) and str(current) != str(
+                body.garment_id
+            ):
+                plan["lock"] = None  # the Build-around piece is out of the plan
             swaps = dict(lead.get("swaps") or {})
             note = f"(you swapped the {slot})"
             reason = lead.get("reason") or ""
@@ -2276,10 +2302,7 @@ def create_closet_today_router(
                 lead.pop("swaps", None)
                 lead.pop("swapped", None)
             mine, tops = await _body_day(session, day, plan)
-            window = min(
-                max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
-                WEEK_LOOKBACK_MAX,
-            )
+            window = _window(profile)
             earlier = [
                 *await worn_history(session, day - timedelta(days=window), day),
                 *await _projection_before(session, profile, day),
