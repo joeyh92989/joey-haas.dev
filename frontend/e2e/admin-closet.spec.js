@@ -831,7 +831,7 @@ for (const size of EDIT_SIZES) {
     test('Redo the week: the inline confirm, progress and the done line', async ({
       page,
     }) => {
-      page.closetWeek.delayMs = 400
+      page.closetWeek.delayMs = 1500 // long enough that CI can see the "1 done" step
       await openEdit(page, size)
       const redo = page.getByRole('button', { name: 'Redo the week' })
       await redo.focus()
