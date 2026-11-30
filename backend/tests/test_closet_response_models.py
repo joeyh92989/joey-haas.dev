@@ -231,7 +231,7 @@ async def test_week_bodies_keep_their_exact_keys(sessionmaker_for_test):
     assert set(put) == {"day", "occasion", "bike", "override", "unpinned"}
     assert set(put["override"]) == {"occasion", "bike"}
     assert set(listed[0]) == {"day", "occasion", "bike", "override"}
-    assert set(week) == {"days"}
+    assert set(week) == {"days", "moved", "queued"}  # #563
     assert set(week["days"][0]) == {"day", "occasion", "bike", "state", "plan", "notes"}
     assert set(week["days"][0]["plan"]) >= PLAN_KEYS - {"short"}
     assert pinned == {

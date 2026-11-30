@@ -43,6 +43,12 @@
   and records `worn_garments`. The nightly step and GET /today never
   overwrite a pinned or worn row; an explicit re-plan unpins. `make_week`
   commits per day: a failed run leaves earlier days stored, a re-run converges.
+  `POST /week/plan` takes a `mode` (#563): `replace` (default), `fill` (keep
+  every valid plan, model-ranked ones too) or `redo` (keep the stored plan and
+  queue it again: `waiting`, strikes reset, a `failed` day included), and
+  answers `moved` (later days the follow-on check planned again because they
+  now repeat a changed day; `follow_on` never moves a pinned or stale day) and
+  `queued` (days now waiting for the model).
   `GET /week?day=` (#562) is the read: the seven stored rows of the week holding
   `day` (Sunday first), each with its queue fields, notes and a `stale` label
   (`inactive` or `turned_down`), plus the cached weather. It plans, stores and
@@ -77,7 +83,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import (
     APIRouter,
@@ -285,6 +291,10 @@ class PlanIn(BaseModel):
 class WeekIn(BaseModel):
     start: date
     days: int = Field(ge=1, le=WEEK_DAYS_MAX)
+    # replace: the rule picks again for every unpinned day (the default);
+    # fill: keep every valid plan, model-ranked ones too; redo: keep the
+    # stored plan and queue it for the model again (#563).
+    mode: Literal["replace", "fill", "redo"] = "replace"
 
 
 class WeekDayOut(BaseModel):
@@ -298,6 +308,10 @@ class WeekDayOut(BaseModel):
 
 class WeekOut(BaseModel):
     days: list[WeekDayOut]
+    # Later days the follow-on check planned again, and the days now waiting
+    # for the model because of this call.
+    moved: list[date]
+    queued: list[date]
 
 
 class WeekReadDayOut(BaseModel):
@@ -1502,12 +1516,26 @@ def create_closet_today_router(
         return body, held
 
     async def make_week(
-        session: AsyncSession, start: date, days: int
-    ) -> list[dict[str, Any]]:
+        session: AsyncSession, start: date, days: int, mode: str = "replace"
+    ) -> dict[str, Any]:
         """Plan `start .. start + days - 1` with the rule picks only. Days
         from today to before `start` with a stored, unworn plan seed the projection
         (they count as worn); a pinned or worn day is kept, with a note when it now
-        repeats; the rest are planned and stored as `projected`."""
+        repeats; the rest are planned and stored as `projected`.
+
+        `mode` (#563) decides what happens to a projected day whose plan is
+        valid (`read_row`'s `stale` is None): `replace` (the default) plans it
+        again by rules; `fill` keeps it, model-ranked or not; `redo` keeps
+        its body byte for byte and only queues it for the model again
+        (`waiting`, no strikes, so a `failed` day gets a fresh three). A day
+        with no row or a stale one is planned by rules in every mode. In
+        `fill` and `redo` a stale `failed` day that is planned again also
+        starts over as `waiting` (the owner asked for it, so it must not stay
+        failed), which `replace` never did.
+
+        Returns `{days, moved, queued}`: `moved` is the later days of the
+        week the follow-on check planned again, `queued` the days now
+        waiting for the model because of this call."""
         profile = profile_out(await load_profile(session))
         window = min(
             max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
@@ -1560,12 +1588,42 @@ def create_closet_today_router(
                     pinned_tops[day] = (await _body_day(session, day, row.body))[1]
 
         out: list[dict[str, Any]] = []
+        queued: list[date] = []
+        changed: list[closet.ProjectedDay] = []
         for offset in range(days):
             day = start + timedelta(days=offset)
             occasion, bike = effective(profile, await load_override(session, day), day)
             row = await session.get(OutfitPlan, (day, occasion, bike))
             notes: list[str] = []
-            if await kept(row):
+            old_day = (
+                (await _body_day(session, day, row.body))[0]
+                if row is not None
+                else None
+            )
+            keep_valid = False
+            if (
+                mode != "replace"
+                and row is not None
+                and row.state == OutfitPlanState.PROJECTED
+                and old_day is not None
+            ):
+                keep_valid = (await read_row(session, row, day, occasion))[
+                    "stale"
+                ] is None
+            if keep_valid:
+                assert row is not None and old_day is not None
+                state = row.state
+                body = dict(row.body)
+                notes = list(body.get("notes") or [])
+                history.append(old_day)
+                projection.append(old_day)
+                if mode == "redo":
+                    row.queue_state = OutfitPlanQueue.WAITING
+                    row.queue_attempts = 0
+                    row.queue_note = None
+                    await session.commit()
+                    queued.append(day)
+            elif await kept(row):
                 assert row is not None
                 state = row.state
                 body = dict(row.body)
@@ -1607,8 +1665,30 @@ def create_closet_today_router(
                 mine, _ = await _body_day(session, day, body)
                 if mine is not None:
                     await store(session, body)
+                    if mode != "replace":
+                        # An asked-for plan starts its model tries over: a
+                        # failed row is not left failed under a "queued" day.
+                        await session.execute(
+                            update(OutfitPlan)
+                            .where(
+                                OutfitPlan.day == day,
+                                OutfitPlan.occasion == occasion,
+                                OutfitPlan.bike == bike,
+                                OutfitPlan.state == OutfitPlanState.PROJECTED,
+                                OutfitPlan.queue_state == OutfitPlanQueue.FAILED,
+                            )
+                            .values(
+                                queue_state=OutfitPlanQueue.WAITING,
+                                queue_attempts=0,
+                                queue_note=None,
+                            )
+                        )
+                        await session.commit()
+                    queued.append(day)
                     projection.append(mine)
                     history.append(mine)
+                    if mine != old_day:
+                        changed.append(mine)
                 elif row is not None:
                     await session.delete(row)
                     await session.commit()
@@ -1622,9 +1702,109 @@ def create_closet_today_router(
                     "notes": notes,
                 }
             )
-        return out
+        moved = await follow_on(
+            session,
+            profile,
+            changed,
+            week_span(start) + timedelta(days=6),
+            after=start + timedelta(days=days - 1),
+        )
+        return {"days": out, "moved": moved, "queued": queued}
+
+    async def follow_on(
+        session: AsyncSession,
+        profile: dict[str, Any],
+        changed: list[closet.ProjectedDay],
+        through: date,
+        after: date | None = None,
+    ) -> list[date]:
+        """After a plan change, plan again the later days that now repeat it
+        (#563). `changed` is the days whose lead changed; the walk covers the
+        days after `after` (default: the last changed day) up to `through`,
+        today or later.
+
+        - A projected, valid day that breaks a repeat rule (`_repeat_notes`)
+          against a changed day is planned again by rules with the projection
+          of the days before it, stored (`store()`, so it waits for the
+          model), and joins `changed`, so the change carries forward. A
+          failed day keeps its strikes (`store()`'s rule).
+        - A pinned day is never moved; its repeat notes are rewritten.
+        - A day that conflicts only with an unchanged day, a stale day and a
+          worn day are left alone. Stale: a never answer does not cascade, and
+          Plan my week (`fill`) fixes it.
+
+        Returns the moved days."""
+        if not changed:
+            return []
+        changed = sorted(changed, key=lambda p: p.day)
+        # `store()` writes by SQL, so a row this session loaded earlier is
+        # stale; the projection reads rows through `session.get`.
+        session.expire_all()
+        day = (after or changed[-1].day) + timedelta(days=1)
+        moved: list[date] = []
+        while day <= through:
+            current = day
+            day += timedelta(days=1)
+            if current < today():
+                continue
+            occasion, bike = effective(
+                profile, await load_override(session, current), current
+            )
+            row = await session.get(OutfitPlan, (current, occasion, bike))
+            if row is None or row.state == OutfitPlanState.WORN:
+                continue
+            mine, tops = await _body_day(session, current, row.body)
+            if mine is None:
+                continue
+            if row.state == OutfitPlanState.PINNED:
+                if await names_inactive(session, row.body):
+                    continue  # GET /today unpins it; not this walk's business
+                window = min(
+                    max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
+                    WEEK_LOOKBACK_MAX,
+                )
+                earlier = [
+                    *await worn_history(
+                        session, current - timedelta(days=window), current
+                    ),
+                    *await _projection_before(session, profile, current),
+                ]
+                notes = _repeat_notes(
+                    mine, sorted(earlier, key=lambda p: p.day), profile, tops
+                )
+                body = dict(row.body)
+                if notes:
+                    body["notes"] = notes
+                else:
+                    body.pop("notes", None)
+                if body != row.body:
+                    row.body = body
+                    await session.commit()
+                continue
+            if (await read_row(session, row, current, occasion))["stale"] is not None:
+                continue
+            if not _repeat_notes(mine, changed, profile, tops):
+                continue
+            body, _ = await plan_reserved(
+                session,
+                current,
+                occasion,
+                bike,
+                projected=await _projection_before(session, profile, current),
+                reserved=await _later_pinned_tops(session, profile, current),
+                use_model=False,
+            )
+            replanned, _ = await _body_day(session, current, body)
+            if replanned is None:
+                continue  # nothing fits: the day keeps the plan it had
+            await store(session, body)
+            session.expire_all()
+            moved.append(current)
+            changed.append(replanned)
+        return moved
 
     router.make_week = make_week  # type: ignore[attr-defined]
+    router.follow_on = follow_on  # type: ignore[attr-defined]
 
     async def _projection_before(
         session: AsyncSession, profile: dict[str, Any], day: date
@@ -1855,14 +2035,17 @@ def create_closet_today_router(
         body: WeekIn, session: AsyncSession = Depends(get_session)
     ) -> dict[str, Any]:
         """Plan the week from `start` (rule picks only; the queue ranks them
-        later). Pinned and worn days are kept; the rest are planned again."""
+        later). Pinned and worn days are kept. `mode` (#563) says what happens
+        to a valid projected day: `replace` (default) plans it again, `fill`
+        keeps it, `redo` keeps it and queues it for the model again. Answers
+        `{days, moved, queued}`, see `make_week`."""
         last = body.start + timedelta(days=body.days - 1)
         _check_override_day(body.start)
         _check_override_day(last)
         if job_lock.locked():
             raise HTTPException(status_code=409, detail="Planning is already running")
         async with job_lock:
-            return {"days": await make_week(session, body.start, body.days)}
+            return await make_week(session, body.start, body.days, body.mode)
 
     @router.post("/plans/{day}/pin", response_model=PinOut)
     async def pin_plan(
@@ -2357,9 +2540,18 @@ def create_closet_today_router(
         tried: set[tuple[date, str, bool]] = set()
         for chip in dict.fromkeys([occasion, *week]):
             kept = await session.get(OutfitPlan, (day, chip, bike))
-            if kept is not None and kept.state != OutfitPlanState.PROJECTED:
+            redo = (
+                kept is not None
+                and kept.state == OutfitPlanState.PROJECTED
+                and kept.body.get("ranked_by") == "model"
+                and kept.queue_state == OutfitPlanQueue.WAITING
+            )
+            if redo or (kept is not None and kept.state != OutfitPlanState.PROJECTED):
                 # A pinned or worn row is the owner's or the record: the
-                # nightly step plans around it, never over it (#557).
+                # nightly step plans around it, never over it (#557). A model
+                # plan waiting again is a redo (#563): the drain below asks the
+                # model for it, and a failed call must leave the plan on screen,
+                # which a chip plan stored over it would not.
                 plans.append(
                     {
                         "occasion": chip,
