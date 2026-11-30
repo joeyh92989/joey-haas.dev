@@ -161,9 +161,11 @@ only while its item is public. Admin routes stay keyed by id.
   ahead, else 422), each day's stored row under `effective()`'s key with `read_row`'s
   state, queue fields (`queue_fields`, shared with `answer()`), notes and `stale`
   (`inactive` or `turned_down`, never fixed here; a worn row is never stale), plus the
-  weather. A worn row also carries `worn`: its `worn_garments` resolved with one
-  `Garment.id.in_()` select into the plan's tile shape (`qualifier` null, `transient`
-  false; a deleted garment has no tile), else null; the lead is not what was worn. It
+  weather. A worn row also carries `worn`: its `worn_garments` (de-duplicated, in order) resolved into the plan's tile shape
+  (`qualifier` null, `transient` false; a deleted garment has no tile; a garment with
+  no category has a null `slot`), else null, for the whole week in one
+  `Garment.id.in_()` select plus one for photos; the week's rows are one `day.between`
+  select; a pinned row is stale only when `inactive`; the lead is not what was worn. It
   plans, stores, deletes and commits nothing and takes no `job_lock`. `WEEK_START`
   (Sunday) is the one place #560 moves the week's first day.
 - **Planning queue** (#558, migration `0035`): `outfit_plans` gains `queue_state`

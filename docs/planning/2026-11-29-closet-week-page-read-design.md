@@ -727,7 +727,7 @@ Shipped as #562. Deviations from the plan above:
 - **No phone More sheet.** The Closet's six segments scroll sideways in the `AdminShell`
   strip on a phone, and the current one is moved into view by the strip's `scrollLeft`.
 - **`GET /week` gained `worn`.** A worn day's entry carries the tiles of what was worn,
-  resolved from `worn_garments` in one select; the pre-final review found that the plan's
+  resolved from `worn_garments` (the whole week in one select); the pre-final review found that the plan's
   lead is not what was worn. A deleted garment has no tile, and the page says how many
   worn pieces are no longer in the closet.
 - **`shownTiles(entry)`** reads `entry.worn` on a worn day and the lead otherwise; it no
@@ -736,5 +736,5 @@ Shipped as #562. Deviations from the plan above:
   could not be read again." The "This week's pieces" body is always mounted.
 
 For #563, the seams: the `actions` slot on `WeekDayRow`, `OutfitRows readOnly`, `?day=`,
-and `read_row` (shared with `answer()`). The issue boxes and the note on #563 are for the
+and `read_row` (only `queue_fields` is shared with `answer()`). The issue boxes and the note on #563 are for the
 controller to tick, since they live on GitHub.
