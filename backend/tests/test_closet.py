@@ -107,6 +107,16 @@ def test_the_sentence_without_a_forecast_says_so():
     assert got == "No forecast yet; dressed for a typical November day."
 
 
+def test_a_typed_read_gets_the_temperature_sentence():
+    typed = read(20, 35, forecast=False, typed=True)
+    got = closet.read_sentence(typed, False, "November")
+    assert got == "Freezing morning, cold afternoon — layer for a 15° swing."
+    assert "No forecast" not in got and "rain" not in got and "snow" not in got
+    # the default leaves every other read as it was
+    assert closet.WeatherRead(20, 35, False, False, False).typed is False
+    assert closet.read_sentence(read(25, 52, forecast=False), False).startswith("No")
+
+
 @pytest.mark.parametrize(
     "temp, warmth",
     [

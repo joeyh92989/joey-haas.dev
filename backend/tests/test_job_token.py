@@ -180,6 +180,8 @@ async def test_the_token_passes_the_gate_on_each_real_route(method, path):
         # The Week page's edits (#563) are the owner's, never the job token's.
         ("POST", "/api/closet/plans/2026-12-01/swap"),
         ("POST", "/api/closet/week/plan"),
+        # What-if (#564) is a read for the owner, not a job route.
+        ("GET", "/api/closet/whatif"),
         ("POST", "/api/recommendations/0b7c6f3e-1111-4c1c-9a50-000000000001/want"),
         ("GET", "/api/intake/status"),
         ("POST", "/api/intake/sittings/0b7c6f3e-1111-4c1c-9a50-000000000001/read-next"),
