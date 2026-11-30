@@ -430,7 +430,10 @@ for (const size of WEEK_SIZES) {
     const empty = rows.nth(5).locator('button[aria-expanded]').first()
     await empty.click()
     await expect(empty).toHaveAttribute('aria-expanded', 'true')
-    await expect(rows.nth(5)).toContainText('Nothing is planned for this day.')
+    await expect(rows.nth(5)).toContainText('Not planned yet.')
+    await expect(
+      rows.nth(5).getByRole('button', { name: 'Plan this day' }),
+    ).toBeVisible()
     await expect(
       rows.nth(2).locator('button[aria-expanded]').first(),
     ).toHaveAttribute('aria-expanded', 'false')
@@ -595,6 +598,413 @@ for (const [theme, size] of THEMES.flatMap((t) =>
       page.getByRole('button', { name: /This week’s pieces/ }),
     ).toHaveAttribute('aria-expanded', 'true')
     expect(await axeFresh(page)).toEqual([])
+  })
+}
+
+// Closet → Week edits (#563). The mock keeps the week per page and follows
+// the server's rules (closet-mocks.js): a swap pins, an override that changes
+// a pinned day unpins it, a later day that repeats the top is moved, and the
+// model's turn is `queue/run`, which a test switches to an outage.
+const EDIT_SIZES = [WIDTHS[1], WIDTHS[2]]
+const WED = 3
+const THU = 4
+const SAT = 6
+const dayRow = (page, i) => ledgerRows(page).nth(i)
+const statusOf = (page, i) => dayRow(page, i).locator('[data-week-status]')
+const NEXT_RUN = /tonight at about \d{1,2}:\d{2}/
+
+async function openDay(page, i) {
+  const toggle = dayRow(page, i).locator('button[aria-expanded]').first()
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true')
+    await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
+
+async function openEdit(page, size, theme = 'light', rows = 7) {
+  // A frozen day: the next-run time the page says is the same every run.
+  await page.clock.setFixedTime(new Date('2026-11-10T19:00:00Z'))
+  await open(page, '/admin/closet/week', size, theme)
+  await expect(ledgerRows(page)).toHaveCount(rows)
+}
+
+for (const size of EDIT_SIZES) {
+  test.describe(`Week edits at ${size.width}px`, () => {
+    test(`pin and unpin Thursday`, async ({ page }) => {
+      await openEdit(page, size)
+      await openDay(page, THU)
+      const row = dayRow(page, THU)
+      await row.getByRole('button', { name: 'Pin this day' }).click()
+      await expect(statusOf(page, THU)).toContainText(
+        'Pinned Thursday. A redo keeps it.',
+      )
+      // A pinned day is kept by a redo: its button is off, with its line.
+      const redo = row.getByRole('button', { name: 'Redo this day' })
+      await expect(redo).toBeDisabled()
+      await expect(row).toContainText('Pinned days are kept by a redo.')
+      await expect(row.getByRole('button', { name: 'Unpin' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      // Undo gives it back.
+      await row.getByRole('button', { name: 'Undo' }).click()
+      await expect(statusOf(page, THU)).toContainText('Undone.')
+      await expect(redo).toBeEnabled()
+      await row.getByRole('button', { name: 'Pin this day' }).click()
+      await row.getByRole('button', { name: 'Unpin' }).click()
+      await expect(statusOf(page, THU)).toContainText(
+        'Unpinned Thursday. A redo can change it.',
+      )
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
+    })
+
+    test('a worn day has no controls', async ({ page }) => {
+      await openEdit(page, size)
+      await openDay(page, 1)
+      await expect(
+        dayRow(page, 1).getByRole('button', { name: 'Pin this day' }),
+      ).toHaveCount(0)
+    })
+
+    test('change the occasion, Saturday moved too, then back to the usual', async ({
+      page,
+    }) => {
+      await openEdit(page, size)
+      await openDay(page, WED)
+      const row = dayRow(page, WED)
+      await expect(row).toContainText('from your usual week')
+      await row
+        .getByRole('group', { name: 'Occasion for Wednesday' })
+        .getByRole('button', { name: 'Date', exact: true })
+        .click()
+      const line = statusOf(page, WED)
+      await expect(line).toContainText('Wednesday is now Date.')
+      await expect(line).toContainText(/\d pieces? changed\./)
+      // The fixture's Saturday has the same top: it moved, and says why.
+      await expect(line).toContainText(
+        'Saturday moved too, so it does not repeat Wednesday.',
+      )
+      await expect(dayRow(page, SAT)).toContainText(
+        'Moved so it does not repeat Wednesday.',
+      )
+      await expect(row).toContainText('changed for this day (usually Office)')
+      await row
+        .getByRole('button', { name: 'Back to the usual Wednesday' })
+        .click()
+      await expect(statusOf(page, WED)).toContainText(
+        'Wednesday is back on the usual week: Office.',
+      )
+      await expect(
+        row.getByRole('button', { name: 'Back to the usual Wednesday' }),
+      ).toHaveCount(0)
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
+    })
+
+    test('swap pins the day and Undo restores the piece', async ({ page }) => {
+      await openEdit(page, size)
+      await openDay(page, WED)
+      const row = dayRow(page, WED)
+      await expect(row).toContainText('top 1')
+      await row
+        .getByRole('button', { name: 'Swap the top 1 on Wednesday' })
+        .click()
+      const sheet = page.getByRole('dialog')
+      await expect(sheet).toBeVisible()
+      // The keyboard alone: focus the choice and press Enter.
+      const choice = sheet.getByRole('button', { name: /top 2/ })
+      await choice.focus()
+      await page.keyboard.press('Enter')
+      await expect(sheet).toBeHidden()
+      const line = statusOf(page, WED)
+      await expect(line).toContainText(
+        'Swapped the top on Wednesday: top 2 in for the top 1.',
+      )
+      await expect(line).toContainText('Wednesday is pinned now.')
+      await expect(row).toContainText('top 2')
+      await expect(row.getByRole('button', { name: 'Unpin' })).toBeVisible()
+      await row.getByRole('button', { name: 'Undo' }).click()
+      await expect(line).toContainText('Undone.')
+      await expect(row).toContainText('top 1')
+      // Undo unpinned the day it had pinned.
+      await expect(
+        row.getByRole('button', { name: 'Pin this day' }),
+      ).toBeVisible()
+    })
+
+    test('Not this day on a future day swaps the piece, and Undo plans again', async ({
+      page,
+    }) => {
+      await openEdit(page, size)
+      await openDay(page, WED)
+      const row = dayRow(page, WED)
+      await expect(
+        row.getByRole('button', { name: 'Not today, top 1' }),
+      ).toHaveCount(0)
+      await row.getByRole('button', { name: 'Not this day, top 1' }).click()
+      const line = statusOf(page, WED)
+      await expect(line).toContainText(
+        'Swapped the top on Wednesday: you said not this day.',
+      )
+      await expect(row).not.toContainText('top 1 ·')
+      await expect(
+        row.getByText('In for', { exact: false }).first(),
+      ).toBeVisible()
+      await row.getByRole('button', { name: 'Undo' }).click()
+      await expect(line).toContainText(
+        'Undone. Wednesday is planned again by rules.',
+      )
+      await expect(
+        row.getByRole('button', { name: 'Not this day, top 1' }),
+      ).toBeVisible()
+    })
+
+    test('Redo this day asks the model once, and keeps the plan when it cannot answer', async ({
+      page,
+    }) => {
+      await openEdit(page, size)
+      await openDay(page, WED)
+      const row = dayRow(page, WED)
+      await row.getByRole('button', { name: 'Redo this day' }).click()
+      await expect(statusOf(page, WED)).toContainText(
+        /Redone\. \d pieces? changed on Wednesday\./,
+      )
+      expect(page.closetWeek.queueRuns).toEqual(['2026-11-11'])
+      // The outage: no ranking, the plan stays and is marked waiting.
+      page.closetWeek.outage = true
+      const before = await row
+        .getByRole('button', { name: /^Swap the / })
+        .allTextContents()
+      await row.getByRole('button', { name: 'Redo this day' }).click()
+      const line = statusOf(page, WED)
+      await expect(line).toContainText(
+        'Not redone: Gemini’s daily quota is used up.',
+      )
+      await expect(line).toContainText(
+        'The plan stays on screen, marked waiting.',
+      )
+      await expect(line).toContainText(NEXT_RUN)
+      await expect(dayRow(page, WED)).toContainText(
+        'Waiting to be planned again',
+      )
+      expect(
+        await row.getByRole('button', { name: /^Swap the / }).allTextContents(),
+      ).toEqual(before)
+      expect(page.closetWeek.queueRuns).toHaveLength(2)
+    })
+
+    test('Plan my week asks the model for two days and the rest wait for tonight', async ({
+      page,
+    }) => {
+      await openEdit(page, size)
+      const banner = page.getByRole('region', { name: 'Plan my week' })
+      await expect(banner).toContainText('1 day is not planned yet.')
+      await banner.getByRole('button', { name: 'Plan my week' }).click()
+      const line = page.locator('main p:not(.sr-only)', {
+        hasText: /^Planned \d days?\./,
+      })
+      await expect(line).toContainText(
+        'Planned 3 days. 2 ranked by the model; 1 waits for tonight.',
+      )
+      expect(page.closetWeek.queueRuns).toHaveLength(2)
+      expect(page.closetWeek.planCalls).toEqual([
+        { start: '2026-11-10', days: 5, mode: 'fill' },
+      ])
+      // The pinned and the waiting-but-current days were not touched.
+      await expect(banner).toHaveCount(0)
+    })
+
+    test('Plan my week on an empty week plans five days', async ({ page }) => {
+      page.closetWeek.empty = true
+      await openEdit(page, size, 'light', 0)
+      await expect(
+        page.getByText('This week is not planned yet.'),
+      ).toBeVisible()
+      await page.getByRole('button', { name: 'Plan my week' }).click()
+      await expect(
+        page.locator('main p:not(.sr-only)', { hasText: /^Planned 5 days\./ }),
+      ).toContainText(
+        'Planned 5 days. 2 ranked by the model; 3 wait for tonight.',
+      )
+      expect(page.closetWeek.queueRuns).toHaveLength(2)
+      await expect(ledgerRows(page)).toHaveCount(7)
+      await expect(dayRow(page, WED)).toContainText('Projected')
+    })
+
+    test('Redo the week: the inline confirm, progress and the done line', async ({
+      page,
+    }) => {
+      page.closetWeek.delayMs = 400
+      await openEdit(page, size)
+      const redo = page.getByRole('button', { name: 'Redo the week' })
+      await redo.focus()
+      await page.keyboard.press('Enter')
+      const keep = page.getByRole('button', { name: 'Keep this plan' })
+      await expect(keep).toBeFocused()
+      const group = page.getByRole('group', { name: 'Redo the week' })
+      await expect(group).toContainText(
+        '3 days will be planned again by the model, 0 of them already ranked by it.',
+      )
+      await expect(group).toContainText('Tuesday is pinned and kept.')
+      // Escape keeps the plan and gives focus back.
+      await page.keyboard.press('Escape')
+      await expect(redo).toBeFocused()
+      expect(page.closetWeek.planCalls).toEqual([])
+      await page.keyboard.press('Enter')
+      await expect(keep).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(
+        page.getByRole('button', { name: 'Redo 3 days' }),
+      ).toBeFocused()
+      await page.keyboard.press('Enter')
+      const progress = page.locator('main p:not(.sr-only)', {
+        hasText: /^Asking the model/,
+      })
+      await expect(progress).toContainText('Planning 3 days again: 0 done.')
+      await expect(progress).toContainText(/Planning 3 days again: 1 done\./)
+      const done = page.locator('main p:not(.sr-only)', {
+        hasText: /^Redone\. \d of 3 days changed/,
+      })
+      await expect(done).toContainText(
+        /^Redone\. 2 of 3 days changed, \d pieces in all\. Tuesday is pinned and was kept\. Saturday waits for the queue, which next runs/,
+      )
+      await expect(done).toContainText(NEXT_RUN)
+      expect(page.closetWeek.queueRuns).toEqual(['2026-11-11', '2026-11-12'])
+      expect(page.closetWeek.planCalls).toEqual([
+        { start: '2026-11-10', days: 5, mode: 'redo' },
+      ])
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
+    })
+
+    test('a refused Redo the week keeps the plans marked waiting', async ({
+      page,
+    }) => {
+      page.closetWeek.outage = true
+      await openEdit(page, size)
+      await openDay(page, WED)
+      const before = await dayRow(page, WED)
+        .getByRole('button', { name: /^Swap the / })
+        .allTextContents()
+      await page.getByRole('button', { name: 'Redo the week' }).click()
+      await page.getByRole('button', { name: 'Redo 3 days' }).click()
+      const refused = page.locator('main p:not(.sr-only)', {
+        hasText: /^Not redone:/,
+      })
+      await expect(refused).toContainText(
+        'Not redone: Gemini’s daily quota is used up.',
+      )
+      await expect(refused).toContainText(
+        'The plans stay on screen, marked waiting.',
+      )
+      await expect(refused).toContainText(NEXT_RUN)
+      // One call, no strike, and every plan is as it was.
+      expect(page.closetWeek.queueRuns).toEqual(['2026-11-11'])
+      expect(
+        await dayRow(page, WED)
+          .getByRole('button', { name: /^Swap the / })
+          .allTextContents(),
+      ).toEqual(before)
+      await expect(dayRow(page, WED)).toContainText(
+        /Waiting for the model\. It tries again tonight/,
+      )
+      await expect(dayRow(page, SAT)).toContainText(/Waiting for the model/)
+    })
+
+    test('no sideways scroll with a day open, an edit line and the confirm', async ({
+      page,
+    }) => {
+      await openEdit(page, size)
+      await openDay(page, WED)
+      await dayRow(page, WED)
+        .getByRole('button', { name: 'Not this day, top 1' })
+        .click()
+      await expect(statusOf(page, WED)).toContainText('you said not this day')
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
+      await page.getByRole('button', { name: 'Redo the week' }).click()
+      await expect(
+        page.getByRole('button', { name: 'Keep this plan' }),
+      ).toBeVisible()
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
+    })
+  })
+}
+
+test('Week edit targets are 44px on a phone', async ({ page }) => {
+  await openEdit(page, WIDTHS[1])
+  await openDay(page, WED)
+  const row = dayRow(page, WED)
+  await row.getByRole('button', { name: 'Pin this day' }).click()
+  await expect(statusOf(page, WED)).toContainText('Pinned Wednesday.')
+  const measure = () =>
+    page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          'main .week-controls button, main [data-answer], main [data-week-undo], main .week-banner button, main button[aria-label^="Swap the"], header button',
+        ),
+      ]
+        .filter((el) => el.getBoundingClientRect().height > 0)
+        .map((el) => [
+          `${el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 24)}`,
+          Math.round(el.getBoundingClientRect().height),
+        ])
+        .filter(([, h]) => h < 44),
+    )
+  expect(await measure()).toEqual([])
+  await page.getByRole('button', { name: 'Redo the week' }).click()
+  expect(await measure()).toEqual([])
+  const armed = await page
+    .getByRole('group', { name: 'Redo the week' })
+    .getByRole('button')
+    .evaluateAll((els) =>
+      els.map((el) => Math.round(el.getBoundingClientRect().height)),
+    )
+  expect(armed.length).toBe(2)
+  for (const h of armed) expect(h).toBeGreaterThanOrEqual(44)
+})
+
+for (const [theme, size] of THEMES.flatMap((t) =>
+  [WIDTHS[1], WIDTHS[2]].map((w) => [t, w]),
+)) {
+  test.describe(`axe on the Week edits at ${size.width}px, ${theme}`, () => {
+    test('a day open and in its edit state', async ({ page }) => {
+      await openEdit(page, size, theme)
+      await openDay(page, WED)
+      expect(await axeFresh(page)).toEqual([])
+      await dayRow(page, WED)
+        .getByRole('group', { name: 'Occasion for Wednesday' })
+        .getByRole('button', { name: 'Date', exact: true })
+        .click()
+      await expect(statusOf(page, WED)).toContainText('Wednesday is now Date.')
+      expect(await axeFresh(page)).toEqual([])
+      // The refused line, in its own colour.
+      page.closetWeek.outage = true
+      await dayRow(page, WED)
+        .getByRole('button', { name: 'Redo this day' })
+        .click()
+      await expect(statusOf(page, WED)).toContainText('Not redone')
+      expect(await axeFresh(page)).toEqual([])
+    })
+
+    test('the Swap sheet and the confirm, by keyboard', async ({ page }) => {
+      await openEdit(page, size, theme)
+      await openDay(page, WED)
+      await dayRow(page, WED)
+        .getByRole('button', { name: 'Swap the top 1 on Wednesday' })
+        .click()
+      await expect(
+        page.getByRole('dialog').getByRole('button', { name: /top 2/ }),
+      ).toBeVisible()
+      expect(await axeFresh(page)).toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toBeHidden()
+      const redo = page.getByRole('button', { name: 'Redo the week' })
+      await redo.focus()
+      await page.keyboard.press('Enter')
+      await expect(
+        page.getByRole('button', { name: 'Keep this plan' }),
+      ).toBeFocused()
+      expect(await axeFresh(page)).toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(redo).toBeFocused()
+    })
   })
 }
 

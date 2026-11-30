@@ -6,6 +6,7 @@
 // and the Week's Wore this (#562), which marks today worn per page.
 
 import { LITERAL_FUNNEL } from '../src/testing/funnelFixture.js'
+import { WEEK_EDIT } from '../src/testing/weekEditFixture.js'
 import { WEEK_READ } from '../src/testing/weekFixture.js'
 
 const PIXEL =
@@ -267,6 +268,257 @@ export function weekBody(day, { today, worn }) {
   return body
 }
 
+// ---- The week's editing routes (#563) -------------------------------------
+// The server's rules, copied: a worn day is never changed, a pinned day is
+// kept by fill and redo, an override that changes a pinned day unpins it, a
+// swap pins, and a later day that now repeats the top is planned again and
+// named in `moved`. The 2026-11-17 lesson: a mock that drops a rule hides the
+// bug it guards, so each rule here has the server's name.
+
+/** What the drain writes into a waiting row's note when the model is out. */
+export const OUTAGE_NOTE = 'Gemini’s daily quota is used up'
+
+const clone = (value) => JSON.parse(JSON.stringify(value))
+
+/** Every garment the fixtures show, by id, in the order first seen. */
+function registry() {
+  const tiles = new Map()
+  const add = (garments) => {
+    for (const g of garments) if (!tiles.has(g.id)) tiles.set(g.id, clone(g))
+  }
+  const plans = [
+    ...WEEK_READ.days.map((d) => d.plan),
+    ...WEEK_EDIT.fill.days.map((d) => d.plan),
+    WEEK_EDIT.swap.plan,
+  ]
+  for (const plan of plans) {
+    if (!plan) continue
+    add(plan.lead.garments)
+    for (const alt of plan.alternatives ?? []) add(alt.garments)
+  }
+  return tiles
+}
+const TILES = registry()
+const byName = (name) => [...TILES.values()].find((g) => g.name === name)
+// The top each occasion's rule picks first: office is "top 1" and a date is
+// the "top 4" the fixture's Saturday already has, so a date on Wednesday
+// repeats it and moves Saturday.
+const PREFERRED_TOP = {
+  office: 'top 1',
+  wfh: 'top 2',
+  weekend: 'top 3',
+  date: 'top 4',
+}
+const BASE_PLAN = WEEK_EDIT.fill.days[1].plan
+
+/** A rules plan for a day: the occasion's pieces minus the ones turned down. */
+function rulesPlan(day, occasion, bike, out) {
+  const plan = clone(BASE_PLAN)
+  plan.day = day
+  plan.occasion = occasion
+  plan.bike = bike
+  plan.ranked_by = 'template'
+  plan.lock = null
+  const garments = plan.lead.garments.map((tile) => {
+    const want =
+      tile.slot === 'top'
+        ? byName(PREFERRED_TOP[occasion] ?? 'top 0')
+        : TILES.get(tile.id)
+    if (!out.has(want.id)) return clone(want)
+    const other = [...TILES.values()].find(
+      (g) => g.slot === tile.slot && !out.has(g.id) && g.name !== want.name,
+    )
+    return clone(other ?? want)
+  })
+  plan.lead = { ...plan.lead, garments, ranked_by: 'template' }
+  delete plan.lead.swapped
+  delete plan.lead.swaps
+  return plan
+}
+
+/** A plain (`page`-local) server for the week's editing routes. */
+function weekServer({ today, rowsOf, getWorn }) {
+  const days = new Map()
+  const server = {
+    today,
+    editUntil: WEEK_READ.edit_until,
+    outage: false,
+    delayMs: 0,
+    empty: false,
+    queueRuns: [],
+    planCalls: [],
+    entry(day) {
+      if (!days.has(day)) {
+        const body = weekBody(day, { today, worn: false })
+        const found = body.days.find((e) => e.day === day)
+        if (!found) return null
+        if (server.empty) {
+          Object.assign(found, {
+            worn: null,
+            plan: null,
+            state: null,
+            queue_state: null,
+            stale: null,
+          })
+        }
+        days.set(day, found)
+      }
+      return days.get(day)
+    },
+    /** The week read with the page's changes laid over the fixture. */
+    read(day) {
+      const body = weekBody(day, { today, worn: getWorn() })
+      body.days = body.days.map((e) => {
+        if (e.day === today && getWorn()) return e
+        return server.entry(e.day) ?? e
+      })
+      return clone(body)
+    },
+    outOf(day) {
+      return new Set(rowsOf(day))
+    },
+    replan(entry) {
+      entry.plan = rulesPlan(
+        entry.day,
+        entry.occasion,
+        entry.bike,
+        server.outOf(entry.day),
+      )
+      entry.state = 'projected'
+      entry.stale = null
+      entry.queue_state = 'waiting'
+      entry.queue_note = null
+    },
+    /** Later projected days that now repeat `day`'s top: planned again. */
+    followOn(day) {
+      const top = server
+        .entry(day)
+        ?.plan?.lead.garments.find((g) => g.slot === 'top')
+      const moved = []
+      for (const [other, e] of [...days].sort()) {
+        if (other <= day || e.state !== 'projected' || !e.plan) continue
+        const mine = e.plan.lead.garments.find((g) => g.slot === 'top')
+        if (!top || mine?.id !== top.id) continue
+        const out = server.outOf(other)
+        out.add(top.id)
+        e.plan = rulesPlan(other, e.occasion, e.bike, out)
+        moved.push(other)
+      }
+      return moved
+    },
+    /** Make sure the days of the week holding `day` are all loaded. */
+    load(day) {
+      for (const e of weekBody(day, { today, worn: false }).days)
+        server.entry(e.day)
+    },
+  }
+  return server
+}
+
+const DAY = /(\d{4}-\d{2}-\d{2})/
+
+/** The routes under `/api/closet` the Week page writes; null when not one. */
+async function weekRoute(server, route, pathname, search, json, fail) {
+  const request = route.request()
+  const method = request.method()
+  if (!/\/(plans\/|days\/|week\/plan|candidates)/.test(pathname)) return null
+  const dayOf = () => pathname.match(DAY)?.[1]
+  server.load(dayOf() ?? server.today)
+  if (/\/plans\/[\d-]+\/pin$/.test(pathname) && method === 'POST') {
+    const e = server.entry(dayOf())
+    if (e.state === 'worn') return fail(409, 'A worn day cannot be pinned.')
+    if (!e.plan) return fail(404, 'No plan for that day.')
+    e.state = request.postDataJSON().pinned ? 'pinned' : 'projected'
+    return json({ day: e.day, state: e.state })
+  }
+  if (/\/days\/[\d-]+$/.test(pathname) && /^(PUT|DELETE)$/.test(method)) {
+    const e = server.entry(dayOf())
+    const body = method === 'PUT' ? request.postDataJSON() : null
+    e.override = body ? { occasion: body.occasion, bike: body.bike } : null
+    const before = [e.occasion, e.bike]
+    e.occasion = e.override?.occasion ?? e.usual.occasion
+    e.bike = e.override?.bike ?? e.usual.bike
+    const unpinned =
+      e.state === 'pinned' && (before[0] !== e.occasion || before[1] !== e.bike)
+    if (unpinned) e.state = 'projected'
+    if (!body) return route.fulfill({ status: 204 })
+    return json({ day: e.day, ...e.override, unpinned })
+  }
+  if (/\/plans\/[\d-]+\/swap$/.test(pathname) && method === 'POST') {
+    const e = server.entry(dayOf())
+    if (e.state === 'worn') return fail(409, 'A worn day cannot be swapped.')
+    const { slot, garment_id: id } = request.postDataJSON()
+    const was = e.plan.lead.garments.find((g) => g.slot === slot)
+    e.plan.lead.garments = e.plan.lead.garments.map((g) =>
+      g.slot === slot ? clone(TILES.get(id)) : g,
+    )
+    e.plan.lead.swapped = true
+    e.plan.lead.swaps = { ...e.plan.lead.swaps, [slot]: was.id }
+    e.state = 'pinned'
+    return json({
+      ...clone(WEEK_EDIT.swap),
+      day: e.day,
+      moved: server.followOn(e.day),
+    })
+  }
+  if (pathname === '/api/closet/candidates' && search.has('day')) {
+    const slot = search.get('slot')
+    return json({
+      candidates: [...TILES.values()]
+        .filter((g) => g.slot === slot)
+        .slice(0, 6),
+    })
+  }
+  if (pathname === '/api/closet/week/plan' && method === 'POST') {
+    const { start, days: count, mode } = request.postDataJSON()
+    server.planCalls.push({ start, days: count, mode })
+    const queued = []
+    const moved = []
+    for (let i = 0; i < count; i += 1) {
+      const day = shiftDay(start, i)
+      const e = server.entry(day)
+      if (!e || day < server.today || day > server.editUntil) continue
+      if (e.state === 'worn' || e.state === 'pinned') continue
+      const current =
+        e.plan &&
+        e.plan.occasion === e.occasion &&
+        e.plan.bike === e.bike &&
+        !e.stale
+      if (mode === 'redo') {
+        if (e.state !== 'projected') continue
+        e.queue_state = 'waiting'
+        e.queue_note = null
+      } else if (mode === 'fill' && current) continue
+      else server.replan(e)
+      queued.push(day)
+      for (const m of server.followOn(day))
+        if (!moved.includes(m)) moved.push(m)
+    }
+    return json({ days: [], moved, queued })
+  }
+  if (pathname === '/api/closet/plans/queue/run' && method === 'POST') {
+    const { day } = request.postDataJSON()
+    server.queueRuns.push(day)
+    if (server.delayMs) await new Promise((r) => setTimeout(r, server.delayMs))
+    const e = server.entry(day)
+    if (server.outage) {
+      e.queue_note = OUTAGE_NOTE
+      return json({ ranked: 0, struck: 0, moved: [] })
+    }
+    // The model keeps the rules' pieces but for the top: a changed piece.
+    const out = server.outOf(day)
+    const top = e.plan.lead.garments.find((g) => g.slot === 'top')
+    out.add(top.id)
+    e.plan = rulesPlan(day, e.occasion, e.bike, out)
+    e.plan.ranked_by = 'model'
+    e.plan.lead.ranked_by = 'model'
+    e.queue_state = 'none'
+    e.queue_note = null
+    return json({ ranked: 1, struck: 0, moved: server.followOn(day) })
+  }
+  return null
+}
+
 /**
  * Routes `/api/closet/**` to the fixtures above on `page`. `today` is the
  * server's day for the Week page (default: the fixture's Tuesday); a
@@ -277,10 +529,28 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
   // The feedback rows this page has saved; Today's plan follows them.
   let rows = []
   let nextId = 1
+  // The Week page's editing state, for a test to read and switch:
+  // `outage`, `empty`, `queueRuns` (every model call), `planCalls`.
+  const server = weekServer({
+    today,
+    rowsOf: (day) => rows.filter((r) => r.day === day).map((r) => r.garment_id),
+    getWorn: () => worn,
+  })
+  page.closetWeek = server
   await page.route('**/api/closet/**', async (route) => {
     const request = route.request()
-    const { pathname } = new URL(request.url())
+    const { pathname, searchParams } = new URL(request.url())
     const json = (body) => route.fulfill({ json: body })
+    const fail = (status, detail) => route.fulfill({ status, json: { detail } })
+    const edited = await weekRoute(
+      server,
+      route,
+      pathname,
+      searchParams,
+      json,
+      fail,
+    )
+    if (edited !== null) return edited
     if (/\/image$/.test(pathname))
       return route.fulfill({
         body: Buffer.from(PIXEL, 'base64'),
@@ -291,6 +561,31 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
       const tileOf = TODAY.plan.lead.garments.find(
         (g) => g.id === body.garment_id,
       )
+      if (!tileOf) {
+        // A piece on a Week day: one row per piece, kind and day.
+        const held = rows.find(
+          (r) =>
+            r.garment_id === body.garment_id &&
+            r.kind === body.kind &&
+            r.day === (body.day ?? null),
+        )
+        if (held) return route.fulfill({ status: 200, json: held })
+        const piece = TILES.get(body.garment_id)
+        const row = {
+          id: `f${nextId++}`,
+          garment_id: body.garment_id,
+          kind: body.kind,
+          occasion: body.occasion ?? null,
+          day: body.kind === 'never_for_occasion' ? null : (body.day ?? null),
+          name: piece.name,
+          slot: piece.slot,
+          primary_color: 'navy',
+          primary_hex: piece.primary_hex ?? '#334455',
+          created_at: '2026-11-09T07:00:00Z',
+        }
+        rows.push(row)
+        return route.fulfill({ status: 201, json: row })
+      }
       const row = {
         id: `f${nextId++}`,
         garment_id: body.garment_id,
@@ -325,7 +620,7 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
     if (pathname === '/api/closet/today') return json(TODAY)
     if (pathname === '/api/closet/week') {
       const day = new URL(request.url()).searchParams.get('day') ?? today
-      return json(weekBody(day, { today, worn }))
+      return json(server.read(day))
     }
     if (pathname === '/api/closet/review') return json(REVIEW)
     if (pathname === '/api/closet/candidates')
