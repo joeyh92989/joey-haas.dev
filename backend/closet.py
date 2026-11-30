@@ -28,6 +28,12 @@ is left. When the model cannot answer, `template()` here is the plan.
   `Candidates.relaxed`; a slot still under three is in `Candidates.short`.
   The bike rule, the repeat rule and the fixed piece are never relaxed.
   `slot_pool` holds this for `candidates` and `slot_fallback` alike.
+- **The funnel.** `RULES` is one ordered table (turned down, held, season,
+  formality, tagged, bike, repeat) that `eligible`, `slot_pool` and `funnel`
+  all read. `funnel` returns, per slot, the pieces left after each rule, the
+  relaxed steps and the pool, so Today can say why a slot is short;
+  `funnel_out` is its stored shape. The footnote's `fit` is the sum of the
+  final pool sizes of the slots the owner did not fix.
 - **Distinct tops.** `template` gives each outfit a top of its own while the
   pool has one; a pool under `OUTFITS` shares (`top_pool`).
 - **Bike** rules out dress shoes, long coats and wide or cuffed bottoms
@@ -56,8 +62,8 @@ PR D, task 18).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, timedelta
 
 import weather
@@ -358,6 +364,69 @@ def clearly_out_of_season(piece: Piece, read: WeatherRead) -> bool:
     return bool({"shorts", "linen"} & set(re.findall(r"[a-z0-9]+", text)))
 
 
+def _season_applies(slot: str, request: Request, read: WeatherRead, held: bool) -> bool:
+    return read.low < LINEN_MIN_LOW_F
+
+
+def _repeat_applies(slot: str, request: Request, read: WeatherRead, held: bool) -> bool:
+    return slot == "top"
+
+
+# The one ordered rule table. `eligible`, `slot_pool` and `funnel` all read it,
+# so the funnel's counts cannot drift from what the picker does. Each row is
+# (key, applies, passes): `applies(slot, request, read, held_in_slot)` says
+# whether the rule is in force for that slot, `passes(piece, request, read,
+# held, lifted)` whether a piece clears it. The order is the funnel's: rules
+# never relaxed first, then the relaxable cuts, then bike and repeat.
+# Keys "season", "formality" and "tagged" are lifted by the `RELAX_STEPS`
+# "season", "formality" (widen 1) and "untagged".
+RULES = (
+    (
+        "turned_down",
+        lambda slot, request, read, held: True,
+        lambda p, request, read, held, lifted: p.id not in request.excluded - held,
+    ),
+    (
+        "held",
+        lambda slot, request, read, held: held,
+        lambda p, request, read, held, lifted: p.id not in held,
+    ),
+    (
+        "season",
+        _season_applies,
+        lambda p, request, read, held, lifted: (
+            "season" in lifted or not clearly_out_of_season(p, read)
+        ),
+    ),
+    (
+        "formality",
+        lambda slot, request, read, held: True,
+        lambda p, request, read, held, lifted: fits_occasion(
+            p, request.occasion, 1 if "formality" in lifted else 0
+        ),
+    ),
+    (
+        "tagged",
+        lambda slot, request, read, held: True,
+        lambda p, request, read, held, lifted: "untagged" in lifted or is_tagged(p),
+    ),
+    (
+        "bike",
+        lambda slot, request, read, held: request.bike,
+        lambda p, request, read, held, lifted: bike_ok(p),
+    ),
+    (
+        "repeat",
+        _repeat_applies,
+        lambda p, request, read, held, lifted: (
+            not worn_recently(p, request.day, request.repeat_top_days)
+        ),
+    ),
+)
+# What `eligible` checks; turned down, held and repeat belong to the slot's pool.
+ELIGIBLE_RULES = frozenset({"season", "formality", "tagged", "bike"})
+
+
 def eligible(
     piece: Piece,
     request: Request,
@@ -365,17 +434,37 @@ def eligible(
     lifted: frozenset[str] = frozenset(),
 ) -> bool:
     """The rules every candidate passes, in `candidates` and `slot_fallback`
-    alike (the repeat rule is applied by `slot_pool`). `lifted` holds the
-    `RELAX_STEPS` already given up for a short slot: "season" lifts the
+    alike (turned down and the repeat rule are applied by `slot_pool`). It is
+    the conjunction of the `RULES` rows in `ELIGIBLE_RULES`. `lifted` holds
+    the `RELAX_STEPS` already given up for a short slot: "season" lifts the
     shorts and linen cut, "formality" widens the band one step each side,
     "untagged" admits pieces missing warmth or formality. The bike rule is
     never lifted. A tagged season is a score, not a rule: see `score`."""
-    return (
-        ("season" in lifted or not clearly_out_of_season(piece, read))
-        and fits_occasion(piece, request.occasion, 1 if "formality" in lifted else 0)
-        and ("untagged" in lifted or is_tagged(piece))
-        and (not request.bike or bike_ok(piece))
+    return all(
+        passes(piece, request, read, frozenset(), lifted)
+        for key, applies, passes in RULES
+        if key in ELIGIBLE_RULES and applies(piece.category, request, read, False)
     )
+
+
+def _relax(
+    pool: Callable[[frozenset[str]], list[Piece]],
+) -> tuple[list[Piece], tuple[str, ...], list[tuple[str, int]]]:
+    """The pool, then `RELAX_STEPS` in order lifted cumulatively until it
+    reaches `MIN_POOL`. Returns the final pool, the steps that added a piece
+    and each such step's pool size."""
+    lifted: frozenset[str] = frozenset()
+    steps: list[tuple[str, int]] = []
+    found = pool(lifted)
+    for step in RELAX_STEPS:
+        if len(found) >= MIN_POOL:
+            break
+        lifted |= {step}
+        wider = pool(lifted)
+        if len(wider) > len(found):
+            steps.append((step, len(wider)))
+        found = wider
+    return found, tuple(name for name, _ in steps), steps
 
 
 def slot_pool(
@@ -391,30 +480,41 @@ def slot_pool(
     it added a piece to the pool; a pool still under `MIN_POOL` is the
     caller's to report (`Candidates.short`). The repeat rule, `skip` (the fixed
     piece) and `request.excluded` (pieces turned down) are never relaxed."""
-    lifted: frozenset[str] = frozenset()
-    steps: list[str] = []
+    found, steps, _ = _relax(
+        lambda lifted: _slot_pieces(
+            pieces, slot, request, read, skip, frozenset(), lifted
+        )
+    )
+    return found, steps
 
-    def pool() -> list[Piece]:
-        return [
-            p
-            for p in pieces
-            if p.category == slot
-            and p.id != skip
-            and p.id not in request.excluded
-            and eligible(p, request, read, lifted)
-            and not worn_recently(p, request.day, request.repeat_top_days)
-        ]
 
-    found = pool()
-    for step in RELAX_STEPS:
-        if len(found) >= MIN_POOL:
-            break
-        lifted |= {step}
-        wider = pool()
-        if len(wider) > len(found):
-            steps.append(step)
-        found = wider
-    return found, tuple(steps)
+def _in_slot(pieces: Sequence[Piece], slot: str, skip: str | None) -> list[Piece]:
+    """The saved pieces of one slot, less the fixed piece: the one definition
+    `_slot_pieces` (the picker) and `funnel` (the counts) both start from. A
+    transient garment is never a candidate; it is always the fixed piece."""
+    return [
+        p for p in pieces if p.category == slot and not p.transient and p.id != skip
+    ]
+
+
+def _slot_pieces(
+    pieces: Sequence[Piece],
+    slot: str,
+    request: Request,
+    read: WeatherRead,
+    skip: str | None,
+    held: frozenset[str],
+    lifted: frozenset[str],
+) -> list[Piece]:
+    in_slot = any(p.category == slot and p.id in held for p in pieces)
+    rules = [
+        passes for _, applies, passes in RULES if applies(slot, request, read, in_slot)
+    ]
+    return [
+        p
+        for p in _in_slot(pieces, slot, skip)
+        if all(passes(p, request, read, held, lifted) for passes in rules)
+    ]
 
 
 def _words(piece: Piece) -> str:
@@ -462,37 +562,41 @@ def score(piece: Piece, target: int, occasion: str, day: date, snow: bool) -> fl
     return round(total, 3)
 
 
-def candidates(
-    pieces: Sequence[Piece], request: Request, read: WeatherRead
-) -> Candidates:
-    """Every active piece through the filter, ranked per slot.
-
-    The fixed piece (the lock, else the transient garment) passes every
-    rule: it is the owner's choice. It fills its slot and is not listed."""
+def day_slots(
+    request: Request, read: WeatherRead, pieces: Sequence[Piece]
+) -> tuple[list[str], Piece | None]:
+    """The day's slots in `SLOT_ORDER` and the fixed piece (the lock, else
+    the transient garment), which adds its own slot when the day has none."""
     fixed = request.extra
     if request.lock is not None:
         fixed = next((p for p in pieces if p.id == request.lock), fixed)
     slots = list(layer_slots(read, request.bike)) + list(CORE_SLOTS)
     if fixed is not None and fixed.category not in slots:
         slots.append(fixed.category)
-    slots = [slot for slot in SLOT_ORDER if slot in slots]
+    return [slot for slot in SLOT_ORDER if slot in slots], fixed
+
+
+def candidates(
+    pieces: Sequence[Piece], request: Request, read: WeatherRead
+) -> Candidates:
+    """Every active piece through the filter, ranked per slot. `fit` is the
+    sum of the final pool sizes of the slots the owner did not fix.
+
+    The fixed piece (the lock, else the transient garment) passes every
+    rule: it is the owner's choice. It fills its slot and is not listed."""
+    slots, fixed = day_slots(request, read, pieces)
     goal = targets(read, request.bike)
-    # The footnote counts what passes the rules before any slot relaxes
-    # ("untagged" lifted, as it has always counted them); it is not the
-    # pool sizes the planner ends up with.
-    counted = frozenset({"untagged"})
-    fit = skipped = 0
-    for piece in pieces:
-        if fixed is not None and piece.id == fixed.id:
-            continue
-        if piece.id in request.excluded:
-            continue
-        if not eligible(piece, request, read, counted):
-            continue
-        if worn_recently(piece, request.day, request.repeat_top_days):
-            skipped += 1
-            continue
-        fit += 1
+    # The footnote's "recent" count: pieces that pass every rule but were
+    # worn within the repeat window ("untagged" lifted, as it always was).
+    skipped = sum(
+        1
+        for piece in pieces
+        if (fixed is None or piece.id != fixed.id)
+        and piece.id not in request.excluded
+        and eligible(piece, request, read, frozenset({"untagged"}))
+        and worn_recently(piece, request.day, request.repeat_top_days)
+    )
+    fit = 0
     by_slot: dict[str, list[Scored]] = {}
     relaxed: dict[str, tuple[str, ...]] = {}
     short: dict[str, int] = {}
@@ -504,6 +608,8 @@ def candidates(
             steps = ()  # the owner's piece fills the slot: nothing to relax for
         elif len(kept) < MIN_POOL:
             short[slot] = len(kept)
+        if not (fixed is not None and fixed.category == slot):
+            fit += len(kept)
         if steps:
             relaxed[slot] = steps
         found = [
@@ -536,6 +642,129 @@ def candidates(
         relaxed=relaxed,
         short=short,
     )
+
+
+@dataclass(frozen=True)
+class Stage:
+    """One rule's cut: the pieces left after it and every rule before it.
+    `low`, `high`, `below` and `days` carry the rule's numbers for the copy."""
+
+    rule: str
+    count: int
+    low: int | None = None
+    high: int | None = None
+    below: int | None = None
+    days: int | None = None
+
+
+@dataclass(frozen=True)
+class RelaxedStep:
+    """A step lifted for a short slot and the pool it made. `low` and `high`
+    are the widened formality band."""
+
+    step: str
+    count: int
+    low: int | None = None
+    high: int | None = None
+
+
+@dataclass(frozen=True)
+class SlotFunnel:
+    """Why one slot has the pool it has. `fixed` is "lock" or "photo" for the
+    slot the owner's piece fills (no stages, no pool, never short)."""
+
+    total: int = 0
+    stages: tuple[Stage, ...] = ()
+    relaxed: tuple[RelaxedStep, ...] = ()
+    pool: int = 0
+    short: bool = False
+    fixed: str | None = None
+
+
+def _stage_numbers(key: str, request: Request, read: WeatherRead) -> dict[str, int]:
+    low, high, _ = OCCASION_FORMALITY.get(request.occasion, (1, 5, 3))
+    if key == "season":
+        return {"low": read.low, "below": LINEN_MIN_LOW_F}
+    if key == "formality":
+        return {"low": low, "high": high}
+    if key == "repeat":
+        return {"days": request.repeat_top_days}
+    return {}
+
+
+def funnel(
+    pieces: Sequence[Piece],
+    request: Request,
+    read: WeatherRead,
+    held: frozenset[str] = frozenset(),
+) -> dict[str, SlotFunnel]:
+    """The day's slots (those of `candidates`), each with the count left after
+    every `RULES` row in order, the relaxed steps and the pool. `held` is the
+    part of `request.excluded` that came from later pinned days: it is its own
+    stage, not "turned down". Pure, and the last stage is `slot_pool`'s strict
+    pool. `request.excluded` should include `held`, as `make_plan` builds it."""
+    slots, fixed = day_slots(request, read, pieces)
+    out: dict[str, SlotFunnel] = {}
+    for slot in slots:
+        if fixed is not None and fixed.category == slot:
+            kind = "lock" if request.lock is not None and fixed in pieces else "photo"
+            out[slot] = SlotFunnel(fixed=kind)
+            continue
+        skip = fixed.id if fixed else None
+        left = _in_slot(pieces, slot, skip)
+        in_slot = any(p.id in held for p in left)
+        stages: list[Stage] = []
+        for key, applies, passes in RULES:
+            if not applies(slot, request, read, in_slot):
+                continue
+            left = [p for p in left if passes(p, request, read, held, frozenset())]
+            stages.append(Stage(key, len(left), **_stage_numbers(key, request, read)))
+        found, _, steps = _relax(
+            lambda lifted, slot=slot, skip=skip: _slot_pieces(
+                pieces, slot, request, read, skip, held, lifted
+            )
+        )
+        low, high, _ = OCCASION_FORMALITY.get(request.occasion, (1, 5, 3))
+        relaxed = tuple(
+            RelaxedStep(
+                step,
+                count,
+                **(
+                    {"low": max(low - 1, 1), "high": min(high + 1, 5)}
+                    if step == "formality"
+                    else {}
+                ),
+            )
+            for step, count in steps
+        )
+        out[slot] = SlotFunnel(
+            total=len(_in_slot(pieces, slot, skip)),
+            stages=tuple(stages),
+            relaxed=relaxed,
+            pool=len(found),
+            short=len(found) < MIN_POOL,
+        )
+    return out
+
+
+def funnel_out(found: dict[str, SlotFunnel]) -> dict[str, dict]:
+    """The funnel as JSON-safe dicts. Lists keep the order (JSONB does not
+    keep object key order); numbers a rule has no use for are left out."""
+
+    def clean(item: Stage | RelaxedStep) -> dict:
+        return {k: v for k, v in asdict(item).items() if v is not None}
+
+    return {
+        slot: {
+            "total": f.total,
+            "stages": [clean(st) for st in f.stages],
+            "relaxed": [clean(r) for r in f.relaxed],
+            "pool": f.pool,
+            "short": f.short,
+            "fixed": f.fixed,
+        }
+        for slot, f in found.items()
+    }
 
 
 def slot_fallback(

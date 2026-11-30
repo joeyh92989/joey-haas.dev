@@ -104,6 +104,12 @@ for (const size of WIDTHS.filter((s) => [390, 1280].includes(s.width))) {
 // Sheets and revealed controls, opened first, then every control in them is
 // ringed. A sheet is the only thing on screen that takes focus, so it is the
 // scope; the revealed rows are in the page.
+const never = async (page) => {
+  await page
+    .getByRole('button', { name: 'Never for Office, navy oxford' })
+    .click()
+  await expect(page.locator('[data-answer-status]')).toContainText('Swapped')
+}
 const STATES = [
   {
     name: 'Match sheet',
@@ -135,6 +141,32 @@ const STATES = [
     scope: 'main',
     prep: async (page) => {
       await page.getByRole('button', { name: /^Not this/ }).click()
+    },
+  },
+  {
+    name: 'Never rule armed',
+    route: '/admin/closet/today',
+    scope: 'main',
+    prep: async (page) => {
+      await never(page)
+      await page.getByRole('button', { name: 'Never rules' }).click()
+      await page
+        .getByRole('button', { name: /^Remove the rule, navy oxford/ })
+        .click()
+      await expect(
+        page.getByRole('button', { name: 'Keep navy oxford' }),
+      ).toBeVisible()
+    },
+  },
+  {
+    name: 'Funnel open',
+    route: '/admin/closet/today',
+    scope: 'main',
+    prep: async (page) => {
+      await page
+        .getByRole('button', { name: /How the pieces were picked/ })
+        .click()
+      await expect(page.locator('.funnel-panel table')).toBeVisible()
     },
   },
   {
@@ -200,7 +232,7 @@ for (const route of ROUTES) {
       ]
       const chips = [
         ...document.querySelectorAll(
-          'main button[aria-pressed]:not(.h-6), main label:has(input[type=radio]), main .intake-waiting button',
+          'main button[aria-pressed]:not(.h-6), main button[data-answer], main button[data-undo], main label:has(input[type=radio]), main .intake-waiting button',
         ),
       ]
       return [...new Set([...small, ...chips])]
@@ -257,6 +289,95 @@ for (const route of ROUTES) {
       ).toEqual([])
     })
   }
+}
+
+// The Today feedback flow (#552, #553): answer, Undo, a never rule, its
+// removal and the funnel, at the phone and desktop widths.
+for (const size of [WIDTHS[1], WIDTHS[2]]) {
+  test(`Today answers, rules and funnel at ${size.width}px`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/today', size)
+    const status = page.locator('[data-answer-status]')
+
+    // Not today: a new top leads, the line says what changed; Undo undoes it.
+    await expect(page.getByText('navy oxford').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Not today, navy oxford' }).click()
+    await expect(status).toContainText('Swapped the top: you said not today.')
+    await expect(page.getByText('grey tee').first()).toBeVisible()
+    await status.getByRole('button', { name: 'Undo' }).click()
+    await expect(status).toContainText('Undone. The navy oxford is back.')
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+
+    // Never for Office: the rule is in the panel; remove it in place.
+    await never(page)
+    await page.getByRole('button', { name: 'Never rules' }).click()
+    const rules = page.locator('.never-rules')
+    await expect(rules).toContainText('Never for Office')
+    await expect(rules).toContainText('navy oxford')
+    await rules
+      .getByRole('button', { name: /^Remove the rule, navy oxford/ })
+      .click()
+    // Keep it first: the rule stays and the button comes back.
+    await rules.getByRole('button', { name: 'Keep navy oxford' }).click()
+    await expect(rules).toContainText('navy oxford')
+    await rules
+      .getByRole('button', { name: /^Remove the rule, navy oxford/ })
+      .click()
+    await rules
+      .getByRole('button', {
+        name: 'Remove the rule, navy oxford',
+        exact: true,
+      })
+      .click()
+    await expect(rules).toContainText('Removed. The navy oxford can be picked')
+    await expect(rules).toContainText('No rules.')
+
+    // The funnel: shut, then open with a relaxed row.
+    const funnel = page.locator('.funnel-panel')
+    await expect(funnel.locator('table')).toHaveCount(0)
+    await funnel
+      .getByRole('button', { name: /How the pieces were picked/ })
+      .click()
+    await expect(funnel.locator('table')).toBeVisible()
+    await expect(
+      funnel.getByRole('rowheader', { name: /formality widened/ }),
+    ).toBeVisible()
+
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+  })
+}
+
+for (const [theme, size] of THEMES.flatMap((t) =>
+  [WIDTHS[0], WIDTHS[2]].map((w) => [t, w]),
+)) {
+  test(`axe finds no serious violation on Today with both panels open at ${size.width}px, ${theme}`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/today', size, theme)
+    await never(page)
+    await page.getByRole('button', { name: 'Never rules' }).click()
+    await page
+      .getByRole('button', { name: /How the pieces were picked/ })
+      .click()
+    await expect(page.locator('.funnel-panel table')).toBeVisible()
+    await page.mouse.move(1, 1)
+    await page.waitForTimeout(400)
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa'])
+      .analyze()
+    const fresh = results.violations.filter((v) => GATED.includes(v.impact))
+    expect(
+      fresh.map(
+        (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+      ),
+    ).toEqual([])
+  })
 }
 
 // Review shots: set E2E_SHOT_DIR to save each Closet page at the four

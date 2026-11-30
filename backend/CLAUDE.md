@@ -115,8 +115,17 @@ only while its item is public. Admin routes stay keyed by id.
   feedback. A stored plan naming a piece turned down for its day and occasion (the lock
   excepted) is stale and re-planned on the next `GET /today` (`stored_only` answers no
   plan, as for an inactive piece). Feedback on a non-active piece is hidden from
-  `GET /feedback` and the flags, and returns when the piece is active again. POST takes a
-  `day` of today to 7 days ahead. Outfit-level Not this (`outfits.not_this`) is unchanged.
+  `GET /feedback` and the flags, and returns when the piece is active again. `GET /feedback`
+  rows also carry `name`, `slot`, `primary_color` and `primary_hex` (`FeedbackRowOut`) for the
+  never-rules panel on Today. POST takes a `day` of today to 7 days ahead. Outfit-level Not
+  this (`outfits.not_this`) is unchanged.
+- **Funnel** (#553): `closet.RULES` is the one ordered table; `eligible`, `slot_pool` and
+  `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
+  from `funnel_out`, per slot: `total`, `stages` in order with their counts and numbers,
+  `relaxed` steps, `pool`, `short` and `fixed` (`lock` or `photo`, in which case the slot
+  carries no counts). Every body writer builds it in `make_plan` or spreads `row.body`, so
+  a body planned before #553 has no funnel until it is planned again, and the UI copes.
+  The footnote's `fit` is the sum of the final pools, fixed slots out.
 - **Week plans** (#557, migration `0034`): `outfit_plans.state` is `projected` (planned
   ahead, replaceable), `pinned` (kept by a re-plan; the pin route toggles it) or `worn`
   (set by Wore this). `closet_day_overrides` holds a per-day occasion and/or bike over

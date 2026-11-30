@@ -1,3 +1,4 @@
+import { LITERAL_FUNNEL } from '../testing/funnelFixture.js'
 import '@testing-library/jest-dom'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -226,6 +227,23 @@ describe('AdminClosetToday', () => {
     expect(screen.queryByText(/^(Only|No) .* fits? today/)).toBeNull()
   })
 
+  it('hides the funnel for an old body and shows it, shut, for a new one', async () => {
+    stub({ 'GET /api/closet/today': answer() })
+    const old = renderPage()
+    await screen.findByText('navy oxford')
+    expect(screen.queryByText('How the pieces were picked')).toBeNull()
+    old.unmount()
+    stub({
+      'GET /api/closet/today': answer({}, { funnel: LITERAL_FUNNEL }),
+    })
+    renderPage()
+    const toggle = await screen.findByRole('button', {
+      name: /How the pieces were picked/,
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
   it('shows one line about tops for a one-top pool', async () => {
     stub({
       'GET /api/closet/today': answer(
@@ -352,7 +370,7 @@ describe('AdminClosetToday', () => {
     expect(within(alts).getByText('grey tee · jeans · white sneakers'))
     expect(
       screen.getByText(
-        '40 active · 22 fit today · 3 skipped as worn this week · planned last night',
+        '40 active · 22 in play · 3 skipped as worn this week · planned last night',
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Office' })).toHaveAttribute(
@@ -1091,7 +1109,7 @@ describe('AdminClosetToday', () => {
     })
     renderPage()
     await screen.findByText('navy oxford')
-    const status = screen.getByRole('status')
+    const status = document.querySelector('.today-status')
     expect(status).toHaveTextContent(/^$/)
     await userEvent.click(
       screen.getByRole('button', { name: adminCopy.closetToday.woreThis }),
@@ -1101,7 +1119,7 @@ describe('AdminClosetToday', () => {
     expect(screen.getByRole('button', { name: 'Date' })).toBeDisabled()
     finish()
     await within(card()).findByText('Worn ✓')
-    expect(screen.getByRole('status')).toBe(status)
+    expect(document.querySelector('.today-status')).toBe(status)
     expect(status).toHaveTextContent(/^$/)
     expect(screen.getByRole('button', { name: 'Date' })).toBeEnabled()
   })
@@ -1318,7 +1336,7 @@ describe('AdminClosetToday', () => {
     expect(calls.at(-1).body.source).toBe('swapped')
   })
 
-  describe('the outfit board', () => {
+  describe('the outfit rows', () => {
     const SHOW = {
       garments: [
         tile('shoes', 's1', 'white sneakers'),
@@ -1340,7 +1358,7 @@ describe('AdminClosetToday', () => {
       const board = within(card()).getByRole('group', {
         name: adminCopy.closetToday.outfitBoard,
       })
-      const names = [...board.querySelectorAll('.outfit-piece-name')].map(
+      const names = [...board.querySelectorAll('.outfit-row-name')].map(
         (n) => n.textContent,
       )
       expect(names).toEqual([
@@ -1380,7 +1398,7 @@ describe('AdminClosetToday', () => {
       })
       const pic = (slot) =>
         board.querySelector(
-          `.outfit-piece[data-slot="${slot}"] .outfit-board-pic`,
+          `.outfit-row[data-slot="${slot}"] .outfit-board-pic`,
         )
       expect(pic('top')).toHaveAttribute('data-family', 'navy')
       expect(pic('top')).not.toHaveAttribute('style')
@@ -1408,6 +1426,16 @@ describe('AdminClosetToday', () => {
           name: 'Build around the wool coat',
         }),
       ).toHaveFocus()
+      // The piece's four answers come next, then the next piece.
+      for (const name of [
+        'Not today, wool coat',
+        'Never for Office, wool coat',
+        'Too cold, wool coat',
+        'Too warm, wool coat',
+      ]) {
+        await userEvent.tab()
+        expect(within(card()).getByRole('button', { name })).toHaveFocus()
+      }
       await userEvent.tab()
       expect(
         within(card()).getByRole('button', { name: 'Swap the navy oxford' }),
@@ -1444,6 +1472,424 @@ describe('AdminClosetToday', () => {
       expect(boards[0]).toHaveAttribute('aria-hidden', 'true')
       expect(boards[0].querySelectorAll('.outfit-piece')).toHaveLength(3)
       expect(within(alts).queryByRole('button', { name: /^Swap/ })).toBeNull()
+    })
+  })
+  describe('the four answers', () => {
+    const ANSWERED = (extra = {}) =>
+      answer(
+        {},
+        {
+          lead: {
+            ...LEAD,
+            garments: [
+              tile('top', 't2', 'grey tee'),
+              LEAD.garments[1],
+              LEAD.garments[2],
+            ],
+          },
+          ...extra,
+        },
+      )
+
+    function routes({ planAnswer = ANSWERED(), status = 201, today } = {}) {
+      return {
+        'GET /api/closet/today': today ?? answer(),
+        'POST /api/closet/feedback': () =>
+          json({ id: 'fb1', garment_id: 't1', kind: 'not_today' }, status),
+        'POST /api/closet/plan': planAnswer,
+        'DELETE /api/closet/feedback/fb1': () => ({
+          ok: true,
+          status: 204,
+          json: async () => {
+            throw new Error('no body')
+          },
+        }),
+      }
+    }
+
+    const press = (name) =>
+      userEvent.click(within(card()).getByRole('button', { name }))
+
+    it.each([
+      ['Not today, navy oxford', { kind: 'not_today' }, 'not today'],
+      [
+        'Never for Office, navy oxford',
+        { kind: 'never_for_occasion', occasion: 'office' },
+        'never for Office',
+      ],
+      ['Too cold, navy oxford', { kind: 'too_cold' }, 'too cold'],
+      ['Too warm, navy oxford', { kind: 'too_warm' }, 'too warm'],
+    ])(
+      '%s: one press saves it, plans again, and says so',
+      async (name, body, why) => {
+        const calls = stub(routes())
+        renderPage()
+        await screen.findByText('navy oxford')
+        await press(name)
+        expect(
+          await within(card()).findByText(
+            new RegExp(`Swapped the top: you said ${why}\\.`),
+          ),
+        ).toBeInTheDocument()
+        const posts = calls.filter((c) => c.method === 'POST')
+        expect(posts.map((c) => c.path)).toEqual([
+          '/api/closet/feedback',
+          '/api/closet/plan',
+        ])
+        expect(posts[0].body).toEqual({ garment_id: 't1', ...body })
+        expect(posts[1].body).toEqual({ occasion: 'office', bike: false })
+        expect(within(card()).getByText('grey tee')).toBeInTheDocument()
+        expect(
+          within(card()).getByText('in for the navy oxford'),
+        ).toBeInTheDocument()
+      },
+    )
+
+    it('says the warmth hint on too cold', async () => {
+      stub(routes())
+      renderPage()
+      await screen.findByText('navy oxford')
+      await press('Too cold, navy oxford')
+      expect(
+        await within(card()).findByText(/checking the navy oxford's warmth/),
+      ).toBeInTheDocument()
+    })
+
+    it('groups the four answers per piece', async () => {
+      stub(routes())
+      renderPage()
+      await screen.findByText('navy oxford')
+      const group = within(card()).getByRole('group', {
+        name: 'Turn down the navy oxford',
+      })
+      expect(within(group).getAllByRole('button')).toHaveLength(4)
+    })
+
+    it('lists a never answer in the rules panel without a reload', async () => {
+      const rule = {
+        id: 'fb1',
+        garment_id: 't1',
+        kind: 'never_for_occasion',
+        occasion: 'office',
+        day: null,
+        created_at: '2026-11-29T12:00:00Z',
+        name: 'navy oxford',
+        slot: 'top',
+        primary_color: 'navy',
+        primary_hex: '#334455',
+      }
+      let rows = []
+      const calls = stub({
+        ...routes(),
+        'GET /api/closet/feedback': () =>
+          json({ day: '2026-11-09', feedback: rows }),
+        'POST /api/closet/feedback': () => {
+          rows = [rule]
+          return json(rule, 201)
+        },
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await userEvent.click(
+        screen.getByRole('button', { name: /^Never rules/ }),
+      )
+      expect(await screen.findByText(/^No rules\./)).toBeInTheDocument()
+      await press('Never for Office, navy oxford')
+      await within(card()).findByText(/Swapped the top/)
+      expect(
+        await screen.findByRole('button', {
+          name: 'Remove the rule, navy oxford never for Office',
+        }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: /^Never rules/ }),
+      ).toHaveTextContent('1 for Office · 1 in all')
+      expect(
+        calls.filter((c) => c.path === '/api/closet/feedback').length,
+      ).toBeGreaterThan(2)
+    })
+
+    it('puts focus on Undo after a new answer, and Undo deletes and plans again', async () => {
+      const calls = stub(routes())
+      renderPage()
+      await screen.findByText('navy oxford')
+      await press('Not today, navy oxford')
+      const undo = await within(card()).findByRole('button', { name: 'Undo' })
+      await waitFor(() => expect(undo).toHaveFocus())
+      // The re-plan after Undo brings the oxford back.
+      calls.length = 0
+      stub({ ...routes(), 'POST /api/closet/plan': answer() })
+      await userEvent.click(undo)
+      expect(
+        await within(card()).findByText('Undone. The navy oxford is back.'),
+      ).toBeInTheDocument()
+      const fresh = vi
+        .mocked(fetch)
+        .mock.calls.map(([u, o]) => [
+          o?.method ?? 'GET',
+          new URL(String(u), 'http://x').pathname,
+        ])
+      expect(fresh).toEqual([
+        ['DELETE', '/api/closet/feedback/fb1'],
+        ['POST', '/api/closet/plan'],
+      ])
+      expect(within(card()).queryByRole('button', { name: 'Undo' })).toBeNull()
+      expect(
+        within(card()).getByRole('button', { name: 'Not today, navy oxford' }),
+      ).toHaveFocus()
+    })
+
+    it('gives no Undo on a 200: the row was already there', async () => {
+      const calls = stub(routes({ status: 200 }))
+      renderPage()
+      await screen.findByText('navy oxford')
+      await press('Not today, navy oxford')
+      expect(
+        await within(card()).findByText(
+          'The navy oxford was already turned down.',
+        ),
+      ).toBeInTheDocument()
+      expect(within(card()).queryByRole('button', { name: 'Undo' })).toBeNull()
+      // It still plans again.
+      expect(calls.some((c) => c.path === '/api/closet/plan')).toBe(true)
+    })
+
+    it('changes nothing when the save fails', async () => {
+      const calls = stub({
+        ...routes(),
+        'POST /api/closet/feedback': () => json({ detail: 'nope' }, 500),
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await press('Not today, navy oxford')
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(calls.some((c) => c.path === '/api/closet/plan')).toBe(false)
+      expect(within(card()).getByText('navy oxford')).toBeInTheDocument()
+      expect(within(card()).queryByText(/Swapped/)).toBeNull()
+    })
+
+    it('keeps Undo when the re-plan fails', async () => {
+      stub({
+        ...routes(),
+        'POST /api/closet/plan': () => json({ detail: 'down' }, 500),
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await press('Not today, navy oxford')
+      expect(
+        await within(card()).findByText(
+          'Saved, but today could not be planned again.',
+        ),
+      ).toBeInTheDocument()
+      expect(within(card()).getByRole('button', { name: 'Undo' })).toBeEnabled()
+    })
+
+    it('names the slot that emptied when no other piece fits', async () => {
+      const lead = {
+        ...LEAD,
+        garments: [LEAD.garments[1], LEAD.garments[2]],
+      }
+      stub(routes({ planAnswer: answer({}, { lead }) }))
+      renderPage()
+      await screen.findByText('navy oxford')
+      await press('Not today, navy oxford')
+      expect(
+        await within(card()).findByText(
+          'No other top fits today: you said not today.',
+        ),
+      ).toBeInTheDocument()
+      expect(within(card()).getByRole('button', { name: 'Undo' })).toBeEnabled()
+    })
+
+    it('keeps the lock on another piece, and drops it on the locked one', async () => {
+      const calls = stub(
+        routes({
+          today: answer({}, { lock: 'b1' }),
+          planAnswer: ANSWERED({ lock: 'b1' }),
+        }),
+      )
+      renderPage()
+      await screen.findByText('navy oxford')
+      await press('Not today, navy oxford')
+      await within(card()).findByText(/Swapped the top/)
+      expect(
+        calls.filter((c) => c.path === '/api/closet/plan')[0].body,
+      ).toEqual({
+        occasion: 'office',
+        bike: false,
+        lock: 'b1',
+      })
+      await press('Too warm, grey chinos')
+      await waitFor(() =>
+        expect(calls.filter((c) => c.path === '/api/closet/plan')).toHaveLength(
+          2,
+        ),
+      )
+      expect(
+        calls.filter((c) => c.path === '/api/closet/plan')[1].body,
+      ).toEqual({
+        occasion: 'office',
+        bike: false,
+      })
+    })
+
+    it('clears the status when a chip changes', async () => {
+      stub({
+        ...routes(),
+        'GET /api/closet/today': answer(),
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await press('Not today, navy oxford')
+      await within(card()).findByText(/Swapped the top/)
+      await userEvent.click(screen.getByRole('button', { name: 'WFH' }))
+      await waitFor(() =>
+        expect(screen.queryByText(/Swapped the top/)).toBeNull(),
+      )
+    })
+
+    it('hides the answers on a worn outfit, and brings them back on Change', async () => {
+      stub(routes({ today: answer({ worn: WORN_LEAD }) }))
+      renderPage()
+      await screen.findByText('navy oxford')
+      expect(screen.queryByRole('group', { name: /Turn down/ })).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+      expect(
+        screen.getByRole('group', { name: 'Turn down the navy oxford' }),
+      ).toBeInTheDocument()
+    })
+
+    it('hides the answers on every row while a photographed piece is unsaved', async () => {
+      const lead = {
+        ...LEAD,
+        garments: [
+          tile('top', 'photo', 'photo shirt', { transient: true }),
+          LEAD.garments[1],
+          LEAD.garments[2],
+        ],
+      }
+      stub({ 'GET /api/closet/today': answer({}, { lead }) })
+      renderPage()
+      await screen.findByText('photo shirt')
+      for (const name of ['photo shirt', 'grey chinos', 'white sneakers'])
+        expect(
+          screen.queryByRole('group', { name: `Turn down the ${name}` }),
+        ).toBeNull()
+      expect(
+        within(card()).getByText(adminCopy.closetToday.answers.photoFirst),
+      ).toBeInTheDocument()
+    })
+
+    it('says what changed against the outfit on screen, not the stored plan', async () => {
+      const replanned = {
+        ...ALT_A,
+        garments: [
+          tile('top', 't4', 'cotton tee'),
+          ALT_A.garments[1],
+          ALT_A.garments[2],
+        ],
+      }
+      stub(routes({ planAnswer: answer({}, { lead: replanned }) }))
+      renderPage()
+      await screen.findByText('navy oxford')
+      const alts = screen.getByRole('list', {
+        name: adminCopy.closetToday.alternatives,
+      })
+      await userEvent.click(
+        within(alts).getAllByRole('button', {
+          name: adminCopy.closetToday.wearThisInstead,
+        })[0],
+      )
+      await press('Not today, grey tee')
+      const line = await within(card()).findByText(/Swapped the top/)
+      // The bottom was jeans before and after: nothing else is new.
+      expect(line).not.toHaveTextContent('Also new')
+    })
+
+    it('mirrors the status in one always-mounted live region', async () => {
+      stub(routes())
+      renderPage()
+      await screen.findByText('navy oxford')
+      const live = document.querySelector('[data-answer-live]')
+      expect(live).toHaveAttribute('role', 'status')
+      expect(live).toHaveTextContent(/^$/)
+      await press('Not today, navy oxford')
+      const line = await within(card()).findByText(/Swapped the top/)
+      expect(document.querySelector('[data-answer-live]')).toBe(live)
+      expect(live).toHaveTextContent(line.textContent)
+      // The row's own line is not a second live region.
+      expect(card().querySelector('[role="status"]')).toBeNull()
+      const undo = within(card()).getByRole('button', { name: 'Undo' })
+      expect(undo).toHaveAccessibleDescription(/Swapped the top/)
+    })
+
+    it('treats Undo on a rule that is already gone as removed, and plans again', async () => {
+      const calls = stub({
+        ...routes(),
+        'DELETE /api/closet/feedback/fb1': () =>
+          json({ detail: 'Not found' }, 404),
+      })
+      renderPage()
+      await screen.findByText('navy oxford')
+      await press('Not today, navy oxford')
+      const undo = await within(card()).findByRole('button', { name: 'Undo' })
+      stub({
+        ...routes(),
+        'DELETE /api/closet/feedback/fb1': () =>
+          json({ detail: 'Not found' }, 404),
+        'POST /api/closet/plan': answer(),
+      })
+      await userEvent.click(undo)
+      expect(await within(card()).findByText(/^Undone\./)).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(within(card()).queryByRole('button', { name: 'Undo' })).toBeNull()
+      expect(calls.length).toBeGreaterThan(0)
+    })
+
+    it('reads the never rules again only when a row was added or deleted', async () => {
+      let planned = ANSWERED()
+      let status = 201
+      const calls = stub({
+        ...routes(),
+        'GET /api/closet/feedback': () =>
+          json({ day: '2026-11-09', feedback: [] }),
+        'POST /api/closet/feedback': () =>
+          json({ id: 'fb1', garment_id: 't1', kind: 'not_today' }, status),
+        'POST /api/closet/plan': () => planned,
+      })
+      const gets = () =>
+        calls.filter(
+          (c) => c.method === 'GET' && c.path === '/api/closet/feedback',
+        ).length
+      renderPage()
+      await screen.findByText('navy oxford')
+      await userEvent.click(
+        screen.getByRole('button', { name: /^Never rules/ }),
+      )
+      await screen.findByText(/^No rules\./)
+      expect(gets()).toBe(1)
+      await press('Not today, navy oxford')
+      const undo = await within(card()).findByRole('button', { name: 'Undo' })
+      await waitFor(() => expect(gets()).toBe(2))
+      planned = answer()
+      await userEvent.click(undo)
+      await within(card()).findByText(/^Undone\./)
+      await waitFor(() => expect(gets()).toBe(3))
+      // An answer on a row that already existed adds nothing to read.
+      status = 200
+      planned = ANSWERED()
+      await press('Not today, navy oxford')
+      await within(card()).findByText(/already turned down/)
+      expect(gets()).toBe(3)
+    })
+
+    it('puts the "in for" line under the usage line, in the row text', async () => {
+      stub(routes())
+      renderPage()
+      await screen.findByText('navy oxford')
+      await press('Not today, navy oxford')
+      const inFor = await within(card()).findByText('in for the navy oxford')
+      expect(inFor.closest('.outfit-row-text')).not.toBeNull()
     })
   })
 })

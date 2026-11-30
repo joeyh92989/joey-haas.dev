@@ -373,14 +373,14 @@ describe('Today helpers', () => {
   it('leaves the skipped count out when none was skipped', () => {
     expect(
       footnoteLine(plan('2026-11-09T06:30:00Z', { active: 40, fit: 22 })),
-    ).toBe('40 active · 22 fit today · planned last night')
+    ).toBe('40 active · 22 in play · planned last night')
     expect(
       footnoteLine(
         plan('2026-11-09T06:30:00Z', { active: 4, fit: 2, skipped_recent: 1 }),
         true,
       ),
     ).toBe(
-      '4 active · 2 fit today · 1 skipped as worn this week · planned just now',
+      '4 active · 2 in play · 1 skipped as worn this week · planned just now',
     )
   })
 

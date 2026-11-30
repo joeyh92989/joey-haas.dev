@@ -286,6 +286,111 @@ export const adminCopy = {
     queueFailed: 'The model could not rank this after three tries.',
     queueFailedWhy: (note) =>
       `The model could not rank this after three tries: ${note}`,
+    // Turning a piece down from its row (#552, #553).
+    answers: {
+      groupLabel: (name) => `Turn down the ${name}`,
+      // Shown instead of the answers while the outfit holds a photographed piece.
+      photoFirst: 'Save the photographed piece to answer here.',
+      notToday: 'Not today',
+      neverFor: (occasion) => `Never for ${occasion}`,
+      tooCold: 'Too cold',
+      tooWarm: 'Too warm',
+      // The reason, as the status line says it: "you said ...".
+      said: {
+        not_today: 'not today',
+        too_cold: 'too cold',
+        too_warm: 'too warm',
+        never_for_occasion: (occasion) => `never for ${occasion}`,
+      },
+      swappedLine: (word, why) => `Swapped the ${word}: you said ${why}.`,
+      noOtherLine: (word, why) =>
+        `No other ${word} fits today: you said ${why}.`,
+      alsoNew: (slots) => `Also new: ${slots}.`,
+      checkWarmth: (name) =>
+        `Closet now suggests checking the ${name}'s warmth.`,
+      already: (name) => `The ${name} was already turned down.`,
+      replanFailed: 'Saved, but today could not be planned again.',
+      undoneReplanFailed: 'Undone, but today could not be planned again.',
+      undone: 'Undone.',
+      isBack: (name) => `The ${name} is back.`,
+      inFor: (name) => `in for the ${name}`,
+      undo: 'Undo',
+      saving: 'Saving…',
+      undoing: 'Undoing…',
+      // Slot words for "Swapped the coat".
+      slotWords: {
+        top: 'top',
+        bottom: 'bottom',
+        shoes: 'shoes',
+        outer: 'coat',
+        mid: 'mid layer',
+        accessory: 'accessory',
+      },
+    },
+    // The never-for-an-occasion rules under the outfit (#552).
+    rules: {
+      title: 'Never rules',
+      summary: (chip, all) => `${chip.count} for ${chip.label} · ${all} in all`,
+      loading: 'Loading…',
+      loadFailed: 'The rules could not be read.',
+      tryAgain: 'Try again',
+      removeFailed: 'The rule could not be removed.',
+      empty: 'No rules. Never for an occasion on a piece adds one.',
+      group: (occasion) => `Never for ${occasion}`,
+      added: (when) => `added ${when}`,
+      remove: 'Remove',
+      removeName: (name, occasion) =>
+        `Remove the rule, ${name} never for ${occasion}`,
+      removeThe: 'Remove the rule',
+      detail: (name, occasion) =>
+        `The ${name} can be picked for ${occasion} again.`,
+      removed: (name, occasion) =>
+        `Removed. The ${name} can be picked for ${occasion} again.`,
+      notReplanned: 'Today stays as planned until you plan again.',
+    },
+    // The funnel table: how each slot's pool was picked (#552, #553).
+    funnel: {
+      title: 'How the pieces were picked',
+      summary: (slots, relaxed) =>
+        `${slots} slots · ${relaxed.length ? `${relaxed.join(', ')} relaxed` : 'nothing relaxed'}`,
+      caption: 'Pieces left in each slot after each rule',
+      region: 'How the pieces were picked, a table that scrolls sideways',
+      ruleHeading: 'Rule',
+      total: 'in the closet',
+      pool: 'in the pool',
+      doesNotApply: 'does not apply',
+      relaxedBadge: 'relaxed',
+      short: 'short',
+      underMinimum: 'under the minimum',
+      cutBy: (n) => `, ${n} removed`,
+      builtAround: 'built around',
+      fromPhoto: 'from the photo',
+      rules: {
+        turned_down: { label: () => 'not turned down' },
+        held: { label: () => 'not kept for a pinned day' },
+        season: {
+          label: () => 'not shorts or linen',
+          note: ({ low, below }) => `low ${low}° is under ${below}°`,
+        },
+        formality: {
+          label: (occasion) => `fits ${occasion}`,
+          note: ({ low, high }) => `formality ${low} to ${high}`,
+        },
+        tagged: { label: () => 'has its details' },
+        bike: { label: () => 'fits the bike' },
+        repeat: { label: ({ days }) => `not worn in ${days} days` },
+      },
+      relaxedSteps: {
+        formality: {
+          label: 'formality widened',
+          note: ({ low, high }) => `formality ${low} to ${high}`,
+        },
+        season: { label: 'shorts and linen allowed' },
+        untagged: { label: 'pieces missing details used' },
+      },
+      stepsNote:
+        'A slot with too few pieces relaxes formality, then shorts and linen, then missing details. Turned-down pieces, the bike rule and the repeat rule are never relaxed.',
+    },
     alternatives: 'Alternatives',
     buildAround: 'Build around',
     builtAround: 'Built around',

@@ -1,0 +1,256 @@
+import '@testing-library/jest-dom'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { adminCopy } from '../content/adminCopy.js'
+import { funnelTable } from '../lib/closet.js'
+import { LITERAL_FUNNEL } from '../testing/funnelFixture.js'
+import FunnelPanel, { FunnelTable } from './FunnelTable.jsx'
+
+const plan = { occasion: 'office', funnel: LITERAL_FUNNEL }
+
+/** The cells of a row, by its row header text. */
+function rowCells(name) {
+  const header = screen.getByRole('rowheader', { name })
+  return within(header.closest('tr'))
+    .getAllByRole('cell')
+    .map((c) => c.textContent)
+}
+
+describe('funnelTable', () => {
+  it('is null without a funnel', () => {
+    expect(funnelTable({})).toBeNull()
+    expect(funnelTable(null)).toBeNull()
+    expect(funnelTable({ funnel: null })).toBeNull()
+  })
+
+  it('lists the slots, then the rows in rule order, relaxed steps, the pool', () => {
+    const t = funnelTable(plan)
+    expect(t.slots.map((s) => s.key)).toEqual([
+      'top',
+      'mid',
+      'outer',
+      'bottom',
+      'shoes',
+    ])
+    expect(t.rows.map((r) => `${r.kind}:${r.key}`)).toEqual([
+      'total:total',
+      'stage:turned_down',
+      'stage:held',
+      'stage:season',
+      'stage:formality',
+      'stage:tagged',
+      'stage:bike',
+      'stage:repeat',
+      'relaxed:formality',
+      'relaxed:untagged',
+      'pool:pool',
+    ])
+    expect(t.summary).toEqual({ slots: 5, relaxed: ['Mid', 'Outer'] })
+  })
+
+  it('gives every cell its number, and null where a rule does not apply', () => {
+    const t = funnelTable(plan)
+    const counts = (kind, key) =>
+      t.rows
+        .find((r) => r.kind === kind && r.key === key)
+        .cells.map((c) => (c ? c.count : null))
+    // top, mid, outer, bottom, shoes
+    expect(counts('total', 'total')).toEqual([13, 2, 3, 7, 3])
+    expect(counts('stage', 'turned_down')).toEqual([12, 2, 3, 7, 3])
+    expect(counts('stage', 'held')).toEqual([11, null, null, null, null])
+    expect(counts('stage', 'season')).toEqual([10, 2, 3, 6, 3])
+    expect(counts('stage', 'formality')).toEqual([8, 1, 3, 6, 3])
+    expect(counts('stage', 'tagged')).toEqual([7, 1, 2, 5, 3])
+    expect(counts('stage', 'bike')).toEqual([7, 1, 1, 4, 2])
+    expect(counts('stage', 'repeat')).toEqual([6, null, null, null, null])
+    expect(counts('relaxed', 'formality')).toEqual([null, 2, null, null, null])
+    expect(counts('relaxed', 'untagged')).toEqual([null, null, 2, null, null])
+    expect(counts('pool', 'pool')).toEqual([6, 2, 2, 4, 2])
+  })
+
+  it('counts what each rule removed against the stage before it', () => {
+    const t = funnelTable(plan)
+    const row = (key) => t.rows.find((r) => r.key === key && r.kind === 'stage')
+    expect(row('turned_down').cells[0].cut).toBe(1) // 13 to 12
+    expect(row('held').cells[0].cut).toBe(1) // 12 to 11
+    expect(row('season').cells[3].cut).toBe(1) // 7 to 6
+    expect(row('formality').cells[2].cut).toBe(0) // 3 to 3
+    expect(row('bike').cells[2].cut).toBe(1) // 2 to 1
+  })
+
+  it('marks short slots and fixed slots', () => {
+    const t = funnelTable({
+      funnel: {
+        ...LITERAL_FUNNEL,
+        top: {
+          total: 0,
+          stages: [],
+          relaxed: [],
+          pool: 0,
+          short: false,
+          fixed: 'lock',
+        },
+      },
+    })
+    expect(t.slots.find((s) => s.key === 'top').fixed).toBe('lock')
+    expect(t.slots.filter((s) => s.short).map((s) => s.key)).toEqual([
+      'mid',
+      'outer',
+      'shoes',
+    ])
+    const pool = t.rows.at(-1).cells
+    expect(pool[0]).toEqual({ fixed: 'lock' })
+    expect(t.rows[0].cells[0]).toBeNull()
+  })
+})
+
+describe('FunnelTable', () => {
+  it('renders nothing without a funnel', () => {
+    const { container } = render(<FunnelTable funnel={null} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('is a real table with a caption and scoped headers', () => {
+    render(<FunnelTable funnel={LITERAL_FUNNEL} occasion="office" />)
+    expect(
+      screen.getByRole('table', {
+        name: 'Pieces left in each slot after each rule',
+      }),
+    ).toBeInTheDocument()
+    const cols = screen.getAllByRole('columnheader')
+    expect(cols.map((c) => c.getAttribute('scope'))).toEqual(
+      cols.map(() => 'col'),
+    )
+    expect(cols.slice(1).map((c) => c.textContent)).toEqual([
+      'Top',
+      'Mid',
+      'Outer',
+      'Bottom',
+      'Shoes',
+    ])
+    for (const h of screen.getAllByRole('rowheader'))
+      expect(h).toHaveAttribute('scope', 'row')
+  })
+
+  it('scrolls in a labelled region a keyboard can reach', () => {
+    render(<FunnelTable funnel={LITERAL_FUNNEL} occasion="office" />)
+    const region = screen.getByRole('region', {
+      name: adminCopy.closetToday.funnel.region,
+    })
+    expect(region).toHaveAttribute('tabindex', '0')
+    expect(within(region).getByRole('table')).toBeInTheDocument()
+  })
+
+  it('shows the numbers from the fixture, with the rule words and notes', () => {
+    render(<FunnelTable funnel={LITERAL_FUNNEL} occasion="office" />)
+    expect(rowCells('in the closet')).toEqual(['13', '2', '3', '7', '3'])
+    expect(
+      screen.getByRole('rowheader', { name: /fits Office/ }),
+    ).toHaveTextContent('formality 2 to 4')
+    expect(
+      screen.getByRole('rowheader', { name: /not shorts or linen/ }),
+    ).toHaveTextContent('low 34° is under 50°')
+    expect(
+      screen.getByRole('rowheader', { name: 'not worn in 5 days' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('rowheader', { name: 'not kept for a pinned day' }),
+    ).toBeInTheDocument()
+    // Held and repeat do not apply to Mid: said in words, not just a dash.
+    const held = rowCells('not kept for a pinned day')
+    expect(held[0]).toBe('11, 1 removed')
+    expect(held[1]).toContain('does not apply')
+  })
+
+  it('marks relaxed rows with the word "relaxed" and leaves other slots blank', () => {
+    render(<FunnelTable funnel={LITERAL_FUNNEL} occasion="office" />)
+    const formality = screen
+      .getByRole('rowheader', { name: /formality widened/ })
+      .closest('tr')
+    expect(within(formality).getByText('relaxed')).toBeInTheDocument()
+    expect(formality).toHaveTextContent('formality 1 to 5')
+    expect(
+      screen.getByRole('rowheader', { name: /pieces missing details used/ }),
+    ).toHaveTextContent('relaxed')
+    // No slot relaxed the season step, so its row is not listed.
+    expect(
+      screen.queryByRole('rowheader', { name: /shorts and linen allowed/ }),
+    ).toBeNull()
+  })
+
+  it('says short in words on a short slot, and not on the others', () => {
+    render(<FunnelTable funnel={LITERAL_FUNNEL} occasion="office" />)
+    const pool = rowCells('in the pool')
+    expect(pool[0]).toBe('6') // top is not short
+    expect(pool[1]).toContain('short')
+    expect(pool[3]).toBe('4')
+    expect(pool[4]).toContain('short')
+  })
+
+  it('names a fixed slot: built around, or from the photo', () => {
+    const fixed = (kind) => ({
+      total: 0,
+      stages: [],
+      relaxed: [],
+      pool: 0,
+      short: false,
+      fixed: kind,
+    })
+    render(
+      <FunnelTable
+        funnel={{
+          ...LITERAL_FUNNEL,
+          top: fixed('lock'),
+          shoes: fixed('photo'),
+        }}
+        occasion="office"
+      />,
+    )
+    const pool = rowCells('in the pool')
+    expect(pool[0]).toBe('built around')
+    expect(pool[4]).toBe('from the photo')
+  })
+})
+
+describe('FunnelPanel', () => {
+  it('is hidden when the plan has no funnel', () => {
+    const { container } = render(<FunnelPanel plan={{ occasion: 'office' }} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('is collapsed by default, and the toggle follows aria-expanded', async () => {
+    const user = userEvent.setup()
+    render(<FunnelPanel plan={plan} />)
+    const toggle = screen.getByRole('button', {
+      name: /How the pieces were picked/,
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent('5 slots · Mid, Outer relaxed')
+    expect(screen.queryByRole('table')).toBeNull()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('follows a new body: the numbers change after an answer', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<FunnelPanel plan={plan} />)
+    await user.click(screen.getByRole('button'))
+    expect(rowCells('in the closet')[0]).toBe('13')
+    const next = structuredClone(LITERAL_FUNNEL)
+    next.top.total = 12
+    rerender(<FunnelPanel plan={{ ...plan, funnel: next }} />)
+    expect(rowCells('in the closet')[0]).toBe('12')
+  })
+
+  it('says nothing is relaxed when no slot relaxed', () => {
+    const calm = structuredClone(LITERAL_FUNNEL)
+    for (const s of Object.values(calm)) s.relaxed = []
+    render(<FunnelPanel plan={{ ...plan, funnel: calm }} />)
+    expect(screen.getByRole('button')).toHaveTextContent('nothing relaxed')
+  })
+})

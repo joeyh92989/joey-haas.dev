@@ -186,9 +186,98 @@ export const PIECE_GROUND = {
   tan: 'bg-(--gc-tan)',
 }
 export const PIECE_IMG = 'block h-full w-full object-contain'
-export const PIECE_NAME = 'text-[0.875rem] [overflow-wrap:anywhere]'
 export const PIECE_COLOR = 'text-[0.8125rem] text-muted-foreground'
-export const PIECE_ACTS = 'flex flex-wrap gap-1'
+
+/** Today's rows (#552): one list item per piece. Picture, text and the
+ *  answers sit side by side, the status line under them. The phone drops the
+ *  answers under the text, still inside the row. */
+export const ROWS = 'grid list-none'
+export const ROW =
+  "group/row grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-[0.9rem] gap-y-2 border-t border-t-border py-3 [grid-template-areas:'pic_text_fb'_'more_more_more'] first:border-t-0 first:pt-0 max-[700px]:grid-cols-[3.5rem_minmax(0,1fr)] max-[700px]:gap-x-3 max-[700px]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more'] [.admin-app-phone_&]:grid-cols-[3.5rem_minmax(0,1fr)] [.admin-app-phone_&]:gap-x-3 [.admin-app-phone_&]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more']"
+/** The picture: square, the locked piece outlined in --accent. */
+export const ROW_PIC =
+  '[grid-area:pic] flex aspect-square w-[4.5rem] items-center justify-center overflow-hidden rounded-md border border-border group-data-[locked=true]/row:outline-2 group-data-[locked=true]/row:outline-offset-2 group-data-[locked=true]/row:outline-solid group-data-[locked=true]/row:outline-primary group-data-[transient=true]/row:border-dashed max-[700px]:w-14 max-[700px]:self-start [.admin-app-phone_&]:w-14 [.admin-app-phone_&]:self-start'
+export const ROW_TEXT = '[grid-area:text] grid min-w-0 gap-[0.1rem]'
+export const ROW_TOP = 'flex flex-wrap items-baseline gap-x-2 gap-y-[0.1rem]'
+export const ROW_SLOT = `${GARMENT_STAT}`
+export const ROW_NAME =
+  'text-[0.875rem] text-foreground [overflow-wrap:anywhere]'
+/** Swap and Build around: 44px tall on a phone. */
+export const ROW_ACTS = 'mt-1 flex flex-wrap gap-1'
+export const ROW_BTN = 'max-[700px]:min-h-11 [.admin-app-phone_&]:min-h-11'
+/** The answers' box: it takes no room when a row has none. */
+export const ROW_FB =
+  '[grid-area:fb] grid grid-cols-[minmax(0,1fr)] empty:hidden'
+/** The four answers inside it: two across, four on a phone, two by two again
+ *  under 360px. */
+export const ROW_ANSWER =
+  'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.35rem] max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] [.admin-app-phone_&]:grid-cols-[repeat(4,minmax(0,1fr))] max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))] [.admin-app-phone_&]:max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))]'
+/** One answer: the label wraps to two lines inside the button (12px on a
+ *  phone, as the mockup has it) and the button stays 44px tall. */
+export const ROW_ANSWER_BTN =
+  'whitespace-normal! max-[700px]:px-1 max-[700px]:text-[0.75rem] max-[700px]:leading-[1.25] [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:px-1 [.admin-app-phone_&]:text-[0.75rem] [.admin-app-phone_&]:leading-[1.25]'
+/** Undo, in the status line: a 44px target on a phone. */
+export const ROW_UNDO =
+  'max-[700px]:min-h-11 max-[700px]:min-w-11 [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:min-w-11'
+/** The qualifier under a row's usage line ("in for the ..."): mono, muted. */
+export const ROW_IN_FOR = `${GARMENT_STAT}`
+/** The status line under a row: marked by the highlighter bar. */
+export const ROW_STATUS_LINE =
+  'm-0 border-l-[3px] border-l-[var(--highlight)] py-[0.15rem] pl-[0.6rem] text-[0.875rem] text-foreground'
+/** The row's status line (what the last answer did, with Undo). */
+export const ROW_STATUS = '[grid-area:more] grid gap-[0.6rem] empty:hidden'
+
+// ---- The never rules panel (#552) -----------------------------------------
+
+/** The base layer gives a section after a section 1.5rem on top; the page's grid gap spaces these cards. */
+export const RULES_PANEL = 'mt-0 p-0'
+/** The title at the start, the summary at the end; on a narrow screen the
+ *  summary drops under the title. */
+export const RULES_HEAD =
+  'flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-[0.7rem] text-left'
+/** The caret and the title, kept together so the summary wraps under them. */
+export const RULES_TITLE = 'flex min-w-0 items-baseline gap-3'
+export const RULES_SUMMARY =
+  'ml-auto font-mono text-[0.75rem] font-normal text-(--text-2) max-[400px]:ml-0 max-[400px]:basis-full max-[400px]:pl-[1.65rem]'
+export const RULES_BODY = 'grid gap-3 border-t border-t-border px-4 pt-3 pb-4'
+export const RULES_GROUP_TITLE =
+  'm-0 pt-[0.6rem] pb-[0.2rem] font-mono text-[0.75rem] font-normal text-(--text-2)'
+export const RULES_ROW =
+  'flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-t-border py-2 first:border-t-0'
+export const RULES_SWATCH =
+  'block w-8 flex-none aspect-[4/5] overflow-hidden rounded-[3px] border border-border'
+export const RULES_TEXT = 'grid min-w-0 flex-[1_1_10rem]'
+
+// ---- The funnel table (#552, #553) ----------------------------------------
+
+/** The table inside `TABLE_WRAP`: five slots fit a phone; more scroll in the
+ *  wrap. Colours are tokens: --badge (relaxed rows, 4.5:1 on the card, in
+ *  contrast.test.js) and --warn-text (short, same). */
+export const FUNNEL_TABLE =
+  'w-full border-collapse text-[0.8125rem] [font-variant-numeric:tabular-nums] [&_tbody>tr:last-child>*]:border-b-0'
+export const FUNNEL_TH_COL =
+  'border-b border-b-border px-2 py-[0.4rem] text-right align-bottom font-mono text-[0.75rem] font-normal text-(--text-2) max-[700px]:px-1'
+export const FUNNEL_TH_ROW =
+  'border-b border-b-border px-2 py-[0.4rem] text-left align-top font-normal max-[700px]:min-w-28 max-[700px]:px-1'
+/** Regular and muted on every row, whatever the row's own colour. */
+export const FUNNEL_NOTE =
+  'block font-mono text-[0.6875rem] font-normal text-(--text-2)'
+export const FUNNEL_TD =
+  'border-b border-b-border px-2 py-[0.4rem] text-right align-top font-mono max-[700px]:px-1'
+/** One colour per cell, never two (they would fight in the cascade): muted
+ *  by default, ink where the rule cut pieces and in the pool row, --badge on
+ *  the relaxed rows (the word "relaxed" carries it, the colour backs it). */
+export const FUNNEL_MUTED = 'text-(--text-2)'
+export const FUNNEL_CUT = 'font-semibold text-foreground'
+export const FUNNEL_RELAXED = 'font-semibold text-(--badge)'
+export const FUNNEL_BADGE =
+  'ml-1 inline-block rounded-[4px] border border-current px-[0.35rem] font-mono text-[0.6875rem] leading-normal font-normal'
+export const FUNNEL_POOL = 'font-semibold text-foreground'
+export const FUNNEL_SHORT =
+  'block text-[0.6875rem] font-normal text-(--warn-text)'
+/** Lines up with the table's row labels: the wrap pads 0.5rem, the label 0.5rem (0.25rem on a phone). */
+export const FUNNEL_FOOT =
+  'm-0 px-2 pt-2 pb-3 text-[0.8125rem] text-(--text-2) max-[700px]:px-1'
 
 // ---- The list view and the toolbar (#536, slice D5) -----------------------
 

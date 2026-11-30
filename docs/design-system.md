@@ -263,6 +263,13 @@ line each time, not a toast), with Undo beside it, which posts the previous
 state back. A refusal replaces the line with the server's own words and
 leaves the control as it was. Nothing asks first: Undo is the safety.
 
+Today's four answers on a piece (#552) are this pattern, with two differences:
+Undo deletes the saved row and plans the day again (it does not post a previous
+state back), and a refused save goes to the page's alert line, not into the
+status line. The card keeps one always-mounted `role="status"` region that
+mirrors the text; the row's own line is the sight of it, and Undo is described
+by it.
+
 ## Charts and tools
 
 (#534, 20 Nov 2026.) The site's charts are hand-built bars, not the shadcn
@@ -299,6 +306,13 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
 - **A narrow table header** too wide for its column gets a short, visible
   form with the full word visually hidden for a screen reader (Daily's
   "Plat." below 24rem).
+- **A collapsed panel** (Today's Never rules and funnel) is an `h2` holding a
+  `button` with `aria-expanded` and `aria-controls`, 44px tall, with a
+  `aria-hidden` `▸`/`▾`, the title, and a mono `--text-2` summary at the end
+  (under the title below 400px). It is shut on arrival. A table cell with no
+  value is an `aria-hidden` "–" with a visually hidden "does not apply". A
+  table that scrolls sideways sits in a `role="region"` with a label and
+  `tabindex="0"`, so a keyboard can reach it.
 
 ## Experience timeline
 

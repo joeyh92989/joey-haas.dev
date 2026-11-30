@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-11-29 · decision · The funnel is stored per plan, from one shared rules table
+Today's "how the pieces were picked" counts are computed once, in `make_plan`, from the same ordered `RULES` table that `eligible` and `slot_pool` read, and stored in the plan body, rather than recomputed on read or kept as a second filter beside the picker. The cost is that a plan stored before it has no funnel until it is planned again, and `footnote.fit` changed meaning (the sum of the final pools).
+PR #552, #553 · docs/planning/2026-11-29-closet-today-feedback-funnel-design.md
+
 ### 2026-11-29 · lesson · An outage is not a strike, and a note read twice gets its prefix twice
 The planning queue first counted every failed model call as a strike, so three nights of a provider outage would have marked healthy plans failed; outages (quota, rate limit, overload, 5xx, timeout, network, the run deadline) now stop the run with no strike, and only an unusable answer counts, as the comic tag job always did. The failed line also said "after three tries" twice because the backend stored the prefix and the frontend added it: store the cause only, and build UI fixtures from a note the backend really writes.
 PR #558 branch · docs/planning/2026-11-29-closet-week-engine-design.md

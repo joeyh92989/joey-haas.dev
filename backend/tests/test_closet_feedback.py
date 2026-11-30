@@ -99,6 +99,26 @@ async def test_the_list_holds_that_days_rows_and_every_standing_one(
     }
 
 
+async def test_the_list_names_each_piece_with_its_slot_and_colour(
+    sessionmaker_for_test,
+):
+    ids = await seed(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        row = await session.get(Garment, uuid.UUID(ids["white shirt"]))
+        row.primary_color = "white"
+        row.primary_hex = "#ffffff"
+        await session.commit()
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await client.post(
+            "/api/closet/feedback",
+            json=body(ids, "white shirt", "never_for_occasion", occasion="office"),
+        )
+        listed = (await client.get("/api/closet/feedback")).json()
+    [only] = listed["feedback"]
+    assert (only["name"], only["slot"]) == ("white shirt", "top")
+    assert (only["primary_color"], only["primary_hex"]) == ("white", "#ffffff")
+
+
 async def test_unknown_and_inactive_garments_are_404(sessionmaker_for_test):
     ids = await seed(sessionmaker_for_test)
     async with sessionmaker_for_test() as session:

@@ -486,7 +486,7 @@ export function shortLines(plan) {
 /** The footnote: what the plan chose from, and when it was made. */
 export function footnoteLine(plan, justNow) {
   const note = plan.footnote ?? {}
-  const parts = [`${note.active ?? 0} active`, `${note.fit ?? 0} fit today`]
+  const parts = [`${note.active ?? 0} active`, `${note.fit ?? 0} in play`]
   if (note.skipped_recent) {
     parts.push(`${note.skipped_recent} skipped as worn this week`)
   }
@@ -563,5 +563,100 @@ export async function runPlanQueue(target = null) {
     ok: response.ok,
     busy: response.status === 409,
     status: response.status,
+  }
+}
+
+/** The funnel's rules in the order closet.py's `RULES` runs them. */
+export const FUNNEL_RULES = [
+  'turned_down',
+  'held',
+  'season',
+  'formality',
+  'tagged',
+  'bike',
+  'repeat',
+]
+
+/** The steps a short slot relaxes, in the order `RELAX_STEPS` tries them. */
+export const FUNNEL_RELAX_STEPS = ['formality', 'season', 'untagged']
+
+/**
+ * The funnel table for a plan (#552, #553), or null when the plan has no
+ * `funnel` (a body stored before it existed). Slots run in `CATEGORIES`
+ * order. Rows are "in the closet", the union of stage keys in rule order, the
+ * union of relaxed steps in step order, then the pool. A stage cell is
+ * `{ count, cut }` (`cut` = pieces the rule removed, 0 when none), `null` for
+ * a slot the rule does not apply to; a fixed slot is `null` everywhere but
+ * the pool row, where it is `{ fixed }`. A relaxed cell is `{ count }` or
+ * `null` (the slot did not relax that step).
+ *
+ * @param {{funnel?: object|null, occasion?: string}|null} plan
+ * @returns {{slots: object[], rows: object[], summary: object}|null}
+ */
+export function funnelTable(plan) {
+  const funnel = plan?.funnel
+  if (!funnel) return null
+  const slots = CATEGORIES.filter((c) => funnel[c.value]).map((c) => ({
+    key: c.value,
+    label: c.label,
+    fixed: funnel[c.value].fixed ?? null,
+    short: Boolean(funnel[c.value].short),
+  }))
+  if (!slots.length) return null
+  const of = (slot) => funnel[slot.key]
+  const rows = [
+    {
+      kind: 'total',
+      key: 'total',
+      cells: slots.map((s) => (s.fixed ? null : { count: of(s).total })),
+    },
+  ]
+  for (const key of FUNNEL_RULES) {
+    const stages = slots.map((s) => of(s).stages?.find((st) => st.rule === key))
+    const first = stages.find(Boolean)
+    if (!first) continue
+    const numbers = { ...first }
+    delete numbers.count
+    delete numbers.rule
+    rows.push({
+      kind: 'stage',
+      key,
+      numbers,
+      cells: slots.map((s, i) => {
+        const stage = stages[i]
+        if (!stage) return null
+        const list = of(s).stages
+        const before = list[list.indexOf(stage) - 1]?.count ?? of(s).total
+        return { count: stage.count, cut: before - stage.count }
+      }),
+    })
+  }
+  for (const key of FUNNEL_RELAX_STEPS) {
+    const steps = slots.map((s) => of(s).relaxed?.find((r) => r.step === key))
+    const first = steps.find(Boolean)
+    if (!first) continue
+    rows.push({
+      kind: 'relaxed',
+      key,
+      numbers: { low: first.low, high: first.high },
+      cells: steps.map((step) => (step ? { count: step.count } : null)),
+    })
+  }
+  rows.push({
+    kind: 'pool',
+    key: 'pool',
+    cells: slots.map((s) =>
+      s.fixed
+        ? { fixed: s.fixed }
+        : { count: of(s).pool, short: Boolean(of(s).short) },
+    ),
+  })
+  const relaxedSlots = slots
+    .filter((s) => of(s).relaxed?.length)
+    .map((s) => s.label)
+  return {
+    slots,
+    rows,
+    summary: { slots: slots.length, relaxed: relaxedSlots },
   }
 }
