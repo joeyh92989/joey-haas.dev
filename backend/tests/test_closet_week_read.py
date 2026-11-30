@@ -327,3 +327,71 @@ async def test_a_day_with_no_hours_reads_the_normals(sessionmaker_for_test):
         days = (await client.get("/api/closet/week")).json()["days"]
     assert all(d["weather"]["forecast"] is False for d in days)
     assert all(set(d["weather"]) >= {"low", "high", "sentence", "hours"} for d in days)
+
+
+async def test_a_pinned_row_with_a_turned_down_piece_is_not_stale(
+    sessionmaker_for_test,
+):
+    """/today serves a pinned plan as is, so the week must not call it stale."""
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        assert (await plan_week(client, 0, 1)).status_code == 200
+        await client.post(f"/api/closet/plans/{iso(0)}/pin", json={"pinned": True})
+    async with sessionmaker_for_test() as session:
+        row = (await session.scalars(select(OutfitPlan))).one()
+        top = next(g["id"] for g in row.body["lead"]["garments"] if g["slot"] == "top")
+        session.add(
+            GarmentFeedback(
+                garment_id=uuid.UUID(top),
+                kind=GarmentFeedbackKind.NOT_TODAY,
+                day=row.day,
+            )
+        )
+        await session.commit()
+    async with read_client(sessionmaker_for_test) as client:
+        tue = by_day((await client.get("/api/closet/week")).json())[iso(0)]
+    assert (tue["state"], tue["stale"]) == ("pinned", None)
+
+
+async def worn_week(factory, worn_garments):
+    """Tuesday's row worn, with the given `worn_garments`."""
+    await seed_week(factory)
+    async with client_for(factory, no_model=True) as client:
+        assert (await plan_week(client, 0, 1)).status_code == 200
+    async with factory() as session:
+        row = (await session.scalars(select(OutfitPlan))).one()
+        row.body = {**row.body, "worn_garments": worn_garments}
+        row.state = OutfitPlanState.WORN
+        await session.commit()
+    async with read_client(factory) as client:
+        return by_day((await client.get("/api/closet/week")).json())[iso(0)]
+
+
+async def test_a_worn_garment_with_no_category_does_not_fail_the_week(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        loose = Garment(
+            name=None,
+            category=None,
+            warmth=1,
+            formality=3,
+            seasons=[],
+            status=GarmentStatus.ACTIVE,
+            tag_attempts=0,
+        )
+        session.add(loose)
+        await session.commit()
+        loose_id = str(loose.id)
+    tue = await worn_week(sessionmaker_for_test, [loose_id])
+    (tile,) = tue["worn"]
+    assert (tile["slot"], tile["name"]) == (None, "unnamed piece")
+
+
+async def test_worn_ids_are_listed_once_in_order(sessionmaker_for_test):
+    ids = await seed_week(sessionmaker_for_test)
+    tue = await worn_week(
+        sessionmaker_for_test,
+        [ids["chinos"], ids["top 0"], ids["chinos"], ids["top 0"]],
+    )
+    assert [g["name"] for g in tue["worn"]] == ["chinos", "top 0"]

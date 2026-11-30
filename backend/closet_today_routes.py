@@ -1110,13 +1110,18 @@ def create_closet_today_router(
         """What a stored row says about itself, read and never fixed: its
         state, queue fields (`queue_fields`), notes, and `stale` (`inactive`
         or `turned_down`, the tests `GET /today` plans again on). A worn row is
-        the day's record, so it is never stale. Writes nothing."""
+        the day's record, so it is never stale, and a pinned one is stale only
+        when it names an inactive piece (`GET /today` unpins it then). Writes
+        nothing."""
         body = dict(row.body) if row is not None else None
         stale = None
         if row is not None and row.state != OutfitPlanState.WORN:
             if await names_inactive(session, body):
                 stale = "inactive"
-            elif await names_turned_down(session, body, day, occasion):
+            elif row.state == OutfitPlanState.PROJECTED and (
+                await names_turned_down(session, body, day, occasion)
+            ):
+                # a pinned row is the owner's choice: /today serves it as is
                 stale = "turned_down"
         return {
             "state": row.state.value if row is not None else None,
@@ -1125,36 +1130,51 @@ def create_closet_today_router(
             "stale": stale,
         }
 
-    async def worn_tiles(
-        session: AsyncSession, row: OutfitPlan | None
-    ) -> list[dict[str, Any]] | None:
-        """A worn row's `worn_garments` as tiles (the plan's tile shape), from
-        one select; an id with no garment (deleted) has no tile. None when the
-        row is not worn."""
-        if row is None or row.state != OutfitPlanState.WORN:
-            return None
-        ids = []
-        for g in (row.body or {}).get("worn_garments") or []:
-            try:
-                ids.append(uuid.UUID(str(g)))
-            except ValueError:
+    async def worn_tiles_for(
+        session: AsyncSession, rows: list[OutfitPlan | None]
+    ) -> list[list[dict[str, Any]] | None]:
+        """Each worn row's `worn_garments` as tiles (the plan's tile shape),
+        in order and de-duplicated, every garment and photo resolved in one
+        select each across all the rows; an id with no garment (deleted) has no
+        tile. None for a row that is not worn."""
+        wanted: list[list[uuid.UUID] | None] = []
+        for row in rows:
+            if row is None or row.state != OutfitPlanState.WORN:
+                wanted.append(None)
                 continue
-        if not ids:
-            return []
-        garments = {
-            g.id: g
-            for g in await session.scalars(select(Garment).where(Garment.id.in_(ids)))
-        }
-        with_photo = set(
-            await session.scalars(
-                select(GarmentImage.garment_id).where(GarmentImage.garment_id.in_(ids))
+            ids: list[uuid.UUID] = []
+            for g in (row.body or {}).get("worn_garments") or []:
+                try:
+                    one = uuid.UUID(str(g))
+                except ValueError:
+                    continue
+                if one not in ids:
+                    ids.append(one)
+            wanted.append(ids)
+        every = {i for ids in wanted if ids for i in ids}
+        garments: dict[uuid.UUID, Garment] = {}
+        with_photo: set[uuid.UUID] = set()
+        if every:
+            garments = {
+                g.id: g
+                for g in await session.scalars(
+                    select(Garment).where(Garment.id.in_(every))
+                )
+            }
+            with_photo = set(
+                await session.scalars(
+                    select(GarmentImage.garment_id).where(
+                        GarmentImage.garment_id.in_(every)
+                    )
+                )
             )
-        )
-        return [
-            {
-                "slot": g.category.value,
+
+        def tile(g: Garment) -> dict[str, Any]:
+            slot = g.category.value if g.category is not None else None
+            return {
+                "slot": slot,
                 "id": str(g.id),
-                "name": g.name or f"unnamed {g.category.value}",
+                "name": g.name or (f"unnamed {slot}" if slot else "unnamed piece"),
                 "primary_color": g.primary_color,
                 "color_name": g.color_name,
                 "primary_hex": g.primary_hex,
@@ -1163,8 +1183,10 @@ def create_closet_today_router(
                 "qualifier": None,
                 "transient": False,
             }
-            for i in ids
-            if (g := garments.get(i)) is not None
+
+        return [
+            None if ids is None else [tile(garments[i]) for i in ids if i in garments]
+            for ids in wanted
         ]
 
     async def answer(
@@ -1296,17 +1318,28 @@ def create_closet_today_router(
             )
         }
         hours = await weather.hours_for_day(session, start, last)
+        stored_rows = {
+            (r.day, r.occasion, r.bike): r
+            for r in await session.scalars(
+                select(OutfitPlan).where(OutfitPlan.day.between(start, last))
+            )
+        }
         days = []
+        keyed = []
         for d in (start + timedelta(days=i) for i in range(7)):
             override = overrides.get(d)
             occasion, bike = effective(profile, override, d)
-            row = await session.get(OutfitPlan, (d, occasion, bike))
+            keyed.append(
+                (d, override, occasion, bike, stored_rows.get((d, occasion, bike)))
+            )
+        worn = await worn_tiles_for(session, [k[4] for k in keyed])
+        for (d, override, occasion, bike, row), tiles in zip(keyed, worn, strict=True):
             days.append(
                 {
                     **_day_out(profile, d, override),
                     **await read_row(session, row, d, occasion),
                     "plan": dict(row.body) if row is not None else None,
-                    "worn": await worn_tiles(session, row),
+                    "worn": tiles,
                     "weather": _weather_out(closet.read_weather(hours, d), bike, d),
                 }
             )
