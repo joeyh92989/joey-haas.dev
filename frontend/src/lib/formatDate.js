@@ -94,6 +94,9 @@ export const WEEKDAY_DAY = utc({
   day: 'numeric',
 })
 
+/** "Tue". */
+export const WEEKDAY_SHORT = utc({ weekday: 'short' })
+
 /** "Monday, Nov 9". */
 export const WEEKDAY_LONG_DAY = utc({
   weekday: 'long',

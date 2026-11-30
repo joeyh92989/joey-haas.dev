@@ -12,6 +12,7 @@ import {
 import { FunnelTable } from './FunnelTable.jsx'
 import {
   btn,
+  ROW_BTN,
   FUNNEL_FOOT,
   TODAY_ACTS,
   TODAY_REASON,
@@ -185,7 +186,7 @@ export default function WeekDayDetails({
         <div className={`today-acts ${TODAY_ACTS}`}>
           <button
             type="button"
-            className={btn('primary')}
+            className={`${btn('primary')} ${ROW_BTN}`}
             disabled={busy || done}
             onClick={wore}
           >

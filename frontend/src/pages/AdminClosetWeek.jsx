@@ -7,6 +7,7 @@ import {
   WEEK_FOOTNOTE,
   WEEK_LEDGER,
   WEEK_NOTE,
+  WEEK_PAGE,
   btn,
 } from '../components/closetClasses.js'
 import WeekDayDetails from '../components/WeekDayDetails.jsx'
@@ -206,7 +207,7 @@ export default function AdminClosetWeek() {
         />
       )}
       {week && !empty && (
-        <>
+        <div className={WEEK_PAGE}>
           <ol className={`week-ledger ${WEEK_LEDGER}`}>
             {days.map((entry) => (
               <WeekDayRow
@@ -242,7 +243,7 @@ export default function AdminClosetWeek() {
               <p key={line}>{line}</p>
             ))}
           </footer>
-        </>
+        </div>
       )}
     </>
   )

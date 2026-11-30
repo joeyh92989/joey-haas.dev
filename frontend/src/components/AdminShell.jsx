@@ -240,7 +240,7 @@ function AreaSubnav({
   const navRef = useRef(null)
   useEffect(() => {
     const strip = navRef.current
-    const current = strip?.querySelector('[aria-current="page"]')
+    const current = strip?.querySelector('[aria-current]')
     if (!strip || !current || strip.scrollWidth <= strip.clientWidth) return
     // Both share an offsetParent, so the difference is the offset in the strip.
     const left = current.offsetLeft - strip.offsetLeft

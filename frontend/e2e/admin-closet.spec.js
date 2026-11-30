@@ -430,7 +430,7 @@ for (const size of WEEK_SIZES) {
     const empty = rows.nth(5).locator('button[aria-expanded]').first()
     await empty.click()
     await expect(empty).toHaveAttribute('aria-expanded', 'true')
-    await expect(rows.nth(5)).toContainText('The weekly plan fills it.')
+    await expect(rows.nth(5)).toContainText('Nothing is planned for this day.')
     await expect(
       rows.nth(2).locator('button[aria-expanded]').first(),
     ).toHaveAttribute('aria-expanded', 'false')
@@ -511,16 +511,46 @@ for (const size of [WIDTHS[1], WIDTHS[2]]) {
     // The week is read again: today reads Worn and stays open.
     await expect(rows.nth(2)).toContainText('Worn')
     await expect(rows.nth(2)).not.toContainText('Pinned')
-    await expect(rows.nth(2)).toContainText('Worn ✓')
+    await expect(rows.nth(2)).toContainText('Recorded as worn.')
     await expect(page.getByRole('button', { name: 'Wore this' })).toHaveCount(0)
   })
 }
 
-for (const size of [WIDTHS[0], WIDTHS[1]]) {
-  test(`Week: phone Closet segments scroll sideways at ${size.width}px`, async ({
+// The names column keeps a floor just above the stacking point: the ledger
+// stacks below 860px of its own width, and never squeezes the names.
+for (const width of [768, 820, 1100, 1160]) {
+  test(`Week: the names column stays readable at ${width}px`, async ({
     page,
   }) => {
-    await open(page, '/admin/closet/week', size)
+    await open(page, '/admin/closet/week', { width, height: 900 })
+    const widths = await ledgerRows(page).evaluateAll((rows) =>
+      rows
+        .map((row) => row.querySelector('h2 button .outfit-swatches + span'))
+        .filter(Boolean)
+        // The look column, swatches and names, and how tall the names run.
+        .map((el) => ({
+          look: el.parentElement.getBoundingClientRect().width,
+          lines: Math.round(
+            el.getBoundingClientRect().height /
+              parseFloat(getComputedStyle(el).lineHeight),
+          ),
+        })),
+    )
+    expect(widths.length).toBeGreaterThan(0)
+    for (const w of widths) {
+      expect(w.look).toBeGreaterThanOrEqual(160)
+      expect(w.lines).toBeLessThanOrEqual(4)
+    }
+    expect(await sideways(page)).toBeLessThanOrEqual(0)
+  })
+}
+
+for (const size of [WIDTHS[0], WIDTHS[1]]) {
+  test(`Week: the Closet strip scrolls to the current segment at ${size.width}px`, async ({
+    page,
+  }) => {
+    // Profile is the last segment: the strip has to scroll to show it.
+    await open(page, '/admin/closet/profile', size)
     const nav = page.getByRole('navigation', { name: 'Closet pages' })
     await expect(nav).toBeVisible()
     const info = await nav.evaluate((strip) => {
@@ -541,7 +571,7 @@ for (const size of [WIDTHS[0], WIDTHS[1]]) {
     })
     expect(info.count).toBeGreaterThanOrEqual(6)
     expect(info.overflowX).toMatch(/auto|scroll/)
-    expect(info.current).toContain('Week')
+    expect(info.current).toContain('Profile')
     expect(info.visible).toBe(true)
     expect(info.short).toEqual([])
     // At the narrowest width the strip really scrolls, and the page does not.

@@ -304,11 +304,22 @@ describe('AdminShell on a phone', () => {
   describe('when the segments overflow', () => {
     const size = (proto, name, value) =>
       Object.defineProperty(proto, name, { configurable: true, get: value })
+    // Put back whatever the prototype had (jsdom's own getters), not nothing.
+    const NAMES = ['scrollWidth', 'clientWidth', 'offsetLeft', 'offsetWidth']
+    const saved = {}
+    beforeEach(() => {
+      for (const name of NAMES)
+        saved[name] = Object.getOwnPropertyDescriptor(
+          HTMLElement.prototype,
+          name,
+        )
+    })
     afterEach(() => {
-      for (const name of ['scrollWidth', 'clientWidth'])
-        delete HTMLElement.prototype[name]
-      delete HTMLElement.prototype.offsetLeft
-      delete HTMLElement.prototype.offsetWidth
+      for (const name of NAMES) {
+        if (saved[name])
+          Object.defineProperty(HTMLElement.prototype, name, saved[name])
+        else delete HTMLElement.prototype[name]
+      }
     })
 
     it('scrolls the strip to the current segment and leaves the window alone', () => {
@@ -316,7 +327,7 @@ describe('AdminShell on a phone', () => {
       size(HTMLElement.prototype, 'clientWidth', () => 280)
       size(HTMLElement.prototype, 'offsetWidth', () => 100)
       size(HTMLElement.prototype, 'offsetLeft', function () {
-        return this.getAttribute('aria-current') === 'page' ? 450 : 0
+        return this.hasAttribute('aria-current') ? 450 : 0
       })
       const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
       const scrollIntoView = vi.fn()

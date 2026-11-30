@@ -255,9 +255,13 @@ export function weekBody(day, { today, worn }) {
     entry.stale = null
     if (worn && entry.plan) {
       entry.state = 'worn'
-      entry.queue_state = null
+      entry.queue_state = 'none'
       entry.plan.worn_garments = entry.plan.lead.garments.map((g) => g.id)
-      entry.worn = entry.plan.lead.garments
+      // A worn tile has no qualifier, as the server's `worn` tiles.
+      entry.worn = entry.plan.lead.garments.map((g) => ({
+        ...g,
+        qualifier: null,
+      }))
     }
   }
   return body

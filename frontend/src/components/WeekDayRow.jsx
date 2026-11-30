@@ -9,13 +9,14 @@ import {
   stateWord,
   weatherFor,
 } from '../lib/closetWeek.js'
-import { MONTH_LONG, WEEKDAY_DAY } from '../lib/formatDate.js'
+import { DAY, MONTH_LONG, WEEKDAY_SHORT } from '../lib/formatDate.js'
 import {
   closetCard,
   WEEK_ACTIONS,
   WEEK_BODY,
   WEEK_CARET,
   WEEK_DATE,
+  WEEK_DATE_SUB,
   WEEK_DATE_TEXT,
   WEEK_DAY,
   WEEK_DAY_BUTTON,
@@ -98,6 +99,9 @@ export default function WeekDayRow({
     <li
       className={`${closetCard} ${WEEK_DAY}`}
       data-state={entry.state ?? 'none'}
+      data-dashed={
+        entry.state === 'projected' && kind !== 'past' ? 'true' : undefined
+      }
       data-today={kind === 'today' ? 'true' : undefined}
       aria-current={kind === 'today' ? 'date' : undefined}
     >
@@ -112,14 +116,12 @@ export default function WeekDayRow({
         >
           <span className={WEEK_DATE}>
             <span className={WEEK_DATE_TEXT}>
-              {WEEKDAY_DAY.format(new Date(entry.day))}
+              {WEEKDAY_SHORT.format(new Date(entry.day))}
             </span>
-            {kind === 'today' && (
-              <span className={WEEK_TODAY_MARK}>{copy.todayMark}</span>
-            )}
-            {kind === 'tomorrow' && (
-              <span className={WEEK_MARK}>{copy.tomorrowMark}</span>
-            )}
+            <span className="sr-only">, </span>
+            <span className={WEEK_DATE_SUB}>
+              {DAY.format(new Date(entry.day))}
+            </span>
           </span>
           <span className={WEEK_WHAT}>
             <span>
@@ -139,6 +141,12 @@ export default function WeekDayRow({
             </span>
           )}
           <span className={WEEK_ST}>
+            {kind === 'today' && (
+              <span className={WEEK_TODAY_MARK}>{copy.todayMark}</span>
+            )}
+            {kind === 'tomorrow' && (
+              <span className={WEEK_MARK}>{copy.tomorrowMark}</span>
+            )}
             <span className={WEEK_STATE} data-state={entry.state ?? 'none'}>
               <span aria-hidden="true">{copy.glyph[glyphOf(entry)]}</span>
               {stateWord(entry, today)}
