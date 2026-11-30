@@ -563,8 +563,14 @@ export const adminCopy = {
     woreThis: 'Wore this',
     recording: 'Recording…',
     wore: 'Recorded as worn.',
+    // Wore this was recorded but the week could not be read again.
+    woreReadFailed: 'Recorded as worn. The week could not be read again.',
     woreFailed: 'Could not record that. The day is unchanged.',
-    wornLine: 'Worn ✓',
+    wornLine: 'Worn',
+    // The tick repeats the word; it is hidden from a screen reader.
+    wornTick: '✓',
+    wornMissing: (n) =>
+      `${n} ${n === 1 ? 'piece' : 'pieces'} worn that ${n === 1 ? 'is' : 'are'} no longer in the closet`,
     alternatives: 'Alternatives',
     // This week's pieces.
     piecesTitle: 'This week’s pieces',

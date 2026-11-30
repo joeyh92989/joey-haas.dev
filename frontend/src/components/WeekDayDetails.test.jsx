@@ -84,18 +84,30 @@ describe('WeekDayDetails read mode', () => {
     expect(screen.queryByText(copy.howPicked)).toBeNull()
   })
 
-  it('lists what was worn on a worn day', () => {
-    const lead = WORN.plan.lead.garments
-    const swapped = WORN.plan.alternatives[0].garments.find(
-      (g) => !lead.some((l) => l.name === g.name),
+  it('lists what was worn on a worn day, not the plan lead', () => {
+    show(WORN)
+    for (const tile of WORN.worn) {
+      expect(screen.getByText(tile.name)).toBeInTheDocument()
+    }
+    const lead = WORN.plan.lead.garments.find(
+      (g) => !WORN.worn.some((w) => w.name === g.name),
     )
-    const worn = lead.map((g) => (g.slot === swapped.slot ? swapped.id : g.id))
-    show({ ...WORN, plan: { ...WORN.plan, worn_garments: worn } })
-    expect(screen.getByText(swapped.name)).toBeInTheDocument()
-    const replaced = lead.find((g) => g.slot === swapped.slot)
-    expect(screen.queryByText(replaced.name)).toBeNull()
+    if (lead) expect(screen.queryByText(lead.name)).toBeNull()
     expect(screen.getByText(copy.wornLine)).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: copy.alternatives })).toBeNull()
+  })
+
+  it('hides the tick from a screen reader', () => {
+    show(WORN)
+    const tick = screen.getByText(copy.wornTick)
+    expect(tick).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('says how many worn pieces are no longer in the closet', () => {
+    show(WORN)
+    const gone = WORN.plan.worn_garments.length - WORN.worn.length
+    expect(gone).toBeGreaterThan(0)
+    expect(screen.getByText(copy.wornMissing(gone))).toBeInTheDocument()
   })
 
   it('says a day with no plan is filled by the weekly plan', () => {
@@ -161,7 +173,8 @@ describe('Wore this', () => {
     finish()
     await waitFor(() => expect(status).toHaveTextContent(copy.wore))
     expect(onWored).toHaveBeenCalledOnce()
-    expect(screen.getByRole('button', { name: copy.woreThis })).toBeEnabled()
+    // Recorded: it stays off, so a failed re-read cannot invite a second wear.
+    expect(screen.getByRole('button', { name: copy.woreThis })).toBeDisabled()
     expect(screen.queryByRole('button', { name: /undo/i })).toBeNull()
   })
 

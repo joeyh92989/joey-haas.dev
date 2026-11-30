@@ -6,6 +6,7 @@ import {
   honestyLines,
   loadWeek,
   queueLine,
+  missingWorn,
   shownTiles,
   staleLine,
   stateWord,
@@ -365,20 +366,24 @@ describe('shownTiles', () => {
     expect(shownTiles(day)).toBe(lead.garments)
   })
 
-  it('is what was worn when the body names it, found among the alternatives', () => {
+  it('is what was worn on a worn day, never the lead', () => {
+    const worn = [tile('a1'), tile('l2', { slot: 'bottom' })]
     const day = entry('2026-11-09', {
       state: 'worn',
+      worn,
       plan: { lead, alternatives: [alt], worn_garments: ['a1', 'l2'] },
     })
-    expect(shownTiles(day).map((t) => t.id)).toEqual(['a1', 'l2'])
+    expect(shownTiles(day)).toBe(worn)
   })
 
-  it('falls back to the lead when a worn piece cannot be found', () => {
+  it('is empty for a worn day whose pieces are all gone', () => {
     const day = entry('2026-11-09', {
       state: 'worn',
+      worn: [],
       plan: { lead, alternatives: [], worn_garments: ['gone'] },
     })
-    expect(shownTiles(day)).toBe(lead.garments)
+    expect(shownTiles(day)).toEqual([])
+    expect(missingWorn(day)).toBe(1)
   })
 
   it('is empty without a plan', () => {

@@ -3,7 +3,12 @@ import { Link } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import { apiFetch } from '../lib/api.js'
 import { outfitReason, photosLine } from '../lib/closet.js'
-import { shownTiles, weatherFor, woreTarget } from '../lib/closetWeek.js'
+import {
+  missingWorn,
+  shownTiles,
+  weatherFor,
+  woreTarget,
+} from '../lib/closetWeek.js'
 import { FunnelTable } from './FunnelTable.jsx'
 import {
   btn,
@@ -83,6 +88,8 @@ function HowPicked({ plan }) {
 export default function WeekDayDetails({ entry, today, onWored, onFail }) {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState('')
+  // Recorded: the button stays off, whether or not the week reads again.
+  const [done, setDone] = useState(false)
   const plan = entry.plan
   const target = woreTarget(entry, today)
   const isToday = entry.day === today
@@ -109,6 +116,7 @@ export default function WeekDayDetails({ entry, today, onWored, onFail }) {
     setBusy(false)
     if (ok) {
       setResult(copy.wore)
+      setDone(true)
       onWored?.()
     } else {
       setResult('')
@@ -146,8 +154,13 @@ export default function WeekDayDetails({ entry, today, onWored, onFail }) {
     <>
       <WeatherStrip weather={weatherFor(entry)} />
       <OutfitRows garments={shownTiles(entry)} lockId={plan.lock} readOnly />
+      {missingWorn(entry) > 0 && (
+        <p className={WEEK_NOTE}>{copy.wornMissing(missingWorn(entry))}</p>
+      )}
       {worn ? (
-        <p className={`today-worn ${TODAY_WORN}`}>{copy.wornLine}</p>
+        <p className={`today-worn ${TODAY_WORN}`}>
+          {copy.wornLine} <span aria-hidden="true">{copy.wornTick}</span>
+        </p>
       ) : (
         <p className={`today-reason ${TODAY_REASON}`}>
           {outfitReason(plan.lead)}
@@ -174,7 +187,7 @@ export default function WeekDayDetails({ entry, today, onWored, onFail }) {
           <button
             type="button"
             className={btn('primary')}
-            disabled={busy}
+            disabled={busy || done}
             onClick={wore}
           >
             {copy.woreThis}

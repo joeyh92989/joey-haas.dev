@@ -319,7 +319,7 @@ export const WEEK_DAY =
 /** A day's header button: the whole row, date, what, look and state. Stacks
  *  under 700px (date and state, then what, then look). */
 export const WEEK_DAY_BUTTON =
-  "group/day grid min-h-14 w-full grid-cols-[7rem_15rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-[0.35rem] px-4 py-[0.7rem] text-left [grid-template-areas:'date_what_look_st'] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-primary @max-[700px]:min-h-11 @max-[700px]:grid-cols-[minmax(0,1fr)_auto] @max-[700px]:px-3 @max-[700px]:[grid-template-areas:'date_st'_'what_what'_'look_look']"
+  "group/day grid min-h-14 w-full grid-cols-[7rem_15rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-[0.35rem] px-4 py-[0.7rem] text-left [grid-template-areas:'date_what_look_st'] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring @max-[700px]:min-h-11 @max-[700px]:grid-cols-[minmax(0,1fr)_auto] @max-[700px]:px-3 @max-[700px]:[grid-template-areas:'date_st'_'what_what'_'look_look']"
 export const WEEK_DATE =
   '[grid-area:date] flex flex-wrap items-baseline gap-x-2 gap-y-[0.1rem]'
 export const WEEK_DATE_TEXT =

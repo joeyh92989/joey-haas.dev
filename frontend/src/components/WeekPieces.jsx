@@ -58,41 +58,43 @@ export default function WeekPieces({ pieces, today }) {
           </span>
         </button>
       </h2>
-      {open && (
-        <div id={bodyId} className={RULES_BODY}>
-          {groups.length === 0 && (
-            <p className="m-0 text-[0.875rem]">{copy.piecesNone}</p>
-          )}
-          <div className={WEEK_NEED}>
-            {groups.map((group) => (
-              <section key={group.day}>
-                <h3 className={WEEK_NEED_HEAD}>
-                  {group.day === today
-                    ? copy.firstNeededToday
-                    : copy.firstNeeded(
-                        WEEKDAY_LONG.format(new Date(group.day)),
-                      )}
-                </h3>
-                <ul className={WEEK_NEED_LIST}>
-                  {group.pieces.map((piece) => (
-                    <li key={piece.id} className={WEEK_NEED_ITEM}>
-                      <span aria-hidden="true">
-                        <Swatch garment={piece.tile} />
-                      </span>
-                      <span className={WEEK_NEED_NAME}>{piece.name}</span>
-                      <span className={WEEK_NEED_DAYS}>
-                        {piece.days.length === 1
-                          ? copy.once
-                          : piece.days.map(shortDay).join(', ')}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </div>
-      )}
+      <div id={bodyId} hidden={!open} className={open ? RULES_BODY : undefined}>
+        {open && (
+          <>
+            {groups.length === 0 && (
+              <p className="m-0 text-[0.875rem]">{copy.piecesNone}</p>
+            )}
+            <div className={WEEK_NEED}>
+              {groups.map((group) => (
+                <section key={group.day}>
+                  <h3 className={WEEK_NEED_HEAD}>
+                    {group.day === today
+                      ? copy.firstNeededToday
+                      : copy.firstNeeded(
+                          WEEKDAY_LONG.format(new Date(group.day)),
+                        )}
+                  </h3>
+                  <ul className={WEEK_NEED_LIST}>
+                    {group.pieces.map((piece) => (
+                      <li key={piece.id} className={WEEK_NEED_ITEM}>
+                        <span aria-hidden="true">
+                          <Swatch garment={piece.tile} />
+                        </span>
+                        <span className={WEEK_NEED_NAME}>{piece.name}</span>
+                        <span className={WEEK_NEED_DAYS}>
+                          {piece.days.length === 1
+                            ? copy.once
+                            : piece.days.map(shortDay).join(', ')}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </section>
   )
 }

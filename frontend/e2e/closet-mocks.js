@@ -257,6 +257,7 @@ export function weekBody(day, { today, worn }) {
       entry.state = 'worn'
       entry.queue_state = null
       entry.plan.worn_garments = entry.plan.lead.garments.map((g) => g.id)
+      entry.worn = entry.plan.lead.garments
     }
   }
   return body

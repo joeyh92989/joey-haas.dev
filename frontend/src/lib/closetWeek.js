@@ -239,21 +239,25 @@ export function woreTarget(entry, today) {
 }
 
 /**
- * The pieces a day's row and details show: what was worn on a worn day
- * (`worn_garments` holds ids, found among the lead's and the alternatives'
- * tiles; if any is missing the lead stands in), else the lead.
+ * The pieces a day's row and details show: on a worn day, what was worn
+ * (`entry.worn`, tiles the server resolved from `worn_garments`; never the
+ * plan's lead, which is not what was worn), else the lead.
  *
  * @returns {object[]} Tiles, [] when the day has no plan.
  */
 export function shownTiles(entry) {
-  const plan = entry.plan
-  const lead = plan?.lead?.garments ?? []
-  const ids = plan?.worn_garments
-  if (entry.state !== 'worn' || !ids?.length) return lead
-  const pool = [
-    ...lead,
-    ...(plan.alternatives ?? []).flatMap((alt) => alt.garments ?? []),
-  ]
-  const found = ids.map((id) => pool.find((tile) => tile.id === id))
-  return found.every(Boolean) ? found : lead
+  if (entry.state === 'worn') return entry.worn ?? []
+  return entry.plan?.lead?.garments ?? []
+}
+
+/**
+ * How many pieces a worn day's record names that have no tile any more
+ * (the garment was deleted).
+ *
+ * @returns {number}
+ */
+export function missingWorn(entry) {
+  if (entry.state !== 'worn') return 0
+  const named = entry.plan?.worn_garments?.length ?? 0
+  return Math.max(0, named - (entry.worn?.length ?? 0))
 }

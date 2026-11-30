@@ -44,6 +44,8 @@ export default function AdminClosetWeek() {
   const loadedAttempt = useRef(-1)
   // The day that stays open when the week is read again after Wore this.
   const keepOpen = useRef(null)
+  // Set by Wore this: a failed read after it says the wear was recorded.
+  const afterWore = useRef(false)
   const buttons = useRef({})
   const panelId = useId()
 
@@ -73,11 +75,12 @@ export default function AdminClosetWeek() {
           setParams({}, { replace: true })
         } else if (!ok) {
           if (held.current) {
-            setAlert(copy.moveFailed)
+            setAlert(afterWore.current ? copy.woreReadFailed : copy.moveFailed)
             setStatus('ok')
           } else setStatus('error')
         } else {
           held.current = body
+          afterWore.current = false
           setWeek(body)
           setAlert(null)
           const days = body.days.map((entry) => entry.day)
@@ -98,7 +101,7 @@ export default function AdminClosetWeek() {
       .catch((error) => {
         if (error?.name === 'AbortError') return
         if (held.current) {
-          setAlert(copy.moveFailed)
+          setAlert(afterWore.current ? copy.woreReadFailed : copy.moveFailed)
           setStatus('ok')
         } else setStatus('error')
       })
@@ -119,6 +122,7 @@ export default function AdminClosetWeek() {
   /** Wore this recorded: read the week again, with the same day open. */
   function reload() {
     keepOpen.current = open
+    afterWore.current = true
     setAlert(null)
     setAttempt((n) => n + 1)
   }

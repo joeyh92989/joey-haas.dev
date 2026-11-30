@@ -24,6 +24,7 @@ export const WEEK_READ = {
         swing: 27,
         wet: false,
       },
+      worn: null,
     },
     {
       bike: false,
@@ -336,6 +337,11 @@ export const WEEK_READ = {
           swing: 27,
           wet: false,
         },
+        worn_garments: [
+          '00000000-0000-4000-8000-000000000007',
+          '00000000-0000-4000-8000-000000000008',
+          '00000000-0000-4000-8000-000000000010',
+        ],
       },
       queue_note: null,
       queue_state: 'none',
@@ -351,6 +357,34 @@ export const WEEK_READ = {
         swing: 27,
         wet: false,
       },
+      worn: [
+        {
+          color_name: null,
+          id: '00000000-0000-4000-8000-000000000007',
+          image:
+            '/api/closet/garments/00000000-0000-4000-8000-000000000007/image?v=1',
+          name: 'top 0',
+          primary_color: null,
+          primary_hex: null,
+          qualifier: null,
+          secondary_hex: null,
+          slot: 'top',
+          transient: false,
+        },
+        {
+          color_name: null,
+          id: '00000000-0000-4000-8000-000000000008',
+          image:
+            '/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1',
+          name: 'chinos',
+          primary_color: null,
+          primary_hex: null,
+          qualifier: null,
+          secondary_hex: null,
+          slot: 'bottom',
+          transient: false,
+        },
+      ],
     },
     {
       bike: false,
@@ -578,7 +612,7 @@ export const WEEK_READ = {
           garments: [
             {
               color_name: null,
-              id: '00000000-0000-4000-8000-000000000010',
+              id: '00000000-0000-4000-8000-000000000011',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
               name: 'wool coat',
@@ -678,6 +712,7 @@ export const WEEK_READ = {
         swing: 27,
         wet: false,
       },
+      worn: null,
     },
     {
       bike: false,
@@ -788,9 +823,9 @@ export const WEEK_READ = {
               },
               {
                 color_name: null,
-                id: '00000000-0000-4000-8000-000000000011',
+                id: '00000000-0000-4000-8000-000000000012',
                 image:
-                  '/api/closet/garments/00000000-0000-4000-8000-000000000011/image?v=1',
+                  '/api/closet/garments/00000000-0000-4000-8000-000000000012/image?v=1',
                 name: 'top 3',
                 primary_color: null,
                 primary_hex: null,
@@ -905,7 +940,7 @@ export const WEEK_READ = {
           garments: [
             {
               color_name: null,
-              id: '00000000-0000-4000-8000-000000000010',
+              id: '00000000-0000-4000-8000-000000000011',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
               name: 'wool coat',
@@ -1005,6 +1040,7 @@ export const WEEK_READ = {
         swing: 27,
         wet: false,
       },
+      worn: null,
     },
     {
       bike: false,
@@ -1044,9 +1080,9 @@ export const WEEK_READ = {
               },
               {
                 color_name: null,
-                id: '00000000-0000-4000-8000-000000000011',
+                id: '00000000-0000-4000-8000-000000000012',
                 image:
-                  '/api/closet/garments/00000000-0000-4000-8000-000000000011/image?v=1',
+                  '/api/closet/garments/00000000-0000-4000-8000-000000000012/image?v=1',
                 name: 'top 3',
                 primary_color: null,
                 primary_hex: null,
@@ -1115,9 +1151,9 @@ export const WEEK_READ = {
               },
               {
                 color_name: null,
-                id: '00000000-0000-4000-8000-000000000012',
+                id: '00000000-0000-4000-8000-000000000013',
                 image:
-                  '/api/closet/garments/00000000-0000-4000-8000-000000000012/image?v=1',
+                  '/api/closet/garments/00000000-0000-4000-8000-000000000013/image?v=1',
                 name: 'top 4',
                 primary_color: null,
                 primary_hex: null,
@@ -1332,6 +1368,7 @@ export const WEEK_READ = {
         swing: 27,
         wet: false,
       },
+      worn: null,
     },
     {
       bike: false,
@@ -1354,6 +1391,7 @@ export const WEEK_READ = {
         swing: 27,
         wet: false,
       },
+      worn: null,
     },
     {
       bike: false,
@@ -1393,9 +1431,9 @@ export const WEEK_READ = {
               },
               {
                 color_name: null,
-                id: '00000000-0000-4000-8000-000000000013',
+                id: '00000000-0000-4000-8000-000000000014',
                 image:
-                  '/api/closet/garments/00000000-0000-4000-8000-000000000013/image?v=1',
+                  '/api/closet/garments/00000000-0000-4000-8000-000000000014/image?v=1',
                 name: 'top 5',
                 primary_color: null,
                 primary_hex: null,
@@ -1464,9 +1502,9 @@ export const WEEK_READ = {
               },
               {
                 color_name: null,
-                id: '00000000-0000-4000-8000-000000000014',
+                id: '00000000-0000-4000-8000-000000000015',
                 image:
-                  '/api/closet/garments/00000000-0000-4000-8000-000000000014/image?v=1',
+                  '/api/closet/garments/00000000-0000-4000-8000-000000000015/image?v=1',
                 name: 'top 6',
                 primary_color: null,
                 primary_hex: null,
@@ -1607,9 +1645,9 @@ export const WEEK_READ = {
             },
             {
               color_name: null,
-              id: '00000000-0000-4000-8000-000000000012',
+              id: '00000000-0000-4000-8000-000000000013',
               image:
-                '/api/closet/garments/00000000-0000-4000-8000-000000000012/image?v=1',
+                '/api/closet/garments/00000000-0000-4000-8000-000000000013/image?v=1',
               name: 'top 4',
               primary_color: null,
               primary_hex: null,
@@ -1681,6 +1719,7 @@ export const WEEK_READ = {
         swing: 27,
         wet: false,
       },
+      worn: null,
     },
   ],
   start: '2026-11-08',

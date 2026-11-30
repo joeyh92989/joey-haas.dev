@@ -221,9 +221,15 @@ describe('AdminClosetWeek', () => {
       name: new RegExp(copy.piecesTitle),
     })
     expect(panel).toHaveAttribute('aria-expanded', 'false')
+    // The controlled body is always mounted, hidden, so aria-controls resolves.
+    const body = document.getElementById(panel.getAttribute('aria-controls'))
+    expect(body).not.toBeNull()
+    expect(body).toBeInTheDocument()
+    expect(body.hidden).toBe(true)
     expect(panel).toHaveTextContent(copy.piecesSummary(pieces.length))
     await userEvent.click(panel)
     expect(panel).toHaveAttribute('aria-expanded', 'true')
+    expect(body.hidden).toBe(false)
     expect(
       screen.getByRole('heading', { level: 3, name: copy.firstNeededToday }),
     ).toBeInTheDocument()
@@ -306,5 +312,32 @@ describe('AdminClosetWeek', () => {
     await userEvent.click(screen.getByRole('button', { name: copy.woreThis }))
     expect(await screen.findByRole('alert')).toHaveTextContent(copy.woreFailed)
     expect(dayButton(ledger()[2])).toHaveTextContent('Pinned')
+  })
+
+  it('says the wear was recorded when the week cannot be read again', async () => {
+    const current = {
+      ...WEEK_READ,
+      days: WEEK_READ.days.map((d) =>
+        d.day === WEEK_READ.today ? { ...d, stale: null } : d,
+      ),
+    }
+    let posted = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        if (init?.method === 'POST') {
+          posted = true
+          return reply(201, {})
+        }
+        return posted ? reply(500, {}) : reply(200, current)
+      }),
+    )
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: copy.woreThis }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      copy.woreReadFailed,
+    )
+    expect(screen.getByRole('button', { name: copy.woreThis })).toBeDisabled()
   })
 })
