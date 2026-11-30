@@ -306,3 +306,15 @@ export const GARMENT_WEARS = 'inline-flex items-center gap-2'
 export const GARMENT_METER =
   'block h-1 w-16 overflow-hidden rounded-[2px] bg-muted [&_i]:block [&_i]:h-full [&_i]:bg-primary'
 export const GARMENT_TRAIL_CELL = 'text-right whitespace-nowrap'
+
+// ---- The Week page (#562) ----
+
+/** The ledger: one card per day, with no list marks. */
+export const WEEK_LEDGER = 'm-0 grid list-none gap-2 p-0'
+/** A day's header button: the whole row, 44px tall on a phone. */
+export const WEEK_DAY_BUTTON =
+  'flex min-h-11 w-full flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-left'
+/** A mark beside the date ("Today", "Tomorrow"). */
+export const WEEK_MARK = 'text-[0.8125rem] text-[color:var(--text-2)]'
+/** The page's quiet lines, under the header. */
+export const WEEK_NOTE = 'm-0 text-[0.875rem] text-[color:var(--text-2)]'

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import AccountMenu from './AccountMenu.jsx'
 import NavSheet from './NavSheet.jsx'
@@ -234,11 +234,21 @@ function AreaSubnav({
   // One stable ref per sheet segment, so focus can go back to it.
   const refs = useRef({})
   const refFor = (label) => (refs.current[label] ??= { current: null })
+  // The segments scroll sideways when they do not fit (the Closet has six):
+  // bring the current one into view. `nearest` moves nothing that is already
+  // visible, and no ancestor scrolls up or down.
+  const navRef = useRef(null)
+  useEffect(() => {
+    navRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [here?.to])
   return (
     <>
       <div className={cx('admin-phone-top', PHONE_TOP)}>
         <AccountMenu variant="pill" {...account} />
         <nav
+          ref={navRef}
           aria-label={`${area.label} pages`}
           className={cx('admin-subnav', SUBNAV)}
         >

@@ -171,12 +171,14 @@ describe('currentPage', () => {
     expect(currentPage(closet.pages, '/admin/closet/12').label).toBe('Closet')
     expect(currentPage(closet.pages, '/admin/closet/').label).toBe('Closet')
     expect(currentPage(closet.pages, '/admin/closet/today').label).toBe('Today')
+    expect(currentPage(closet.pages, '/admin/closet/week').label).toBe('Week')
     expect(currentPage(closet.pages, '/admin/closet/review').label).toBe(
       'Review',
     )
     expect(currentPage(closet.pages, '/admin/closet/add').label).toBe('Add')
     expect(closet.pages.map((page) => page.label)).toEqual([
       'Today',
+      'Week',
       'Closet',
       'Add',
       'Review',

@@ -203,6 +203,7 @@ const TITLES = [
   ['/admin/shelf/comics/42/vol-2', 'Book · Admin · Joey Haas'],
   ['/admin/closet', 'Closet · Admin · Joey Haas'],
   ['/admin/closet/today', 'Today · Admin · Joey Haas'],
+  ['/admin/closet/week', 'This week · Admin · Joey Haas'],
   ['/admin/closet/review', 'Review · Admin · Joey Haas'],
   ['/admin/closet/profile', 'Profile · Admin · Joey Haas'],
   ['/admin/closet/7', 'Garment · Admin · Joey Haas'],

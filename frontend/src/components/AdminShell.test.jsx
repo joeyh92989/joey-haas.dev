@@ -63,6 +63,20 @@ describe('AdminShell on a desktop', () => {
     ).not.toHaveAttribute('aria-current')
   })
 
+  it('lists Week after Today in the Closet page list', () => {
+    renderAt('/admin/closet/week')
+    const list = screen.getByRole('navigation', { name: 'Closet pages' })
+    expect(
+      within(list)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Today', 'Week', 'Closet', 'Add', 'Review', 'Profile'])
+    expect(within(list).getByRole('link', { name: 'Week' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
   it('marks only the longest matching page current', () => {
     renderAt('/admin/closet/profile')
     const list = screen.getByRole('navigation', { name: 'Closet pages' })
@@ -268,6 +282,31 @@ describe('AdminShell on a phone', () => {
     expect(
       within(sub).getByRole('link', { name: 'Closet' }),
     ).not.toHaveAttribute('aria-current')
+  })
+
+  it('lists Week after Today, and scrolls the current segment into view', () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      renderAt('/admin/closet/week')
+      const sub = screen.getByRole('navigation', { name: 'Closet pages' })
+      expect(
+        [...sub.querySelectorAll('a')].map((el) => el.textContent),
+      ).toEqual(['Today', 'Week', 'Closet', 'Add', 'Review', 'Profile'])
+      expect(within(sub).getByRole('link', { name: 'Week' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        block: 'nearest',
+        inline: 'nearest',
+      })
+      expect(scrollIntoView.mock.contexts[0]).toBe(
+        within(sub).getByRole('link', { name: 'Week' }),
+      )
+    } finally {
+      delete Element.prototype.scrollIntoView
+    }
   })
 
   it("marks the Closet segment on a garment's page", () => {

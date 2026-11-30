@@ -494,6 +494,20 @@ export const adminCopy = {
     title: 'Garment',
   },
   closetWeek: {
+    title: 'This week',
+    range: (from, to) => `${from} to ${to}`,
+    tomorrow: 'Tomorrow',
+    backToWeek: 'Back to this week',
+    todayMark: 'Today',
+    tomorrowMark: 'Tomorrow',
+    // A ?day= past the server's window goes back to this week.
+    outOfRange: 'That day is outside the weeks shown. Showing this week.',
+    // Moving to another week failed; the week on screen stays.
+    moveFailed: 'Could not load that week. This one is still showing.',
+    emptyTitle: 'This week is not planned yet.',
+    emptyLine:
+      'The weekly plan runs on Saturday night. Today plans each day when you open it.',
+    emptyAction: 'Open Today',
     // The state word on a day's row. The glyph beside it only repeats it.
     state: {
       projected: 'Projected',
