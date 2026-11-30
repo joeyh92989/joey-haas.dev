@@ -16,6 +16,7 @@ import {
   RULES_PANEL,
   RULES_ROW,
   RULES_SUMMARY,
+  RULES_TITLE,
   RULES_SWATCH,
   RULES_TEXT,
 } from './closetClasses.js'
@@ -139,8 +140,10 @@ export default function NeverRules({ occasion, refreshKey = null }) {
           aria-controls={bodyId}
           onClick={toggle}
         >
-          <span aria-hidden="true">{open ? '▾' : '▸'}</span>
-          <span>{copy.title}</span>
+          <span className={RULES_TITLE}>
+            <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+            <span>{copy.title}</span>
+          </span>
           {summary && <span className={RULES_SUMMARY}>{summary}</span>}
         </button>
       </h2>

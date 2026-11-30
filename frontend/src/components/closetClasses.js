@@ -211,7 +211,7 @@ export const ROW_FB =
 /** The four answers inside it: two across, four on a phone, two by two again
  *  under 360px. */
 export const ROW_ANSWER =
-  'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.35rem] max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] [.admin-app-phone_&]:grid-cols-[repeat(4,minmax(0,1fr))] max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))]'
+  'grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[0.35rem] max-[700px]:grid-cols-[repeat(4,minmax(0,1fr))] [.admin-app-phone_&]:grid-cols-[repeat(4,minmax(0,1fr))] max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))] [.admin-app-phone_&]:max-[359px]:grid-cols-[repeat(2,minmax(0,1fr))]'
 /** One answer: the label wraps to two lines inside the button (12px on a
  *  phone, as the mockup has it) and the button stays 44px tall. */
 export const ROW_ANSWER_BTN =
@@ -229,11 +229,14 @@ export const ROW_STATUS = '[grid-area:more] grid gap-[0.6rem] empty:hidden'
 
 // ---- The never rules panel (#552) -----------------------------------------
 
-export const RULES_PANEL = 'p-0'
+/** The base layer gives a section after a section 1.5rem on top; the page's grid gap spaces these cards. */
+export const RULES_PANEL = 'mt-0 p-0'
 /** The title at the start, the summary at the end; on a narrow screen the
  *  summary drops under the title. */
 export const RULES_HEAD =
   'flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-[0.7rem] text-left'
+/** The caret and the title, kept together so the summary wraps under them. */
+export const RULES_TITLE = 'flex min-w-0 items-baseline gap-3'
 export const RULES_SUMMARY =
   'ml-auto font-mono text-[0.75rem] font-normal text-(--text-2) max-[400px]:ml-0 max-[400px]:basis-full max-[400px]:pl-[1.65rem]'
 export const RULES_BODY = 'grid gap-3 border-t border-t-border px-4 pt-3 pb-4'

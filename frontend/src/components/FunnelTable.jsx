@@ -20,6 +20,7 @@ import {
   RULES_HEAD,
   RULES_PANEL,
   RULES_SUMMARY,
+  RULES_TITLE,
 } from './closetClasses.js'
 
 const copy = adminCopy.closetToday.funnel
@@ -178,8 +179,10 @@ export default function FunnelPanel({ plan }) {
           aria-controls={bodyId}
           onClick={() => setOpen(!open)}
         >
-          <span aria-hidden="true">{open ? '▾' : '▸'}</span>
-          <span>{copy.title}</span>
+          <span className={RULES_TITLE}>
+            <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+            <span>{copy.title}</span>
+          </span>
           <span className={RULES_SUMMARY}>{copy.summary(slots, relaxed)}</span>
         </button>
       </h2>
