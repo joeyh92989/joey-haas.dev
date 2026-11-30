@@ -69,6 +69,8 @@ const glyphOf = (entry) => entry.state ?? 'none'
  * @param {string} props.panelId The body's id (`aria-controls`).
  * @param {() => void} props.onToggle
  * @param {(el: HTMLButtonElement|null) => void} [props.buttonRef]
+ * @param {Array<{kind: string, text: string}>} [props.extraNotes] Notes the
+ *   page adds until the next action ("Being planned again…", "Moved so ...").
  * @param {import('react').ReactNode} [props.actions]
  * @param {import('react').ReactNode} [props.children] The open body.
  */
@@ -79,6 +81,7 @@ export default function WeekDayRow({
   panelId,
   onToggle,
   buttonRef,
+  extraNotes = [],
   actions,
   children,
 }) {
@@ -88,6 +91,7 @@ export default function WeekDayRow({
   const queue = queueLine(entry, today)
   const notes = [
     queue && { kind: 'queue', text: queue },
+    ...extraNotes,
     ...entry.notes.map((text) => ({ kind: 'note', text })),
     ...(entry.plan ? relaxedLines(entry.plan) : []).map((text) => ({
       kind: 'note',

@@ -10,6 +10,7 @@ import {
   WEEK_PAGE,
   btn,
 } from '../components/closetClasses.js'
+import { PlanDayButton } from '../components/WeekDayControls.jsx'
 import WeekDayDetails from '../components/WeekDayDetails.jsx'
 import WeekDayRow from '../components/WeekDayRow.jsx'
 import WeekPieces from '../components/WeekPieces.jsx'
@@ -21,9 +22,30 @@ import {
   weekPieces,
   weekTitle,
 } from '../lib/closetWeek.js'
-import { WEEKDAY_DAY } from '../lib/formatDate.js'
+import {
+  editable,
+  pieceCount,
+  pinDay,
+  planDays,
+  putOverride,
+  runQueue,
+  setOverride,
+  statusText,
+  swapPiece,
+  answerPiece,
+  undoAnswer,
+  weekChanges,
+} from '../lib/closetWeekEdit.js'
+import { WEEKDAY_DAY, WEEKDAY_LONG } from '../lib/formatDate.js'
 
 const copy = adminCopy.closetWeek
+const edit = copy.edit
+const slotWords = adminCopy.closetToday.answers.slotWords
+
+const dayName = (iso) => WEEKDAY_LONG.format(new Date(iso))
+/** The server's refusal in its own words, else ours. */
+const detailOf = (res, fallback = null) =>
+  typeof res.body?.detail === 'string' ? res.body.detail : fallback
 
 /**
  * Closet → Week (#562): the seven days holding `?day=` (this week when left
@@ -53,6 +75,32 @@ export default function AdminClosetWeek() {
   const [wored, setWored] = useState({})
   const buttons = useRef({})
   const panelId = useId()
+  // Editing (#563): one write at a time, the line under the acted-on day,
+  // what changed (day -> slot -> the piece that left), the days the follow-on
+  // check moved (day -> the day that moved it), the days being planned again,
+  // and the text the page's one live region announces.
+  const busyRef = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [last, setLast] = useState(null)
+  const [changes, setChanges] = useState({})
+  const [moves, setMoves] = useState({})
+  const [pending, setPending] = useState([])
+  const [announce, setAnnounce] = useState('')
+  const [reloadable, setReloadable] = useState(false)
+  const focusLast = useRef(false)
+  // Leaving the page, or reading another week, stops a running loop.
+  const controller = useRef(new AbortController())
+  const alive = useRef(true)
+
+  useEffect(() => {
+    alive.current = true
+    controller.current = new AbortController()
+    const stop = controller.current
+    return () => {
+      alive.current = false
+      stop.abort()
+    }
+  }, [dayParam])
 
   useEffect(() => {
     const shown = held.current
@@ -124,6 +172,15 @@ export default function AdminClosetWeek() {
     setFocusDay(null)
   }, [focusDay, week])
 
+  useEffect(() => {
+    if (!last || !focusLast.current) return
+    focusLast.current = false
+    const target =
+      document.querySelector(`[data-week-undo="${last.day}"]`) ??
+      document.querySelector(`[data-week-status="${last.day}"]`)
+    target?.focus()
+  }, [last])
+
   const days = week?.days ?? []
 
   /** Wore this recorded: read the week again, with the same day open. */
@@ -144,13 +201,388 @@ export default function AdminClosetWeek() {
     setParams({ day })
   }
 
-  const last = days.at(-1)?.day
+  /** Run one write at a time; the page's controls are disabled meanwhile. */
+  async function guarded(work) {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(true)
+    setAlert(null)
+    setReloadable(false)
+    try {
+      await work(controller.current.signal)
+    } finally {
+      busyRef.current = false
+      if (alive.current) setBusy(false)
+    }
+  }
+
+  function refuse(res) {
+    setAlert(detailOf(res, edit.writeFailed))
+  }
+
+  /** The one source of truth: read the week again after a write. */
+  async function readAgain() {
+    const read = await loadWeek(dayParam)
+    if (!alive.current) return null
+    if (!read.ok) {
+      setAlert(edit.savedReadFailed)
+      setReloadable(true)
+      return null
+    }
+    held.current = read.body
+    setWeek(read.body)
+    return read.body
+  }
+
+  /** The line under the acted-on day, and what it changed. */
+  function show({ day, text, undo = null, diff = null, moved = [], refused }) {
+    setChanges(diff?.changed ?? {})
+    setMoves(Object.fromEntries(moved.map((moved_) => [moved_, day])))
+    setLast({ day, text, undo, refused: Boolean(refused) })
+    setAnnounce(text)
+    focusLast.current = true
+  }
+
+  const context = () => ({ today: held.current.today })
+  const entryOf = (body, day) => body.days.find((item) => item.day === day)
+
+  const onPin = (entry) =>
+    guarded(async () => {
+      const pinned = entry.state !== 'pinned'
+      const res = await pinDay(entry.day, pinned)
+      if (!res.ok) return refuse(res)
+      if (!(await readAgain())) return undefined
+      show({
+        day: entry.day,
+        text: statusText(
+          'pin',
+          {
+            day: entry.day,
+            pinned,
+            swapped: Boolean(entry.plan?.lead?.swapped),
+          },
+          context(),
+        ),
+        undo: { kind: 'pin', pinned: !pinned },
+      })
+      return undefined
+    })
+
+  /** An occasion or Bike press, or Back to the usual (`field` null). */
+  const onOverride = (entry, field, value) =>
+    guarded(async () => {
+      const before = held.current
+      const old = entry.override
+        ? {
+            occasion: entry.override.occasion ?? null,
+            bike: entry.override.bike ?? null,
+          }
+        : null
+      const put = field
+        ? await setOverride(entry.day, entry, field, value)
+        : await putOverride(entry.day, { occasion: null, bike: null })
+      if (!put.ok) return refuse(put)
+      // DELETE has no body: it unpins when the day's effective row changes.
+      const pinned = entry.state === 'pinned'
+      const unpinned =
+        put.body?.unpinned ??
+        (pinned &&
+          (entry.occasion !== entry.usual.occasion ||
+            entry.bike !== entry.usual.bike))
+      const plan = await planDays(entry.day, 1, 'fill')
+      const moved = plan.ok ? (plan.body.moved ?? []) : []
+      const after = await readAgain()
+      if (!after) return undefined
+      const now = entryOf(after, entry.day)
+      const diff = weekChanges(before, after)
+      const undo = { kind: 'override', old, repin: Boolean(unpinned), moved }
+      show({
+        day: entry.day,
+        text: plan.ok
+          ? statusText(
+              'override',
+              {
+                day: entry.day,
+                occasion: now.occasion,
+                bike: now.bike,
+                usual: now.usual,
+                back: !now.override,
+                pieces: pieceCount(diff.changed[entry.day]),
+                unpinned,
+                moved,
+              },
+              context(),
+            )
+          : statusText(
+              'answer',
+              { day: entry.day, replanFailed: true, error: detailOf(plan) },
+              context(),
+            ),
+        undo,
+        diff,
+        moved,
+      })
+      return undefined
+    })
+
+  const onSwap = (entry, slot, tile) =>
+    guarded(async () => {
+      const before = held.current
+      const was = entry.plan.lead.garments.find((piece) => piece.slot === slot)
+      const res = await swapPiece(entry.day, slot, tile.id)
+      if (!res.ok) return refuse(res)
+      const moved = res.body?.moved ?? []
+      const after = await readAgain()
+      if (!after) return undefined
+      const wasPinned = entry.state === 'pinned'
+      show({
+        day: entry.day,
+        text: statusText(
+          'swap',
+          {
+            day: entry.day,
+            word: slotWords[slot] ?? slot,
+            newName: tile.name,
+            oldName: was.name,
+            wasPinned,
+            moved,
+          },
+          context(),
+        ),
+        undo: { kind: 'swap', slot, oldId: was.id, wasPinned, moved },
+        diff: weekChanges(before, after),
+        moved,
+      })
+      return undefined
+    })
+
+  /** An answer: the feedback row, the unpin when pinned, then a re-plan. */
+  const onAnswer = (entry, tile, kind) =>
+    guarded(async () => {
+      const before = held.current
+      const saved = await answerPiece(entry.day, tile.id, kind, entry.occasion)
+      if (!saved.ok) return refuse(saved)
+      const existed = saved.status === 200
+      const feedbackId = existed ? null : saved.body.id
+      const wasPinned = entry.state === 'pinned'
+      let failed = false
+      let error = null
+      let moved = []
+      if (wasPinned) {
+        const off = await pinDay(entry.day, false)
+        if (!off.ok) {
+          failed = true
+          error = detailOf(off)
+        }
+      }
+      if (!failed) {
+        const plan = await planDays(entry.day, 1, 'replace')
+        if (plan.ok) moved = plan.body.moved ?? []
+        else {
+          failed = true
+          error = detailOf(plan)
+        }
+      }
+      const after = await readAgain()
+      if (!after) return undefined
+      const undo = feedbackId
+        ? { kind: 'answer', feedbackId, wasPinned, moved }
+        : null
+      if (failed) {
+        show({
+          day: entry.day,
+          text: statusText(
+            'answer',
+            { day: entry.day, replanFailed: true, error },
+            context(),
+          ),
+          undo,
+        })
+        return undefined
+      }
+      const now = entryOf(after, entry.day)
+      const newlyStale = after.days
+        .filter((item) => {
+          const old = entryOf(before, item.day)
+          return (
+            item.day !== entry.day &&
+            kind === 'never_for_occasion' &&
+            item.occasion === entry.occasion &&
+            item.stale === 'turned_down' &&
+            old?.stale !== 'turned_down'
+          )
+        })
+        .map((item) => item.day)
+      show({
+        day: entry.day,
+        text: statusText(
+          'answer',
+          {
+            day: entry.day,
+            kind,
+            occasion: entry.occasion,
+            word: slotWords[tile.slot] ?? tile.slot,
+            oldName: tile.name,
+            existed,
+            gone: !(now.plan?.lead?.garments ?? []).some(
+              (piece) => piece.slot === tile.slot,
+            ),
+            unpinned: wasPinned,
+            stale: newlyStale,
+            moved,
+          },
+          context(),
+        ),
+        undo,
+        diff: weekChanges(before, after),
+        moved,
+      })
+      return undefined
+    })
+
+  /** Undo the last write through the same routes. */
+  const onUndo = () =>
+    guarded(async () => {
+      const done = last?.undo
+      if (!done) return undefined
+      const day = last.day
+      const before = held.current
+      let replanFailed = false
+      if (done.kind === 'pin') {
+        const res = await pinDay(day, done.pinned)
+        if (!res.ok) return refuse(res)
+      } else if (done.kind === 'override') {
+        const res = await putOverride(day, done.old ?? {})
+        if (!res.ok) return refuse(res)
+        if (done.repin) await pinDay(day, true)
+      } else if (done.kind === 'swap') {
+        const res = await swapPiece(day, done.slot, done.oldId)
+        if (!res.ok) return refuse(res)
+        if (!done.wasPinned) await pinDay(day, false)
+      } else if (done.kind === 'answer') {
+        const gone = await undoAnswer(done.feedbackId)
+        // A 404 means the rule is already gone: the same end.
+        if (!gone.ok && gone.status !== 404) return refuse(gone)
+        const plan = await planDays(day, 1, 'replace')
+        replanFailed = !plan.ok
+      }
+      const after = await readAgain()
+      if (!after) return undefined
+      show({
+        day,
+        text: statusText(
+          'undo',
+          {
+            day,
+            kind: done.kind,
+            moved: done.moved,
+            replanFailed,
+            wasPinned: done.wasPinned,
+          },
+          context(),
+        ),
+        diff: weekChanges(before, after),
+      })
+      return undefined
+    })
+
+  /** Redo this day and Plan this day: queue it, then one Try now. */
+  const onRun = (entry, kind) =>
+    guarded(async (signal) => {
+      const mode = kind === 'redo' ? 'redo' : 'fill'
+      const running = statusText(
+        kind === 'redo' ? 'redoRunning' : 'planning',
+        { day: entry.day },
+        context(),
+      )
+      setPending([entry.day])
+      setChanges({})
+      setMoves({})
+      setLast({ day: entry.day, text: running, undo: null, refused: false })
+      setAnnounce(running)
+      try {
+        const before = held.current
+        const res = await planDays(entry.day, 1, mode)
+        if (!res.ok) {
+          setLast(null)
+          return refuse(res)
+        }
+        let queue = null
+        if ((res.body.queued ?? []).includes(entry.day)) {
+          queue = await runQueue([entry.day], before.days, before.plan_budget, {
+            signal,
+            weekDay: dayParam,
+            onStep: ({ week: stepped }) => {
+              held.current = stepped
+              setWeek(stepped)
+            },
+          })
+        }
+        if (signal.aborted || !alive.current) return undefined
+        const after = queue?.week ?? (await readAgain())
+        if (!after) return undefined
+        if (queue?.week) {
+          held.current = after
+          setWeek(after)
+        }
+        const diff = weekChanges(before, after)
+        const moved = [...(res.body.moved ?? []), ...(queue?.moved ?? [])]
+        show({
+          day: entry.day,
+          text: statusText(
+            kind,
+            {
+              day: entry.day,
+              queue,
+              pieces: pieceCount(diff.changed[entry.day]),
+              moved,
+            },
+            context(),
+          ),
+          diff,
+          moved,
+          refused: queue?.stoppedBy === 'outage',
+        })
+        return undefined
+      } finally {
+        if (alive.current) setPending([])
+      }
+    })
+
+  const editing = {
+    busy,
+    last,
+    changes,
+    onOccasion: (entry, occasion) => onOverride(entry, 'occasion', occasion),
+    onBike: (entry) => onOverride(entry, 'bike', !entry.bike),
+    onBackToUsual: (entry) => onOverride(entry, null, null),
+    onPin,
+    onRedo: (entry) => onRun(entry, 'redo'),
+    onSwap,
+    onAnswer,
+    onUndo,
+  }
+
+  /** Notes the row shows until the next action. */
+  function extraNotes(entry) {
+    const notes = []
+    if (pending.includes(entry.day))
+      notes.push({ kind: 'queue', text: edit.beingPlanned })
+    if (moves[entry.day])
+      notes.push({
+        kind: 'note',
+        text: edit.movedNote(dayName(moves[entry.day])),
+      })
+    return notes
+  }
+
+  const lastDay = days.at(-1)?.day
   const away = week ? !days.some((entry) => entry.day === week.today) : false
   const empty = week && days.every((entry) => entry.state === null)
   const range = week
     ? copy.range(
         WEEKDAY_DAY.format(new Date(week.start)),
-        WEEKDAY_DAY.format(new Date(last)),
+        WEEKDAY_DAY.format(new Date(lastDay)),
       )
     : undefined
 
@@ -194,9 +626,26 @@ export default function AdminClosetWeek() {
         onRetry={() => setAttempt((n) => n + 1)}
       />
       {note && <p className={WEEK_NOTE}>{note}</p>}
+      <p role="status" className="sr-only">
+        {announce}
+      </p>
       {alert && (
         <p className="admin-error" role="alert">
-          {alert}
+          {alert}{' '}
+          {reloadable && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setReloadable(false)
+                setAlert(null)
+                keepOpen.current = open
+                setAttempt((n) => n + 1)
+              }}
+            >
+              {edit.reload}
+            </button>
+          )}
         </p>
       )}
       {week && empty && (
@@ -219,11 +668,22 @@ export default function AdminClosetWeek() {
                 buttonRef={(el) => {
                   buttons.current[entry.day] = el
                 }}
+                extraNotes={extraNotes(entry)}
+                actions={
+                  editable(entry, week)?.plan && (
+                    <PlanDayButton
+                      busy={busy}
+                      onPlan={() => onRun(entry, 'plan')}
+                    />
+                  )
+                }
                 onToggle={() => setOpen(open === entry.day ? null : entry.day)}
               >
                 <WeekDayDetails
                   entry={entry}
                   today={week.today}
+                  week={week}
+                  edit={editing}
                   done={Boolean(wored[entry.day])}
                   onWored={() => {
                     setWored((was) => ({ ...was, [entry.day]: true }))

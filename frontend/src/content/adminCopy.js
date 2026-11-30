@@ -556,6 +556,7 @@ export const adminCopy = {
       redoDay: 'Redo this day',
       redoPinned: 'Pinned days are kept by a redo.',
       planDay: 'Plan this day',
+      notPlanned: 'Not planned yet.',
       notThisDay: 'Not this day',
       swapDay: (name, day) => `Swap the ${name} on ${day}`,
       undo: 'Undo',

@@ -216,3 +216,72 @@ describe('Wore this', () => {
     await waitFor(() => expect(onFail).toHaveBeenCalledWith(copy.woreFailed))
   })
 })
+
+describe('WeekDayDetails edit mode', () => {
+  const week = { ...WEEK_READ, edit_until: '2026-11-24' }
+  const editing = (extra = {}) => ({
+    busy: false,
+    last: null,
+    changes: {},
+    onOccasion: vi.fn(),
+    onBike: vi.fn(),
+    onBackToUsual: vi.fn(),
+    onPin: vi.fn(),
+    onRedo: vi.fn(),
+    onSwap: vi.fn(),
+    onAnswer: vi.fn(),
+    onUndo: vi.fn(),
+    ...extra,
+  })
+
+  it('gives an editable day its controls, Swap and answers, without Build around', () => {
+    show(WAITING, { week, edit: editing() })
+    expect(
+      screen.getByRole('group', { name: 'Occasion for Wednesday' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Swap the top 1 on Wednesday' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(adminCopy.closetToday.buildAround)).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Not this day, top 1' }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps worn, past and far-off days read only', () => {
+    show(WORN, { week, edit: editing() })
+    expect(screen.queryByRole('button', { name: /^Swap/ })).toBeNull()
+    expect(screen.queryByRole('group', { name: /^Occasion for/ })).toBeNull()
+  })
+
+  it('keeps a day past edit_until read only', () => {
+    show(WAITING, {
+      week: { ...week, edit_until: '2026-11-10' },
+      edit: editing(),
+    })
+    expect(screen.queryByRole('button', { name: /^Swap/ })).toBeNull()
+  })
+
+  it('shows what the last write did to this day, with Undo, and "in for the"', async () => {
+    const edit = editing({
+      last: {
+        day: WAITING.day,
+        text: 'Pinned Wednesday. A redo keeps it.',
+        undo: { kind: 'pin' },
+      },
+      changes: { [WAITING.day]: { top: 'old shirt' } },
+    })
+    show(WAITING, { week, edit })
+    expect(
+      screen.getByText('Pinned Wednesday. A redo keeps it.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('in for the old shirt')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(edit.onUndo).toHaveBeenCalled()
+  })
+
+  it('says a not-planned day is not planned', () => {
+    show(NONE, { week, edit: editing() })
+    expect(screen.getByText('Not planned yet.')).toBeInTheDocument()
+  })
+})

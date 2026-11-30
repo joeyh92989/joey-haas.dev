@@ -42,6 +42,11 @@ const copy = adminCopy.closetToday
  * @param {(tile: object) => import('react').ReactNode} [props.status]
  * @param {(tile: object) => import('react').ReactNode} [props.inFor] A mono
  *   qualifier under the usage line ("in for the ...").
+ * @param {(tile: object) => string} [props.swapLabel] Swap's accessible
+ *   name; the Week page adds the day.
+ * @param {boolean} [props.canLock] Build around (and Save as owned) are
+ *   offered; the Week page passes `false`, since a stored week row never
+ *   holds a transient piece. Default `true`.
  * @param {boolean} [props.readOnly] A day shown without edits (the Week
  *   page's read): no Swap, Build around or Save as owned, so `onLock`,
  *   `onSwap` and `onSave` are not needed. The answers and status slots stay
@@ -58,6 +63,8 @@ export default function OutfitRows({
   answers,
   status,
   inFor,
+  swapLabel,
+  canLock = true,
   readOnly = false,
 }) {
   const { rows, aside } = boardLayout(garments)
@@ -99,13 +106,15 @@ export default function OutfitRows({
                     <button
                       type="button"
                       className={`${pieceBtn} ${ROW_BTN}`}
-                      aria-label={`${copy.swap} the ${tile.name}`}
+                      aria-label={
+                        swapLabel?.(tile) ?? `${copy.swap} the ${tile.name}`
+                      }
                       disabled={busy}
                       onClick={() => onSwap(tile.slot)}
                     >
                       {copy.swap}
                     </button>
-                    {tile.transient ? (
+                    {!canLock ? null : tile.transient ? (
                       <button
                         type="button"
                         className={`${pieceBtn} ${ROW_BTN}`}

@@ -146,4 +146,10 @@ describe('OutfitRows', () => {
       expect(row.querySelector('.outfit-row-status')).toBeEmptyDOMElement()
     }
   })
+
+  it('leaves out Build around and Save as owned with canLock false', () => {
+    setup({ canLock: false })
+    expect(screen.queryByText(adminCopy.closetToday.buildAround)).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Swap the/ })).toHaveLength(5)
+  })
 })

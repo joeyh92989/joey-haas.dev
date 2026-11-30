@@ -390,3 +390,23 @@ export const WEEK_FOOTNOTE =
   'grid gap-[0.15rem] border-t border-t-border pt-4 font-mono text-[0.75rem] leading-normal text-(--text-2) [&_p]:m-0'
 /** The page's quiet lines, under the header. */
 export const WEEK_NOTE = 'm-0 text-[0.875rem] text-[color:var(--text-2)]'
+
+// ---- Editing a day and redoing the week (#563) ----------------------------
+
+/** The controls between the notes and the outfit rows. */
+export const WEEK_CONTROLS = 'grid gap-2'
+export const WEEK_CONTROL_LABEL =
+  'm-0 font-mono text-[0.75rem] leading-normal text-(--text-2)'
+/** The occasion chips scroll sideways inside their own wrapper, never the page. */
+export const WEEK_CHIPS =
+  'flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 [&>*]:shrink-0'
+export const WEEK_CONTROL_ROW = 'flex flex-wrap items-center gap-2'
+/** The visible status line under an acted-on day, with Undo beside it. */
+export const WEEK_STATUS_LINE =
+  'm-0 flex flex-wrap items-baseline gap-x-2 border-l-[3px] border-l-(--highlight) py-[0.15rem] pl-[0.6rem] text-[0.875rem] text-(--text-2)'
+/** A refused redo: the warn text role, not the warn mark colour. */
+export const WEEK_REFUSED = 'text-(--warn-text)'
+/** The Redo the week confirm, and the Plan my week banner, under the header. */
+export const WEEK_CONFIRM = 'flex flex-wrap items-center gap-2'
+export const WEEK_BANNER = 'grid gap-2 p-4'
+export const WEEK_LOOP_LINE = 'm-0 text-[0.875rem] text-(--text-2)'

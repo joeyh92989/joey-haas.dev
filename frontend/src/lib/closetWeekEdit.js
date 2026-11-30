@@ -487,6 +487,8 @@ export function statusText(action, r, { today, now = Date.now() } = {}) {
       }
       return edit.undone + stays
     }
+    case 'planning':
+      return edit.planning(day)
     case 'redoRunning':
       return edit.redoRunning(day)
     case 'redo':
