@@ -2,9 +2,11 @@
 // database has no garments, so the filled states are routed here, in the
 // page, over the signed-in session. The shapes are the ones the unit tests
 // use. Nothing is written: a PATCH, POST or DELETE answers with the body,
-// except Today's feedback and re-plan, which are stateful per page (#552).
+// except Today's feedback and re-plan, which are stateful per page (#552),
+// and the Week's Wore this (#562), which marks today worn per page.
 
 import { LITERAL_FUNNEL } from '../src/testing/funnelFixture.js'
+import { WEEK_READ } from '../src/testing/weekFixture.js'
 
 const PIXEL =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg=='
@@ -224,8 +226,49 @@ export const REPLANNED = {
   },
 }
 
-/** Routes `/api/closet/**` to the fixtures above on `page`. */
-export async function mockCloset(page) {
+const DAY_MS = 24 * 3600 * 1000
+const shiftDay = (iso, n) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY_MS)
+    .toISOString()
+    .slice(0, 10)
+
+/**
+ * The week read (#562) for the week holding `day`: the fixture's week (a
+ * Sunday on, today a Tuesday) moved by whole weeks, with every day string
+ * moved with it. `today` is the server's, so it never moves. Today's row
+ * is not stale, so it can be marked worn; once it is, its row is worn.
+ */
+export function weekBody(day, { today, worn }) {
+  const weeks = Math.floor(
+    (Date.parse(`${day}T00:00:00Z`) -
+      Date.parse(`${WEEK_READ.start}T00:00:00Z`)) /
+      (7 * DAY_MS),
+  )
+  const body = JSON.parse(
+    JSON.stringify(WEEK_READ).replace(/"(\d{4}-\d{2}-\d{2})"/g, (_, iso) =>
+      JSON.stringify(shiftDay(iso, weeks * 7)),
+    ),
+  )
+  body.today = today
+  for (const entry of body.days) {
+    if (entry.day !== today) continue
+    entry.stale = null
+    if (worn && entry.plan) {
+      entry.state = 'worn'
+      entry.queue_state = null
+      entry.plan.worn_garments = entry.plan.lead.garments.map((g) => g.id)
+    }
+  }
+  return body
+}
+
+/**
+ * Routes `/api/closet/**` to the fixtures above on `page`. `today` is the
+ * server's day for the Week page (default: the fixture's Tuesday); a
+ * Saturday there makes Tomorrow a day of the next week.
+ */
+export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
+  let worn = false
   // The feedback rows this page has saved; Today's plan follows them.
   let rows = []
   let nextId = 1
@@ -263,6 +306,10 @@ export async function mockCloset(page) {
       rows = rows.filter((r) => r.id !== id)
       return route.fulfill({ status: 204 })
     }
+    if (pathname === '/api/closet/wore' && request.method() === 'POST') {
+      worn = true
+      return route.fulfill({ status: 201, json: {} })
+    }
     if (pathname === '/api/closet/plan' && request.method() === 'POST')
       return json(rows.length ? REPLANNED : TODAY)
     if (request.method() !== 'GET') return json(request.postDataJSON?.() ?? {})
@@ -271,6 +318,10 @@ export async function mockCloset(page) {
       return json({ garments: GARMENTS, counts })
     if (pathname.startsWith('/api/closet/garments/')) return json(GARMENTS[0])
     if (pathname === '/api/closet/today') return json(TODAY)
+    if (pathname === '/api/closet/week') {
+      const day = new URL(request.url()).searchParams.get('day') ?? today
+      return json(weekBody(day, { today, worn }))
+    }
     if (pathname === '/api/closet/review') return json(REVIEW)
     if (pathname === '/api/closet/candidates')
       return json({

@@ -14,6 +14,7 @@ const WIDTHS = [
 const ROUTES = [
   '/admin/closet/today',
   '/admin/closet',
+  '/admin/closet/week',
   '/admin/closet/review',
   '/admin/closet/profile',
   '/admin/closet/add',
@@ -377,6 +378,193 @@ for (const [theme, size] of THEMES.flatMap((t) =>
         (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
       ),
     ).toEqual([])
+  })
+}
+
+// Closet → Week (#562): the read-only ledger. The mock's server day is a
+// Tuesday (2026-11-10) in a Sunday-to-Saturday week; a Saturday case moves it.
+const WEEK_SIZES = [WIDTHS[0], WIDTHS[1], WIDTHS[2]]
+const ledgerRows = (page) => page.locator('ol.week-ledger > li')
+const sideways = (page) =>
+  page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  )
+async function axeFresh(page) {
+  await page.mouse.move(1, 1)
+  await page.waitForTimeout(400)
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa'])
+    .analyze()
+  return results.violations
+    .filter((v) => GATED.includes(v.impact))
+    .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+}
+
+for (const size of WEEK_SIZES) {
+  test(`Week ledger, days and funnel at ${size.width}px`, async ({ page }) => {
+    await open(page, '/admin/closet/week', size)
+    const rows = ledgerRows(page)
+    await expect(rows).toHaveCount(7)
+    const words = [
+      'Nothing recorded',
+      'Worn',
+      'Pinned',
+      'Projected',
+      'Projected',
+      'Not planned yet',
+      'Projected',
+    ]
+    for (const [i, word] of words.entries())
+      await expect(rows.nth(i)).toContainText(word)
+    // Today is marked and open; Tomorrow is marked.
+    await expect(rows.nth(2)).toHaveAttribute('data-today', 'true')
+    await expect(rows.nth(2)).toContainText('Today')
+    await expect(rows.nth(3)).toContainText('Tomorrow')
+    await expect(
+      rows.nth(2).locator('button[aria-expanded]').first(),
+    ).toHaveAttribute('aria-expanded', 'true')
+
+    // A not-planned day opens in place, with its line and no outfit.
+    const empty = rows.nth(5).locator('button[aria-expanded]').first()
+    await empty.click()
+    await expect(empty).toHaveAttribute('aria-expanded', 'true')
+    await expect(rows.nth(5)).toContainText('The weekly plan fills it.')
+    await expect(
+      rows.nth(2).locator('button[aria-expanded]').first(),
+    ).toHaveAttribute('aria-expanded', 'false')
+
+    // Open a planned day: its funnel table opens in place.
+    await rows.nth(4).locator('button[aria-expanded]').first().click()
+    await expect(
+      rows.nth(4).getByRole('list', { name: 'Alternatives' }),
+    ).toBeVisible()
+    await expect(rows.nth(4).locator('table')).toHaveCount(0)
+    await rows
+      .nth(4)
+      .getByRole('button', { name: 'How these were picked' })
+      .click()
+    await expect(rows.nth(4).locator('table')).toBeVisible()
+    expect(await sideways(page)).toBeLessThanOrEqual(0)
+  })
+
+  test(`Week Tomorrow opens and focuses tomorrow at ${size.width}px`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/week', size)
+    const rows = ledgerRows(page)
+    // Collapse tomorrow's neighbour first: Tomorrow must open its own row.
+    const tomorrow = page.getByRole('button', { name: 'Tomorrow', exact: true })
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('Tab')
+      if (await tomorrow.evaluate((el) => el === document.activeElement)) break
+    }
+    await expect(tomorrow).toBeFocused()
+    await page.keyboard.press('Enter')
+    const button = rows.nth(3).locator('button[aria-expanded]').first()
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await expect(button).toBeFocused()
+    await expect(page).toHaveURL(/day=2026-11-11/)
+    await expect(
+      rows.nth(2).locator('button[aria-expanded]').first(),
+    ).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test(`Week on a Saturday: Tomorrow loads next week at ${size.width}px`, async ({
+    page,
+  }) => {
+    await page.unroute('**/api/closet/**')
+    await mockCloset(page, { today: '2026-11-14' })
+    await open(page, '/admin/closet/week', size)
+    const rows = ledgerRows(page)
+    await expect(rows.nth(6)).toHaveAttribute('data-today', 'true')
+    await page.getByRole('button', { name: 'Tomorrow', exact: true }).click()
+    await expect(page).toHaveURL(/day=2026-11-15/)
+    await expect(rows).toHaveCount(7)
+    await expect(rows.first()).toContainText('Sun, Nov 15')
+    await expect(
+      page.getByRole('button', { name: 'Back to this week' }),
+    ).toBeVisible()
+    const button = rows.first().locator('button[aria-expanded]').first()
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await expect(button).toBeFocused()
+    expect(await sideways(page)).toBeLessThanOrEqual(0)
+  })
+}
+
+for (const size of [WIDTHS[1], WIDTHS[2]]) {
+  test(`Week: Wore this on today's row writes and updates at ${size.width}px`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/week', size)
+    const rows = ledgerRows(page)
+    // Only today's row has it.
+    await expect(page.getByRole('button', { name: 'Wore this' })).toHaveCount(1)
+    const posted = page.waitForRequest(
+      (r) => r.url().endsWith('/api/closet/wore') && r.method() === 'POST',
+    )
+    await page.getByRole('button', { name: 'Wore this' }).click()
+    const body = (await posted).postDataJSON()
+    expect(body.source).toBe('planned')
+    expect(body.garments.length).toBeGreaterThan(0)
+    // The week is read again: today reads Worn and stays open.
+    await expect(rows.nth(2)).toContainText('Worn')
+    await expect(rows.nth(2)).not.toContainText('Pinned')
+    await expect(rows.nth(2)).toContainText('Worn ✓')
+    await expect(page.getByRole('button', { name: 'Wore this' })).toHaveCount(0)
+  })
+}
+
+for (const size of [WIDTHS[0], WIDTHS[1]]) {
+  test(`Week: phone Closet segments scroll sideways at ${size.width}px`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/week', size)
+    const nav = page.getByRole('navigation', { name: 'Closet pages' })
+    await expect(nav).toBeVisible()
+    const info = await nav.evaluate((strip) => {
+      const box = strip.getBoundingClientRect()
+      const links = [...strip.querySelectorAll('a, button')]
+      const current = strip.querySelector('[aria-current="page"]')
+      const at = current.getBoundingClientRect()
+      return {
+        scrolls: strip.scrollWidth > strip.clientWidth,
+        overflowX: getComputedStyle(strip).overflowX,
+        current: current.textContent.trim(),
+        visible: at.left >= box.left - 0.5 && at.right <= box.right + 0.5,
+        short: links
+          .filter((el) => el.getBoundingClientRect().height < 43.5)
+          .map((el) => el.textContent.trim()),
+        count: links.length,
+      }
+    })
+    expect(info.count).toBeGreaterThanOrEqual(6)
+    expect(info.overflowX).toMatch(/auto|scroll/)
+    expect(info.current).toContain('Week')
+    expect(info.visible).toBe(true)
+    expect(info.short).toEqual([])
+    // At the narrowest width the strip really scrolls, and the page does not.
+    if (size.width === 320) expect(info.scrolls).toBe(true)
+    expect(await sideways(page)).toBeLessThanOrEqual(0)
+  })
+}
+
+for (const [theme, size] of THEMES.flatMap((t) =>
+  [WIDTHS[0], WIDTHS[2]].map((w) => [t, w]),
+)) {
+  test(`axe finds no serious violation on Week with a day, the funnel and the pieces open at ${size.width}px, ${theme}`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/week', size, theme)
+    // Today is open; add the funnel and the pieces.
+    await page.getByRole('button', { name: 'How these were picked' }).click()
+    await expect(page.locator('ol.week-ledger table')).toBeVisible()
+    await page.getByRole('button', { name: /This week’s pieces/ }).click()
+    await expect(
+      page.getByRole('button', { name: /This week’s pieces/ }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(await axeFresh(page)).toEqual([])
   })
 }
 
