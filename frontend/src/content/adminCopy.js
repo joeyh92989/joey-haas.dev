@@ -599,6 +599,7 @@ export const adminCopy = {
       movedToo: (days, from, many) =>
         ` ${days} moved too, so ${many ? 'they do' : 'it does'} not repeat ${from}.`,
       undone: 'Undone.',
+      undoneNoPin: 'Undone, but the pin could not be set back.',
       undoneStays: (days, many) =>
         ` ${days} ${many ? 'stay' : 'stays'} as re-planned.`,
       undoneAnswer: (day) => `Undone. ${day} is planned again by rules.`,

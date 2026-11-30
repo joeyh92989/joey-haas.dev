@@ -229,9 +229,15 @@ export default function AdminClosetWeek() {
   }
 
   /** The one source of truth: read the week again after a write. */
-  async function readAgain() {
-    const read = await loadWeek(dayParam)
-    if (!alive.current) return null
+  async function readAgain(signal) {
+    let read
+    try {
+      read = await loadWeek(dayParam, { signal })
+    } catch (error) {
+      if (error?.name === 'AbortError' || signal?.aborted) return null
+      read = { ok: false }
+    }
+    if (signal?.aborted || !alive.current) return null
     if (!read.ok) {
       setAlert(edit.savedReadFailed)
       setReloadable(true)
@@ -255,11 +261,12 @@ export default function AdminClosetWeek() {
   const entryOf = (body, day) => body.days.find((item) => item.day === day)
 
   const onPin = (entry) =>
-    guarded(async () => {
+    guarded(async (signal) => {
       const pinned = entry.state !== 'pinned'
-      const res = await pinDay(entry.day, pinned)
+      const res = await pinDay(entry.day, pinned, { signal })
+      if (signal.aborted) return undefined
       if (!res.ok) return refuse(res)
-      if (!(await readAgain())) return undefined
+      if (!(await readAgain(signal))) return undefined
       show({
         day: entry.day,
         text: statusText(
@@ -278,7 +285,7 @@ export default function AdminClosetWeek() {
 
   /** An occasion or Bike press, or Back to the usual (`field` null). */
   const onOverride = (entry, field, value) =>
-    guarded(async () => {
+    guarded(async (signal) => {
       const before = held.current
       const old = entry.override
         ? {
@@ -287,8 +294,13 @@ export default function AdminClosetWeek() {
           }
         : null
       const put = field
-        ? await setOverride(entry.day, entry, field, value)
-        : await putOverride(entry.day, { occasion: null, bike: null })
+        ? await setOverride(entry.day, entry, field, value, { signal })
+        : await putOverride(
+            entry.day,
+            { occasion: null, bike: null },
+            { signal },
+          )
+      if (signal.aborted) return undefined
       if (!put.ok) return refuse(put)
       // DELETE has no body: it unpins when the day's effective row changes.
       const pinned = entry.state === 'pinned'
@@ -297,9 +309,10 @@ export default function AdminClosetWeek() {
         (pinned &&
           (entry.occasion !== entry.usual.occasion ||
             entry.bike !== entry.usual.bike))
-      const plan = await planDays(entry.day, 1, 'fill')
+      const plan = await planDays(entry.day, 1, 'fill', { signal })
+      if (signal.aborted) return undefined
       const moved = plan.ok ? (plan.body.moved ?? []) : []
-      const after = await readAgain()
+      const after = await readAgain(signal)
       if (!after) return undefined
       const now = entryOf(after, entry.day)
       const diff = weekChanges(before, after)
@@ -334,13 +347,14 @@ export default function AdminClosetWeek() {
     })
 
   const onSwap = (entry, slot, tile) =>
-    guarded(async () => {
+    guarded(async (signal) => {
       const before = held.current
       const was = entry.plan.lead.garments.find((piece) => piece.slot === slot)
-      const res = await swapPiece(entry.day, slot, tile.id)
+      const res = await swapPiece(entry.day, slot, tile.id, { signal })
+      if (signal.aborted) return undefined
       if (!res.ok) return refuse(res)
       const moved = res.body?.moved ?? []
-      const after = await readAgain()
+      const after = await readAgain(signal)
       if (!after) return undefined
       const wasPinned = entry.state === 'pinned'
       show({
@@ -366,9 +380,16 @@ export default function AdminClosetWeek() {
 
   /** An answer: the feedback row, the unpin when pinned, then a re-plan. */
   const onAnswer = (entry, tile, kind) =>
-    guarded(async () => {
+    guarded(async (signal) => {
       const before = held.current
-      const saved = await answerPiece(entry.day, tile.id, kind, entry.occasion)
+      const saved = await answerPiece(
+        entry.day,
+        tile.id,
+        kind,
+        entry.occasion,
+        { signal },
+      )
+      if (signal.aborted) return undefined
       if (!saved.ok) return refuse(saved)
       const existed = saved.status === 200
       const feedbackId = existed ? null : saved.body.id
@@ -377,21 +398,23 @@ export default function AdminClosetWeek() {
       let error = null
       let moved = []
       if (wasPinned) {
-        const off = await pinDay(entry.day, false)
+        const off = await pinDay(entry.day, false, { signal })
+        if (signal.aborted) return undefined
         if (!off.ok) {
           failed = true
           error = detailOf(off)
         }
       }
       if (!failed) {
-        const plan = await planDays(entry.day, 1, 'replace')
+        const plan = await planDays(entry.day, 1, 'replace', { signal })
+        if (signal.aborted) return undefined
         if (plan.ok) moved = plan.body.moved ?? []
         else {
           failed = true
           error = detailOf(plan)
         }
       }
-      const after = await readAgain()
+      const after = await readAgain(signal)
       if (!after) return undefined
       const undo = feedbackId
         ? { kind: 'answer', feedbackId, wasPinned, moved }
@@ -450,31 +473,42 @@ export default function AdminClosetWeek() {
 
   /** Undo the last write through the same routes. */
   const onUndo = () =>
-    guarded(async () => {
+    guarded(async (signal) => {
       const done = last?.undo
       if (!done) return undefined
       const day = last.day
       const before = held.current
       let replanFailed = false
+      let pinFailed = false
+      // A pin set back that did not take: the undo happened, the pin did not.
+      const repin = async (pinned) => {
+        const res = await pinDay(day, pinned, { signal })
+        if (!signal.aborted && !res.ok) pinFailed = true
+      }
       if (done.kind === 'pin') {
-        const res = await pinDay(day, done.pinned)
+        const res = await pinDay(day, done.pinned, { signal })
+        if (signal.aborted) return undefined
         if (!res.ok) return refuse(res)
       } else if (done.kind === 'override') {
-        const res = await putOverride(day, done.old ?? {})
+        const res = await putOverride(day, done.old ?? {}, { signal })
+        if (signal.aborted) return undefined
         if (!res.ok) return refuse(res)
-        if (done.repin) await pinDay(day, true)
+        if (done.repin) await repin(true)
       } else if (done.kind === 'swap') {
-        const res = await swapPiece(day, done.slot, done.oldId)
+        const res = await swapPiece(day, done.slot, done.oldId, { signal })
+        if (signal.aborted) return undefined
         if (!res.ok) return refuse(res)
-        if (!done.wasPinned) await pinDay(day, false)
+        if (!done.wasPinned) await repin(false)
       } else if (done.kind === 'answer') {
-        const gone = await undoAnswer(done.feedbackId)
+        const gone = await undoAnswer(done.feedbackId, { signal })
+        if (signal.aborted) return undefined
         // A 404 means the rule is already gone: the same end.
         if (!gone.ok && gone.status !== 404) return refuse(gone)
-        const plan = await planDays(day, 1, 'replace')
+        const plan = await planDays(day, 1, 'replace', { signal })
         replanFailed = !plan.ok
       }
-      const after = await readAgain()
+      if (signal.aborted) return undefined
+      const after = await readAgain(signal)
       if (!after) return undefined
       show({
         day,
@@ -486,10 +520,12 @@ export default function AdminClosetWeek() {
             moved: done.moved,
             replanFailed,
             wasPinned: done.wasPinned,
+            pinFailed,
           },
           context(),
         ),
         diff: weekChanges(before, after),
+        refused: pinFailed,
       })
       return undefined
     })
@@ -510,7 +546,8 @@ export default function AdminClosetWeek() {
       setAnnounce(running)
       try {
         const before = held.current
-        const res = await planDays(entry.day, 1, mode)
+        const res = await planDays(entry.day, 1, mode, { signal })
+        if (signal.aborted) return undefined
         if (!res.ok) {
           setLast(null)
           return refuse(res)
@@ -529,7 +566,7 @@ export default function AdminClosetWeek() {
         }
         if (alive.current) setAsking(false)
         if (signal.aborted || !alive.current) return undefined
-        const after = queue?.week ?? (await readAgain())
+        const after = queue?.week ?? (await readAgain(signal))
         if (!after) return undefined
         if (queue?.week) {
           held.current = after
@@ -583,8 +620,8 @@ export default function AdminClosetWeek() {
   }
 
   /** The week's closing line, from the queue's result and the two reads. */
-  async function finishWeek({ kind, before, queue, targets, planned }) {
-    const after = queue?.week ?? (await readAgain())
+  async function finishWeek({ kind, before, queue, targets, planned, signal }) {
+    const after = queue?.week ?? (await readAgain(signal))
     if (!after) return
     if (queue?.week) {
       held.current = after
@@ -637,7 +674,10 @@ export default function AdminClosetWeek() {
       setLoopLine({ text: intro, refused: false })
       setAnnounce(intro)
       try {
-        const res = await planDays(targets.start, targets.span, 'redo')
+        const res = await planDays(targets.start, targets.span, 'redo', {
+          signal,
+        })
+        if (signal.aborted) return undefined
         if (!res.ok) {
           setLoopLine(null)
           return refuse(res)
@@ -648,7 +688,7 @@ export default function AdminClosetWeek() {
           onProgress: (text) => setLoopLine({ text, refused: false }),
         })
         if (signal.aborted || !alive.current) return undefined
-        await finishWeek({ kind: 'redo', before, queue, targets })
+        await finishWeek({ kind: 'redo', before, queue, targets, signal })
         return undefined
       } finally {
         if (alive.current) setPending([])
@@ -664,7 +704,8 @@ export default function AdminClosetWeek() {
       setLast(null)
       setChanges({})
       setLoopLine(null)
-      const res = await planDays(banner.start, banner.span, 'fill')
+      const res = await planDays(banner.start, banner.span, 'fill', { signal })
+      if (signal.aborted) return undefined
       if (!res.ok) return refuse(res)
       const queued = res.body.queued ?? []
       let queue = {
@@ -685,6 +726,7 @@ export default function AdminClosetWeek() {
         queue,
         planned,
         targets: { days: [], count: 0, pinned: [] },
+        signal,
       })
       return undefined
     })
@@ -739,6 +781,7 @@ export default function AdminClosetWeek() {
               <button
                 type="button"
                 className={btn('plain', 'sm')}
+                disabled={busy}
                 onClick={() => {
                   setNote(null)
                   setAlert(null)
@@ -752,6 +795,7 @@ export default function AdminClosetWeek() {
               <button
                 type="button"
                 className={btn('plain', 'sm')}
+                disabled={busy}
                 onClick={tomorrow}
               >
                 {copy.tomorrow}

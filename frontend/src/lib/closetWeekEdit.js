@@ -486,7 +486,7 @@ export function statusText(action, r, { today, now = Date.now() } = {}) {
           stays
         )
       }
-      return edit.undone + stays
+      return (r.pinFailed ? edit.undoneNoPin : edit.undone) + stays
     }
     case 'planning':
       return edit.planning(day)

@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { adminCopy } from '../content/adminCopy.js'
 import { addDays, honestyLines, weekPieces } from '../lib/closetWeek.js'
@@ -41,7 +41,18 @@ function serve(routes) {
 
 function Where() {
   const { search } = useLocation()
-  return <p data-testid="search">{search}</p>
+  const go = useNavigate()
+  return (
+    <>
+      <p data-testid="search">{search}</p>
+      <button
+        type="button"
+        onClick={() => go('/admin/closet/week?day=2026-11-18')}
+      >
+        test-go-next-week
+      </button>
+    </>
+  )
 }
 
 function renderAt(path = '/admin/closet/week') {
@@ -678,6 +689,75 @@ describe('AdminClosetWeek editing', () => {
     ).toBeInTheDocument()
     expect(calls.filter((c) => c.path === '/plans/queue/run')).toHaveLength(1)
     expect(calls.find((c) => c.path === '/week/plan').body.mode).toBe('redo')
+  })
+
+  it('stops a write chain when the page is left, and when ?day= changes', async () => {
+    for (const how of ['unmount', 'navigate']) {
+      const state = { week: clone(BIG) }
+      let release
+      const calls = editServer(state, {
+        'POST /plans/2026-11-10/pin': async () => {
+          await new Promise((resolve) => {
+            release = resolve
+          })
+          return reply(200, {})
+        },
+      })
+      const view = renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      await userEvent.click(screen.getByRole('button', { name: 'Unpin' }))
+      await waitFor(() => expect(release).toBeTypeOf('function'))
+      const reads = calls.filter((c) => c.path === '/week').length
+      if (how === 'unmount') view.unmount()
+      else
+        await userEvent.click(
+          screen.getByRole('button', { name: 'test-go-next-week' }),
+        )
+      const afterNav = calls.filter((c) => c.path === '/week').length
+      release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      // The old chain read nothing more, and put no line on the new week.
+      expect(calls.filter((c) => c.path === '/week').length).toBe(
+        how === 'unmount' ? reads : afterNav,
+      )
+      expect(screen.queryByText(/Unpinned Tuesday/)).toBeNull()
+      view.unmount()
+    }
+  })
+
+  it('says so when Undo could not set the pin back', async () => {
+    const state = { week: clone(BIG) }
+    const tile = {
+      ...BIG.days[3].plan.lead.garments[2],
+      id: 'pick',
+      name: 'plain tee',
+    }
+    let pins = 0
+    editServer(state, {
+      'GET /candidates': () => reply(200, { candidates: [tile] }),
+      'POST /plans/2026-11-11/swap': (body) => {
+        const entry = mutate(state, '2026-11-11', { state: 'pinned' })
+        if (body.garment_id === 'pick') entry.plan.lead.garments[2] = tile
+        return reply(200, { moved: [] })
+      },
+      'POST /plans/2026-11-11/pin': () => {
+        pins += 1
+        return reply(500, {})
+      },
+    })
+    await openWednesday()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Swap the top 1 on Wednesday' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: /plain tee/ }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(
+      (await screen.findAllByText('Undone, but the pin could not be set back.'))
+        .length,
+    ).toBeGreaterThan(0)
+    expect(pins).toBe(1)
   })
 
   it('offers Plan this day on a day with no plan', async () => {
