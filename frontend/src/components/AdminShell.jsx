@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import AccountMenu from './AccountMenu.jsx'
 import NavSheet from './NavSheet.jsx'
@@ -234,11 +234,27 @@ function AreaSubnav({
   // One stable ref per sheet segment, so focus can go back to it.
   const refs = useRef({})
   const refFor = (label) => (refs.current[label] ??= { current: null })
+  // The segments scroll sideways when they do not fit (the Closet has six):
+  // bring the current one into view by moving the strip alone. scrollIntoView
+  // would scroll the window too, against the browser's restored position.
+  const navRef = useRef(null)
+  useEffect(() => {
+    const strip = navRef.current
+    const current = strip?.querySelector('[aria-current]')
+    if (!strip || !current || strip.scrollWidth <= strip.clientWidth) return
+    // Both share an offsetParent, so the difference is the offset in the strip.
+    const left = current.offsetLeft - strip.offsetLeft
+    const right = left + current.offsetWidth
+    if (left < strip.scrollLeft) strip.scrollLeft = left
+    else if (right > strip.scrollLeft + strip.clientWidth)
+      strip.scrollLeft = right - strip.clientWidth
+  }, [here?.to])
   return (
     <>
       <div className={cx('admin-phone-top', PHONE_TOP)}>
         <AccountMenu variant="pill" {...account} />
         <nav
+          ref={navRef}
           aria-label={`${area.label} pages`}
           className={cx('admin-subnav', SUBNAV)}
         >

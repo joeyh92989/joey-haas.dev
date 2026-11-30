@@ -388,6 +388,24 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   tokens are the one place raw colour values are allowed (a garment's colour
   is data, the same in both themes). Fixtures for new closet API bodies come
   from the backend's response shape.
+  **Closet Week (#562, read only).** `/admin/closet/week` is `AdminClosetWeek`: the
+  seven days holding `?day=` from `GET /api/closet/week` (`lib/closetWeek.js` has the
+  helpers: `loadWeek`, `shownTiles`, `woreTarget`, `weekPieces`, `honestyLines`).
+  "Today" is the server's, never the browser's. The ledger is `WeekDayRow` (an `h2`
+  holding the disclosure button, with an empty `actions` slot for #563) over
+  `WeekDayDetails` (the shared `WeatherStrip`, `OutfitRows readOnly`, the reason,
+  alternatives, "How these were picked" with `FunnelTable`); `WeekPieces` is the
+  shut-by-default "This week's pieces" panel (its body is always mounted, `hidden`
+  when shut). A worn day shows `entry.worn` (the server's tiles for what was worn),
+  never the plan's lead. Only today's row has Wore this (`POST /api/closet/wore`, no
+  Undo); it stays off once recorded, and a failed re-read says so. The state words
+  are words first, the glyph only repeats them (aria-hidden). Day buttons ring with
+  the admin standard `outline-offset-2 outline-ring`. The Closet subnav has six
+  segments, so on a phone the `AdminShell` strip scrolls sideways and moves the
+  current segment into view by setting the strip's `scrollLeft` (no
+  `scrollIntoView`, which would move the window); there is no More sheet. The
+  fixture `src/testing/weekFixture.js` is `backend/tests/fixtures/week_read.json`
+  (a vitest compares them; refresh with `WRITE_WEEK_READ_FIXTURE=1`).
 
 - **The admin Book page (#334).** `/admin/shelf/comics/:id/:slug`
   (`AdminComicVolume.jsx`, keyed per `id/slug` in `App.jsx`) is the twin of

@@ -131,4 +131,19 @@ describe('OutfitRows', () => {
     expect(screen.getByText('Deep Sea')).toBeInTheDocument()
     expect(screen.queryByText('Indigo')).toBeNull()
   })
+
+  it('readOnly hides Swap, Build around and Save as owned, and keeps the slots empty', () => {
+    const garments = [
+      ...GARMENTS,
+      tile('top', 't9', 'trial shirt', { transient: true }),
+    ]
+    render(<OutfitRows garments={garments} readOnly />)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(document.querySelector('.outfit-row-acts')).toBeNull()
+    expect(screen.getByText('wool coat')).toBeInTheDocument()
+    for (const row of document.querySelectorAll('.outfit-row')) {
+      expect(row.querySelector('.outfit-row-fb')).toBeEmptyDOMElement()
+      expect(row.querySelector('.outfit-row-status')).toBeEmptyDOMElement()
+    }
+  })
 })

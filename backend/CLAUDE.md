@@ -156,7 +156,18 @@ only while its item is public. Admin routes stay keyed by id.
   one. `POST /week/plan` takes 1-7 days, runs under `job_lock` and answers 409 when
   busy, and commits per day: a failed run leaves earlier days stored and a re-run
   converges. `POST /plans/{day}/pin`: 404 with no row, 409 when worn. None of these
-  routes is in `JOB_ROUTES`.
+  routes is in `JOB_ROUTES`. **`GET /week?day=` (#562) is the read-only week:** seven
+  days from the Sunday of `day` (`week_span`, `WEEK_START`; day within 7 back to 14
+  ahead, else 422), each day's stored row under `effective()`'s key with `read_row`'s
+  state, queue fields (`queue_fields`, shared with `answer()`), notes and `stale`
+  (`inactive` or `turned_down`, never fixed here; a worn row is never stale), plus the
+  weather. A worn row also carries `worn`: its `worn_garments` (de-duplicated, in order) resolved into the plan's tile shape
+  (`qualifier` null, `transient` false; a deleted garment has no tile; a garment with
+  no category has a null `slot`), else null, for the whole week in one
+  `Garment.id.in_()` select plus one for photos; the week's rows are one `day.between`
+  select; a pinned row is stale only when `inactive`; the lead is not what was worn. It
+  plans, stores, deletes and commits nothing and takes no `job_lock`. `WEEK_START`
+  (Sunday) is the one place #560 moves the week's first day.
 - **Planning queue** (#558, migration `0035`): `outfit_plans` gains `queue_state`
   (`none`, `waiting`, `running`, `failed`), `queue_attempts` (strikes) and `queue_note`;
   `profile.plan_budget` (default 4, 0..20) is the nightly drain's call count. `store()`

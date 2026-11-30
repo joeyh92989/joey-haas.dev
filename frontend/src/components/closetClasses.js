@@ -306,3 +306,87 @@ export const GARMENT_WEARS = 'inline-flex items-center gap-2'
 export const GARMENT_METER =
   'block h-1 w-16 overflow-hidden rounded-[2px] bg-muted [&_i]:block [&_i]:h-full [&_i]:bg-primary'
 export const GARMENT_TRAIL_CELL = 'text-right whitespace-nowrap'
+
+// ---- The Week page (#562) ----
+
+/** The ledger: one card per day, with no list marks. It is the container the
+ *  rows' phone layout asks the width of (860px, as the shell's phone is). */
+export const WEEK_LEDGER = '@container m-0 grid list-none gap-2 p-0'
+/** A day's card: a projected day has a dashed edge, today an inset bar (both
+ *  repeat the state word and the Today mark, never carry them alone). */
+export const WEEK_DAY =
+  'group/week data-[dashed=true]:border-dashed data-[today=true]:shadow-[inset_3px_0_0_var(--highlight)]'
+/** A day's header button: the whole row, date, what, look and state. Stacks
+ *  under 860px (date and state, then what, then look). */
+export const WEEK_DAY_BUTTON =
+  "group/day grid min-h-14 w-full grid-cols-[5.5rem_16.5rem_minmax(8rem,1fr)_auto] items-center gap-x-4 gap-y-[0.35rem] px-4 py-[0.7rem] text-left [grid-template-areas:'date_what_look_st'] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring @max-[860px]:min-h-11 @max-[860px]:grid-cols-[minmax(0,1fr)_auto] @max-[860px]:px-3 @max-[860px]:[grid-template-areas:'date_st'_'what_what'_'look_look']"
+export const WEEK_DATE =
+  '[grid-area:date] grid leading-[1.2] @max-[860px]:flex @max-[860px]:items-baseline @max-[860px]:gap-2'
+export const WEEK_DATE_TEXT =
+  'font-display text-[1.125rem] leading-[1.2] font-medium text-foreground'
+/** The month and day under the weekday. */
+export const WEEK_DATE_SUB =
+  'font-mono text-[0.75rem] font-normal text-(--text-2)'
+/** A mark in the state column ("Tomorrow"). It sits inside the day's h2, so it
+ *  sets its own family and weight. */
+export const WEEK_MARK =
+  'font-sans text-[0.8125rem] font-normal text-[color:var(--text-2)]'
+/** "Today": the highlighter on its ink, as the status mark draws it. */
+export const WEEK_TODAY_MARK =
+  'rounded-[4px] bg-(--highlight) px-[0.35rem] font-mono text-[0.6875rem] leading-normal font-semibold text-(--highlight-ink)'
+export const WEEK_WHAT = '[grid-area:what] grid min-w-0 gap-[0.05rem]'
+/** The row's text sits in the day's h2: set the family and weight here. A
+ *  worn day mutes it with the colour, never an opacity. */
+export const WEEK_OCC =
+  'font-sans text-[0.875rem] font-normal text-foreground group-data-[state=worn]/week:text-(--text-2)'
+/** Where the occasion comes from, and the weather line. */
+export const WEEK_SRC =
+  'font-mono text-[0.75rem] leading-[1.4] font-normal text-(--text-2)'
+/** "changed for this day": --badge, 4.5:1 on the card (contrast.test.js). */
+export const WEEK_SRC_CHANGED =
+  'font-mono text-[0.75rem] leading-[1.4] font-normal text-(--badge)'
+export const WEEK_LOOK =
+  '[grid-area:look] flex min-w-0 items-center gap-3 @max-[860px]:flex-col @max-[860px]:items-start @max-[860px]:gap-[0.35rem]'
+export const WEEK_NAMES =
+  'min-w-0 font-sans text-[0.8125rem] leading-[1.35] font-normal text-(--text-2) [overflow-wrap:anywhere]'
+export const WEEK_ST =
+  '[grid-area:st] flex flex-wrap items-center justify-end gap-2 justify-self-end'
+/** The state word in its box: the word is the state; the dashed or solid
+ *  edge and the glyph only repeat it. */
+export const WEEK_STATE =
+  'inline-flex items-center gap-[0.3rem] rounded-[4px] border border-dashed border-border px-[0.4rem] font-mono text-[0.75rem] leading-normal whitespace-nowrap text-(--text-2) data-[state=pinned]:border-solid data-[state=pinned]:border-foreground data-[state=pinned]:font-semibold data-[state=pinned]:text-foreground data-[state=worn]:border-solid data-[state=worn]:border-current'
+export const WEEK_CARET =
+  'inline-block text-[0.75rem] text-(--text-2) transition-transform group-aria-expanded/day:rotate-90 motion-reduce:transition-none'
+/** The notes under a row: a list, gone when empty. */
+export const WEEK_NOTES =
+  'm-0 grid list-none gap-[0.2rem] px-4 pb-[0.7rem] @max-[860px]:px-3'
+export const WEEK_NOTE_ITEM =
+  'border-l-[3px] border-l-(--warn) pl-2 text-[0.8125rem] leading-[1.4] text-foreground data-[kind=queue]:[border-left-style:dashed]'
+/** An open day's body, below its notes. */
+export const WEEK_BODY =
+  'grid gap-[0.9rem] border-t border-t-border px-4 pt-[0.9rem] pb-4 @max-[860px]:p-3'
+/** The slot #563's buttons go in; it takes no room while empty. */
+export const WEEK_ACTIONS = 'flex flex-wrap gap-2 empty:hidden'
+export const WEEK_ALTS = 'grid list-none gap-3'
+export const WEEK_ALT = 'flex items-center gap-3'
+export const WEEK_HOW = 'grid gap-2'
+/** The pieces, the footnote and the ledger sit a rem apart. */
+export const WEEK_PAGE = 'grid gap-4'
+export const WEEK_HOW_NOTE =
+  'm-0 font-mono text-[0.75rem] leading-normal text-(--text-2)'
+/** The pieces panel's list: grouped by the first day each is needed. */
+export const WEEK_NEED = 'grid gap-2'
+export const WEEK_NEED_HEAD =
+  'm-0 pt-2 pb-[0.2rem] font-mono text-[0.75rem] font-normal text-(--text-2)'
+export const WEEK_NEED_LIST = 'm-0 grid list-none p-0'
+export const WEEK_NEED_ITEM =
+  'flex items-center gap-[0.6rem] border-t border-t-border py-[0.35rem]'
+export const WEEK_NEED_NAME =
+  'min-w-0 flex-auto text-[0.875rem] text-foreground [overflow-wrap:anywhere]'
+export const WEEK_NEED_DAYS =
+  'flex-none text-right font-mono text-[0.75rem] font-normal text-(--text-2)'
+/** The page's honesty lines, quiet text. */
+export const WEEK_FOOTNOTE =
+  'grid gap-[0.15rem] border-t border-t-border pt-4 font-mono text-[0.75rem] leading-normal text-(--text-2) [&_p]:m-0'
+/** The page's quiet lines, under the header. */
+export const WEEK_NOTE = 'm-0 text-[0.875rem] text-[color:var(--text-2)]'

@@ -126,7 +126,7 @@ export const PHONE_TOP = 'mb-4 flex flex-wrap items-center gap-2'
  *  controls. A safety net on `overflow-x`: a badge must never widen the page
  *  (the focus ring still fits in the 4px padding). */
 export const SUBNAV =
-  'flex min-w-0 flex-auto gap-[2px] overflow-x-auto rounded-[var(--radius)] border border-line-card bg-secondary p-1'
+  'flex min-w-0 flex-auto gap-[2px] overflow-x-auto rounded-[var(--radius)] border border-line-card bg-secondary px-2 py-1 [scroll-padding-inline:0.5rem]'
 
 // ---- The account menu (#503) ----
 

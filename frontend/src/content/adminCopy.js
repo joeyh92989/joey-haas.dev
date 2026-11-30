@@ -493,4 +493,98 @@ export const adminCopy = {
     backToCloset: '← Closet',
     title: 'Garment',
   },
+  closetWeek: {
+    title: 'This week',
+    // The title of a week that is not the server's current one.
+    titleNext: 'Next week',
+    titleLast: 'Last week',
+    titleOf: (day) => `Week of ${day}`,
+    range: (from, to) => `${from} to ${to}`,
+    tomorrow: 'Tomorrow',
+    backToWeek: 'Back to this week',
+    todayMark: 'Today',
+    tomorrowMark: 'Tomorrow',
+    // A ?day= past the server's window goes back to this week.
+    outOfRange: 'That day is outside the weeks shown. Showing this week.',
+    // Moving to another week failed; the week on screen stays.
+    moveFailed: 'Could not load that week. This one is still showing.',
+    emptyTitle: 'This week is not planned yet.',
+    emptyLine:
+      'Today plans its own day, and the nightly job plans tomorrow. Plan the week arrives with the week editor.',
+    emptyAction: 'Open Today',
+    // The state word on a day's row. The glyph beside it only repeats it.
+    state: {
+      projected: 'Projected',
+      pinned: 'Pinned',
+      worn: 'Worn',
+      notMarkedWorn: 'Not marked worn',
+      nothingRecorded: 'Nothing recorded',
+      notPlanned: 'Not planned yet',
+    },
+    // The queue line. The note stores the cause only; the prefix is here.
+    queueWaitingTonight: (time) =>
+      `Waiting for the model. It tries again tonight at about ${time}.`,
+    queueWaitingToday: 'Waiting for the model. Try now is on Today.',
+    queueRunning: 'Being planned now…',
+    queueFailed: 'The model could not rank this after three tries.',
+    queueFailedWhy: (note) =>
+      `The model could not rank this after three tries: ${note}`,
+    staleInactive: 'Out of date: a piece in it is no longer in the closet.',
+    staleTurnedDown: 'Out of date: a piece in it was turned down for this day.',
+    // The footnote's honesty lines.
+    rulePicks: 'Rule picks, not ranked by the model',
+    rankedByModel: 'Ranked by the model',
+    rankedMixed: (model, rule) =>
+      `${model} ${model === 1 ? 'day' : 'days'} ranked by the model, ${rule} rule ${rule === 1 ? 'pick' : 'picks'}`,
+    pinnedDays: (n) => `${n} ${n === 1 ? 'day' : 'days'} pinned`,
+    wornDays: (n) => `${n} ${n === 1 ? 'day' : 'days'} worn`,
+    textRanked: (n) =>
+      `${n} ${n === 1 ? 'piece' : 'pieces'} ranked from text for lack of a photo.`,
+    allRankedFromPhotos: 'Every model-ranked piece was ranked from its photo.',
+    fromNormals: (days, months) =>
+      `${days} planned from ${months} normals, not a forecast.`,
+    allForecast: 'Every day is planned from a forecast.',
+    waitingDays: (days, time) =>
+      `${days} waiting for the model. The queue next runs tonight at about ${time}.`,
+    timezone: 'Days follow America/Denver.',
+    // A day's row (#562).
+    bikeSuffix: ', by bike',
+    sourceUsual: 'usual week',
+    sourceChanged: 'changed for this day',
+    weatherForecast: (low, high) => `${low}° to ${high}°, forecast`,
+    weatherNormals: (low, high, month) =>
+      `${low}° to ${high}°, ${month} normals: no forecast this far out`,
+    // The glyph beside the state word only repeats it.
+    glyph: { projected: '◇', pinned: '◆', worn: '✓', none: '○' },
+    openToday: 'Open Today',
+    // An open day.
+    notPlannedOpen:
+      'Nothing is planned for this day. Today plans its own day, and the nightly job plans tomorrow.',
+    planOnToday: 'Plan it on Today',
+    howPicked: 'How these were picked',
+    rankedFromText: 'Ranked by the model from text, with no photos.',
+    rulePicksLine: 'Rule picks, not ranked by the model.',
+    woreThis: 'Wore this',
+    recording: 'Recording…',
+    wore: 'Recorded as worn.',
+    // Wore this was recorded but the week could not be read again.
+    woreReadFailed: 'Recorded as worn. The week could not be read again.',
+    woreFailed: 'Could not record that. The day is unchanged.',
+    wornMissing: (n) =>
+      `${n} ${n === 1 ? 'piece' : 'pieces'} worn that ${n === 1 ? 'is' : 'are'} no longer in the closet`,
+    alternatives: 'Alternatives',
+    // This week's pieces.
+    piecesTitle: 'This week’s pieces',
+    piecesSummary: (n) =>
+      `${n} ${n === 1 ? 'piece' : 'pieces'} · for laundry and bags`,
+    piecesNone: 'Nothing planned from today on.',
+    firstNeededToday: 'First needed today',
+    firstNeeded: (day) => `First needed ${day}`,
+    once: 'once',
+    // "Friday and Saturday", "Mon, Wed and Fri".
+    listAnd: (items) =>
+      items.length < 3
+        ? items.join(' and ')
+        : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`,
+  },
 }

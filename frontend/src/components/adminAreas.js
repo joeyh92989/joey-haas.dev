@@ -80,6 +80,7 @@ export const ADMIN_AREAS = [
     description: 'what to wear, what to keep',
     pages: [
       { to: '/admin/closet/today', label: 'Today' },
+      { to: '/admin/closet/week', label: 'Week' },
       { to: '/admin/closet', label: 'Closet' },
       { to: '/admin/closet/add', label: 'Add', badge: 'intake.closet' },
       { to: '/admin/closet/review', label: 'Review' },

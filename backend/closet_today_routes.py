@@ -43,6 +43,10 @@
   and records `worn_garments`. The nightly step and GET /today never
   overwrite a pinned or worn row; an explicit re-plan unpins. `make_week`
   commits per day: a failed run leaves earlier days stored, a re-run converges.
+  `GET /week?day=` (#562) is the read: the seven stored rows of the week holding
+  `day` (Sunday first), each with its queue fields, notes and a `stale` label
+  (`inactive` or `turned_down`), plus the cached weather. It plans, stores and
+  deletes nothing, takes no `job_lock` and is not a job route.
 
 - **The plan queue** (#558): `store()` marks a plan stored without a model
   answer (the week engine's rows, a day-plan whose model call failed or was
@@ -156,6 +160,11 @@ WEARS_WINDOW_DAYS = 30
 FEEDBACK_DAYS_AHEAD = 7
 # PUT/DELETE /days/{day} take today or a day up to this many days ahead.
 OVERRIDE_DAYS_AHEAD = 14
+# GET /week: the page's week starts on this weekday (Monday is 0; Sunday).
+WEEK_START = 6  # #560 replaces this with profile.plan_day
+# GET /week answers a day from this many days back to OVERRIDE_DAYS_AHEAD ahead.
+WEEK_READ_BACK = 7
+WEEK_READ_AHEAD = OVERRIDE_DAYS_AHEAD
 # GET /days answers at most this many dates.
 DAYS_RANGE_MAX = 31
 WEEK_DAYS_MAX = 7
@@ -207,6 +216,22 @@ def is_outage(note: str | None) -> bool:
 
 def owner_today() -> date:
     return datetime.now(OWNER_TZ).date()
+
+
+def week_span(day: date) -> date:
+    """The `WEEK_START` weekday on or before `day`: the first day of its week."""
+    return day - timedelta(days=(day.weekday() - WEEK_START) % 7)
+
+
+def queue_fields(row: OutfitPlan | None) -> dict[str, str | None]:
+    """The plan queue's two fields as a day read shows them. No stored row
+    reads null; a pinned or worn row is never drained, so it reads as not
+    queued (`none`, no note). Shared by `answer()` and `read_row()`."""
+    if row is None:
+        return {"queue_state": None, "queue_note": None}
+    if row.state != OutfitPlanState.PROJECTED:
+        return {"queue_state": "none", "queue_note": None}
+    return {"queue_state": row.queue_state.value, "queue_note": row.queue_note}
 
 
 def _unprocessable(detail: str) -> HTTPException:
@@ -273,6 +298,27 @@ class WeekDayOut(BaseModel):
 
 class WeekOut(BaseModel):
     days: list[WeekDayOut]
+
+
+class WeekReadDayOut(BaseModel):
+    day: date
+    occasion: str
+    bike: bool
+    override: DayOverrideOut | None
+    state: str | None
+    plan: dict[str, Any] | None
+    notes: list[str]
+    queue_state: str | None
+    queue_note: str | None
+    stale: str | None
+    worn: list[dict[str, Any]] | None
+    weather: dict[str, Any]
+
+
+class WeekReadOut(BaseModel):
+    today: date
+    start: date
+    days: list[WeekReadDayOut]
 
 
 class PinIn(BaseModel):
@@ -1058,6 +1104,91 @@ def create_closet_today_router(
             return None
         return str(lock) if lock in await active_ids(session, {lock}) else None
 
+    async def read_row(
+        session: AsyncSession, row: OutfitPlan | None, day: date, occasion: str
+    ) -> dict[str, Any]:
+        """What a stored row says about itself, read and never fixed: its
+        state, queue fields (`queue_fields`), notes, and `stale` (`inactive`
+        or `turned_down`, the tests `GET /today` plans again on). A worn row is
+        the day's record, so it is never stale, and a pinned one is stale only
+        when it names an inactive piece (`GET /today` unpins it then). Writes
+        nothing."""
+        body = dict(row.body) if row is not None else None
+        stale = None
+        if row is not None and row.state != OutfitPlanState.WORN:
+            if await names_inactive(session, body):
+                stale = "inactive"
+            elif row.state == OutfitPlanState.PROJECTED and (
+                await names_turned_down(session, body, day, occasion)
+            ):
+                # a pinned row is the owner's choice: /today serves it as is
+                stale = "turned_down"
+        return {
+            "state": row.state.value if row is not None else None,
+            **queue_fields(row),
+            "notes": list((body or {}).get("notes") or []),
+            "stale": stale,
+        }
+
+    async def worn_tiles_for(
+        session: AsyncSession, rows: list[OutfitPlan | None]
+    ) -> list[list[dict[str, Any]] | None]:
+        """Each worn row's `worn_garments` as tiles (the plan's tile shape),
+        in order and de-duplicated, every garment and photo resolved in one
+        select each across all the rows; an id with no garment (deleted) has no
+        tile. None for a row that is not worn."""
+        wanted: list[list[uuid.UUID] | None] = []
+        for row in rows:
+            if row is None or row.state != OutfitPlanState.WORN:
+                wanted.append(None)
+                continue
+            ids: list[uuid.UUID] = []
+            for g in (row.body or {}).get("worn_garments") or []:
+                try:
+                    one = uuid.UUID(str(g))
+                except ValueError:
+                    continue
+                if one not in ids:
+                    ids.append(one)
+            wanted.append(ids)
+        every = {i for ids in wanted if ids for i in ids}
+        garments: dict[uuid.UUID, Garment] = {}
+        with_photo: set[uuid.UUID] = set()
+        if every:
+            garments = {
+                g.id: g
+                for g in await session.scalars(
+                    select(Garment).where(Garment.id.in_(every))
+                )
+            }
+            with_photo = set(
+                await session.scalars(
+                    select(GarmentImage.garment_id).where(
+                        GarmentImage.garment_id.in_(every)
+                    )
+                )
+            )
+
+        def tile(g: Garment) -> dict[str, Any]:
+            slot = g.category.value if g.category is not None else None
+            return {
+                "slot": slot,
+                "id": str(g.id),
+                "name": g.name or (f"unnamed {slot}" if slot else "unnamed piece"),
+                "primary_color": g.primary_color,
+                "color_name": g.color_name,
+                "primary_hex": g.primary_hex,
+                "secondary_hex": g.secondary_hex,
+                "image": _image_url(g, g.id in with_photo),
+                "qualifier": None,
+                "transient": False,
+            }
+
+        return [
+            None if ids is None else [tile(garments[i]) for i in ids if i in garments]
+            for ids in wanted
+        ]
+
     async def answer(
         session: AsyncSession,
         day: date,
@@ -1074,15 +1205,8 @@ def create_closet_today_router(
             if plan is not None and queued
             else None
         )
-        # A pinned or worn row is never drained: it reads as not queued.
-        queued_row = row is not None and row.state == OutfitPlanState.PROJECTED
         return {
-            "queue_state": (
-                (row.queue_state.value if queued_row else "none")
-                if row is not None
-                else None
-            ),
-            "queue_note": row.queue_note if queued_row else None,
+            **queue_fields(row),
             "plan": plan,
             "planned_just_now": just_now,
             "worn": await worn_today(session, day),
@@ -1164,6 +1288,62 @@ def create_closet_today_router(
             )
             await session.commit()
         return await answer(session, day, plan, True)
+
+    @router.get("/week", response_model=WeekReadOut)
+    async def read_week(
+        day: date | None = None, session: AsyncSession = Depends(get_session)
+    ) -> dict[str, Any]:
+        """The week holding `day` (default today), stored plans only: it plans,
+        stores, deletes and commits nothing and takes no `job_lock`."""
+        now = today()
+        day = now if day is None else day
+        if (
+            not now - timedelta(days=WEEK_READ_BACK)
+            <= day
+            <= now + timedelta(days=WEEK_READ_AHEAD)
+        ):
+            raise _unprocessable(
+                f"day must be from {WEEK_READ_BACK} days back to "
+                f"{WEEK_READ_AHEAD} days ahead"
+            )
+        start = week_span(day)
+        last = start + timedelta(days=6)
+        profile = profile_out(await load_profile(session))
+        overrides = {
+            r.day: r
+            for r in await session.scalars(
+                select(ClosetDayOverride).where(
+                    ClosetDayOverride.day.between(start, last)
+                )
+            )
+        }
+        hours = await weather.hours_for_day(session, start, last)
+        stored_rows = {
+            (r.day, r.occasion, r.bike): r
+            for r in await session.scalars(
+                select(OutfitPlan).where(OutfitPlan.day.between(start, last))
+            )
+        }
+        days = []
+        keyed = []
+        for d in (start + timedelta(days=i) for i in range(7)):
+            override = overrides.get(d)
+            occasion, bike = effective(profile, override, d)
+            keyed.append(
+                (d, override, occasion, bike, stored_rows.get((d, occasion, bike)))
+            )
+        worn = await worn_tiles_for(session, [k[4] for k in keyed])
+        for (d, override, occasion, bike, row), tiles in zip(keyed, worn, strict=True):
+            days.append(
+                {
+                    **_day_out(profile, d, override),
+                    **await read_row(session, row, d, occasion),
+                    "plan": dict(row.body) if row is not None else None,
+                    "worn": tiles,
+                    "weather": _weather_out(closet.read_weather(hours, d), bike, d),
+                }
+            )
+        return {"today": now, "start": start, "days": days}
 
     @router.post("/plan", response_model=TodayOut)
     async def replan(

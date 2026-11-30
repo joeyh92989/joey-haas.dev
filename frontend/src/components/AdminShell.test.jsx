@@ -63,6 +63,20 @@ describe('AdminShell on a desktop', () => {
     ).not.toHaveAttribute('aria-current')
   })
 
+  it('lists Week after Today in the Closet page list', () => {
+    renderAt('/admin/closet/week')
+    const list = screen.getByRole('navigation', { name: 'Closet pages' })
+    expect(
+      within(list)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Today', 'Week', 'Closet', 'Add', 'Review', 'Profile'])
+    expect(within(list).getByRole('link', { name: 'Week' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
   it('marks only the longest matching page current', () => {
     renderAt('/admin/closet/profile')
     const list = screen.getByRole('navigation', { name: 'Closet pages' })
@@ -268,6 +282,75 @@ describe('AdminShell on a phone', () => {
     expect(
       within(sub).getByRole('link', { name: 'Closet' }),
     ).not.toHaveAttribute('aria-current')
+  })
+
+  it('lists Week after Today', () => {
+    renderAt('/admin/closet/week')
+    const sub = screen.getByRole('navigation', { name: 'Closet pages' })
+    expect([...sub.querySelectorAll('a')].map((el) => el.textContent)).toEqual([
+      'Today',
+      'Week',
+      'Closet',
+      'Add',
+      'Review',
+      'Profile',
+    ])
+    expect(within(sub).getByRole('link', { name: 'Week' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  describe('when the segments overflow', () => {
+    const size = (proto, name, value) =>
+      Object.defineProperty(proto, name, { configurable: true, get: value })
+    // Put back whatever the prototype had (jsdom's own getters), not nothing.
+    const NAMES = ['scrollWidth', 'clientWidth', 'offsetLeft', 'offsetWidth']
+    const saved = {}
+    beforeEach(() => {
+      for (const name of NAMES)
+        saved[name] = Object.getOwnPropertyDescriptor(
+          HTMLElement.prototype,
+          name,
+        )
+    })
+    afterEach(() => {
+      for (const name of NAMES) {
+        if (saved[name])
+          Object.defineProperty(HTMLElement.prototype, name, saved[name])
+        else delete HTMLElement.prototype[name]
+      }
+    })
+
+    it('scrolls the strip to the current segment and leaves the window alone', () => {
+      size(HTMLElement.prototype, 'scrollWidth', () => 600)
+      size(HTMLElement.prototype, 'clientWidth', () => 280)
+      size(HTMLElement.prototype, 'offsetWidth', () => 100)
+      size(HTMLElement.prototype, 'offsetLeft', function () {
+        return this.hasAttribute('aria-current') ? 450 : 0
+      })
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+      const scrollIntoView = vi.fn()
+      Element.prototype.scrollIntoView = scrollIntoView
+      try {
+        renderAt('/admin/closet/profile')
+      } finally {
+        delete Element.prototype.scrollIntoView
+      }
+      const sub = screen.getByRole('navigation', { name: 'Closet pages' })
+      // Right edge 550 less the 280 visible.
+      expect(sub.scrollLeft).toBe(270)
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when the strip fits', () => {
+      size(HTMLElement.prototype, 'scrollWidth', () => 280)
+      size(HTMLElement.prototype, 'clientWidth', () => 280)
+      renderAt('/admin/closet/profile')
+      const sub = screen.getByRole('navigation', { name: 'Closet pages' })
+      expect(sub.scrollLeft).toBe(0)
+    })
   })
 
   it("marks the Closet segment on a garment's page", () => {
