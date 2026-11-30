@@ -3,6 +3,7 @@ import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import FilterChips from '../components/FilterChips.jsx'
 import OutfitBoard from '../components/OutfitBoard.jsx'
+import WeatherStrip from '../components/WeatherStrip.jsx'
 import OutfitRows from '../components/OutfitRows.jsx'
 import { Swatch } from '../components/OutfitSwatches.jsx'
 import FunnelPanel from '../components/FunnelTable.jsx'
@@ -76,17 +77,11 @@ import {
   TODAY_ALTS,
   TODAY_CARD,
   TODAY_FOOTNOTE,
-  TODAY_HIGH,
-  TODAY_HOURS,
   TODAY_KICKER,
-  TODAY_LOW,
   TODAY_PICK,
   TODAY_REASON,
-  TODAY_SENTENCE,
   TODAY_SHEET_BODY,
   TODAY_STATUS,
-  TODAY_TEMPS,
-  TODAY_WEATHER,
   TODAY_WORN,
 } from '../components/closetClasses.js'
 
@@ -113,33 +108,6 @@ function todayPath(choice) {
     bike: String(choice.bike),
   })
   return `/api/closet/today?${query}`
-}
-
-/** The morning low, the afternoon high, the read and the hours. */
-function WeatherStrip({ weather }) {
-  return (
-    <section
-      className={`${closetCard} today-weather ${TODAY_WEATHER}`}
-      aria-label={adminCopy.closetToday.weather}
-    >
-      <p className={`today-temps ${TODAY_TEMPS}`}>
-        <span className={`today-low ${TODAY_LOW}`}>{weather.low}°</span>
-        <span aria-hidden="true"> → </span>
-        <span className="visually-hidden"> {adminCopy.closetToday.to} </span>
-        <span className={`today-high ${TODAY_HIGH}`}>{weather.high}°</span>
-      </p>
-      <p className={`today-sentence ${TODAY_SENTENCE}`}>{weather.sentence}</p>
-      {weather.hours?.length > 0 && (
-        <ol className={`today-hours ${TODAY_HOURS}`}>
-          {weather.hours.map((hour) => (
-            <li key={hour.label}>
-              <span>{hour.label}</span> {hour.temp}°
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  )
 }
 
 /** Match this…: a garment from the closet, or a photo of one. */

@@ -56,6 +56,9 @@ function renderAt(path = '/admin/closet/week') {
 afterEach(() => vi.unstubAllGlobals())
 
 /** The seven day rows (the notes and rows inside them are list items too). */
+/** A row's disclosure button: the one in its h2. */
+const dayButton = (li) =>
+  within(within(li).getByRole('heading', { level: 2 })).getByRole('button')
 const ledger = () => Array.from(document.querySelector('.week-ledger').children)
 
 describe('AdminClosetWeek', () => {
@@ -74,10 +77,7 @@ describe('AdminClosetWeek', () => {
     const today = items.find((li) => li.getAttribute('aria-current') === 'date')
     expect(today).toHaveTextContent('Tue, Nov 10')
     expect(today).toHaveTextContent('Today')
-    expect(within(today).getByRole('button')).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    )
+    expect(dayButton(today)).toHaveAttribute('aria-expanded', 'true')
     expect(items[3]).toHaveTextContent('Tomorrow')
     // Every day names its state word.
     expect(items[0]).toHaveTextContent('Nothing recorded')
@@ -89,7 +89,7 @@ describe('AdminClosetWeek', () => {
     serve({ '': reply(200, WEEK_READ) })
     renderAt()
     await screen.findAllByRole('heading', { level: 2 })
-    const buttons = within(ledger()[0]).getAllByRole('button')
+    const buttons = [dayButton(ledger()[0])]
     await userEvent.click(buttons[0])
     expect(buttons[0]).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(buttons[0])
@@ -102,7 +102,9 @@ describe('AdminClosetWeek', () => {
     await screen.findAllByRole('heading', { level: 2 })
     expect(fetchMock.mock.calls[0][0]).toMatch(/week\?day=2026-11-12$/)
     const open = within(document.querySelector('.week-ledger'))
-      .getAllByRole('button', { expanded: true })
+      .getAllByRole('heading', { level: 2 })
+      .map((h) => within(h).getByRole('button'))
+      .filter((b) => b.getAttribute('aria-expanded') === 'true')
       .map((b) => b.textContent)
     expect(open).toHaveLength(1)
     expect(open[0]).toContain('Nov 12')
@@ -152,7 +154,7 @@ describe('AdminClosetWeek', () => {
     await screen.findAllByRole('heading', { level: 2 })
     await userEvent.click(screen.getByRole('button', { name: copy.tomorrow }))
     const tomorrow = ledger()[3]
-    const button = within(tomorrow).getByRole('button')
+    const button = dayButton(tomorrow)
     await waitFor(() => expect(button).toHaveFocus())
     expect(button).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByTestId('search')).toHaveTextContent('?day=2026-11-11')
@@ -163,7 +165,7 @@ describe('AdminClosetWeek', () => {
     serve({ 'day=2026-11-11': reply(200, WEEK_READ) })
     renderAt('/admin/closet/week?day=2026-11-11')
     await screen.findAllByRole('heading', { level: 2 })
-    const button = within(ledger()[3]).getByRole('button')
+    const button = dayButton(ledger()[3])
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(screen.getByRole('button', { name: copy.tomorrow }))
@@ -190,7 +192,7 @@ describe('AdminClosetWeek', () => {
       ).toBeInTheDocument(),
     )
     expect(fetchMock.mock.calls[1][0]).toMatch(/week\?day=2026-11-15$/)
-    const first = within(ledger()[0]).getByRole('button')
+    const first = dayButton(ledger()[0])
     await waitFor(() => expect(first).toHaveFocus())
     expect(first).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(screen.getByRole('button', { name: copy.backToWeek }))
@@ -243,5 +245,66 @@ describe('AdminClosetWeek', () => {
       Array.from(footnote.querySelectorAll('p')).map((p) => p.textContent),
     ).toEqual(lines)
     expect(footnote).toHaveTextContent(copy.timezone)
+  })
+
+  it('records Wore this on today, reads the week again and shows Worn with no Undo', async () => {
+    const current = {
+      ...WEEK_READ,
+      days: WEEK_READ.days.map((d) =>
+        d.day === WEEK_READ.today ? { ...d, stale: null } : d,
+      ),
+    }
+    const worn = {
+      ...current,
+      days: current.days.map((d) =>
+        d.day === current.today ? { ...d, state: 'worn' } : d,
+      ),
+    }
+    let reads = 0
+    const fetchMock = vi.fn(async (url, init) => {
+      if (init?.method === 'POST') return reply(201, { worn: {} })
+      reads += 1
+      return reply(200, reads === 1 ? current : worn)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    // Only today's open row offers it.
+    expect(screen.getAllByRole('button', { name: copy.woreThis })).toHaveLength(
+      1,
+    )
+    await userEvent.click(screen.getByRole('button', { name: copy.woreThis }))
+    await waitFor(() => expect(reads).toBe(2))
+    const today = ledger()[2]
+    await waitFor(() =>
+      expect(dayButton(today)).toHaveTextContent(copy.state.worn),
+    )
+    expect(dayButton(today)).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByRole('button', { name: copy.woreThis })).toBeNull()
+    expect(screen.queryByRole('button', { name: /undo/i })).toBeNull()
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => init?.method === 'POST',
+    )
+    expect(JSON.parse(post[1].body).source).toBe('planned')
+  })
+
+  it('puts a failed Wore this in the page alert and leaves the row as it was', async () => {
+    const current = {
+      ...WEEK_READ,
+      days: WEEK_READ.days.map((d) =>
+        d.day === WEEK_READ.today ? { ...d, stale: null } : d,
+      ),
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) =>
+        init?.method === 'POST' ? reply(500, {}) : reply(200, current),
+      ),
+    )
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: copy.woreThis }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.woreFailed)
+    expect(dayButton(ledger()[2])).toHaveTextContent('Pinned')
   })
 })

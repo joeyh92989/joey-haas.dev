@@ -553,6 +553,19 @@ export const adminCopy = {
     // The glyph beside the state word only repeats it.
     glyph: { projected: '◇', pinned: '◆', worn: '✓', none: '○' },
     openToday: 'Open Today',
+    // An open day.
+    notPlannedOpen: 'The weekly plan fills it.',
+    planOnToday: 'Plan it on Today',
+    howPicked: 'How these were picked',
+    rankedFromPhotos: 'Ranked by the model from photos.',
+    rankedFromText: 'Ranked by the model from text, with no photos.',
+    rulePicksLine: 'Rule picks, not ranked by the model.',
+    woreThis: 'Wore this',
+    recording: 'Recording…',
+    wore: 'Recorded as worn.',
+    woreFailed: 'Could not record that. The day is unchanged.',
+    wornLine: 'Worn ✓',
+    alternatives: 'Alternatives',
     // This week's pieces.
     piecesTitle: 'This week’s pieces',
     piecesSummary: (n) =>

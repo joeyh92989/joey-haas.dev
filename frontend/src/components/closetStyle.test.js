@@ -17,6 +17,8 @@ const FILES = [
   'pages/AdminClosetWeek.jsx',
   'components/WeekDayRow.jsx',
   'components/WeekPieces.jsx',
+  'components/WeekDayDetails.jsx',
+  'components/WeatherStrip.jsx',
   'pages/AdminClosetProfile.jsx',
   'pages/AdminGarment.jsx',
   'components/GarmentForm.jsx',

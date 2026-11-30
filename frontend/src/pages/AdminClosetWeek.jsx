@@ -9,6 +9,7 @@ import {
   WEEK_NOTE,
   btn,
 } from '../components/closetClasses.js'
+import WeekDayDetails from '../components/WeekDayDetails.jsx'
 import WeekDayRow from '../components/WeekDayRow.jsx'
 import WeekPieces from '../components/WeekPieces.jsx'
 import { adminCopy } from '../content/adminCopy.js'
@@ -41,6 +42,8 @@ export default function AdminClosetWeek() {
   const [focusDay, setFocusDay] = useState(null)
   const held = useRef(null)
   const loadedAttempt = useRef(-1)
+  // The day that stays open when the week is read again after Wore this.
+  const keepOpen = useRef(null)
   const buttons = useRef({})
   const panelId = useId()
 
@@ -78,12 +81,16 @@ export default function AdminClosetWeek() {
           setWeek(body)
           setAlert(null)
           const days = body.days.map((entry) => entry.day)
+          const keep = keepOpen.current
+          keepOpen.current = null
           setOpen(
-            dayParam && days.includes(dayParam)
-              ? dayParam
-              : days.includes(body.today)
-                ? body.today
-                : null,
+            keep && days.includes(keep)
+              ? keep
+              : dayParam && days.includes(dayParam)
+                ? dayParam
+                : days.includes(body.today)
+                  ? body.today
+                  : null,
           )
           setStatus('ok')
         }
@@ -108,6 +115,13 @@ export default function AdminClosetWeek() {
   }, [focusDay, week])
 
   const days = week?.days ?? []
+
+  /** Wore this recorded: read the week again, with the same day open. */
+  function reload() {
+    keepOpen.current = open
+    setAlert(null)
+    setAttempt((n) => n + 1)
+  }
 
   function tomorrow() {
     const day = addDays(week.today, 1)
@@ -190,7 +204,14 @@ export default function AdminClosetWeek() {
                   buttons.current[entry.day] = el
                 }}
                 onToggle={() => setOpen(open === entry.day ? null : entry.day)}
-              />
+              >
+                <WeekDayDetails
+                  entry={entry}
+                  today={week.today}
+                  onWored={reload}
+                  onFail={setAlert}
+                />
+              </WeekDayRow>
             ))}
           </ol>
           <WeekPieces

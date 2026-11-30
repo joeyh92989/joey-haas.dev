@@ -35,13 +35,17 @@ const copy = adminCopy.closetToday
  * @param {string|null} [props.lockId] The piece the plan was built around.
  * @param {boolean} [props.busy]
  * @param {boolean} [props.saving]
- * @param {(tile: object) => void} props.onLock
- * @param {(slot: string) => void} props.onSwap
- * @param {() => void} props.onSave
+ * @param {(tile: object) => void} [props.onLock] Not used when `readOnly`.
+ * @param {(slot: string) => void} [props.onSwap] Not used when `readOnly`.
+ * @param {() => void} [props.onSave] Not used when `readOnly`.
  * @param {(tile: object) => import('react').ReactNode} [props.answers]
  * @param {(tile: object) => import('react').ReactNode} [props.status]
  * @param {(tile: object) => import('react').ReactNode} [props.inFor] A mono
  *   qualifier under the usage line ("in for the ...").
+ * @param {boolean} [props.readOnly] A day shown without edits (the Week
+ *   page's read): no Swap, Build around or Save as owned, so `onLock`,
+ *   `onSwap` and `onSave` are not needed. The answers and status slots stay
+ *   empty unless the caller fills them.
  */
 export default function OutfitRows({
   garments,
@@ -54,6 +58,7 @@ export default function OutfitRows({
   answers,
   status,
   inFor,
+  readOnly = false,
 }) {
   const { rows, aside } = boardLayout(garments)
   const tiles = [...rows.flat(), ...aside]
@@ -89,38 +94,40 @@ export default function OutfitRows({
                   {tile.qualifier}
                 </span>
                 {inFor?.(tile)}
-                <span className={`outfit-row-acts ${ROW_ACTS}`}>
-                  <button
-                    type="button"
-                    className={`${pieceBtn} ${ROW_BTN}`}
-                    aria-label={`${copy.swap} the ${tile.name}`}
-                    disabled={busy}
-                    onClick={() => onSwap(tile.slot)}
-                  >
-                    {copy.swap}
-                  </button>
-                  {tile.transient ? (
+                {!readOnly && (
+                  <span className={`outfit-row-acts ${ROW_ACTS}`}>
                     <button
                       type="button"
                       className={`${pieceBtn} ${ROW_BTN}`}
-                      disabled={saving || busy}
-                      onClick={onSave}
-                    >
-                      {saving ? copy.saving : copy.saveAsOwned}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className={`${pieceBtn} ${ROW_BTN}`}
-                      aria-pressed={locked}
-                      aria-label={`${locked ? copy.builtAround : copy.buildAround} the ${tile.name}`}
+                      aria-label={`${copy.swap} the ${tile.name}`}
                       disabled={busy}
-                      onClick={() => onLock(tile)}
+                      onClick={() => onSwap(tile.slot)}
                     >
-                      {locked ? copy.builtAround : copy.buildAround}
+                      {copy.swap}
                     </button>
-                  )}
-                </span>
+                    {tile.transient ? (
+                      <button
+                        type="button"
+                        className={`${pieceBtn} ${ROW_BTN}`}
+                        disabled={saving || busy}
+                        onClick={onSave}
+                      >
+                        {saving ? copy.saving : copy.saveAsOwned}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`${pieceBtn} ${ROW_BTN}`}
+                        aria-pressed={locked}
+                        aria-label={`${locked ? copy.builtAround : copy.buildAround} the ${tile.name}`}
+                        disabled={busy}
+                        onClick={() => onLock(tile)}
+                      >
+                        {locked ? copy.builtAround : copy.buildAround}
+                      </button>
+                    )}
+                  </span>
+                )}
               </div>
               <div className={`outfit-row-fb ${ROW_FB}`}>{answers?.(tile)}</div>
               <div className={`outfit-row-status ${ROW_STATUS}`}>
