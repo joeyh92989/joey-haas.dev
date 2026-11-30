@@ -8,21 +8,25 @@ import {
   sharedTopLine,
   shortLines,
 } from '../lib/closet.js'
+import { keepChipWhole } from '../lib/keepChipWhole.js'
 import {
   TEMP_MAX,
   TEMP_MIN,
-  checkTemps,
+  dayInRange,
+  dayRangeLine,
+  dayWeatherLabel,
   headline,
   loadWhatIf,
   notStoredLine,
   sourceLine,
   statusLine,
+  tempError,
   usualHint,
-  useWeatherLabel as weatherLabel,
   whatIfParams,
   whatIfQuery,
   whatIfSearch,
 } from '../lib/closetWhatIf.js'
+import { WEEKDAY_LONG } from '../lib/formatDate.js'
 import AdminPageHeader from './AdminPageHeader.jsx'
 import EmptyState from './EmptyState.jsx'
 import { FunnelTable } from './FunnelTable.jsx'
@@ -47,11 +51,13 @@ import {
   WEEK_HOW_NOTE,
   WEEK_NOTE,
   WEEK_PAGE,
+  WEEK_TAP,
   WEEK_SRC,
   WHATIF_FIELD,
   WHATIF_FIELDS,
   WHATIF_FORM,
   WHATIF_KEPT,
+  WHATIF_VIEW,
 } from './closetClasses.js'
 
 const copy = adminCopy.closetWeek.whatIf
@@ -63,33 +69,19 @@ const DEBOUNCE_MS = 400
 /** The URL parameters What-if owns; Back to the week drops them. */
 const OWN = ['view', 'on', 'occasion', 'bike', 'low', 'high']
 
-const WHOLE = /^-?\d+$/
-
-/** The problem with typed temperatures: the check's, or the range's. */
-function tempProblem(low, high) {
-  const bad = checkTemps(low, high)
-  if (bad === 'both') return copy.needBoth
-  if (bad === 'order') return copy.needOrder
-  // An unknown result of the check is a problem too, never a silent pass.
-  if (bad !== null) return copy.needBoth
-  const given = [low, high].filter((v) => String(v).trim() !== '')
-  const whole = given.every((v) => WHOLE.test(String(v).trim()))
-  const inRange = given.every((v) => {
-    const n = Number(v)
-    return n >= TEMP_MIN && n <= TEMP_MAX
-  })
-  return whole && inRange ? null : copy.needRange
-}
-
 /** The picks for one date, as the result card draws them. */
 function Result({ body, busy, stale }) {
   const { plan } = body
   const { lead } = plan
   const alternatives = plan.alternatives ?? []
+  const altsId = useId()
+  // The lines say the what-if's day, not "today", and cover every slot the
+  // funnel marks short.
+  const when = `on ${WEEKDAY_LONG.format(new Date(body.day))}`
   const lines = [
     ...relaxedLines(plan),
-    ...shortLines(plan),
-    sharedTopLine(plan),
+    ...shortLines(plan, { when, layers: true }),
+    sharedTopLine(plan, when),
   ].filter(Boolean)
   if (plan.footnote.active === 0) {
     return (
@@ -125,7 +117,12 @@ function Result({ body, busy, stale }) {
         </p>
       ))}
       {alternatives.length > 0 && (
-        <ul className={WEEK_ALTS} aria-label={copy.alternatives}>
+        <p className={WEEK_CONTROL_LABEL} id={altsId}>
+          {copy.alternatives}
+        </p>
+      )}
+      {alternatives.length > 0 && (
+        <ul className={WEEK_ALTS} aria-labelledby={altsId}>
           {alternatives.map((outfit, index) => (
             <li
               key={`${index}-${outfit.garments.map((g) => g.id).join('-')}`}
@@ -168,7 +165,9 @@ export default function ClosetWhatIf() {
   const state = whatIfParams(params)
   // Temperatures in the URL that fail the same check as typed ones (a low
   // above the high) are not sent: the defaults answer, with the alert.
-  const urlProblem = tempProblem(state.low ?? '', state.high ?? '')
+  const rawLow = params.get('low') ?? ''
+  const rawHigh = params.get('high') ?? ''
+  const urlProblem = tempError(rawLow, rawHigh)
   const query = whatIfQuery(
     urlProblem ? { ...state, low: null, high: null } : state,
   )
@@ -177,8 +176,11 @@ export default function ClosetWhatIf() {
   // 'ended'. A request is out while `last.key` is not this render's key.
   const [body, setBody] = useState(null)
   const [last, setLast] = useState(null)
-  // The unsent field text: null when the fields show what was sent.
+  // The unsent field text: null when the fields show what was sent. `typed`
+  // says which fields the owner has typed in (the other may be a prefill).
   const [draft, setDraft] = useState(null)
+  // A date typed outside the answer's range: shown, never sent.
+  const [dateDraft, setDateDraft] = useState(null)
   // A check that stopped a send.
   const [checked, setChecked] = useState(null)
   const [attempt, setAttempt] = useState(0)
@@ -188,6 +190,12 @@ export default function ClosetWhatIf() {
   const highId = useId()
   const problemId = useId()
   const requestKey = `${query}#${attempt}`
+  const heading = useRef(null)
+
+  // Opening What-if moves focus into the view (the ledger's button is gone).
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -224,6 +232,7 @@ export default function ClosetWhatIf() {
       setChecked(null)
       setDraft(null)
     }
+    if ('on' in patch) setDateDraft(null)
     setParams(
       (prev) =>
         whatIfSearch({ ...whatIfParams(prev), ...patch }, prev.get('day')),
@@ -231,13 +240,33 @@ export default function ClosetWhatIf() {
     )
   }
 
-  const shown = {
-    low: draft?.low ?? state.low ?? body?.day_weather.low ?? '',
-    high: draft?.high ?? state.high ?? body?.day_weather.high ?? '',
-  }
+  // With a problem in the URL the fields show the raw values, and the other
+  // stays empty: no forecast prefill, so the form and the answer agree.
+  const shown = urlProblem
+    ? { low: draft?.low ?? rawLow, high: draft?.high ?? rawHigh }
+    : {
+        low: draft?.low ?? state.low ?? body?.day_weather.low ?? '',
+        high: draft?.high ?? state.high ?? body?.day_weather.high ?? '',
+      }
 
-  function commit(next) {
-    const text = tempProblem(next.low, next.high)
+  /**
+   * Check the fields and send them. While the other field is only a prefill,
+   * a cleared field is mid-edit (`settle` false): nothing is checked until
+   * blur or Enter, so no alert flashes.
+   */
+  function commit(next, settle = true) {
+    const other = { low: 'high', high: 'low' }
+    const midEdit = ['low', 'high'].some(
+      (which) =>
+        String(next[which]).trim() === '' &&
+        next.typed?.[which] &&
+        !next.typed?.[other[which]],
+    )
+    if (!settle && !state.typed && !urlProblem && midEdit) {
+      setChecked(null)
+      return
+    }
+    const text = tempError(next.low, next.high)
     if (text) {
       setChecked(text)
       return
@@ -255,10 +284,38 @@ export default function ClosetWhatIf() {
   }
 
   function typeTemp(which, value) {
-    const next = { low: shown.low, high: shown.high, [which]: value }
+    const next = {
+      low: shown.low,
+      high: shown.high,
+      typed: { ...draft?.typed, [which]: true },
+      [which]: value,
+    }
     setDraft(next)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => commit(next), DEBOUNCE_MS)
+    timer.current = setTimeout(() => commit(next, false), DEBOUNCE_MS)
+  }
+
+  /** Blur and Enter send at once, as the debounce would have. */
+  function settleTemps(event) {
+    if (!draft) return
+    // Tabbing to the other temperature field is not leaving the pair.
+    if (
+      event.type === 'blur' &&
+      [lowId, highId].includes(event.relatedTarget?.id)
+    ) {
+      return
+    }
+    clearTimeout(timer.current)
+    commit(draft)
+  }
+
+  function typeDate(value) {
+    if (!value) return
+    if (body && !dayInRange(value, body)) {
+      setDateDraft(value)
+      return
+    }
+    update({ on: value })
   }
 
   const typed = state.typed
@@ -273,24 +330,28 @@ export default function ClosetWhatIf() {
             ? 'updating'
             : 'loading'
           : 'ok'
+  const dateProblem = dateDraft && body ? dayRangeLine(body) : null
   const problem =
-    checked ?? urlProblem ?? (current?.kind === 'refused' ? current.text : null)
+    dateProblem ??
+    checked ??
+    urlProblem ??
+    (current?.kind === 'refused' ? current.text : null)
   const busy = phase === 'updating'
   const invalid = Boolean(problem)
   const staleMark = Boolean(problem && body)
   const first = phase === 'loading' && !body
-  const dayWeatherLabel = body ? weatherLabel(body) : ''
+  const useLabel = body ? dayWeatherLabel(body) : ''
   const hint = body ? usualHint(body) : null
 
   return (
-    <>
+    <div className={WHATIF_VIEW}>
       <AdminPageHeader
         title={adminCopy.closetWeek.title}
         description={copy.description}
       >
         <button
           type="button"
-          className={btn('plain', 'sm')}
+          className={`${btn('plain', 'sm')} ${WEEK_TAP}`}
           onClick={() => {
             // The ledger's button pushed this entry: go back to the week as it
             // was. Opened from a link or after a reload there is no entry
@@ -317,7 +378,11 @@ export default function ClosetWhatIf() {
           className={`${closetCard} whatif-form ${WHATIF_FORM}`}
           aria-label={copy.title}
         >
-          <h2 className="m-0 font-display text-[1.125rem] font-medium">
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            className="m-0 font-display text-[1.125rem] font-medium outline-none"
+          >
             {copy.title}
           </h2>
           <p className={WEEK_NOTE}>{copy.lede}</p>
@@ -328,13 +393,13 @@ export default function ClosetWhatIf() {
                 id={dateId}
                 type="date"
                 className="h-11 w-auto"
-                value={state.on ?? body?.day ?? ''}
+                value={dateDraft ?? state.on ?? body?.day ?? ''}
                 min={body?.first}
                 max={body?.last}
                 disabled={first}
-                onChange={(event) =>
-                  event.target.value && update({ on: event.target.value })
-                }
+                aria-invalid={dateProblem ? true : undefined}
+                aria-describedby={dateProblem ? problemId : undefined}
+                onChange={(event) => typeDate(event.target.value)}
               />
             </label>
             {[
@@ -355,6 +420,10 @@ export default function ClosetWhatIf() {
                   aria-invalid={invalid || undefined}
                   aria-describedby={invalid ? problemId : undefined}
                   onChange={(event) => typeTemp(which, event.target.value)}
+                  onBlur={settleTemps}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') settleTemps(event)
+                  }}
                 />
               </label>
             ))}
@@ -369,11 +438,20 @@ export default function ClosetWhatIf() {
                   update({ low: null, high: null })
                 }}
               >
-                {dayWeatherLabel}
+                {useLabel}
               </button>
             )}
           </div>
-          {body && <p className={WEEK_NOTE}>{sourceLine(body)}</p>}
+          {problem && (
+            <p id={problemId} className="admin-error" role="alert">
+              {problem}
+            </p>
+          )}
+          {body && (
+            <p className={WEEK_NOTE}>
+              {draft ? copy.sourceTyped : sourceLine(body)}
+            </p>
+          )}
           <p className={WEEK_CONTROL_LABEL} id={`${problemId}-occasion`}>
             {copy.occasionLabel}
           </p>
@@ -382,12 +460,13 @@ export default function ClosetWhatIf() {
             role="group"
             aria-labelledby={`${problemId}-occasion`}
             tabIndex={0}
+            onFocus={keepChipWhole}
           >
             {Object.entries(OCCASION_LABELS).map(([value, label]) => (
               <button
                 key={value}
                 type="button"
-                className={`${chipBtn} ${PRESSED}`}
+                className={`${chipBtn} ${PRESSED} ${WEEK_TAP}`}
                 aria-pressed={(state.occasion ?? body?.occasion) === value}
                 disabled={first}
                 onClick={() => update({ occasion: value })}
@@ -399,7 +478,7 @@ export default function ClosetWhatIf() {
           <div className={WEEK_CONTROL_ROW}>
             <button
               type="button"
-              className={`${chipBtn} ${PRESSED}`}
+              className={`${chipBtn} ${PRESSED} ${WEEK_TAP}`}
               aria-pressed={state.bike ?? body?.bike ?? false}
               disabled={first}
               onClick={() =>
@@ -413,7 +492,7 @@ export default function ClosetWhatIf() {
                 <span className={WEEK_NOTE}>{hint}</span>
                 <button
                   type="button"
-                  className={`link-button inline-flex items-center ${ROW_BTN}`}
+                  className={`link-button inline-flex min-h-7 items-center ${ROW_BTN}`}
                   onClick={() => update({ occasion: null, bike: null })}
                 >
                   {copy.useUsual}
@@ -421,11 +500,6 @@ export default function ClosetWhatIf() {
               </>
             )}
           </div>
-          {problem && (
-            <p id={problemId} className="admin-error" role="alert">
-              {problem}
-            </p>
-          )}
         </section>
         <LoadState
           loading={phase === 'loading'}
@@ -438,6 +512,6 @@ export default function ClosetWhatIf() {
           <Result body={body} busy={busy} stale={staleMark} />
         )}
       </div>
-    </>
+    </div>
   )
 }

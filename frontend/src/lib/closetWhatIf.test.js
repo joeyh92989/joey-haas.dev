@@ -2,13 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import answers from '../../../backend/tests/fixtures/whatif.json'
 import {
   checkTemps,
+  dayInRange,
+  dayRangeLine,
+  tempError,
+  whatIfStartDay,
   headline,
   loadWhatIf,
   notStoredLine,
   sourceLine,
   statusLine,
   usualHint,
-  useWeatherLabel,
+  dayWeatherLabel,
   whatIfParams,
   whatIfQuery,
   whatIfSearch,
@@ -337,10 +341,10 @@ describe('sourceLine', () => {
   })
 })
 
-describe('useWeatherLabel', () => {
+describe('dayWeatherLabel', () => {
   it('says the forecast when the date has one', () => {
     expect(forecast.day_weather.forecast).toBe(true)
-    expect(useWeatherLabel(typedCold)).toBe('Use the forecast')
+    expect(dayWeatherLabel(typedCold)).toBe('Use the forecast')
   })
 
   it('names the month of the date when only the normals stand in', () => {
@@ -349,8 +353,8 @@ describe('useWeatherLabel', () => {
       day: '2026-12-03',
       day_weather: { ...typedCold.day_weather, forecast: false },
     }
-    expect(useWeatherLabel(body)).toBe('Use December normals')
-    expect(useWeatherLabel({ ...body, day: '2027-03-01' })).toBe(
+    expect(dayWeatherLabel(body)).toBe('Use December normals')
+    expect(dayWeatherLabel({ ...body, day: '2027-03-01' })).toBe(
       'Use March normals',
     )
   })
@@ -362,8 +366,8 @@ describe('useWeatherLabel', () => {
       day_weather: { ...typedCold.day_weather, forecast: false },
     })
     vi.stubEnv('TZ', 'Pacific/Honolulu')
-    expect(useWeatherLabel(body('2026-12-01'))).toBe('Use December normals')
-    expect(useWeatherLabel(body('2026-11-30'))).toBe('Use November normals')
+    expect(dayWeatherLabel(body('2026-12-01'))).toBe('Use December normals')
+    expect(dayWeatherLabel(body('2026-11-30'))).toBe('Use November normals')
     vi.unstubAllEnvs()
   })
 })
@@ -446,6 +450,61 @@ describe('statusLine', () => {
     expect(nothing.plan.lead).toBeNull()
     expect(statusLine(nothing)).toBe(
       'Picks for Tuesday, Event, 30° to 48°: nothing fits.',
+    )
+  })
+})
+
+describe('tempError', () => {
+  it('is null for both empty, or both whole, in range and in order', () => {
+    expect(tempError('', '')).toBeNull()
+    expect(tempError(null, null)).toBeNull()
+    expect(tempError('-20', '110')).toBeNull()
+    expect(tempError(0, 0)).toBeNull()
+  })
+
+  it('says each problem in the page’s words', () => {
+    expect(tempError('20', '')).toBe('Give both a low and a high.')
+    expect(tempError('50', '40')).toBe('The low must not be above the high.')
+    expect(tempError('-21', '40')).toBe('Use whole degrees from -20 to 110.')
+    expect(tempError('20', '111')).toBe('Use whole degrees from -20 to 110.')
+    expect(tempError('20.5', '40')).toBe('Use whole degrees from -20 to 110.')
+  })
+})
+
+describe('whatIfStartDay', () => {
+  it('keeps an open day the route answers, back to seven days', () => {
+    expect(whatIfStartDay('2026-11-10', '2026-11-10')).toBe('2026-11-10')
+    expect(whatIfStartDay('2026-11-03', '2026-11-10')).toBe('2026-11-03')
+    expect(whatIfStartDay('2026-11-14', '2026-11-10')).toBe('2026-11-14')
+  })
+
+  it('sends today for a day further back', () => {
+    expect(whatIfStartDay('2026-11-02', '2026-11-10')).toBe('2026-11-10')
+    expect(whatIfStartDay('2026-10-28', '2026-11-10')).toBe('2026-11-10')
+  })
+})
+
+describe('dayInRange and dayRangeLine', () => {
+  it('holds a real day to the answer’s first and last', () => {
+    expect(dayInRange('2026-11-03', forecast)).toBe(true)
+    expect(dayInRange('2027-11-10', forecast)).toBe(true)
+    expect(dayInRange('2026-11-02', forecast)).toBe(false)
+    expect(dayInRange('0002-11-10', forecast)).toBe(false)
+    expect(dayInRange('2027-11-11', forecast)).toBe(false)
+    expect(dayInRange('2026-02-30', forecast)).toBe(false)
+  })
+
+  it('words the range like the server’s sentences, with dates', () => {
+    expect(dayRangeLine(forecast)).toBe(
+      'Pick a day from Nov 3, 2026 to Nov 10, 2027',
+    )
+  })
+})
+
+describe('notStoredLine with no lead', () => {
+  it('says nothing was picked', () => {
+    expect(notStoredLine(nothing)).toBe(
+      'Not stored. Nothing was picked for Tuesday; its plan is unchanged. This week’s planned days are not counted.',
     )
   })
 })

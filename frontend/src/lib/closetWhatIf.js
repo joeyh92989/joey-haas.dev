@@ -13,13 +13,22 @@
 import { adminCopy } from '../content/adminCopy.js'
 import { apiFetch } from './api.js'
 import { OCCASION_LABELS } from './closet.js'
-import { MONTH_LONG, WEEKDAY_LONG, WEEKDAY_LONG_DAY } from './formatDate.js'
+import { addDays } from './closetWeek.js'
+import {
+  DAY_YEAR,
+  MONTH_LONG,
+  WEEKDAY_LONG,
+  WEEKDAY_LONG_DAY,
+} from './formatDate.js'
 
 const copy = adminCopy.closetWeek.whatIf
 
 /** The temperatures the route takes, °F (`WHATIF_TEMP_MIN`/`MAX`). */
 export const TEMP_MIN = -20
 export const TEMP_MAX = 110
+
+/** The route's earliest day: this many days before today (`WEEK_READ_BACK`). */
+export const WHATIF_BACK = 7
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 const WHOLE = /^-?\d+$/
@@ -210,8 +219,55 @@ export function sourceLine(body) {
   return `${copy.sourceTyped}${note ? ` ${note}` : ''}`
 }
 
+/**
+ * What the typed temperatures are checked for before anything is sent (and
+ * for the URL on load): the words of the problem, or null. A missing half, a
+ * low above the high, and anything that is not a whole number from -20 to
+ * 110 are problems; both empty is none (the day's own read answers).
+ *
+ * @param {string|number|null} low
+ * @param {string|number|null} high
+ * @returns {string|null}
+ */
+export function tempError(low, high) {
+  const bad = checkTemps(low, high)
+  if (bad === 'both') return copy.needBoth
+  if (bad === 'order') return copy.needOrder
+  // An unknown result of the check is a problem too, never a silent pass.
+  if (bad !== null) return copy.needBoth
+  const given = [low, high].filter((v) => String(v ?? '').trim() !== '')
+  const whole = given.every((v) => WHOLE.test(String(v).trim()))
+  const inRange = given.every((v) => {
+    const n = Number(v)
+    return n >= TEMP_MIN && n <= TEMP_MAX
+  })
+  return whole && inRange ? null : copy.needRange
+}
+
+/**
+ * The day the ledger's What-if button asks for: the open day, or today when
+ * the open day is before the route's earliest (the ledger shows up to 13
+ * days back, the route answers 7).
+ */
+export function whatIfStartDay(open, today) {
+  return open < addDays(today, -WHATIF_BACK) ? today : open
+}
+
+/** True when a typed date is a real day inside the answer's `first`..`last`. */
+export function dayInRange(value, body) {
+  return isDay(value) && value >= body.first && value <= body.last
+}
+
+/** The client's own words for a date outside the range. */
+export function dayRangeLine(body) {
+  return copy.dayRange(
+    DAY_YEAR.format(new Date(body.first)),
+    DAY_YEAR.format(new Date(body.last)),
+  )
+}
+
 /** The button that drops typed temperatures: it names what comes back. */
-export function useWeatherLabel(body) {
+export function dayWeatherLabel(body) {
   return body.day_weather.forecast
     ? copy.useForecast
     : copy.useNormals(monthOf(body))
@@ -232,6 +288,9 @@ export function usualHint(body) {
 
 /** The mono "Not stored" line that ends every result. */
 export function notStoredLine(body) {
+  if (!body.plan.lead) {
+    return copy.notStoredNothing(WEEKDAY_LONG.format(new Date(body.day)))
+  }
   return copy.notStored(WEEKDAY_LONG.format(new Date(body.day)))
 }
 

@@ -456,29 +456,47 @@ export function photosLine(plan) {
  * pool did not force) the line carries no count. Plans stored before these
  * keys existed have neither.
  */
-export function sharedTopLine(plan) {
+export function sharedTopLine(plan, when = 'today') {
   if (!plan.shared_top) return null
   const copy = adminCopy.closetToday
   const n = plan.short?.top
-  if (n === undefined) return copy.sharedTopNoCount
-  return n === 1 ? copy.sharedTopOne : copy.sharedTop.replace('{n}', String(n))
+  if (n === undefined) return at(copy.sharedTopNoCount, when)
+  return at(
+    n === 1 ? copy.sharedTopOne : copy.sharedTop.replace('{n}', String(n)),
+    when,
+  )
 }
+
+/** A line's "today", worded for another day ("on Saturday"). */
+const at = (line, when) =>
+  when === 'today' ? line : line.replace('today', when)
 
 /**
  * "Only N … fit today." for a core slot still under the minimum pool. Outer,
- * mid and accessory are short by nature and get no line; tops are left to the
- * shared-top line when the outfits share one.
+ * mid and accessory are short by nature and get no line on Today; tops are
+ * left to the shared-top line when the outfits share one. What-if passes
+ * `when` ("on Saturday") and `layers`, so every slot its funnel marks short
+ * has a line, outer and mid included.
+ *
+ * @param {object} plan
+ * @param {{when?: string, layers?: boolean}} [options]
  */
-export function shortLines(plan) {
+export function shortLines(plan, { when = 'today', layers = false } = {}) {
   const short = plan.short ?? {}
-  const names = adminCopy.closetToday.shortNames
+  const copy = adminCopy.closetToday
+  const names = layers
+    ? { ...copy.shortLayerNames, ...copy.shortNames }
+    : copy.shortNames
   return Object.keys(names).flatMap((slot) => {
     const n = short[slot]
     if (n === undefined || (slot === 'top' && plan.shared_top)) return []
     const [one, many] = names[slot]
-    if (n === 0) return [`No ${many} fit today.`]
+    if (n === 0) return [at(`No ${many} fit today.`, when)]
     return [
-      n === 1 ? `Only 1 ${one} fits today.` : `Only ${n} ${many} fit today.`,
+      at(
+        n === 1 ? `Only 1 ${one} fits today.` : `Only ${n} ${many} fit today.`,
+        when,
+      ),
     ]
   })
 }
@@ -578,6 +596,10 @@ export async function runPlanQueue(target = null) {
   }
 }
 
+/** The outfit board's order (the backend's `SLOT_ORDER`): the funnel's columns. */
+const BOARD_ORDER = ['outer', 'mid', 'top', 'bottom', 'shoes', 'accessory']
+const labelOf = (key) => categoryLabel(key) ?? key
+
 /** The funnel's rules in the order closet.py's `RULES` runs them. */
 export const FUNNEL_RULES = [
   'turned_down',
@@ -608,11 +630,11 @@ export const FUNNEL_RELAX_STEPS = ['formality', 'season', 'untagged']
 export function funnelTable(plan) {
   const funnel = plan?.funnel
   if (!funnel) return null
-  const slots = CATEGORIES.filter((c) => funnel[c.value]).map((c) => ({
-    key: c.value,
-    label: c.label,
-    fixed: funnel[c.value].fixed ?? null,
-    short: Boolean(funnel[c.value].short),
+  const slots = BOARD_ORDER.filter((key) => funnel[key]).map((key) => ({
+    key,
+    label: labelOf(key),
+    fixed: funnel[key].fixed ?? null,
+    short: Boolean(funnel[key].short),
   }))
   if (!slots.length) return null
   const of = (slot) => funnel[slot.key]

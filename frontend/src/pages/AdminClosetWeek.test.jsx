@@ -1399,6 +1399,20 @@ describe('AdminClosetWeek What-if', () => {
     expect(calls.at(-1).query).toBe('day=2026-11-11')
   })
 
+  it('asks for today when the open day is further back than the route answers', async () => {
+    const state = { week: clone(BIG) }
+    const calls = withWhatIf(state)
+    const old = BIG.days[0].day
+    // Today is later than the route's seven days back from the open day.
+    state.week.today = '2026-11-25'
+    renderAt(`/admin/closet/week?day=${old}`)
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'What-if' }))
+    await screen.findByRole('region', { name: 'The picks' })
+    expect(screen.getByTestId('search').textContent).toContain('on=2026-11-25')
+    expect(calls.at(-1).query).toBe('day=2026-11-25')
+  })
+
   it('opens What-if straight from the URL, with no week read', async () => {
     const state = { week: clone(BIG) }
     const calls = withWhatIf(state)

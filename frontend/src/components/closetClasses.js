@@ -270,7 +270,7 @@ export const FUNNEL_TABLE =
 export const FUNNEL_TH_COL =
   'border-b border-b-border px-2 py-[0.4rem] text-right align-bottom font-mono text-[0.75rem] font-normal text-(--text-2) max-[700px]:px-1'
 export const FUNNEL_TH_ROW =
-  'border-b border-b-border px-2 py-[0.4rem] text-left align-top font-normal max-[700px]:min-w-28 max-[700px]:px-1'
+  'sticky left-0 border-b border-b-border bg-card px-2 py-[0.4rem] text-left align-top font-normal max-[700px]:min-w-28 max-[700px]:px-1'
 /** Regular and muted on every row, whatever the row's own colour. */
 export const FUNNEL_NOTE =
   'block font-mono text-[0.6875rem] font-normal text-(--text-2)'
@@ -440,8 +440,10 @@ export const WEEK_LOOP_LINE =
 
 // ---- The What-if view (#564) -----------------------------------------------
 
+/** The view's container: the 700px rule reads the view's width (as the ledger's does), not the window's. */
+export const WHATIF_VIEW = '@container'
 /** The form card and the result card: the padded grid the ledger's banner uses. */
-export const WHATIF_FORM = 'grid gap-3 p-4'
+export const WHATIF_FORM = 'mt-0 grid gap-3 p-4'
 /** The date, low and high fields and the Use button, wrapping on a phone. */
 export const WHATIF_FIELDS = 'flex flex-wrap items-end gap-x-4 gap-y-3'
 /** One field: its visible label over the input (44px tall, set on the input). */

@@ -431,6 +431,11 @@ export const adminCopy = {
       bottom: ['bottom', 'bottoms'],
       shoes: ['pair of shoes', 'pairs of shoes'],
     },
+    // The still-short line for the layers, What-if only (the funnel marks them).
+    shortLayerNames: {
+      outer: ['outer piece', 'outer pieces'],
+      mid: ['mid layer', 'mid layers'],
+    },
     sharedTop: 'Only {n} tops fit today, so the outfits share one.',
     sharedTopNoCount: 'The outfits share a top today.',
     sharedTopOne: 'Only 1 top fits today, so the outfits share it.',
@@ -775,6 +780,7 @@ export const adminCopy = {
       needBoth: 'Give both a low and a high.',
       needOrder: 'The low must not be above the high.',
       needRange: 'Use whole degrees from -20 to 110.',
+      dayRange: (first, last) => `Pick a day from ${first} to ${last}`,
       // The last result stays on screen after a check or a 422.
       staleResult: 'These picks are for the last valid inputs.',
       // The result card.
@@ -790,6 +796,8 @@ export const adminCopy = {
       // The mono, dashed line that ends every result.
       notStored: (weekday) =>
         `Not stored. These are the rule picks for ${weekday}; its plan is unchanged. This week’s planned days are not counted.`,
+      notStoredNothing: (weekday) =>
+        `Not stored. Nothing was picked for ${weekday}; its plan is unchanged. This week’s planned days are not counted.`,
       // The funnel under the picks.
       howTitle: 'How these were picked',
       counts: (fit, recent) =>

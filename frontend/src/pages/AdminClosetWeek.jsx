@@ -44,7 +44,7 @@ import {
   undoAnswer,
   weekChanges,
 } from '../lib/closetWeekEdit.js'
-import { whatIfSearch } from '../lib/closetWhatIf.js'
+import { whatIfSearch, whatIfStartDay } from '../lib/closetWhatIf.js'
 import { WEEKDAY_DAY, WEEKDAY_LONG } from '../lib/formatDate.js'
 
 const copy = adminCopy.closetWeek
@@ -888,9 +888,15 @@ function WeekLedger({ focusWhatIf = false }) {
               data-week-whatif
               disabled={busy}
               onClick={() =>
-                setParams(whatIfSearch({ on: open ?? week.today }, dayParam), {
-                  state: { whatIfPushed: true },
-                })
+                setParams(
+                  whatIfSearch(
+                    { on: whatIfStartDay(open ?? week.today, week.today) },
+                    dayParam,
+                  ),
+                  {
+                    state: { whatIfPushed: true },
+                  },
+                )
               }
             >
               {copy.whatIf.button}

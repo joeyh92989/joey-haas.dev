@@ -7,6 +7,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 ## 2026-11-30
 
 - Closet: What-if on the Week page shows what the rules would pick for any date, occasion and temperature, and why. Nothing is saved.
+
 ## 2026-11-29
 
 - Closet: the Week page can change a day's occasion, pin it, swap a piece or turn one down, and redo a day or the whole week. Other days move only when they would repeat.

@@ -26,10 +26,11 @@ describe('funnelTable', () => {
 
   it('lists the slots, then the rows in rule order, relaxed steps, the pool', () => {
     const t = funnelTable(plan)
+    // The outfit board's order (Outer first), not the category chips'.
     expect(t.slots.map((s) => s.key)).toEqual([
-      'top',
-      'mid',
       'outer',
+      'mid',
+      'top',
       'bottom',
       'shoes',
     ])
@@ -46,7 +47,7 @@ describe('funnelTable', () => {
       'relaxed:untagged',
       'pool:pool',
     ])
-    expect(t.summary).toEqual({ slots: 5, relaxed: ['Mid', 'Outer'] })
+    expect(t.summary).toEqual({ slots: 5, relaxed: ['Outer', 'Mid'] })
   })
 
   it('gives every cell its number, and null where a rule does not apply', () => {
@@ -55,28 +56,28 @@ describe('funnelTable', () => {
       t.rows
         .find((r) => r.kind === kind && r.key === key)
         .cells.map((c) => (c ? c.count : null))
-    // top, mid, outer, bottom, shoes
-    expect(counts('total', 'total')).toEqual([13, 2, 3, 7, 3])
-    expect(counts('stage', 'turned_down')).toEqual([12, 2, 3, 7, 3])
-    expect(counts('stage', 'held')).toEqual([11, null, null, null, null])
-    expect(counts('stage', 'season')).toEqual([10, 2, 3, 6, 3])
-    expect(counts('stage', 'formality')).toEqual([8, 1, 3, 6, 3])
-    expect(counts('stage', 'tagged')).toEqual([7, 1, 2, 5, 3])
-    expect(counts('stage', 'bike')).toEqual([7, 1, 1, 4, 2])
-    expect(counts('stage', 'repeat')).toEqual([6, null, null, null, null])
+    // outer, mid, top, bottom, shoes
+    expect(counts('total', 'total')).toEqual([3, 2, 13, 7, 3])
+    expect(counts('stage', 'turned_down')).toEqual([3, 2, 12, 7, 3])
+    expect(counts('stage', 'held')).toEqual([null, null, 11, null, null])
+    expect(counts('stage', 'season')).toEqual([3, 2, 10, 6, 3])
+    expect(counts('stage', 'formality')).toEqual([3, 1, 8, 6, 3])
+    expect(counts('stage', 'tagged')).toEqual([2, 1, 7, 5, 3])
+    expect(counts('stage', 'bike')).toEqual([1, 1, 7, 4, 2])
+    expect(counts('stage', 'repeat')).toEqual([null, null, 6, null, null])
     expect(counts('relaxed', 'formality')).toEqual([null, 2, null, null, null])
-    expect(counts('relaxed', 'untagged')).toEqual([null, null, 2, null, null])
-    expect(counts('pool', 'pool')).toEqual([6, 2, 2, 4, 2])
+    expect(counts('relaxed', 'untagged')).toEqual([2, null, null, null, null])
+    expect(counts('pool', 'pool')).toEqual([2, 2, 6, 4, 2])
   })
 
   it('counts what each rule removed against the stage before it', () => {
     const t = funnelTable(plan)
     const row = (key) => t.rows.find((r) => r.key === key && r.kind === 'stage')
-    expect(row('turned_down').cells[0].cut).toBe(1) // 13 to 12
-    expect(row('held').cells[0].cut).toBe(1) // 12 to 11
+    expect(row('turned_down').cells[2].cut).toBe(1) // 13 to 12
+    expect(row('held').cells[2].cut).toBe(1) // 12 to 11
     expect(row('season').cells[3].cut).toBe(1) // 7 to 6
-    expect(row('formality').cells[2].cut).toBe(0) // 3 to 3
-    expect(row('bike').cells[2].cut).toBe(1) // 2 to 1
+    expect(row('formality').cells[0].cut).toBe(0) // 3 to 3
+    expect(row('bike').cells[0].cut).toBe(1) // 2 to 1
   })
 
   it('marks short slots and fixed slots', () => {
@@ -95,13 +96,13 @@ describe('funnelTable', () => {
     })
     expect(t.slots.find((s) => s.key === 'top').fixed).toBe('lock')
     expect(t.slots.filter((s) => s.short).map((s) => s.key)).toEqual([
-      'mid',
       'outer',
+      'mid',
       'shoes',
     ])
     const pool = t.rows.at(-1).cells
-    expect(pool[0]).toEqual({ fixed: 'lock' })
-    expect(t.rows[0].cells[0]).toBeNull()
+    expect(pool[2]).toEqual({ fixed: 'lock' })
+    expect(t.rows[0].cells[2]).toBeNull()
   })
 })
 
@@ -123,14 +124,20 @@ describe('FunnelTable', () => {
       cols.map(() => 'col'),
     )
     expect(cols.slice(1).map((c) => c.textContent)).toEqual([
-      'Top',
-      'Mid',
       'Outer',
+      'Mid',
+      'Top',
       'Bottom',
       'Shoes',
     ])
     for (const h of screen.getAllByRole('rowheader'))
       expect(h).toHaveAttribute('scope', 'row')
+  })
+
+  it('keeps the Rule column in view when the table scrolls', () => {
+    render(<FunnelTable funnel={LITERAL_FUNNEL} occasion="office" />)
+    for (const h of screen.getAllByRole('rowheader'))
+      expect(h.className).toContain('sticky')
   })
 
   it('scrolls in a labelled region a keyboard can reach', () => {
@@ -144,7 +151,7 @@ describe('FunnelTable', () => {
 
   it('shows the numbers from the fixture, with the rule words and notes', () => {
     render(<FunnelTable funnel={LITERAL_FUNNEL} occasion="office" />)
-    expect(rowCells('in the closet')).toEqual(['13', '2', '3', '7', '3'])
+    expect(rowCells('in the closet')).toEqual(['3', '2', '13', '7', '3'])
     expect(
       screen.getByRole('rowheader', { name: /fits Office/ }),
     ).toHaveTextContent('formality 2 to 4')
@@ -159,7 +166,7 @@ describe('FunnelTable', () => {
     ).toBeInTheDocument()
     // Held and repeat do not apply to Mid: said in words, not just a dash.
     const held = rowCells('not kept for a pinned day')
-    expect(held[0]).toBe('11, 1 removed')
+    expect(held[2]).toBe('11, 1 removed')
     expect(held[1]).toContain('does not apply')
   })
 
@@ -182,7 +189,7 @@ describe('FunnelTable', () => {
   it('says short in words on a short slot, and not on the others', () => {
     render(<FunnelTable funnel={LITERAL_FUNNEL} occasion="office" />)
     const pool = rowCells('in the pool')
-    expect(pool[0]).toBe('6') // top is not short
+    expect(pool[2]).toBe('6') // top is not short
     expect(pool[1]).toContain('short')
     expect(pool[3]).toBe('4')
     expect(pool[4]).toContain('short')
@@ -208,7 +215,7 @@ describe('FunnelTable', () => {
       />,
     )
     const pool = rowCells('in the pool')
-    expect(pool[0]).toBe('built around')
+    expect(pool[2]).toBe('built around')
     expect(pool[4]).toBe('from the photo')
   })
 })
@@ -226,7 +233,7 @@ describe('FunnelPanel', () => {
       name: /How the pieces were picked/,
     })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).toHaveTextContent('5 slots · Mid, Outer relaxed')
+    expect(toggle).toHaveTextContent('5 slots · Outer, Mid relaxed')
     expect(screen.queryByRole('table')).toBeNull()
     await user.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -240,11 +247,11 @@ describe('FunnelPanel', () => {
     const user = userEvent.setup()
     const { rerender } = render(<FunnelPanel plan={plan} />)
     await user.click(screen.getByRole('button'))
-    expect(rowCells('in the closet')[0]).toBe('13')
+    expect(rowCells('in the closet')[2]).toBe('13')
     const next = structuredClone(LITERAL_FUNNEL)
     next.top.total = 12
     rerender(<FunnelPanel plan={{ ...plan, funnel: next }} />)
-    expect(rowCells('in the closet')[0]).toBe('12')
+    expect(rowCells('in the closet')[2]).toBe('12')
   })
 
   it('says nothing is relaxed when no slot relaxed', () => {

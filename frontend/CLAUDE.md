@@ -380,7 +380,8 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   and Undo. The answers are hidden on every row while the outfit holds a photographed
   piece that is not saved yet. Below it sit `NeverRules` (the rules in force, each
   removable) and `FunnelPanel`/`FunnelTable` (pieces left per slot after each rule;
-  the table is reusable for What-if). `OutfitBoard` is the small board only. The
+  the table is reusable for What-if; its columns follow the outfit board: Outer, Mid, Top,
+  Bottom, Shoes, and the Rule column sticks when it scrolls). `OutfitBoard` is the small board only. The
   funnel's fixture is `src/testing/funnelFixture.js`, the same data as
   `backend/tests/fixtures/funnel_literal.json`, which a vitest compares.
   A piece with no photo draws its `primary_hex`, else the `--gc-<family>`
@@ -426,8 +427,15 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   the last keystroke; each request aborts the one before and a late answer is ignored.
   The ledger's What-if button pushes the entry (`state.whatIfPushed`); edits replace it;
   Back to the week goes back in history when it was pushed, else pushes the week.
-  Changing date, occasion or Bike clears the temperature alert. The funnel table is
-  always visible. Fixture: `src/testing/whatIfFixture.js` is
+  Changing date, occasion or Bike clears the temperature alert. `tempError` is the one
+  check for typed and URL temperatures. Blur (not to the other temperature field) and
+  Enter send at once; a cleared field whose partner is only the forecast prefill is not
+  checked until then. A date outside `first`..`last` is not sent (the client says the
+  range). The ledger button sends today for an open day more than 7 days back
+  (`whatIfStartDay`). The view is its own `@container`, so the 44px rule follows its
+  width (`WEEK_TAP`); `keepChipWhole` scrolls a chip row, never the window, to a focused
+  chip. The short lines say the what-if's day and cover every slot the funnel marks
+  short. The funnel table is always visible. Fixture: `src/testing/whatIfFixture.js` is
   `backend/tests/fixtures/whatif.json`.
   **One write at a time:** `guarded()` in the page holds `busyRef`, disables the controls
   (and Tomorrow, Back to this week), and passes the page's `AbortController` signal to
