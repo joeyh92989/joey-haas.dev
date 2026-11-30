@@ -437,3 +437,15 @@ export const WEEK_BANNER = 'grid gap-2 p-4'
 /** The week's status line: the day status look, a rem clear above and below. */
 export const WEEK_LOOP_LINE =
   'my-4 flex flex-wrap items-baseline gap-x-2 border-l-[3px] border-l-(--highlight) py-[0.15rem] pl-[0.6rem] text-[0.875rem] text-foreground'
+
+// ---- The What-if view (#564) -----------------------------------------------
+
+/** The form card and the result card: the padded grid the ledger's banner uses. */
+export const WHATIF_FORM = 'grid gap-3 p-4'
+/** The date, low and high fields and the Use button, wrapping on a phone. */
+export const WHATIF_FIELDS = 'flex flex-wrap items-end gap-x-4 gap-y-3'
+/** One field: its visible label over the input (44px tall, set on the input). */
+export const WHATIF_FIELD = 'grid gap-[0.2rem] text-[0.8125rem] text-(--text-2)'
+/** The mono, dashed "Not stored" line that ends every result. */
+export const WHATIF_KEPT =
+  'm-0 rounded-md border border-dashed border-line-card px-[0.6rem] py-[0.4rem] font-mono text-[0.75rem] leading-normal text-(--text-2)'

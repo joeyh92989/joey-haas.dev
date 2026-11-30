@@ -774,6 +774,7 @@ export const adminCopy = {
       // Client checks, before anything is sent.
       needBoth: 'Give both a low and a high.',
       needOrder: 'The low must not be above the high.',
+      needRange: 'Use whole degrees from -20 to 110.',
       // The last result stays on screen after a check or a 422.
       staleResult: 'These picks are for the last valid inputs.',
       // The result card.

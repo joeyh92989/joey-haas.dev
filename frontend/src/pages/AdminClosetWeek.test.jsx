@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { adminCopy } from '../content/adminCopy.js'
 import { addDays, honestyLines, weekPieces } from '../lib/closetWeek.js'
+import answers from '../../../backend/tests/fixtures/whatif.json'
 import { WEEK_READ } from '../testing/weekFixture.js'
 import AdminClosetWeek from './AdminClosetWeek.jsx'
 
@@ -51,6 +52,9 @@ function Where() {
         onClick={() => go('/admin/closet/week?day=2026-11-18')}
       >
         test-go-next-week
+      </button>
+      <button type="button" onClick={() => go(-1)}>
+        test-go-back
       </button>
     </>
   )
@@ -1345,6 +1349,122 @@ describe('AdminClosetWeek final fixes (#563)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Redo 5 days' }))
     await waitFor(() =>
       expect(document.querySelector('[data-week-loop]')).toHaveFocus(),
+    )
+  })
+})
+
+// ---- What-if (#564) -------------------------------------------------------
+
+describe('AdminClosetWeek What-if', () => {
+  /** The week and the what-if answer, by path; records every call. */
+  function whatIfServer(state) {
+    return editServer(state, {})
+  }
+  const withWhatIf = (state) => {
+    const calls = whatIfServer(state)
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) =>
+        String(url).includes('/api/closet/whatif')
+          ? (calls.push({
+              method: 'GET',
+              path: '/whatif',
+              query: String(url).split('?')[1],
+            }),
+            reply(200, answers.forecast))
+          : base(url, init),
+      ),
+    )
+    return calls
+  }
+
+  it('shows the What-if button and pushes the view on the open day', async () => {
+    const state = { week: clone(BIG) }
+    const calls = withWhatIf(state)
+    renderAt('/admin/closet/week?day=2026-11-11')
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'What-if' }))
+    expect(
+      await screen.findByRole('region', { name: 'The picks' }),
+    ).toBeInTheDocument()
+    const search = screen.getByTestId('search').textContent
+    expect(search).toContain('view=whatif')
+    expect(search).toContain('on=2026-11-11')
+    expect(search).toContain('day=2026-11-11')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'This week',
+    )
+    expect(calls.at(-1).path).toBe('/whatif')
+    expect(calls.at(-1).query).toBe('day=2026-11-11')
+  })
+
+  it('opens What-if straight from the URL, with no week read', async () => {
+    const state = { week: clone(BIG) }
+    const calls = withWhatIf(state)
+    renderAt('/admin/closet/week?view=whatif')
+    expect(
+      await screen.findByRole('region', { name: 'The picks' }),
+    ).toBeInTheDocument()
+    expect(sent(calls)).toEqual(['GET /whatif'])
+  })
+
+  it('Back to the week returns to the same day with focus on the What-if button', async () => {
+    const state = { week: clone(BIG) }
+    withWhatIf(state)
+    renderAt('/admin/closet/week?day=2026-11-11')
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'What-if' }))
+    await screen.findByRole('region', { name: 'The picks' })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to the week' }),
+    )
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(screen.getByTestId('search').textContent).toBe('?day=2026-11-11')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'What-if' })).toHaveFocus(),
+    )
+  })
+
+  it('the browser Back does the same', async () => {
+    const state = { week: clone(BIG) }
+    withWhatIf(state)
+    renderAt('/admin/closet/week?day=2026-11-11')
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'What-if' }))
+    await screen.findByRole('region', { name: 'The picks' })
+    await userEvent.click(screen.getByRole('button', { name: 'test-go-back' }))
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(screen.getByTestId('search').textContent).toBe('?day=2026-11-11')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'What-if' })).toHaveFocus(),
+    )
+  })
+
+  it('turns the What-if button off while a write runs', async () => {
+    const state = { week: clone(BIG) }
+    let release
+    withWhatIf(state)
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init = {}) => {
+        if (String(url).endsWith('/plans/2026-11-11/pin')) {
+          await new Promise((resolve) => {
+            release = resolve
+          })
+          return reply(200, {})
+        }
+        return base(url, init)
+      }),
+    )
+    await openWednesday()
+    await userEvent.click(screen.getByRole('button', { name: 'Pin this day' }))
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    expect(screen.getByRole('button', { name: 'What-if' })).toBeDisabled()
+    release()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'What-if' })).toBeEnabled(),
     )
   })
 })
