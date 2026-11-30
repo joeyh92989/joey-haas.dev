@@ -7,6 +7,7 @@
       "occasion": "weekend",
       "override": null,
       "plan": null,
+      "queue_attempts": null,
       "queue_note": null,
       "queue_state": null,
       "stale": null,
@@ -422,6 +423,7 @@
           "00000000-0000-4000-8000-000000000010"
         ]
       },
+      "queue_attempts": null,
       "queue_note": null,
       "queue_state": "none",
       "stale": null,
@@ -857,6 +859,7 @@
           "wet": false
         }
       },
+      "queue_attempts": null,
       "queue_note": null,
       "queue_state": "none",
       "stale": "inactive",
@@ -1267,6 +1270,7 @@
           "wet": false
         }
       },
+      "queue_attempts": 0,
       "queue_note": null,
       "queue_state": "waiting",
       "stale": "inactive",
@@ -1677,6 +1681,7 @@
           "wet": false
         }
       },
+      "queue_attempts": 1,
       "queue_note": null,
       "queue_state": "waiting",
       "stale": null,
@@ -1707,6 +1712,7 @@
         "occasion": "weekend"
       },
       "plan": null,
+      "queue_attempts": null,
       "queue_note": null,
       "queue_state": null,
       "stale": null,
@@ -2117,6 +2123,7 @@
           "wet": false
         }
       },
+      "queue_attempts": 0,
       "queue_note": null,
       "queue_state": "waiting",
       "stale": "turned_down",
@@ -2140,6 +2147,7 @@
   ],
   "edit_until": "2026-11-24",
   "plan_budget": 4,
+  "queue_strikes": 3,
   "start": "2026-11-08",
   "today": "2026-11-10"
 }

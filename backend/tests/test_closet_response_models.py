@@ -267,5 +267,7 @@ async def test_week_read_body_keeps_its_exact_keys(sessionmaker_for_test):
 
     async with today.client_for(sessionmaker_for_test, no_model=True) as client:
         body = (await client.get("/api/closet/week")).json()
-    assert set(body) == {"today", "start", "edit_until", "plan_budget", "days"}
+    assert set(body) == {
+        "today", "start", "edit_until", "plan_budget", "queue_strikes", "days",
+    }  # fmt: skip
     assert set(body["days"][0]) == DAY_KEYS

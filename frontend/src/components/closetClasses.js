@@ -397,9 +397,13 @@ export const WEEK_NOTE = 'm-0 text-[0.875rem] text-[color:var(--text-2)]'
 export const WEEK_CONTROLS = 'grid gap-2'
 export const WEEK_CONTROL_LABEL =
   'm-0 font-mono text-[0.75rem] leading-normal text-(--text-2)'
-/** The occasion chips scroll sideways inside their own wrapper, never the page. */
+/**
+ * The occasion chips scroll sideways inside their own wrapper, never the page.
+ * The padding holds a focus ring (2px outline plus 2px offset) that the
+ * scroller would clip; the negative margin cancels it, as `chip-row` does.
+ */
 export const WEEK_CHIPS =
-  'flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 [&>*]:shrink-0'
+  '-m-1 flex flex-nowrap items-center gap-2 overflow-x-auto p-1 [&>*]:shrink-0'
 export const WEEK_CONTROL_ROW = 'flex flex-wrap items-center gap-2'
 /** The visible status line under an acted-on day, with Undo beside it. */
 export const WEEK_STATUS_LINE =

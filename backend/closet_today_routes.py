@@ -340,6 +340,8 @@ class WeekReadDayOut(BaseModel):
     notes: list[str]
     queue_state: str | None
     queue_note: str | None
+    # Strikes so far, of the week's `queue_strikes`.
+    queue_attempts: int | None
     stale: str | None
     worn: list[dict[str, Any]] | None
     weather: dict[str, Any]
@@ -352,6 +354,8 @@ class WeekReadOut(BaseModel):
     # profile's model calls per night, which the page's loop reads.
     edit_until: date
     plan_budget: int
+    # The strikes a queued day gets before it is `failed`.
+    queue_strikes: int
     days: list[WeekReadDayOut]
 
 
@@ -1177,6 +1181,12 @@ def create_closet_today_router(
         return {
             "state": row.state.value if row is not None else None,
             **queue_fields(row),
+            # Strikes so far, for "(1 of 3 tries)"; only a projected row has any.
+            "queue_attempts": (
+                row.queue_attempts
+                if row is not None and row.state == OutfitPlanState.PROJECTED
+                else None
+            ),
             "notes": list((body or {}).get("notes") or []),
             "stale": stale,
         }
@@ -1401,6 +1411,7 @@ def create_closet_today_router(
             "start": start,
             "edit_until": now + timedelta(days=OVERRIDE_DAYS_AHEAD),
             "plan_budget": profile["plan_budget"],
+            "queue_strikes": QUEUE_STRIKES,
             "days": days,
         }
 

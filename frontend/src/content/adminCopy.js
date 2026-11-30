@@ -628,7 +628,12 @@ export const adminCopy = {
       nextRunToday:
         'Tonight’s run starts from tomorrow. Redo this day later, or use Try now on Today.',
       noCause: 'the model could not answer',
-      struck: (day) => `${day}’s answer could not be used. It stays waiting.`,
+      struck: (day, tries, of) =>
+        tries && of
+          ? tries >= of
+            ? `${day}’s answer could not be used (${tries} of ${of} tries). It is marked failed until you redo it.`
+            : `${day}’s answer could not be used (${tries} of ${of} tries). It stays waiting.`
+          : `${day}’s answer could not be used. It stays waiting.`,
       budgetZero:
         'The plan budget is 0 in Profile, so the model was not asked.',
       // The week loop.

@@ -338,6 +338,27 @@ describe('statusText', () => {
     expect(summer).toContain('6:17 PM')
     expect(line.match(/Not redone/g)).toHaveLength(1)
   })
+  it('counts the tries on a struck day, from the week read', () => {
+    const week = {
+      queue_strikes: 3,
+      days: [{ day: '2026-11-11', queue_attempts: 1 }],
+    }
+    const queue = { struck: 1, budget: 4, left: [], week }
+    expect(statusText('redo', { day: '2026-11-11', queue }, ctx)).toBe(
+      'Wednesday’s answer could not be used (1 of 3 tries). It stays waiting.',
+    )
+    week.days[0].queue_attempts = 3
+    expect(statusText('redo', { day: '2026-11-11', queue }, ctx)).toBe(
+      'Wednesday’s answer could not be used (3 of 3 tries). It is marked failed until you redo it.',
+    )
+    expect(
+      statusText(
+        'redo',
+        { day: '2026-11-11', queue: { struck: 1, budget: 4 } },
+        ctx,
+      ),
+    ).toBe('Wednesday’s answer could not be used. It stays waiting.')
+  })
   it('points a waiting today to Try now', () => {
     const queue = { stoppedBy: 'outage', cause: QUOTA, budget: 4, left: [] }
     expect(statusText('redo', { day: TODAY, queue }, ctx)).toContain(

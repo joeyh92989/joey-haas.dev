@@ -548,7 +548,12 @@ function queueResultText(action, r, ctx) {
   if (q?.stoppedBy === 'outage') {
     return `${head(bare(q.cause) || edit.noCause)} ${refusedTail(r, ctx)}`
   }
-  if (q?.struck) return edit.struck(day)
+  if (q?.struck) {
+    const tries = q.week?.days.find(
+      (item) => item.day === r.day,
+    )?.queue_attempts
+    return edit.struck(day, tries, q.week?.queue_strikes)
+  }
   if (q?.stoppedBy === 'budget' || q?.left?.length) {
     return `${edit.plannedRules(day)} ${edit.nextRun(nextRun(ctx.now))}`
   }
