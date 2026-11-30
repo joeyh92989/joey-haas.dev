@@ -32,6 +32,7 @@ import {
   pinDay,
   planBanner,
   planDays,
+  redoRuns,
   redoTargets,
   putOverride,
   runQueue,
@@ -675,15 +676,22 @@ export default function AdminClosetWeek() {
       setLoopLine({ text: intro, refused: false })
       setAnnounce(intro)
       try {
-        const res = await planDays(targets.start, targets.span, 'redo', {
-          signal,
-        })
-        if (signal.aborted) return undefined
-        if (!res.ok) {
-          setLoopLine(null)
-          return refuse(res)
+        // One call per run of target days: an empty day between two of them
+        // would be planned by the server too, and the confirm counted none.
+        const queued = []
+        for (const run of redoRuns(targets.days)) {
+          const res = await planDays(run.start, run.days, 'redo', { signal })
+          if (signal.aborted) return undefined
+          if (!res.ok) {
+            refuse(res)
+            if (!queued.length) {
+              setLoopLine(null)
+              return undefined
+            }
+            break
+          }
+          queued.push(...(res.body.queued ?? []))
         }
-        const queued = res.body.queued ?? []
         const queue = await askModel(queued, signal, {
           total: targets.count,
           onProgress: (text) => setLoopLine({ text, refused: false }),

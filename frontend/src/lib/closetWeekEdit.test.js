@@ -7,6 +7,7 @@ import {
   isOutageNote,
   planBanner,
   putOverride,
+  redoRuns,
   redoTargets,
   runQueue,
   setOverride,
@@ -120,6 +121,18 @@ describe('redoTargets and planBanner', () => {
     const b = planBanner(week)
     expect(b.missing).toEqual(['2026-11-13'])
     expect(b.stale).toEqual(['2026-11-11', '2026-11-14'])
+  })
+})
+
+describe('redoRuns', () => {
+  it('splits at a day that is not a target, so no empty day is sent', () => {
+    expect(
+      redoRuns(['2026-11-10', '2026-11-11', '2026-11-13', '2026-11-14']),
+    ).toEqual([
+      { start: '2026-11-10', days: 2 },
+      { start: '2026-11-13', days: 2 },
+    ])
+    expect(redoRuns([])).toEqual([])
   })
 })
 

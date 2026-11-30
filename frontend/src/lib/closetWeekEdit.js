@@ -241,6 +241,23 @@ export function redoTargets(week) {
 }
 
 /**
+ * Redo sends the days it will redo and no others: the server plans an empty
+ * day in `redo` mode too, so a call spans one run of consecutive days.
+ *
+ * @param {string[]} days Sorted ISO days.
+ * @returns {{start: string, days: number}[]}
+ */
+export function redoRuns(days) {
+  const runs = []
+  for (const day of days) {
+    const run = runs.at(-1)
+    if (run && addDays(run.start, run.days) === day) run.days += 1
+    else runs.push({ start: day, days: 1 })
+  }
+  return runs
+}
+
+/**
  * The days Plan my week would fill: with no plan, or a projected plan that is
  * out of date, from today to the week's last editable day.
  *

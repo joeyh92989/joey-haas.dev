@@ -527,6 +527,39 @@ describe('AdminClosetWeek editing', () => {
     expect(sent(calls)).toContain('DELETE /days/2026-11-11')
   })
 
+  it.each([
+    ['a pinned day', 'pinned', true],
+    ['an unpinned day', 'projected', false],
+  ])('infers the unpin from a DELETE on %s', async (_label, held, unpinned) => {
+    const state = { week: clone(BIG) }
+    mutate(state, '2026-11-11', {
+      occasion: 'date',
+      state: held,
+      override: { occasion: 'date', bike: null },
+    })
+    const calls = editServer(state, {
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+      'DELETE /days/2026-11-11': () => {
+        mutate(state, '2026-11-11', {
+          occasion: 'office',
+          state: 'projected',
+          override: null,
+        })
+        return reply(204, null)
+      },
+    })
+    await openWednesday()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to the usual Wednesday' }),
+    )
+    await waitFor(() =>
+      expect(sent(calls)).toContain('DELETE /days/2026-11-11'),
+    )
+    const lines = await screen.findAllByText(/is back on the usual week/)
+    expect(lines.length).toBeGreaterThan(0)
+    expect(/Wednesday was unpinned\./.test(lines[0].textContent)).toBe(unpinned)
+  })
+
   it('swaps through the sheet, pins, and undoes by swapping back and unpinning', async () => {
     const state = { week: clone(BIG) }
     const tile = {
@@ -836,6 +869,31 @@ describe('AdminClosetWeek week actions', () => {
     const runs = calls.filter((c) => c.path === '/plans/queue/run')
     expect(runs).toHaveLength(2)
     expect(runs.map((c) => c.body.day)).toEqual(['2026-11-10', '2026-11-11'])
+  })
+
+  it('sends only the days it counted: an empty day is not planned by a redo', async () => {
+    const state = { week: fiveDays() }
+    state.week.days[3] = {
+      ...state.week.days[3],
+      plan: null,
+      state: null,
+      queue_state: null,
+    }
+    const calls = editServer(state, {
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo(4)
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === '/week/plan')).toHaveLength(2),
+    )
+    expect(
+      calls.filter((c) => c.path === '/week/plan').map((c) => c.body),
+    ).toEqual([
+      { start: '2026-11-10', days: 1, mode: 'redo' },
+      { start: '2026-11-12', days: 3, mode: 'redo' },
+    ])
   })
 
   it('refuses at the first call: plans stay, every target waits to be planned again', async () => {
