@@ -318,8 +318,13 @@ for (const size of [WIDTHS[1], WIDTHS[2]]) {
     await rules
       .getByRole('button', { name: /^Remove the rule, navy oxford/ })
       .click()
+    // Keep it first: the rule stays and the button comes back.
+    await rules.getByRole('button', { name: 'Keep navy oxford' }).click()
+    await expect(rules).toContainText('navy oxford')
     await rules
-
+      .getByRole('button', { name: /^Remove the rule, navy oxford/ })
+      .click()
+    await rules
       .getByRole('button', {
         name: 'Remove the rule, navy oxford',
         exact: true,
@@ -348,11 +353,13 @@ for (const size of [WIDTHS[1], WIDTHS[2]]) {
   })
 }
 
-for (const theme of THEMES) {
-  test(`axe finds no serious violation on Today with both panels open, ${theme}`, async ({
+for (const [theme, size] of THEMES.flatMap((t) =>
+  [WIDTHS[0], WIDTHS[2]].map((w) => [t, w]),
+)) {
+  test(`axe finds no serious violation on Today with both panels open at ${size.width}px, ${theme}`, async ({
     page,
   }) => {
-    await open(page, '/admin/closet/today', WIDTHS[2], theme)
+    await open(page, '/admin/closet/today', size, theme)
     await never(page)
     await page.getByRole('button', { name: 'Never rules' }).click()
     await page

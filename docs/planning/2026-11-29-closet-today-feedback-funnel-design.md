@@ -666,7 +666,13 @@ backend part waits for Task 1, because both touch `closet_today_routes.py`.
 
 ## Outcome
 
-Shipped as planned, with two deviations:
+Shipped as planned, with these deviations:
 
 - The end-to-end test went into the admin suite (`e2e/admin-closet.spec.js`), not a spec of its own.
-- The frontend funnel fixture (`src/testing/funnelFixture.js`) is a hand copy of the backend's `LITERAL_FUNNEL`, not generated from it.
+- The funnel fixture is one JSON file, `backend/tests/fixtures/funnel_literal.json`. The backend test loads it and pins it to the planner; `src/testing/funnelFixture.js` is a JS copy that a vitest compares with the file (the e2e mocks import the JS copy, which Node cannot do with the JSON directly).
+- `footnote.fit` became the sum of the final pools, so the footnote says "in play" instead of "fit today".
+- The answers are hidden on every row while the outfit holds an unsaved photographed piece, with a line saying why.
+- The card has one live region for the status text; the row's line is not a live region.
+- The status line's "in for the ..." moved into the row's text, under the usage line.
+- No "relaxed" badge on a piece row (the funnel and footnote say it).
+- Card actions stay 36px on a phone: that is older than this change.
