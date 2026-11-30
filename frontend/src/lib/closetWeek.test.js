@@ -5,13 +5,14 @@ import {
   dayKind,
   honestyLines,
   loadWeek,
-  queueLine,
   missingWorn,
+  queueLine,
   shownTiles,
   staleLine,
   stateWord,
   weatherFor,
   weekPieces,
+  weekTitle,
   woreTarget,
 } from './closetWeek.js'
 
@@ -264,14 +265,39 @@ describe('weekPieces', () => {
   })
 })
 
+describe('weekTitle', () => {
+  const at = (start, today) => ({
+    start,
+    today,
+    days: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ day: addDays(start, i) })),
+  })
+
+  it('is This week for the week holding today', () => {
+    expect(weekTitle(at('2026-11-08', '2026-11-10'))).toBe('This week')
+  })
+
+  it('names next week, last week, and any other by its first day', () => {
+    expect(weekTitle(at('2026-11-15', '2026-11-10'))).toBe('Next week')
+    expect(weekTitle(at('2026-11-01', '2026-11-10'))).toBe('Last week')
+    expect(weekTitle(at('2026-11-22', '2026-11-10'))).toBe('Week of Nov 22')
+  })
+})
+
 describe('honestyLines', () => {
   it('counts rule picks, pins and worn days, and names normals and waiting days', () => {
     expect(honestyLines(WEEK_READ.days, TODAY, WINTER)).toEqual([
       'Rule picks, not ranked by the model · 1 day pinned · 1 day worn',
-      'Tuesday, Wednesday, Thursday, Friday and Saturday planned from November normals, not a forecast.',
+      'Tuesday, Wednesday, Thursday and Saturday planned from November normals, not a forecast.',
       'Wednesday, Thursday and Saturday waiting for the model. The queue next runs tonight at about 5:17 PM.',
       'Days follow America/Denver.',
     ])
+  })
+
+  it('counts normals only on planned days, and says nothing with none planned', () => {
+    const empty = entry('2026-11-12', { state: null, plan: null })
+    expect(honestyLines([empty], TODAY, WINTER).join(' ')).not.toMatch(
+      /normals|forecast/,
+    )
   })
 
   it('counts text-ranked pieces by the rule in Decisions', () => {

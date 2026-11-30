@@ -93,14 +93,9 @@ describe('WeekDayDetails read mode', () => {
       (g) => !WORN.worn.some((w) => w.name === g.name),
     )
     if (lead) expect(screen.queryByText(lead.name)).toBeNull()
-    expect(screen.getByText(copy.wornLine)).toBeInTheDocument()
+    // The state box says it; the body repeats nothing.
+    expect(screen.queryByText('Worn')).toBeNull()
     expect(screen.queryByRole('list', { name: copy.alternatives })).toBeNull()
-  })
-
-  it('hides the tick from a screen reader', () => {
-    show(WORN)
-    const tick = screen.getByText(copy.wornTick)
-    expect(tick).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('says how many worn pieces are no longer in the closet', () => {
@@ -173,9 +168,24 @@ describe('Wore this', () => {
     finish()
     await waitFor(() => expect(status).toHaveTextContent(copy.wore))
     expect(onWored).toHaveBeenCalledOnce()
-    // Recorded: it stays off, so a failed re-read cannot invite a second wear.
-    expect(screen.getByRole('button', { name: copy.woreThis })).toBeDisabled()
     expect(screen.queryByRole('button', { name: /undo/i })).toBeNull()
+  })
+
+  it('stays off when the page says the wear was recorded', () => {
+    show(TODAY_ROW, { done: true })
+    expect(screen.getByRole('button', { name: copy.woreThis })).toBeDisabled()
+  })
+
+  it('comes before How these were picked', () => {
+    show({
+      ...TODAY_ROW,
+      plan: { ...TODAY_ROW.plan, funnel: WAITING.plan.funnel },
+    })
+    const wore = screen.getByRole('button', { name: copy.woreThis })
+    const how = screen.getByRole('button', { name: new RegExp(copy.howPicked) })
+    expect(
+      wore.compareDocumentPosition(how) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('sends a failure to the page alert and leaves the row as it was', async () => {

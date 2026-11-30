@@ -18,6 +18,7 @@ import {
   honestyLines,
   loadWeek,
   weekPieces,
+  weekTitle,
 } from '../lib/closetWeek.js'
 import { WEEKDAY_DAY } from '../lib/formatDate.js'
 
@@ -46,6 +47,9 @@ export default function AdminClosetWeek() {
   const keepOpen = useRef(null)
   // Set by Wore this: a failed read after it says the wear was recorded.
   const afterWore = useRef(false)
+  // Days whose wear was recorded here: Wore this stays off whether the day is
+  // open or shut, and whether or not the week reads again.
+  const [wored, setWored] = useState({})
   const buttons = useRef({})
   const panelId = useId()
 
@@ -76,6 +80,7 @@ export default function AdminClosetWeek() {
         } else if (!ok) {
           if (held.current) {
             setAlert(afterWore.current ? copy.woreReadFailed : copy.moveFailed)
+            afterWore.current = false
             setStatus('ok')
           } else setStatus('error')
         } else {
@@ -102,6 +107,7 @@ export default function AdminClosetWeek() {
         if (error?.name === 'AbortError') return
         if (held.current) {
           setAlert(afterWore.current ? copy.woreReadFailed : copy.moveFailed)
+          afterWore.current = false
           setStatus('ok')
         } else setStatus('error')
       })
@@ -149,7 +155,10 @@ export default function AdminClosetWeek() {
 
   return (
     <>
-      <AdminPageHeader title={copy.title} description={range}>
+      <AdminPageHeader
+        title={week ? weekTitle(week) : copy.title}
+        description={range}
+      >
         {week && (
           <>
             {away && (
@@ -165,13 +174,15 @@ export default function AdminClosetWeek() {
                 {copy.backToWeek}
               </button>
             )}
-            <button
-              type="button"
-              className={btn('plain', 'sm')}
-              onClick={tomorrow}
-            >
-              {copy.tomorrow}
-            </button>
+            {!empty && (
+              <button
+                type="button"
+                className={btn('plain', 'sm')}
+                onClick={tomorrow}
+              >
+                {copy.tomorrow}
+              </button>
+            )}
           </>
         )}
       </AdminPageHeader>
@@ -212,7 +223,11 @@ export default function AdminClosetWeek() {
                 <WeekDayDetails
                   entry={entry}
                   today={week.today}
-                  onWored={reload}
+                  done={Boolean(wored[entry.day])}
+                  onWored={() => {
+                    setWored((was) => ({ ...was, [entry.day]: true }))
+                    reload()
+                  }}
                   onFail={setAlert}
                 />
               </WeekDayRow>

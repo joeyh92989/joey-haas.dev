@@ -495,6 +495,10 @@ export const adminCopy = {
   },
   closetWeek: {
     title: 'This week',
+    // The title of a week that is not the server's current one.
+    titleNext: 'Next week',
+    titleLast: 'Last week',
+    titleOf: (day) => `Week of ${day}`,
     range: (from, to) => `${from} to ${to}`,
     tomorrow: 'Tomorrow',
     backToWeek: 'Back to this week',
@@ -506,7 +510,7 @@ export const adminCopy = {
     moveFailed: 'Could not load that week. This one is still showing.',
     emptyTitle: 'This week is not planned yet.',
     emptyLine:
-      'The weekly plan runs on Saturday night. Today plans each day when you open it.',
+      'Today plans its own day, and the nightly job plans tomorrow. Plan the week arrives with the week editor.',
     emptyAction: 'Open Today',
     // The state word on a day's row. The glyph beside it only repeats it.
     state: {
@@ -554,10 +558,10 @@ export const adminCopy = {
     glyph: { projected: '◇', pinned: '◆', worn: '✓', none: '○' },
     openToday: 'Open Today',
     // An open day.
-    notPlannedOpen: 'The weekly plan fills it.',
+    notPlannedOpen:
+      'Nothing is planned for this day. Today plans its own day, and the nightly job plans tomorrow.',
     planOnToday: 'Plan it on Today',
     howPicked: 'How these were picked',
-    rankedFromPhotos: 'Ranked by the model from photos.',
     rankedFromText: 'Ranked by the model from text, with no photos.',
     rulePicksLine: 'Rule picks, not ranked by the model.',
     woreThis: 'Wore this',
@@ -566,9 +570,6 @@ export const adminCopy = {
     // Wore this was recorded but the week could not be read again.
     woreReadFailed: 'Recorded as worn. The week could not be read again.',
     woreFailed: 'Could not record that. The day is unchanged.',
-    wornLine: 'Worn',
-    // The tick repeats the word; it is hidden from a screen reader.
-    wornTick: '✓',
     wornMissing: (n) =>
       `${n} ${n === 1 ? 'piece' : 'pieces'} worn that ${n === 1 ? 'is' : 'are'} no longer in the closet`,
     alternatives: 'Alternatives',

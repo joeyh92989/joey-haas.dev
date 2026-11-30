@@ -134,6 +134,10 @@ describe('AdminClosetWeek', () => {
       '/admin/closet/today',
     )
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    // Tomorrow has nothing to open in an empty week.
+    expect(
+      screen.queryByRole('button', { name: copy.tomorrow }),
+    ).not.toBeInTheDocument()
   })
 
   it('goes back to this week, with a line, on a 422', async () => {
@@ -195,9 +199,15 @@ describe('AdminClosetWeek', () => {
     const first = dayButton(ledger()[0])
     await waitFor(() => expect(first).toHaveFocus())
     expect(first).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      copy.titleNext,
+    )
     await userEvent.click(screen.getByRole('button', { name: copy.backToWeek }))
     await waitFor(() =>
       expect(screen.getByText('Sun, Nov 8 to Sat, Nov 14')).toBeInTheDocument(),
+    )
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      copy.title,
     )
     expect(screen.getByTestId('search')).toHaveTextContent('')
   })
@@ -338,6 +348,34 @@ describe('AdminClosetWeek', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       copy.woreReadFailed,
     )
+    expect(screen.getByRole('button', { name: copy.woreThis })).toBeDisabled()
+  })
+
+  it('keeps Wore this off after the day is shut and opened again', async () => {
+    const current = {
+      ...WEEK_READ,
+      days: WEEK_READ.days.map((d) =>
+        d.day === WEEK_READ.today ? { ...d, stale: null } : d,
+      ),
+    }
+    let posted = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        if (init?.method === 'POST') {
+          posted = true
+          return reply(201, {})
+        }
+        return posted ? reply(500, {}) : reply(200, current)
+      }),
+    )
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: copy.woreThis }))
+    await screen.findByRole('alert')
+    const today = ledger().find((li) => li.dataset.today === 'true')
+    await userEvent.click(dayButton(today))
+    await userEvent.click(dayButton(today))
     expect(screen.getByRole('button', { name: copy.woreThis })).toBeDisabled()
   })
 })

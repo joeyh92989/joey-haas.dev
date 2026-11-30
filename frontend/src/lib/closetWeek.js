@@ -7,7 +7,7 @@
 import { adminCopy } from '../content/adminCopy.js'
 import { apiFetch } from './api.js'
 import { woreGarments } from './closet.js'
-import { DENVER_TIME, MONTH_LONG, WEEKDAY_LONG } from './formatDate.js'
+import { DAY, DENVER_TIME, MONTH_LONG, WEEKDAY_LONG } from './formatDate.js'
 import { nextRunAt } from './nightly.js'
 
 const copy = adminCopy.closetWeek
@@ -68,6 +68,19 @@ export function stateWord(entry, today) {
   if (entry.state === 'worn') return words.worn
   if (past) return words.notMarkedWorn
   return entry.state === 'pinned' ? words.pinned : words.projected
+}
+
+/**
+ * The page's title: "This week" for the week holding the server's today,
+ * else "Next week", "Last week" or "Week of Nov 29" by how far off it is.
+ */
+export function weekTitle(week) {
+  const days = week.days.map((entry) => entry.day)
+  if (days.includes(week.today)) return copy.title
+  const gap = (Date.parse(week.start) - Date.parse(week.today)) / DAY_MS
+  if (gap >= 1 && gap <= 7) return copy.titleNext
+  if (gap <= -7 && gap >= -13) return copy.titleLast
+  return copy.titleOf(DAY.format(new Date(week.start)))
 }
 
 /** The weather the outfit was picked for, else the day's own. */
@@ -185,8 +198,8 @@ export function honestyLines(days, today, now = Date.now()) {
     lines.push(n ? copy.textRanked(n) : copy.allRankedFromPhotos)
   }
 
-  if (ahead.length) {
-    const normals = ahead.filter((entry) => !weatherFor(entry).forecast)
+  if (planned.length) {
+    const normals = planned.filter((entry) => !weatherFor(entry).forecast)
     if (normals.length) {
       const months = [
         ...new Set(

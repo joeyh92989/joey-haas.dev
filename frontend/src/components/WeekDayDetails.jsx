@@ -16,7 +16,6 @@ import {
   TODAY_ACTS,
   TODAY_REASON,
   TODAY_STATUS,
-  TODAY_WORN,
   WEEK_ALT,
   WEEK_ALTS,
   WEEK_HOW,
@@ -81,15 +80,21 @@ function HowPicked({ plan }) {
  * @param {object} props
  * @param {object} props.entry One day of `GET /api/closet/week`.
  * @param {string} props.today The server's today.
+ * @param {boolean} [props.done] The wear was recorded (the page keeps it, so
+ *   it survives the day being shut).
  * @param {() => void} [props.onWored] Called after the wear is recorded.
  * @param {(message: string) => void} [props.onFail] A failed post's line, for
  *   the page's alert.
  */
-export default function WeekDayDetails({ entry, today, onWored, onFail }) {
+export default function WeekDayDetails({
+  entry,
+  today,
+  done = false,
+  onWored,
+  onFail,
+}) {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState('')
-  // Recorded: the button stays off, whether or not the week reads again.
-  const [done, setDone] = useState(false)
   const plan = entry.plan
   const target = woreTarget(entry, today)
   const isToday = entry.day === today
@@ -116,7 +121,6 @@ export default function WeekDayDetails({ entry, today, onWored, onFail }) {
     setBusy(false)
     if (ok) {
       setResult(copy.wore)
-      setDone(true)
       onWored?.()
     } else {
       setResult('')
@@ -157,11 +161,7 @@ export default function WeekDayDetails({ entry, today, onWored, onFail }) {
       {missingWorn(entry) > 0 && (
         <p className={WEEK_NOTE}>{copy.wornMissing(missingWorn(entry))}</p>
       )}
-      {worn ? (
-        <p className={`today-worn ${TODAY_WORN}`}>
-          {copy.wornLine} <span aria-hidden="true">{copy.wornTick}</span>
-        </p>
-      ) : (
+      {!worn && (
         <p className={`today-reason ${TODAY_REASON}`}>
           {outfitReason(plan.lead)}
         </p>
@@ -181,7 +181,6 @@ export default function WeekDayDetails({ entry, today, onWored, onFail }) {
           ))}
         </ul>
       )}
-      <HowPicked plan={plan} />
       {target && (
         <div className={`today-acts ${TODAY_ACTS}`}>
           <button
@@ -194,6 +193,7 @@ export default function WeekDayDetails({ entry, today, onWored, onFail }) {
           </button>
         </div>
       )}
+      <HowPicked plan={plan} />
       {status}
     </>
   )
