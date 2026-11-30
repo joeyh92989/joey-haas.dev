@@ -2302,7 +2302,7 @@
             "name": "top 0",
             "primary_color": null,
             "primary_hex": null,
-            "qualifier": "not worn yet",
+            "qualifier": "worn yesterday",
             "secondary_hex": null,
             "slot": "top",
             "transient": false
@@ -3172,7 +3172,7 @@
                 "name": "top 0",
                 "primary_color": null,
                 "primary_hex": null,
-                "qualifier": "not worn yet",
+                "qualifier": "worn yesterday",
                 "secondary_hex": null,
                 "slot": "top",
                 "transient": false

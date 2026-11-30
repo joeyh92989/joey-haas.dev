@@ -70,7 +70,9 @@
   drains from tomorrow after its plans with `plan_budget` and the same
   deadline (`plan.last_run.queue`); `POST /plans/queue/run` ("Try now" on
   Today) drains one call from today under `job_lock` (409 when busy; not a
-  job route).
+  job route). The nightly step plans no chip over a model-ranked plan that is
+  waiting again (a redo, #563): the drain asks the model for it, and a failed
+  call leaves the plan on screen.
 
 Admin only, at the router. A separate module from `closet_routes.py`, which
 owns garments, the profile and tagging; this one reads those and writes
@@ -309,6 +311,9 @@ class WeekIn(BaseModel):
     # fill: keep every valid plan, model-ranked ones too; redo: keep the
     # stored plan and queue it for the model again (#563).
     mode: Literal["replace", "fill", "redo"] = "replace"
+    # The days' effective row just changed (an override): a valid plan kept
+    # under the new key counts as a changed lead for the follow-on check (#563).
+    rekeyed: bool = False
 
 
 class WeekDayOut(BaseModel):
@@ -1572,7 +1577,11 @@ def create_closet_today_router(
         return body, held
 
     async def make_week(
-        session: AsyncSession, start: date, days: int, mode: str = "replace"
+        session: AsyncSession,
+        start: date,
+        days: int,
+        mode: str = "replace",
+        rekeyed: bool = False,
     ) -> dict[str, Any]:
         """Plan `start .. start + days - 1` with the rule picks only. Days
         from today to before `start` with a stored, unworn plan seed the projection
@@ -1582,8 +1591,9 @@ def create_closet_today_router(
         `mode` (#563) decides what happens to a projected day whose plan is
         valid (`read_row`'s `stale` is None): `replace` (the default) plans it
         again by rules; `fill` keeps it, model-ranked or not; `redo` keeps
-        its body byte for byte and only queues it for the model again
-        (`waiting`, no strikes, so a `failed` day gets a fresh three). A day
+        the plan (only its repeat notes are refreshed) and queues it for the
+        model again (`waiting`, no strikes, so a `failed` day gets a fresh
+        three). A day
         with no row or a stale one is planned by rules in every mode. In
         `fill` and `redo` a stale `failed` day that is planned again also
         starts over as `waiting` (the owner asked for it, so it must not stay
@@ -1688,6 +1698,10 @@ def create_closet_today_router(
                     await session.commit()
                 history.append(old_day)
                 projection.append(old_day)
+                if rekeyed:
+                    # The day just moved to this row (an override): its lead
+                    # is new to the days after it.
+                    changed.append(old_day)
                 if mode == "redo":
                     row.queue_state = OutfitPlanQueue.WAITING
                     row.queue_attempts = 0
@@ -1709,6 +1723,8 @@ def create_closet_today_router(
                     history.append(mine)
                     if state == OutfitPlanState.PINNED:
                         projection.append(mine)  # a worn day is in `wears`
+                    if rekeyed and state == OutfitPlanState.PINNED:
+                        changed.append(mine)
                 if notes:
                     body["notes"] = notes
                 else:
@@ -1871,8 +1887,10 @@ def create_closet_today_router(
                 use_model=False,
             )
             replanned, _ = await _body_day(session, current, body)
-            if replanned is None:
-                continue  # nothing fits: the day keeps the plan it had
+            if replanned is None or replanned == mine:
+                # Nothing fits, or the re-plan picks the same outfit: the day
+                # keeps the plan it had (not stored, not reported moved).
+                continue
             await store(session, body)
             session.expire_all()
             moved.append(current)
@@ -2153,7 +2171,9 @@ def create_closet_today_router(
         if job_lock.locked():
             raise HTTPException(status_code=409, detail="Planning is already running")
         async with job_lock:
-            return await make_week(session, body.start, body.days, body.mode)
+            return await make_week(
+                session, body.start, body.days, body.mode, body.rekeyed
+            )
 
     @router.post("/plans/{day}/pin", response_model=PinOut)
     async def pin_plan(
@@ -2284,6 +2304,12 @@ def create_closet_today_router(
             ):
                 raise _unprocessable("That piece is turned down for that day")
             pieces, rows, photos = await load_pieces(session, day)
+            pieces = closet.with_projection(
+                pieces,
+                await _projection_before(session, profile, day),
+                day,
+                WEARS_WINDOW_DAYS,
+            )
             piece = next((p for p in pieces if p.id == str(body.garment_id)), None)
             if piece is None:
                 raise _unprocessable("Only an active garment can be swapped in")

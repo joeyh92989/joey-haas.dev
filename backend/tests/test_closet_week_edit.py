@@ -17,6 +17,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
+import closet
+from closet_routes import load_profile, profile_out
 from closet_today_routes import UNPINNED_NOTE, create_closet_today_router
 from llm import LLMError
 from models import (
@@ -57,10 +59,12 @@ async def edit_client(factory, provider_factory=boom):
         yield client
 
 
-async def week(client, start, days, mode=None):
+async def week(client, start, days, mode=None, rekeyed=None):
     body = {"start": iso(start), "days": days}
     if mode is not None:
         body["mode"] = mode
+    if rekeyed is not None:
+        body["rekeyed"] = rekeyed
     return await client.post("/api/closet/week/plan", json=body)
 
 
@@ -393,6 +397,68 @@ async def test_a_changed_day_moves_only_the_later_day_that_repeats_it(
     assert friday.queue_state == OutfitPlanQueue.WAITING
     assert (await row_on(sessionmaker_for_test, 2)).body == thursday
     assert (await row_on(sessionmaker_for_test, 4)).body == saturday
+
+
+async def test_a_replan_that_picks_the_same_outfit_is_not_moved(
+    sessionmaker_for_test,
+):
+    """A later day the walk plans again that comes out as it was is neither
+    stored again nor reported moved."""
+    await follow_setup(sessionmaker_for_test)
+    friday = await row_on(sessionmaker_for_test, 3)
+    router = create_closet_today_router(
+        sessionmaker_for_test, provider_factory=boom, today=lambda: DAY
+    )
+    async with sessionmaker_for_test() as session:
+        profile = profile_out(await load_profile(session))
+        # A "changed" Wednesday whose lead is Friday's own: what the replan
+        # avoids is not in the projection, so it picks Friday's outfit again.
+        garments = friday.body["lead"]["garments"]
+        fake = closet.ProjectedDay(
+            friday.day - timedelta(days=2),
+            frozenset(g["id"] for g in garments),
+            closet.outfit_key([(g["slot"], g["id"]) for g in garments]),
+        )
+        moved = await router.follow_on(
+            session,
+            profile,
+            [fake],
+            friday.day + timedelta(days=1),
+            after=fake.day,
+        )
+    again = await row_on(sessionmaker_for_test, 3)
+    assert moved == []
+    assert again.planned_at == friday.planned_at
+
+
+@pytest.mark.parametrize("rekeyed", [True, False])
+async def test_an_override_onto_an_existing_row_moves_the_day_that_repeats_it(
+    sessionmaker_for_test, rekeyed
+):
+    """The day's chip changes to one that already has a plan: the kept plan is
+    new to the days after it, so a later day repeating its top moves (only
+    when the page says the key changed)."""
+    _, tops = await follow_setup(sessionmaker_for_test)
+    wed = await row_on(sessionmaker_for_test, 1)
+    async with sessionmaker_for_test() as session:
+        session.add(
+            OutfitPlan(
+                day=wed.day,
+                occasion="weekend",
+                bike=wed.bike,
+                state=OutfitPlanState.PROJECTED,
+                body={**wed.body, "occasion": "weekend"},
+            )
+        )
+        await session.commit()
+    await put_top(sessionmaker_for_test, 3, tops[1])  # Friday repeats Wednesday
+    async with edit_client(sessionmaker_for_test) as client:
+        put = await client.put(
+            f"/api/closet/days/{iso(1)}", json={"occasion": "weekend"}
+        )
+        assert put.status_code == 200
+        response = (await week(client, 1, 1, "fill", rekeyed)).json()
+    assert response["moved"] == ([iso(3)] if rekeyed else [])
 
 
 async def test_a_pinned_later_day_is_not_moved_but_says_it_repeats(
@@ -775,6 +841,26 @@ async def test_a_swap_builds_the_tile_pins_and_records_the_original(
     row = await row_on(sessionmaker_for_test, 1)
     assert row.state == OutfitPlanState.PINNED and row.body == body["plan"]
     assert queue_of(row) == queue_of(before) == (OutfitPlanQueue.WAITING, 0, None)
+
+
+async def test_a_swapped_tile_counts_the_projected_days_like_candidates(
+    sessionmaker_for_test,
+):
+    """A bottom planned on an earlier day is "worn" for the swapped tile too."""
+    await planned_week(sessionmaker_for_test)
+
+    def bottom(plan):
+        return next(g for g in plan["lead"]["garments"] if g["slot"] == "bottom")
+
+    early = bottom((await row_on(sessionmaker_for_test, 0)).body)
+    async with edit_client(sessionmaker_for_test) as client:
+        offered = (
+            await client.get(f"/api/closet/candidates?slot=bottom&day={iso(2)}")
+        ).json()["candidates"]
+        tile = next(t for t in offered if t["id"] == early["id"])
+        body = (await swap(client, 2, "bottom", early["id"])).json()
+    assert tile["qualifier"].startswith("worn ")
+    assert bottom(body["plan"]) == tile
 
 
 async def test_swapping_back_clears_the_record(sessionmaker_for_test):

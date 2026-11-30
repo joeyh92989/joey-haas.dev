@@ -172,12 +172,13 @@ only while its item is public. Admin routes stay keyed by id.
   profile's), `queue_strikes` (`QUEUE_STRIKES`, 3) and per day `usual` (the weekly pattern
   under any override) and `queue_attempts` (strikes so far; null unless the row is
   projected). **`POST /week/plan` `mode`:** `replace` (default) plans a valid projected day
-  again; `fill` keeps it; `redo` keeps its body byte for byte and re-queues it (`waiting`,
+  again; `fill` keeps it; `redo` keeps the plan (only its repeat notes are refreshed) and re-queues it (`waiting`,
   strikes 0, note cleared), so a `failed` day gets a fresh three. A day with no row or a
   stale one is planned by rules in every mode (and in `fill`/`redo` a `failed` one starts
   over as `waiting`). The answer is `{days, moved, queued}`: `queued` is the days now
   waiting because of the call, `moved` the later days of the week the follow-on check
-  planned again. **`follow_on`** runs after a plan change (override, swap, answer, a
+  planned again. Body `rekeyed: true` (an override just moved the day's effective row)
+  makes a plan kept under the new key count as changed for that check. **`follow_on`** runs after a plan change (override, swap, answer, a
   ranked Try now whose lead changed): it plans again, by rules, the later days of the same
   week that now repeat a changed day, each seeing the earlier ones as projected, and the
   change carries forward. It only moves a projected, valid day; a pinned day is never
@@ -221,9 +222,12 @@ only while its item is public. Admin routes stay keyed by id.
   `POST /plans/queue/run`: one call from today, no deadline, under `job_lock` (409 when
   busy; not in `JOB_ROUTES`); Today then reads the plan again and says "Ranked by the
   model." or "Still waiting: <reason>". **`redo` re-queue (#563):** an explicit
-  `POST /week/plan` with `mode: "redo"` is the only thing that moves a `failed` row back
-  to `waiting` (strikes reset); the stored plan stays on screen and the row is queued in
-  place, not replaced by rule picks. Try now with a body also answers `moved` (the later
+  `POST /week/plan` with `mode: "redo"` moves a `failed` row back to `waiting` (strikes
+  reset), and so does `fill` for a stale `failed` row it plans again (the owner asked for
+  the day); `replace` never does. The stored plan stays on screen and a redo queues the
+  row in place, not replaced by rule picks. The nightly `_plan_tomorrow` skips a chip
+  whose row is a model-ranked plan waiting again (a redo): the drain asks the model for
+  it, and a failed call leaves the plan on screen. Try now with a body also answers `moved` (the later
   days the follow-on check planned again when the call ranked the target and its lead
   changed; empty without a body). Migration `0035` does not backfill: rows stored
   before it join the queue when next stored (rewriting rows in a migration is an
