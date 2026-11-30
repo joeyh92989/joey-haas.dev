@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom'
+import process from 'node:process'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { adminCopy } from '../content/adminCopy.js'
 import { addDays, honestyLines, weekPieces } from '../lib/closetWeek.js'
 import { WEEK_READ } from '../testing/weekFixture.js'
@@ -41,7 +42,18 @@ function serve(routes) {
 
 function Where() {
   const { search } = useLocation()
-  return <p data-testid="search">{search}</p>
+  const go = useNavigate()
+  return (
+    <>
+      <p data-testid="search">{search}</p>
+      <button
+        type="button"
+        onClick={() => go('/admin/closet/week?day=2026-11-18')}
+      >
+        test-go-next-week
+      </button>
+    </>
+  )
 }
 
 function renderAt(path = '/admin/closet/week') {
@@ -53,7 +65,21 @@ function renderAt(path = '/admin/closet/week') {
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+  }
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete HTMLDialogElement.prototype.showModal
+  delete HTMLDialogElement.prototype.close
+})
 
 /** The seven day rows (the notes and rows inside them are list items too). */
 /** A row's disclosure button: the one in its h2. */
@@ -377,5 +403,948 @@ describe('AdminClosetWeek', () => {
     await userEvent.click(dayButton(today))
     await userEvent.click(dayButton(today))
     expect(screen.getByRole('button', { name: copy.woreThis })).toBeDisabled()
+  })
+})
+
+// ---- Editing (#563) -------------------------------------------------------
+
+const QUOTA = "Gemini's daily quota is used up"
+const BIG = { ...WEEK_READ, edit_until: '2026-11-24', plan_budget: 4 }
+const clone = (value) => structuredClone(value)
+
+/** A router over method and path. `state.week` is what GET /week answers. */
+function editServer(state, routes = {}) {
+  const calls = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, init = {}) => {
+      const method = init.method ?? 'GET'
+      const path = String(url)
+        .split('?')[0]
+        .replace(/^.*\/api\/closet/, '')
+      const body = init.body ? JSON.parse(init.body) : undefined
+      calls.push({ method, path, query: String(url).split('?')[1], body })
+      if (method === 'GET' && path === '/week') return reply(200, state.week)
+      const handler = routes[`${method} ${path}`]
+      if (handler) return handler(body, state)
+      return reply(200, {})
+    }),
+  )
+  return calls
+}
+
+const mutate = (state, day, patch) => {
+  state.week = clone(state.week)
+  const entry = state.week.days.find((item) => item.day === day)
+  Object.assign(entry, patch)
+  return entry
+}
+const sent = (calls) => calls.map((c) => `${c.method} ${c.path}`)
+
+async function openWednesday() {
+  renderAt('/admin/closet/week?day=2026-11-11')
+  await screen.findAllByRole('heading', { level: 2 })
+}
+
+describe('AdminClosetWeek editing', () => {
+  it('pins and unpins, then undoes', async () => {
+    const state = { week: clone(BIG) }
+    const calls = editServer(state, {
+      'POST /plans/2026-11-10/pin': (body) => {
+        mutate(state, '2026-11-10', {
+          state: body.pinned ? 'pinned' : 'projected',
+        })
+        return reply(200, {})
+      },
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'Unpin' }))
+    expect(
+      (await screen.findAllByText('Unpinned Tuesday. A redo can change it.'))
+        .length,
+    ).toBeGreaterThan(0)
+    expect(calls.find((c) => c.path.endsWith('/pin')).body).toEqual({
+      pinned: false,
+    })
+    expect(
+      screen.getByRole('button', { name: 'Pin this day' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Unpin' })).toBeInTheDocument(),
+    )
+    expect(calls.filter((c) => c.path.endsWith('/pin')).at(-1).body).toEqual({
+      pinned: true,
+    })
+  })
+
+  it('puts an override, plans with fill, names the moved day, and undoes with a DELETE', async () => {
+    const state = { week: clone(BIG) }
+    const calls = editServer(state, {
+      'PUT /days/2026-11-11': () => {
+        const entry = mutate(state, '2026-11-11', {
+          occasion: 'date',
+          override: { occasion: 'date', bike: null },
+        })
+        entry.plan.lead.garments[2] = {
+          ...entry.plan.lead.garments[2],
+          id: 'new-top',
+          name: 'silk shirt',
+        }
+        return reply(200, { unpinned: false })
+      },
+      'POST /week/plan': () =>
+        reply(200, { days: [], moved: ['2026-11-14'], queued: [] }),
+      'DELETE /days/2026-11-11': () => {
+        mutate(state, '2026-11-11', { occasion: 'office', override: null })
+        return reply(204, null)
+      },
+    })
+    await openWednesday()
+    await userEvent.click(screen.getByRole('button', { name: 'Date' }))
+    const line =
+      'Wednesday is now Date. 1 piece changed. Saturday moved too, so it does not repeat Wednesday.'
+    expect((await screen.findAllByText(line)).length).toBeGreaterThan(0)
+    expect(calls.find((c) => c.method === 'PUT').body).toEqual({
+      occasion: 'date',
+      bike: null,
+    })
+    expect(calls.find((c) => c.path === '/week/plan').body).toEqual({
+      start: '2026-11-11',
+      days: 1,
+      mode: 'fill',
+      rekeyed: true,
+    })
+    // The moved day carries its note, and the changed piece "in for the".
+    expect(
+      screen.getByText('Moved so it does not repeat Wednesday.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('in for the top 1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(
+      (await screen.findAllByText('Undone. Saturday stays as re-planned.'))
+        .length,
+    ).toBeGreaterThan(0)
+    expect(sent(calls)).toContain('DELETE /days/2026-11-11')
+  })
+
+  it.each([
+    ['a pinned day', 'pinned', true],
+    ['an unpinned day', 'projected', false],
+  ])('infers the unpin from a DELETE on %s', async (_label, held, unpinned) => {
+    const state = { week: clone(BIG) }
+    mutate(state, '2026-11-11', {
+      occasion: 'date',
+      state: held,
+      override: { occasion: 'date', bike: null },
+    })
+    const calls = editServer(state, {
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+      'DELETE /days/2026-11-11': () => {
+        mutate(state, '2026-11-11', {
+          occasion: 'office',
+          state: 'projected',
+          override: null,
+        })
+        return reply(204, null)
+      },
+    })
+    await openWednesday()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to the usual Wednesday' }),
+    )
+    await waitFor(() =>
+      expect(sent(calls)).toContain('DELETE /days/2026-11-11'),
+    )
+    const lines = await screen.findAllByText(/is back on the usual week/)
+    expect(lines.length).toBeGreaterThan(0)
+    expect(/Wednesday was unpinned\./.test(lines[0].textContent)).toBe(unpinned)
+  })
+
+  it('swaps through the sheet, pins, and undoes by swapping back and unpinning', async () => {
+    const state = { week: clone(BIG) }
+    const tile = {
+      ...BIG.days[3].plan.lead.garments[2],
+      id: 'pick',
+      name: 'plain tee',
+    }
+    const calls = editServer(state, {
+      'GET /candidates': () => reply(200, { candidates: [tile] }),
+      'POST /plans/2026-11-11/swap': (body) => {
+        const entry = mutate(state, '2026-11-11', { state: 'pinned' })
+        if (body.garment_id === 'pick') entry.plan.lead.garments[2] = tile
+        return reply(200, { moved: [] })
+      },
+      'POST /plans/2026-11-11/pin': () => {
+        mutate(state, '2026-11-11', { state: 'projected' })
+        return reply(200, {})
+      },
+    })
+    await openWednesday()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Swap the top 1 on Wednesday' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: /plain tee/ }),
+    )
+    expect(calls.find((c) => c.path === '/candidates').query).toContain(
+      'day=2026-11-11',
+    )
+    expect(
+      (
+        await screen.findAllByText(
+          'Swapped and pinned the top on Wednesday: plain tee in for the top 1.',
+        )
+      ).length,
+    ).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(
+        sent(calls).filter((c) => c === 'POST /plans/2026-11-11/swap'),
+      ).toHaveLength(2),
+    )
+    await waitFor(() =>
+      expect(sent(calls)).toContain('POST /plans/2026-11-11/pin'),
+    )
+    expect(
+      calls.findLast((c) => c.path.endsWith('/swap')).body.garment_id,
+    ).toBe(BIG.days[3].plan.lead.garments[2].id)
+  })
+
+  it('answers on a pinned day: feedback with the day, unpin, replace; Undo deletes and plans again', async () => {
+    const state = { week: clone(BIG) }
+    const calls = editServer(state, {
+      'POST /feedback': () => reply(201, { id: 'fb1' }),
+      'POST /plans/2026-11-10/pin': () => {
+        mutate(state, '2026-11-10', { state: 'projected' })
+        return reply(200, {})
+      },
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+      'DELETE /feedback/fb1': () => reply(204, null),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Not today, top 0' }),
+    )
+    expect(
+      (await screen.findAllByText(/Tuesday was unpinned\./)).length,
+    ).toBeGreaterThan(0)
+    expect(sent(calls).filter((c) => c !== 'GET /week')).toEqual([
+      'POST /feedback',
+      'POST /plans/2026-11-10/pin',
+      'POST /week/plan',
+    ])
+    expect(calls.find((c) => c.path === '/feedback').body).toEqual({
+      garment_id: BIG.days[2].plan.lead.garments[2].id,
+      kind: 'not_today',
+      day: '2026-11-10',
+    })
+    expect(calls.find((c) => c.path === '/week/plan').body.mode).toBe('replace')
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(
+      (await screen.findAllByText(/planned again by rules\. Pin it again/))
+        .length,
+    ).toBeGreaterThan(0)
+    expect(sent(calls)).toContain('DELETE /feedback/fb1')
+  })
+
+  it('keeps Undo when the third step fails', async () => {
+    const state = { week: clone(BIG) }
+    editServer(state, {
+      'POST /feedback': () => reply(201, { id: 'fb1' }),
+      'POST /week/plan': () => reply(500, { detail: 'Boom' }),
+    })
+    await openWednesday()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Not this day, top 1' }),
+    )
+    expect(
+      (
+        await screen.findAllByText(
+          'Saved. Wednesday could not be planned again: Boom.',
+        )
+      ).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+  })
+
+  it('shows the server words in the alert when a write is refused', async () => {
+    const state = { week: clone(BIG) }
+    editServer(state, {
+      'POST /plans/2026-11-11/pin': () =>
+        reply(409, { detail: 'That outfit was worn' }),
+    })
+    await openWednesday()
+    await userEvent.click(screen.getByRole('button', { name: 'Pin this day' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That outfit was worn',
+    )
+  })
+
+  it('redoes a day: Being planned again, one Try now, and the refused line when the model is out', async () => {
+    const state = { week: clone(BIG) }
+    let release
+    const calls = editServer(state, {
+      'POST /week/plan': () =>
+        reply(200, { days: [], moved: [], queued: ['2026-11-11'] }),
+      'POST /plans/queue/run': async () => {
+        await new Promise((resolve) => {
+          release = resolve
+        })
+        mutate(state, '2026-11-11', {
+          queue_state: 'waiting',
+          queue_note: QUOTA,
+        }).plan.ranked_by = 'model'
+        return reply(200, {
+          ranked: 0,
+          struck: 0,
+          failed: 0,
+          waiting: 1,
+          moved: [],
+        })
+      },
+    })
+    await openWednesday()
+    await userEvent.click(screen.getByRole('button', { name: 'Redo this day' }))
+    expect(
+      (await screen.findAllByText('Being planned again…')).length,
+    ).toBeGreaterThan(0)
+    // The page stays usable: the day disclosures are live, the writes are off.
+    expect(screen.getByRole('button', { name: 'Pin this day' })).toBeDisabled()
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    release()
+    const refused = new RegExp(
+      `Not redone: ${QUOTA}\\. The plan stays on screen, marked waiting\\. The queue next runs tonight at about \\d{1,2}:17 [AP]M\\.`,
+    )
+    expect((await screen.findAllByText(refused)).length).toBeGreaterThan(0)
+    expect(
+      screen.getByText(new RegExp(`Waiting to be planned again: ${QUOTA}`)),
+    ).toBeInTheDocument()
+    expect(calls.filter((c) => c.path === '/plans/queue/run')).toHaveLength(1)
+    expect(calls.find((c) => c.path === '/week/plan').body.mode).toBe('redo')
+  })
+
+  it('stops a write chain when the page is left, and when ?day= changes', async () => {
+    for (const how of ['unmount', 'navigate']) {
+      const state = { week: clone(BIG) }
+      let release
+      const calls = editServer(state, {
+        'POST /plans/2026-11-10/pin': async () => {
+          await new Promise((resolve) => {
+            release = resolve
+          })
+          return reply(200, {})
+        },
+      })
+      const view = renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      await userEvent.click(screen.getByRole('button', { name: 'Unpin' }))
+      await waitFor(() => expect(release).toBeTypeOf('function'))
+      const reads = calls.filter((c) => c.path === '/week').length
+      if (how === 'unmount') view.unmount()
+      else
+        await userEvent.click(
+          screen.getByRole('button', { name: 'test-go-next-week' }),
+        )
+      const afterNav = calls.filter((c) => c.path === '/week').length
+      release()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      // The old chain read nothing more, and put no line on the new week.
+      expect(calls.filter((c) => c.path === '/week').length).toBe(
+        how === 'unmount' ? reads : afterNav,
+      )
+      expect(screen.queryByText(/Unpinned Tuesday/)).toBeNull()
+      view.unmount()
+    }
+  })
+
+  it('says so when Undo could not set the pin back', async () => {
+    const state = { week: clone(BIG) }
+    const tile = {
+      ...BIG.days[3].plan.lead.garments[2],
+      id: 'pick',
+      name: 'plain tee',
+    }
+    let pins = 0
+    editServer(state, {
+      'GET /candidates': () => reply(200, { candidates: [tile] }),
+      'POST /plans/2026-11-11/swap': (body) => {
+        const entry = mutate(state, '2026-11-11', { state: 'pinned' })
+        if (body.garment_id === 'pick') entry.plan.lead.garments[2] = tile
+        return reply(200, { moved: [] })
+      },
+      'POST /plans/2026-11-11/pin': () => {
+        pins += 1
+        return reply(500, {})
+      },
+    })
+    await openWednesday()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Swap the top 1 on Wednesday' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: /plain tee/ }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(
+      (await screen.findAllByText('Undone, but the pin could not be set back.'))
+        .length,
+    ).toBeGreaterThan(0)
+    expect(pins).toBe(1)
+  })
+
+  it('offers Plan this day on a day with no plan', async () => {
+    const state = { week: clone(BIG) }
+    const calls = editServer(state, {
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+    })
+    renderAt('/admin/closet/week?day=2026-11-13')
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'Plan this day' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === '/week/plan').body).toEqual({
+        start: '2026-11-13',
+        days: 1,
+        mode: 'fill',
+      }),
+    )
+  })
+})
+
+describe('AdminClosetWeek week actions', () => {
+  /** Tuesday to Saturday projected and waiting: five days to redo. */
+  function fiveDays(budget = 4) {
+    const week = clone(BIG)
+    week.plan_budget = budget
+    week.days = week.days.map((entry, i) =>
+      i < 2
+        ? entry
+        : {
+            ...clone(WEEK_READ.days[3]),
+            day: entry.day,
+            usual: entry.usual,
+            override: null,
+            stale: null,
+            state: 'projected',
+            queue_state: 'waiting',
+          },
+    )
+    return week
+  }
+  const ranked = { ranked: 1, struck: 0, failed: 0, waiting: 0, moved: [] }
+  const queued = [
+    '2026-11-10',
+    '2026-11-11',
+    '2026-11-12',
+    '2026-11-13',
+    '2026-11-14',
+  ]
+  const planRoute = () => reply(200, { days: [], moved: [], queued })
+  const confirmRedo = async (count = 5) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Redo the week' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: `Redo ${count} days` }),
+    )
+  }
+
+  it('confirms, redoes, and stops at two model days a press with the queue line', async () => {
+    const state = { week: fiveDays() }
+    const calls = editServer(state, {
+      'POST /week/plan': planRoute,
+      'POST /plans/queue/run': () => reply(200, ranked),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'Redo the week' }))
+    expect(screen.getByRole('button', { name: 'Keep this plan' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Redo 5 days' }))
+    const line =
+      /Thursday, Friday and Saturday wait for the queue, which next runs tonight at about \d{1,2}:17 [AP]M\./
+    expect((await screen.findAllByText(line)).length).toBeGreaterThan(0)
+    expect(calls.find((c) => c.path === '/week/plan').body).toEqual({
+      start: '2026-11-10',
+      days: 5,
+      mode: 'redo',
+    })
+    const runs = calls.filter((c) => c.path === '/plans/queue/run')
+    expect(runs).toHaveLength(2)
+    expect(runs.map((c) => c.body.day)).toEqual(['2026-11-10', '2026-11-11'])
+  })
+
+  it('sends only the days it counted: an empty day is not planned by a redo', async () => {
+    const state = { week: fiveDays() }
+    state.week.days[3] = {
+      ...state.week.days[3],
+      plan: null,
+      state: null,
+      queue_state: null,
+    }
+    const calls = editServer(state, {
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo(4)
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === '/week/plan')).toHaveLength(2),
+    )
+    expect(
+      calls.filter((c) => c.path === '/week/plan').map((c) => c.body),
+    ).toEqual([
+      { start: '2026-11-10', days: 1, mode: 'redo' },
+      { start: '2026-11-12', days: 3, mode: 'redo' },
+    ])
+  })
+
+  it('refuses at the first call: plans stay, every target waits to be planned again', async () => {
+    const state = { week: fiveDays() }
+    state.week.days.forEach((entry) => {
+      if (entry.plan) entry.plan.ranked_by = 'model'
+    })
+    state.week.days[2].queue_note = QUOTA
+    const calls = editServer(state, {
+      'POST /week/plan': planRoute,
+      'POST /plans/queue/run': () =>
+        reply(200, { ranked: 0, struck: 0, failed: 0, waiting: 5, moved: [] }),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo()
+    const refused = new RegExp(
+      `Not redone: ${QUOTA}\\. The plans stay on screen, marked waiting\\. The queue next runs tonight`,
+    )
+    expect((await screen.findAllByText(refused)).length).toBeGreaterThan(0)
+    expect(calls.filter((c) => c.path === '/plans/queue/run')).toHaveLength(1)
+    expect(screen.getAllByText(/Waiting to be planned again/)).toHaveLength(5)
+  })
+
+  it('stops a later call on a 409 with the server words', async () => {
+    const state = { week: fiveDays() }
+    let n = 0
+    editServer(state, {
+      'POST /week/plan': planRoute,
+      'POST /plans/queue/run': () => {
+        n += 1
+        return n === 1
+          ? reply(200, ranked)
+          : reply(409, { detail: 'Planning is already running' })
+      },
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo()
+    expect(
+      (await screen.findAllByText(/Stopped: Planning is already running\./))
+        .length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('makes no call with a plan budget of 0', async () => {
+    const state = { week: fiveDays(0) }
+    const calls = editServer(state, { 'POST /week/plan': planRoute })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo()
+    expect(
+      (await screen.findAllByText(/The plan budget is 0 in Profile/)).length,
+    ).toBeGreaterThan(0)
+    expect(calls.filter((c) => c.path === '/plans/queue/run')).toHaveLength(0)
+  })
+
+  it('keeps the plan on screen while the call is out, and shows Asking the model', async () => {
+    const state = { week: fiveDays() }
+    let release
+    const gate = new Promise((resolve) => {
+      release = resolve
+    })
+    editServer(state, {
+      'POST /week/plan': planRoute,
+      'POST /plans/queue/run': async () => {
+        await gate
+        return reply(200, ranked)
+      },
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo()
+    expect(
+      (await screen.findAllByText(/Asking the model…/)).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getAllByText('Being planned again…').length).toBe(5)
+    expect(
+      screen.getAllByText(
+        'wool coat, grey sweater, top 1, grey trousers, sneakers',
+      ).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Redo the week' })).toBeDisabled()
+    release()
+    await waitFor(() =>
+      expect(screen.queryByText(/Asking the model…/)).toBeNull(),
+    )
+  })
+
+  it('plans the week with fill from the banner, keeping every valid day', async () => {
+    const state = { week: clone(BIG) }
+    const calls = editServer(state, {
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(screen.getByText(/1 day is not planned yet\./)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Plan my week' }))
+    expect(
+      (await screen.findAllByText('Planned 3 days by rules.')).length,
+    ).toBeGreaterThan(0)
+    expect(calls.find((c) => c.path === '/week/plan').body).toEqual({
+      start: '2026-11-10',
+      days: 5,
+      mode: 'fill',
+    })
+  })
+
+  it('makes Plan my week the empty week’s action', async () => {
+    const empty = clone(BIG)
+    empty.days = empty.days.map((entry) => ({
+      ...entry,
+      state: null,
+      plan: null,
+      stale: null,
+    }))
+    const state = { week: empty }
+    const calls = editServer(state, {
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+    })
+    renderAt()
+    await screen.findByText(copy.emptyTitle)
+    expect(screen.getByText(copy.edit.emptyLine)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Plan my week' }))
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/week/plan')).toBe(true),
+    )
+  })
+
+  it('stops the loop when the page is left', async () => {
+    const state = { week: fiveDays() }
+    let release
+    const calls = editServer(state, {
+      'POST /week/plan': planRoute,
+      'POST /plans/queue/run': async () => {
+        await new Promise((resolve) => {
+          release = resolve
+        })
+        return reply(200, ranked)
+      },
+    })
+    const { unmount } = renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo()
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    unmount()
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(calls.filter((c) => c.path === '/plans/queue/run')).toHaveLength(1)
+  })
+})
+
+describe('AdminClosetWeek final fixes (#563)', () => {
+  it('sends the slot of the piece chosen, after the slot chip was switched in the sheet', async () => {
+    const state = { week: clone(BIG) }
+    const bottom = {
+      ...BIG.days[3].plan.lead.garments[3],
+      id: 'new-bottom',
+      name: 'dark chinos',
+    }
+    const calls = editServer(state, {
+      'GET /candidates': () => reply(200, { candidates: [bottom] }),
+      'POST /plans/2026-11-11/swap': () => {
+        mutate(state, '2026-11-11', { state: 'pinned' }).plan.lead.garments[3] =
+          bottom
+        return reply(200, { moved: [] })
+      },
+    })
+    await openWednesday()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Swap the top 1 on Wednesday' }),
+    )
+    const sheet = await screen.findByRole('dialog')
+    expect(sheet).toHaveTextContent('No model call.')
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Bottom' }))
+    await userEvent.click(
+      await within(sheet).findByRole('button', { name: /dark chinos/ }),
+    )
+    expect(calls.find((c) => c.path.endsWith('/swap')).body).toEqual({
+      slot: 'bottom',
+      garment_id: 'new-bottom',
+    })
+    expect(
+      (
+        await screen.findAllByText(
+          'Swapped and pinned the bottom on Wednesday: dark chinos in for the grey trousers.',
+        )
+      ).length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('says on Undo that a swap off the Build-around piece cleared the lock', async () => {
+    const state = { week: clone(BIG) }
+    const lead = state.week.days[3].plan.lead.garments
+    state.week.days[3].plan.lock = lead[2].id
+    const tile = { ...lead[2], id: 'pick', name: 'plain tee' }
+    editServer(state, {
+      'GET /candidates': () => reply(200, { candidates: [tile] }),
+      'POST /plans/2026-11-11/swap': () => {
+        const entry = mutate(state, '2026-11-11', { state: 'pinned' })
+        entry.plan.lead.garments[2] = tile
+        entry.plan.lock = null
+        return reply(200, { moved: [] })
+      },
+      'POST /plans/2026-11-11/pin': () => reply(200, {}),
+    })
+    await openWednesday()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Swap the top 1 on Wednesday' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: /plain tee/ }),
+    )
+    await screen.findAllByText(/Swapped and pinned/)
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(
+      (
+        await screen.findAllByText(
+          /Undone\. The Build-around lock was cleared\./,
+        )
+      ).length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('does not say "No model call" in the sheet on today', async () => {
+    const state = { week: clone(BIG) }
+    editServer(state, {
+      'GET /candidates': () => reply(200, { candidates: [] }),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Swap the top 0 on Tuesday' }),
+    )
+    const sheet = await screen.findByRole('dialog')
+    expect(sheet).not.toHaveTextContent('No model call.')
+  })
+
+  it('leaves quietly when a write is aborted mid-flight (no unhandled rejection)', async () => {
+    const seen = []
+    const onRejection = (reason) => seen.push(reason)
+    process.on('unhandledRejection', onRejection)
+    try {
+      const state = { week: clone(BIG) }
+      let started = false
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url, init = {}) => {
+          const path = String(url).replace(/^.*\/api\/closet/, '')
+          if ((init.method ?? 'GET') === 'GET' && path.startsWith('/week'))
+            return Promise.resolve(reply(200, state.week))
+          started = true
+          return new Promise((resolve, reject) => {
+            init.signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            )
+          })
+        }),
+      )
+      const view = renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      await userEvent.click(screen.getByRole('button', { name: 'Unpin' }))
+      await waitFor(() => expect(started).toBe(true))
+      view.unmount()
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      expect(seen).toEqual([])
+    } finally {
+      process.off('unhandledRejection', onRejection)
+    }
+  })
+
+  it('keeps Wore this off while a write is running', async () => {
+    const state = { week: clone(BIG) }
+    mutate(state, '2026-11-10', { stale: null })
+    let release
+    editServer(state, {
+      'POST /plans/2026-11-10/pin': async () => {
+        await new Promise((resolve) => {
+          release = resolve
+        })
+        return reply(200, {})
+      },
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(screen.getByRole('button', { name: copy.woreThis })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Unpin' }))
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    expect(screen.getByRole('button', { name: copy.woreThis })).toBeDisabled()
+    release()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: copy.woreThis })).toBeEnabled(),
+    )
+  })
+
+  it('says why a worn day and a day past the window are not editable', async () => {
+    const state = { week: { ...clone(BIG), edit_until: '2026-11-11' } }
+    editServer(state)
+    renderAt('/admin/closet/week?day=2026-11-12')
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(screen.getByText(copy.edit.notEditableFar)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pin this day' })).toBeNull()
+    const monday = ledger()[1]
+    await userEvent.click(dayButton(monday))
+    expect(within(monday).getByText(copy.edit.notEditableWorn)).toBeVisible()
+  })
+
+  it('says so when Redo the week has nothing to redo', async () => {
+    const state = { week: clone(BIG) }
+    state.week.days = state.week.days.map((entry) =>
+      entry.state === 'projected' ? { ...entry, state: 'pinned' } : entry,
+    )
+    editServer(state)
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(screen.getByRole('button', { name: 'Redo the week' })).toBeDisabled()
+    expect(screen.getByText(copy.edit.redoNone)).toBeInTheDocument()
+  })
+
+  it('says a repeated answer unpinned the day', async () => {
+    const state = { week: clone(BIG) }
+    editServer(state, {
+      'POST /feedback': () => reply(200, { id: 'fb1' }),
+      'POST /plans/2026-11-10/pin': () => {
+        mutate(state, '2026-11-10', { state: 'projected' })
+        return reply(200, {})
+      },
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Not today, top 0' }),
+    )
+    expect(
+      (
+        await screen.findAllByText(
+          'The top 0 was already turned down. Tuesday was unpinned.',
+        )
+      ).length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('names the model days a press can rank from the budget and the cap', async () => {
+    const state = { week: { ...clone(BIG), plan_budget: 1 } }
+    state.week.days = state.week.days.map((entry) =>
+      entry.day === '2026-11-13' ? entry : entry,
+    )
+    editServer(state)
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(
+      screen.getByText(
+        /The model ranks up to 1 day now and the rest tonight\./,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('draws the Redo the week confirm in its own box under the header, with Redo the week still there', async () => {
+    const state = { week: clone(BIG) }
+    editServer(state)
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'Redo the week' }))
+    const keep = screen.getByRole('button', { name: 'Keep this plan' })
+    expect(keep).toHaveFocus()
+    const box = keep.closest('[data-confirm-box]')
+    expect(box).not.toBeNull()
+    expect(box.closest('header')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Redo the week' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: copy.tomorrow })).toBeEnabled()
+    await userEvent.keyboard('{Escape}')
+    expect(document.querySelector('[data-confirm-box]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Redo the week' })).toHaveFocus()
+  })
+
+  it('puts Bike outside the occasion scroller, which a keyboard can reach', async () => {
+    const state = { week: clone(BIG) }
+    editServer(state)
+    await openWednesday()
+    const group = screen.getByRole('group', { name: 'Occasion for Wednesday' })
+    expect(group).toHaveAttribute('tabindex', '0')
+    const bike = screen.getByRole('button', { name: 'Bike' })
+    expect(group.contains(bike)).toBe(false)
+  })
+
+  it('draws Swap as its own item beside the name, marked for the phone layout', async () => {
+    const state = { week: clone(BIG) }
+    editServer(state)
+    await openWednesday()
+    const row = screen
+      .getByRole('button', { name: 'Swap the top 1 on Wednesday' })
+      .closest('li')
+    expect(row).toHaveAttribute('data-acts', 'beside')
+    expect(row.querySelector('.outfit-row-text')).not.toContainElement(
+      screen.getByRole('button', { name: 'Swap the top 1 on Wednesday' }),
+    )
+  })
+
+  it('puts the status line under the day head, before the controls', async () => {
+    const state = { week: clone(BIG) }
+    editServer(state, {
+      'POST /plans/2026-11-11/pin': () => {
+        mutate(state, '2026-11-11', { state: 'pinned' })
+        return reply(200, {})
+      },
+    })
+    await openWednesday()
+    await userEvent.click(screen.getByRole('button', { name: 'Pin this day' }))
+    const line = await waitFor(() => {
+      const found = document.querySelector('[data-week-status="2026-11-11"]')
+      expect(found).not.toBeNull()
+      return found
+    })
+    const controls = document.querySelector(
+      '[data-week-status] ~ .week-controls',
+    )
+    expect(controls).not.toBeNull()
+    expect(line.compareDocumentPosition(controls) & 4).toBe(4)
+  })
+
+  it('moves focus to the week line when Redo the week finishes', async () => {
+    const week = clone(BIG)
+    week.days = week.days.map((entry, i) =>
+      i < 2
+        ? entry
+        : {
+            ...clone(WEEK_READ.days[3]),
+            day: entry.day,
+            usual: entry.usual,
+            override: null,
+            stale: null,
+            state: 'projected',
+            queue_state: 'waiting',
+          },
+    )
+    const state = { week }
+    editServer(state, {
+      'POST /week/plan': () =>
+        reply(200, { days: [], moved: [], queued: ['2026-11-10'] }),
+      'POST /plans/queue/run': () =>
+        reply(200, { ranked: 1, struck: 0, failed: 0, waiting: 0, moved: [] }),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'Redo the week' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Redo 5 days' }))
+    await waitFor(() =>
+      expect(document.querySelector('[data-week-loop]')).toHaveFocus(),
+    )
   })
 })

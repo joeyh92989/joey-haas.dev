@@ -19,6 +19,7 @@ import {
   WAKING_OR_PLANNING,
 } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { movedSuffix } from '../lib/closetWeekEdit.js'
 import { useElapsed } from '../lib/useElapsed.js'
 import {
   SLOW_LOAD_AFTER_S,
@@ -638,6 +639,7 @@ export default function AdminClosetToday() {
     setError(null)
     setTried('')
     let refetch = false
+    let moved = []
     try {
       const run = await runPlanQueue(
         answer.plan
@@ -651,7 +653,10 @@ export default function AdminClosetToday() {
       if (run.busy) setTried(adminCopy.closetToday.tryBusy)
       else if (run.status === 401 || run.status === 403) setError(SESSION_ENDED)
       else if (!run.ok) setError(ACTION_ERROR)
-      else refetch = true
+      else {
+        refetch = true
+        moved = run.moved
+      }
     } catch {
       setError(ACTION_ERROR)
     } finally {
@@ -665,7 +670,10 @@ export default function AdminClosetToday() {
     take(body)
     const copy = adminCopy.closetToday
     // A failed plan says so in its own line; nothing more is said here.
-    if (body.queue_state === 'none' && body.plan?.lead) setTried(copy.tryRanked)
+    if (body.queue_state === 'none' && body.plan?.lead)
+      setTried(
+        copy.tryRanked + movedSuffix(moved, answer.plan?.day ?? body.plan.day),
+      )
     else if (body.queue_state === 'waiting' || body.queue_state === 'running')
       setTried(
         body.queue_note

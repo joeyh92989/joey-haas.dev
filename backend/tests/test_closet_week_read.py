@@ -36,7 +36,7 @@ pytestmark = pytest.mark.asyncio
 FIXTURE = Path(__file__).parent / "fixtures" / "week_read.json"
 DAY_KEYS = {
     "day", "occasion", "bike", "override", "state", "plan", "notes",
-    "queue_state", "queue_note", "stale", "worn", "weather",
+    "queue_state", "queue_note", "queue_attempts", "stale", "worn", "weather", "usual",
 }  # fmt: skip
 TABLES = (OutfitPlan, Outfit, GarmentFeedback, ClosetDayOverride)
 
@@ -136,6 +136,7 @@ async def seed_the_week(factory):
                 state=OutfitPlanState.WORN,
             )
         )
+        rows[DAY + timedelta(days=2)].queue_attempts = 1  # Thu: one strike
         sat = rows[DAY + timedelta(days=4)]
         top = next(g["id"] for g in sat.body["lead"]["garments"] if g["slot"] == "top")
         session.add(
@@ -248,6 +249,10 @@ async def test_the_seeded_week_reads_as_stored(sessionmaker_for_test):
         None,
     )
     assert thu["plan"]["lead"] is not None and thu["queue_note"] is None
+    # strikes so far, for "(1 of 3 tries)": only a projected row has any
+    assert body["queue_strikes"] == 3
+    assert thu["queue_attempts"] == 1 and wed["queue_attempts"] == 0
+    assert all(d["queue_attempts"] is None for d in (sun, mon, tue, fri))
     # the override moved Friday's key; the old row is not served
     assert fri["override"] == {"occasion": "weekend", "bike": None}
     assert fri["occasion"] == "weekend"

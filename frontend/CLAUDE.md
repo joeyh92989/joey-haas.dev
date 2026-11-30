@@ -406,6 +406,40 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   `scrollIntoView`, which would move the window); there is no More sheet. The
   fixture `src/testing/weekFixture.js` is `backend/tests/fixtures/week_read.json`
   (a vitest compares them; refresh with `WRITE_WEEK_READ_FIXTURE=1`).
+  **Closet Week editing (#563).** `lib/closetWeekEdit.js` holds the calls (`planDays` with
+  `mode`, `pinDay`, `putOverride`/`setOverride`, `swapPiece`, `answerPiece`, `undoAnswer`,
+  `tryNow`), `editable(entry, week)` (who can edit what: nothing before today, after
+  `edit_until` or when worn; `plan` for an empty day), `weekChanges`, `redoTargets`,
+  `redoRuns`, `planBanner`, `runQueue` and `statusText` (every status line, words in
+  `adminCopy.closetWeek.edit`). `WeekDayControls` (occasion chips, Bike, Back to the usual,
+  Pin, Redo this day, `WeekAnswers`) sits in `WeekDayDetails`; `WeekActions` has Redo the
+  week (a `ConfirmDelete`) and the Plan my week banner; `OutfitRows` takes `canLock` (false
+  on the Week page: no Build around) and `SwapSheet` takes `day` (that day's candidates).
+  **One write at a time:** `guarded()` in the page holds `busyRef`, disables the controls
+  (and Tomorrow, Back to this week), and passes the page's `AbortController` signal to
+  every call, including the chained ones; leaving the page or changing `?day=` aborts, and
+  a chain checks `signal.aborted` before each next step. The week is read again after
+  every write; the page never patches it. **Redo the week** sends one `redo` call per run
+  of the days it counted (the server plans an empty day too), then the **Try now loop**
+  (`runQueue`): one `POST /plans/queue/run` per day, at most `MODEL_DAYS_PER_PRESS` (2) and
+  never more than `plan_budget`, the week read again after each. It stops, leaving the rest
+  waiting for tonight, on an outage (no strike), a 409, another 4xx (`refused`), the end
+  of the budget, an unreadable week or an abort; a strike does not stop it.
+  **Undo, in short:** pin and unpin post the opposite pin; an override puts the old one back
+  (DELETE when there was none) and re-pins a day the override unpinned; a swap swaps the old
+  piece back and unpins a day that was not pinned before; an answer deletes the feedback row
+  and plans the day again; a failed re-pin says "Undone, but the pin could not be set back";
+  Redo and Plan have no Undo. Days the follow-on check moved stay moved and say so.
+  `ConfirmDelete` takes `keepLabel` (default "Keep it"), and Escape on either armed button
+  keeps (a no-op while the delete is in flight).
+  `ConfirmDelete` also takes `into` (an element to draw the armed detail and buttons in, the
+  first button staying put and off while armed): Redo the week's box sits between the header
+  and the ledger. An override sends `rekeyed: true` with its fill plan when the day's
+  effective occasion or Bike changed, so a plan kept under the new key counts as changed for
+  the follow-on check. Piece rows and the controls stack on the ledger's 700px container
+  (`@max-[700px]` beside the viewport's `max-[700px]`; `data-acts="beside"` puts Swap beside
+  the name), and Today's Try now says which later days moved. The fixture `src/testing/weekEditFixture.js`
+  is `backend/tests/fixtures/week_edit.json` (refresh with `WRITE_WEEK_EDIT_FIXTURE=1`).
 
 - **The admin Book page (#334).** `/admin/shelf/comics/:id/:slug`
   (`AdminComicVolume.jsx`, keyed per `id/slug` in `App.jsx`) is the twin of

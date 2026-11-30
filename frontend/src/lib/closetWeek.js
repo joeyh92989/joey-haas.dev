@@ -104,6 +104,18 @@ export function queueLine(entry, today, now = Date.now()) {
       : copy.queueFailed
   }
   if (entry.queue_state !== 'waiting') return null
+  if (entry.plan?.ranked_by === 'model') {
+    // A model-ranked plan the model did not answer again: the plan stays.
+    // `queue_note` holds the cause only; the prefix is said here, once.
+    const cause = (entry.queue_note ?? '').trim().replace(/\.$/, '')
+    const when =
+      kind === 'today'
+        ? copy.queueWaitingAgainToday
+        : copy.queueWaitingAgainTonight(
+            DENVER_TIME.format(nextRunAt('nightly', now)),
+          )
+    return `${copy.queueWaitingAgain(cause)} ${when}`
+  }
   if (kind === 'today') return copy.queueWaitingToday
   return copy.queueWaitingTonight(DENVER_TIME.format(nextRunAt('nightly', now)))
 }

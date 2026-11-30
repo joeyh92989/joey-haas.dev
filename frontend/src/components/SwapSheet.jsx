@@ -1,7 +1,9 @@
 import { useEffect, useId, useState } from 'react'
+import { adminCopy } from '../content/adminCopy.js'
 import { LOAD_ERROR } from '../content/status.js'
 import { apiFetch } from '../lib/api.js'
 import { categoryLabel } from '../lib/closet.js'
+import { WEEKDAY_LONG } from '../lib/formatDate.js'
 import {
   SWAP_ACTIONS,
   SWAP_BODY,
@@ -15,6 +17,8 @@ import {
 import { chipBtn, GARMENT_NAME_TEXT, GARMENT_STAT } from './closetClasses.js'
 import { Swatch } from './OutfitSwatches.jsx'
 import Sheet from './Sheet.jsx'
+
+const edit = adminCopy.closetWeek.edit
 
 /**
  * Swap a piece: the outfit's slots as chips, and the chosen slot's
@@ -30,6 +34,11 @@ import Sheet from './Sheet.jsx'
  * @param {string} props.occasion
  * @param {boolean} props.bike
  * @param {string} [props.slot] The slot to open on; the first otherwise.
+ * @param {string} [props.day] The Week page's day ('YYYY-MM-DD'): the
+ *   candidates are that day's, and the title and subtitle name it. Today
+ *   passes none.
+ * @param {boolean} [props.noModelCall] Say so under the title (a Week day
+ *   other than today: the pick is the owner's, nothing is ranked).
  * @param {() => void} props.onClose
  * @param {(tile: object) => void} props.onChoose
  */
@@ -39,6 +48,8 @@ export default function SwapSheet({
   occasion,
   bike,
   slot,
+  day,
+  noModelCall = false,
   onClose,
   onChoose,
 }) {
@@ -56,6 +67,8 @@ export default function SwapSheet({
           outfit={outfit}
           occasion={occasion}
           bike={bike}
+          day={day}
+          noModelCall={noModelCall}
           initialSlot={slot ?? outfit.garments[0]?.slot}
           onClose={onClose}
           onChoose={onChoose}
@@ -70,6 +83,8 @@ function SwapBody({
   outfit,
   occasion,
   bike,
+  day,
+  noModelCall,
   initialSlot,
   onClose,
   onChoose,
@@ -86,6 +101,7 @@ function SwapBody({
       occasion,
       bike: String(bike),
     })
+    if (day) query.set('day', day)
     apiFetch(`/api/closet/candidates?${query}`)
       .then(async (response) => {
         if (!response.ok) throw new Error(`status ${response.status}`)
@@ -98,7 +114,7 @@ function SwapBody({
     return () => {
       live = false
     }
-  }, [slot, occasion, bike])
+  }, [slot, occasion, bike, day])
 
   const loaded = read?.slot === slot ? read : null
   const others = (loaded?.candidates ?? []).filter((c) => c.id !== current?.id)
@@ -106,8 +122,16 @@ function SwapBody({
   return (
     <div className={`sheet-body ${SWAP_BODY}`}>
       <h2 id={titleId} className={SWAP_TITLE}>
-        Swap a piece
+        {day
+          ? `${categoryLabel(slot) ?? slot}, ${WEEKDAY_LONG.format(new Date(day))}`
+          : 'Swap a piece'}
       </h2>
+      {day && current && (
+        <p className="muted m-0">
+          {edit.inPlaceOf(current.name)}
+          {noModelCall ? ` ${edit.noModelCall}` : ''}
+        </p>
+      )}
       <div className={SWAP_SLOTS} role="group" aria-label="Slot">
         {outfit.garments.map((g) => (
           <button
@@ -128,7 +152,7 @@ function SwapBody({
         </p>
       )}
       {loaded && !loaded.error && others.length === 0 && (
-        <p className="muted">Nothing else fits this slot today.</p>
+        <p className="muted">{edit.nothingElseFits(Boolean(day))}</p>
       )}
       {others.length > 0 && (
         <ul className={`swap-list ${SWAP_LIST}`}>

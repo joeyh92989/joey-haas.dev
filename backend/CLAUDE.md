@@ -117,7 +117,7 @@ only while its item is public. Admin routes stay keyed by id.
   plan, as for an inactive piece). Feedback on a non-active piece is hidden from
   `GET /feedback` and the flags, and returns when the piece is active again. `GET /feedback`
   rows also carry `name`, `slot`, `primary_color` and `primary_hex` (`FeedbackRowOut`) for the
-  never-rules panel on Today. POST takes a `day` of today to 7 days ahead. Outfit-level Not
+  never-rules panel on Today. POST takes a `day` of today to 14 days ahead (`OVERRIDE_DAYS_AHEAD`). Outfit-level Not
   this (`outfits.not_this`) is unchanged.
 - **Funnel** (#553): `closet.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
@@ -167,7 +167,34 @@ only while its item is public. Admin routes stay keyed by id.
   `Garment.id.in_()` select plus one for photos; the week's rows are one `day.between`
   select; a pinned row is stale only when `inactive`; the lead is not what was worn. It
   plans, stores, deletes and commits nothing and takes no `job_lock`. `WEEK_START`
-  (Sunday) is the one place #560 moves the week's first day.
+  (Sunday) is the one place #560 moves the week's first day. **Editing (#563):** `GET /week`
+  also answers `edit_until` (today + `OVERRIDE_DAYS_AHEAD`, 14), `plan_budget` (the
+  profile's), `queue_strikes` (`QUEUE_STRIKES`, 3) and per day `usual` (the weekly pattern
+  under any override) and `queue_attempts` (strikes so far; null unless the row is
+  projected). **`POST /week/plan` `mode`:** `replace` (default) plans a valid projected day
+  again; `fill` keeps it; `redo` keeps the plan (only its repeat notes are refreshed) and re-queues it (`waiting`,
+  strikes 0, note cleared), so a `failed` day gets a fresh three. A day with no row or a
+  stale one is planned by rules in every mode (and in `fill`/`redo` a `failed` one starts
+  over as `waiting`). The answer is `{days, moved, queued}`: `queued` is the days now
+  waiting because of the call, `moved` the later days of the week the follow-on check
+  planned again. Body `rekeyed: true` (an override just moved the day's effective row)
+  makes a plan kept under the new key count as changed for that check. **`follow_on`** runs after a plan change (override, swap, answer, a
+  ranked Try now whose lead changed): it plans again, by rules, the later days of the same
+  week that now repeat a changed day, each seeing the earlier ones as projected, and the
+  change carries forward. It only moves a projected, valid day; a pinned day is never
+  moved (its repeat notes are rewritten); a day that conflicts only with an unchanged
+  day, a stale day and a worn day are left alone (Plan my week, `fill`, fixes stale ones).
+  **`POST /plans/{day}/swap`** (`{slot, garment_id}`, no model call) puts a server-built
+  tile in the stored lead, records the original in `lead.swaps` and sets `lead.swapped`
+  (both cleared when swapped all the way back), appends "(you swapped the <slot>)" to the
+  reason, clears a Build-around lock on that slot, **pins the day** and runs `follow_on`;
+  the queue fields are untouched, so unpinning puts the row back as it was. 404 with no
+  row; 409 when worn or while `job_lock` is held; 422 for a day outside today..+14, an
+  inactive or wrong-category piece, one turned down for that day, or a slot the lead lacks.
+  `GET /candidates?day=` reads that day's forecast, feedback and override, and counts the
+  stored plans before it as worn. **The edit horizon is 14 days** (`OVERRIDE_DAYS_AHEAD`,
+  also `FEEDBACK_DAYS_AHEAD`): overrides, pins, swaps, candidates and piece feedback accept
+  today..+14.
 - **Planning queue** (#558, migration `0035`): `outfit_plans` gains `queue_state`
   (`none`, `waiting`, `running`, `failed`), `queue_attempts` (strikes) and `queue_note`;
   `profile.plan_budget` (default 4, 0..20) is the nightly drain's call count. `store()`
@@ -194,7 +221,15 @@ only while its item is public. Admin routes stay keyed by id.
   strike unrelated rows. The button ("Try now" on a waiting plan's line on Today) is
   `POST /plans/queue/run`: one call from today, no deadline, under `job_lock` (409 when
   busy; not in `JOB_ROUTES`); Today then reads the plan again and says "Ranked by the
-  model." or "Still waiting: <reason>". Migration `0035` does not backfill: rows stored
+  model." or "Still waiting: <reason>". **`redo` re-queue (#563):** an explicit
+  `POST /week/plan` with `mode: "redo"` moves a `failed` row back to `waiting` (strikes
+  reset), and so does `fill` for a stale `failed` row it plans again (the owner asked for
+  the day); `replace` never does. The stored plan stays on screen and a redo queues the
+  row in place, not replaced by rule picks. The nightly `_plan_tomorrow` skips a chip
+  whose row is a model-ranked plan waiting again (a redo): the drain asks the model for
+  it, and a failed call leaves the plan on screen. Try now with a body also answers `moved` (the later
+  days the follow-on check planned again when the call ranked the target and its lead
+  changed; empty without a body). Migration `0035` does not backfill: rows stored
   before it join the queue when next stored (rewriting rows in a migration is an
   always-stop). **Per-call deadline:**
   `rank(deadline=)` (a `time.monotonic()` time) gives each call what is left as

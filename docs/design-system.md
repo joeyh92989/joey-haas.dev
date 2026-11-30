@@ -270,6 +270,13 @@ status line. The card keeps one always-mounted `role="status"` region that
 mirrors the text; the row's own line is the sight of it, and Undo is described
 by it.
 
+The Week page's variant (#563) restores the day that was acted on: Undo puts the
+occasion, pin or piece back (a pin it undid is set again, and says so if it could not
+be). A day the follow-on check moved is not moved back: it stays as re-planned, the line
+names it ("Saturday moved too, so it does not repeat Wednesday"), and the day carries its
+own note. Redo and Plan my week have no Undo; a Redo the week asks first, in place, with
+"Keep this plan" as its way out.
+
 ## Charts and tools
 
 (#534, 20 Nov 2026.) The site's charts are hand-built bars, not the shadcn

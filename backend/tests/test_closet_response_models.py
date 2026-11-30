@@ -62,8 +62,9 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
                 unpinned.append(f"{method.upper()} {path}")
     # 33 + the week engine's five (#557): GET /days, PUT and DELETE /days/{day},
     # POST /week/plan, POST /plans/{day}/pin; and the plan queue's (#558)
-    # POST /plans/queue/run; and the read-only GET /week (#562).
-    assert seen == 40
+    # POST /plans/queue/run; and the read-only GET /week (#562); and the
+    # Week page's edit (#563): POST /plans/{day}/swap.
+    assert seen == 41
     assert unpinned == []
 
 
@@ -154,7 +155,7 @@ async def test_today_bodies_keep_their_exact_keys(sessionmaker_for_test):
     }  # fmt: skip
     async with today.client_for(sessionmaker_for_test, no_model=True) as client:
         run = (await client.post("/api/closet/plans/queue/run")).json()
-    assert set(run) == {"ranked", "struck", "failed", "waiting"}
+    assert set(run) == {"ranked", "struck", "failed", "waiting", "moved"}
 
 
 async def test_feedback_bodies_keep_their_exact_keys(sessionmaker_for_test):
@@ -231,7 +232,7 @@ async def test_week_bodies_keep_their_exact_keys(sessionmaker_for_test):
     assert set(put) == {"day", "occasion", "bike", "override", "unpinned"}
     assert set(put["override"]) == {"occasion", "bike"}
     assert set(listed[0]) == {"day", "occasion", "bike", "override"}
-    assert set(week) == {"days"}
+    assert set(week) == {"days", "moved", "queued"}  # #563
     assert set(week["days"][0]) == {"day", "occasion", "bike", "state", "plan", "notes"}
     assert set(week["days"][0]["plan"]) >= PLAN_KEYS - {"short"}
     assert pinned == {
@@ -242,10 +243,31 @@ async def test_week_bodies_keep_their_exact_keys(sessionmaker_for_test):
     }
 
 
+async def test_swap_body_keeps_its_exact_keys(sessionmaker_for_test):
+    from tests.test_closet_week import iso, plan_week, seed_week
+
+    ids = await seed_week(sessionmaker_for_test)
+    async with today.client_for(sessionmaker_for_test, no_model=True) as client:
+        planned = (await plan_week(client, 0, 1)).json()["days"][0]["plan"]
+        used = next(g["id"] for g in planned["lead"]["garments"] if g["slot"] == "top")
+        pick = next(i for n, i in ids.items() if n.startswith("top") and i != used)
+        swapped = (
+            await client.post(
+                f"/api/closet/plans/{iso(0)}/swap",
+                json={"slot": "top", "garment_id": pick},
+            )
+        ).json()
+    assert set(swapped) == {"day", "occasion", "bike", "state", "plan", "moved"}
+    assert set(swapped["plan"]) >= PLAN_KEYS - {"short"}
+    assert swapped["moved"] == []
+
+
 async def test_week_read_body_keeps_its_exact_keys(sessionmaker_for_test):
     from tests.test_closet_week_read import DAY_KEYS
 
     async with today.client_for(sessionmaker_for_test, no_model=True) as client:
         body = (await client.get("/api/closet/week")).json()
-    assert set(body) == {"today", "start", "days"}
+    assert set(body) == {
+        "today", "start", "edit_until", "plan_budget", "queue_strikes", "days",
+    }  # fmt: skip
     assert set(body["days"][0]) == DAY_KEYS

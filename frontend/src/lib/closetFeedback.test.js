@@ -27,6 +27,21 @@ describe('answerKinds', () => {
 })
 
 describe('feedbackBody', () => {
+  it('carries a day for the day-bound answers, never for never-for', () => {
+    expect(feedbackBody('t1', 'not_today', undefined, '2026-12-02')).toEqual({
+      garment_id: 't1',
+      kind: 'not_today',
+      day: '2026-12-02',
+    })
+    expect(
+      feedbackBody('t1', 'never_for_occasion', 'office', '2026-12-02'),
+    ).toEqual({
+      garment_id: 't1',
+      kind: 'never_for_occasion',
+      occasion: 'office',
+    })
+  })
+
   it('sends an occasion only for never, and no day', () => {
     expect(feedbackBody('t1', 'never_for_occasion', 'office')).toEqual({
       garment_id: 't1',

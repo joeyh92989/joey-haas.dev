@@ -161,6 +161,19 @@ describe('weatherFor', () => {
 describe('queueLine', () => {
   const waiting = (day) => entry(day, { queue_state: 'waiting' })
 
+  it('says a model-ranked waiting plan stays, with the cause once', () => {
+    const ranked = {
+      ...waiting(THU.day),
+      plan: { ...THU.plan, ranked_by: 'model' },
+      queue_note: "Gemini's daily quota is used up",
+    }
+    const line = queueLine(ranked, TODAY, WINTER)
+    expect(line).toBe(
+      "Waiting to be planned again: Gemini's daily quota is used up. This plan stays until the model answers. It tries again tonight at about 5:17 PM.",
+    )
+    expect(line.match(/Waiting to be planned again/g)).toHaveLength(1)
+  })
+
   it('names tonight in Denver time for a future waiting day', () => {
     expect(queueLine(waiting(THU.day), TODAY, WINTER)).toBe(
       'Waiting for the model. It tries again tonight at about 5:17 PM.',
@@ -215,7 +228,7 @@ describe('staleLine', () => {
       'Out of date: a piece in it is no longer in the closet.',
     )
     expect(staleLine(entry(WED.day, { stale: 'turned_down' }))).toBe(
-      'Out of date: a piece in it was turned down for this day.',
+      'Out of date: a piece in it was turned down for this day or this occasion.',
     )
     expect(staleLine(entry(WED.day))).toBeNull()
     expect(staleLine(WEEK_READ.days[2])).toContain('no longer in the closet')
