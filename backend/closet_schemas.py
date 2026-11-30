@@ -317,6 +317,14 @@ class QueueRunOut(BaseModel):
     waiting: int
 
 
+class QueueRunTargetOut(QueueRunOut):
+    """`POST /plans/queue/run` (#563): the drain's counts and the later days
+    the follow-on check moved after the target was ranked (empty without a
+    body). `NightlyQueueOut` stays as it was."""
+
+    moved: list[date]
+
+
 class NightlyQueueOut(QueueRunOut):
     """The nightly step's `queue`: why the drain did not run, when it did not."""
 

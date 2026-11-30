@@ -661,6 +661,9 @@ check_equals "GET /api/closet/today unauthenticated" \
   "$(http_status "$API_URL/api/closet/today")" "401"
 check_equals "GET /api/closet/week unauthenticated" \
   "$(http_status "$API_URL/api/closet/week")" "401"
+check_equals "POST /api/closet/plans/{day}/swap unauthenticated" \
+  "$(curl -s -o /dev/null -m 90 -w '%{http_code}' -X POST "$API_URL/api/closet/plans/2026-01-01/swap")" \
+  "401"
 check_equals "POST /api/closet/jobs/plan unauthenticated" \
   "$(curl -s -o /dev/null -m 90 -w '%{http_code}' -X POST "$API_URL/api/closet/jobs/plan")" \
   "401"

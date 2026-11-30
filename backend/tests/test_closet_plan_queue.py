@@ -83,9 +83,9 @@ async def test_week_rows_arrive_waiting_and_the_drain_ranks_them(
     provider = answers()
     results = [await drain(sessionmaker_for_test, provider) for _ in range(3)]
     assert [r.json() for r in results] == [
-        {"ranked": 1, "struck": 0, "failed": 0, "waiting": 2},
-        {"ranked": 1, "struck": 0, "failed": 0, "waiting": 1},
-        {"ranked": 1, "struck": 0, "failed": 0, "waiting": 0},
+        {"ranked": 1, "struck": 0, "failed": 0, "waiting": 2, "moved": []},
+        {"ranked": 1, "struck": 0, "failed": 0, "waiting": 1, "moved": []},
+        {"ranked": 1, "struck": 0, "failed": 0, "waiting": 0, "moved": []},
     ]
     found = await rows(sessionmaker_for_test)
     assert [r.body["ranked_by"] for r in found] == ["model"] * 3
@@ -101,7 +101,13 @@ async def test_a_failed_call_is_retried_on_the_next_run(sessionmaker_for_test):
     provider = answers(FAIL)
     first = await drain(sessionmaker_for_test, provider)
     (row,) = await rows(sessionmaker_for_test)
-    assert first.json() == {"ranked": 0, "struck": 1, "failed": 0, "waiting": 1}
+    assert first.json() == {
+        "ranked": 0,
+        "struck": 1,
+        "failed": 0,
+        "waiting": 1,
+        "moved": [],
+    }
     assert row.queue_state == OutfitPlanQueue.WAITING and row.queue_attempts == 1
     assert row.queue_note == "The model did not answer"
     assert row.body == before  # the picks stay on screen
@@ -117,7 +123,13 @@ async def test_the_third_failure_sets_failed_and_says_so(sessionmaker_for_test):
     await week(sessionmaker_for_test, 0, 1)
     provider = answers(FAIL, FAIL, FAIL)
     runs = [await drain(sessionmaker_for_test, provider) for _ in range(3)]
-    assert runs[2].json() == {"ranked": 0, "struck": 1, "failed": 1, "waiting": 0}
+    assert runs[2].json() == {
+        "ranked": 0,
+        "struck": 1,
+        "failed": 1,
+        "waiting": 0,
+        "moved": [],
+    }
     (row,) = await rows(sessionmaker_for_test)
     assert row.queue_state == OutfitPlanQueue.FAILED and row.queue_attempts == 3
     assert row.queue_note == "The model did not answer"  # the cause alone
@@ -205,7 +217,13 @@ async def test_an_outage_is_no_strike_and_stops_the_run(sessionmaker_for_test, e
     await week(sessionmaker_for_test, 0, 3)
     provider = FakeProvider(error, *[pick_any] * 20)
     result = await drain(sessionmaker_for_test, provider)
-    assert result.json() == {"ranked": 0, "struck": 0, "failed": 0, "waiting": 3}
+    assert result.json() == {
+        "ranked": 0,
+        "struck": 0,
+        "failed": 0,
+        "waiting": 3,
+        "moved": [],
+    }
     found = await rows(sessionmaker_for_test)
     assert [r.queue_attempts for r in found] == [0, 0, 0]
     assert {r.queue_state for r in found} == {OutfitPlanQueue.WAITING}
@@ -246,8 +264,20 @@ async def test_an_unreadable_answer_is_a_strike(sessionmaker_for_test):
 
     provider = answers(broken, broken, broken)
     runs = [await drain(sessionmaker_for_test, provider) for _ in range(3)]
-    assert runs[0].json() == {"ranked": 0, "struck": 1, "failed": 0, "waiting": 1}
-    assert runs[2].json() == {"ranked": 0, "struck": 1, "failed": 1, "waiting": 0}
+    assert runs[0].json() == {
+        "ranked": 0,
+        "struck": 1,
+        "failed": 0,
+        "waiting": 1,
+        "moved": [],
+    }
+    assert runs[2].json() == {
+        "ranked": 0,
+        "struck": 1,
+        "failed": 1,
+        "waiting": 0,
+        "moved": [],
+    }
     (row,) = await rows(sessionmaker_for_test)
     assert row.queue_state == OutfitPlanQueue.FAILED and row.queue_attempts == 3
     assert row.queue_note == "The model’s answer couldn’t be read (ValueError)"
@@ -344,7 +374,13 @@ async def test_the_button_is_409_under_the_lock(sessionmaker_for_test):
         free = await client.post("/api/closet/plans/queue/run")
     assert busy.status_code == 409
     assert free.status_code == 200
-    assert free.json() == {"ranked": 0, "struck": 0, "failed": 0, "waiting": 0}
+    assert free.json() == {
+        "ranked": 0,
+        "struck": 0,
+        "failed": 0,
+        "waiting": 0,
+        "moved": [],
+    }
 
 
 async def test_the_button_is_401_signed_out(sessionmaker_for_test):
@@ -403,7 +439,13 @@ async def test_a_row_pinned_during_the_call_is_left_alone(
 
     result = await drain(sessionmaker_for_test, Pinning(answer))
     (row,) = await rows(sessionmaker_for_test)
-    assert result.json() == {"ranked": 0, "struck": 0, "failed": 0, "waiting": 0}
+    assert result.json() == {
+        "ranked": 0,
+        "struck": 0,
+        "failed": 0,
+        "waiting": 0,
+        "moved": [],
+    }
     assert row.state == OutfitPlanState.PINNED and row.body == before
     assert row.queue_state == OutfitPlanQueue.NONE and row.queue_attempts == 0
 
@@ -487,7 +529,13 @@ async def test_the_button_drains_the_plan_in_view_first(sessionmaker_for_test):
     }
     async with client_for(sessionmaker_for_test, answers()) as client:
         result = await client.post("/api/closet/plans/queue/run", json=target)
-    assert result.json() == {"ranked": 1, "struck": 0, "failed": 0, "waiting": 2}
+    assert result.json() == {
+        "ranked": 1,
+        "struck": 0,
+        "failed": 0,
+        "waiting": 2,
+        "moved": [],
+    }
     found = await rows(sessionmaker_for_test)
     assert [r.body["ranked_by"] for r in found] == ["template", "model", "template"]
     # A target that is not waiting leaves the order as it is.

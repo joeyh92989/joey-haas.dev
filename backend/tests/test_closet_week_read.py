@@ -36,7 +36,7 @@ pytestmark = pytest.mark.asyncio
 FIXTURE = Path(__file__).parent / "fixtures" / "week_read.json"
 DAY_KEYS = {
     "day", "occasion", "bike", "override", "state", "plan", "notes",
-    "queue_state", "queue_note", "stale", "worn", "weather",
+    "queue_state", "queue_note", "stale", "worn", "weather", "usual",
 }  # fmt: skip
 TABLES = (OutfitPlan, Outfit, GarmentFeedback, ClosetDayOverride)
 

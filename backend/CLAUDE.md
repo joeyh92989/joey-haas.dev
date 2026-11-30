@@ -117,7 +117,7 @@ only while its item is public. Admin routes stay keyed by id.
   plan, as for an inactive piece). Feedback on a non-active piece is hidden from
   `GET /feedback` and the flags, and returns when the piece is active again. `GET /feedback`
   rows also carry `name`, `slot`, `primary_color` and `primary_hex` (`FeedbackRowOut`) for the
-  never-rules panel on Today. POST takes a `day` of today to 7 days ahead. Outfit-level Not
+  never-rules panel on Today. POST takes a `day` of today to 14 days ahead (`OVERRIDE_DAYS_AHEAD`). Outfit-level Not
   this (`outfits.not_this`) is unchanged.
 - **Funnel** (#553): `closet.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes

@@ -14,6 +14,7 @@ export const WEEK_READ = {
       queue_state: null,
       stale: null,
       state: null,
+      usual: { bike: false, occasion: 'weekend' },
       weather: {
         forecast: false,
         high: 52,
@@ -347,6 +348,7 @@ export const WEEK_READ = {
       queue_state: 'none',
       stale: null,
       state: 'worn',
+      usual: { bike: false, occasion: 'office' },
       weather: {
         forecast: false,
         high: 52,
@@ -702,6 +704,7 @@ export const WEEK_READ = {
       queue_state: 'none',
       stale: 'inactive',
       state: 'pinned',
+      usual: { bike: false, occasion: 'office' },
       weather: {
         forecast: false,
         high: 52,
@@ -1030,6 +1033,7 @@ export const WEEK_READ = {
       queue_state: 'waiting',
       stale: 'inactive',
       state: 'projected',
+      usual: { bike: false, occasion: 'office' },
       weather: {
         forecast: false,
         high: 52,
@@ -1358,6 +1362,7 @@ export const WEEK_READ = {
       queue_state: 'waiting',
       stale: null,
       state: 'projected',
+      usual: { bike: false, occasion: 'office' },
       weather: {
         forecast: false,
         high: 52,
@@ -1381,6 +1386,7 @@ export const WEEK_READ = {
       queue_state: null,
       stale: null,
       state: null,
+      usual: { bike: false, occasion: 'office' },
       weather: {
         forecast: false,
         high: 52,
@@ -1709,6 +1715,7 @@ export const WEEK_READ = {
       queue_state: 'waiting',
       stale: 'turned_down',
       state: 'projected',
+      usual: { bike: false, occasion: 'weekend' },
       weather: {
         forecast: false,
         high: 52,
@@ -1722,6 +1729,8 @@ export const WEEK_READ = {
       worn: null,
     },
   ],
+  edit_until: '2026-11-24',
+  plan_budget: 4,
   start: '2026-11-08',
   today: '2026-11-10',
 }

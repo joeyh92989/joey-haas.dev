@@ -610,6 +610,27 @@ async def test_today_serves_a_pinned_row_as_it_is(sessionmaker_for_test):
     )
 
 
+async def test_today_serves_a_swapped_pinned_row_as_it_is(sessionmaker_for_test):
+    """#563: a stored swap is a pinned row whose lead says it was swapped."""
+    ids = await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 1)).json()["days"]
+        pick = next(
+            i for n, i in ids.items() if n.startswith("top") and i != day_top(first[0])
+        )
+        swapped = await client.post(
+            f"/api/closet/plans/{iso(0)}/swap", json={"slot": "top", "garment_id": pick}
+        )
+        today = (await client.get("/api/closet/today")).json()
+    assert swapped.status_code == 200
+    assert today["planned_just_now"] is False
+    assert today["plan"] == swapped.json()["plan"]
+    assert today["plan"]["lead"]["swapped"] is True
+    assert (await tomorrow_row(sessionmaker_for_test, 0)).state == (
+        OutfitPlanState.PINNED
+    )
+
+
 async def test_today_replans_a_pinned_row_naming_an_inactive_piece(
     sessionmaker_for_test,
 ):

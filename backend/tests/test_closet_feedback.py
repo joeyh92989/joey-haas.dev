@@ -389,8 +389,8 @@ async def test_the_bike_variant_is_refreshed_too(sessionmaker_for_test):
             assert not in_plan(fresh["plan"], victim["name"])
 
 
-@pytest.mark.parametrize("offset, status", [(-1, 422), (0, 201), (7, 201), (8, 422)])
-async def test_the_feedback_day_must_be_today_up_to_a_week_ahead(
+@pytest.mark.parametrize("offset, status", [(-1, 422), (0, 201), (14, 201), (15, 422)])
+async def test_the_feedback_day_must_be_today_up_to_two_weeks_ahead(
     sessionmaker_for_test, offset, status
 ):
     ids = await seed(sessionmaker_for_test)

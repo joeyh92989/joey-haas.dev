@@ -4,9 +4,12 @@ states (a model plan waiting again; a failed row asked for again)."""
 
 from __future__ import annotations
 
+import asyncio
 import copy
+import os
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -25,7 +28,7 @@ from models import (
     OutfitPlanState,
 )
 from tests.test_closet_plan_queue import FAIL, answers
-from tests.test_closet_today import DAY, FakeProvider, client_for, daily_quota
+from tests.test_closet_today import DAY, FakeProvider, client_for, daily_quota, numbers
 from tests.test_closet_week import boom, iso, pin, seed_week, swap_top, tops_of
 
 pytestmark = pytest.mark.asyncio
@@ -647,3 +650,467 @@ async def test_an_override_leaves_a_waiting_model_plan_under_the_old_key(
 async def test_an_error_type_is_what_the_drain_sees():
     """`FAIL` and `daily_quota` are the two failures these tests lean on."""
     assert isinstance(FAIL, LLMError) and isinstance(daily_quota(), LLMError)
+
+
+# --- GET /candidates?day= ----------------------------------------------------
+
+
+async def candidate_ids(client, offset, slot="top", extra=""):
+    path = f"/api/closet/candidates?slot={slot}&day={iso(offset)}{extra}"
+    response = await client.get(path)
+    assert response.status_code == 200, response.text
+    return [t["id"] for t in response.json()["candidates"]]
+
+
+async def test_candidates_read_the_asked_days_forecast(
+    sessionmaker_for_test, monkeypatch
+):
+    from closet_today_routes import weather
+
+    seen = []
+
+    async def spy(session, day, last=None):
+        seen.append(day)
+        return []
+
+    monkeypatch.setattr(weather, "hours_for_day", spy)
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await candidate_ids(client, 3)
+        await client.get("/api/closet/candidates?slot=top")
+    assert seen == [DAY + timedelta(days=3), DAY]
+
+
+async def test_candidates_use_that_days_turned_down_rows(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        everything = await candidate_ids(client, 3)
+        victim = everything[0]
+        await client.post(
+            "/api/closet/feedback",
+            json={"garment_id": victim, "kind": "not_today", "day": iso(3)},
+        )
+        that_day = await candidate_ids(client, 3)
+        another = await candidate_ids(client, 2)
+        today_list = (await client.get("/api/closet/candidates?slot=top")).json()
+    assert victim not in that_day
+    assert victim in another
+    assert victim in {t["id"] for t in today_list["candidates"]}
+
+
+async def test_candidates_count_the_plans_before_the_day_as_worn(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 3)
+        tuesday_top = next(iter(tops_of((await row_on(sessionmaker_for_test, 0)).body)))
+        for_wednesday = await candidate_ids(client, 1)
+        for_tuesday = await candidate_ids(client, 0)
+        default = [
+            t["id"]
+            for t in (await client.get("/api/closet/candidates?slot=top")).json()[
+                "candidates"
+            ]
+        ]
+    assert tuesday_top in for_tuesday and tuesday_top in default
+    assert tuesday_top not in for_wednesday or for_wednesday[-1] == tuesday_top
+    assert len(for_wednesday) > 1
+
+
+@pytest.mark.parametrize("offset", [-1, 15])
+async def test_candidates_day_outside_the_window_is_422(sessionmaker_for_test, offset):
+    async with edit_client(sessionmaker_for_test) as client:
+        response = await client.get(
+            f"/api/closet/candidates?slot=top&day={iso(offset)}"
+        )
+    assert response.status_code == 422
+
+
+# --- POST /plans/{day}/swap --------------------------------------------------
+
+
+async def swap(client, offset, slot, garment_id):
+    return await client.post(
+        f"/api/closet/plans/{iso(offset)}/swap",
+        json={"slot": slot, "garment_id": garment_id},
+    )
+
+
+def lead_top(plan):
+    return next(g for g in plan["lead"]["garments"] if g["slot"] == "top")
+
+
+async def planned_week(factory, days=5):
+    ids = await seed_week(factory)
+    async with edit_client(factory) as client:
+        await week(client, 0, days)
+    return ids
+
+
+async def test_a_swap_builds_the_tile_pins_and_records_the_original(
+    sessionmaker_for_test,
+):
+    await planned_week(sessionmaker_for_test)
+    before = await row_on(sessionmaker_for_test, 1)
+    original = lead_top(before.body)
+    async with edit_client(sessionmaker_for_test) as client:
+        offered = (
+            await client.get(f"/api/closet/candidates?slot=top&day={iso(1)}")
+        ).json()["candidates"]
+        later = {
+            lead_top((await row_on(sessionmaker_for_test, n)).body)["id"]
+            for n in (2, 3, 4)
+        }
+        pick = next(t for t in offered if t["id"] not in later | {original["id"]})
+        response = await swap(client, 1, "top", pick["id"])
+    body = response.json()
+    assert response.status_code == 200
+    assert body["state"] == "pinned" and body["moved"] == []
+    assert (body["day"], body["occasion"], body["bike"]) == (iso(1), "office", False)
+    lead = body["plan"]["lead"]
+    assert lead_top(body["plan"]) == pick  # the server's own tile
+    assert lead["swaps"] == {"top": original["id"]} and lead["swapped"] is True
+    assert lead["reason"].endswith("(you swapped the top)")
+    row = await row_on(sessionmaker_for_test, 1)
+    assert row.state == OutfitPlanState.PINNED and row.body == body["plan"]
+    assert queue_of(row) == queue_of(before) == (OutfitPlanQueue.WAITING, 0, None)
+
+
+async def test_swapping_back_clears_the_record(sessionmaker_for_test):
+    await planned_week(sessionmaker_for_test)
+    before = await row_on(sessionmaker_for_test, 1)
+    original = lead_top(before.body)
+    async with edit_client(sessionmaker_for_test) as client:
+        offered = (
+            await client.get(f"/api/closet/candidates?slot=top&day={iso(1)}")
+        ).json()["candidates"]
+        pick = next(t for t in offered if t["id"] != original["id"])
+        await swap(client, 1, "top", pick["id"])
+        other = next(t for t in offered if t["id"] not in (original["id"], pick["id"]))
+        twice = (await swap(client, 1, "top", other["id"])).json()["plan"]["lead"]
+        back = (await swap(client, 1, "top", original["id"])).json()
+    # a second swap keeps the first pick as the original, and says so once
+    assert twice["swaps"] == {"top": original["id"]}
+    assert twice["reason"].count("(you swapped the top)") == 1
+    lead = back["plan"]["lead"]
+    assert "swaps" not in lead and "swapped" not in lead
+    assert lead == before.body["lead"]
+    assert back["state"] == "pinned"  # a swap keeps the pin; Undo unpins it
+
+
+@pytest.mark.parametrize(
+    "setup, slot, status",
+    [
+        ("none", "top", 404),
+        ("worn", "top", 409),
+        ("inactive", "top", 422),
+        ("category", "top", 422),
+        ("noslot", "mid", 422),
+        ("turned_down", "top", 422),
+    ],
+)
+async def test_swap_refusals(sessionmaker_for_test, setup, slot, status):
+    ids = await planned_week(sessionmaker_for_test)
+    original = lead_top((await row_on(sessionmaker_for_test, 1)).body)["id"]
+    unused = next(i for n, i in ids.items() if n.startswith("top") and i != original)
+    offset, garment = 1, unused
+    if setup == "none":
+        offset = 9  # nothing planned that far
+    elif setup == "worn":
+        await edit_row(sessionmaker_for_test, 1, state=OutfitPlanState.WORN)
+    elif setup == "inactive":
+        garment = await packed_piece(sessionmaker_for_test)
+    elif setup == "category":
+        garment = ids["chinos"]
+    elif setup == "noslot":
+        row = await row_on(sessionmaker_for_test, 1)
+        lead = copy.deepcopy(row.body["lead"])
+        lead["garments"] = [g for g in lead["garments"] if g["slot"] != "mid"]
+        await edit_row(sessionmaker_for_test, 1, body={**row.body, "lead": lead})
+        garment = ids["grey sweater"]
+    async with edit_client(sessionmaker_for_test) as client:
+        if setup == "turned_down":
+            await client.post(
+                "/api/closet/feedback",
+                json={"garment_id": unused, "kind": "not_today", "day": iso(1)},
+            )
+        response = await swap(client, offset, slot, garment)
+    assert response.status_code == status, response.text
+    if status != 404:
+        row = await row_on(sessionmaker_for_test, 1)
+        assert "swaps" not in row.body["lead"]  # nothing was written
+        assert row.state != OutfitPlanState.PINNED
+
+
+async def test_swap_outside_the_window_is_422(sessionmaker_for_test):
+    ids = await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        late = await swap(client, 15, "top", ids["top 0"])
+        past = await swap(client, -1, "top", ids["top 0"])
+    assert late.status_code == past.status_code == 422
+
+
+async def test_a_swap_that_repeats_a_later_top_moves_that_day(sessionmaker_for_test):
+    await planned_week(sessionmaker_for_test)
+    friday = await row_on(sessionmaker_for_test, 3)
+    friday_top = lead_top(friday.body)["id"]
+    async with edit_client(sessionmaker_for_test) as client:
+        response = await swap(client, 1, "top", friday_top)
+    assert response.status_code == 200
+    # Friday first; a Saturday that then repeats Friday's new top moves too.
+    assert response.json()["moved"][0] == iso(3)
+    moved = await row_on(sessionmaker_for_test, 3)
+    assert lead_top(moved.body)["id"] != friday_top
+    assert moved.state == OutfitPlanState.PROJECTED
+    assert queue_of(moved)[0] == OutfitPlanQueue.WAITING
+
+
+async def test_a_swap_leaves_a_pinned_later_day_with_a_note(sessionmaker_for_test):
+    await planned_week(sessionmaker_for_test)
+    await edit_row(sessionmaker_for_test, 3, state=OutfitPlanState.PINNED)
+    friday_top = lead_top((await row_on(sessionmaker_for_test, 3)).body)["id"]
+    async with edit_client(sessionmaker_for_test) as client:
+        response = await swap(client, 1, "top", friday_top)
+    assert response.json()["moved"] == []
+    friday = await row_on(sessionmaker_for_test, 3)
+    assert friday.state == OutfitPlanState.PINNED
+    assert friday.body["notes"] == [
+        f"Repeats the top from {(DAY + timedelta(days=1)):%A}"
+    ]
+
+
+async def test_a_swap_that_repeats_an_earlier_day_says_so(sessionmaker_for_test):
+    await planned_week(sessionmaker_for_test)
+    tuesday_top = lead_top((await row_on(sessionmaker_for_test, 0)).body)["id"]
+    async with edit_client(sessionmaker_for_test) as client:
+        response = await swap(client, 2, "top", tuesday_top)
+    assert response.json()["plan"]["notes"] == [f"Repeats the top from {DAY:%A}"]
+
+
+async def test_the_swap_answers_409_while_the_drain_holds_the_lock(
+    sessionmaker_for_test,
+):
+    """The model call can take a while; a swap that came in meanwhile must not
+    write under it, and the drain's answer must still land."""
+    ids = await planned_week(sessionmaker_for_test)
+    gate = asyncio.Event()
+    started = asyncio.Event()
+
+    class Slow(FakeProvider):
+        async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
+            started.set()
+            await gate.wait()
+            return await super().complete_json(prompt, schema, images, budget_seconds)
+
+    provider = Slow(*answers().answers)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        drain = asyncio.create_task(client.post("/api/closet/plans/queue/run"))
+        await asyncio.wait_for(started.wait(), 10)
+        busy = await swap(client, 1, "top", ids["top 7"])
+        gate.set()
+        done = await drain
+    assert busy.status_code == 409
+    assert done.json()["ranked"] == 1
+    assert (await row_on(sessionmaker_for_test, 0)).body["ranked_by"] == "model"
+    assert (await row_on(sessionmaker_for_test, 1)).state == OutfitPlanState.PROJECTED
+
+
+async def test_today_serves_a_swapped_pinned_row_unchanged(sessionmaker_for_test):
+    ids = await planned_week(sessionmaker_for_test, 1)
+    original = lead_top((await row_on(sessionmaker_for_test, 0)).body)["id"]
+    pick = next(i for n, i in ids.items() if n.startswith("top") and i != original)
+    async with edit_client(sessionmaker_for_test) as client:
+        swapped = (await swap(client, 0, "top", pick)).json()["plan"]
+        today = (await client.get("/api/closet/today")).json()
+    assert today["plan"] == swapped and today["planned_just_now"] is False
+    assert today["plan"]["lead"]["swapped"] is True
+    assert today["queue_state"] == "none"  # pinned: not waiting for the model
+
+
+async def test_the_nightly_step_and_make_week_keep_a_swapped_row(
+    sessionmaker_for_test,
+):
+    ids = await planned_week(sessionmaker_for_test, 2)
+    original = lead_top((await row_on(sessionmaker_for_test, 1)).body)["id"]
+    pick = next(i for n, i in ids.items() if n.startswith("top") and i != original)
+    async with edit_client(sessionmaker_for_test) as client:
+        swapped = (await swap(client, 1, "top", pick)).json()["plan"]
+        for mode in ("replace", "fill", "redo"):
+            await week(client, 0, 2, mode)
+        job = await client.post("/api/closet/jobs/plan")
+    assert job.status_code == 200
+    row = await row_on(sessionmaker_for_test, 1)
+    assert row.state == OutfitPlanState.PINNED
+    assert row.body["lead"] == swapped["lead"]
+
+
+async def test_wore_makes_a_swapped_day_worn_with_what_was_worn(
+    sessionmaker_for_test,
+):
+    ids = await planned_week(sessionmaker_for_test, 1)
+    original = lead_top((await row_on(sessionmaker_for_test, 0)).body)["id"]
+    pick = next(i for n, i in ids.items() if n.startswith("top") and i != original)
+    async with edit_client(sessionmaker_for_test) as client:
+        await swap(client, 0, "top", pick)
+        wore = await client.post(
+            "/api/closet/wore",
+            json={
+                "occasion": "office",
+                "bike": False,
+                "garments": [
+                    {"slot": "top", "id": pick},
+                    {"slot": "bottom", "id": ids["chinos"]},
+                ],
+            },
+        )
+        after = await swap(client, 0, "top", original)
+    assert wore.status_code == 201
+    assert (await row_on(sessionmaker_for_test, 0)).state == OutfitPlanState.WORN
+    assert after.status_code == 409
+
+
+async def test_unpinning_a_swapped_row_makes_it_replaceable_again(
+    sessionmaker_for_test,
+):
+    ids = await planned_week(sessionmaker_for_test, 2)
+    original = lead_top((await row_on(sessionmaker_for_test, 1)).body)["id"]
+    pick = next(i for n, i in ids.items() if n.startswith("top") and i != original)
+    async with edit_client(sessionmaker_for_test) as client:
+        await swap(client, 1, "top", pick)
+        await pin(client, 1, False)
+        before = await row_on(sessionmaker_for_test, 1)
+        await week(client, 1, 1)
+    after = await row_on(sessionmaker_for_test, 1)
+    assert before.body["lead"]["swapped"] is True
+    assert "swapped" not in after.body["lead"]
+    assert queue_of(before) == (OutfitPlanQueue.WAITING, 0, None)
+
+
+# --- GET /week, feedback horizon, Try now's follow-on -------------------------
+
+
+async def test_the_week_read_carries_usual_edit_until_and_the_budget(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await client.put(f"/api/closet/days/{iso(1)}", json={"occasion": "weekend"})
+        body = (await client.get("/api/closet/week")).json()
+    assert body["edit_until"] == iso(14) and body["plan_budget"] == 4
+    wednesday = next(d for d in body["days"] if d["day"] == iso(1))
+    assert wednesday["occasion"] == "weekend"
+    assert wednesday["usual"] == {"occasion": "office", "bike": False}
+    assert all(set(d["usual"]) == {"occasion", "bike"} for d in body["days"])
+
+
+@pytest.mark.parametrize("offset, status", [(14, 201), (15, 422)])
+async def test_feedback_reaches_fourteen_days(sessionmaker_for_test, offset, status):
+    ids = await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        response = await client.post(
+            "/api/closet/feedback",
+            json={"garment_id": ids["top 0"], "kind": "not_today", "day": iso(offset)},
+        )
+    assert response.status_code == status
+
+
+async def test_try_now_with_a_target_moves_a_later_day_it_now_repeats(
+    sessionmaker_for_test,
+):
+    await planned_week(sessionmaker_for_test)
+    friday_top = lead_top((await row_on(sessionmaker_for_test, 3)).body)["id"]
+    target = {"day": iso(1), "occasion": "office", "bike": False}
+
+    names = {i: n for n, i in (await _names(sessionmaker_for_test)).items()}
+    provider = FakeProvider(
+        lambda prompt: pick_top(prompt, names[friday_top]),
+    )
+    async with client_for(sessionmaker_for_test, provider) as client:
+        # today is waiting too, but the body names Wednesday: drained first
+        ranked = (await client.post("/api/closet/plans/queue/run", json=target)).json()
+    assert ranked["ranked"] == 1 and ranked["moved"][:1] == [iso(3)]
+    assert (await row_on(sessionmaker_for_test, 1)).body["ranked_by"] == "model"
+    assert lead_top((await row_on(sessionmaker_for_test, 3)).body)["id"] != friday_top
+
+
+async def _names(factory):
+    async with factory() as session:
+        found = await session.scalars(select(Garment))
+        return {g.name: str(g.id) for g in found}
+
+
+def pick_top(prompt, top_name):
+    index = numbers(prompt)
+
+    def first(*candidates):
+        return next(index[n] for n in candidates if n in index)
+
+    lead = [
+        first("wool coat"),
+        first("grey sweater"),
+        index[top_name],
+        first("chinos", "grey trousers"),
+        first("brown boots", "sneakers"),
+    ]
+    return {"outfits": [{"indices": lead, "reason": "Fits the day."}]}
+
+
+async def test_try_now_without_a_body_moves_nothing(sessionmaker_for_test):
+    await planned_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, answers()) as client:
+        ranked = (await client.post("/api/closet/plans/queue/run")).json()
+    assert ranked["moved"] == []
+
+
+async def test_week_routes_are_401_signed_out(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test, signed_in=False) as client:
+        assert (
+            await client.post(
+                f"/api/closet/plans/{iso(1)}/swap",
+                json={
+                    "slot": "top",
+                    "garment_id": "00000000-0000-4000-8000-000000000001",
+                },
+            )
+        ).status_code == 401
+        assert (
+            await client.get(f"/api/closet/candidates?slot=top&day={iso(1)}")
+        ).status_code == 401
+
+
+# --- the frontend's fixture ---------------------------------------------------
+
+EDIT_FIXTURE = Path(__file__).parent / "fixtures" / "week_edit.json"
+
+
+async def edit_fixture_text(factory) -> str:
+    """One real response each for a fill, a redo, a swap and the week read,
+    from one seeded week. Task 3's `weekEditFixture.js` copies it."""
+    from tests.test_closet_week_read import normalised
+
+    ids = await seed_week(factory)
+    async with edit_client(factory) as client:
+        await week(client, 0, 3)
+        filled = (await week(client, 0, 4, "fill")).json()
+        redone = (await week(client, 1, 1, "redo")).json()
+        used = lead_top(filled["days"][1]["plan"])["id"]
+        pick = next(i for n, i in ids.items() if n.startswith("top") and i != used)
+        swapped = (await swap(client, 1, "top", pick)).json()
+        read = (await client.get("/api/closet/week")).json()
+    return normalised(
+        {"fill": filled, "redo": redone, "swap": swapped, "week_read": read}
+    )
+
+
+async def test_the_edit_fixture_matches_the_routes(sessionmaker_for_test):
+    """Drift fails here. To refresh it, run the writer below
+    (WRITE_WEEK_EDIT_FIXTURE=1)."""
+    assert await edit_fixture_text(sessionmaker_for_test) == EDIT_FIXTURE.read_text()
+
+
+@pytest.mark.skipif(
+    not os.environ.get("WRITE_WEEK_EDIT_FIXTURE"), reason="a writer, not a check"
+)
+async def test_write_the_edit_fixture(sessionmaker_for_test):
+    EDIT_FIXTURE.write_text(await edit_fixture_text(sessionmaker_for_test))

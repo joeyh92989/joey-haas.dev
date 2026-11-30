@@ -49,6 +49,10 @@
   answers `moved` (later days the follow-on check planned again because they
   now repeat a changed day; `follow_on` never moves a pinned or stale day) and
   `queued` (days now waiting for the model).
+  `POST /plans/{day}/swap` (#563) puts a server-built tile in the stored lead,
+  records the original in `lead.swaps`, pins the day and runs `follow_on`;
+  it takes `job_lock` (409 when busy) and is not a job route.
+  `GET /candidates?day=` reads that day's forecast, feedback and projection.
   `GET /week?day=` (#562) is the read: the seven stored rows of the week holding
   `day` (Sunday first), each with its queue fields, notes and a `stale` label
   (`inactive` or `turned_down`), plus the cached weather. It plans, stores and
@@ -77,6 +81,7 @@ Spec and plan: docs/planning/2026-11-09-outfit-design.md (PR C, task 14).
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import logging
 import time
@@ -128,7 +133,7 @@ from closet_schemas import (
     FeedbackOut,
     GarmentOut,
     PlanJobOut,
-    QueueRunOut,
+    QueueRunTargetOut,
     TodayOut,
     WoreOut,
 )
@@ -162,10 +167,11 @@ PLAN_STATUS_KEY = "plan.last_run"
 THUMB_EDGE = LONG_EDGE  # the grid rendition
 TRANSIENT_ID = "match"
 WEARS_WINDOW_DAYS = 30
-# POST /feedback takes today or a day up to this many days ahead.
-FEEDBACK_DAYS_AHEAD = 7
 # PUT/DELETE /days/{day} take today or a day up to this many days ahead.
 OVERRIDE_DAYS_AHEAD = 14
+# POST /feedback takes today or a day up to this many days ahead: every day
+# the Week page can edit (#563; it was 7).
+FEEDBACK_DAYS_AHEAD = OVERRIDE_DAYS_AHEAD
 # GET /week: the page's week starts on this weekday (Monday is 0; Sunday).
 WEEK_START = 6  # #560 replaces this with profile.plan_day
 # GET /week answers a day from this many days back to OVERRIDE_DAYS_AHEAD ahead.
@@ -319,6 +325,8 @@ class WeekReadDayOut(BaseModel):
     occasion: str
     bike: bool
     override: DayOverrideOut | None
+    # The weekly pattern's occasion and bike for the day, under any override.
+    usual: DayOverrideOut
     state: str | None
     plan: dict[str, Any] | None
     notes: list[str]
@@ -332,7 +340,28 @@ class WeekReadDayOut(BaseModel):
 class WeekReadOut(BaseModel):
     today: date
     start: date
+    # The last day an edit is accepted (today + OVERRIDE_DAYS_AHEAD) and the
+    # profile's model calls per night, which the page's loop reads.
+    edit_until: date
+    plan_budget: int
     days: list[WeekReadDayOut]
+
+
+class SwapIn(BaseModel):
+    slot: GarmentCategory
+    garment_id: uuid.UUID
+
+
+class SwapOut(BaseModel):
+    """`POST /plans/{day}/swap`: the pinned day's row and the later days the
+    follow-on check moved."""
+
+    day: date
+    occasion: str
+    bike: bool
+    state: str
+    plan: dict[str, Any]
+    moved: list[date]
 
 
 class PinIn(BaseModel):
@@ -1348,16 +1377,24 @@ def create_closet_today_router(
             )
         worn = await worn_tiles_for(session, [k[4] for k in keyed])
         for (d, override, occasion, bike, row), tiles in zip(keyed, worn, strict=True):
+            usual_occasion, usual_bike = defaults_for(profile, d)
             days.append(
                 {
                     **_day_out(profile, d, override),
+                    "usual": {"occasion": usual_occasion, "bike": usual_bike},
                     **await read_row(session, row, d, occasion),
                     "plan": dict(row.body) if row is not None else None,
                     "worn": tiles,
                     "weather": _weather_out(closet.read_weather(hours, d), bike, d),
                 }
             )
-        return {"today": now, "start": start, "days": days}
+        return {
+            "today": now,
+            "start": start,
+            "edit_until": now + timedelta(days=OVERRIDE_DAYS_AHEAD),
+            "plan_budget": profile["plan_budget"],
+            "days": days,
+        }
 
     @router.post("/plan", response_model=TodayOut)
     async def replan(
@@ -2016,19 +2053,57 @@ def create_closet_today_router(
             await session.commit()
         return {**result, "waiting": await _waiting_count(session, first_day)}
 
-    @router.post("/plans/queue/run", response_model=QueueRunOut)
+    @router.post("/plans/queue/run", response_model=QueueRunTargetOut)
     async def run_queue(
         body: QueueRunIn | None = None,
         session: AsyncSession = Depends(get_session),
-    ) -> dict[str, int]:
+    ) -> dict[str, Any]:
         """The Today page's Try now: one model call for the next waiting
         plan, no deadline. A body names the plan on screen, drained first
-        when it is waiting. 409 while the nightly step or a week plan runs."""
+        when it is waiting. 409 while the nightly step or a week plan runs.
+
+        `moved` (#563) is the later days of the target's week the follow-on
+        check planned again, when the call ranked the target and its lead
+        changed; always empty without a body."""
         if job_lock.locked():
             raise HTTPException(status_code=409, detail="Planning is already running")
         async with job_lock:
             target = (body.day, body.occasion, body.bike) if body else None
-            return await _drain(session, 1, None, target=target)
+            before = await _stamp(session, target) if target else None
+            result = await _drain(session, 1, None, target=target)
+            moved: list[date] = []
+            if target is not None and before is not None:
+                after = await _stamp(session, target)
+                if after is not None and after[0] != before[0] and after[1] == "model":
+                    mine = (await _body_day(session, target[0], after[2]))[0]
+                    old = await _body_day(session, target[0], before[2])
+                    if mine is not None and mine != old[0]:
+                        moved = await follow_on(
+                            session,
+                            profile_out(await load_profile(session)),
+                            [mine],
+                            week_span(target[0]) + timedelta(days=6),
+                            after=target[0],
+                        )
+            return {**result, "moved": moved}
+
+    async def _stamp(
+        session: AsyncSession, key: tuple[date, str, bool]
+    ) -> tuple[datetime, str | None, dict[str, Any]] | None:
+        """A stored row's `planned_at`, `ranked_by` and body, read as columns
+        (never through the identity map, which `store()`'s SQL leaves stale)."""
+        found = (
+            await session.execute(
+                select(OutfitPlan.planned_at, OutfitPlan.body).where(
+                    OutfitPlan.day == key[0],
+                    OutfitPlan.occasion == key[1],
+                    OutfitPlan.bike == key[2],
+                )
+            )
+        ).first()
+        if found is None:
+            return None
+        return found[0], found[1].get("ranked_by"), dict(found[1])
 
     @router.post("/week/plan", response_model=WeekOut)
     async def plan_week(
@@ -2076,11 +2151,18 @@ def create_closet_today_router(
         slot: GarmentCategory,
         occasion: str | None = None,
         bike: bool | None = None,
+        day: date | None = None,
         session: AsyncSession = Depends(get_session),
     ) -> dict[str, Any]:
         """Swap a piece: the slot's candidates from the filter, ranked. No
-        model; the choice is the owner's."""
-        day = today()
+        model; the choice is the owner's. `day` (today to 14 days ahead,
+        else 422; default today) reads that day's forecast, feedback and
+        override, and counts the plans stored for the days before it as
+        worn, as the week engine does (#563)."""
+        if day is None:
+            day = today()
+        else:
+            _check_override_day(day)
         profile = profile_out(await load_profile(session))
         default_occasion, default_bike = effective(
             profile, await load_override(session, day), day
@@ -2088,6 +2170,12 @@ def create_closet_today_router(
         occasion = _occasion(occasion, default_occasion)
         bike = default_bike if bike is None else bike
         pieces, rows, photos = await load_pieces(session, day)
+        pieces = closet.with_projection(
+            pieces,
+            await _projection_before(session, profile, day),
+            day,
+            WEARS_WINDOW_DAYS,
+        )
         read = closet.read_weather(await weather.hours_for_day(session, day), day)
         turned = await feedback_in_force(session, day, occasion)
         request = closet.Request(
@@ -2110,6 +2198,123 @@ def create_closet_today_router(
                 _tile(slot.value, s.piece, day, bike, photos, rows) for s in listed
             ],
         }
+
+    @router.post("/plans/{day}/swap", response_model=SwapOut)
+    async def swap_plan(
+        day: date, body: SwapIn, session: AsyncSession = Depends(get_session)
+    ) -> dict[str, Any]:
+        """Swap one piece of a future (or today's) stored plan for the owner's
+        choice, no model call (#563). The tile is built here from the garment,
+        the original is kept in `lead.swaps` so Swapping back clears it, the
+        reason says so, and the day is pinned (a hand choice no automatic path
+        may replace). The queue fields stay as they were, so unpinning puts
+        the row back as it was. 404 with no row, 409 when worn or while the
+        planner holds `job_lock`, 422 for a day outside today..+14, a piece
+        that is not active, in another category, turned down for that day, or
+        a slot the lead does not have. Later days that now repeat the new
+        piece move (`moved`, see `follow_on`)."""
+        _check_override_day(day)
+        if job_lock.locked():
+            raise HTTPException(status_code=409, detail="Planning is already running")
+        async with job_lock:
+            profile = profile_out(await load_profile(session))
+            occasion, bike = effective(profile, await load_override(session, day), day)
+            row = await session.get(OutfitPlan, (day, occasion, bike))
+            if row is None:
+                raise HTTPException(status_code=404, detail="No plan for that day")
+            if row.state == OutfitPlanState.WORN:
+                raise HTTPException(status_code=409, detail="That outfit was worn")
+            plan = copy.deepcopy(row.body)
+            lead = plan.get("lead")
+            slot = body.slot.value
+            at = next(
+                (
+                    i
+                    for i, g in enumerate((lead or {}).get("garments") or [])
+                    if g["slot"] == slot
+                ),
+                None,
+            )
+            if lead is None or at is None:
+                raise _unprocessable(f"The plan has no {slot} to swap")
+            garment = await session.get(Garment, body.garment_id)
+            if garment is None or garment.status != GarmentStatus.ACTIVE:
+                raise _unprocessable("Only an active garment can be swapped in")
+            if garment.category != body.slot:
+                raise _unprocessable(f"That piece is not a {slot}")
+            turned = {
+                row_.garment_id
+                for row_, _ in await feedback_in_force(session, day, occasion)
+            }
+            if body.garment_id in turned and str(body.garment_id) != str(
+                plan.get("lock")
+            ):
+                raise _unprocessable("That piece is turned down for that day")
+            pieces, rows, photos = await load_pieces(session, day)
+            piece = next((p for p in pieces if p.id == str(body.garment_id)), None)
+            if piece is None:
+                raise _unprocessable("Only an active garment can be swapped in")
+            before, _ = await _body_day(session, day, plan)
+            current = lead["garments"][at]["id"]
+            lead["garments"][at] = _tile(slot, piece, day, bike, photos, rows)
+            swaps = dict(lead.get("swaps") or {})
+            note = f"(you swapped the {slot})"
+            reason = lead.get("reason") or ""
+            if str(body.garment_id) == str(swaps.get(slot, current)) and slot in swaps:
+                del swaps[slot]  # back to the first pick
+                reason = reason.replace(note, "")
+            elif str(body.garment_id) != str(current):
+                swaps.setdefault(slot, current)
+                if note not in reason:
+                    reason = f"{reason} {note}"
+            reason = " ".join(reason.split())
+            lead["reason"] = reason or None
+            if swaps:
+                lead["swaps"] = swaps
+                lead["swapped"] = True
+            else:  # swapped all the way back: the lead is as it was planned
+                lead.pop("swaps", None)
+                lead.pop("swapped", None)
+            mine, tops = await _body_day(session, day, plan)
+            window = min(
+                max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
+                WEEK_LOOKBACK_MAX,
+            )
+            earlier = [
+                *await worn_history(session, day - timedelta(days=window), day),
+                *await _projection_before(session, profile, day),
+            ]
+            notes = (
+                _repeat_notes(mine, sorted(earlier, key=lambda p: p.day), profile, tops)
+                if mine is not None
+                else []
+            )
+            if notes:
+                plan["notes"] = notes
+            else:
+                plan.pop("notes", None)
+            row.body = plan
+            row.state = OutfitPlanState.PINNED
+            await session.commit()
+            moved = (
+                await follow_on(
+                    session,
+                    profile,
+                    [mine],
+                    week_span(day) + timedelta(days=6),
+                    after=day,
+                )
+                if mine is not None and mine != before
+                else []
+            )
+            return {
+                "day": day,
+                "occasion": occasion,
+                "bike": bike,
+                "state": OutfitPlanState.PINNED.value,
+                "plan": plan,
+                "moved": moved,
+            }
 
     def _feedback_out(row: GarmentFeedback) -> dict[str, Any]:
         return {
