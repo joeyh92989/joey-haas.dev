@@ -382,9 +382,9 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   removable) and `FunnelPanel`/`FunnelTable` (pieces left per slot after each rule;
   the table is reusable for What-if). `OutfitBoard` is the small board only. The
   funnel's fixture is `src/testing/funnelFixture.js`, the same data as
-  `backend/tests/fixtures/funnel_literal.json`, which a vitest compares. A piece with
-  no photo draws its `primary_hex`, else the
-  `--gc-<family>` token for its colour family, else a neutral box. Those
+  `backend/tests/fixtures/funnel_literal.json`, which a vitest compares.
+  A piece with no photo draws its `primary_hex`, else the `--gc-<family>`
+  token for its colour family, else a neutral box. Those
   tokens are the one place raw colour values are allowed (a garment's colour
   is data, the same in both themes). Fixtures for new closet API bodies come
   from the backend's response shape.

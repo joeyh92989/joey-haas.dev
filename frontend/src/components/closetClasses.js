@@ -189,8 +189,8 @@ export const PIECE_IMG = 'block h-full w-full object-contain'
 export const PIECE_COLOR = 'text-[0.8125rem] text-muted-foreground'
 
 /** Today's rows (#552): one list item per piece. Picture, text and the
- *  answers sit side by side, the status line and the funnel under them. The
- *  phone drops the answers under the text, still inside the row. */
+ *  answers sit side by side, the status line under them. The phone drops the
+ *  answers under the text, still inside the row. */
 export const ROWS = 'grid list-none'
 export const ROW =
   "group/row grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-[0.9rem] gap-y-2 border-t border-t-border py-3 [grid-template-areas:'pic_text_fb'_'more_more_more'] first:border-t-0 first:pt-0 max-[700px]:grid-cols-[3.5rem_minmax(0,1fr)] max-[700px]:gap-x-3 max-[700px]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more'] [.admin-app-phone_&]:grid-cols-[3.5rem_minmax(0,1fr)] [.admin-app-phone_&]:gap-x-3 [.admin-app-phone_&]:[grid-template-areas:'pic_text'_'fb_fb'_'more_more']"
