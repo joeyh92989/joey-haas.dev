@@ -235,13 +235,19 @@ function AreaSubnav({
   const refs = useRef({})
   const refFor = (label) => (refs.current[label] ??= { current: null })
   // The segments scroll sideways when they do not fit (the Closet has six):
-  // bring the current one into view. `nearest` moves nothing that is already
-  // visible, and no ancestor scrolls up or down.
+  // bring the current one into view by moving the strip alone. scrollIntoView
+  // would scroll the window too, against the browser's restored position.
   const navRef = useRef(null)
   useEffect(() => {
-    navRef.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    const strip = navRef.current
+    const current = strip?.querySelector('[aria-current="page"]')
+    if (!strip || !current || strip.scrollWidth <= strip.clientWidth) return
+    // Both share an offsetParent, so the difference is the offset in the strip.
+    const left = current.offsetLeft - strip.offsetLeft
+    const right = left + current.offsetWidth
+    if (left < strip.scrollLeft) strip.scrollLeft = left
+    else if (right > strip.scrollLeft + strip.clientWidth)
+      strip.scrollLeft = right - strip.clientWidth
   }, [here?.to])
   return (
     <>

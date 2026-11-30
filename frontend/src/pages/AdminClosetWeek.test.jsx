@@ -154,6 +154,20 @@ describe('AdminClosetWeek', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it('reopens tomorrow when ?day= already names it and it was collapsed', async () => {
+    serve({ 'day=2026-11-11': reply(200, WEEK_READ) })
+    renderAt('/admin/closet/week?day=2026-11-11')
+    await screen.findAllByRole('heading', { level: 2 })
+    const button = within(screen.getAllByRole('listitem')[3]).getByRole(
+      'button',
+    )
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(screen.getByRole('button', { name: copy.tomorrow }))
+    await waitFor(() => expect(button).toHaveAttribute('aria-expanded', 'true'))
+    expect(button).toHaveFocus()
+  })
+
   it('loads next week on a Saturday, then offers Back to this week', async () => {
     const saturday = week('2026-11-08', '2026-11-14', 'projected')
     const next = week('2026-11-15', '2026-11-14', 'projected')

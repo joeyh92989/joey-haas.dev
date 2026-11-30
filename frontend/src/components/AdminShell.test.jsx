@@ -284,29 +284,62 @@ describe('AdminShell on a phone', () => {
     ).not.toHaveAttribute('aria-current')
   })
 
-  it('lists Week after Today, and scrolls the current segment into view', () => {
-    const scrollIntoView = vi.fn()
-    Element.prototype.scrollIntoView = scrollIntoView
-    try {
-      renderAt('/admin/closet/week')
-      const sub = screen.getByRole('navigation', { name: 'Closet pages' })
-      expect(
-        [...sub.querySelectorAll('a')].map((el) => el.textContent),
-      ).toEqual(['Today', 'Week', 'Closet', 'Add', 'Review', 'Profile'])
-      expect(within(sub).getByRole('link', { name: 'Week' })).toHaveAttribute(
-        'aria-current',
-        'page',
-      )
-      expect(scrollIntoView).toHaveBeenCalledWith({
-        block: 'nearest',
-        inline: 'nearest',
+  it('lists Week after Today', () => {
+    renderAt('/admin/closet/week')
+    const sub = screen.getByRole('navigation', { name: 'Closet pages' })
+    expect([...sub.querySelectorAll('a')].map((el) => el.textContent)).toEqual([
+      'Today',
+      'Week',
+      'Closet',
+      'Add',
+      'Review',
+      'Profile',
+    ])
+    expect(within(sub).getByRole('link', { name: 'Week' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  describe('when the segments overflow', () => {
+    const size = (proto, name, value) =>
+      Object.defineProperty(proto, name, { configurable: true, get: value })
+    afterEach(() => {
+      for (const name of ['scrollWidth', 'clientWidth'])
+        delete HTMLElement.prototype[name]
+      delete HTMLElement.prototype.offsetLeft
+      delete HTMLElement.prototype.offsetWidth
+    })
+
+    it('scrolls the strip to the current segment and leaves the window alone', () => {
+      size(HTMLElement.prototype, 'scrollWidth', () => 600)
+      size(HTMLElement.prototype, 'clientWidth', () => 280)
+      size(HTMLElement.prototype, 'offsetWidth', () => 100)
+      size(HTMLElement.prototype, 'offsetLeft', function () {
+        return this.getAttribute('aria-current') === 'page' ? 450 : 0
       })
-      expect(scrollIntoView.mock.contexts[0]).toBe(
-        within(sub).getByRole('link', { name: 'Week' }),
-      )
-    } finally {
-      delete Element.prototype.scrollIntoView
-    }
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+      const scrollIntoView = vi.fn()
+      Element.prototype.scrollIntoView = scrollIntoView
+      try {
+        renderAt('/admin/closet/profile')
+      } finally {
+        delete Element.prototype.scrollIntoView
+      }
+      const sub = screen.getByRole('navigation', { name: 'Closet pages' })
+      // Right edge 550 less the 280 visible.
+      expect(sub.scrollLeft).toBe(270)
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when the strip fits', () => {
+      size(HTMLElement.prototype, 'scrollWidth', () => 280)
+      size(HTMLElement.prototype, 'clientWidth', () => 280)
+      renderAt('/admin/closet/profile')
+      const sub = screen.getByRole('navigation', { name: 'Closet pages' })
+      expect(sub.scrollLeft).toBe(0)
+    })
   })
 
   it("marks the Closet segment on a garment's page", () => {

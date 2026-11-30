@@ -102,15 +102,18 @@ export default function AdminClosetWeek() {
     setFocusDay(null)
   }, [focusDay, week])
 
+  const days = week?.days ?? []
+
   function tomorrow() {
     const day = addDays(week.today, 1)
     setFocusDay(day)
     setAlert(null)
     setNote(null)
+    // Reopen it when the user collapsed it and ?day= already names it.
+    if (days.some((entry) => entry.day === day)) setOpen(day)
     setParams({ day })
   }
 
-  const days = week?.days ?? []
   const last = days.at(-1)?.day
   const away = week ? !days.some((entry) => entry.day === week.today) : false
   const empty = week && days.every((entry) => entry.state === null)
