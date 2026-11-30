@@ -331,9 +331,9 @@ export const WEEK_DAY =
 /** A day's header button: the whole row, date, what, look and state. Stacks
  *  under 860px (date and state, then what, then look). */
 export const WEEK_DAY_BUTTON =
-  "group/day grid min-h-14 w-full grid-cols-[5.5rem_16.5rem_minmax(8rem,1fr)_auto] items-center gap-x-4 gap-y-[0.35rem] px-4 py-[0.7rem] text-left [grid-template-areas:'date_what_look_st'] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring @max-[860px]:min-h-11 @max-[860px]:grid-cols-[minmax(0,1fr)_auto] @max-[860px]:px-3 @max-[860px]:[grid-template-areas:'date_st'_'what_what'_'look_look']"
+  "group/day grid min-h-14 w-full grid-cols-[5.5rem_16.5rem_minmax(8rem,1fr)_auto] items-center gap-x-4 gap-y-[0.35rem] px-4 py-[0.7rem] text-left [grid-template-areas:'date_what_look_st'] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring @max-[860px]:min-h-11 @max-[860px]:grid-cols-[minmax(0,1fr)_minmax(0,auto)] @max-[860px]:px-3 @max-[860px]:[grid-template-areas:'date_st'_'what_what'_'look_look']"
 export const WEEK_DATE =
-  '[grid-area:date] grid leading-[1.2] @max-[860px]:flex @max-[860px]:items-baseline @max-[860px]:gap-2'
+  '[grid-area:date] grid min-w-0 leading-[1.2] @max-[860px]:flex @max-[860px]:items-baseline @max-[860px]:gap-x-2 @max-[860px]:pe-2'
 export const WEEK_DATE_TEXT =
   'font-display text-[1.125rem] leading-[1.2] font-medium text-foreground'
 /** The month and day under the weekday. */
@@ -342,10 +342,10 @@ export const WEEK_DATE_SUB =
 /** A mark in the state column ("Tomorrow"). It sits inside the day's h2, so it
  *  sets its own family and weight. */
 export const WEEK_MARK =
-  'font-sans text-[0.8125rem] font-normal text-[color:var(--text-2)]'
+  'font-sans text-[0.8125rem] font-normal text-[color:var(--text-2)] @max-[400px]:order-last @max-[400px]:col-span-2'
 /** "Today": the highlighter on its ink, as the status mark draws it. */
 export const WEEK_TODAY_MARK =
-  'rounded-[4px] bg-(--highlight) px-[0.35rem] font-mono text-[0.6875rem] leading-normal font-semibold text-(--highlight-ink)'
+  'rounded-[4px] bg-(--highlight) px-[0.35rem] @max-[400px]:order-last @max-[400px]:col-span-2 font-mono text-[0.6875rem] leading-normal font-semibold text-(--highlight-ink)'
 export const WEEK_WHAT = '[grid-area:what] grid min-w-0 gap-[0.05rem]'
 /** The row's text sits in the day's h2: set the family and weight here. A
  *  worn day mutes it with the colour, never an opacity. */
@@ -362,7 +362,7 @@ export const WEEK_LOOK =
 export const WEEK_NAMES =
   'min-w-0 font-sans text-[0.8125rem] leading-[1.35] font-normal text-(--text-2) [overflow-wrap:anywhere]'
 export const WEEK_ST =
-  '[grid-area:st] flex flex-wrap items-center justify-end gap-2 justify-self-end'
+  '[grid-area:st] flex min-w-0 flex-wrap items-center justify-end gap-2 justify-self-end @max-[400px]:grid @max-[400px]:grid-cols-[auto_auto] @max-[400px]:justify-items-end @max-[400px]:gap-y-1'
 /** The state word in its box: the word is the state; the dashed or solid
  *  edge and the glyph only repeat it. */
 export const WEEK_STATE =

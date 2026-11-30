@@ -33,6 +33,7 @@ import { CONFIRM_DETAIL } from './adminFormClasses.js'
  *   detail and buttons into (Redo the week's box under the header). The first
  *   button then stays where it is, off while armed; without it the armed
  *   buttons take its place.
+ * @param {string} [props.armedLabel]  The box's group name when `into` is set.
  * @param {{confirm?: string, keep?: string, box?: string}} [props.armedClassName]  Classes
  *   for the two buttons shown once armed (`box` wraps them when `into` is set), in place of the legacy `.btn danger`
  *   and `.btn ghost` look (the shelf lists draw them from the Button look).
@@ -52,6 +53,7 @@ export default function ConfirmDelete({
   onArm,
   armedClassName,
   into = null,
+  armedLabel,
 }) {
   const detailId = useId()
   const [confirming, setConfirming] = useState(false)
@@ -160,7 +162,12 @@ export default function ConfirmDelete({
     <>
       {first}
       {createPortal(
-        <div className={armedClassName?.box} data-confirm-box>
+        <div
+          className={armedClassName?.box}
+          data-confirm-box
+          role="group"
+          aria-label={armedLabel}
+        >
           {armed}
         </div>,
         into,

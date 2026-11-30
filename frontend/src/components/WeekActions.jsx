@@ -55,6 +55,7 @@ export function RedoWeek({ week, busy, onRedo, into = null }) {
           box: WEEK_CONFIRM_BOX,
         }}
         into={into}
+        armedLabel={edit.redoGroup}
         disabled={busy || targets.count === 0}
         onConfirm={onRedo}
       />

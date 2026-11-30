@@ -243,7 +243,14 @@ describe('ConfirmDelete, naming what goes', () => {
     const slot = document.createElement('div')
     document.body.append(slot)
     const onConfirm = vi.fn()
-    render(<ConfirmDelete onConfirm={onConfirm} into={slot} detail="Sure?" />)
+    render(
+      <ConfirmDelete
+        onConfirm={onConfirm}
+        into={slot}
+        detail="Sure?"
+        armedLabel="Delete box"
+      />,
+    )
     const first = screen.getByRole('button', { name: 'Delete' })
     await userEvent.click(first)
     expect(first).toBeDisabled()
@@ -252,6 +259,9 @@ describe('ConfirmDelete, naming what goes', () => {
       screen.getByRole('button', { name: 'Keep it' }),
     )
     expect(slot).toHaveTextContent('Sure?')
+    expect(screen.getByRole('group', { name: 'Delete box' })).toContainElement(
+      screen.getByRole('button', { name: 'Keep it' }),
+    )
     await userEvent.keyboard('{Escape}')
     expect(slot).toBeEmptyDOMElement()
     expect(first).toBeEnabled()
