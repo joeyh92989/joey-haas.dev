@@ -415,6 +415,20 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   Pin, Redo this day, `WeekAnswers`) sits in `WeekDayDetails`; `WeekActions` has Redo the
   week (a `ConfirmDelete`) and the Plan my week banner; `OutfitRows` takes `canLock` (false
   on the Week page: no Build around) and `SwapSheet` takes `day` (that day's candidates).
+  **Closet What-if (#564).** `/admin/closet/week?view=whatif` is a second view of the
+  Week page: `AdminClosetWeek` switches on `view` between `WeekLedger` and
+  `ClosetWhatIf.jsx`. URL params: `on` (the date; `day` stays the week to go back to),
+  `occasion`, `bike` (`1`, `0`, absent = the date's own), `low`+`high` (together, -20 to
+  110, whole). `lib/closetWhatIf.js` holds `loadWhatIf`, `whatIfParams`/`whatIfSearch`/
+  `whatIfQuery`, `checkTemps` (one empty, or low above high, sends nothing; the same check
+  runs on temps in the URL at load) and the words (`headline`, `sourceLine`, `usualHint`,
+  `statusLine`); copy in `adminCopy.closetWeek.whatIf`. Number fields send 400 ms after
+  the last keystroke; each request aborts the one before and a late answer is ignored.
+  The ledger's What-if button pushes the entry (`state.whatIfPushed`); edits replace it;
+  Back to the week goes back in history when it was pushed, else pushes the week.
+  Changing date, occasion or Bike clears the temperature alert. The funnel table is
+  always visible. Fixture: `src/testing/whatIfFixture.js` is
+  `backend/tests/fixtures/whatif.json`.
   **One write at a time:** `guarded()` in the page holds `busyRef`, disables the controls
   (and Tomorrow, Back to this week), and passes the page's `AbortController` signal to
   every call, including the chained ones; leaving the page or changing `?day=` aborts, and

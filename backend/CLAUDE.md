@@ -195,6 +195,16 @@ only while its item is public. Admin routes stay keyed by id.
   stored plans before it as worn. **The edit horizon is 14 days** (`OVERRIDE_DAYS_AHEAD`,
   also `FEEDBACK_DAYS_AHEAD`): overrides, pins, swaps, candidates and piece feedback accept
   today..+14.
+  **What-if (#564), `GET /whatif` is read-only:** `day` (default today; 7 days back to
+  365 ahead, else 422), `occasion`, `bike`, `low`, `high` (each -20 to 110). Unset
+  occasion and bike come from `effective()`; neither `low` nor `high` reads the day's
+  weather (forecast, else the month's normals); both give a typed
+  `WeatherRead(typed=True, forecast=False, dry)` with no hours; one alone, or a low above
+  the high, is 422. Rule picks via `make_plan(use_model=False, read=…)`, the one route that
+  passes `read`. It counts real wears, applies `feedback_in_force` and the date's Not-this
+  keys, and adds no projection or reserve (this week's plans are not counted). It
+  stores, ranks and locks nothing: no provider, no `job_lock`, an empty commit only.
+  `read_sentence` words a typed read like a forecast ("No forecast" is for neither).
 - **Planning queue** (#558, migration `0035`): `outfit_plans` gains `queue_state`
   (`none`, `waiting`, `running`, `failed`), `queue_attempts` (strikes) and `queue_note`;
   `profile.plan_budget` (default 4, 0..20) is the nightly drain's call count. `store()`

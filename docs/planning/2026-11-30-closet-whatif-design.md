@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: UI / UX + architectural (a new read route)
 mode: auto
 ---
@@ -574,3 +574,15 @@ targeted `pytest`; the pinned route count. No agent claims green before reading 
 - Accepted: the typed WeatherRead (no fake hours) with `make_plan(read=)`; `feedback_in_force` and the date's Not-this outfits apply (needed for "the funnel matches the picker"), with no `projected`/`reserved` per CHOSEN.md and a line saying so; What-if as a second view of the Week page on URL params, server-filled defaults.
 - The planner's settled open questions stand: day answers apply under typed temperatures; dates −7 to +365; no Rain/Snow input; no "make this the plan" button (What-if stores nothing — a follow-up if wanted).
 - Tasks 1 and 2 run in one agent, one after the other (they would share the worktree's git index).
+
+## Outcome (2026-11-30)
+
+Shipped as planned: `GET /whatif`, `lib/closetWhatIf.js`, `ClosetWhatIf.jsx` and the
+`WeekLedger` / `ClosetWhatIf` switch. Deviations:
+
+- **Bike is `1`, `0` or absent** in the URL (absent = the date's own), not `1`/absent.
+- **Out-of-range temperatures** get a `needRange` line from the client check.
+- **The funnel table is always visible** (no disclosure): the funnel is the point of the view.
+- **Back to the week uses history** when the ledger pushed the entry, else pushes the week.
+- Temps in the URL get the same low/high check on load, and changing date, occasion or Bike
+  clears the temperature alert.
