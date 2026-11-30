@@ -543,6 +543,24 @@ export const adminCopy = {
     waitingDays: (days, time) =>
       `${days} waiting for the model. The queue next runs tonight at about ${time}.`,
     timezone: 'Days follow America/Denver.',
+    // A day's row (#562).
+    bikeSuffix: ', by bike',
+    sourceUsual: 'usual week',
+    sourceChanged: 'changed for this day',
+    weatherForecast: (low, high) => `${low}° to ${high}°, forecast`,
+    weatherNormals: (low, high, month) =>
+      `${low}° to ${high}°, ${month} normals: no forecast this far out`,
+    // The glyph beside the state word only repeats it.
+    glyph: { projected: '◇', pinned: '◆', worn: '✓', none: '○' },
+    openToday: 'Open Today',
+    // This week's pieces.
+    piecesTitle: 'This week’s pieces',
+    piecesSummary: (n) =>
+      `${n} ${n === 1 ? 'piece' : 'pieces'} · for laundry and bags`,
+    piecesNone: 'Nothing planned from today on.',
+    firstNeededToday: 'First needed today',
+    firstNeeded: (day) => `First needed ${day}`,
+    once: 'once',
     // "Friday and Saturday", "Mon, Wed and Fri".
     listAnd: (items) =>
       items.length < 3

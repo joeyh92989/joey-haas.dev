@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { adminCopy } from '../content/adminCopy.js'
-import { addDays } from '../lib/closetWeek.js'
+import { addDays, honestyLines, weekPieces } from '../lib/closetWeek.js'
 import { WEEK_READ } from '../testing/weekFixture.js'
 import AdminClosetWeek from './AdminClosetWeek.jsx'
 
@@ -55,17 +55,21 @@ function renderAt(path = '/admin/closet/week') {
 
 afterEach(() => vi.unstubAllGlobals())
 
+/** The seven day rows (the notes and rows inside them are list items too). */
+const ledger = () => Array.from(document.querySelector('.week-ledger').children)
+
 describe('AdminClosetWeek', () => {
   it('reads the week and opens today, the server’s today', async () => {
     const fetchMock = serve({ '': reply(200, WEEK_READ) })
     renderAt()
-    expect(await screen.findAllByRole('heading', { level: 2 })).toHaveLength(7)
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(ledger()).toHaveLength(7)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'This week',
     )
     expect(screen.getByText('Sun, Nov 8 to Sat, Nov 14')).toBeInTheDocument()
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/closet\/week$/)
-    const items = screen.getAllByRole('listitem')
+    const items = ledger()
     expect(items).toHaveLength(7)
     const today = items.find((li) => li.getAttribute('aria-current') === 'date')
     expect(today).toHaveTextContent('Tue, Nov 10')
@@ -84,7 +88,8 @@ describe('AdminClosetWeek', () => {
   it('opens and closes a day with its button', async () => {
     serve({ '': reply(200, WEEK_READ) })
     renderAt()
-    const buttons = await screen.findAllByRole('button', { expanded: false })
+    await screen.findAllByRole('heading', { level: 2 })
+    const buttons = within(ledger()[0]).getAllByRole('button')
     await userEvent.click(buttons[0])
     expect(buttons[0]).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(buttons[0])
@@ -96,7 +101,7 @@ describe('AdminClosetWeek', () => {
     renderAt('/admin/closet/week?day=2026-11-12')
     await screen.findAllByRole('heading', { level: 2 })
     expect(fetchMock.mock.calls[0][0]).toMatch(/week\?day=2026-11-12$/)
-    const open = screen
+    const open = within(document.querySelector('.week-ledger'))
       .getAllByRole('button', { expanded: true })
       .map((b) => b.textContent)
     expect(open).toHaveLength(1)
@@ -146,7 +151,7 @@ describe('AdminClosetWeek', () => {
     renderAt()
     await screen.findAllByRole('heading', { level: 2 })
     await userEvent.click(screen.getByRole('button', { name: copy.tomorrow }))
-    const tomorrow = screen.getAllByRole('listitem')[3]
+    const tomorrow = ledger()[3]
     const button = within(tomorrow).getByRole('button')
     await waitFor(() => expect(button).toHaveFocus())
     expect(button).toHaveAttribute('aria-expanded', 'true')
@@ -158,9 +163,7 @@ describe('AdminClosetWeek', () => {
     serve({ 'day=2026-11-11': reply(200, WEEK_READ) })
     renderAt('/admin/closet/week?day=2026-11-11')
     await screen.findAllByRole('heading', { level: 2 })
-    const button = within(screen.getAllByRole('listitem')[3]).getByRole(
-      'button',
-    )
+    const button = within(ledger()[3]).getByRole('button')
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(screen.getByRole('button', { name: copy.tomorrow }))
@@ -187,7 +190,7 @@ describe('AdminClosetWeek', () => {
       ).toBeInTheDocument(),
     )
     expect(fetchMock.mock.calls[1][0]).toMatch(/week\?day=2026-11-15$/)
-    const first = within(screen.getAllByRole('listitem')[0]).getByRole('button')
+    const first = within(ledger()[0]).getByRole('button')
     await waitFor(() => expect(first).toHaveFocus())
     expect(first).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(screen.getByRole('button', { name: copy.backToWeek }))
@@ -204,6 +207,41 @@ describe('AdminClosetWeek', () => {
     await screen.findAllByRole('heading', { level: 2 })
     await userEvent.click(screen.getByRole('button', { name: copy.tomorrow }))
     expect(await screen.findByRole('alert')).toHaveTextContent(copy.moveFailed)
-    expect(screen.getAllByRole('listitem')).toHaveLength(7)
+    expect(ledger()).toHaveLength(7)
+  })
+
+  it('counts the pieces in a shut panel, and groups them by first day open', async () => {
+    serve({ '': reply(200, WEEK_READ) })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    const pieces = weekPieces(WEEK_READ.days, WEEK_READ.today)
+    const panel = screen.getByRole('button', {
+      name: new RegExp(copy.piecesTitle),
+    })
+    expect(panel).toHaveAttribute('aria-expanded', 'false')
+    expect(panel).toHaveTextContent(copy.piecesSummary(pieces.length))
+    await userEvent.click(panel)
+    expect(panel).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('heading', { level: 3, name: copy.firstNeededToday }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        level: 3,
+        name: copy.firstNeeded('Wednesday'),
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('prints the honesty lines under the pieces', async () => {
+    serve({ '': reply(200, WEEK_READ) })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    const footnote = document.querySelector('footer')
+    const lines = honestyLines(WEEK_READ.days, WEEK_READ.today)
+    expect(
+      Array.from(footnote.querySelectorAll('p')).map((p) => p.textContent),
+    ).toEqual(lines)
+    expect(footnote).toHaveTextContent(copy.timezone)
   })
 })

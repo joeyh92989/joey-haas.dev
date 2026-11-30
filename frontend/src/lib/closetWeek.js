@@ -237,3 +237,23 @@ export function woreTarget(entry, today) {
   if (lead.garments.some((tile) => tile.transient)) return null
   return { outfit: lead, garments: woreGarments(lead) }
 }
+
+/**
+ * The pieces a day's row and details show: what was worn on a worn day
+ * (`worn_garments` holds ids, found among the lead's and the alternatives'
+ * tiles; if any is missing the lead stands in), else the lead.
+ *
+ * @returns {object[]} Tiles, [] when the day has no plan.
+ */
+export function shownTiles(entry) {
+  const plan = entry.plan
+  const lead = plan?.lead?.garments ?? []
+  const ids = plan?.worn_garments
+  if (entry.state !== 'worn' || !ids?.length) return lead
+  const pool = [
+    ...lead,
+    ...(plan.alternatives ?? []).flatMap((alt) => alt.garments ?? []),
+  ]
+  const found = ids.map((id) => pool.find((tile) => tile.id === id))
+  return found.every(Boolean) ? found : lead
+}

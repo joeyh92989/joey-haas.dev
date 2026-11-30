@@ -4,15 +4,20 @@ import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import {
-  WEEK_DAY_BUTTON,
+  WEEK_FOOTNOTE,
   WEEK_LEDGER,
-  WEEK_MARK,
   WEEK_NOTE,
   btn,
-  closetCard,
 } from '../components/closetClasses.js'
+import WeekDayRow from '../components/WeekDayRow.jsx'
+import WeekPieces from '../components/WeekPieces.jsx'
 import { adminCopy } from '../content/adminCopy.js'
-import { addDays, dayKind, loadWeek, stateWord } from '../lib/closetWeek.js'
+import {
+  addDays,
+  honestyLines,
+  loadWeek,
+  weekPieces,
+} from '../lib/closetWeek.js'
 import { WEEKDAY_DAY } from '../lib/formatDate.js'
 
 const copy = adminCopy.closetWeek
@@ -172,44 +177,32 @@ export default function AdminClosetWeek() {
         />
       )}
       {week && !empty && (
-        <ol className={WEEK_LEDGER}>
-          {days.map((entry) => {
-            const kind = dayKind(entry, week.today)
-            const shown = open === entry.day
-            const id = `${panelId}-${entry.day}`
-            return (
-              <li
+        <>
+          <ol className={`week-ledger ${WEEK_LEDGER}`}>
+            {days.map((entry) => (
+              <WeekDayRow
                 key={entry.day}
-                className={closetCard}
-                aria-current={kind === 'today' ? 'date' : undefined}
-              >
-                <h2>
-                  <button
-                    type="button"
-                    className={WEEK_DAY_BUTTON}
-                    ref={(el) => {
-                      buttons.current[entry.day] = el
-                    }}
-                    aria-expanded={shown}
-                    aria-controls={id}
-                    onClick={() => setOpen(shown ? null : entry.day)}
-                  >
-                    <span>{WEEKDAY_DAY.format(new Date(entry.day))}</span>
-                    {(kind === 'today' || kind === 'tomorrow') && (
-                      <span className={WEEK_MARK}>
-                        {kind === 'today' ? copy.todayMark : copy.tomorrowMark}
-                      </span>
-                    )}
-                    <span className={WEEK_MARK}>
-                      {stateWord(entry, week.today)}
-                    </span>
-                  </button>
-                </h2>
-                <div id={id} hidden={!shown} />
-              </li>
-            )
-          })}
-        </ol>
+                entry={entry}
+                today={week.today}
+                open={open === entry.day}
+                panelId={`${panelId}-${entry.day}`}
+                buttonRef={(el) => {
+                  buttons.current[entry.day] = el
+                }}
+                onToggle={() => setOpen(open === entry.day ? null : entry.day)}
+              />
+            ))}
+          </ol>
+          <WeekPieces
+            pieces={weekPieces(days, week.today)}
+            today={week.today}
+          />
+          <footer className={WEEK_FOOTNOTE}>
+            {honestyLines(days, week.today).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </footer>
+        </>
       )}
     </>
   )

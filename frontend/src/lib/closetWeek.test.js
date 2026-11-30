@@ -6,6 +6,7 @@ import {
   honestyLines,
   loadWeek,
   queueLine,
+  shownTiles,
   staleLine,
   stateWord,
   weatherFor,
@@ -350,5 +351,37 @@ describe('woreTarget', () => {
     expect(woreTarget(TUE, TODAY)).toBeNull()
     expect(SUN.plan).toBeNull()
     expect(FRI.state).toBeNull()
+  })
+})
+
+describe('shownTiles', () => {
+  const alt = {
+    garments: [tile('a1'), tile('a2', { slot: 'bottom' })],
+  }
+  const lead = { garments: [tile('l1'), tile('l2', { slot: 'bottom' })] }
+
+  it('is the lead for a day that is not worn', () => {
+    const day = entry('2026-11-11', { plan: { lead, alternatives: [alt] } })
+    expect(shownTiles(day)).toBe(lead.garments)
+  })
+
+  it('is what was worn when the body names it, found among the alternatives', () => {
+    const day = entry('2026-11-09', {
+      state: 'worn',
+      plan: { lead, alternatives: [alt], worn_garments: ['a1', 'l2'] },
+    })
+    expect(shownTiles(day).map((t) => t.id)).toEqual(['a1', 'l2'])
+  })
+
+  it('falls back to the lead when a worn piece cannot be found', () => {
+    const day = entry('2026-11-09', {
+      state: 'worn',
+      plan: { lead, alternatives: [], worn_garments: ['gone'] },
+    })
+    expect(shownTiles(day)).toBe(lead.garments)
+  })
+
+  it('is empty without a plan', () => {
+    expect(shownTiles(entry('2026-11-11', { plan: null }))).toEqual([])
   })
 })
