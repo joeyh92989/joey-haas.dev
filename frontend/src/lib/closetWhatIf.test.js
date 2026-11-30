@@ -260,7 +260,10 @@ describe('checkTemps', () => {
     expect(checkTemps('20', '')).toBe('both')
     expect(checkTemps('', '35')).toBe('both')
     expect(checkTemps(0, null)).toBe('both')
+    // Text that is not a number counts as empty (`blank`), so one given
+    // field and one unreadable one are 'both', and two unreadable are null.
     expect(checkTemps('abc', '35')).toBe('both')
+    expect(checkTemps('abc', '')).toBeNull()
   })
 
   it('says order when the low is above the high', () => {

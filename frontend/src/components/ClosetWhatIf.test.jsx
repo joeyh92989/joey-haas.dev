@@ -1,5 +1,12 @@
 import '@testing-library/jest-dom'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -94,10 +101,8 @@ describe('ClosetWhatIf', () => {
     )
   })
 
-  it('sends both temperatures after a 400 ms pause, and a new keystroke aborts the last request', async () => {
-    const signals = []
-    const fetchMock = serve((query, init) => {
-      signals.push(init?.signal)
+  it('sends both temperatures once, 400 ms after the last keystroke', async () => {
+    const fetchMock = serve((query) => {
       return reply(
         200,
         query.includes('low=') ? answers.typed_cold : answers.forecast,
@@ -188,7 +193,6 @@ describe('ClosetWhatIf', () => {
     renderAt()
     const date = await screen.findByLabelText('Date')
     // A date input takes a value through a change event.
-    const { fireEvent } = await import('@testing-library/react')
     fireEvent.change(date, { target: { value: '2030-01-01' } })
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'That date is outside the closet’s window.',
@@ -254,5 +258,81 @@ describe('ClosetWhatIf', () => {
     await screen.findByRole('region', { name: 'The picks' })
     await userEvent.click(screen.getByRole('button', { name: copy.back }))
     expect(search()).toBe('?day=2026-11-15')
+  })
+
+  it('a low above the high in the URL is caught on load and not sent', async () => {
+    const fetchMock = serve(reply(200, answers.forecast))
+    renderAt('/admin/closet/week?view=whatif&low=90&high=40')
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.needOrder)
+    // The defaults answered; the bad pair was left out of the request.
+    await screen.findByRole('region', { name: 'The picks' })
+    expect(queries(fetchMock)).toEqual([''])
+    expect(screen.getByLabelText('Low, °F')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
+  })
+
+  it('a late answer to an aborted request does not replace the newer one', async () => {
+    const releases = []
+    serve((query) => {
+      if (query === '') return reply(200, answers.forecast)
+      // Ignores the abort signal: the older answer arrives after the newer.
+      return new Promise((resolve) => {
+        releases.push(() =>
+          resolve(
+            reply(
+              200,
+              query.includes('occasion=weekend')
+                ? { ...answers.forecast, occasion: 'weekend' }
+                : { ...answers.forecast, occasion: 'travel' },
+            ),
+          ),
+        )
+      })
+    })
+    renderAt()
+    await screen.findByRole('region', { name: 'The picks' })
+    await userEvent.click(screen.getByRole('button', { name: 'Weekend' }))
+    await waitFor(() => expect(releases).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', { name: 'Travel' }))
+    await waitFor(() => expect(releases).toHaveLength(2))
+    // The newer answer lands, then the aborted one.
+    await act(async () => releases[1]())
+    await act(async () => releases[0]())
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /Travel/ }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Weekend/ })).toBeNull()
+  })
+
+  it('changing the date clears the temperature alert', async () => {
+    const fetchMock = serve(reply(200, answers.forecast))
+    renderAt()
+    const low = await screen.findByLabelText('Low, °F')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.clear(low)
+    await user.type(low, '90')
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(450)
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.needOrder)
+    vi.useRealTimers()
+    fireEvent.change(screen.getByLabelText('Date'), {
+      target: { value: '2026-11-12' },
+    })
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(queries(fetchMock).at(-1)).toBe('day=2026-11-12')
+    expect(screen.getByLabelText('Low, °F')).toHaveValue(30)
+  })
+
+  it('the Back and What-if buttons carry the 44px phone target', async () => {
+    serve(reply(200, answers.forecast))
+    renderAt()
+    await screen.findByRole('region', { name: 'The picks' })
+    expect(screen.getByRole('button', { name: copy.back }).className).toContain(
+      'max-[700px]:min-h-11',
+    )
   })
 })

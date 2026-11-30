@@ -888,7 +888,9 @@ function WeekLedger({ focusWhatIf = false }) {
               data-week-whatif
               disabled={busy}
               onClick={() =>
-                setParams(whatIfSearch({ on: open ?? week.today }, dayParam))
+                setParams(whatIfSearch({ on: open ?? week.today }, dayParam), {
+                  state: { whatIfPushed: true },
+                })
               }
             >
               {copy.whatIf.button}

@@ -1426,6 +1426,43 @@ describe('AdminClosetWeek What-if', () => {
     )
   })
 
+  it('Back to the week goes back in history when What-if pushed the entry, else pushes the week', async () => {
+    const state = { week: clone(BIG) }
+    withWhatIf(state)
+    renderAt('/admin/closet/week?day=2026-11-11')
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'What-if' }))
+    await screen.findByRole('region', { name: 'The picks' })
+    // An edit replaces the entry and keeps the push marker.
+    await userEvent.click(screen.getByRole('button', { name: 'Weekend' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to the week' }),
+    )
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(screen.getByTestId('search').textContent).toBe('?day=2026-11-11')
+    // The entry behind is gone: Forward would return to What-if; going back
+    // again leaves the app's entry list, not a stray week entry.
+    await userEvent.click(screen.getByRole('button', { name: 'test-go-back' }))
+    expect(screen.getByTestId('search').textContent).not.toContain('whatif')
+  })
+
+  it('Back to the week pushes the week when What-if was opened from a link', async () => {
+    const state = { week: clone(BIG) }
+    withWhatIf(state)
+    renderAt('/admin/closet/week?view=whatif&day=2026-11-11')
+    await screen.findByRole('region', { name: 'The picks' })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to the week' }),
+    )
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(screen.getByTestId('search').textContent).toBe('?day=2026-11-11')
+    // Browser back returns to the What-if entry the link opened.
+    await userEvent.click(screen.getByRole('button', { name: 'test-go-back' }))
+    expect(
+      await screen.findByRole('region', { name: 'The picks' }),
+    ).toBeInTheDocument()
+  })
+
   it('the browser Back does the same', async () => {
     const state = { week: clone(BIG) }
     withWhatIf(state)

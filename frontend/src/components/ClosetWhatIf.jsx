@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import {
   OCCASION_LABELS,
@@ -70,7 +70,8 @@ function tempProblem(low, high) {
   const bad = checkTemps(low, high)
   if (bad === 'both') return copy.needBoth
   if (bad === 'order') return copy.needOrder
-  if (bad) return null
+  // An unknown result of the check is a problem too, never a silent pass.
+  if (bad !== null) return copy.needBoth
   const given = [low, high].filter((v) => String(v).trim() !== '')
   const whole = given.every((v) => WHOLE.test(String(v).trim()))
   const inRange = given.every((v) => {
@@ -162,8 +163,15 @@ function Result({ body, busy, stale }) {
  */
 export default function ClosetWhatIf() {
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   const state = whatIfParams(params)
-  const query = whatIfQuery(state)
+  // Temperatures in the URL that fail the same check as typed ones (a low
+  // above the high) are not sent: the defaults answer, with the alert.
+  const urlProblem = tempProblem(state.low ?? '', state.high ?? '')
+  const query = whatIfQuery(
+    urlProblem ? { ...state, low: null, high: null } : state,
+  )
   // The last good answer, and how the latest request ended: `{key, kind,
   // text}` with kind 'ok', 'refused' (a 422, `text` its words), 'error' or
   // 'ended'. A request is out while `last.key` is not this render's key.
@@ -179,7 +187,7 @@ export default function ClosetWhatIf() {
   const lowId = useId()
   const highId = useId()
   const problemId = useId()
-  const key = `${query}#${attempt}`
+  const requestKey = `${query}#${attempt}`
 
   useEffect(() => {
     const controller = new AbortController()
@@ -187,30 +195,39 @@ export default function ClosetWhatIf() {
       .then(({ ok, status, body: answer }) => {
         if (controller.signal.aborted) return
         if (status === 401 || status === 403) {
-          setLast({ key, kind: 'ended' })
+          setLast({ key: requestKey, kind: 'ended' })
         } else if (ok) {
           setBody(answer)
-          setLast({ key, kind: 'ok' })
+          setLast({ key: requestKey, kind: 'ok' })
         } else if (status === 422 && answer?.detail) {
-          setLast({ key, kind: 'refused', text: answer.detail })
+          setLast({ key: requestKey, kind: 'refused', text: answer.detail })
         } else {
-          setLast({ key, kind: 'error' })
+          setLast({ key: requestKey, kind: 'error' })
         }
       })
       .catch((error) => {
-        if (error?.name !== 'AbortError') setLast({ key, kind: 'error' })
+        if (error?.name !== 'AbortError')
+          setLast({ key: requestKey, kind: 'error' })
       })
     return () => controller.abort()
-  }, [query, key])
+  }, [query, requestKey])
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
   /** Change the view's inputs in place: no new history entry. */
   function update(patch) {
+    // A new date, occasion or bike makes the old check and the unsent text
+    // stale: the request goes out with what the URL says, so the alert must
+    // not describe anything else.
+    if ('on' in patch || 'occasion' in patch || 'bike' in patch) {
+      clearTimeout(timer.current)
+      setChecked(null)
+      setDraft(null)
+    }
     setParams(
       (prev) =>
         whatIfSearch({ ...whatIfParams(prev), ...patch }, prev.get('day')),
-      { replace: true },
+      { replace: true, state: location.state },
     )
   }
 
@@ -245,7 +262,7 @@ export default function ClosetWhatIf() {
   }
 
   const typed = state.typed
-  const current = last?.key === key ? last : null
+  const current = last?.key === requestKey ? last : null
   const phase =
     current?.kind === 'ended'
       ? 'ended'
@@ -256,7 +273,8 @@ export default function ClosetWhatIf() {
             ? 'updating'
             : 'loading'
           : 'ok'
-  const problem = checked ?? (current?.kind === 'refused' ? current.text : null)
+  const problem =
+    checked ?? urlProblem ?? (current?.kind === 'refused' ? current.text : null)
   const busy = phase === 'updating'
   const invalid = Boolean(problem)
   const staleMark = Boolean(problem && body)
@@ -273,13 +291,20 @@ export default function ClosetWhatIf() {
         <button
           type="button"
           className={btn('plain', 'sm')}
-          onClick={() =>
+          onClick={() => {
+            // The ledger's button pushed this entry: go back to the week as it
+            // was. Opened from a link or after a reload there is no entry
+            // behind, so push the week.
+            if (location.state?.whatIfPushed) {
+              navigate(-1)
+              return
+            }
             setParams((prev) => {
               const next = new URLSearchParams(prev)
-              OWN.forEach((key) => next.delete(key))
+              OWN.forEach((name) => next.delete(name))
               return next
             })
-          }
+          }}
         >
           {copy.back}
         </button>
@@ -358,14 +383,14 @@ export default function ClosetWhatIf() {
             aria-labelledby={`${problemId}-occasion`}
             tabIndex={0}
           >
-            {Object.entries(OCCASION_LABELS).map(([key, label]) => (
+            {Object.entries(OCCASION_LABELS).map(([value, label]) => (
               <button
-                key={key}
+                key={value}
                 type="button"
                 className={`${chipBtn} ${PRESSED}`}
-                aria-pressed={(state.occasion ?? body?.occasion) === key}
+                aria-pressed={(state.occasion ?? body?.occasion) === value}
                 disabled={first}
-                onClick={() => update({ occasion: key })}
+                onClick={() => update({ occasion: value })}
               >
                 {label}
               </button>
