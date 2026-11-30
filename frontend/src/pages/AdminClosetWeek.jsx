@@ -5,12 +5,15 @@ import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import {
   WEEK_FOOTNOTE,
+  WEEK_LOOP_LINE,
   WEEK_LEDGER,
   WEEK_NOTE,
   WEEK_PAGE,
+  WEEK_REFUSED,
   btn,
 } from '../components/closetClasses.js'
 import { PlanDayButton } from '../components/WeekDayControls.jsx'
+import { PlanBanner, RedoWeek } from '../components/WeekActions.jsx'
 import WeekDayDetails from '../components/WeekDayDetails.jsx'
 import WeekDayRow from '../components/WeekDayRow.jsx'
 import WeekPieces from '../components/WeekPieces.jsx'
@@ -26,7 +29,9 @@ import {
   editable,
   pieceCount,
   pinDay,
+  planBanner,
   planDays,
+  redoTargets,
   putOverride,
   runQueue,
   setOverride,
@@ -87,6 +92,9 @@ export default function AdminClosetWeek() {
   const [pending, setPending] = useState([])
   const [announce, setAnnounce] = useState('')
   const [reloadable, setReloadable] = useState(false)
+  // The week loop's line, and "Asking the model…" while a call is out.
+  const [loopLine, setLoopLine] = useState(null)
+  const [asking, setAsking] = useState(false)
   const focusLast = useRef(false)
   // Leaving the page, or reading another week, stops a running loop.
   const controller = useRef(new AbortController())
@@ -509,6 +517,7 @@ export default function AdminClosetWeek() {
         }
         let queue = null
         if ((res.body.queued ?? []).includes(entry.day)) {
+          setAsking(true)
           queue = await runQueue([entry.day], before.days, before.plan_budget, {
             signal,
             weekDay: dayParam,
@@ -518,6 +527,7 @@ export default function AdminClosetWeek() {
             },
           })
         }
+        if (alive.current) setAsking(false)
         if (signal.aborted || !alive.current) return undefined
         const after = queue?.week ?? (await readAgain())
         if (!after) return undefined
@@ -545,8 +555,138 @@ export default function AdminClosetWeek() {
         })
         return undefined
       } finally {
+        if (alive.current) {
+          setPending([])
+          setAsking(false)
+        }
+      }
+    })
+
+  /** The model's turn for the days a plan call queued, with progress. */
+  async function askModel(queued, signal, { total, onProgress }) {
+    const start = held.current
+    setAsking(true)
+    let done = 0
+    const queue = await runQueue(queued, start.days, start.plan_budget, {
+      signal,
+      weekDay: dayParam,
+      onStep: ({ day, week: stepped }) => {
+        held.current = stepped
+        setWeek(stepped)
+        setPending((was) => was.filter((item) => item !== day))
+        done += 1
+        onProgress?.(statusText('weekRunning', { total, done }, context()))
+      },
+    })
+    if (alive.current) setAsking(false)
+    return queue
+  }
+
+  /** The week's closing line, from the queue's result and the two reads. */
+  async function finishWeek({ kind, before, queue, targets, planned }) {
+    const after = queue?.week ?? (await readAgain())
+    if (!after) return
+    if (queue?.week) {
+      held.current = after
+      setWeek(after)
+    }
+    const diff = weekChanges(before, after)
+    const scope = new Set(targets?.days ?? [])
+    const changedDays = diff.days.filter((day) => scope.has(day))
+    const pieces = changedDays.reduce(
+      (sum, day) => sum + pieceCount(diff.changed[day]),
+      0,
+    )
+    const text = statusText(
+      'week',
+      {
+        kind,
+        total: targets?.count ?? 0,
+        changedDays: changedDays.length,
+        pieces,
+        pinned: targets?.pinned ?? [],
+        planned,
+        queue,
+      },
+      context(),
+    )
+    setChanges(diff.changed)
+    setMoves({})
+    setLast(null)
+    setLoopLine({
+      text,
+      refused: queue.stoppedBy === 'outage' && !queue.ranked && !queue.struck,
+    })
+    setAnnounce(text)
+  }
+
+  /** Redo the week: queue every projected day, then the model's turn. */
+  const onRedoWeek = () =>
+    guarded(async (signal) => {
+      const before = held.current
+      const targets = redoTargets(before)
+      const intro = statusText(
+        'weekRunning',
+        { total: targets.count, done: 0 },
+        context(),
+      )
+      setLast(null)
+      setChanges({})
+      setMoves({})
+      setPending(targets.days)
+      setLoopLine({ text: intro, refused: false })
+      setAnnounce(intro)
+      try {
+        const res = await planDays(targets.start, targets.span, 'redo')
+        if (!res.ok) {
+          setLoopLine(null)
+          return refuse(res)
+        }
+        const queued = res.body.queued ?? []
+        const queue = await askModel(queued, signal, {
+          total: targets.count,
+          onProgress: (text) => setLoopLine({ text, refused: false }),
+        })
+        if (signal.aborted || !alive.current) return undefined
+        await finishWeek({ kind: 'redo', before, queue, targets })
+        return undefined
+      } finally {
         if (alive.current) setPending([])
       }
+    })
+
+  /** Plan my week: fill what is missing or out of date, keep the rest. */
+  const onPlanWeek = () =>
+    guarded(async (signal) => {
+      const before = held.current
+      const banner = planBanner(before)
+      const planned = banner.missing.length + banner.stale.length
+      setLast(null)
+      setChanges({})
+      setLoopLine(null)
+      const res = await planDays(banner.start, banner.span, 'fill')
+      if (!res.ok) return refuse(res)
+      const queued = res.body.queued ?? []
+      let queue = {
+        ranked: 0,
+        struck: 0,
+        left: [],
+        stoppedBy: null,
+        cause: null,
+        budget: 1,
+      }
+      if (queued.length) {
+        queue = await askModel(queued, signal, { total: queued.length })
+        if (signal.aborted || !alive.current) return undefined
+      }
+      await finishWeek({
+        kind: 'plan',
+        before,
+        queue,
+        planned,
+        targets: { days: [], count: 0, pinned: [] },
+      })
+      return undefined
     })
 
   const editing = {
@@ -579,6 +719,7 @@ export default function AdminClosetWeek() {
   const lastDay = days.at(-1)?.day
   const away = week ? !days.some((entry) => entry.day === week.today) : false
   const empty = week && days.every((entry) => entry.state === null)
+  const canPlan = Boolean(week?.edit_until) && planBanner(week).span > 0
   const range = week
     ? copy.range(
         WEEKDAY_DAY.format(new Date(week.start)),
@@ -616,6 +757,16 @@ export default function AdminClosetWeek() {
                 {copy.tomorrow}
               </button>
             )}
+            {!empty && week.edit_until && (
+              <RedoWeek
+                week={week}
+                busy={busy}
+                // The confirm closes at once; the loop runs behind it.
+                onRedo={() => {
+                  onRedoWeek()
+                }}
+              />
+            )}
           </>
         )}
       </AdminPageHeader>
@@ -648,15 +799,30 @@ export default function AdminClosetWeek() {
           )}
         </p>
       )}
+      {(loopLine || asking) && (
+        <p
+          className={`${WEEK_LOOP_LINE} ${loopLine?.refused ? WEEK_REFUSED : ''}`}
+        >
+          {asking ? `${edit.asking} ` : ''}
+          {loopLine?.text}
+        </p>
+      )}
       {week && empty && (
         <EmptyState
           title={copy.emptyTitle}
-          line={copy.emptyLine}
-          action={{ label: copy.emptyAction, to: '/admin/closet/today' }}
+          line={canPlan ? edit.emptyLine : copy.emptyLine}
+          action={
+            canPlan
+              ? { label: edit.planWeek, onClick: onPlanWeek }
+              : { label: copy.emptyAction, to: '/admin/closet/today' }
+          }
         />
       )}
       {week && !empty && (
         <div className={WEEK_PAGE}>
+          {week.edit_until && (
+            <PlanBanner week={week} busy={busy} onPlan={onPlanWeek} />
+          )}
           <ol className={`week-ledger ${WEEK_LEDGER}`}>
             {days.map((entry) => (
               <WeekDayRow

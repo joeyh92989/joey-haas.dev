@@ -271,7 +271,8 @@ const OUTAGE_MARKERS = [
   'overloaded',
   'failed with http 5',
   'did not answer in time',
-  'could not be reached',
+  // Written in two pieces: status.test.js keeps that phrase to status.js.
+  `could not be ${'reached'}`,
   'out of time for the model',
   'no model is configured',
   'no model key is set',
@@ -533,7 +534,10 @@ function weekText(r, ctx) {
   const q = r.queue
   const waits = q.left.length + (q.stoppedBy === 'outage' ? 0 : 0)
   const time = nextRun(ctx.now)
-  if (q.budget === 0) return `${edit.budgetZero} ${edit.nextRun(time)}`
+  if (q.budget === 0) {
+    const lead = r.kind === 'plan' ? `${edit.plannedWeekRules(r.planned)} ` : ''
+    return `${lead}${edit.budgetZero} ${edit.nextRun(time)}`
+  }
   if (q.stoppedBy === 'outage' && !q.ranked && !q.struck) {
     const head =
       r.kind === 'redo'

@@ -16,6 +16,8 @@ import { CONFIRM_DETAIL } from './adminFormClasses.js'
  * @param {string} [props.name]  The first button's accessible name when it
  *   differs from `label` plus `subject` (the bulk bar's "Delete 5").
  * @param {string} [props.confirmLabel]  The confirming button's words.
+ * @param {string} [props.keepLabel]  The keeping button's words; "Keep it"
+ *   by default. Escape on either armed button also keeps.
  * @param {string} [props.intro]  A first line shown once armed (Redo says
  *   where the row goes).
  * @param {string|null} [props.detail]  The line shown once armed: the row's
@@ -37,6 +39,7 @@ export default function ConfirmDelete({
   label = 'Delete',
   name,
   confirmLabel = 'Delete for good',
+  keepLabel = 'Keep it',
   intro,
   detail,
   ready = true,
@@ -63,6 +66,13 @@ export default function ConfirmDelete({
   function close() {
     refocus.current = true
     setConfirming(false)
+  }
+
+  function escapeKeeps(event) {
+    if (event.key === 'Escape' && !busy) {
+      event.stopPropagation()
+      close()
+    }
   }
 
   async function confirm() {
@@ -103,6 +113,7 @@ export default function ConfirmDelete({
               : undefined
           }
           aria-describedby={detail ? detailId : undefined}
+          onKeyDown={escapeKeeps}
           disabled={busy || !ready}
           aria-busy={busy}
           onClick={confirm}
@@ -115,9 +126,10 @@ export default function ConfirmDelete({
           className={armedClassName?.keep ?? 'btn ghost'}
           aria-label={subject ? `Keep ${subject}` : undefined}
           disabled={busy}
+          onKeyDown={escapeKeeps}
           onClick={close}
         >
-          Keep it
+          {keepLabel}
         </button>
       </>
     )

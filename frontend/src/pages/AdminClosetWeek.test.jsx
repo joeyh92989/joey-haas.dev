@@ -697,3 +697,213 @@ describe('AdminClosetWeek editing', () => {
     )
   })
 })
+
+describe('AdminClosetWeek week actions', () => {
+  /** Tuesday to Saturday projected and waiting: five days to redo. */
+  function fiveDays(budget = 4) {
+    const week = clone(BIG)
+    week.plan_budget = budget
+    week.days = week.days.map((entry, i) =>
+      i < 2
+        ? entry
+        : {
+            ...clone(WEEK_READ.days[3]),
+            day: entry.day,
+            usual: entry.usual,
+            override: null,
+            stale: null,
+            state: 'projected',
+            queue_state: 'waiting',
+          },
+    )
+    return week
+  }
+  const ranked = { ranked: 1, struck: 0, failed: 0, waiting: 0, moved: [] }
+  const queued = [
+    '2026-11-10',
+    '2026-11-11',
+    '2026-11-12',
+    '2026-11-13',
+    '2026-11-14',
+  ]
+  const planRoute = () => reply(200, { days: [], moved: [], queued })
+  const confirmRedo = async (count = 5) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Redo the week' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: `Redo ${count} days` }),
+    )
+  }
+
+  it('confirms, redoes, and stops at two model days a press with the queue line', async () => {
+    const state = { week: fiveDays() }
+    const calls = editServer(state, {
+      'POST /week/plan': planRoute,
+      'POST /plans/queue/run': () => reply(200, ranked),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: 'Redo the week' }))
+    expect(screen.getByRole('button', { name: 'Keep this plan' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Redo 5 days' }))
+    const line =
+      /Thursday, Friday and Saturday wait for the queue, which next runs tonight at about \d{1,2}:17 [AP]M\./
+    expect((await screen.findAllByText(line)).length).toBeGreaterThan(0)
+    expect(calls.find((c) => c.path === '/week/plan').body).toEqual({
+      start: '2026-11-10',
+      days: 5,
+      mode: 'redo',
+    })
+    const runs = calls.filter((c) => c.path === '/plans/queue/run')
+    expect(runs).toHaveLength(2)
+    expect(runs.map((c) => c.body.day)).toEqual(['2026-11-10', '2026-11-11'])
+  })
+
+  it('refuses at the first call: plans stay, every target waits to be planned again', async () => {
+    const state = { week: fiveDays() }
+    state.week.days.forEach((entry) => {
+      if (entry.plan) entry.plan.ranked_by = 'model'
+    })
+    state.week.days[2].queue_note = QUOTA
+    const calls = editServer(state, {
+      'POST /week/plan': planRoute,
+      'POST /plans/queue/run': () =>
+        reply(200, { ranked: 0, struck: 0, failed: 0, waiting: 5, moved: [] }),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo()
+    const refused = new RegExp(
+      `Not redone: ${QUOTA}\\. The plans stay on screen, marked waiting\\. The queue next runs tonight`,
+    )
+    expect((await screen.findAllByText(refused)).length).toBeGreaterThan(0)
+    expect(calls.filter((c) => c.path === '/plans/queue/run')).toHaveLength(1)
+    expect(screen.getAllByText(/Waiting to be planned again/)).toHaveLength(5)
+  })
+
+  it('stops a later call on a 409 with the server words', async () => {
+    const state = { week: fiveDays() }
+    let n = 0
+    editServer(state, {
+      'POST /week/plan': planRoute,
+      'POST /plans/queue/run': () => {
+        n += 1
+        return n === 1
+          ? reply(200, ranked)
+          : reply(409, { detail: 'Planning is already running' })
+      },
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo()
+    expect(
+      (await screen.findAllByText(/Stopped: Planning is already running\./))
+        .length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('makes no call with a plan budget of 0', async () => {
+    const state = { week: fiveDays(0) }
+    const calls = editServer(state, { 'POST /week/plan': planRoute })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo()
+    expect(
+      (await screen.findAllByText(/The plan budget is 0 in Profile/)).length,
+    ).toBeGreaterThan(0)
+    expect(calls.filter((c) => c.path === '/plans/queue/run')).toHaveLength(0)
+  })
+
+  it('keeps the plan on screen while the call is out, and shows Asking the model', async () => {
+    const state = { week: fiveDays() }
+    let release
+    const gate = new Promise((resolve) => {
+      release = resolve
+    })
+    editServer(state, {
+      'POST /week/plan': planRoute,
+      'POST /plans/queue/run': async () => {
+        await gate
+        return reply(200, ranked)
+      },
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo()
+    expect(
+      (await screen.findAllByText(/Asking the model…/)).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getAllByText('Being planned again…').length).toBe(5)
+    expect(
+      screen.getAllByText(
+        'wool coat, grey sweater, top 1, grey trousers, sneakers',
+      ).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Redo the week' })).toBeDisabled()
+    release()
+    await waitFor(() =>
+      expect(screen.queryByText(/Asking the model…/)).toBeNull(),
+    )
+  })
+
+  it('plans the week with fill from the banner, keeping every valid day', async () => {
+    const state = { week: clone(BIG) }
+    const calls = editServer(state, {
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+    })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(screen.getByText(/1 day is not planned yet\./)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Plan my week' }))
+    expect(
+      (await screen.findAllByText('Planned 3 days by rules.')).length,
+    ).toBeGreaterThan(0)
+    expect(calls.find((c) => c.path === '/week/plan').body).toEqual({
+      start: '2026-11-10',
+      days: 5,
+      mode: 'fill',
+    })
+  })
+
+  it('makes Plan my week the empty week’s action', async () => {
+    const empty = clone(BIG)
+    empty.days = empty.days.map((entry) => ({
+      ...entry,
+      state: null,
+      plan: null,
+      stale: null,
+    }))
+    const state = { week: empty }
+    const calls = editServer(state, {
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+    })
+    renderAt()
+    await screen.findByText(copy.emptyTitle)
+    expect(screen.getByText(copy.edit.emptyLine)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Plan my week' }))
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/week/plan')).toBe(true),
+    )
+  })
+
+  it('stops the loop when the page is left', async () => {
+    const state = { week: fiveDays() }
+    let release
+    const calls = editServer(state, {
+      'POST /week/plan': planRoute,
+      'POST /plans/queue/run': async () => {
+        await new Promise((resolve) => {
+          release = resolve
+        })
+        return reply(200, ranked)
+      },
+    })
+    const { unmount } = renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    await confirmRedo()
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    unmount()
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(calls.filter((c) => c.path === '/plans/queue/run')).toHaveLength(1)
+  })
+})
