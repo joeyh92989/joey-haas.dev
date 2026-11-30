@@ -311,6 +311,7 @@ class WeekReadDayOut(BaseModel):
     queue_state: str | None
     queue_note: str | None
     stale: str | None
+    worn: list[dict[str, Any]] | None
     weather: dict[str, Any]
 
 
@@ -1124,6 +1125,48 @@ def create_closet_today_router(
             "stale": stale,
         }
 
+    async def worn_tiles(
+        session: AsyncSession, row: OutfitPlan | None
+    ) -> list[dict[str, Any]] | None:
+        """A worn row's `worn_garments` as tiles (the plan's tile shape), from
+        one select; an id with no garment (deleted) has no tile. None when the
+        row is not worn."""
+        if row is None or row.state != OutfitPlanState.WORN:
+            return None
+        ids = []
+        for g in (row.body or {}).get("worn_garments") or []:
+            try:
+                ids.append(uuid.UUID(str(g)))
+            except ValueError:
+                continue
+        if not ids:
+            return []
+        garments = {
+            g.id: g
+            for g in await session.scalars(select(Garment).where(Garment.id.in_(ids)))
+        }
+        with_photo = set(
+            await session.scalars(
+                select(GarmentImage.garment_id).where(GarmentImage.garment_id.in_(ids))
+            )
+        )
+        return [
+            {
+                "slot": g.category.value,
+                "id": str(g.id),
+                "name": g.name or f"unnamed {g.category.value}",
+                "primary_color": g.primary_color,
+                "color_name": g.color_name,
+                "primary_hex": g.primary_hex,
+                "secondary_hex": g.secondary_hex,
+                "image": _image_url(g, g.id in with_photo),
+                "qualifier": None,
+                "transient": False,
+            }
+            for i in ids
+            if (g := garments.get(i)) is not None
+        ]
+
     async def answer(
         session: AsyncSession,
         day: date,
@@ -1263,6 +1306,7 @@ def create_closet_today_router(
                     **_day_out(profile, d, override),
                     **await read_row(session, row, d, occasion),
                     "plan": dict(row.body) if row is not None else None,
+                    "worn": await worn_tiles(session, row),
                     "weather": _weather_out(closet.read_weather(hours, d), bike, d),
                 }
             )

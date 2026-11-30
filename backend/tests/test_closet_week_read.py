@@ -36,7 +36,7 @@ pytestmark = pytest.mark.asyncio
 FIXTURE = Path(__file__).parent / "fixtures" / "week_read.json"
 DAY_KEYS = {
     "day", "occasion", "bike", "override", "state", "plan", "notes",
-    "queue_state", "queue_note", "stale", "weather",
+    "queue_state", "queue_note", "stale", "worn", "weather",
 }  # fmt: skip
 TABLES = (OutfitPlan, Outfit, GarmentFeedback, ClosetDayOverride)
 
@@ -121,6 +121,12 @@ async def seed_the_week(factory):
         tue = rows[DAY]
         monday_body = copy.deepcopy(tue.body)
         monday_body["lead"]["garments"][0]["id"] = ids["top 0"]
+        # what was worn differs from the plan's lead; one id is a deleted piece
+        monday_body["worn_garments"] = [
+            ids["top 0"],
+            ids["chinos"],
+            str(uuid.uuid4()),
+        ]
         session.add(
             OutfitPlan(
                 day=DAY - timedelta(days=1),
@@ -219,6 +225,16 @@ async def test_the_seeded_week_reads_as_stored(sessionmaker_for_test):
         None,
     )
     assert mon["stale"] is None
+    # `worn` is what was worn, resolved in one select; a deleted piece has no tile
+    assert [(g["slot"], g["name"]) for g in mon["worn"]] == [
+        ("top", "top 0"),
+        ("bottom", "chinos"),
+    ]
+    assert set(mon["worn"][0]) == {
+        "slot", "id", "name", "primary_color", "color_name", "primary_hex",
+        "secondary_hex", "image", "qualifier", "transient",
+    }  # fmt: skip
+    assert all(d["worn"] is None for d in (sun, tue, wed, thu, fri, sat))
     assert (tue["state"], tue["queue_state"], tue["stale"]) == (
         "pinned",
         "none",
