@@ -289,7 +289,8 @@ export function isOutageNote(note) {
  * order, at most `MODEL_DAYS_PER_PRESS` (and no more than `budget`), and the
  * week is read again after each call. It stops, leaving the rest waiting, on
  * an outage (no ranking, no strike, the target still waiting on the re-read),
- * a 409, the end of the budget, or an abort. A strike does not stop it.
+ * a 409 or another 4xx (the server's refusal, not an outage), the end of the
+ * budget, or an abort. A strike does not stop it.
  *
  * @param {string[]} days The queued days, in order.
  * @param {object[]} entries The week's days (`occasion` and `bike` per day).
@@ -300,7 +301,7 @@ export function isOutageNote(note) {
  * @param {(step: {day: string, week: object, result: object}) => void} [options.onStep]
  * @returns {Promise<{ranked: number, struck: number, calls: number,
  *   moved: string[], struckDays: string[], left: string[],
- *   stoppedBy: 'outage'|'busy'|'budget'|'aborted'|'unread'|null,
+ *   stoppedBy: 'outage'|'busy'|'refused'|'budget'|'aborted'|'unread'|null,
  *   cause: string|null, budget: number, week: object|null}>}
  */
 export async function runQueue(
@@ -353,6 +354,19 @@ export async function runQueue(
     if (result.status === 409) {
       out.stoppedBy = 'busy'
       out.cause = result.body?.detail ?? null
+      break
+    }
+    if (
+      result.status >= 400 &&
+      result.status < 500 &&
+      ![408, 429].includes(result.status)
+    ) {
+      // The server refused the request itself; that is not the model's outage.
+      out.stoppedBy = 'refused'
+      out.cause =
+        typeof result.body?.detail === 'string'
+          ? result.body.detail
+          : edit.writeFailed
       break
     }
     if (!result.ok) {
@@ -509,7 +523,8 @@ function queueResultText(action, r, ctx) {
   const day = dayName(r.day)
   const q = r.queue
   const head = action === 'redo' ? edit.refused : edit.notPlannedAgain
-  if (q?.stoppedBy === 'busy') return q.cause ?? edit.writeFailed
+  if (q?.stoppedBy === 'busy' || q?.stoppedBy === 'refused')
+    return q.cause ?? edit.writeFailed
   if (q && q.budget === 0) {
     return `${edit.budgetZero} ${edit.nextRun(nextRun(ctx.now))}`
   }
@@ -532,7 +547,7 @@ function queueResultText(action, r, ctx) {
 /** Redo the week, and Plan my week: the loop's closing line. */
 function weekText(r, ctx) {
   const q = r.queue
-  const waits = q.left.length + (q.stoppedBy === 'outage' ? 0 : 0)
+  const waits = q.left.length
   const time = nextRun(ctx.now)
   if (q.budget === 0) {
     const lead = r.kind === 'plan' ? `${edit.plannedWeekRules(r.planned)} ` : ''
@@ -545,8 +560,11 @@ function weekText(r, ctx) {
         : edit.notPlannedAgain(bare(q.cause) || edit.noCause)
     return `${head} ${refusedTail(r, ctx, true)}`
   }
+  if (q.stoppedBy === 'unread') return edit.weekUnread(waits)
   const stop =
-    q.stoppedBy === 'busy' || q.stoppedBy === 'outage'
+    q.stoppedBy === 'busy' ||
+    q.stoppedBy === 'refused' ||
+    q.stoppedBy === 'outage'
       ? edit.weekStopped(bare(q.cause) || edit.noCause)
       : ''
   if (r.kind === 'plan') {

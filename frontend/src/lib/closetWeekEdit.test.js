@@ -171,6 +171,20 @@ describe('runQueue', () => {
     })
   })
 
+  it('reads another 4xx as the server refusing, not as an outage', async () => {
+    stub((url) =>
+      url.includes('queue/run')
+        ? reply(422, { detail: 'Day is out of range' })
+        : reply(200, week()),
+    )
+    const out = await runQueue(['2026-11-11'], entries, 4)
+    expect(out).toMatchObject({
+      stoppedBy: 'refused',
+      cause: 'Day is out of range',
+      left: ['2026-11-11'],
+    })
+  })
+
   it('stops on an outage read from the re-read note, with no strike', async () => {
     stub((url) =>
       url.includes('queue/run')
@@ -316,6 +330,24 @@ describe('statusText', () => {
     expect(statusText('redo', { day: TODAY, queue }, ctx)).toContain(
       edit.nextRunToday,
     )
+  })
+  it('gives an unread week its own line', () => {
+    const queue = {
+      stoppedBy: 'unread',
+      ranked: 1,
+      struck: 0,
+      left: ['a', 'b'],
+    }
+    expect(statusText('week', { kind: 'redo', total: 3, queue }, ctx)).toBe(
+      'The week could not be read again; 2 days are still waiting.',
+    )
+    expect(
+      statusText(
+        'week',
+        { kind: 'plan', planned: 1, queue: { ...queue, left: ['a'] } },
+        ctx,
+      ),
+    ).toBe('The week could not be read again; 1 day is still waiting.')
   })
   it('says the week lines', () => {
     const queue = {

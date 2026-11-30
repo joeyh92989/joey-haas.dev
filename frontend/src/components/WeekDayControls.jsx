@@ -136,7 +136,7 @@ export function WeekAnswers({ tile, entry, today, busy, onAnswer }) {
           type="button"
           className={`${chipBtn} ${ROW_ANSWER_BTN}`}
           data-answer={kind}
-          aria-label={`${label}, ${tile.name}`}
+          aria-label={edit.answerName(label, tile.name)}
           disabled={busy}
           onClick={() => onAnswer(tile, kind)}
         >

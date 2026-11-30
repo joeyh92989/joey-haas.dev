@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { adminCopy } from '../content/adminCopy.js'
 import { LOAD_ERROR } from '../content/status.js'
 import { apiFetch } from '../lib/api.js'
 import { categoryLabel } from '../lib/closet.js'
@@ -16,6 +17,8 @@ import {
 import { chipBtn, GARMENT_NAME_TEXT, GARMENT_STAT } from './closetClasses.js'
 import { Swatch } from './OutfitSwatches.jsx'
 import Sheet from './Sheet.jsx'
+
+const edit = adminCopy.closetWeek.edit
 
 /**
  * Swap a piece: the outfit's slots as chips, and the chosen slot's
@@ -119,7 +122,7 @@ function SwapBody({
           : 'Swap a piece'}
       </h2>
       {day && current && (
-        <p className="muted m-0">In place of the {current.name}.</p>
+        <p className="muted m-0">{edit.inPlaceOf(current.name)}</p>
       )}
       <div className={SWAP_SLOTS} role="group" aria-label="Slot">
         {outfit.garments.map((g) => (
@@ -141,9 +144,7 @@ function SwapBody({
         </p>
       )}
       {loaded && !loaded.error && others.length === 0 && (
-        <p className="muted">
-          Nothing else fits this slot {day ? 'that day' : 'today'}.
-        </p>
+        <p className="muted">{edit.nothingElseFits(Boolean(day))}</p>
       )}
       {others.length > 0 && (
         <ul className={`swap-list ${SWAP_LIST}`}>

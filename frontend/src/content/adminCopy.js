@@ -560,6 +560,10 @@ export const adminCopy = {
       notThisDay: 'Not this day',
       swapDay: (name, day) => `Swap the ${name} on ${day}`,
       undo: 'Undo',
+      answerName: (label, piece) => `${label}, ${piece}`,
+      inPlaceOf: (name) => `In place of the ${name}.`,
+      nothingElseFits: (day) =>
+        `Nothing else fits this slot ${day ? 'that day' : 'today'}.`,
       asking: 'Asking the model…',
       beingPlanned: 'Being planned again…',
       movedNote: (from) => `Moved so it does not repeat ${from}.`,
@@ -636,6 +640,10 @@ export const adminCopy = {
         ` ${days} ${many ? 'are' : 'is'} pinned and ${many ? 'were' : 'was'} kept.`,
       weekWaits: (days, many, time) =>
         ` ${days} ${many ? 'wait' : 'waits'} for the queue, which next runs tonight at about ${time}.`,
+      weekUnread: (n) =>
+        n > 0
+          ? `The week could not be read again; ${n} ${n === 1 ? 'day is' : 'days are'} still waiting.`
+          : 'The week could not be read again.',
       weekStopped: (cause) => ` Stopped: ${cause}.`,
       // Plan my week.
       planWeek: 'Plan my week',

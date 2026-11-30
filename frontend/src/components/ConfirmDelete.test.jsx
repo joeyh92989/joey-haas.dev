@@ -195,4 +195,47 @@ describe('ConfirmDelete, naming what goes', () => {
       screen.getByRole('button', { name: 'Yes, redo, Hades' }),
     ).toBeInTheDocument()
   })
+
+  it('keeps and returns focus to the first button on Escape', async () => {
+    const onConfirm = vi.fn()
+    render(<ConfirmDelete onConfirm={onConfirm} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus()
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('ignores Escape while the delete is in flight', async () => {
+    let finish
+    const onConfirm = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    render(<ConfirmDelete onConfirm={onConfirm} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete for good' }),
+    )
+    const confirming = screen.getByRole('button', { name: 'Delete for good' })
+    confirming.focus()
+    await userEvent.keyboard('{Escape}')
+    expect(
+      screen.getByRole('button', { name: 'Delete for good' }),
+    ).toBeInTheDocument()
+    await act(async () => finish())
+  })
+
+  it('says Keep it unless given another word', async () => {
+    const { unmount } = render(<ConfirmDelete onConfirm={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(screen.getByRole('button', { name: 'Keep it' })).toBeInTheDocument()
+    unmount()
+    render(<ConfirmDelete onConfirm={() => {}} keepLabel="Keep this plan" />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(
+      screen.getByRole('button', { name: 'Keep this plan' }),
+    ).toBeInTheDocument()
+  })
 })

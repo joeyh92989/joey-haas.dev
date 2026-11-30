@@ -10,6 +10,7 @@ import {
   WEEK_NOTE,
   WEEK_PAGE,
   WEEK_REFUSED,
+  ROW_BTN,
   btn,
 } from '../components/closetClasses.js'
 import { PlanDayButton } from '../components/WeekDayControls.jsx'
@@ -830,7 +831,7 @@ export default function AdminClosetWeek() {
           {reloadable && (
             <button
               type="button"
-              className="link-button"
+              className={`link-button inline-flex items-center ${ROW_BTN}`}
               onClick={() => {
                 setReloadable(false)
                 setAlert(null)
