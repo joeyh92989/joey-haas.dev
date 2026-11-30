@@ -20,10 +20,16 @@ export function answerKinds(occasion) {
   ]
 }
 
-/** The `POST /api/closet/feedback` body for one answer. */
-export function feedbackBody(garmentId, kind, occasion) {
-  return kind === 'never_for_occasion'
-    ? { garment_id: garmentId, kind, occasion }
+/**
+ * The `POST /api/closet/feedback` body for one answer. `day` (the Week page's
+ * future days) names the day a day-bound answer holds for; never-for holds
+ * until removed, so it never carries one.
+ */
+export function feedbackBody(garmentId, kind, occasion, day) {
+  if (kind === 'never_for_occasion')
+    return { garment_id: garmentId, kind, occasion }
+  return day
+    ? { garment_id: garmentId, kind, day }
     : { garment_id: garmentId, kind }
 }
 

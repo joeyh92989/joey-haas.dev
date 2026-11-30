@@ -525,12 +525,144 @@ export const adminCopy = {
     queueWaitingTonight: (time) =>
       `Waiting for the model. It tries again tonight at about ${time}.`,
     queueWaitingToday: 'Waiting for the model. Try now is on Today.',
+    // A model-ranked plan waiting to be ranked again (a redo the model could
+    // not answer): the stored plan stays. The note stores the cause only.
+    queueWaitingAgain: (cause) =>
+      `Waiting to be planned again${cause ? `: ${cause}` : ''}. This plan stays until the model answers.`,
+    queueWaitingAgainTonight: (time) =>
+      `It tries again tonight at about ${time}.`,
+    queueWaitingAgainToday:
+      'Tonight’s run starts from tomorrow. Redo this day later, or use Try now on Today.',
     queueRunning: 'Being planned now…',
     queueFailed: 'The model could not rank this after three tries.',
     queueFailedWhy: (note) =>
       `The model could not rank this after three tries: ${note}`,
     staleInactive: 'Out of date: a piece in it is no longer in the closet.',
-    staleTurnedDown: 'Out of date: a piece in it was turned down for this day.',
+    staleTurnedDown:
+      'Out of date: a piece in it was turned down for this day or this occasion.',
+    // Editing a day, and redoing the week (#563). The lib's lines are built
+    // from these in lib/closetWeekEdit.js; the controls' words are the
+    // components'.
+    edit: {
+      // The controls inside an open day.
+      occasionUsual: 'Occasion and getting there, from your usual week',
+      occasionChanged: (usual) =>
+        `Occasion and getting there, changed for this day (usually ${usual})`,
+      occasionGroup: (day) => `Occasion for ${day}`,
+      bike: 'Bike',
+      backToUsual: (day) => `Back to the usual ${day}`,
+      pin: 'Pin this day',
+      unpin: 'Unpin',
+      redoDay: 'Redo this day',
+      redoPinned: 'Pinned days are kept by a redo.',
+      planDay: 'Plan this day',
+      notThisDay: 'Not this day',
+      swapDay: (name, day) => `Swap the ${name} on ${day}`,
+      undo: 'Undo',
+      asking: 'Asking the model…',
+      beingPlanned: 'Being planned again…',
+      movedNote: (from) => `Moved so it does not repeat ${from}.`,
+      notEditableWorn: 'Worn. A worn day is not changed.',
+      notEditableFar: 'Too far ahead to change yet.',
+      // A failed write, or a read that failed after one.
+      writeFailed: 'Could not save that. The day is unchanged.',
+      savedReadFailed: 'Saved. The week could not be read again.',
+      reload: 'Reload',
+      // Status lines.
+      pinned: (day) => `Pinned ${day}. A redo keeps it.`,
+      unpinned: (day) => `Unpinned ${day}. A redo can change it.`,
+      unpinnedSwapped: (day) =>
+        `Unpinned ${day}. A redo or the model can change it, swap included.`,
+      nowOccasion: (day, words) => `${day} is now ${words}.`,
+      backOnUsual: (day, words) =>
+        `${day} is back on the usual week: ${words}.`,
+      piecesChanged: (n) => `${n} ${n === 1 ? 'piece' : 'pieces'} changed.`,
+      piecesChangedOn: (n, day) =>
+        `${n} ${n === 1 ? 'piece' : 'pieces'} changed on ${day}.`,
+      samePieces: 'The same pieces still fit.',
+      wasUnpinned: (day) => `${day} was unpinned.`,
+      swapped: (word, day, now, was) =>
+        `Swapped the ${word} on ${day}: ${now} in for the ${was}.`,
+      pinnedNow: (day) => `${day} is pinned now.`,
+      stillPinned: (day) => `${day} stays pinned.`,
+      answerSwapped: (word, day, why) =>
+        `Swapped the ${word} on ${day}: you said ${why}.`,
+      answerNoOther: (word, day, why) =>
+        `No other ${word} fits ${day}: you said ${why}.`,
+      notThisDayWhy: 'not this day',
+      alreadyDone: (name) => `The ${name} was already turned down.`,
+      staleToo: (days, occasion, many) =>
+        `${days} also ${many ? 'have' : 'has'} it for ${occasion}: marked out of date. Plan my week changes it.`,
+      savedNotPlanned: (day, why) =>
+        `Saved. ${day} could not be planned again${why ? `: ${why}` : ''}.`,
+      movedToo: (days, from, many) =>
+        ` ${days} moved too, so ${many ? 'they do' : 'it does'} not repeat ${from}.`,
+      undone: 'Undone.',
+      undoneStays: (days, many) =>
+        ` ${days} ${many ? 'stay' : 'stays'} as re-planned.`,
+      undoneAnswer: (day) => `Undone. ${day} is planned again by rules.`,
+      pinAgain: 'Pin it again if you like it.',
+      undoneNotPlanned: (day) =>
+        `Undone, but ${day} could not be planned again.`,
+      // Redo and Plan.
+      redoRunning: (day) =>
+        `Planning ${day} again. Its current plan stays on screen until the new one is ready.`,
+      planning: (day) => `Planning ${day}…`,
+      redone: (n, day) =>
+        n > 0
+          ? `Redone. ${n} ${n === 1 ? 'piece' : 'pieces'} changed on ${day}.`
+          : `Redone. The model kept ${day} as it was.`,
+      planned: (day) => `Planned ${day}. The model ranked it.`,
+      plannedRules: (day) => `Planned ${day} by rules.`,
+      refused: (cause) => `Not redone: ${cause}.`,
+      notPlannedAgain: (cause) => `Not planned by the model: ${cause}.`,
+      refusedStays: 'The plan stays on screen, marked waiting.',
+      refusedStaysMany: 'The plans stay on screen, marked waiting.',
+      nextRun: (time) => `The queue next runs tonight at about ${time}.`,
+      nextRunToday:
+        'Tonight’s run starts from tomorrow. Redo this day later, or use Try now on Today.',
+      noCause: 'the model could not answer',
+      struck: (day) => `${day}’s answer could not be used. It stays waiting.`,
+      budgetZero:
+        'The plan budget is 0 in Profile, so the model was not asked.',
+      // The week loop.
+      weekRunning: (total, done) =>
+        `Planning ${total} ${total === 1 ? 'day' : 'days'} again: ${done} done. The current plan stays on screen until each is ready.`,
+      weekDone: (changed, total, pieces) =>
+        `Redone. ${changed} of ${total} ${total === 1 ? 'day' : 'days'} changed, ${pieces} ${pieces === 1 ? 'piece' : 'pieces'} in all.`,
+      weekKept: (days, many) =>
+        ` ${days} ${many ? 'are' : 'is'} pinned and ${many ? 'were' : 'was'} kept.`,
+      weekWaits: (days, many, time) =>
+        ` ${days} ${many ? 'wait' : 'waits'} for the queue, which next runs tonight at about ${time}.`,
+      weekStopped: (cause) => ` Stopped: ${cause}.`,
+      // Plan my week.
+      planWeek: 'Plan my week',
+      planHelp:
+        'Rule picks now. The model ranks up to 2 days now and the rest tonight.',
+      missingDays: (n) =>
+        `${n} ${n === 1 ? 'day is' : 'days are'} not planned yet.`,
+      staleDay: (day) => `${day}’s plan is out of date.`,
+      staleDays: (days) => `${days} have plans that are out of date.`,
+      plannedWeek: (n, ranked, waits) =>
+        `Planned ${n} ${n === 1 ? 'day' : 'days'}. ${ranked} ranked by the model; ${waits} ${waits === 1 ? 'waits' : 'wait'} for tonight.`,
+      plannedWeekRules: (n) =>
+        `Planned ${n} ${n === 1 ? 'day' : 'days'} by rules.`,
+      // The Redo the week confirm.
+      redoWeek: 'Redo the week',
+      redoGroup: 'Redo the week',
+      redoConfirm: (n) => `Redo ${n} ${n === 1 ? 'day' : 'days'}`,
+      keepPlan: 'Keep this plan',
+      redoCount: (n, ranked) =>
+        `${n} ${n === 1 ? 'day' : 'days'} will be planned again by the model, ${ranked} of them already ranked by it.`,
+      redoPinnedKept: (days, many) =>
+        ` ${days} ${many ? 'are' : 'is'} pinned and kept.`,
+      redoStays:
+        ' The current plan stays on screen until the new one is ready. This cannot be undone.',
+      redoNone: 'No projected day is left to redo.',
+      // Empty week.
+      emptyLine:
+        'Plan my week fills it with rule picks now, and the model ranks them.',
+    },
     // The footnote's honesty lines.
     rulePicks: 'Rule picks, not ranked by the model',
     rankedByModel: 'Ranked by the model',
