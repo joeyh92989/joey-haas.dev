@@ -62,8 +62,8 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
                 unpinned.append(f"{method.upper()} {path}")
     # 33 + the week engine's five (#557): GET /days, PUT and DELETE /days/{day},
     # POST /week/plan, POST /plans/{day}/pin; and the plan queue's (#558)
-    # POST /plans/queue/run.
-    assert seen == 39
+    # POST /plans/queue/run; and the read-only GET /week (#562).
+    assert seen == 40
     assert unpinned == []
 
 
@@ -240,3 +240,12 @@ async def test_week_bodies_keep_their_exact_keys(sessionmaker_for_test):
         "bike": False,
         "state": "pinned",
     }
+
+
+async def test_week_read_body_keeps_its_exact_keys(sessionmaker_for_test):
+    from tests.test_closet_week_read import DAY_KEYS
+
+    async with today.client_for(sessionmaker_for_test, no_model=True) as client:
+        body = (await client.get("/api/closet/week")).json()
+    assert set(body) == {"today", "start", "days"}
+    assert set(body["days"][0]) == DAY_KEYS

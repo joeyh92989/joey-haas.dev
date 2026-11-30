@@ -1,0 +1,273 @@
+"""GET /api/closet/week (#562): the read-only week. It must never write."""
+
+import asyncio
+import copy
+import json
+import os
+import uuid
+from contextlib import asynccontextmanager
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from httpx2 import ASGITransport, AsyncClient
+from sqlalchemy import select
+from starlette.middleware.sessions import SessionMiddleware
+
+from closet_today_routes import WEEK_START, create_closet_today_router, week_span
+from models import (
+    ClosetDayOverride,
+    Garment,
+    GarmentCategory,
+    GarmentFeedback,
+    GarmentFeedbackKind,
+    GarmentStatus,
+    Outfit,
+    OutfitPlan,
+    OutfitPlanState,
+)
+from tests.test_closet_today import DAY, client_for
+from tests.test_closet_week import boom, iso, plan_week, seed_week
+
+pytestmark = pytest.mark.asyncio
+
+FIXTURE = Path(__file__).parent / "fixtures" / "week_read.json"
+DAY_KEYS = {
+    "day", "occasion", "bike", "override", "state", "plan", "notes",
+    "queue_state", "queue_note", "stale", "weather",
+}  # fmt: skip
+TABLES = (OutfitPlan, Outfit, GarmentFeedback, ClosetDayOverride)
+
+
+@asynccontextmanager
+async def read_client(factory, lock=None, signed_in=True, day=DAY):
+    """A client whose provider factory raises, so a model call fails the test."""
+    app = FastAPI()
+    app.include_router(
+        create_closet_today_router(
+            factory, provider_factory=boom, today=lambda: day, lock=lock
+        )
+    )
+    if signed_in:
+
+        @app.middleware("http")
+        async def _sign_in(request, call_next):
+            request.session["user"] = {"sub": "1", "email": "admin@example.com"}
+            return await call_next(request)
+
+    app.add_middleware(SessionMiddleware, secret_key="test-secret", https_only=False)
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        yield client
+
+
+async def snapshot(factory):
+    """Every column of every row the read could touch, per table."""
+    async with factory() as session:
+        found = {}
+        for model in TABLES:
+            columns = [c.key for c in model.__mapper__.column_attrs]
+            rows = (await session.scalars(select(model))).all()
+            dumped = (
+                json.dumps(
+                    {c: getattr(r, c) for c in columns}, default=str, sort_keys=True
+                )
+                for r in rows
+            )
+            found[model.__tablename__] = sorted(dumped)
+        return found
+
+
+def lead_ids(plan):
+    return [g["id"] for g in plan["lead"]["garments"]]
+
+
+async def seed_the_week(factory):
+    """Sunday 8th to Saturday 14th (DAY is Tuesday the 10th):
+    Sun: no row. Mon: worn. Tue: pinned, names a packed piece. Wed: projected,
+    names a packed piece. Thu: projected and waiting. Fri: an override moved the
+    key, so the old row is not served. Sat: projected, its top turned down."""
+    ids = await seed_week(factory)
+    async with factory() as session:
+        gone = Garment(
+            name="old scarf",
+            category=GarmentCategory.TOP,
+            warmth=1,
+            formality=3,
+            seasons=[],
+            status=GarmentStatus.PACKED,
+            tag_attempts=0,
+        )
+        session.add(gone)
+        await session.commit()
+        gone_id = str(gone.id)
+    async with client_for(factory, no_model=True) as client:
+        assert (await plan_week(client, 0, 5)).status_code == 200  # Tue..Sat
+        await client.put(f"/api/closet/days/{iso(3)}", json={"occasion": "weekend"})
+        await client.post(f"/api/closet/plans/{iso(0)}/pin", json={"pinned": True})
+        monday = (
+            await client.get(f"/api/closet/days?from={iso(-1)}&to={iso(-1)}")
+        ).json()[0]
+    async with factory() as session:
+        rows = {r.day: r for r in (await session.scalars(select(OutfitPlan))).all()}
+        for offset in (0, 1):  # Tue, Wed: a lead naming the packed piece
+            row = rows[DAY + timedelta(days=offset)]
+            body = copy.deepcopy(row.body)
+            body["lead"]["garments"][0]["id"] = gone_id
+            row.body = body
+        tue = rows[DAY]
+        monday_body = copy.deepcopy(tue.body)
+        monday_body["lead"]["garments"][0]["id"] = ids["top 0"]
+        session.add(
+            OutfitPlan(
+                day=DAY - timedelta(days=1),
+                occasion=monday["occasion"],
+                bike=monday["bike"],
+                body=monday_body,
+                state=OutfitPlanState.WORN,
+            )
+        )
+        sat = rows[DAY + timedelta(days=4)]
+        top = next(g["id"] for g in sat.body["lead"]["garments"] if g["slot"] == "top")
+        session.add(
+            GarmentFeedback(
+                garment_id=uuid.UUID(top),
+                kind=GarmentFeedbackKind.NOT_TODAY,
+                day=sat.day,
+            )
+        )
+        await session.commit()
+    return {"gone": gone_id, "sat_top": top}
+
+
+def by_day(body):
+    return {d["day"]: d for d in body["days"]}
+
+
+async def test_week_span_is_the_sunday_on_or_before():
+    assert WEEK_START == 6
+    sunday = DAY - timedelta(days=2)
+    assert [week_span(sunday + timedelta(days=n)) for n in range(7)] == [sunday] * 7
+    assert week_span(sunday + timedelta(days=7)) == sunday + timedelta(days=7)
+
+
+async def test_the_seeded_week_reads_as_stored(sessionmaker_for_test):
+    extra = await seed_the_week(sessionmaker_for_test)
+    async with read_client(sessionmaker_for_test) as client:
+        response = await client.get("/api/closet/week")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["today"] == iso(0) and body["start"] == iso(-2)
+    assert [d["day"] for d in body["days"]] == [iso(n) for n in range(-2, 5)]
+    assert all(set(d) == DAY_KEYS for d in body["days"])
+    days = by_day(body)
+    sun, mon, tue, wed, thu, fri, sat = (days[iso(n)] for n in range(-2, 5))
+    # no row: nothing but the weather, which falls back on the normals
+    assert (sun["state"], sun["plan"], sun["queue_state"], sun["notes"]) == (
+        None, None, None, [],
+    )  # fmt: skip
+    assert sun["stale"] is None and sun["weather"]["forecast"] is False
+    assert sun["weather"]["low"] is not None
+    # worn and pinned read as not queued; a worn day is never stale
+    assert (mon["state"], mon["queue_state"], mon["queue_note"]) == (
+        "worn",
+        "none",
+        None,
+    )
+    assert mon["stale"] is None
+    assert (tue["state"], tue["queue_state"], tue["stale"]) == (
+        "pinned",
+        "none",
+        "inactive",
+    )
+    assert extra["gone"] in lead_ids(tue["plan"])  # served unchanged
+    assert (wed["state"], wed["stale"]) == ("projected", "inactive")
+    assert (thu["state"], thu["queue_state"], thu["stale"]) == (
+        "projected",
+        "waiting",
+        None,
+    )
+    assert thu["plan"]["lead"] is not None and thu["queue_note"] is None
+    # the override moved Friday's key; the old row is not served
+    assert fri["override"] == {"occasion": "weekend", "bike": None}
+    assert fri["occasion"] == "weekend"
+    assert (fri["state"], fri["plan"], fri["queue_state"], fri["stale"]) == (
+        None, None, None, None,
+    )  # fmt: skip
+    assert (sat["state"], sat["stale"]) == ("projected", "turned_down")
+    assert extra["sat_top"] in lead_ids(sat["plan"])
+    if os.environ.get("WRITE_WEEK_READ_FIXTURE"):
+        FIXTURE.write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
+
+
+async def test_a_lock_on_the_turned_down_piece_clears_stale(sessionmaker_for_test):
+    extra = await seed_the_week(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        row = next(
+            r
+            for r in (await session.scalars(select(OutfitPlan))).all()
+            if r.day == DAY + timedelta(days=4)
+        )
+        row.body = {**row.body, "lock": extra["sat_top"]}
+        await session.commit()
+    async with read_client(sessionmaker_for_test) as client:
+        sat = by_day((await client.get("/api/closet/week")).json())[iso(4)]
+    assert sat["stale"] is None and sat["state"] == "projected"
+
+
+async def test_the_read_writes_nothing_and_builds_no_provider(sessionmaker_for_test):
+    await seed_the_week(sessionmaker_for_test)
+    before = await snapshot(sessionmaker_for_test)
+    assert len(before["outfit_plans"]) == 6
+    async with read_client(sessionmaker_for_test) as client:  # provider_factory=boom
+        for day in (None, iso(0), iso(7), iso(-7)):
+            url = "/api/closet/week" + ("" if day is None else f"?day={day}")
+            assert (await client.get(url)).status_code == 200
+    assert await snapshot(sessionmaker_for_test) == before
+
+
+async def test_it_answers_while_the_job_lock_is_held(sessionmaker_for_test):
+    await seed_the_week(sessionmaker_for_test)
+    lock = asyncio.Lock()
+    async with lock:
+        async with read_client(sessionmaker_for_test, lock=lock) as client:
+            response = await client.get("/api/closet/week")
+            busy = await client.post(
+                "/api/closet/week/plan", json={"start": iso(0), "days": 1}
+            )
+    assert response.status_code == 200
+    assert busy.status_code == 409  # the lock really was held
+
+
+async def test_no_day_means_the_week_holding_today(sessionmaker_for_test):
+    async with read_client(sessionmaker_for_test, day=DAY + timedelta(days=4)) as c:
+        body = (await c.get("/api/closet/week")).json()
+        next_week = (await c.get(f"/api/closet/week?day={iso(11)}")).json()
+    assert body["start"] == iso(-2) and body["today"] == iso(4)  # Saturday
+    assert next_week["start"] == iso(5)  # Sunday the 15th
+
+
+@pytest.mark.parametrize(
+    ("offset", "status"), [(-8, 422), (-7, 200), (14, 200), (15, 422)]
+)
+async def test_the_window(sessionmaker_for_test, offset, status):
+    async with read_client(sessionmaker_for_test) as client:
+        response = await client.get(f"/api/closet/week?day={iso(offset)}")
+    assert response.status_code == status
+    if status == 422:
+        assert "7 days back" in response.json()["detail"]
+        assert "14 days ahead" in response.json()["detail"]
+
+
+async def test_signed_out_is_401(sessionmaker_for_test):
+    async with read_client(sessionmaker_for_test, signed_in=False) as client:
+        assert (await client.get("/api/closet/week")).status_code == 401
+
+
+async def test_a_day_with_no_hours_reads_the_normals(sessionmaker_for_test):
+    async with read_client(sessionmaker_for_test) as client:
+        days = (await client.get("/api/closet/week")).json()["days"]
+    assert all(d["weather"]["forecast"] is False for d in days)
+    assert all(set(d["weather"]) >= {"low", "high", "sentence", "hours"} for d in days)
