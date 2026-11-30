@@ -869,7 +869,9 @@ for (const size of EDIT_SIZES) {
       await expect(done).toContainText(NEXT_RUN)
       expect(page.closetWeek.queueRuns).toEqual(['2026-11-11', '2026-11-12'])
       expect(page.closetWeek.planCalls).toEqual([
-        { start: '2026-11-10', days: 5, mode: 'redo' },
+        // One call per run of counted days: the empty Friday is not sent.
+        { start: '2026-11-11', days: 2, mode: 'redo' },
+        { start: '2026-11-14', days: 1, mode: 'redo' },
       ])
       expect(await sideways(page)).toBeLessThanOrEqual(0)
     })
