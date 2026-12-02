@@ -27,7 +27,7 @@ const VARIANTS = {
  */
 export function btn(kind = 'plain', size = 'default') {
   const look = buttonVariants({ variant: VARIANTS[kind], size })
-  return size === 'sm' ? `${look} ${TAP}` : look
+  return size === 'sm' || size === 'default' ? `${look} ${TAP}` : look
 }
 
 /** A choice that can be pressed: the filter chip's look. */
@@ -133,8 +133,10 @@ export const TODAY_STATUS = 'empty:m-0'
 /** The alternatives: two across, one under 640px and in the phone shell. */
 export const TODAY_ALTS =
   'grid list-none grid-cols-[repeat(2,minmax(0,1fr))] gap-4 max-[640px]:grid-cols-[minmax(0,1fr)] [.admin-app-phone_&]:grid-cols-[minmax(0,1fr)]'
+/** The small board sits at the start, the names, reason and button beside it
+ *  (#672): the card is no longer a tall column with an empty right half. */
 export const TODAY_ALT =
-  'grid content-start justify-items-start gap-2 px-4 py-3'
+  'grid grid-cols-[7.5rem_minmax(0,1fr)] content-start items-start justify-items-start gap-x-4 gap-y-2 px-4 py-3 [&>:first-child]:row-span-4 [&>:not(:first-child)]:col-start-2 [&>:not(:first-child)]:min-w-0'
 export const TODAY_ALT_NAMES =
   'max-w-full overflow-hidden text-[0.875rem] text-ellipsis whitespace-nowrap'
 export const TODAY_ALT_REASON = 'text-[0.8125rem] text-muted-foreground'
@@ -270,7 +272,7 @@ export const FUNNEL_TABLE =
 export const FUNNEL_TH_COL =
   'border-b border-b-border px-2 py-[0.4rem] text-right align-bottom font-mono text-[0.75rem] font-normal text-(--text-2) max-[700px]:px-1'
 export const FUNNEL_TH_ROW =
-  'sticky left-0 border-b border-b-border bg-card px-2 py-[0.4rem] text-left align-top font-normal max-[700px]:min-w-28 max-[700px]:px-1'
+  'sticky left-0 z-[1] border-b border-b-border bg-card px-2 py-[0.4rem] text-left align-top font-normal max-[700px]:min-w-28 max-[700px]:px-1'
 /** Regular and muted on every row, whatever the row's own colour. */
 export const FUNNEL_NOTE =
   'block font-mono text-[0.6875rem] font-normal text-(--text-2)'
@@ -451,3 +453,19 @@ export const WHATIF_FIELD = 'grid gap-[0.2rem] text-[0.8125rem] text-(--text-2)'
 /** The mono, dashed "Not stored" line that ends every result. */
 export const WHATIF_KEPT =
   'm-0 rounded-md border border-dashed border-line-card px-[0.6rem] py-[0.4rem] font-mono text-[0.75rem] leading-normal text-(--text-2)'
+
+// ---- The profile form (#675) ----------------------------------------------
+
+/** The cards stack in one column; each holds its own grid of short fields. */
+export const PROFILE_FORM = 'grid max-w-[48rem] gap-4 [&>section]:mt-0'
+const PROFILE_GRID = 'm-0 grid min-w-0 items-start gap-3 border-0 p-0'
+export const PROFILE_FIELDS = PROFILE_GRID
+export const PROFILE_FIELDS_2 = `${PROFILE_GRID} sm:grid-cols-2`
+export const PROFILE_FIELDS_3 = `${PROFILE_GRID} sm:grid-cols-2 md:grid-cols-3`
+/** The usual week: a day per row, two across from 640px. */
+export const PROFILE_WEEK = `${PROFILE_GRID} gap-x-6 sm:grid-cols-2`
+/** A day: name, occasion, then Bike with 12px of air and a 44px target on a phone. */
+export const PROFILE_DAY =
+  'grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 [&_label]:inline-flex [&_label]:items-center [&_label]:gap-2 max-[700px]:[&_label]:min-h-11'
+/** "Rank outfits from photos" sits apart from the numbers above it. */
+export const PROFILE_RANK = 'col-span-full mt-1 border-t border-line-card pt-3'

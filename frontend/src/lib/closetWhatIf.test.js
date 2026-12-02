@@ -496,7 +496,7 @@ describe('dayInRange and dayRangeLine', () => {
 
   it('words the range like the server’s sentences, with dates', () => {
     expect(dayRangeLine(forecast)).toBe(
-      'Pick a day from Nov 3, 2026 to Nov 10, 2027',
+      'Pick a day from Nov 3, 2026 to Nov 10, 2027.',
     )
   })
 })

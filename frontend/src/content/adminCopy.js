@@ -460,6 +460,7 @@ export const adminCopy = {
     coloring: 'Coloring',
     commaSeparated: 'Comma-separated, up to twelve.',
     dislikes: 'Dislikes',
+    fitStyle: 'Fit and style',
     dislikesPlaceholder: 'logos, skinny fits',
     rankImages: 'Rank outfits from photos',
     rankImagesHelp:
@@ -780,7 +781,7 @@ export const adminCopy = {
       needBoth: 'Give both a low and a high.',
       needOrder: 'The low must not be above the high.',
       needRange: 'Use whole degrees from -20 to 110.',
-      dayRange: (first, last) => `Pick a day from ${first} to ${last}`,
+      dayRange: (first, last) => `Pick a day from ${first} to ${last}.`,
       // The last result stays on screen after a check or a 422.
       staleResult: 'These picks are for the last valid inputs.',
       // The result card.

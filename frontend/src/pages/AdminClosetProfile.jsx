@@ -4,12 +4,20 @@ import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import { CATEGORIES, profileBody, profileForm } from '../lib/closet.js'
-import { btn, field, textarea } from '../components/closetClasses.js'
+import Panel from '../components/Panel.jsx'
 import {
-  CLOSET_WEEK_DAY,
+  btn,
+  field,
+  PROFILE_DAY,
+  PROFILE_FIELDS_2,
+  PROFILE_FIELDS_3,
+  PROFILE_FORM,
+  PROFILE_RANK,
+  PROFILE_WEEK,
+  textarea,
+} from '../components/closetClasses.js'
+import {
   GARMENT_FIELD_LABEL,
-  GARMENT_FIELDSET,
-  GARMENT_FORM,
   GARMENT_FORM_ACTS,
   GARMENT_LABEL,
 } from '../components/intakeFormClasses.js'
@@ -145,179 +153,201 @@ export default function AdminClosetProfile() {
   return (
     <section className="closet-profile">
       {header}
-      <form className={`garment-form ${GARMENT_FORM}`} onSubmit={save}>
-        <fieldset className={GARMENT_FIELDSET}>
-          <legend>{adminCopy.closetProfile.sizes}</legend>
-          {CATEGORIES.map((c) => (
-            <label key={c.value} className={GARMENT_LABEL}>
-              <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
-                {c.plural}
-              </span>
-              <input
-                className={field}
-                type="text"
-                maxLength={40}
-                value={form.sizes[c.value]}
-                onChange={(e) => setIn('sizes', c.value)(e.target.value)}
-              />
-            </label>
-          ))}
-        </fieldset>
+      <form className={`garment-form ${PROFILE_FORM}`} onSubmit={save}>
+        <Panel title={adminCopy.closetProfile.sizes}>
+          <fieldset className={PROFILE_FIELDS_3}>
+            <legend className="sr-only">{adminCopy.closetProfile.sizes}</legend>
+            {CATEGORIES.map((c) => (
+              <label key={c.value} className={GARMENT_LABEL}>
+                <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+                  {c.plural}
+                </span>
+                <input
+                  className={field}
+                  type="text"
+                  maxLength={40}
+                  value={form.sizes[c.value]}
+                  onChange={(e) => setIn('sizes', c.value)(e.target.value)}
+                />
+              </label>
+            ))}
+          </fieldset>
+        </Panel>
 
-        <fieldset className={GARMENT_FIELDSET}>
-          <legend>{adminCopy.closetProfile.coloring}</legend>
-          {COLORING.map(([key, label]) => (
-            <label key={key} className={GARMENT_LABEL}>
-              <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
-                {label}
-              </span>
-              <input
-                className={field}
-                type="text"
-                maxLength={40}
-                value={form.coloring[key]}
-                onChange={(e) => setIn('coloring', key)(e.target.value)}
-              />
-            </label>
-          ))}
-        </fieldset>
+        <Panel title={adminCopy.closetProfile.coloring}>
+          <fieldset className={PROFILE_FIELDS_3}>
+            <legend className="sr-only">
+              {adminCopy.closetProfile.coloring}
+            </legend>
+            {COLORING.map(([key, label]) => (
+              <label key={key} className={GARMENT_LABEL}>
+                <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+                  {label}
+                </span>
+                <input
+                  className={field}
+                  type="text"
+                  maxLength={40}
+                  value={form.coloring[key]}
+                  onChange={(e) => setIn('coloring', key)(e.target.value)}
+                />
+              </label>
+            ))}
+          </fieldset>
+        </Panel>
 
-        <label className={GARMENT_LABEL}>
-          <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
-            {adminCopy.closetProfile.buildFit}
-          </span>
-          <textarea
-            className={textarea}
-            rows={3}
-            maxLength={500}
-            value={form.build_fit}
-            onChange={(e) => set('build_fit')(e.target.value)}
-          />
-        </label>
-        <label className={GARMENT_LABEL}>
-          <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
-            {adminCopy.closetProfile.styleWords}
-          </span>
-          <input
-            className={field}
-            type="text"
-            value={form.style_words}
-            placeholder={adminCopy.closetProfile.styleWordsPlaceholder}
-            onChange={(e) => set('style_words')(e.target.value)}
-          />
-          <span className="muted">
-            {adminCopy.closetProfile.commaSeparated}
-          </span>
-        </label>
-        <label className={GARMENT_LABEL}>
-          <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
-            {adminCopy.closetProfile.dislikes}
-          </span>
-          <input
-            className={field}
-            type="text"
-            value={form.dislikes}
-            placeholder={adminCopy.closetProfile.dislikesPlaceholder}
-            onChange={(e) => set('dislikes')(e.target.value)}
-          />
-          <span className="muted">
-            {adminCopy.closetProfile.commaSeparated}
-          </span>
-        </label>
+        <Panel title={adminCopy.closetProfile.fitStyle} className="grid gap-3">
+          <label className={GARMENT_LABEL}>
+            <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+              {adminCopy.closetProfile.buildFit}
+            </span>
+            <textarea
+              className={textarea}
+              rows={3}
+              maxLength={500}
+              value={form.build_fit}
+              onChange={(e) => set('build_fit')(e.target.value)}
+            />
+          </label>
+          <label className={GARMENT_LABEL}>
+            <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+              {adminCopy.closetProfile.styleWords}
+            </span>
+            <input
+              className={field}
+              type="text"
+              value={form.style_words}
+              placeholder={adminCopy.closetProfile.styleWordsPlaceholder}
+              onChange={(e) => set('style_words')(e.target.value)}
+            />
+            <span className="muted">
+              {adminCopy.closetProfile.commaSeparated}
+            </span>
+          </label>
+          <label className={GARMENT_LABEL}>
+            <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+              {adminCopy.closetProfile.dislikes}
+            </span>
+            <input
+              className={field}
+              type="text"
+              value={form.dislikes}
+              placeholder={adminCopy.closetProfile.dislikesPlaceholder}
+              onChange={(e) => set('dislikes')(e.target.value)}
+            />
+            <span className="muted">
+              {adminCopy.closetProfile.commaSeparated}
+            </span>
+          </label>
+        </Panel>
 
-        <fieldset className={`closet-week ${GARMENT_FIELDSET}`}>
-          <legend>{adminCopy.closetProfile.usualWeek}</legend>
-          {DAYS.map((day, i) => (
-            <div key={day} className={`closet-week-day ${CLOSET_WEEK_DAY}`}>
-              <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
-                {day}
-              </span>
-              <select
-                className={field}
-                aria-label={`${day} occasion`}
-                value={form.weekly_occasions[i]}
-                onChange={(e) => setDay('weekly_occasions', i)(e.target.value)}
-              >
-                {occasions.map((o) => (
-                  <option key={o} value={o}>
-                    {o}
-                  </option>
-                ))}
-              </select>
+        <Panel title={adminCopy.closetProfile.usualWeek}>
+          <fieldset className={`closet-week ${PROFILE_WEEK}`}>
+            <legend className="sr-only">
+              {adminCopy.closetProfile.usualWeek}
+            </legend>
+            {DAYS.map((day, i) => (
+              <div key={day} className={`closet-week-day ${PROFILE_DAY}`}>
+                <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+                  {day}
+                </span>
+                <select
+                  className={field}
+                  aria-label={`${day} occasion`}
+                  value={form.weekly_occasions[i]}
+                  onChange={(e) =>
+                    setDay('weekly_occasions', i)(e.target.value)
+                  }
+                >
+                  {occasions.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+                <label>
+                  <input
+                    type="checkbox"
+                    aria-label={`${day} bike`}
+                    checked={form.weekly_bike[i]}
+                    onChange={(e) => setDay('weekly_bike', i)(e.target.checked)}
+                  />{' '}
+                  Bike
+                </label>
+              </div>
+            ))}
+          </fieldset>
+        </Panel>
+
+        <Panel title={adminCopy.closetProfile.seasonsTurn}>
+          <fieldset className={PROFILE_FIELDS_2}>
+            <legend className="sr-only">
+              {adminCopy.closetProfile.seasonsTurn}
+            </legend>
+            {[
+              ['spring_turn', 'Spring'],
+              ['autumn_turn', 'Autumn'],
+            ].map(([key, label]) => (
+              <label key={key} className={GARMENT_LABEL}>
+                <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+                  {label}
+                </span>
+                <input
+                  className={field}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="04-25"
+                  pattern="\d{2}-\d{2}"
+                  value={form[key]}
+                  onChange={(e) => set(key)(e.target.value)}
+                />
+              </label>
+            ))}
+          </fieldset>
+        </Panel>
+
+        <Panel title={adminCopy.closetProfile.repeatsTagging}>
+          <fieldset className={PROFILE_FIELDS_2}>
+            <legend className="sr-only">
+              {adminCopy.closetProfile.repeatsTagging}
+            </legend>
+            {number('repeat_top_days', 'Days before a top repeats', 1, 30)}
+            {number(
+              'repeat_outfit_weeks',
+              'Weeks before an outfit repeats',
+              1,
+              12,
+            )}
+            {number(
+              'tag_budget',
+              'Photos tagged a night',
+              0,
+              50,
+              '0 turns the nightly tagging off.',
+            )}
+            {number(
+              'plan_budget',
+              adminCopy.closetProfile.planBudget,
+              0,
+              20,
+              adminCopy.closetProfile.planBudgetHelp,
+            )}
+            <div className={`${GARMENT_LABEL} ${PROFILE_RANK}`}>
               <label>
                 <input
                   type="checkbox"
-                  aria-label={`${day} bike`}
-                  checked={form.weekly_bike[i]}
-                  onChange={(e) => setDay('weekly_bike', i)(e.target.checked)}
+                  checked={form.rank_images}
+                  aria-describedby="rank-images-help"
+                  onChange={(e) => set('rank_images')(e.target.checked)}
                 />{' '}
-                Bike
+                {adminCopy.closetProfile.rankImages}
               </label>
-            </div>
-          ))}
-        </fieldset>
-
-        <fieldset className={GARMENT_FIELDSET}>
-          <legend>{adminCopy.closetProfile.seasonsTurn}</legend>
-          {[
-            ['spring_turn', 'Spring'],
-            ['autumn_turn', 'Autumn'],
-          ].map(([key, label]) => (
-            <label key={key} className={GARMENT_LABEL}>
-              <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
-                {label}
+              <span id="rank-images-help" className="muted">
+                {adminCopy.closetProfile.rankImagesHelp}
               </span>
-              <input
-                className={field}
-                type="text"
-                inputMode="numeric"
-                placeholder="04-25"
-                pattern="\d{2}-\d{2}"
-                value={form[key]}
-                onChange={(e) => set(key)(e.target.value)}
-              />
-            </label>
-          ))}
-        </fieldset>
-
-        <fieldset className={GARMENT_FIELDSET}>
-          <legend>{adminCopy.closetProfile.repeatsTagging}</legend>
-          {number('repeat_top_days', 'Days before a top repeats', 1, 30)}
-          {number(
-            'repeat_outfit_weeks',
-            'Weeks before an outfit repeats',
-            1,
-            12,
-          )}
-          {number(
-            'tag_budget',
-            'Photos tagged a night',
-            0,
-            50,
-            '0 turns the nightly tagging off.',
-          )}
-          {number(
-            'plan_budget',
-            adminCopy.closetProfile.planBudget,
-            0,
-            20,
-            adminCopy.closetProfile.planBudgetHelp,
-          )}
-          <div className={GARMENT_LABEL}>
-            <label>
-              <input
-                type="checkbox"
-                checked={form.rank_images}
-                aria-describedby="rank-images-help"
-                onChange={(e) => set('rank_images')(e.target.checked)}
-              />{' '}
-              {adminCopy.closetProfile.rankImages}
-            </label>
-            <span id="rank-images-help" className="muted">
-              {adminCopy.closetProfile.rankImagesHelp}
-            </span>
-          </div>
-        </fieldset>
+            </div>
+          </fieldset>
+        </Panel>
 
         {error && (
           <p className="admin-error" role="alert">

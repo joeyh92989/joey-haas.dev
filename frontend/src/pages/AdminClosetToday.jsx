@@ -1001,6 +1001,7 @@ export default function AdminClosetToday() {
               },
             ]}
             togglesLabel="Getting there"
+            labelled
             value={choice}
             onChange={changeChoice}
             disabled={busy}
