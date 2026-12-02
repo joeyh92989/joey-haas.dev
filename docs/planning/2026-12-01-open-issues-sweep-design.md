@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: fix + UI/UX (mixed sweep)
 mode: auto
 ---
@@ -90,3 +90,13 @@ security review for PRs 1, 3 and 5. Findings fixed, CI read, squash merge, Deplo
 
 **Ship notes:** no migrations. PR 4 may add response fields (additive). PR 1 changes production
 response headers; smoke and a camera/CORS check after deploy.
+
+## Outcome
+
+Shipped as PRs #687 #688 #689 #690 #691 #692 #693 #694 #695 #696, plus #697 (a timing-flaky
+closet test made deterministic after it failed an unrelated PR). Every PR had an Opus review;
+reviews found real defects in most (a missed cache-clear path, the paid-fallback double call, a
+Try-now target dropped by the queue filter, an unlocked plan re-read, hidden Daily rejections, an
+uncredited Comic Vine cover). Re-plans: #645's closet route waited for #689; #696 made dark
+`--sunken` darker than the new `--bg` so recessed surfaces stay recessed. Lessons are in
+`docs/learnings.md` (2026-12-01).
