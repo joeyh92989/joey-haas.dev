@@ -524,3 +524,27 @@ async def test_search_issues_maps_hits(monkeypatch):
             cv_id=5, volume_name="", number="12.1", name=None, thumb_url=None, year=None
         ),
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_transport_error_never_leaks_the_api_key(monkeypatch):
+    # httpx puts the full request URL, query string included, in its messages.
+    import httpx2
+
+    class _Boom:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def get(self, url, params=None, headers=None):
+            raise httpx2.ConnectError(f"failed {url}?api_key={params['api_key']}")
+
+    monkeypatch.setattr("sources.comicvine.httpx2.AsyncClient", lambda **_: _Boom())
+    with pytest.raises(SourceError) as raised:
+        await ComicVineSource(_config(comicvine_api_key="s3cret-key")).search("x")
+    assert "s3cret-key" not in str(raised.value)
+    assert "ConnectError" in str(raised.value)
+    assert raised.value.__cause__ is None
+    assert raised.value.__suppress_context__

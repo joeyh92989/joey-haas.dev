@@ -692,3 +692,64 @@ async def test_hitting_the_page_cap_is_logged(monkeypatch, caplog):
     with caplog.at_level("WARNING", logger="sources.igdb"):
         await IgdbSource(_config()).upcoming([508], now=1790000000)
     assert "later release dates not read" in caplog.text
+
+
+class _BoomClient:
+    def __init__(self, seen: list[dict]):
+        self._seen = seen
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        return False
+
+    async def post(self, url, **kwargs):
+        import httpx2
+
+        self._seen.append(kwargs)
+        raise httpx2.ConnectError(f"failed {url}?client_secret=s3cret-value")
+
+
+@pytest.mark.asyncio
+async def test_a_token_transport_error_never_leaks_the_secret(monkeypatch):
+    seen: list[dict] = []
+    monkeypatch.setattr(
+        "sources.igdb.httpx2.AsyncClient", lambda **_: _BoomClient(seen)
+    )
+    with pytest.raises(SourceUnavailable) as raised:
+        await IgdbSource(_config(igdb_client_secret="s3cret-value")).search("x")
+    assert "s3cret-value" not in str(raised.value)
+    assert "ConnectError" in str(raised.value)
+    assert raised.value.__cause__ is None
+
+
+@pytest.mark.asyncio
+async def test_token_credentials_go_in_the_post_body_not_the_url(monkeypatch):
+    seen: list[dict] = []
+    monkeypatch.setattr(
+        "sources.igdb.httpx2.AsyncClient", lambda **_: _BoomClient(seen)
+    )
+    with pytest.raises(SourceUnavailable):
+        await IgdbSource(_config(igdb_client_secret="s3cret-value")).search("x")
+    assert "params" not in seen[0]
+    assert seen[0]["data"]["client_secret"] == "s3cret-value"
+
+
+@pytest.mark.asyncio
+async def test_a_query_transport_error_never_leaks_the_token(monkeypatch):
+    import httpx2
+
+    class _QueryBoom(_RecordingClient):
+        async def post(self, url, **kwargs):
+            if "twitch" in url:
+                return _FakeResponse(200, {"access_token": "tok-123"})
+            raise httpx2.ConnectError(f"failed {url} Bearer tok-123")
+
+    monkeypatch.setattr(
+        "sources.igdb.httpx2.AsyncClient", lambda **_: _QueryBoom([], {})
+    )
+    with pytest.raises(SourceUnavailable) as raised:
+        await IgdbSource(_config()).search("x")
+    assert "tok-123" not in str(raised.value)
+    assert raised.value.__cause__ is None
