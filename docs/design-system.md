@@ -360,8 +360,9 @@ nothing, and a test holds the page to it. The owner edits tags with the
 
 Text that comes from Comic Vine says so once, in the smallest type, at the
 page end ("Cover and description from Comic Vine."). A description does not add
-a second line over it. A book page with no cover of its own and no description
-from Comic Vine carries no credit. An empty description shows nothing on a
+a second line over it. A book page shows the credit whenever it shows any Comic
+Vine data (its cover, the series cover it falls back to, or a description); a
+manual book with none carries no credit. An empty description shows nothing on a
 series page; an issue or book page says plainly that Comic Vine has none.
 
 ## Widths

@@ -274,7 +274,10 @@ export default function ComicIssue({ id, n }) {
             <dd>{readFact}</dd>
           </dl>
 
-          <ComicDescription paragraphs={page.description} />
+          <ComicDescription
+            paragraphs={page.description}
+            empty={COPY.noDescription}
+          />
 
           {signedIn && stored && (
             <OwnerControls

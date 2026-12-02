@@ -280,12 +280,23 @@ describe('ComicVolume', () => {
     expect(screen.queryByRole('img')).toBeNull()
   })
 
-  it('credits Comic Vine once, and not at all with nothing from it (#669)', async () => {
+  it('credits Comic Vine once when the page shows its data (#669)', async () => {
     stubApi()
-    const { unmount } = renderVolume()
+    renderVolume()
     await screen.findByRole('heading', { level: 1 })
     expect(screen.getAllByRole('link', { name: 'Comic Vine' })).toHaveLength(1)
-    unmount()
+  })
+
+  it('credits the series cover fallback even with no description (#669)', async () => {
+    stubApi({
+      page: { volume: { cover_url: null, large_url: null, description: [] } },
+    })
+    renderVolume()
+    await screen.findByText('Comic Vine has no description for this book.')
+    expect(screen.getAllByRole('link', { name: 'Comic Vine' })).toHaveLength(1)
+  })
+
+  it('has no credit for a manual book with no Comic Vine data (#669)', async () => {
     stubApi({
       page: {
         title: { cover_url: null },

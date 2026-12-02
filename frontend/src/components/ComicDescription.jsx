@@ -14,13 +14,10 @@ const COPY = spine.comics.issue
  *
  * @param {object} props
  * @param {string[]} props.paragraphs
- * @param {string} [props.empty] - The line for no description, in the page's
+ * @param {string} props.empty - The line for no description, in the page's
  *   own words ("this issue" or "this book").
  */
-export default function ComicDescription({
-  paragraphs,
-  empty = COPY.noDescription,
-}) {
+export default function ComicDescription({ paragraphs, empty }) {
   const [open, setOpen] = useState(false)
   if (!paragraphs.length)
     return (

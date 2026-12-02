@@ -213,9 +213,9 @@ export default function ComicVolume({ id, slug }) {
   // A book with no cover of its own shows the series' (#669).
   const cover = own || title.cover_url
   const kicker = [title.title, title.publisher].filter(Boolean).join(' · ')
-  // Comic Vine's words and picture are on the page only with a cover of the
-  // book's own or a description; otherwise there is nothing to credit.
-  const credited = Boolean(own) || volume.description.length > 0
+  // Any Comic Vine data on the page (a cover, the series' too, or a
+  // description) earns the one credit; a manual book with none shows none.
+  const credited = Boolean(cover) || volume.description.length > 0
   // Read to the end acts on the first collected range on this very title.
   const range =
     collects.find((entry) => entry.link?.item_id === title.id)?.link ?? null
