@@ -110,7 +110,7 @@ export const CTL_BAR_START = 'flex flex-wrap items-center gap-x-3 gap-y-2'
 
 /** The Filters button: a chip with its own 44px target and ring. */
 export const FILTERS_BUTTON =
-  'min-h-11 aria-expanded:border-foreground aria-expanded:font-medium aria-expanded:text-foreground'
+  'min-h-11 rounded-md aria-expanded:border-foreground aria-expanded:font-medium aria-expanded:text-foreground'
 
 /** The filter groups' panel, opened by the Filters button. */
 export const FILTERS_PANEL = 'pt-1'
@@ -168,10 +168,13 @@ export const SKELETON_LINE_SHORT = 'w-[60%]'
 /** The sort control: chips or a select, and Shuffle. */
 export const SORT_CONTROL = 'flex flex-wrap items-center gap-2'
 export const SORT_OPTIONS = 'flex flex-wrap gap-2'
+/** The worded direction button beside the select: the select's shape and
+ *  height, so the row reads as one set of controls. */
+export const SORT_BUTTON = 'min-h-11 rounded-md'
 export const SORT_SELECT =
   'flex items-center gap-2 text-[0.8125rem] text-muted-foreground'
 export const SORT_SELECT_FIELD =
-  'rounded-lg border border-border bg-card px-2 py-1 text-[0.875rem] text-foreground [font-family:inherit] [font-style:inherit] [font-weight:inherit] [line-height:inherit]'
+  'min-h-11 rounded-md border border-border bg-card px-2 py-1 text-[0.875rem] text-foreground [font-family:inherit] [font-style:inherit] [font-weight:inherit] [line-height:inherit]'
 
 /** The labelled filter rows. */
 export const CHIP_ROWS = 'flex flex-col gap-2'

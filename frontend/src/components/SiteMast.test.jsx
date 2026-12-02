@@ -218,3 +218,12 @@ describe('SiteMast search button', () => {
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull()
   })
 })
+
+describe('SiteMast theme toggle (#651)', () => {
+  it('is 44px wide on a phone', () => {
+    renderAt()
+    expect(
+      screen.getByRole('button', { name: 'Switch to light theme' }).className,
+    ).toMatch(/max-\[700px\]:min-w-11/)
+  })
+})

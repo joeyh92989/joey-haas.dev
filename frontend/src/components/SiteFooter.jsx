@@ -10,7 +10,7 @@ import { cx } from '../lib/cx.js'
  * carries it, so the separators stay where they are.
  */
 const FOOTER_P =
-  'm-0 [&_a]:inline-block [&_a]:leading-6 [&_a]:text-foreground [&_a]:decoration-primary'
+  'm-0 [&_a]:inline-block [&_a]:leading-6 [&_a]:text-foreground [&_a]:decoration-primary max-[700px]:[&_a]:inline-flex max-[700px]:[&_a]:min-h-11 max-[700px]:[&_a]:items-center'
 
 /**
  * The site footer: a credit line and the contact links, at the two ends of

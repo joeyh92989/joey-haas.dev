@@ -88,7 +88,7 @@ export const RUN_KEY_SWATCH = {
     missing:
       'inline-block h-[0.6rem] w-[0.9rem] rounded-[2px] border-[1.5px] border-(--run-missing)',
     upcoming:
-      'inline-block h-[0.6rem] w-[0.9rem] rounded-[2px] border-transparent [background:var(--hatch)]',
+      'inline-block h-[0.6rem] w-[0.9rem] rounded-[2px] border border-(--run-missing) [background:var(--hatch)]',
     readbar:
       'inline-block h-[3px] w-[0.9rem] rounded-[2px] border-transparent bg-(--text-2)',
     skip: 'inline-block h-[0.6rem] w-[0.9rem] rounded-[2px] border-[1.5px] border-dashed border-(--run-missing)',
@@ -100,7 +100,7 @@ export const RUN_KEY_SWATCH = {
     missing:
       'inline-block h-[0.9rem] w-[0.9rem] rounded-[2px] border border-(--run-missing)',
     upcoming:
-      'inline-block h-[0.9rem] w-[0.9rem] rounded-[2px] border border-transparent text-(--text) [background:var(--hatch)]',
+      'inline-block h-[0.9rem] w-[0.9rem] rounded-[2px] border border-(--run-missing) text-(--text) [background:var(--hatch)]',
     skip: 'inline-block h-[0.9rem] w-[0.9rem] rounded-[2px] border-[1.5px] border-dashed border-(--run-missing)',
     book: 'inline-block h-[0.9rem] w-[1.4rem] rounded-[2px] border border-(--chart-2) border-l-4 border-l-(--text-2) bg-(--accent-soft)',
   },

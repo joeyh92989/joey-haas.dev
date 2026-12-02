@@ -208,11 +208,14 @@ export default function Home() {
             Work
           </h2>
           <Link to="/projects">
-            Project details <span aria-hidden="true">→</span>
+            Project details
+            <span aria-hidden="true" className="ms-1">
+              →
+            </span>
           </Link>
         </div>
         <ul
-          className="m-0 grid list-none grid-cols-1 gap-5 p-0 min-[981px]:grid-cols-3"
+          className="m-0 grid list-none grid-cols-1 items-start gap-5 p-0 min-[981px]:grid-cols-3"
           role="list"
         >
           {records.map((record, i) => (
@@ -251,10 +254,16 @@ export default function Home() {
           </h2>
           <span className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
             <Link to="/about">
-              Full history <span aria-hidden="true">→</span>
+              Full history
+              <span aria-hidden="true" className="ms-1">
+                →
+              </span>
             </Link>
             <a href="/resume.pdf">
-              Full resume (PDF) <span aria-hidden="true">→</span>
+              Full resume (PDF)
+              <span aria-hidden="true" className="ms-1">
+                →
+              </span>
             </a>
           </span>
         </div>

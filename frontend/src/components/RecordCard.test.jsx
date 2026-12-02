@@ -26,10 +26,24 @@ describe('CatalogueNumber', () => {
 })
 
 describe('StatusMark', () => {
-  it.each(['live', 'finished'])('fills the mark when %s', (status) => {
+  it.each([
+    ['live', 'bg-highlight'],
+    ['active', 'bg-(--status-active)'],
+    ['finished', 'bg-foreground'],
+  ])('fills the mark when %s, in its own fill (#653)', (status, fill) => {
     render(<StatusMark status={status}>Word</StatusMark>)
     expect(box()).toHaveAttribute('data-filled', 'true')
-    expect(box().className).toContain('bg-highlight')
+    expect(box().className).toContain(fill)
+  })
+
+  it('gives Playing, Finished and live three different fills (#653)', () => {
+    const fills = ['live', 'active', 'finished'].map((status) => {
+      const { unmount } = render(<StatusMark status={status}>W</StatusMark>)
+      const fill = box().className.match(/bg-\S+/)[0]
+      unmount()
+      return fill
+    })
+    expect(new Set(fills).size).toBe(3)
   })
 
   it.each(['backlog', 'paused', 'abandoned', 'planned', undefined])(
@@ -37,7 +51,7 @@ describe('StatusMark', () => {
     (status) => {
       render(<StatusMark status={status}>Word</StatusMark>)
       expect(box()).toHaveAttribute('data-filled', 'false')
-      expect(box().className).not.toContain('bg-highlight')
+      expect(box().className).not.toMatch(/bg-/)
     },
   )
 
@@ -88,6 +102,15 @@ describe('RecordCard', () => {
     expect(cls).toContain('border-l-primary')
     expect(cls).toContain('border-border')
     expect(cls).not.toMatch(/shadow|ring-/)
+  })
+
+  it('draws no strip, rule or gap when it has neither number nor label (#652)', () => {
+    render(
+      <RecordCard data-testid="card">
+        <p>Body</p>
+      </RecordCard>,
+    )
+    expect(screen.getByTestId('card').querySelector('[data-strip]')).toBeNull()
   })
 
   it('omits the number when none is given (not a collection)', () => {

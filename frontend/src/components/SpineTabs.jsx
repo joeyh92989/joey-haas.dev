@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { spine } from '../content/spine.js'
 import { hasComics, hasGames } from '../lib/snapshotPresence.js'
@@ -24,6 +24,8 @@ export default function SpineTabs({ games = hasGames, comics = hasComics }) {
   const { how } = spine.tabs
   const nav = useRef(null)
   const { pathname } = useLocation()
+  // Fade the left edge once the row is scrolled (#652).
+  const [scrolled, setScrolled] = useState(false)
   // On a phone the row scrolls sideways; keep the current tab fully in view,
   // clear of the edge fade. This moves only the row's own scrollLeft:
   // scrollIntoView would also scroll the page. A row that does not overflow
@@ -42,9 +44,18 @@ export default function SpineTabs({ games = hasGames, comics = hasComics }) {
       row.scrollLeft = end - row.clientWidth + fade
     }
   }, [pathname])
+  useEffect(() => {
+    const row = nav.current
+    if (!row) return undefined
+    const update = () => setScrolled(row.scrollLeft > 0)
+    update()
+    row.addEventListener('scroll', update, { passive: true })
+    return () => row.removeEventListener('scroll', update)
+  }, [pathname])
   return (
     <nav
       ref={nav}
+      data-scrolled={scrolled || undefined}
       className={`spine-tabs ${SPINE_TABS}`}
       aria-label={`${spine.name} sections`}
     >

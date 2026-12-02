@@ -285,3 +285,48 @@ describe.each(Object.keys(THEMES))(
     })
   },
 )
+
+// Dark ground and card (#653): the card must read as raised off the page, and
+// the card's text and link colours keep headroom over AA rather than
+// sitting a hundredth above it.
+describe('dark surface separation (#653)', () => {
+  it('keeps --sunken darker than the ground, so a recess still reads as sunk', () => {
+    const lum = (token) => luminance(rgb(resolve(THEMES.dark, token)))
+    expect(lum('--sunken')).toBeLessThan(lum('--bg'))
+    expect(measure('dark', '--bg', '--sunken')).toBeGreaterThanOrEqual(1.15)
+  })
+
+  it.each(['--bg', '--surface'])(
+    'keeps the loading block (--skeleton) visible on %s',
+    (ground) => {
+      expect(measure('dark', '--skeleton', ground)).toBeGreaterThanOrEqual(1.3)
+    },
+  )
+
+  // The run key's not-out-yet swatch sits on the page: the black hatch alone
+  // is 1.6:1 there, so its border (--run-missing) is the 3:1 mark.
+  it.each(Object.keys(THEMES))(
+    'draws the not-out-yet key swatch border (--run-missing) as a 3:1 mark on --bg, %s',
+    (theme) => {
+      expect(measure(theme, '--run-missing', '--bg')).toBeGreaterThanOrEqual(3)
+    },
+  )
+
+  it('keeps the card at least 1.8:1 off the ground', () => {
+    expect(measure('dark', '--bg', '--surface')).toBeGreaterThanOrEqual(1.8)
+  })
+
+  it.each(['--accent-text', '--ok-text', '--badge'])(
+    'keeps %s at least 5:1 on --surface in the dark theme',
+    (token) => {
+      expect(measure('dark', token, '--surface')).toBeGreaterThanOrEqual(5)
+    },
+  )
+
+  it('sets the primary text clearly apart from the muted text on the card', () => {
+    const gap =
+      measure('dark', '--text', '--surface') /
+      measure('dark', '--text-2', '--surface')
+    expect(gap).toBeGreaterThanOrEqual(1.3)
+  })
+})

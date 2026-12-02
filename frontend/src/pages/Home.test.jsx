@@ -224,6 +224,20 @@ describe('Home', () => {
     expect(within(work).queryByText(/All projects/)).toBeNull()
   })
 
+  it('keeps a gap before each section arrow, and lets Work cards keep their own height (#653)', () => {
+    renderHome()
+    for (const name of ['Work', 'Experience']) {
+      const region = screen.getByRole('region', { name })
+      for (const arrow of region.querySelectorAll('a > span[aria-hidden]')) {
+        expect(arrow.className).toContain('ms-1')
+      }
+    }
+    const list = within(screen.getByRole('region', { name: 'Work' })).getByRole(
+      'list',
+    )
+    expect(list.className).toContain('items-start')
+  })
+
   it('shows the public figures in the Guild row and links About', () => {
     renderHome()
     const experience = screen.getByRole('region', { name: 'Experience' })

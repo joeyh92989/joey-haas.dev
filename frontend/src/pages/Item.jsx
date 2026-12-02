@@ -931,10 +931,7 @@ function ItemView({
             className="[&_h1]:m-0 [&_h1]:mb-1 [&_.kicker]:mb-1"
           />
           <p className="item-status mt-1 mb-0" data-status={item.status}>
-            <StatusMark
-              status={item.status === 'active' ? 'live' : item.status}
-              className="text-sm!"
-            >
+            <StatusMark status={item.status} className="text-sm!">
               {statusInWords(item)}
             </StatusMark>
           </p>

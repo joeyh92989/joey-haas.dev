@@ -6,6 +6,7 @@ import { PROSE_H1, SECTION_HEAD } from '../components/prose-classes.js'
 import PosterCard from '../components/PosterCard.jsx'
 import PosterGrid from '../components/PosterGrid.jsx'
 import AgainTag from '../components/AgainTag.jsx'
+import CoverImage from '../components/CoverImage.jsx'
 import Rating from '../components/Rating.jsx'
 import { spine } from '../content/spine.js'
 import { timeWord } from '../lib/finishes.js'
@@ -22,6 +23,33 @@ const ROW = 'border-b border-line-card py-3'
 function utc(isoDate) {
   const [year, month, day] = isoDate.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day))
+}
+
+/**
+ * The one game being played, as a horizontal card: a lone poster tile would
+ * be about 100px wide and cut its title short (#652). Cover left, the whole
+ * title, platform and year right; the card is one link.
+ */
+function PlayingCard({ item }) {
+  const meta = [item.platform, item.year].filter(Boolean).join(' · ')
+  return (
+    <RecordCard className="relative max-w-[45rem] has-[a:hover]:border-y-foreground has-[a:hover]:border-r-foreground">
+      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-4 p-4">
+        <span className="block">
+          <CoverImage src={item.cover_url} type={item.type} alt="" />
+        </span>
+        <div className="min-w-0">
+          <Link
+            to={itemPath(item)}
+            className="font-heading text-xl leading-tight font-medium text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-ring"
+          >
+            {item.title}
+          </Link>
+          {meta && <p className="muted mt-1 mb-0">{meta}</p>}
+        </div>
+      </div>
+    </RecordCard>
+  )
 }
 
 function finishedOn(isoDate) {
@@ -97,13 +125,17 @@ export default function Now() {
           <h2 id="now-playing" className={SECTION_HEAD}>
             Playing
           </h2>
-          <PosterGrid
-            items={playing}
-            size="compact"
-            renderCard={(item) => (
-              <PosterCard item={item} to={itemPath(item)} />
-            )}
-          />
+          {playing.length === 1 ? (
+            <PlayingCard item={playing[0]} />
+          ) : (
+            <PosterGrid
+              items={playing}
+              size="compact"
+              renderCard={(item) => (
+                <PosterCard item={item} to={itemPath(item)} />
+              )}
+            />
+          )}
         </section>
       )}
 

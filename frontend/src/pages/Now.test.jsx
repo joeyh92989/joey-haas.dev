@@ -119,6 +119,27 @@ describe('Now', () => {
     ).toHaveAttribute('href', '/shelf/feed.xml')
   })
 
+  it('draws a lone playing game as a card, several as posters (#652)', async () => {
+    snapshots.items = [
+      item('1', { title: 'Lies of P: Complete Edition', status: 'active' }),
+    ]
+    const { unmount } = renderPage()
+    await screen.findByRole('heading', { name: 'Playing' })
+    expect(document.querySelector('.poster-card')).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Lies of P: Complete Edition' }),
+    ).toHaveAttribute('href', '/shelf/1/')
+    unmount()
+
+    snapshots.items = [
+      item('1', { title: 'Hades II', status: 'active' }),
+      item('2', { title: 'Pikmin 4', status: 'active' }),
+    ]
+    renderPage()
+    await screen.findByRole('heading', { name: 'Playing' })
+    expect(document.querySelectorAll('.poster-card')).toHaveLength(2)
+  })
+
   it('falls back to the first Tonight pick when nothing is pinned', async () => {
     snapshots.items = [item('1', { title: 'Hades II', status: 'active' })]
     snapshots.next = {

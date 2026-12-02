@@ -508,6 +508,14 @@ describe('Comics', () => {
     expect(document.querySelector('.poster-grid')).toBeInTheDocument()
   })
 
+  it('names the search field for the browser (#651)', () => {
+    mockComics({ data: COMICS, live: true, failed: false })
+    renderPage()
+    const field = screen.getByRole('searchbox')
+    expect(field).toHaveAttribute('id', 'shelf-search')
+    expect(field).toHaveAttribute('name', 'q')
+  })
+
   it('searches titles by title', async () => {
     mockComics({ data: COMICS, live: true, failed: false })
     renderPage()

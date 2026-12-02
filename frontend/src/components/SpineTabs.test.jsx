@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -73,5 +73,17 @@ describe('SpineTabs', () => {
     expect(scrollIntoView).not.toHaveBeenCalled()
     for (const spy of spies) spy.mockRestore()
     delete Element.prototype.scrollIntoView
+  })
+
+  it('fades the left edge only once the row has scrolled (#652)', () => {
+    renderTabs()
+    const row = screen.getByRole('navigation', { name: /sections/ })
+    expect(row).not.toHaveAttribute('data-scrolled')
+    row.scrollLeft = 40
+    fireEvent.scroll(row)
+    expect(row).toHaveAttribute('data-scrolled', 'true')
+    row.scrollLeft = 0
+    fireEvent.scroll(row)
+    expect(row).not.toHaveAttribute('data-scrolled')
   })
 })

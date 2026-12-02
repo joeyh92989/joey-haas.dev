@@ -41,7 +41,7 @@ export default function ComicFigures({
   const showVolumesMissing =
     volumesMissing != null && (volumesMissing > 0 || hasLine)
   return (
-    <StatTiles label={label}>
+    <StatTiles label={label} balanced>
       <StatTile
         label={fig.series}
         value={series}

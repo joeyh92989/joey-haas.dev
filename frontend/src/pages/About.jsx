@@ -73,6 +73,7 @@ export default function About() {
                   href="/resume.pdf"
                   download="Joey Haas Resume.pdf"
                   aria-label="Resume PDF"
+                  className="max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center"
                 >
                   PDF <span aria-hidden="true">↓</span>
                 </a>
@@ -177,7 +178,7 @@ export default function About() {
             <a
               href="/resume.pdf"
               download="Joey Haas Resume.pdf"
-              className={buttonVariants({ variant: 'outline' })}
+              className={`${buttonVariants({ variant: 'outline' })} max-[700px]:min-h-11`}
             >
               Download the full resume (PDF)
             </a>

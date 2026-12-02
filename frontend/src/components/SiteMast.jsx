@@ -84,7 +84,7 @@ export default function SiteMast({
           )}
           <button
             type="button"
-            className={mastButton()}
+            className={`${mastButton()} max-[700px]:min-w-11`}
             aria-label={`Switch to ${target} theme`}
             onClick={onToggleTheme}
           >

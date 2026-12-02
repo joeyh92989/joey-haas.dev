@@ -29,9 +29,16 @@
   /* The opaque stop of a mask-image gradient: only its alpha is read, so it
      is the same in both themes and is the one raw hex outside a palette. */
   --mask-opaque: #000;
-  --bg: #4e4e4d;
+  /* Ground and card (#653): the page is deep graphite and the card stays the
+     mid grey, 1.94:1 apart (it was 1.21), so a card reads as raised and
+     the rules inside it can stay soft. The card cannot go deeper: the comic
+     runs' black hatch is a 3:1 mark on it (--hatch-stripe, tested). --sunken,
+     the recess (a meter's track, the admin rail, a photo placeholder, the
+     map's land), stays darker than both so it still reads as sunk: 1.17
+     under the ground, 2.28 under the card. */
+  --bg: #2f2f2e;
   --surface: #5a5a59;
-  --sunken: #464645;
+  --sunken: #232322;
   --line: #a6a5a2;
   /* Rules and outlines inside cards. Not used by the legacy sheet: it is
      wired by the card components (#528). */
@@ -40,24 +47,24 @@
      3:1: every control it outlines carries its own label. */
   --line-strong: #a6a5a2;
   /* Measured, dark, lowest of --bg / --surface / --sunken / --accent-soft:
-     text 6.28, text-2 4.89, text-3 4.89 (the designer's muted colour for
-     both); --accent as a mark is 3.49 on --surface, 4.21 on --bg, 4.77 on
-     --sunken and --accent-soft (use --accent-text for text). */
-  --text: #f5f4f1;
+     text 6.68, text-2 4.89, text-3 4.89 (the designer's muted colour for
+     both); --accent as a mark is 3.49 on --surface, 6.77 on --bg, 5.75 on
+     --sunken, 4.77 on --accent-soft (use --accent-text for text). */
+  --text: #fcfbf9;
   --text-2: #dad9d5;
   --text-3: #dad9d5;
   --accent: #f7a391;
   /* --accent-ink on --accent 7.16; --bg on --text (pressed chips, the
-     monogram) 7.57. */
+     monogram) 12.96. */
   --accent-ink: #2b2b2a;
   /* The accent as TEXT (links, labels): --accent itself is only a fill, edge
-     or underline here. 4.52 on --surface, 5.46 on --bg, 6.19 on --sunken,
-     6.18 on --accent-soft. */
-  --accent-text: #fac5b9;
+     or underline here. 5.26 on --surface, 10.22 on --bg, 8.68 on --sunken,
+     7.20 on --accent-soft. */
+  --accent-text: #fdd9d0;
   /* --ok and --warn as text; their marks stay on --ok and --warn. --ok-text
-     4.53 on --surface, 5.47 on --bg, 6.20 on --sunken; --warn-text is the
+     5.20 on --surface, 10.08 on --bg, 8.57 on --sunken; --warn-text is the
      badge colour. */
-  --ok-text: #a4debf;
+  --ok-text: #bfe9d2;
   --warn-text: var(--badge);
   /* The highlighter: a status mark's fill, with its own text colour. */
   --highlight: #ffd84a;
@@ -72,16 +79,16 @@
   --warn: #e3a94a;
   /* The admin area badge (9px numerals): --badge-ink on --badge 9.24. The
      colour is also text on the page, the card and the rail: --badge on --bg
-     5.43, --surface 4.50, --sunken 6.16. --warn (3.30 on --surface) is a
+     10.03, --surface 5.17, --sunken 8.52. --warn (3.30 on --surface) is a
      mark only, so the badge is its own lighter value. */
-  --badge: #eecc93;
+  --badge: #f4dcb0;
   --badge-ink: #2b2b2a;
   --chart: #a9c8f7;
   --chart-2: #98adcc;
   /* The tour's redaction stripe. On the mid-grey card the lighter stripe is
      the mark (a darker one cannot reach 3:1 there): 3.01 on --surface. Tour
      pill borders use ok 3.21, warn 3.30, accent 3.49 above; the New badge,
-     --accent-text on --bg, is 5.46. */
+     --accent-text on --bg, is 10.22. */
   --redact: repeating-linear-gradient(135deg, #a5acb5 0 6px, #464645 6px 12px);
   /* Comic runs. Missing issues are non-text marks on --surface, built on the
      redaction stripe's mark colour: 3.01. The lanes' hollow missing outline
@@ -132,7 +139,10 @@
   --gc-beige: #d8c8a8;
   --gc-tan: #b89468;
   --overlay: color-mix(in srgb, var(--bg) 60%, transparent);
-  --skeleton: var(--sunken);
+  /* Loading blocks sit on the ground and on the card, so they are their own
+     mid tone, 1.37 off --bg and 1.41 off --surface (--sunken is darker than
+     both). */
+  --skeleton: #444443;
   /* The search dialog's highlighted row, under an --accent inset bar.
      Computed from the tokens, dark: row title 8.59, sub line 6.69, accent
      bar 4.77 on it; group label 4.89 on --surface. */

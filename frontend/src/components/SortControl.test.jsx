@@ -204,3 +204,15 @@ describe('SortControl by default', () => {
     })
   })
 })
+
+describe('SortControl touch targets (#651)', () => {
+  it('gives the select and the worded direction one height and shape', () => {
+    renderSort()
+    const select = screen.getByRole('combobox', { name: 'Sort' })
+    const flip = screen.getByRole('button', { name: /Order:/ })
+    expect(select.className).toMatch(/(^| )min-h-11( |$)/)
+    expect(select.className).toMatch(/rounded-md/)
+    expect(flip.className).toMatch(/rounded-md/)
+    expect(flip.className).toMatch(/(^| )min-h-11( |$)/)
+  })
+})

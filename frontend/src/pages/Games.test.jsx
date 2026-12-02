@@ -395,6 +395,12 @@ describe('Games', () => {
     expect(gridTitles()).toHaveLength(2)
   })
 
+  it('names the search field for the browser (#651)', async () => {
+    stubApi()
+    await renderReady()
+    expect(screen.getByRole('searchbox')).toHaveAttribute('name', 'q')
+  })
+
   it('clears a search with Clear filters', async () => {
     stubApi()
     await renderReady()
