@@ -73,9 +73,10 @@ export default function StatTile({ label, value, detail, children }) {
  * @param {string} [props.label] An accessible name for the row.
  * @param {boolean} [props.figures] Tiles hold composite `children`: fit as
  *   many as the width allows rather than four across.
- * @param {boolean} [props.balanced] Match the desktop columns to the tile
- *   count (3 in three, 6 as 3 + 3, 5 in five, otherwise four) and span an odd
- *   last tile across a narrow screen's two columns (#653).
+ * @param {boolean} [props.balanced] Match the columns to the tile count (3 in
+ *   three, 6 as 3 + 3, 5 in five, 7 as four with the last spanning two,
+ *   otherwise four) by the row's own width, and span an odd last tile across
+ *   a narrow row's two columns (#653).
  * @param {string} [props.margin] The row's margin classes, in place of the
  *   default space below (/stats puts it above).
  * @param {import('react').ReactNode} props.children `StatTile`s.
@@ -88,7 +89,7 @@ export function StatTiles({
   children,
 }) {
   const count = Children.toArray(children).length
-  const columns = count === 3 || count === 5 ? count : count === 6 ? 3 : 4
+  const columns = [3, 5, 7].includes(count) ? count : count === 6 ? 3 : 4
   const list = (
     <dl
       className={
@@ -107,11 +108,14 @@ export function StatTiles({
       {children}
     </dl>
   )
+  // A balanced row measures its own width, so it sits in a container.
+  const boxed =
+    balanced && !figures ? <div className="@container">{list}</div> : list
   return label ? (
     <div role="group" aria-label={label}>
-      {list}
+      {boxed}
     </div>
   ) : (
-    list
+    boxed
   )
 }

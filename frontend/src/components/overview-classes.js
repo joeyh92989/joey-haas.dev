@@ -10,16 +10,19 @@
 export const STAT_TILES =
   'grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4 max-[900px]:grid-cols-[1fr_1fr]'
 
-/** A balanced row (#653): the desktop column count matches the tile count, so
- *  no column trails empty (three tiles in three columns, six in 3 + 3), and on
- *  a narrow screen an odd last tile spans both columns, not half a row. Each
- *  class is written whole for Tailwind's scan. */
+/** A balanced row (#653): the column count matches the tile count, so no
+ *  column trails empty (three tiles in three columns, six in 3 + 3, seven in
+ *  4 with the last spanning two), and on a narrow container an odd last tile
+ *  spans both columns, not half a row. The breakpoints are the row's own
+ *  width (container queries), so the same row in the admin's narrower page
+ *  frame steps down early. Each class is written whole for Tailwind's scan. */
 export const STAT_TILES_BALANCED =
-  'grid grid-cols-[1fr_1fr] gap-4 [&>:last-child:nth-child(odd)]:col-span-2 min-[901px]:[&>:last-child:nth-child(odd)]:col-span-1'
+  'grid grid-cols-[1fr_1fr] gap-4 [&>:last-child:nth-child(odd)]:col-span-2'
 export const STAT_TILES_BALANCED_COLUMNS = {
-  3: 'min-[901px]:grid-cols-[repeat(3,minmax(0,1fr))]',
-  4: 'min-[901px]:grid-cols-[repeat(4,minmax(0,1fr))]',
-  5: 'min-[901px]:grid-cols-[repeat(5,minmax(0,1fr))]',
+  3: '@min-[40rem]:grid-cols-[repeat(3,minmax(0,1fr))] @min-[40rem]:[&>:last-child:nth-child(odd)]:col-span-1',
+  4: '@min-[48rem]:grid-cols-[repeat(4,minmax(0,1fr))] @min-[48rem]:[&>:last-child:nth-child(odd)]:col-span-1',
+  5: '@min-[64rem]:grid-cols-[repeat(5,minmax(0,1fr))] @min-[64rem]:[&>:last-child:nth-child(odd)]:col-span-1',
+  7: '@min-[48rem]:grid-cols-[repeat(4,minmax(0,1fr))] @min-[48rem]:[&>:last-child:nth-child(odd)]:col-span-2',
 }
 
 /** The default space under a row of tiles; `StatTiles` takes `margin` to

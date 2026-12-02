@@ -550,7 +550,8 @@ export const spine = {
     spineKey: {
       label: 'Key',
       aria: 'Key to the marks on spines',
-      filled: 'Playing, reading or finished',
+      playing: 'Playing or reading',
+      finished: 'Finished',
       outlined: 'Any other status',
     },
     key: {

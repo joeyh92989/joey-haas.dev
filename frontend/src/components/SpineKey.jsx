@@ -4,8 +4,8 @@ import StatusMark from './StatusMark.jsx'
 const copy = spine.shelf.spineKey
 
 /**
- * The key to the mark on a spine: a filled square for a title being played
- * or finished, an outlined one for the rest. Each spine also carries its own
+ * The key to the mark on a spine: a green square for a title being played or
+ * read, an ink one for a finished title, an outlined one for the rest. Each spine also carries its own
  * status as a visually hidden word, so the key is for the eye; a screen
  * reader hears it too, harmlessly.
  */
@@ -17,7 +17,10 @@ export default function SpineKey() {
     >
       <li>{copy.label}</li>
       <li>
-        <StatusMark status="finished">{copy.filled}</StatusMark>
+        <StatusMark status="active">{copy.playing}</StatusMark>
+      </li>
+      <li>
+        <StatusMark status="finished">{copy.finished}</StatusMark>
       </li>
       <li>
         <StatusMark status="backlog">{copy.outlined}</StatusMark>

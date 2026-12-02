@@ -33,11 +33,12 @@
      mid grey, 1.94:1 apart (it was 1.21), so a card reads as raised and
      the rules inside it can stay soft. The card cannot go deeper: the comic
      runs' black hatch is a 3:1 mark on it (--hatch-stripe, tested). --sunken,
-     the track a meter grows from, sits between them: 1.18 below the ground,
-     1.65 under the card. */
+     the recess (a meter's track, the admin rail, a photo placeholder, the
+     map's land), stays darker than both so it still reads as sunk: 1.17
+     under the ground, 2.28 under the card. */
   --bg: #2f2f2e;
   --surface: #5a5a59;
-  --sunken: #3a3a39;
+  --sunken: #232322;
   --line: #a6a5a2;
   /* Rules and outlines inside cards. Not used by the legacy sheet: it is
      wired by the card components (#528). */
@@ -138,7 +139,10 @@
   --gc-beige: #d8c8a8;
   --gc-tan: #b89468;
   --overlay: color-mix(in srgb, var(--bg) 60%, transparent);
-  --skeleton: var(--sunken);
+  /* Loading blocks sit on the ground and on the card, so they are their own
+     mid tone, 1.37 off --bg and 1.41 off --surface (--sunken is darker than
+     both). */
+  --skeleton: #444443;
   /* The search dialog's highlighted row, under an --accent inset bar.
      Computed from the tokens, dark: row title 8.59, sub line 6.69, accent
      bar 4.77 on it; group label 4.89 on --surface. */

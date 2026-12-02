@@ -83,6 +83,7 @@ describe('StatTile', () => {
     [3, 'grid-cols-[repeat(3,minmax(0,1fr))]'],
     [6, 'grid-cols-[repeat(3,minmax(0,1fr))]'],
     [5, 'grid-cols-[repeat(5,minmax(0,1fr))]'],
+    [7, 'grid-cols-[repeat(4,minmax(0,1fr))]'],
     [8, 'grid-cols-[repeat(4,minmax(0,1fr))]'],
   ])('balances %i tiles across the desktop row (#653)', (count, column) => {
     const { container } = render(
@@ -95,5 +96,11 @@ describe('StatTile', () => {
     const list = container.querySelector('dl')
     expect(list.className).toContain(column)
     expect(list.className).toContain('nth-child(odd)]:col-span-2')
+    expect(list.parentElement.className).toContain('@container')
+    if (count === 7) {
+      expect(list.className).toContain(
+        '@min-[48rem]:[&>:last-child:nth-child(odd)]:col-span-2',
+      )
+    }
   })
 })
