@@ -144,6 +144,8 @@ describe('Daily', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       `Guess 1, ${miss.title}, graded.`,
     )
+    // Read aloud, never drawn as body text under the board (#650).
+    expect(screen.getByRole('status')).toHaveClass('visually-hidden')
     const table = screen.getByRole('table')
     expect(table).toHaveAccessibleName(`1 of ${MAX_GUESSES} guesses`)
     expect(within(table).getByText(miss.title)).toBeInTheDocument()

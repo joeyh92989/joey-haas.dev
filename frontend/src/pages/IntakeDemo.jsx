@@ -55,6 +55,8 @@ function DrawnShelf({ titles }) {
     <div
       className={`intake-demo-spines ${INTAKE_DEMO_SPINES}`}
       role="img"
+      // The row scrolls sideways on a phone, so the keyboard can reach it.
+      tabIndex={0}
       aria-label={copy.shelfLabel(reads)}
     >
       {titles.map((row, index) => {

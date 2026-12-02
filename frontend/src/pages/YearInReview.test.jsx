@@ -288,6 +288,20 @@ describe('YearInReview', () => {
     ).toHaveAttribute('href', '/shelf/journal/2026-07/')
   })
 
+  it('makes each active month a full-height link with its count drawn at rest', () => {
+    answer.value = { data: ITEMS, live: true, failed: false }
+    renderAt('/shelf/year/2026')
+    const links = document.querySelectorAll('a.month-bar')
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) {
+      // The link is the column (44px or more), the painted bar sits inside.
+      expect(link).toHaveClass('h-full', 'min-h-11')
+      expect(link.querySelector('.month-bar-fill')).not.toBeNull()
+      const count = link.querySelector('.rating-bar-count')
+      if (count.textContent !== '0') expect(count).toHaveClass('opacity-100')
+    }
+  })
+
   it('says so when a year has no finishes', () => {
     answer.value = { data: ITEMS, live: true, failed: false }
     renderAt('/shelf/year/2023')

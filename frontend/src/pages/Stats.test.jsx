@@ -318,9 +318,12 @@ describe('Stats', () => {
     expect(screen.queryByRole('group')).toBeNull()
   })
 
-  it('lists the changelog newest first with its links', () => {
+  it('lists the changelog newest first with its links', async () => {
     mockStats({ data: BODY })
     const { container } = renderPage()
+    await userEvent.click(
+      screen.getByRole('button', { name: /Show older changes/ }),
+    )
     const entries = container.querySelectorAll('.changelog > li')
     expect(entries).toHaveLength(CHANGELOG.length)
     expect(entries[0].querySelector('time')).toHaveAttribute(
@@ -341,6 +344,41 @@ describe('Stats', () => {
     )
   })
 
+  it('shows the newest six days and folds older ones behind a disclosure (#670)', async () => {
+    mockStats({ data: BODY })
+    const { container } = renderPage()
+    expect(container.querySelectorAll('.changelog > li')).toHaveLength(6)
+    const older = CHANGELOG.length - 6
+    const button = screen.getByRole('button', {
+      name: `Show older changes (${older} more days)`,
+    })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(container.querySelectorAll('.changelog > li')).toHaveLength(
+      CHANGELOG.length,
+    )
+    await userEvent.click(button)
+    expect(container.querySelectorAll('.changelog > li')).toHaveLength(6)
+  })
+
+  it('gives Pages its own row and puts Referrers and Devices side by side (#670)', () => {
+    mockStats({ data: BODY })
+    const { container } = renderPage()
+    const lists = container.querySelector('.site-stats-lists')
+    const pages = screen
+      .getByRole('heading', { name: 'Pages' })
+      .closest('section')
+    expect(pages.parentElement).toBe(lists)
+    const pair = screen
+      .getByRole('heading', { name: 'Referrers' })
+      .closest('section').parentElement
+    expect(pair).not.toBe(lists)
+    expect(pair).toContainElement(
+      screen.getByRole('heading', { name: 'Devices' }),
+    )
+  })
+
   // #534: the charts and the changelog sit in design-system cards, and the
   // feed link is the outline button.
   it('draws the day chart and each ranked list in a card', () => {
@@ -356,9 +394,12 @@ describe('Stats', () => {
     expect(container.querySelectorAll('.bar-list')).toHaveLength(3)
   })
 
-  it('draws each changelog day as a card, keeping the list and its dates', () => {
+  it('draws each changelog day as a card, keeping the list and its dates', async () => {
     mockStats({ data: BODY })
     const { container } = renderPage()
+    await userEvent.click(
+      screen.getByRole('button', { name: /Show older changes/ }),
+    )
     const entries = container.querySelectorAll('.changelog > li')
     expect(entries).toHaveLength(CHANGELOG.length)
     for (const entry of entries) {

@@ -23,10 +23,10 @@ export const INTAKE_DEMO_OUT =
   'bg-(--surface) border border-(--line) rounded-(--radius)'
 
 export const INTAKE_DEMO_SPINES =
-  'items-end border-b-[6px] border-b-(--line-strong) flex gap-[3px] h-57.5 px-1 max-[900px]:h-42.5'
+  'items-end border-b-[6px] border-b-(--line-strong) flex gap-[3px] h-57.5 overflow-x-auto px-1 max-[900px]:h-42.5'
 
 export const INTAKE_DEMO_SPINE =
-  "items-center bg-(--sunken) border border-(--line) [border-radius:2px_2px_0_0] text-(--text) flex flex-1 text-[0.625rem] font-semibold tracking-[0.06em] min-w-0 overflow-hidden [padding:6px_3px] text-ellipsis uppercase whitespace-nowrap [writing-mode:vertical-rl] [&[data-size='md']]:text-[0.5625rem] [&[data-size='md']]:tracking-[0.03em] [&[data-size='sm']]:text-[0.5rem] [&[data-size='sm']]:tracking-[0.02em] [&[data-size='xs']]:text-[0.4375rem] [&[data-size='xs']]:tracking-[0.01em] [&[data-tone='soft']]:bg-(--accent-soft)"
+  "items-center bg-(--sunken) border border-(--line) [border-radius:2px_2px_0_0] text-(--text) flex flex-1 text-[0.625rem] font-semibold tracking-[0.06em] min-w-[1.125rem] overflow-hidden [padding:6px_3px] text-ellipsis uppercase whitespace-nowrap [writing-mode:vertical-rl] [&[data-size='md']]:text-[0.5625rem] [&[data-size='md']]:tracking-[0.03em] [&[data-size='sm']]:text-[0.5rem] [&[data-size='sm']]:tracking-[0.02em] [&[data-size='xs']]:text-[0.4375rem] [&[data-size='xs']]:tracking-[0.01em] [&[data-tone='soft']]:bg-(--accent-soft)"
 
 export const INTAKE_DEMO_ACTIONS = 'items-center flex flex-wrap gap-2 mt-4'
 

@@ -215,7 +215,11 @@ export default function Daily() {
               <span>{copy.arrows}</span>
             </p>
             <ShelfleBoard rows={rows} />
-            <p className="daily-status muted" role="status" aria-live="polite">
+            <p
+              className="daily-status visually-hidden"
+              role="status"
+              aria-live="polite"
+            >
               {status}
             </p>
             {over && (

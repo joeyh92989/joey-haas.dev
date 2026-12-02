@@ -15,7 +15,7 @@ import ContinueCard from '../components/ContinueCard.jsx'
 import TonightAlt from '../components/TonightAlt.jsx'
 import {
   NEXT_ROWS,
-  TONIGHT_ALTS,
+  TONIGHT_ALTS_ONE,
   TONIGHT_CONTINUING,
 } from '../components/tonightClasses.js'
 import {
@@ -205,7 +205,7 @@ export default function HowItWorks() {
               ))}
             </ul>
           )}
-          <ul className={`tonight-alts ${TONIGHT_ALTS}`}>
+          <ul className={`tonight-alts ${TONIGHT_ALTS_ONE}`}>
             {upNext && <TonightAlt pick={upNext} label={spine.next.upNext} />}
             {firstPick && <TonightAlt pick={firstPick} label={null} />}
           </ul>

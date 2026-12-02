@@ -7,6 +7,7 @@ import {
   SHELFLE_EMPTY_TD,
   SHELFLE_HINT,
   SHELFLE_TD_TITLE,
+  SHELFLE_WORD,
   SHELFLE_TH_CENTER,
   SHELFLE_TH_TITLE,
   TH_FULL_HIDDEN,
@@ -30,7 +31,8 @@ function GradedCell({ cell }) {
       <span className="shelfle-value">{cell.value}</span>
       {cell.arrow && (
         <small className={`shelfle-hint ${SHELFLE_HINT}`} aria-hidden="true">
-          {cell.arrow} {cell.word}
+          {cell.arrow}{' '}
+          <span className={`shelfle-word ${SHELFLE_WORD}`}>{cell.word}</span>
         </small>
       )}
       <span className="visually-hidden">

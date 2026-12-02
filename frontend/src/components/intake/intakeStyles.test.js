@@ -64,8 +64,8 @@ describe('intake styles', () => {
     expect(CONF).toContain('border-current')
     expect(Object.values(CONF_STATE)).toEqual([
       'text-(--ok-text)',
-      'text-(--accent-text)',
       'text-(--badge)',
+      'text-(--accent-text)',
       'text-(--text-3)',
     ])
   })
