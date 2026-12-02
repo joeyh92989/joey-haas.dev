@@ -163,6 +163,7 @@ describe('buildIndex', () => {
       title: 'Hades II',
       sub: 'Nintendo Switch 2 · 2025',
       href: '/shelf/a1/',
+      id: 'a1',
       cover: 'https://images.igdb.com/hades.jpg',
     })
     expect(entries[1]).not.toHaveProperty('cover')

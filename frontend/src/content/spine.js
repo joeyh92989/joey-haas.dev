@@ -932,9 +932,6 @@ export const spine = {
         label: 'Comic Vine',
         after: '.',
       },
-      /** The source line under a description, and under a cover with none. */
-      from: 'From',
-      coverFrom: 'Cover from',
       owner: {
         note: 'Only you see these buttons.',
         own: 'I own this',
@@ -975,6 +972,7 @@ export const spine = {
         ogn: 'Original graphic novel',
       },
       number: (n) => `Vol. ${n}`,
+      noDescription: 'Comic Vine has no description for this book.',
       collects: 'Collects',
       collectsEmpty: 'What’s inside hasn’t been added yet.',
       metron: {

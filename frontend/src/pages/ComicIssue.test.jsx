@@ -301,24 +301,18 @@ describe('ComicIssue, public', () => {
     stubApi()
     renderIssue()
     await screen.findByRole('heading', { level: 1 })
-    // The source line under the description and the page's own credit.
+    // One credit, the page's own, not a second one over it (#669).
     const links = screen.getAllByRole('link', { name: 'Comic Vine' })
-    expect(links).toHaveLength(2)
-    for (const link of links)
-      expect(link).toHaveAttribute('href', PAGE.source_url)
-    expect(screen.getByText('From')).toBeVisible()
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute('href', PAGE.source_url)
+    expect(screen.queryByText('From')).toBeNull()
   })
 
-  it('credits the cover when Comic Vine has no description for it', async () => {
+  it('keeps the single credit when Comic Vine has no description', async () => {
     stubApi({ page: { description: [] } })
     renderIssue()
-    expect(await screen.findByText('Cover from')).toBeVisible()
-  })
-
-  it('has no source line for a missing description and no cover', async () => {
-    stubApi({ page: { description: [], cover_url: null, large_url: null } })
-    renderIssue()
     await screen.findByText(COPY.noDescription)
+    expect(screen.getAllByRole('link', { name: 'Comic Vine' })).toHaveLength(1)
     expect(screen.queryByText('Cover from')).toBeNull()
   })
 

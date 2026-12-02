@@ -134,7 +134,7 @@ export default function ShelfCardActions({
             variant="link"
             className={PHONE_TARGET}
             nativeButton={false}
-            render={<Link to={itemPath(item.id)} />}
+            render={<Link to={itemPath(item)} />}
           >
             {adminCopy.publish.viewPublic}
           </Button>

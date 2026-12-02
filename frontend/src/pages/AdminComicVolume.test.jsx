@@ -309,6 +309,17 @@ describe('AdminComicVolume: the twin of the public book page', () => {
     expect(next).toHaveTextContent('Not owned')
   })
 
+  it('links View public page by the title’s slug (#647)', async () => {
+    stubApi({
+      current: { ...view, title: { ...view.title, slug: 'saga' } },
+    })
+    renderPage()
+    await ready()
+    expect(
+      screen.getByRole('link', { name: 'View public page' }),
+    ).toHaveAttribute('href', '/shelf/saga/vol-2/')
+  })
+
   it('shows View public page only when the book is owned and the title public', async () => {
     stubApi()
     const { unmount } = renderPage()

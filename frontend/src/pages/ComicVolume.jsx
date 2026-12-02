@@ -131,7 +131,12 @@ function CollectEntry({ entry }) {
     <li>
       <span>{entry.series_name}</span>{' '}
       {entry.link ? (
-        <Link to={issuePath(entry.link.item_id, entry.link.from_number)}>
+        <Link
+          to={issuePath(
+            entry.link.item_slug ?? entry.link.item_id,
+            entry.link.from_number,
+          )}
+        >
           {text}
         </Link>
       ) : (
@@ -204,7 +209,13 @@ export default function ComicVolume({ id, slug }) {
   }
 
   const { title, volume, collects, prev, next } = page
-  const cover = volume.large_url || volume.cover_url
+  const own = volume.large_url || volume.cover_url
+  // A book with no cover of its own shows the series' (#669).
+  const cover = own || title.cover_url
+  const kicker = [title.title, title.publisher].filter(Boolean).join(' · ')
+  // Any Comic Vine data on the page (a cover, the series' too, or a
+  // description) earns the one credit; a manual book with none shows none.
+  const credited = Boolean(cover) || volume.description.length > 0
   // Read to the end acts on the first collected range on this very title.
   const range =
     collects.find((entry) => entry.link?.item_id === title.id)?.link ?? null
@@ -235,16 +246,26 @@ export default function ComicVolume({ id, slug }) {
         <div
           className={`comic-issue-cover book-tile ${BOOK_STACK} max-[640px]:mx-auto max-[640px]:w-[62%]`}
         >
-          <CoverImage
-            src={cover}
-            type="comic"
-            alt={COPY.coverAlt(title.title, volume.label)}
-            priority
-          />
+          {cover ? (
+            <CoverImage
+              src={cover}
+              type="comic"
+              alt={COPY.coverAlt(title.title, volume.label)}
+              priority
+            />
+          ) : (
+            <span className="cover cover-comic" data-nocover>
+              <span className="cover-nocover">
+                <b>{title.title}</b>
+                <span>{volume.label}</span>
+              </span>
+            </span>
+          )}
         </div>
         <div className="comic-issue-text">
           <PageHeader
             title={volume.label}
+            kicker={kicker || null}
             className="[&_h1]:mb-2 [&_h1]:[overflow-wrap:anywhere]"
           />
           <p className="comic-issue-pills m-0 flex flex-wrap gap-2">
@@ -276,8 +297,7 @@ export default function ComicVolume({ id, slug }) {
 
           <ComicDescription
             paragraphs={volume.description}
-            sourceUrl={page.source_url ?? COMIC_VINE_HOME}
-            cover={Boolean(cover)}
+            empty={COPY.noDescription}
           />
 
           {signedIn && (
@@ -290,16 +310,18 @@ export default function ComicVolume({ id, slug }) {
             />
           )}
 
-          <p className={cx('comic-issue-attribution mt-4 mb-0', SOURCE_LINE)}>
-            {ISSUE.attribution.before}{' '}
-            <a
-              href={page.source_url || COMIC_VINE_HOME}
-              rel="noreferrer noopener"
-            >
-              {ISSUE.attribution.label}
-            </a>
-            {ISSUE.attribution.after}
-          </p>
+          {credited && (
+            <p className={cx('comic-issue-attribution mt-4 mb-0', SOURCE_LINE)}>
+              {ISSUE.attribution.before}{' '}
+              <a
+                href={page.source_url || COMIC_VINE_HOME}
+                rel="noreferrer noopener"
+              >
+                {ISSUE.attribution.label}
+              </a>
+              {ISSUE.attribution.after}
+            </p>
+          )}
           {page.metron_credit && (
             <p className={cx('comic-issue-attribution mt-4 mb-0', SOURCE_LINE)}>
               {COPY.metron.before}{' '}
@@ -332,21 +354,24 @@ export default function ComicVolume({ id, slug }) {
         <p className="muted text-muted-foreground">{COPY.collectsEmpty}</p>
       )}
 
-      <nav
-        aria-label={COPY.neighbours}
-        className="edition-neighbours mt-6 flex flex-wrap justify-between gap-x-4 gap-y-3"
-      >
-        {prev ? (
-          <Neighbour side="prev" title={title} book={prev} />
-        ) : (
-          <p className="tiny text-xs text-muted-foreground">{COPY.first}</p>
-        )}
-        {next ? (
-          <Neighbour side="next" title={title} book={next} />
-        ) : (
-          <p className="tiny text-xs text-muted-foreground">{COPY.last}</p>
-        )}
-      </nav>
+      {/* A series of one book has no neighbours to point at. */}
+      {(prev || next) && (
+        <nav
+          aria-label={COPY.neighbours}
+          className="edition-neighbours mt-6 flex flex-wrap justify-between gap-x-4 gap-y-3"
+        >
+          {prev ? (
+            <Neighbour side="prev" title={title} book={prev} />
+          ) : (
+            <p className="tiny text-xs text-muted-foreground">{COPY.first}</p>
+          )}
+          {next ? (
+            <Neighbour side="next" title={title} book={next} />
+          ) : (
+            <p className="tiny text-xs text-muted-foreground">{COPY.last}</p>
+          )}
+        </nav>
+      )}
     </article>
   )
 }

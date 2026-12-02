@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
 import ShelfCardActions from './ShelfCardActions.jsx'
@@ -176,6 +177,27 @@ describe('ShelfCardActions when four favourites are set', () => {
     expect(
       screen.getByRole('button', { name: 'Favorite' }),
     ).not.toHaveAttribute('aria-disabled')
+  })
+})
+
+describe('ShelfCardActions public link', () => {
+  it('points View public page at the slug (#647)', () => {
+    pointer(true)
+    render(
+      <MemoryRouter>
+        <ShelfCardActions
+          item={{ ...ITEM, is_public: true, slug: 'star-fox' }}
+          onRate={vi.fn()}
+          onFavorite={vi.fn()}
+          onStatus={vi.fn()}
+          onPublish={vi.fn()}
+          onPin={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+    expect(
+      screen.getByRole('link', { name: 'View public page' }),
+    ).toHaveAttribute('href', '/shelf/star-fox/')
   })
 })
 

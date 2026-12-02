@@ -358,11 +358,12 @@ nothing, and a test holds the page to it. The owner edits tags with the
 
 ## The source line
 
-Text that comes from Comic Vine says so under it, in the smallest type:
-"From Comic Vine" under a description. A description that is empty shows
-nothing, no placeholder on a series page; an issue with a cover and no
-description still credits it ("Cover from Comic Vine"). The page-end credit
-("Comic data from Comic Vine.") stays on every page that shows its data.
+Text that comes from Comic Vine says so once, in the smallest type, at the
+page end ("Cover and description from Comic Vine."). A description does not add
+a second line over it. A book page shows the credit whenever it shows any Comic
+Vine data (its cover, the series cover it falls back to, or a description); a
+manual book with none carries no credit. An empty description shows nothing on a
+series page; an issue or book page says plainly that Comic Vine has none.
 
 ## Widths
 

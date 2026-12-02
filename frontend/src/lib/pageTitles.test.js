@@ -9,6 +9,18 @@ const titles = titleLookup([
     title: 'Saga',
     href: '/shelf/0b7c6f3e-2222-4c1c-9a50-000000000002/',
   },
+  {
+    g: 'shelf',
+    title: 'Celeste',
+    href: '/shelf/celeste/',
+    id: '0b7c6f3e-3333-4c1c-9a50-000000000003',
+  },
+  {
+    g: 'comics',
+    title: 'Saga',
+    href: '/shelf/saga/',
+    id: '0b7c6f3e-2222-4c1c-9a50-000000000002',
+  },
   { g: 'posts', title: 'A post', href: '/blog/a-post' },
 ])
 
@@ -36,6 +48,32 @@ describe('pageName', () => {
     expect(pageName(titles, `/shelf/${saga}/ed-1-6`)).toBe(
       'Saga · collected edition',
     )
+  })
+
+  it('names slug item, issue and book paths (#479)', () => {
+    expect(pageName(titles, '/shelf/celeste')).toBe('Celeste')
+    expect(pageName(titles, '/shelf/saga/12')).toBe('Saga · issue 12')
+    expect(pageName(titles, '/shelf/saga/vol-1')).toBe(
+      'Saga · collected edition',
+    )
+    expect(pageName(titles, '/shelf/saga/ed-1-6')).toBe(
+      'Saga · collected edition',
+    )
+    expect(pageName(titles, '/shelf/saga/nonsense')).toBe(
+      '/shelf/saga/nonsense',
+    )
+  })
+
+  it('names historical uuid rows through the index id', () => {
+    expect(
+      pageName(titles, '/shelf/0b7c6f3e-3333-4c1c-9a50-000000000003'),
+    ).toBe('Celeste')
+    expect(
+      pageName(titles, '/spine/0b7c6f3e-3333-4c1c-9a50-000000000003'),
+    ).toBe('Celeste')
+    expect(
+      pageName(titles, '/spine/0b7c6f3e-2222-4c1c-9a50-000000000002/vol-1'),
+    ).toBe('Saga · collected edition')
   })
 
   it('reads an old /spine path as its /shelf page', () => {

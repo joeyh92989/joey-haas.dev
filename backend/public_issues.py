@@ -190,6 +190,8 @@ class PublicVolumeLink(BaseModel):
     numbers the issue pages are built from."""
 
     item_id: uuid.UUID
+    # The target's readable key (#479); None until the title has a slug.
+    item_slug: str | None = None
     from_number: int
     to_number: int
 
@@ -542,7 +544,9 @@ async def _linkable_numbers(
 
 
 def _link(
-    entry: ComicVolumeCollect, linkable: dict[uuid.UUID, list[int]]
+    entry: ComicVolumeCollect,
+    linkable: dict[uuid.UUID, list[int]],
+    slugs: dict[uuid.UUID, str | None] | None = None,
 ) -> PublicVolumeLink | None:
     """The entry's range cut to the issue numbers that have a page: from the
     first to the last of them inside it, or no link when none is."""
@@ -555,7 +559,10 @@ def _link(
     if not inside:
         return None
     return PublicVolumeLink(
-        item_id=entry.item_id, from_number=inside[0], to_number=inside[-1]
+        item_id=entry.item_id,
+        item_slug=(slugs or {}).get(entry.item_id),
+        from_number=inside[0],
+        to_number=inside[-1],
     )
 
 
@@ -587,6 +594,14 @@ async def build_volume_page(
     linkable = await _linkable_numbers(
         session, {e.item_id for e in entries if e.item_id is not None}, today
     )
+    slugs: dict[uuid.UUID, str | None] = {}
+    if linkable:
+        slugs = {
+            row.id: row.slug
+            for row in await session.execute(
+                select(Item.id, Item.slug).where(Item.id.in_(list(linkable)))
+            )
+        }
     credit = (
         {"metron_credit": True} if any(e.source == "metron" for e in entries) else {}
     )
@@ -617,7 +632,7 @@ async def build_volume_page(
             PublicVolumeCollect(
                 series_name=e.series_name,
                 issue_text=e.issue_text,
-                link=_link(e, linkable),
+                link=_link(e, linkable, slugs),
             )
             for e in entries
         ],

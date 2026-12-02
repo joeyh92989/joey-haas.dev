@@ -771,7 +771,7 @@ VOLUME_BODY_FIELDS = {
     "cover_url", "large_url", "owned", "read",
 }  # fmt: skip
 VOLUME_COLLECT_FIELDS = {"series_name", "issue_text", "link"}
-VOLUME_LINK_FIELDS = {"item_id", "from_number", "to_number"}
+VOLUME_LINK_FIELDS = {"item_id", "item_slug", "from_number", "to_number"}
 VOLUME_NEIGHBOUR_FIELDS = {"slug", "label", "line_number"}
 INDEX_VOLUME_FIELDS = {"slug", "label", "kind", "line_number", "cover_url"}
 # Keys the body must never carry at any depth, on top of COMIC_FORBIDDEN.
@@ -955,9 +955,12 @@ async def test_collects_link_only_to_public_synced_titles(sessionmaker_for_test)
     ]  # fmt: skip
     assert all(set(c) == VOLUME_COLLECT_FIELDS for c in collects)
     assert collects[0]["link"] == {
-        "item_id": str(item_id), "from_number": 1, "to_number": 2,
+        "item_id": str(item_id), "item_slug": "saga", "from_number": 1,
+        "to_number": 2,
     }  # fmt: skip
+    # The readable key rides along so the page links straight to the slug (#647).
     assert collects[1]["link"]["item_id"] == str(other.id)
+    assert collects[1]["link"]["item_slug"] == "other"
     # A private title, an unsynced one, text only and a half link: plain text.
     assert [c["link"] for c in collects[2:]] == [None, None, None, None]
     assert collects[2]["issue_text"] == "#1-3"

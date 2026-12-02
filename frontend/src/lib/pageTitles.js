@@ -3,7 +3,8 @@
  *
  * The titles come from the search index (`/search-index.json`), which is
  * public-only build output: shelf items and comic series with the slash-form
- * href. The server stores paths without the trailing slash, so both sides
+ * href (and the item id, for rows from before readable slugs). The server
+ * stores paths without the trailing slash, so both sides
  * are compared without it. Year and month pages are not in the index; their
  * titles follow the pages' own (`YearInReview`, `MonthInReview`). Anything
  * unknown falls back to the path.
@@ -16,10 +17,12 @@ import { loadIndex } from './searchIndex.js'
 
 const bare = (path) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
 
-const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const YEAR = /^\/(?:shelf|spine)\/year\/(\d{4})$/
 const MONTH = /^\/(?:shelf|spine)\/journal\/(\d{4}-(?:0[1-9]|1[0-2]))$/
-const COMIC_PART = new RegExp(`^/(?:shelf|spine)/(${ID})/([^/]+)$`)
+// An item key is a readable slug (#479) or, in older rows, a uuid.
+const COMIC_PART = /^\/(?:shelf|spine)\/([^/]+)\/([^/]+)$/
+const BOOK = /^(?:vol|ed)-/
+const ISSUE = /^\d+$/
 
 /**
  * A lookup from an index's entries: path (either slash form) to title.
@@ -32,6 +35,8 @@ export function titleLookup(entries) {
   for (const entry of entries) {
     if (entry.g === 'shelf' || entry.g === 'comics') {
       titles.set(bare(entry.href), entry.title)
+      // Rows from before readable slugs (#479) carry the uuid.
+      if (entry.id) titles.set(`/shelf/${entry.id}`, entry.title)
     }
   }
   return titles
@@ -58,9 +63,8 @@ export function pageName(titles, path) {
   const part = COMIC_PART.exec(current)
   const series = part && titles?.get(current.slice(0, current.lastIndexOf('/')))
   if (series) {
-    return part[2].startsWith('ed-')
-      ? EDITION_NAME(series)
-      : ISSUE_NAME(series, part[2])
+    if (BOOK.test(part[2])) return EDITION_NAME(series)
+    if (ISSUE.test(part[2])) return ISSUE_NAME(series, part[2])
   }
   return path
 }

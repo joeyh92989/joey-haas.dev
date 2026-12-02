@@ -276,8 +276,7 @@ export default function ComicIssue({ id, n }) {
 
           <ComicDescription
             paragraphs={page.description}
-            sourceUrl={page.source_url}
-            cover={Boolean(page.large_url || page.cover_url)}
+            empty={COPY.noDescription}
           />
 
           {signedIn && stored && (
