@@ -28,7 +28,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from comics import MAX_ISSUE, RangeError, parse_ranges
 from items import require_admin
-from llm import Image, LLMError, LLMProvider
+from llm import MAX_REQUEST_BYTES, Image, LLMError, LLMProvider
 from matching import Confidence, best_match
 from misc_schemas import ImportPhotosOut
 from models import ItemType
@@ -50,6 +50,8 @@ MAX_PHOTOS = 20
 # photo is 2-8 MB. Base64 adds a third, so 14 MB encodes to under Gemini's
 # 20 MB inline limit with room left for the prompt; 15 MB would not.
 MAX_PHOTO_BYTES = 14 * 1024 * 1024
+# Raw bytes whose base64 form still fits the provider's inline request limit.
+MAX_BATCH_BYTES = MAX_REQUEST_BYTES * 3 // 4
 
 MEDIA_TYPE_VALUES = [t.value for t in ItemType]
 
@@ -447,28 +449,46 @@ def create_import_router(
             )
 
         images: list[Image] = []
-        for upload in photos:
-            if upload.content_type not in ACCEPTED_MEDIA_TYPES:
-                raise HTTPException(
-                    status_code=415,
-                    detail=(
-                        f"{upload.filename or 'file'} is {upload.content_type}; "
-                        "upload JPEG, PNG, WebP, or HEIC images"
-                    ),
-                )
-            if upload.size is not None and upload.size > MAX_PHOTO_BYTES:
-                raise HTTPException(
-                    status_code=413,
-                    detail=(
-                        f"{upload.filename or 'file'} is "
-                        f"{upload.size // (1024 * 1024)} MB; upload photos of "
-                        f"at most {MAX_PHOTO_BYTES // (1024 * 1024)} MB"
-                    ),
-                )
-            # Straight from the request into the provider payload, and not
-            # kept: Render's free tier loses its disk on restart anyway, and
-            # the photographs have no value once the titles are read.
-            images.append(Image(upload.content_type, await upload.read()))
+        batch_remaining = MAX_BATCH_BYTES
+        try:
+            for upload in photos:
+                if upload.content_type not in ACCEPTED_MEDIA_TYPES:
+                    raise HTTPException(
+                        status_code=415,
+                        detail=(
+                            f"{upload.filename or 'file'} is {upload.content_type}; "
+                            "upload JPEG, PNG, WebP, or HEIC images"
+                        ),
+                    )
+                # `upload.size` is None when a part carries no Content-Length,
+                # so the cap is enforced on the read itself: at most one byte
+                # past the tighter of the photo and batch limits is ever read.
+                data = await upload.read(min(MAX_PHOTO_BYTES, batch_remaining) + 1)
+                if len(data) > MAX_PHOTO_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=(
+                            f"{upload.filename or 'file'} is over "
+                            f"{MAX_PHOTO_BYTES // (1024 * 1024)} MB; upload "
+                            "smaller photos"
+                        ),
+                    )
+                if len(data) > batch_remaining:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=(
+                            "These photos are too large to send together; "
+                            "upload fewer per batch"
+                        ),
+                    )
+                batch_remaining -= len(data)
+                # Straight from the request into the provider payload, and not
+                # kept: Render's free tier loses its disk on restart anyway,
+                # and the photographs have no value once the titles are read.
+                images.append(Image(upload.content_type, data))
+        finally:
+            for upload in photos:
+                await upload.close()
 
         try:
             provider: LLMProvider = provider_factory()

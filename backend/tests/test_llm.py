@@ -1281,3 +1281,17 @@ async def test_both_links_down_for_availability_is_a_model_unavailable(monkeypat
     with pytest.raises(LLMError) as raised:
         await _chain(refused).complete_json("go", SCHEMA)
     assert not isinstance(raised.value, ModelUnavailable)
+
+
+@pytest.mark.parametrize("size", [0, 1, 2, 3, 4, 1000, 1001])
+def test_the_guard_measures_encoded_length_without_encoding(monkeypatch, size):
+    import base64
+
+    expected = len(base64.b64encode(b"x" * size))
+    assert ((size + 2) // 3) * 4 == expected
+
+    def boom(*_args, **_kwargs):
+        raise AssertionError("guard_payload_size must not allocate base64")
+
+    monkeypatch.setattr("llm.base64.b64encode", boom)
+    guard_payload_size([Image("image/jpeg", b"x" * size)])
