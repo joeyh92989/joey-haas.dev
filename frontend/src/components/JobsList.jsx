@@ -1,9 +1,11 @@
+import { Link } from 'react-router'
 import { REENABLE_URL } from '../lib/adminJobs.js'
 import { JOB_RUNS } from '../lib/nightly.js'
 import { adminCopy } from '../content/adminCopy.js'
 import JobStatusRow, { StatusText } from './JobStatusRow.jsx'
 import {
   HEAD_STATUS,
+  HEAD_STATUS_LINK,
   JOB_BODY,
   JOB_HEAD,
   JOB_HEAD_CELL,
@@ -20,15 +22,22 @@ const copy = adminCopy.jobs
  *
  * @param {object} props
  * @param {ReturnType<typeof import('../lib/adminJobs.js').useNightly>} props.nightly
+ * @param {string} [props.to] Where the nightly headline goes (Jobs, from
+ *   Home); without it the headline is plain text, as on Jobs itself.
  */
-export function NightlyStatus({ nightly }) {
+export function NightlyStatus({ nightly, to }) {
   const { api, headline } = nightly
   return (
     <span role="status" className={`admin-head-status ${HEAD_STATUS}`}>
       <StatusText state={api.state}>{api.words}</StatusText>
-      {headline && (
-        <StatusText state={headline.state}>{headline.words}</StatusText>
-      )}
+      {headline &&
+        (to ? (
+          <Link to={to} className={HEAD_STATUS_LINK}>
+            <StatusText state={headline.state}>{headline.words}</StatusText>
+          </Link>
+        ) : (
+          <StatusText state={headline.state}>{headline.words}</StatusText>
+        ))}
     </span>
   )
 }

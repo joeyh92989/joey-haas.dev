@@ -10,6 +10,7 @@ import {
   OUTCOME_HINT,
   OUTCOME_LABEL,
   OUTCOME_ROW,
+  OUTCOME_SUGGESTED,
   PACK_INPUT,
   PACK_MONTH,
   REVIEW_BAR,
@@ -93,6 +94,11 @@ export function OutcomeRow({ suggested, busy, onChoose, packRef }) {
             <span className={`outcome-hint ${OUTCOME_HINT}`}>
               {outcome.hint}
             </span>
+            {pick && (
+              <span className={`outcome-suggested ${OUTCOME_SUGGESTED}`}>
+                Suggested
+              </span>
+            )}
           </button>
         )
       })}
@@ -257,7 +263,7 @@ export default function ReviewDeck({
       )}
       <button
         type="button"
-        className={`${btn('ghost')} review-skip ${REVIEW_SKIP}`}
+        className={`${btn('plain')} review-skip ${REVIEW_SKIP}`}
         disabled={busy}
         onClick={onSkip}
       >

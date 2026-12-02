@@ -24,6 +24,7 @@ const ITEMS = [
     platform_id: 130,
     platform: 'Nintendo Switch',
   },
+  { id: 'k', title: 'Saga', type: 'comic', cover_url: null, pinned_at: null },
 ]
 
 function pick(id, title, slot, slotLabel) {
@@ -196,6 +197,44 @@ describe('PlayNext', () => {
     expect(
       card('Dead Cells').getByText('about 8 h to finish'),
     ).toBeInTheDocument()
+  })
+
+  it('draws a visible label over every chip row (#674)', async () => {
+    stubApi()
+    await renderReady()
+    for (const name of ['Type', 'Size', 'Vibe', 'Platform']) {
+      const group = screen.getByRole('group', { name })
+      const label = document.getElementById(
+        group.getAttribute('aria-labelledby'),
+      )
+      expect(label).toHaveTextContent(name)
+      expect(label).toBeVisible()
+    }
+  })
+
+  it('offers a type chip only while that type has rows (#674)', async () => {
+    stubApi()
+    await renderReady()
+    const types = within(screen.getByRole('group', { name: 'Type' }))
+    expect(types.getByRole('button', { name: 'Game' })).toBeInTheDocument()
+    expect(types.getByRole('button', { name: 'Comic' })).toBeInTheDocument()
+    expect(types.queryByRole('button', { name: 'Movie' })).toBeNull()
+  })
+
+  it('draws no Type row while one type is all there is (#674)', async () => {
+    stubApi({ items: ITEMS.filter((item) => item.type === 'game') })
+    await renderReady()
+    expect(screen.queryByRole('group', { name: 'Type' })).toBeNull()
+  })
+
+  it('keeps the card actions one height: no label wraps (#674)', async () => {
+    stubApi()
+    await renderReady()
+    for (const name of ['Not tonight', 'Never suggest']) {
+      for (const button of screen.getAllByRole('button', { name })) {
+        expect(button.className).toContain('whitespace-nowrap')
+      }
+    }
   })
 
   it('sends the chosen size, moods and platforms', async () => {

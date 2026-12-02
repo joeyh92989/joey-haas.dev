@@ -80,6 +80,10 @@ function offersChoice(group, value) {
  * @param {boolean} [props.labelled] - Draw each group's label as visible text
  *   in a label column, which also names the group; the toggles join the
  *   first group's row. Off by default, so other pages' rows are unchanged.
+ * @param {boolean} [props.togglesRow] - With `labelled`, the toggles get a
+ *   row of their own under `togglesLabel`, not the first group's row.
+ * @param {import('react').ReactNode} [props.extraToggles] - More chips for
+ *   that row (buttons a page owns), after the toggles.
  * @param {boolean} [props.disabled] - Disables every chip, for a page that
  *   is waiting on a request the selection would start again.
  */
@@ -87,6 +91,8 @@ export default function FilterChips({
   groups,
   toggles = [],
   togglesLabel = 'Show only',
+  togglesRow = false,
+  extraToggles = null,
   value,
   onChange,
   disabled = false,
@@ -180,12 +186,25 @@ export default function FilterChips({
       chips: (
         <>
           {groupChips(group)}
-          {index === 0 && toggleChips}
+          {index === 0 && !togglesRow && toggleChips}
         </>
       ),
     }))
-    if (rows.length === 0 && toggles.length > 0)
-      rows.push({ key: 'toggles', label: togglesLabel, chips: toggleChips })
+    if (
+      togglesRow
+        ? toggles.length > 0 || extraToggles
+        : rows.length === 0 && toggles.length > 0
+    )
+      rows.push({
+        key: 'toggles',
+        label: togglesLabel,
+        chips: (
+          <>
+            {toggleChips}
+            {extraToggles}
+          </>
+        ),
+      })
     return (
       <div className={`chip-rows chip-rows-labelled ${CHIP_ROWS}`}>
         {rows.map((row) => (

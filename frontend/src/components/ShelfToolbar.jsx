@@ -41,6 +41,8 @@ const NARROW = '(max-width: 34rem)'
  *   `onLayoutChange` the toolbar offers Cards and Spines; the spine layout
  *   has no poster size or dimming, so those controls are left out of it.
  * @param {(next: 'cards'|'spines') => void} [props.onLayoutChange]
+ * @param {import('react').ReactNode} [props.search] - Labelled layout only:
+ *   the search field, drawn in the controls bar.
  * @param {boolean} [props.labelled] - The public shelf's layout: a visible
  *   label per row (the groups' own labels, Sort), and View on the Sort row,
  *   without Comfortable and Compact on a phone where both are 6rem. Off for
@@ -60,6 +62,7 @@ export default function ShelfToolbar({
   dim,
   onDimChange,
   labelled = false,
+  search,
   layout = 'cards',
   onLayoutChange,
 }) {
@@ -126,6 +129,7 @@ export default function ShelfToolbar({
             hideLabel
           />
         }
+        search={search}
         display={
           <>
             {layouts}

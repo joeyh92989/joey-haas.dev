@@ -30,9 +30,18 @@ const copy = spine.shelf
  * @param {import('react').ReactNode} props.filters - The FilterChips element.
  * @param {number} props.activeCount - Filters currently on, for the button.
  * @param {import('react').ReactNode} props.sort - The sort control.
- * @param {import('react').ReactNode} props.display - The display toggles.
+ * @param {import('react').ReactNode} [props.search] - The admin lists' search
+ *   field, in the bar beside the sort (the public lists keep theirs above).
+ * @param {import('react').ReactNode} [props.display] - The display toggles;
+ *   a list with none (the admin comics) draws no Display group.
  */
-export default function ShelfControls({ filters, activeCount, sort, display }) {
+export default function ShelfControls({
+  filters,
+  activeCount,
+  sort,
+  search,
+  display,
+}) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
   return (
@@ -60,17 +69,20 @@ export default function ShelfControls({ filters, activeCount, sort, display }) {
             <span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span>
           </Button>
           {sort}
+          {search}
         </div>
-        <div
-          className={`shelf-view-controls ${DISPLAY_GROUP}`}
-          role="group"
-          aria-label={copy.display}
-        >
-          <span className={`view-lab ${CTL_LABEL}`} aria-hidden="true">
-            {copy.display}
-          </span>
-          {display}
-        </div>
+        {display && (
+          <div
+            className={`shelf-view-controls ${DISPLAY_GROUP}`}
+            role="group"
+            aria-label={copy.display}
+          >
+            <span className={`view-lab ${CTL_LABEL}`} aria-hidden="true">
+              {copy.display}
+            </span>
+            {display}
+          </div>
+        )}
       </div>
       <div id={panelId} hidden={!open} className={FILTERS_PANEL}>
         {filters}

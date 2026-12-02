@@ -53,6 +53,26 @@ describe('AdminShell on a desktop', () => {
     ])
   })
 
+  it('draws no page list on Home, which has one page', () => {
+    renderAt('/admin')
+    expect(screen.queryByRole('navigation', { name: 'Home pages' })).toBeNull()
+    expect(document.querySelector('.admin-side')).toBeNull()
+  })
+
+  it('draws the rail and the page list as full-height columns with a sticky inside', () => {
+    renderAt('/admin/jobs')
+    for (const hook of ['.admin-rail', '.admin-side']) {
+      const column = document.querySelector(hook)
+      const sticky = column.firstElementChild
+      // The column itself carries the fill, so the hook reads its colour.
+      expect(column.className).toContain('border-r')
+      expect(sticky.className).toContain('sticky')
+      expect(sticky.className).toContain('h-dvh')
+      // The border and fill sit on the column, which stretches with the row.
+      expect(sticky.className).not.toContain('border-r')
+    }
+  })
+
   it('marks the current area, nested pages included', () => {
     renderAt('/admin/collection/42')
     expect(

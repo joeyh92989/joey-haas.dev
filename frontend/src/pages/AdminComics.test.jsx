@@ -110,7 +110,14 @@ function stubApi({ items = ITEMS, onWrite, itemsStatus = 200 } = {}) {
   return mock
 }
 
-async function renderPage() {
+/** Opens the Filters disclosure, as the owner does before any chip. */
+function openFilters() {
+  const button = screen.queryByRole('button', { name: /^Filters/ })
+  if (button?.getAttribute('aria-expanded') === 'false') fireEvent.click(button)
+}
+
+/** Renders the page with its filters open: most tests press a chip. */
+async function renderPage({ open = true } = {}) {
   const view = render(
     <MemoryRouter>
       <AdminComics />
@@ -119,6 +126,7 @@ async function renderPage() {
   await waitFor(() =>
     expect(document.querySelector('.poster-grid')).not.toBeNull(),
   )
+  if (open) openFilters()
   return view
 }
 
@@ -321,6 +329,22 @@ describe('AdminComics', () => {
     expect(writes(mock)[0][0]).toContain(
       '/api/items/refresh-metadata/bulk?type=comic',
     )
+  })
+
+  it('keeps the filters behind a closed Filters button, like the public twin (#674)', async () => {
+    stubApi()
+    await renderPage({ open: false })
+    const button = screen.getByRole('button', { name: /^Filters/ })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      screen.queryByRole('button', { name: /^Private/ }),
+    ).not.toBeInTheDocument()
+    // The search sits in the same bar, not alone above it.
+    const bar = button.closest('.ctl-bar')
+    expect(within(bar).getByRole('searchbox')).toBeVisible()
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /^Private/ })).toBeVisible()
   })
 
   it('filters by chip, including the owner’s Private chip', async () => {

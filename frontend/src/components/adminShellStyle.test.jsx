@@ -284,4 +284,29 @@ describe('admin shell source', () => {
     expect(shell.MAIN_PHONE).toContain('pb-[90px]')
     expect(shell.TABS).toContain('env(safe-area-inset-bottom')
   })
+
+  it('grows a two-digit badge away from the icon, never over it (#673)', () => {
+    for (const badge of [shell.BADGE_RAIL, shell.BADGE_TAB]) {
+      expect(badge).toContain('right-auto')
+      expect(badge).toMatch(/left-\[calc\(50%\+/)
+    }
+  })
+
+  it('caps a badge at 99+ on screen and keeps the real count in the name', () => {
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <AdminShell
+          email="a@b.c"
+          badges={{ closet: { value: 150, words: 'to review' } }}
+          onSignOut={() => {}}
+        >
+          <p>Body</p>
+        </AdminShell>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('99+')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Closet, 150 to review/ }),
+    ).toBeInTheDocument()
+  })
 })

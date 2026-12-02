@@ -116,22 +116,24 @@ function UnfinishedLine({ sittings, area, onDiscard }) {
         <b>{label}</b> is unfinished · {counts.check} to check, {counts.ready}{' '}
         ready
       </span>
-      <Link
-        className={ibtn('plain')}
-        to={`${addPath(area)}/${newest.id}`}
-        aria-label={`Resume ${label}`}
-      >
-        Resume <span aria-hidden="true">→</span>
-      </Link>
-      <button
-        type="button"
-        ref={discardRef}
-        className={ibtn('ghost')}
-        aria-label={`Discard ${label}`}
-        onClick={() => setAsking(true)}
-      >
-        Discard
-      </button>
+      <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Link
+          className={ibtn('plain')}
+          to={`${addPath(area)}/${newest.id}`}
+          aria-label={`Resume ${label}`}
+        >
+          Resume <span aria-hidden="true">→</span>
+        </Link>
+        <button
+          type="button"
+          ref={discardRef}
+          className={ibtn('ghost')}
+          aria-label={`Discard ${label}`}
+          onClick={() => setAsking(true)}
+        >
+          Discard
+        </button>
+      </span>
     </p>
   )
 }
