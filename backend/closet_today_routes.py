@@ -989,6 +989,10 @@ def create_closet_today_router(
         if declined:
             recent = recent | {declined}
         reasons = (not_this or []) + await recent_not_this(session)
+        # The photo setting is read here, with the rest, so the transaction it
+        # opens ends at this commit: with it off (the default) nothing would
+        # end it before the model call.
+        images_on = use_model and await rank_images_on(session)
         # Done reading: no connection is held through the model call.
         await session.commit()
 
@@ -1004,7 +1008,7 @@ def create_closet_today_router(
         else:
             args = (found, request, read, sentence, profile, reasons)
             with_images = None
-            if await rank_images_on(session):
+            if images_on:
                 picks, images = await shortlist_images(session, found)
                 await session.commit()
                 if images:
@@ -1085,8 +1089,14 @@ def create_closet_today_router(
             "bike": body["bike"],
             "body": body,
         }
+        # populate_existing: the row may be in the session from before the
+        # model call, whose wait held no transaction, so a pin, a wear or a
+        # queue change made meanwhile must be read again, not taken from the
+        # identity map.
         existing = await session.get(
-            OutfitPlan, (values["day"], values["occasion"], values["bike"])
+            OutfitPlan,
+            (values["day"], values["occasion"], values["bike"]),
+            populate_existing=True,
         )
         if existing is not None:
             if auto and existing.state != OutfitPlanState.PROJECTED:
