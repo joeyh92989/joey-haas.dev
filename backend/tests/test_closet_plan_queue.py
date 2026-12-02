@@ -16,6 +16,7 @@ import closet_today_routes
 from closet_today_routes import create_closet_today_router
 from llm import LLMError
 from models import (
+    ClosetDayOverride,
     ClosetSetting,
     OutfitPlan,
     OutfitPlanQueue,
@@ -544,3 +545,74 @@ async def test_the_button_drains_the_plan_in_view_first(sessionmaker_for_test):
     assert again.json()["ranked"] == 1
     found = await rows(sessionmaker_for_test)
     assert [r.body["ranked_by"] for r in found] == ["model", "model", "template"]
+
+
+@pytest.mark.parametrize(
+    ("offset", "field"),
+    [(2, "bike"), (2, "occasion")],
+    ids=["bike past the chips", "occasion past the chips"],
+)
+async def test_an_override_orphans_a_waiting_row_the_drain_never_sends(
+    sessionmaker_for_test, offset, field
+):
+    """#680: the plan under the old (occasion, bike) is nobody's day any more.
+    (Any plan of today or tomorrow is somebody's: Today serves every occasion
+    and bike, so only a row further out is orphaned.)"""
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, offset, 1)
+    (old,) = await rows(sessionmaker_for_test)
+    change = (
+        {"bike": not old.bike}
+        if field == "bike"
+        else {"occasion": "weekend" if old.occasion != "weekend" else "office"}
+    )
+    async with sessionmaker_for_test() as session:
+        session.add(ClosetDayOverride(day=old.day, **change))
+        await session.commit()
+    provider = answers()
+    skipped = await drain(sessionmaker_for_test, provider)
+    assert provider.calls == []
+    assert skipped.json() == {
+        "ranked": 0,
+        "struck": 0,
+        "failed": 0,
+        "waiting": 0,  # an orphan is not counted as work to do
+        "moved": [],
+    }
+    (old,) = await rows(sessionmaker_for_test)
+    assert (old.queue_state, old.queue_attempts) == (OutfitPlanQueue.WAITING, 0)
+    # The day's own row is planned under the override, and is the one sent.
+    await week(sessionmaker_for_test, offset, 1)
+    ranked = await drain(sessionmaker_for_test, provider)
+    assert ranked.json()["ranked"] == 1 and len(provider.calls) == 1
+    new = [
+        r for r in await rows(sessionmaker_for_test) if r.body["ranked_by"] == "model"
+    ]
+    assert len(new) == 1 and (new[0].occasion, new[0].bike) != (old.occasion, old.bike)
+    assert new[0].queue_state == OutfitPlanQueue.NONE
+    (still,) = [
+        r for r in await rows(sessionmaker_for_test) if r.body["ranked_by"] != "model"
+    ]
+    assert (still.occasion, still.bike) == (old.occasion, old.bike)
+    assert still.queue_state == OutfitPlanQueue.WAITING
+
+
+@pytest.mark.parametrize(
+    ("occasion", "bike"), [("travel", False), ("office", True), ("office", False)]
+)
+async def test_try_now_ranks_the_chip_in_view(sessionmaker_for_test, occasion, bike):
+    """A Today chip outside the weekly pattern, or a flipped bike toggle, is a
+    waiting plan somebody is looking at: Try now takes it, not the day's row."""
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 1)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        shown = await client.get(
+            f"/api/closet/today?occasion={occasion}&bike={str(bike).lower()}"
+        )
+        assert shown.status_code == 200, shown.text
+    target = {"day": DAY.isoformat(), "occasion": occasion, "bike": bike}
+    async with client_for(sessionmaker_for_test, answers()) as client:
+        await client.post("/api/closet/plans/queue/run", json=target)
+    ranked = {(r.occasion, r.bike): r for r in await rows(sessionmaker_for_test)}
+    assert ranked[(occasion, bike)].body["ranked_by"] == "model"
+    assert ranked[(occasion, bike)].queue_state == OutfitPlanQueue.NONE

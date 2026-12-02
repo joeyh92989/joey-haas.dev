@@ -1216,3 +1216,68 @@ def test_the_free_provider_is_gemini_alone_whatever_the_paid_setting():
 def test_the_free_provider_names_the_missing_key():
     with pytest.raises(LLMError, match="GEMINI_API_KEY"):
         build_free_provider(_config(gemini_api_key=None))
+
+
+def _real_error(cls, status=None):
+    import anthropic
+    import httpx2 as httpx
+
+    request = httpx.Request("POST", "https://api.anthropic.test/v1/messages")
+    if cls is anthropic.APIConnectionError:
+        return cls(request=request)
+    if cls is anthropic.APITimeoutError:
+        return cls(request=request)
+    return cls("x", response=httpx.Response(status, request=request), body=None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("name", "status", "unavailable"),
+    [
+        ("InternalServerError", 529, True),
+        ("InternalServerError", 500, True),
+        ("RateLimitError", 429, True),
+        ("APITimeoutError", None, True),
+        ("APIConnectionError", None, True),
+        ("BadRequestError", 400, False),
+        ("AuthenticationError", 401, False),
+    ],
+)
+async def test_the_paid_link_names_an_outage_apart_from_a_bad_request(
+    monkeypatch, name, status, unavailable
+):
+    import anthropic
+
+    error = _real_error(getattr(anthropic, name), status)
+
+    class Client:
+        messages = None
+
+        def __init__(self, **_):
+            self.messages = self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def create(self, **_):
+            raise error
+
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", Client)
+    with pytest.raises(LLMError) as raised:
+        await AnthropicProvider(api_key="k").complete_json("go", SCHEMA)
+    assert isinstance(raised.value, ModelUnavailable) is unavailable
+
+
+@pytest.mark.asyncio
+async def test_both_links_down_for_availability_is_a_model_unavailable(monkeypatch):
+    _patch_client(monkeypatch, [_FakeResponse(429, _quota_body(PER_DAY))])
+    overloaded = _FakeAnthropic(error=ModelUnavailable("Anthropic request failed: 529"))
+    with pytest.raises(ModelUnavailable, match="Gemini unavailable, then"):
+        await _chain(overloaded).complete_json("go", SCHEMA)
+    refused = _FakeAnthropic(error=LLMError("Anthropic request failed: 401"))
+    with pytest.raises(LLMError) as raised:
+        await _chain(refused).complete_json("go", SCHEMA)
+    assert not isinstance(raised.value, ModelUnavailable)

@@ -21,7 +21,7 @@ import closet_tag
 import closet_today_routes
 import weather
 from closet_today_routes import create_closet_today_router
-from llm import LLMError, _quota_message
+from llm import LLMError, ModelUnavailable, _quota_message
 from models import (
     ClosetProfile,
     ClosetSetting,
@@ -1368,6 +1368,85 @@ async def test_a_refused_payload_retries_text_only_once(sessionmaker_for_test):
     assert plan["photos"] is None  # ranked from the text-only retry
     assert "[image" in provider.calls[0][0] and "[image" not in provider.calls[1][0]
     assert plan["ranked_by"] == "model"
+
+
+async def test_an_unavailable_model_is_not_asked_again_text_only(
+    sessionmaker_for_test,
+):
+    """#661: quota, overload or a spent chain would fail the text prompt the
+    same way, and a second full call risks a 300 s stall."""
+    ids = await seed(sessionmaker_for_test)
+    await paint(sessionmaker_for_test, ids)
+    await switch_on(sessionmaker_for_test)
+    provider = ImageProvider(ModelUnavailable("quota"), None)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        plan = (await client.get("/api/closet/today")).json()["plan"]
+    assert len(provider.sent) == 1  # no text-only second call
+    assert plan["ranked_by"] == "template"
+    assert plan["model_note"]
+
+
+async def test_a_chain_whose_paid_link_is_overloaded_is_not_asked_twice(
+    sessionmaker_for_test,
+):
+    """#661: with the paid fallback on, Gemini out and Haiku overloaded is an
+    outage, not a refusal: the text-only retry would be a second paid call."""
+    from llm import ChainedProvider
+
+    ids = await seed(sessionmaker_for_test)
+    await paint(sessionmaker_for_test, ids)
+    await switch_on(sessionmaker_for_test)
+    sent: list[int] = []
+
+    class Gemini:
+        async def complete_json(self, prompt, schema, images=None, **_):
+            raise ModelUnavailable("quota")
+
+    class Haiku:
+        model = "claude-haiku"
+
+        async def complete_json(self, prompt, schema, images=None, *, timeout, trace):
+            sent.append(len(images or []))
+            raise ModelUnavailable("Anthropic request failed: overloaded")
+
+    chain = ChainedProvider(Gemini(), Haiku())
+    async with client_for(sessionmaker_for_test, chain) as client:
+        plan = (await client.get("/api/closet/today")).json()["plan"]
+    assert len(sent) == 1 and plan["ranked_by"] == "template"
+
+
+async def test_an_unavailable_model_fails_the_nightly_budget(sessionmaker_for_test):
+    ids = await seed(sessionmaker_for_test)
+    await paint(sessionmaker_for_test, ids)
+    await switch_on(sessionmaker_for_test)
+    provider = ImageProvider(*[ModelUnavailable("quota")] * 10)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        await client.post("/api/closet/jobs/plan")
+    assert len(provider.sent) == 1  # the failed budget skips the rest, no retry
+
+
+async def test_the_text_retry_is_skipped_when_the_deadline_ran_out(
+    sessionmaker_for_test, monkeypatch
+):
+    ids = await seed(sessionmaker_for_test)
+    await paint(sessionmaker_for_test, ids)
+    await switch_on(sessionmaker_for_test)
+    monkeypatch.setattr(
+        closet_today_routes,
+        "JOB_DEADLINE_S",
+        closet_today_routes.MIN_CALL_SECONDS + 0.3,
+    )
+
+    class Slow(ImageProvider):
+        async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
+            self.sent.append(list(images or []))
+            await asyncio.sleep(0.6)
+            raise LLMError("request too large")
+
+    provider = Slow()
+    async with client_for(sessionmaker_for_test, provider) as client:
+        await client.post("/api/closet/jobs/plan")
+    assert len(provider.sent) == 1
 
 
 async def test_images_and_text_both_failing_falls_back_to_the_template(

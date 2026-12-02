@@ -807,7 +807,18 @@ class AnthropicProvider:
                     )
                 except anthropic.APIError as error:
                     trace.note(self.model, "failed")
-                    raise LLMError(f"Anthropic request failed: {error}") from error
+                    # Timeouts, a dropped connection, rate limits and 5xx or
+                    # 529 overloads are the outage kind: the caller must not
+                    # retry them with another prompt and a second paid call.
+                    outage = isinstance(
+                        error,
+                        anthropic.APITimeoutError
+                        | anthropic.APIConnectionError
+                        | anthropic.RateLimitError
+                        | anthropic.InternalServerError,
+                    ) or (getattr(error, "status_code", None) or 0) in (429, 529)
+                    kind = ModelUnavailable if outage else LLMError
+                    raise kind(f"Anthropic request failed: {error}") from error
 
             logger.debug(
                 "anthropic %s -> %s (%d images)",
@@ -895,7 +906,8 @@ class ChainedProvider:
             # The paid link's own words, which _failure_note reads ("Error
             # code: 429", "request failed"); the prefix matches none of its
             # patterns, so it cannot change the wording.
-            raise LLMError(f"Gemini unavailable, then {error}") from error
+            kind = ModelUnavailable if isinstance(error, ModelUnavailable) else LLMError
+            raise kind(f"Gemini unavailable, then {error}") from error
         trace.log_answer(self._anthropic.model)
         return result
 
