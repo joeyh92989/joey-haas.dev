@@ -96,6 +96,7 @@ function itemEntry(item) {
     title: item.title,
     sub: [platform, item.year].filter((part) => part != null).join(' · '),
     href: itemPath(item),
+    id: item.id,
     cover: httpsCover(item.cover_url),
   }
 }
@@ -108,6 +109,7 @@ function seriesEntry({ id, slug, title, publisher, cover_url: cover }) {
     title,
     sub: publisher ?? '',
     href: itemPath({ id, slug }),
+    id,
     cover: httpsCover(cover),
   }
 }

@@ -118,6 +118,14 @@ describe('AdminItem', () => {
     ).toHaveAttribute('href', '/shelf/abc/')
   })
 
+  it('links a public item by its slug when it has one (#647)', async () => {
+    stubApi({ item: { ...ITEM, is_public: true, slug: 'star-fox' } })
+    renderPage()
+    expect(
+      await screen.findByRole('link', { name: 'View public page' }),
+    ).toHaveAttribute('href', '/shelf/star-fox/')
+  })
+
   it('offers no public link for a private item', async () => {
     stubApi()
     renderPage()

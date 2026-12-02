@@ -658,7 +658,7 @@ export default function AdminComicVolume() {
           <p>
             <Link
               className={PLAIN}
-              to={volumePath(volume.item_id, volume.slug)}
+              to={volumePath(volume.title.slug ?? volume.item_id, volume.slug)}
             >
               {COPY.viewPublic}
             </Link>

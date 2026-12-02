@@ -131,7 +131,12 @@ function CollectEntry({ entry }) {
     <li>
       <span>{entry.series_name}</span>{' '}
       {entry.link ? (
-        <Link to={issuePath(entry.link.item_id, entry.link.from_number)}>
+        <Link
+          to={issuePath(
+            entry.link.item_slug ?? entry.link.item_id,
+            entry.link.from_number,
+          )}
+        >
           {text}
         </Link>
       ) : (

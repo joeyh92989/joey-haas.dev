@@ -222,7 +222,12 @@ async def test_admin_view_shows_a_private_title_the_public_route_hides(
         )
         assert replaced.status_code == 200, replaced.text
         view = (await client.get(f"{BASE}/volumes/{b['id']}")).json()
-    assert view["title"] == {"id": str(item_id), "title": "Secret", "is_public": False}
+    assert view["title"] == {
+        "id": str(item_id),
+        "title": "Secret",
+        "slug": "secret",
+        "is_public": False,
+    }
     assert view["edited"] is True and view["held_issues"] == "1–3"
     assert view["held_count"] == 3
     assert [x["series_name"] for x in view["collects"]] == [

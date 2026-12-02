@@ -1431,6 +1431,7 @@ def create_comics_router(
             "title": {
                 "id": str(title.id),
                 "title": title.title,
+                "slug": title.slug,
                 "is_public": title.is_public,
             },
             "collects": [

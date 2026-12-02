@@ -864,7 +864,7 @@ export default function AdminItem() {
             {item.is_public && (
               <>
                 <span aria-hidden="true" className="hidden min-[560px]:block" />
-                <Link className={TEXT_LINK} to={itemPath(item.id)}>
+                <Link className={TEXT_LINK} to={itemPath(item)}>
                   {adminCopy.publish.viewPublic}
                 </Link>
               </>

@@ -423,6 +423,7 @@ class MetronProposalOut(BaseModel):
 class VolumeTitleOut(BaseModel):
     id: str
     title: str
+    slug: str | None = None
     is_public: bool
 
 

@@ -47,7 +47,12 @@ const PAGE = {
     {
       series_name: 'Other Book',
       issue_text: '#1',
-      link: { item_id: OTHER, from_number: 1, to_number: 1 },
+      link: {
+        item_id: OTHER,
+        item_slug: 'other-book',
+        from_number: 1,
+        to_number: 1,
+      },
     },
     { series_name: 'Saga', issue_text: 'Annual 1', link: null },
   ],
@@ -192,7 +197,7 @@ describe('ComicVolume', () => {
     expect(first).toHaveAttribute('href', `/shelf/${ID}/7/`)
     expect(within(items[1]).getByRole('link')).toHaveAttribute(
       'href',
-      `/shelf/${OTHER}/1/`,
+      '/shelf/other-book/1/',
     )
     expect(items[2]).toHaveTextContent('Saga')
     expect(items[2]).toHaveTextContent('Annual 1')
