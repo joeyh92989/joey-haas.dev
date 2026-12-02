@@ -310,7 +310,11 @@ export default function ClosetWhatIf() {
   }
 
   function typeDate(value) {
-    if (!value) return
+    if (!value) {
+      // Clearing the field empties it (and drops a range alert); nothing is sent.
+      setDateDraft('')
+      return
+    }
     if (body && !dayInRange(value, body)) {
       setDateDraft(value)
       return
@@ -338,6 +342,8 @@ export default function ClosetWhatIf() {
     (current?.kind === 'refused' ? current.text : null)
   const busy = phase === 'updating'
   const invalid = Boolean(problem)
+  // The temperatures are marked only for their own problems, not the date's.
+  const tempInvalid = invalid && !dateProblem
   const staleMark = Boolean(problem && body)
   const first = phase === 'loading' && !body
   const useLabel = body ? dayWeatherLabel(body) : ''
@@ -417,8 +423,8 @@ export default function ClosetWhatIf() {
                   max={TEMP_MAX}
                   value={shown[which]}
                   disabled={first}
-                  aria-invalid={invalid || undefined}
-                  aria-describedby={invalid ? problemId : undefined}
+                  aria-invalid={tempInvalid || undefined}
+                  aria-describedby={tempInvalid ? problemId : undefined}
                   onChange={(event) => typeTemp(which, event.target.value)}
                   onBlur={settleTemps}
                   onKeyDown={(event) => {

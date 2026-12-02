@@ -223,6 +223,32 @@ describe('ClosetWhatIf', () => {
     expect(queries(fetchMock).at(-1)).toBe('day=2026-11-12')
   })
 
+  it('a date problem marks only the date field invalid', async () => {
+    serve(reply(200, answers.forecast))
+    renderAt()
+    const date = await screen.findByLabelText('Date')
+    fireEvent.change(date, { target: { value: '0002-11-10' } })
+    await screen.findByRole('alert')
+    expect(date).toHaveAttribute('aria-invalid', 'true')
+    for (const name of ['Low, °F', 'High, °F']) {
+      const field = screen.getByLabelText(name)
+      expect(field).not.toHaveAttribute('aria-invalid')
+      expect(field).not.toHaveAttribute('aria-describedby')
+    }
+  })
+
+  it('clearing an out-of-range date empties the field and the alert', async () => {
+    serve(reply(200, answers.forecast))
+    renderAt()
+    const date = await screen.findByLabelText('Date')
+    fireEvent.change(date, { target: { value: '0002-11-10' } })
+    await screen.findByRole('alert')
+    fireEvent.change(date, { target: { value: '' } })
+    expect(date).toHaveValue('')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(date).not.toHaveAttribute('aria-invalid')
+  })
+
   it('an occasion press replaces the URL entry', async () => {
     const fetchMock = serve(reply(200, answers.forecast))
     renderAt()
