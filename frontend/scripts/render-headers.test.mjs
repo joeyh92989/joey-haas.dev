@@ -26,9 +26,19 @@ describe('render.yaml static site headers', () => {
   it('sends HSTS, a referrer policy and a permissions policy', () => {
     expect(header('Strict-Transport-Security')).toBe('max-age=31536000')
     expect(header('Referrer-Policy')).toBe('strict-origin-when-cross-origin')
-    expect(header('Permissions-Policy')).toMatch(
-      /camera=\(\).*geolocation=\(\)/,
+    // The ISBN scanner needs getUserMedia on this origin (#639); the rest
+    // stay off.
+    expect(header('Permissions-Policy')).toBe(
+      'camera=(self), microphone=(), geolocation=()',
     )
+  })
+
+  it('lets the report-only CSP load images from the API and TMDB', () => {
+    const csp = header('Content-Security-Policy-Report-Only')
+    const imgSrc = csp.match(/img-src ([^;]+);/)[1].split(' ')
+    // Intake photos and closet garments come from the API origin (#640).
+    expect(imgSrc).toContain('https://api.joey-haas.dev')
+    expect(imgSrc).toContain('https://image.tmdb.org')
   })
 
   it('hashes the pre-paint theme script in the report-only CSP', () => {

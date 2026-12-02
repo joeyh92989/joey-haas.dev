@@ -62,7 +62,7 @@ PUBLIC_REFERRER_MIN = 5
 # The public body changes once a day (the rollup) and a little through the
 # day (today's raw rows); an hour of staleness is fine for a public page.
 PUBLIC_STATS_TTL = 3600
-SITE_STATS_KEY = "public:site-stats"
+SITE_STATS_KEY = "public:site-stats"  # + ":<UTC day>", so midnight refreshes
 
 Clock = Callable[[], datetime]
 
@@ -145,6 +145,9 @@ class SummaryCache:
         self._clock = clock
         self._entries: dict[str, tuple[int, dict]] = {}
         self._lock = asyncio.Lock()
+        # Bumped by clear(): a build that started before it holds a body from
+        # before the change, so it is returned but not stored.
+        self._generation = 0
 
     async def get(
         self, key: str, build: Callable[[], Awaitable[dict]], ttl: int = 60
@@ -156,11 +159,14 @@ class SummaryCache:
         async with self._lock:
             hit = self._entries.get(key)
             if hit is None or hit[0] != bucket:
+                generation = self._generation
                 hit = (bucket, await build())
-                self._entries[key] = hit
+                if generation == self._generation:
+                    self._entries[key] = hit
             return hit[1]
 
     def clear(self) -> None:
+        self._generation += 1
         self._entries.clear()
 
 
@@ -284,7 +290,9 @@ def create_site_stats_router(
             }
 
         response.headers["Cache-Control"] = "public, max-age=300"
-        return await cache.get(SITE_STATS_KEY, build, ttl=PUBLIC_STATS_TTL)
+        return await cache.get(
+            f"{SITE_STATS_KEY}:{today.isoformat()}", build, ttl=PUBLIC_STATS_TTL
+        )
 
     return router
 

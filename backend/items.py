@@ -961,8 +961,13 @@ async def commit_items(
 def create_items_router(
     factory: async_sessionmaker[AsyncSession],
     registry: dict[ItemType, SourceAdapter] | None = None,
+    on_visibility_change: Callable[[], None] | None = None,
 ) -> APIRouter:
     """Builds the collection routes bound to this session factory.
+
+    `on_visibility_change` runs after a commit that hides or deletes items,
+    so a cache of public reads (the site-stats page names item paths) can
+    drop what it holds instead of naming a private item for up to an hour.
 
     `registry` supplies the metadata sources. It defaults to empty so that a
     caller wanting only CRUD -- most of the existing tests -- need not build
@@ -979,6 +984,10 @@ def create_items_router(
     async def get_session() -> AsyncIterator[AsyncSession]:
         async with factory() as session:
             yield session
+
+    def _visibility_changed() -> None:
+        if on_visibility_change is not None:
+            on_visibility_change()
 
     async def _load(
         session: AsyncSession, item_id: uuid.UUID, lock: bool = False
@@ -1101,6 +1110,7 @@ def create_items_router(
 
         result = await session.execute(statement)
         await session.commit()
+        _visibility_changed()
 
         logger.info(
             "visibility: set is_public=%s on %d matched items",
@@ -1195,6 +1205,7 @@ def create_items_router(
         for row in rows:
             await session.delete(row)
         await session.commit()
+        _visibility_changed()
         logger.info("bulk delete: removed %d items", len(rows))
         return BulkDeleteOut(deleted=len(rows))
 
@@ -1445,6 +1456,8 @@ def create_items_router(
                 if key not in ISSUE_SNAPSHOT_KEYS
             }
         await _write_or_conflict(session, session.commit)
+        if "is_public" in payload.model_fields_set:
+            _visibility_changed()
         await session.refresh(item)
         await _mark_excluded(session, [item])
         return item
@@ -1658,6 +1671,7 @@ def create_items_router(
         session.add(entry)
         await session.delete(item)
         await session.commit()
+        _visibility_changed()
         return RedoOut(sitting_id=sitting.id, entry_id=entry.id)
 
     # response_model=None: a bare 204 with no body.
@@ -1670,6 +1684,7 @@ def create_items_router(
         item = await _load(session, item_id)
         await session.delete(item)
         await session.commit()
+        _visibility_changed()
         return Response(status_code=204)
 
     return router
