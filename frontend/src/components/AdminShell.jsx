@@ -114,8 +114,8 @@ function AreaLinks({ current, badges, labelClass, badgeClass, className }) {
 /** The desktop's first column: the account menu and the areas. */
 function AreaRail({ current, badges, account }) {
   return (
-    <div className={RAIL_COL}>
-      <div className={cx('admin-rail', RAIL)}>
+    <div className={cx('admin-rail', RAIL_COL)}>
+      <div className={cx('admin-rail-stick', RAIL)}>
         <AccountMenu variant="rail" {...account} />
         <nav aria-label={adminCopy.shell.areas} className={RAIL_NAV}>
           <AreaLinks

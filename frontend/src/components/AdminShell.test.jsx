@@ -63,7 +63,9 @@ describe('AdminShell on a desktop', () => {
     renderAt('/admin/jobs')
     for (const hook of ['.admin-rail', '.admin-side']) {
       const column = document.querySelector(hook)
-      const sticky = hook === '.admin-rail' ? column : column.firstElementChild
+      const sticky = column.firstElementChild
+      // The column itself carries the fill, so the hook reads its colour.
+      expect(column.className).toContain('border-r')
       expect(sticky.className).toContain('sticky')
       expect(sticky.className).toContain('h-dvh')
       // The border and fill sit on the column, which stretches with the row.
