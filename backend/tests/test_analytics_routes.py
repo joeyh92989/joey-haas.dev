@@ -17,6 +17,7 @@ from analytics_routes import (
     create_site_stats_router,
     create_track_router,
 )
+from items import create_items_router
 from models import DailyStat, Item, ItemStatus, ItemType, PageView
 from origin_check import add_origin_check
 
@@ -48,6 +49,7 @@ async def client_for(factory, clock=None, signed_in=False, cache=None):
     app.include_router(create_track_router(factory, SECRET, now=clock))
     app.include_router(create_analytics_router(factory, now=clock, cache=cache))
     app.include_router(create_site_stats_router(factory, now=clock, cache=cache))
+    app.include_router(create_items_router(factory, on_visibility_change=cache.clear))
     if signed_in:
 
         @app.middleware("http")
@@ -535,3 +537,55 @@ async def test_a_rollup_clears_the_public_read_too(sessionmaker_for_test):
     # "thirty": yesterday is before the launch date, which "all" starts at.
     views = [body["thirty"]["views"] for body in (before, stale, after)]
     assert views == [1, 1, 2]
+
+
+HIDING = [
+    ("patch", lambda id_: ("/api/items/" + id_, {"is_public": False})),
+    (
+        "visibility",
+        lambda id_: ("/api/items/visibility", {"ids": [id_], "is_public": False}),
+    ),
+    ("delete", lambda id_: ("/api/items/" + id_, None)),
+    ("bulk-delete", lambda id_: ("/api/items/bulk-delete", {"ids": [id_]})),
+]
+
+
+@pytest.mark.parametrize("how,build", HIDING, ids=[h[0] for h in HIDING])
+async def test_hiding_or_deleting_an_item_clears_the_public_read(
+    sessionmaker_for_test, how, build
+):
+    factory = sessionmaker_for_test
+    today = date(2026, 10, 20)
+    async with factory() as session:
+        item = Item(type=ItemType.GAME, title="Shown", status=ItemStatus.BACKLOG)
+        item.is_public = True
+        session.add(item)
+        await session.commit()
+        item_id = str(item.id)
+    await _view(factory, today, path=f"/shelf/{item_id}")
+    # One shared cache, a fixed clock: only an explicit clear can refresh it.
+    cache = SummaryCache(clock=lambda: 0.0)
+    async with client_for(factory, signed_in=True, cache=cache) as client:
+        before = (await client.get("/api/public/site-stats")).json()["thirty"]
+        url, body = build(item_id)
+        if how == "delete":
+            sent = await client.delete(url, headers={"origin": SITE})
+        else:
+            method = client.patch if how == "patch" else client.post
+            sent = await method(url, json=body, headers={"origin": SITE})
+        assert sent.status_code in (200, 204), sent.text
+        after = (await client.get("/api/public/site-stats")).json()["thirty"]
+    assert f"/shelf/{item_id}" in {row["value"] for row in before["pages"]}
+    assert f"/shelf/{item_id}" not in {row["value"] for row in after["pages"]}
+
+
+async def test_the_public_read_is_keyed_by_the_utc_day(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    clock = Clock(datetime(2026, 10, 20, 23, 59, tzinfo=UTC))
+    cache = SummaryCache(clock=lambda: 0.0)
+    async with client_for(factory, clock, cache=cache) as client:
+        first = (await client.get("/api/public/site-stats")).json()["thirty"]
+        clock.at = datetime(2026, 10, 21, 0, 1, tzinfo=UTC)
+        second = (await client.get("/api/public/site-stats")).json()["thirty"]
+    assert first["series"][-1]["day"] == "2026-10-20"
+    assert second["series"][-1]["day"] == "2026-10-21"

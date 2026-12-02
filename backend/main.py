@@ -127,14 +127,22 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins(config),
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
 app.include_router(create_auth_router(config))
 # Local only: mounts nothing unless E2E_TEST_LOGIN=1 on a localhost frontend.
 mount_e2e_login(app, config)
-app.include_router(create_items_router(session_factory, registry))
+# One cache for the admin read and the public site-stats read, so the
+# nightly rollup's clear refreshes both, and so does hiding or deleting an
+# item (the public read names item pages while their item is public).
+summary_cache = SummaryCache()
+app.include_router(
+    create_items_router(
+        session_factory, registry, on_visibility_change=summary_cache.clear
+    )
+)
 app.include_router(
     create_intake_router(
         session_factory,
@@ -145,9 +153,6 @@ app.include_router(
 )
 app.include_router(create_picker_router(session_factory))
 app.include_router(create_journal_router(session_factory))
-# One cache for the admin read and the public site-stats read, so the
-# nightly rollup's clear refreshes both.
-summary_cache = SummaryCache()
 app.include_router(create_analytics_router(session_factory, cache=summary_cache))
 
 

@@ -62,7 +62,7 @@ PUBLIC_REFERRER_MIN = 5
 # The public body changes once a day (the rollup) and a little through the
 # day (today's raw rows); an hour of staleness is fine for a public page.
 PUBLIC_STATS_TTL = 3600
-SITE_STATS_KEY = "public:site-stats"
+SITE_STATS_KEY = "public:site-stats"  # + ":<UTC day>", so midnight refreshes
 
 Clock = Callable[[], datetime]
 
@@ -284,7 +284,9 @@ def create_site_stats_router(
             }
 
         response.headers["Cache-Control"] = "public, max-age=300"
-        return await cache.get(SITE_STATS_KEY, build, ttl=PUBLIC_STATS_TTL)
+        return await cache.get(
+            f"{SITE_STATS_KEY}:{today.isoformat()}", build, ttl=PUBLIC_STATS_TTL
+        )
 
     return router
 

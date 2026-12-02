@@ -119,17 +119,18 @@ services:
         value: strict-origin-when-cross-origin
       - path: /*
         name: Permissions-Policy
-        value: camera=(), microphone=(), geolocation=()
+        value: camera=(self), microphone=(), geolocation=()
       # The real CSP, report-only until it has been watched in a browser
       # console; enforcing it is a separate, deliberate change (#263). The
       # script hash is the pre-paint theme script in frontend/index.html:
       # editing that script changes the hash (headers.test.mjs checks).
       # style-src needs 'unsafe-inline' for React style props. Covers come
-      # from IGDB and Comic Vine; fonts are self-hosted; the API is the one
+      # from IGDB, Comic Vine and TMDB, plus intake photos and closet garments from
+      # the API; fonts are self-hosted; the API is the one
       # cross-origin connection (admin pages and /shelf, plus the beacon).
       - path: /*
         name: Content-Security-Policy-Report-Only
-        value: "default-src 'self'; script-src 'self' 'sha256-a/lqY4++pB/+B6a90vrqI9gmwIq3xLUa6SLE9og55G0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://images.igdb.com https://comicvine.gamespot.com https://covers.openlibrary.org https://archive.org https://*.archive.org; font-src 'self'; connect-src 'self' https://api.joey-haas.dev; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        value: "default-src 'self'; script-src 'self' 'sha256-a/lqY4++pB/+B6a90vrqI9gmwIq3xLUa6SLE9og55G0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://images.igdb.com https://comicvine.gamespot.com https://covers.openlibrary.org https://archive.org https://*.archive.org https://image.tmdb.org https://api.joey-haas.dev; font-src 'self'; connect-src 'self' https://api.joey-haas.dev; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
       # Hashed build output: the file name changes with its content, so a
       # copy can be kept for a year. HTML is deliberately not matched. Trip
       # photos (/travel/<slug>/*.webp) are not covered: their names are not
