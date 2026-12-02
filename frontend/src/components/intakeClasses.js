@@ -308,8 +308,8 @@ export const CONF =
   'border border-current rounded-[999px] inline-block text-[0.75rem] leading-[1.4] px-2 whitespace-nowrap'
 export const CONF_STATE = {
   exact: 'text-(--ok-text)',
-  probable: 'text-(--accent-text)',
-  check: 'text-(--badge)',
+  probable: 'text-(--badge)',
+  check: 'text-(--accent-text)',
   owned: 'text-(--text-3)',
 }
 

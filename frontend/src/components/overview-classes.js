@@ -120,10 +120,6 @@ export const BARS = 'flex h-16 flex-none items-end gap-1'
 export const BARS_BASELINE = 'max-w-xl border-b border-(color:--text-3)'
 export const BAR =
   'group/bar relative h-[calc(var(--share)*100%)] min-h-[2px] flex-[1_1_0] rounded-t-[2px] bg-chart-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-foreground'
-/** A month bar that links to its journal page is clickable over the whole
- *  column, not just its painted height: a quiet month is a 2px stub. */
-export const BAR_LINK =
-  "before:absolute before:inset-x-0 before:bottom-0 before:h-16 before:content-['']"
 /** The count is in the bar's accessible name; this numeral is its visible
  *  twin and shows on focus as well as hover, so nothing is hover-only. */
 export const BAR_COUNT_FIGURE =

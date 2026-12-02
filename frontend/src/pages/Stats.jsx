@@ -3,7 +3,6 @@ import {
   CHANGELOG_LIST,
   CHANGES_FEED,
   SITE_STATS,
-  SITE_STATS_LISTS,
   SITE_STATS_STATUS,
 } from '../components/adminPageClasses.js'
 import BarList from '../components/BarList.jsx'
@@ -30,8 +29,36 @@ import PageHeader from '../components/PageHeader.jsx'
 import { buttonVariants } from '../components/ui/button-variants.js'
 import { Card } from '../components/ui/card.jsx'
 
+/** Pages gets the column's full width for its titles; Referrers and Devices
+ *  are short and sit side by side under it (#670). */
+const STATS_LISTS =
+  'grid gap-6 grid-cols-[minmax(0,1fr)] [&_section]:mt-0 [.site-stats_&_h2]:mb-1 [&_.kicker]:mb-2 [&_.kicker]:block'
+const STATS_LISTS_PAIR =
+  'grid items-start gap-6 grid-cols-[minmax(0,1fr)] min-[40rem]:grid-cols-[repeat(2,minmax(0,1fr))]'
+
+/** The newest days of the changelog shown at first; the rest sit behind a button. */
+const RECENT_DAYS = 6
+
 /** A chart's card: flat, the bars inside with their own rules. */
 const LIST_CARD = 'gap-0 px-4 py-2'
+
+/** One day of the changelog, as a card. */
+function ChangeDay({ entry }) {
+  return (
+    <li>
+      <Card className="gap-2 px-4 py-3 text-[1rem]">
+        <time dateTime={entry.date}>
+          {CHANGE_DATE.format(new Date(`${entry.date}T00:00:00Z`))}
+        </time>
+        <ul>
+          {entry.lines.map((line, index) => (
+            <li key={index}>{renderLine(line)}</li>
+          ))}
+        </ul>
+      </Card>
+    </li>
+  )
+}
 
 const figure = (count) => count.toLocaleString('en')
 
@@ -63,6 +90,9 @@ export default function Stats() {
   const [liveAt, setLiveAt] = useState(null)
   if (live && liveAt === null) setLiveAt(new Date())
   const titles = usePageTitles()
+  const [showAll, setShowAll] = useState(false)
+  const shown = showAll ? CHANGELOG.length : RECENT_DAYS
+  const older = Math.max(0, CHANGELOG.length - RECENT_DAYS)
 
   const status = liveAt ? LIVE_AS_OF(TIME.format(liveAt)) : FROM_SNAPSHOT
   const thirty = data?.thirty
@@ -124,7 +154,7 @@ export default function Stats() {
             <p className="muted">No views in the last 30 days.</p>
           )}
 
-          <div className={`site-stats-lists ${SITE_STATS_LISTS}`}>
+          <div className={`site-stats-lists ${STATS_LISTS}`}>
             <section aria-labelledby="stats-pages">
               <h2 id="stats-pages">Pages</h2>
               <span className="kicker">
@@ -143,30 +173,32 @@ export default function Stats() {
                 />
               </Card>
             </section>
-            <section aria-labelledby="stats-referrers">
-              <h2 id="stats-referrers">Referrers</h2>
-              <span className="kicker">visitors, last 30 days</span>
-              <Card className={LIST_CARD}>
-                <BarList
-                  stacked
-                  label="Referrers by visitors"
-                  rows={referrerRows(thirty)}
-                  name={referrerLabel}
-                />
-              </Card>
-            </section>
-            <section aria-labelledby="stats-devices">
-              <h2 id="stats-devices">Devices</h2>
-              <span className="kicker">views, last 30 days</span>
-              <Card className={LIST_CARD}>
-                <BarList
-                  stacked
-                  label="Devices by views"
-                  rows={thirty.devices}
-                  name={deviceName}
-                />
-              </Card>
-            </section>
+            <div className={STATS_LISTS_PAIR}>
+              <section aria-labelledby="stats-referrers">
+                <h2 id="stats-referrers">Referrers</h2>
+                <span className="kicker">visitors, last 30 days</span>
+                <Card className={LIST_CARD}>
+                  <BarList
+                    stacked
+                    label="Referrers by visitors"
+                    rows={referrerRows(thirty)}
+                    name={referrerLabel}
+                  />
+                </Card>
+              </section>
+              <section aria-labelledby="stats-devices">
+                <h2 id="stats-devices">Devices</h2>
+                <span className="kicker">views, last 30 days</span>
+                <Card className={LIST_CARD}>
+                  <BarList
+                    stacked
+                    label="Devices by views"
+                    rows={thirty.devices}
+                    name={deviceName}
+                  />
+                </Card>
+              </section>
+            </div>
           </div>
         </>
       ) : (
@@ -186,22 +218,28 @@ export default function Stats() {
             RSS
           </a>
         </p>
-        <ol className={`changelog ${CHANGELOG_LIST}`} role="list">
-          {CHANGELOG.map((entry) => (
-            <li key={entry.date}>
-              <Card className="gap-2 px-4 py-3 text-[1rem]">
-                <time dateTime={entry.date}>
-                  {CHANGE_DATE.format(new Date(`${entry.date}T00:00:00Z`))}
-                </time>
-                <ul>
-                  {entry.lines.map((line, index) => (
-                    <li key={index}>{renderLine(line)}</li>
-                  ))}
-                </ul>
-              </Card>
-            </li>
+        <ol
+          id="changelog-list"
+          className={`changelog ${CHANGELOG_LIST}`}
+          role="list"
+        >
+          {CHANGELOG.slice(0, shown).map((entry) => (
+            <ChangeDay key={entry.date} entry={entry} />
           ))}
         </ol>
+        {older > 0 && (
+          <button
+            type="button"
+            className={`changes-more ${buttonVariants({ variant: 'outline' })} mt-4 min-h-11`}
+            aria-expanded={showAll}
+            aria-controls="changelog-list"
+            onClick={() => setShowAll(!showAll)}
+          >
+            {showAll
+              ? 'Hide older changes'
+              : `Show older changes (${older} more ${older === 1 ? 'day' : 'days'})`}
+          </button>
+        )}
       </section>
     </section>
   )

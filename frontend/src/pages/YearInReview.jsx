@@ -30,7 +30,6 @@ import {
   BAR_AXIS_MONTHS,
   BAR_COLUMN,
   BAR_COUNT_FIGURE,
-  BAR_LINK,
 } from '../components/overview-classes.js'
 import { cn } from '../lib/utils.js'
 import { spine } from '../content/spine.js'
@@ -48,6 +47,17 @@ import {
   monthPath,
 } from '../lib/spinePaths.js'
 import { DAY } from '../lib/formatDate.js'
+
+// A month that opens its journal is a whole column (the plot's height, 64px),
+// not the painted bar: a one-finish month's bar is 13px tall. Its count is
+// drawn at rest, since a touch screen has no hover (#666).
+const MONTH_LINK =
+  'group/bar relative flex h-full min-h-11 flex-[1_1_0] items-end rounded-t-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-foreground'
+const MONTH_FILL =
+  'relative block h-[calc(var(--share)*100%)] min-h-[2px] w-full rounded-t-[2px] bg-chart-1 group-hover/bar:brightness-90'
+const COUNT_SHOWN = BAR_COUNT_FIGURE.replace('opacity-0', 'opacity-100')
+// The month letters under an active month read as links.
+const AXIS_ACTIVE = 'font-semibold text-accent-text underline'
 
 const MONTHS = [
   'Jan',
@@ -196,7 +206,7 @@ export default function YearInReview() {
                   By month
                 </h2>
                 <div className={cx('bar-column year-months', BAR_COLUMN)}>
-                  <div className={cx('month-bars', BARS, BARS_BASELINE)}>
+                  <div className={cx('month-bars mt-5', BARS, BARS_BASELINE)}>
                     {review.byMonth.map((count, index) => {
                       const month = `${year}-${String(index + 1).padStart(2, '0')}`
                       const label = `${MONTHS[index]} ${year}: ${count} finished${
@@ -208,23 +218,31 @@ export default function YearInReview() {
                         title: label,
                         style: { '--share': count / most },
                       }
+                      const open = count > 0 || playedMonths.has(month)
                       const figure = (
                         <span
-                          className={cx('rating-bar-count', BAR_COUNT_FIGURE)}
+                          className={cx(
+                            'rating-bar-count',
+                            open && count > 0 ? COUNT_SHOWN : BAR_COUNT_FIGURE,
+                          )}
                         >
                           {count}
                         </span>
                       )
                       // A month with a finish or a session opens its journal
                       // page; an empty one stays a plain mark.
-                      return count > 0 || playedMonths.has(month) ? (
+                      return open ? (
                         <Link
                           key={month}
                           to={monthPath(month)}
-                          {...bar}
-                          className={cx(bar.className, BAR_LINK)}
+                          aria-label={label}
+                          title={label}
+                          style={bar.style}
+                          className={cx('month-bar', MONTH_LINK)}
                         >
-                          {figure}
+                          <span className={cx('month-bar-fill', MONTH_FILL)}>
+                            {figure}
+                          </span>
                         </Link>
                       ) : (
                         <span key={month} role="img" tabIndex={0} {...bar}>
@@ -242,8 +260,20 @@ export default function YearInReview() {
                     )}
                     aria-hidden="true"
                   >
-                    {MONTHS.map((month) => (
-                      <span key={month}>{month[0]}</span>
+                    {MONTHS.map((month, index) => (
+                      <span
+                        key={month}
+                        className={
+                          review.byMonth[index] > 0 ||
+                          playedMonths.has(
+                            `${year}-${String(index + 1).padStart(2, '0')}`,
+                          )
+                            ? AXIS_ACTIVE
+                            : undefined
+                        }
+                      >
+                        {month[0]}
+                      </span>
                     ))}
                   </div>
                 </div>

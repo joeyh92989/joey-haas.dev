@@ -146,6 +146,10 @@ export const TONIGHT_CONTINUING = 'm-0 grid list-none gap-3 p-0'
 export const TONIGHT_ALTS_H =
   'mt-4 mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 tracking-[0.04em] text-(--text-3) uppercase [font-size:var(--fs-13)] [&_.muted]:tracking-[0] [&_.muted]:normal-case [&_.muted]:[font-size:var(--fs-12)]'
 export const TONIGHT_ALTS = `m-0 grid list-none grid-cols-[repeat(2,minmax(0,1fr))] gap-2 p-0 [@media(max-width:34rem)]:grid-cols-[minmax(0,1fr)]`
+/** One column at every width: for a list in a narrow box (the tour's live
+ *  preview), where the page's width says nothing about the room. */
+export const TONIGHT_ALTS_ONE =
+  'm-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0'
 /** Pick for me's results: three across when the page is wide. */
 export const PICK_CARDS = 'min-[64rem]:grid-cols-[repeat(3,minmax(0,1fr))]'
 

@@ -7,7 +7,9 @@ import {
   SHELFLE_EMPTY_TD,
   SHELFLE_HINT,
   SHELFLE_TD_TITLE,
+  SHELFLE_WORD,
   SHELFLE_TH_CENTER,
+  SHELFLE_TH_GENRE,
   SHELFLE_TH_TITLE,
   TH_FULL_HIDDEN,
   TH_SHORT,
@@ -30,7 +32,8 @@ function GradedCell({ cell }) {
       <span className="shelfle-value">{cell.value}</span>
       {cell.arrow && (
         <small className={`shelfle-hint ${SHELFLE_HINT}`} aria-hidden="true">
-          {cell.arrow} {cell.word}
+          {cell.arrow}{' '}
+          <span className={`shelfle-word ${SHELFLE_WORD}`}>{cell.word}</span>
         </small>
       )}
       <span className="visually-hidden">
@@ -64,7 +67,11 @@ export default function ShelfleBoard({ rows }) {
             <span className="kicker">{copy.columns.title}</span>
           </th>
           {GRADE_KEYS.map((key) => (
-            <th scope="col" key={key} className={SHELFLE_TH_CENTER}>
+            <th
+              scope="col"
+              key={key}
+              className={key === 'genre' ? SHELFLE_TH_GENRE : SHELFLE_TH_CENTER}
+            >
               <span
                 className={`kicker th-full ${SHORT[key] ? TH_FULL_HIDDEN : ''}`}
               >

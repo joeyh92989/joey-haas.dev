@@ -126,6 +126,9 @@ const PAIRS = [
     ['--bg', '--surface', '--sunken'].map((b) => [t, b, 4.5]),
   ),
   ['--accent-ink', '--accent', 4.5],
+  // The intake confidence badges (#665): Check is --accent-text, Probable is
+  // --badge (above) and Exact is --ok-text (above), on the page and the card.
+  ...['--bg', '--sunken'].map((b) => ['--accent-text', b, 4.5]),
   ['--highlight-ink', '--highlight', 4.5],
   ['--badge-ink', '--badge', 4.5],
   // The badge colour is also text on the page, the card and the rail.

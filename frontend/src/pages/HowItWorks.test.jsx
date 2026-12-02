@@ -186,6 +186,11 @@ describe('HowItWorks', () => {
     expect(three.getByText(spine.next.upNext)).toBeInTheDocument()
     const pick = three.getByText('First Pick').closest('li')
     expect(pick).toHaveTextContent('Waited longest on the shelf')
+    // The live box is narrow at every viewport: one column, not the page's two (#649).
+    expect(pick.closest('ul')).toHaveClass('grid-cols-[minmax(0,1fr)]')
+    expect(pick.closest('ul')).not.toHaveClass(
+      'grid-cols-[repeat(2,minmax(0,1fr))]',
+    )
   })
 
   it('leads stop 3 with the game in hand and drops its pin from Up next', () => {

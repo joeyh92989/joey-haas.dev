@@ -88,6 +88,10 @@ describe('IntakeDemo', () => {
         name: 'A shelf of 3 spines: ARRIVAL, THE THING, ALEIN',
       }),
     ).toBeInTheDocument()
+    // On a phone the 26 spines scroll sideways at a readable width, not crush (#665).
+    const shelf = screen.getByRole('img', { name: /A shelf of 3 spines/ })
+    expect(shelf).toHaveClass('overflow-x-auto')
+    expect(shelf.firstElementChild.className).toContain('min-w-[1.125rem]')
     const stages = screen.getByRole('list', { name: 'Stages' })
     expect(within(stages).getAllByRole('listitem')).toHaveLength(4)
     expect(stages).toHaveTextContent('titles looked up in TMDB')

@@ -144,6 +144,12 @@ describe('Daily', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       `Guess 1, ${miss.title}, graded.`,
     )
+    // Read aloud, never drawn as body text under the board (#650).
+    expect(screen.getByRole('status')).toHaveClass('visually-hidden')
+    // Genre's column is the wider one on a phone, for words like Simulation.
+    expect(screen.getByRole('columnheader', { name: 'Genre' })).toHaveClass(
+      '[@media(max-width:34rem)]:w-[21%]',
+    )
     const table = screen.getByRole('table')
     expect(table).toHaveAccessibleName(`1 of ${MAX_GUESSES} guesses`)
     expect(within(table).getByText(miss.title)).toBeInTheDocument()
@@ -231,6 +237,8 @@ describe('Daily', () => {
     await screen.findByText('Day 3 · Nov 12')
     await guess(user, 'Zelda Nonexistent')
     expect(screen.getByRole('status')).toHaveTextContent('Not on the shelf.')
+    // A rejection is for sighted players too (#650 hid only the graded line).
+    expect(screen.getByRole('status')).not.toHaveClass('visually-hidden')
     expect(screen.getByRole('table')).toHaveAccessibleName(
       `0 of ${MAX_GUESSES} guesses`,
     )

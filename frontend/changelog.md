@@ -4,6 +4,12 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-01
+
+- Shelf and year pages: the month bars on the year pages are larger tap targets and show their counts without hovering, and the intake demo's shelf scrolls instead of cutting off titles, with its Probable and Check colours in the right order.
+- Daily and How it works: the Daily board no longer clips its Year hints on a phone, and the How it works preview stacks its picks cleanly.
+- Stats: Pages gets a full row, Referrers and Devices sit side by side, and older changes fold behind a button.
+
 ## 2026-11-30
 
 - Closet: What-if on the Week page shows what the rules would pick for any date, occasion and temperature, and why. Nothing is saved.
