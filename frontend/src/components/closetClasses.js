@@ -457,8 +457,8 @@ export const WHATIF_KEPT =
 // ---- The profile form (#675) ----------------------------------------------
 
 /** The cards stack in one column; each holds its own grid of short fields. */
-export const PROFILE_FORM = 'grid max-w-[48rem] gap-4'
-const PROFILE_GRID = 'm-0 grid min-w-0 gap-3 border-0 p-0'
+export const PROFILE_FORM = 'grid max-w-[48rem] gap-4 [&>section]:mt-0'
+const PROFILE_GRID = 'm-0 grid min-w-0 items-start gap-3 border-0 p-0'
 export const PROFILE_FIELDS = PROFILE_GRID
 export const PROFILE_FIELDS_2 = `${PROFILE_GRID} sm:grid-cols-2`
 export const PROFILE_FIELDS_3 = `${PROFILE_GRID} sm:grid-cols-2 md:grid-cols-3`
@@ -468,5 +468,4 @@ export const PROFILE_WEEK = `${PROFILE_GRID} gap-x-6 sm:grid-cols-2`
 export const PROFILE_DAY =
   'grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 [&_label]:inline-flex [&_label]:items-center [&_label]:gap-2 max-[700px]:[&_label]:min-h-11'
 /** "Rank outfits from photos" sits apart from the numbers above it. */
-export const PROFILE_RANK =
-  'col-span-full mt-1 border-t border-line-card pt-3 sm:col-span-2'
+export const PROFILE_RANK = 'col-span-full mt-1 border-t border-line-card pt-3'
