@@ -549,15 +549,15 @@ async def test_the_button_drains_the_plan_in_view_first(sessionmaker_for_test):
 
 @pytest.mark.parametrize(
     ("offset", "field"),
-    [(0, "bike"), (2, "occasion")],
-    ids=["bike on a chip day", "occasion past the chips"],
+    [(2, "bike"), (2, "occasion")],
+    ids=["bike past the chips", "occasion past the chips"],
 )
 async def test_an_override_orphans_a_waiting_row_the_drain_never_sends(
     sessionmaker_for_test, offset, field
 ):
     """#680: the plan under the old (occasion, bike) is nobody's day any more.
-    (A chip of today or tomorrow is still somebody's, so an occasion override
-    only orphans a row further out.)"""
+    (Any plan of today or tomorrow is somebody's: Today serves every occasion
+    and bike, so only a row further out is orphaned.)"""
     await seed_week(sessionmaker_for_test)
     await week(sessionmaker_for_test, offset, 1)
     (old,) = await rows(sessionmaker_for_test)
@@ -595,3 +595,24 @@ async def test_an_override_orphans_a_waiting_row_the_drain_never_sends(
     ]
     assert (still.occasion, still.bike) == (old.occasion, old.bike)
     assert still.queue_state == OutfitPlanQueue.WAITING
+
+
+@pytest.mark.parametrize(
+    ("occasion", "bike"), [("travel", False), ("office", True), ("office", False)]
+)
+async def test_try_now_ranks_the_chip_in_view(sessionmaker_for_test, occasion, bike):
+    """A Today chip outside the weekly pattern, or a flipped bike toggle, is a
+    waiting plan somebody is looking at: Try now takes it, not the day's row."""
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, 0, 1)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        shown = await client.get(
+            f"/api/closet/today?occasion={occasion}&bike={str(bike).lower()}"
+        )
+        assert shown.status_code == 200, shown.text
+    target = {"day": DAY.isoformat(), "occasion": occasion, "bike": bike}
+    async with client_for(sessionmaker_for_test, answers()) as client:
+        await client.post("/api/closet/plans/queue/run", json=target)
+    ranked = {(r.occasion, r.bike): r for r in await rows(sessionmaker_for_test)}
+    assert ranked[(occasion, bike)].body["ranked_by"] == "model"
+    assert ranked[(occasion, bike)].queue_state == OutfitPlanQueue.NONE

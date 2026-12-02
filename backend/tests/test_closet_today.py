@@ -1386,6 +1386,35 @@ async def test_an_unavailable_model_is_not_asked_again_text_only(
     assert plan["model_note"]
 
 
+async def test_a_chain_whose_paid_link_is_overloaded_is_not_asked_twice(
+    sessionmaker_for_test,
+):
+    """#661: with the paid fallback on, Gemini out and Haiku overloaded is an
+    outage, not a refusal: the text-only retry would be a second paid call."""
+    from llm import ChainedProvider
+
+    ids = await seed(sessionmaker_for_test)
+    await paint(sessionmaker_for_test, ids)
+    await switch_on(sessionmaker_for_test)
+    sent: list[int] = []
+
+    class Gemini:
+        async def complete_json(self, prompt, schema, images=None, **_):
+            raise ModelUnavailable("quota")
+
+    class Haiku:
+        model = "claude-haiku"
+
+        async def complete_json(self, prompt, schema, images=None, *, timeout, trace):
+            sent.append(len(images or []))
+            raise ModelUnavailable("Anthropic request failed: overloaded")
+
+    chain = ChainedProvider(Gemini(), Haiku())
+    async with client_for(sessionmaker_for_test, chain) as client:
+        plan = (await client.get("/api/closet/today")).json()["plan"]
+    assert len(sent) == 1 and plan["ranked_by"] == "template"
+
+
 async def test_an_unavailable_model_fails_the_nightly_budget(sessionmaker_for_test):
     ids = await seed(sessionmaker_for_test)
     await paint(sessionmaker_for_test, ids)

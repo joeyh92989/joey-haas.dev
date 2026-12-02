@@ -2052,31 +2052,34 @@ def create_closet_today_router(
         profile: dict[str, Any],
         keys: list[tuple[date, str, bool]],
     ) -> list[tuple[date, str, bool]]:
-        """The (day, occasion, bike) keys somebody can still see: the day's
-        `effective()` row, or a chip of today or tomorrow (the weekly
-        occasions at the day's bike, which Today and the nightly step plan).
-        An override leaves the plan under its old key behind (#680); the queue
-        neither asks the model for it nor counts it. Its state is left as it
-        is, so lifting the override puts it back in the queue."""
-        days = {key[0] for key in keys}
+        """The (day, occasion, bike) keys somebody can still see: any plan of
+        today or tomorrow (Today serves every occasion and a free bike toggle,
+        and the nightly step plans the weekly chips), and past that only the
+        day's `effective()` row. An override leaves the plan under its old key
+        behind (#680); the queue neither asks the model for it nor counts it.
+        Its state is left as it is, so lifting the override puts it back in
+        the queue."""
+        last_chip_day = today() + timedelta(days=1)
+        far = [key for key in keys if key[0] > last_chip_day]
         overrides = {
             o.day: o
             for o in await session.scalars(
-                select(ClosetDayOverride).where(ClosetDayOverride.day.in_(days))
+                select(ClosetDayOverride).where(
+                    ClosetDayOverride.day.in_({key[0] for key in far})
+                )
             )
         }
-        chips = {o for o in profile.get("weekly_occasions") or [] if o in OCCASIONS}
-        last_chip_day = today() + timedelta(days=1)
-        current = []
-        for day, occasion, bike in keys:
-            want_occasion, want_bike = effective(profile, overrides.get(day), day)
-            chip = day <= last_chip_day and occasion in chips
-            if bike == want_bike and (occasion == want_occasion or chip):
-                current.append((day, occasion, bike))
-        return current
+        return [
+            key
+            for key in keys
+            if key[0] <= last_chip_day
+            or effective(profile, overrides.get(key[0]), key[0]) == (key[1], key[2])
+        ]
 
     async def _waiting_keys(
-        session: AsyncSession, first_day: date | None = None
+        session: AsyncSession,
+        first_day: date | None = None,
+        keep: tuple[date, str, bool] | None = None,
     ) -> list[tuple[date, str, bool]]:
         """Waiting plans the drain would take from `first_day` (default today),
         in drain order: day by day, the day's effective row only."""
@@ -2093,7 +2096,10 @@ def create_closet_today_router(
             )
         ).all()
         profile = profile_out(await load_profile(session))
-        return await _current(session, profile, [tuple(r) for r in found])
+        keys = [tuple(r) for r in found]
+        # An explicit target (Try now's plan on screen) is always honoured.
+        current = set(await _current(session, profile, keys))
+        return [key for key in keys if key in current or key == keep]
 
     async def _waiting_count(
         session: AsyncSession, first_day: date | None = None
@@ -2137,7 +2143,7 @@ def create_closet_today_router(
         profile = profile_out(await load_profile(session))
         calls = 0
         stop = False
-        rows = await _waiting_keys(session, first_day)
+        rows = await _waiting_keys(session, first_day, target)
         if target is not None and target in rows:
             rows = [target, *(r for r in rows if r != target)]
         for day, occasion, bike in rows:
@@ -2154,7 +2160,9 @@ def create_closet_today_router(
                 or row.state != OutfitPlanState.PROJECTED
             ):
                 continue  # pinned, worn or changed since the list was read
-            if not await _current(session, profile, [(day, occasion, bike)]):
+            if (day, occasion, bike) != target and not await _current(
+                session, profile, [(day, occasion, bike)]
+            ):
                 continue  # an override made it nobody's day meanwhile
             sent.add((day, occasion, bike))
             row.queue_state = OutfitPlanQueue.RUNNING

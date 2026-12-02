@@ -10,8 +10,9 @@ Pure: Pillow and pillow-heif only, no FastAPI or database, so the route
 - **Bounded before decode.** Only JPEG, PNG, WebP and HEIF (HEIC) are
   opened, and a photo declaring more than `MAX_PIXELS` is refused from its
   header, before any pixel is decoded: a small file can declare a huge
-  canvas, and Render gives the service 512 MB. Pillow's decompression-bomb
-  warning is an error here too.
+  canvas, and Render gives the service 512 MB. The cap is below Pillow's own
+  bomb limit, so it answers first; Pillow's hard error is caught too. No
+  `warnings.catch_warnings()`: it is not thread-safe.
 - **Small, then upright.** `thumbnail()` shrinks first (for a JPEG it lets
   the decoder skip to a reduced scale, so a 12 MP photo is never fully
   decoded), and only the small result is turned: iPhone JPEGs are stored
