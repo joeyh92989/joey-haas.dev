@@ -10,6 +10,18 @@
 export const STAT_TILES =
   'grid grid-cols-[repeat(4,minmax(0,1fr))] gap-4 max-[900px]:grid-cols-[1fr_1fr]'
 
+/** A balanced row (#653): the desktop column count matches the tile count, so
+ *  no column trails empty (three tiles in three columns, six in 3 + 3), and on
+ *  a narrow screen an odd last tile spans both columns, not half a row. Each
+ *  class is written whole for Tailwind's scan. */
+export const STAT_TILES_BALANCED =
+  'grid grid-cols-[1fr_1fr] gap-4 [&>:last-child:nth-child(odd)]:col-span-2 min-[901px]:[&>:last-child:nth-child(odd)]:col-span-1'
+export const STAT_TILES_BALANCED_COLUMNS = {
+  3: 'min-[901px]:grid-cols-[repeat(3,minmax(0,1fr))]',
+  4: 'min-[901px]:grid-cols-[repeat(4,minmax(0,1fr))]',
+  5: 'min-[901px]:grid-cols-[repeat(5,minmax(0,1fr))]',
+}
+
 /** The default space under a row of tiles; `StatTiles` takes `margin` to
  *  replace it (/stats puts the space above instead). */
 export const STAT_TILES_MARGIN = 'mb-6'

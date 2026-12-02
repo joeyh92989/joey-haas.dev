@@ -740,8 +740,8 @@ once (`--bg` is the page, `--surface` the card, `--text` ink).
 
 | Token | Light | Dark |
 |---|---|---|
-| `--bg` page / `--surface` card | `#f1ede6` / `#fcfbf9` | `#4e4e4d` / `#5a5a59` |
-| `--text` ink / `--text-2`, `--text-3` muted | `#231f1a` / `#57534d` | `#f5f4f1` / `#dad9d5` |
+| `--bg` page / `--surface` card | `#f1ede6` / `#fcfbf9` | `#2f2f2e` / `#5a5a59` |
+| `--text` ink / `--text-2`, `--text-3` muted | `#231f1a` / `#57534d` | `#fcfbf9` / `#dad9d5` |
 | `--line`, `--line-strong` (outlines, page rules) | `#8c8579` | `#a6a5a2` |
 | `--line-card` (rules inside cards) | `#8c8579` | `#b0afac` |
 | `--accent` / `--accent-ink` | `#a8321f` / `#ffffff` | `#f7a391` / `#2b2b2a` |

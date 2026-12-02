@@ -5,8 +5,10 @@ import {
   SORT_OPTIONS,
   SORT_SELECT,
   SORT_SELECT_FIELD,
+  SORT_BUTTON,
 } from './shelf-classes.js'
 import { CHIP } from './chipClasses.js'
+import { cn } from '../lib/utils.js'
 
 const copy = spine.shelf
 const NARROW = '(max-width: 34rem)'
@@ -141,7 +143,7 @@ export default function SortControl({
         (select ? (
           <button
             type="button"
-            className={`chip sort-direction ${CHIP}`}
+            className={cn('chip sort-direction', CHIP, SORT_BUTTON)}
             aria-label={`Order: ${wording}`}
             onClick={flip}
           >

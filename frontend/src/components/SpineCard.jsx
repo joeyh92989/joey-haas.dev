@@ -62,7 +62,7 @@ export default function SpineCard({ item, to, number, statusLabels }) {
           </span>
         ) : null}{' '}
         <span className="flex w-full justify-center pt-2 pb-2.5">
-          <StatusMark status={item.status === 'active' ? 'live' : item.status}>
+          <StatusMark status={item.status}>
             <span className="sr-only">{word}</span>
           </StatusMark>
         </span>

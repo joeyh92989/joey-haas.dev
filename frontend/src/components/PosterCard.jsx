@@ -169,11 +169,7 @@ export default function PosterCard({
         label={
           markLabel && (
             <span aria-hidden="true">
-              <StatusMark
-                status={item.status === 'active' ? 'live' : item.status}
-              >
-                {markLabel}
-              </StatusMark>
+              <StatusMark status={item.status}>{markLabel}</StatusMark>
             </span>
           )
         }

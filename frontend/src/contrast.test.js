@@ -285,3 +285,26 @@ describe.each(Object.keys(THEMES))(
     })
   },
 )
+
+// Dark ground and card (#653): the card must read as raised off the page, and
+// the card's text and link colours keep headroom over AA rather than
+// sitting a hundredth above it.
+describe('dark surface separation (#653)', () => {
+  it('keeps the card at least 1.8:1 off the ground', () => {
+    expect(measure('dark', '--bg', '--surface')).toBeGreaterThanOrEqual(1.8)
+  })
+
+  it.each(['--accent-text', '--ok-text', '--badge'])(
+    'keeps %s at least 5:1 on --surface in the dark theme',
+    (token) => {
+      expect(measure('dark', token, '--surface')).toBeGreaterThanOrEqual(5)
+    },
+  )
+
+  it('sets the primary text clearly apart from the muted text on the card', () => {
+    const gap =
+      measure('dark', '--text', '--surface') /
+      measure('dark', '--text-2', '--surface')
+    expect(gap).toBeGreaterThanOrEqual(1.3)
+  })
+})

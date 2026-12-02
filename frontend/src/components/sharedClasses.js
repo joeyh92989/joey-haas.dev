@@ -52,11 +52,12 @@ export const SPINE_LEDE =
   'mt-2 max-w-[min(45rem,68ch)] text-(--text-2) text-[length:var(--fs-18)]'
 
 // A tab row: wrapping on a desktop, one row that scrolls sideways on a phone
-// (#192), the right edge faded with a mask. The 2px focus ring plus offset
+// (#192), the right edge faded with a mask, and the left too once the row has
+// scrolled (`data-scrolled`, set by SpineTabs), so a tab is never cut mid-letter. The 2px focus ring plus offset
 // would be clipped by the overflow, so the row pads every side and the
 // negative margins give the space back.
 export const SPINE_TABS =
-  'flex flex-wrap gap-4 [@media(min-width:701px)]:mt-3 [@media(max-width:700px)]:flex-nowrap [@media(max-width:700px)]:overflow-x-auto [@media(max-width:700px)]:mt-[calc(0.75rem-4px)] [@media(max-width:700px)]:mr-[-4px] [@media(max-width:700px)]:mb-[-4px] [@media(max-width:700px)]:ml-[-4px] [@media(max-width:700px)]:pt-1 [@media(max-width:700px)]:pr-8 [@media(max-width:700px)]:pb-1 [@media(max-width:700px)]:pl-1 [@media(max-width:700px)]:[scrollbar-width:none] [@media(max-width:700px)]:[-webkit-mask-image:linear-gradient(to_right,var(--mask-opaque)_calc(100%-2rem),transparent)] [@media(max-width:700px)]:[mask-image:linear-gradient(to_right,var(--mask-opaque)_calc(100%-2rem),transparent)] [@media(max-width:700px)]:[&::-webkit-scrollbar]:hidden'
+  'flex flex-wrap gap-4 [@media(min-width:701px)]:mt-3 [@media(max-width:700px)]:flex-nowrap [@media(max-width:700px)]:overflow-x-auto [@media(max-width:700px)]:mt-[calc(0.75rem-4px)] [@media(max-width:700px)]:mr-[-4px] [@media(max-width:700px)]:mb-[-4px] [@media(max-width:700px)]:ml-[-4px] [@media(max-width:700px)]:pt-1 [@media(max-width:700px)]:pr-8 [@media(max-width:700px)]:pb-1 [@media(max-width:700px)]:pl-1 [@media(max-width:700px)]:[scrollbar-width:none] [@media(max-width:700px)]:[-webkit-mask-image:linear-gradient(to_right,var(--mask-opaque)_calc(100%-2rem),transparent)] [@media(max-width:700px)]:[mask-image:linear-gradient(to_right,var(--mask-opaque)_calc(100%-2rem),transparent)] [@media(max-width:700px)]:data-[scrolled]:[-webkit-mask-image:linear-gradient(to_right,transparent,var(--mask-opaque)_2rem,var(--mask-opaque)_calc(100%-2rem),transparent)] [@media(max-width:700px)]:data-[scrolled]:[mask-image:linear-gradient(to_right,transparent,var(--mask-opaque)_2rem,var(--mask-opaque)_calc(100%-2rem),transparent)] [@media(max-width:700px)]:[&::-webkit-scrollbar]:hidden'
 
 export const SPINE_TAB = `rounded-none border-b-2 border-b-transparent py-2 text-[length:var(--fs-16)] font-medium text-(--text-3) [&:hover]:text-(--text) aria-[current=page]:border-b-(--accent) aria-[current=page]:text-(--text) ${RING} [@media(max-width:700px)]:flex-none [@media(max-width:700px)]:whitespace-nowrap ${TAP}`
 

@@ -95,7 +95,7 @@ function GamesFigures({ stats }) {
   const fig = games.figures
   const finished = stats.by_status.finished ?? 0
   return (
-    <StatTiles>
+    <StatTiles balanced>
       <StatTile label={fig.owned} value={stats.owned} />
       <StatTile
         label={fig.finished}
@@ -328,6 +328,7 @@ export default function Games() {
               <Input
                 ref={searchField}
                 id="shelf-search"
+                name="q"
                 type="search"
                 placeholder={games.search}
                 value={query}

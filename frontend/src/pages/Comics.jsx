@@ -391,6 +391,8 @@ export default function Comics() {
             <label className={`shelf-search ${SHELF_SEARCH}`}>
               <span className="visually-hidden">{copy.search}</span>
               <Input
+                id="shelf-search"
+                name="q"
                 type="search"
                 placeholder={copy.search}
                 value={query}

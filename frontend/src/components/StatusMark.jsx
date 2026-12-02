@@ -1,21 +1,31 @@
 import { cx } from '../lib/cx.js'
 
-/** Statuses that fill the mark; every other one is an outlined square. */
-const FILLED = new Set(['live', 'finished'])
+/**
+ * Statuses that fill the mark, each with its own fill, so Playing, Finished
+ * and a live project are three different squares (#653): the highlighter for
+ * a live project, the green of the Now playing band for an active item, the
+ * ink for a finished one. Every other status is an outlined square.
+ */
+const FILL = {
+  live: 'bg-highlight',
+  active: 'bg-(--status-active)',
+  finished: 'bg-foreground',
+}
 
 /**
- * A small outlined square, filled with the highlighter when the thing is live
- * or finished, and always the word beside it: the fill never carries the
- * meaning alone. The square is decorative; the word is the content.
+ * A small outlined square, filled when the thing is live, active or finished
+ * (a fill each, see FILL), and always the word beside it: the fill never
+ * carries the meaning alone. The square is decorative; the word is the content.
  *
  * @param {object} props
- * @param {string} [props.status] `live` or `finished` fills the mark.
+ * @param {string} [props.status] `live`, `active` or `finished` fills the mark.
  * @param {import('react').ReactNode} [props.children] The word; the status
  *   itself when omitted, so a mark is never drawn bare.
  * @param {string} [props.className]
  */
 export default function StatusMark({ status, children, className }) {
-  const filled = FILLED.has(status)
+  const fill = FILL[status]
+  const filled = fill !== undefined
   return (
     <span
       className={cx(
@@ -29,7 +39,7 @@ export default function StatusMark({ status, children, className }) {
         data-filled={filled}
         className={cx(
           'inline-block size-2.5 shrink-0 border-[1.5px] border-foreground',
-          filled && 'bg-highlight',
+          fill,
         )}
       />
       <span>{children ?? status}</span>

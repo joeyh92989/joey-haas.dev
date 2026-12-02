@@ -78,4 +78,22 @@ describe('StatTile', () => {
     )
     expect(container.querySelector('dt').className).not.toMatch(/text-/)
   })
+
+  it.each([
+    [3, 'grid-cols-[repeat(3,minmax(0,1fr))]'],
+    [6, 'grid-cols-[repeat(3,minmax(0,1fr))]'],
+    [5, 'grid-cols-[repeat(5,minmax(0,1fr))]'],
+    [8, 'grid-cols-[repeat(4,minmax(0,1fr))]'],
+  ])('balances %i tiles across the desktop row (#653)', (count, column) => {
+    const { container } = render(
+      <StatTiles balanced>
+        {Array.from({ length: count }, (_, n) => (
+          <StatTile key={n} label={`L${n}`} value={n} />
+        ))}
+      </StatTiles>,
+    )
+    const list = container.querySelector('dl')
+    expect(list.className).toContain(column)
+    expect(list.className).toContain('nth-child(odd)]:col-span-2')
+  })
 })

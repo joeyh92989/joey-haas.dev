@@ -1,3 +1,4 @@
+import { Children } from 'react'
 import { cn } from '../lib/utils.js'
 import { Card } from './ui/card.jsx'
 import { cx } from '../lib/cx.js'
@@ -5,6 +6,8 @@ import {
   STAT_DETAIL,
   STAT_LABEL,
   STAT_TILES,
+  STAT_TILES_BALANCED,
+  STAT_TILES_BALANCED_COLUMNS,
   STAT_TILES_FIGURES,
   STAT_TILES_MARGIN,
   STAT_TILE_FIGURES,
@@ -70,6 +73,9 @@ export default function StatTile({ label, value, detail, children }) {
  * @param {string} [props.label] An accessible name for the row.
  * @param {boolean} [props.figures] Tiles hold composite `children`: fit as
  *   many as the width allows rather than four across.
+ * @param {boolean} [props.balanced] Match the desktop columns to the tile
+ *   count (3 in three, 6 as 3 + 3, 5 in five, otherwise four) and span an odd
+ *   last tile across a narrow screen's two columns (#653).
  * @param {string} [props.margin] The row's margin classes, in place of the
  *   default space below (/stats puts it above).
  * @param {import('react').ReactNode} props.children `StatTile`s.
@@ -77,15 +83,25 @@ export default function StatTile({ label, value, detail, children }) {
 export function StatTiles({
   label,
   figures = false,
+  balanced = false,
   margin = STAT_TILES_MARGIN,
   children,
 }) {
+  const count = Children.toArray(children).length
+  const columns = count === 3 || count === 5 ? count : count === 6 ? 3 : 4
   const list = (
     <dl
       className={
         figures
           ? cx('stat-tiles stat-tiles-figures', STAT_TILES_FIGURES)
-          : cx('stat-tiles', STAT_TILES, margin)
+          : balanced
+            ? cx(
+                'stat-tiles',
+                STAT_TILES_BALANCED,
+                STAT_TILES_BALANCED_COLUMNS[columns],
+                margin,
+              )
+            : cx('stat-tiles', STAT_TILES, margin)
       }
     >
       {children}
