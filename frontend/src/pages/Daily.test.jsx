@@ -233,6 +233,8 @@ describe('Daily', () => {
     await screen.findByText('Day 3 · Nov 12')
     await guess(user, 'Zelda Nonexistent')
     expect(screen.getByRole('status')).toHaveTextContent('Not on the shelf.')
+    // A rejection is for sighted players too (#650 hid only the graded line).
+    expect(screen.getByRole('status')).not.toHaveClass('visually-hidden')
     expect(screen.getByRole('table')).toHaveAccessibleName(
       `0 of ${MAX_GUESSES} guesses`,
     )

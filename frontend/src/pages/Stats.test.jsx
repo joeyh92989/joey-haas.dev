@@ -353,6 +353,9 @@ describe('Stats', () => {
       name: `Show older changes (${older} more days)`,
     })
     expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).toHaveAttribute('aria-controls', 'changelog-list')
+    expect(button).toHaveClass('min-h-11')
+    expect(container.querySelector('#changelog-list')).toHaveClass('changelog')
     await userEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
     expect(container.querySelectorAll('.changelog > li')).toHaveLength(

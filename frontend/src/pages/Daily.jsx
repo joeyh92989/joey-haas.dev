@@ -59,7 +59,14 @@ export default function Daily() {
   const [items, setItems] = useState(undefined)
   const [today, setToday] = useState(() => ownerDay())
   const [stored, setStored] = useState(() => readDaily())
-  const [status, setStatus] = useState('')
+  const [status, setStatusText] = useState('')
+  // A rejected guess ("Not on the shelf.") is for everyone, so it is drawn;
+  // the graded announcement repeats the board and is read aloud only.
+  const [statusShown, setStatusShown] = useState(false)
+  const setStatus = (text, shown = false) => {
+    setStatusText(text)
+    setStatusShown(shown)
+  }
   const [sharing, setSharing] = useState(false)
   // True once this visit ends the game, so the result takes focus from the
   // input it replaces; a day restored finished leaves focus alone.
@@ -201,6 +208,7 @@ export default function Daily() {
                     already
                       ? copy.input.alreadyGuessed(already.title)
                       : copy.input.notOnShelf,
+                    true,
                   )
                 }
               />
@@ -216,7 +224,7 @@ export default function Daily() {
             </p>
             <ShelfleBoard rows={rows} />
             <p
-              className="daily-status visually-hidden"
+              className={`daily-status ${statusShown ? 'muted' : 'visually-hidden'}`}
               role="status"
               aria-live="polite"
             >

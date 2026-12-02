@@ -31,14 +31,14 @@ export const TH_FULL_HIDDEN = `[@media(max-width:24rem)]:[clip:rect(0_0_0_0)] [@
 
 const TD =
   'h-[2.6rem] rounded-[4px] border border-line-card bg-(--sunken) py-2 align-middle text-foreground leading-[1.2] [font-size:var(--fs-13)] px-2 ' +
-  `[@media(max-width:34rem)]:[font-size:var(--fs-12)] [@media(max-width:34rem)]:px-1`
-export const SHELFLE_TD = `${TD} text-center`
-export const SHELFLE_TD_TITLE = `${TD} font-semibold text-left [overflow-wrap:anywhere]`
+  `[@media(max-width:34rem)]:[font-size:var(--fs-12)]`
+export const SHELFLE_TD = `${TD} text-center [@media(max-width:34rem)]:px-1`
+export const SHELFLE_TD_TITLE = `${TD} font-semibold text-left [overflow-wrap:anywhere] [@media(max-width:34rem)]:px-1`
 /** A graded cell. Match: filled. --accent-ink on --status-active measured 6.58
  *  dark and 4.58 light; both clear 4.5:1 for text. Close: a 2px --warn ring on
  *  the surface, a non-text mark. No: the plain cell. The hidden state word in
  *  each cell carries the same information for a screen reader. */
-export const SHELFLE_CELL = `${SHELFLE_TD} [@media(max-width:34rem)]:px-0.5 data-[state=match]:border-(--status-active) data-[state=match]:bg-(--status-active) data-[state=match]:text-(--accent-ink) data-[state=close]:border-(--warn) data-[state=close]:bg-(--surface) data-[state=close]:[box-shadow:inset_0_0_0_1px_var(--warn)] data-[state=no]:bg-(--surface) data-[state=no]:text-muted-foreground`
+export const SHELFLE_CELL = `${TD} text-center [@media(max-width:34rem)]:px-0.5 [@media(max-width:34rem)]:hyphens-auto [@media(max-width:34rem)]:[overflow-wrap:break-word] data-[state=match]:border-(--status-active) data-[state=match]:bg-(--status-active) data-[state=match]:text-(--accent-ink) data-[state=close]:border-(--warn) data-[state=close]:bg-(--surface) data-[state=close]:[box-shadow:inset_0_0_0_1px_var(--warn)] data-[state=no]:bg-(--surface) data-[state=no]:text-muted-foreground`
 export const SHELFLE_HINT = 'block font-mono [font-size:var(--fs-12)]'
 /** "earlier" and "later" do not fit a 50px cell on a phone: the arrow stays
  *  (the legend above the board explains it) and the cell's hidden text still

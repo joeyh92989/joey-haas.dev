@@ -6,7 +6,9 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-01
 
-- Design and accessibility fixes: the month bars on the year pages are larger tap targets and show their counts without hovering, the Daily board no longer clips its Year hints on a phone, the intake demo's shelf scrolls instead of cutting off titles and its Probable and Check colours are in the right order, the How it works preview stacks its picks cleanly, and the Stats page gives Pages a full row and folds older changes behind a button.
+- Shelf and year pages: the month bars on the year pages are larger tap targets and show their counts without hovering, and the intake demo's shelf scrolls instead of cutting off titles, with its Probable and Check colours in the right order.
+- Daily and How it works: the Daily board no longer clips its Year hints on a phone, and the How it works preview stacks its picks cleanly.
+- Stats: Pages gets a full row, Referrers and Devices sit side by side, and older changes fold behind a button.
 
 ## 2026-11-30
 

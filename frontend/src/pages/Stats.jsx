@@ -218,7 +218,11 @@ export default function Stats() {
             RSS
           </a>
         </p>
-        <ol className={`changelog ${CHANGELOG_LIST}`} role="list">
+        <ol
+          id="changelog-list"
+          className={`changelog ${CHANGELOG_LIST}`}
+          role="list"
+        >
           {CHANGELOG.slice(0, shown).map((entry) => (
             <ChangeDay key={entry.date} entry={entry} />
           ))}
@@ -226,8 +230,9 @@ export default function Stats() {
         {older > 0 && (
           <button
             type="button"
-            className={`changes-more ${buttonVariants({ variant: 'outline' })} mt-4`}
+            className={`changes-more ${buttonVariants({ variant: 'outline' })} mt-4 min-h-11`}
             aria-expanded={showAll}
+            aria-controls="changelog-list"
             onClick={() => setShowAll(!showAll)}
           >
             {showAll
