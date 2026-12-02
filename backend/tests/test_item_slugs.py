@@ -269,3 +269,32 @@ async def test_the_public_stats_filter_names_a_page_only_for_a_public_item(
     # Pages that are not items are untouched, so the year page is still named.
     assert keep("/shelf/year/2026")
     assert keep("/shelf/games")
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_key_never_scans_the_public_items(sessionmaker_for_test):
+    # Every 404 probe used to read the whole public table, JSONB and all.
+    from sqlalchemy import event
+
+    await _public_item(sessionmaker_for_test, "Real Item")
+    private = await _public_item(sessionmaker_for_test, "Secret", is_public=False)
+    statements: list[str] = []
+    sync_engine = sessionmaker_for_test.kw["bind"].sync_engine
+
+    def record(conn, cursor, statement, *_):
+        statements.append(statement)
+
+    event.listen(sync_engine, "before_cursor_execute", record)
+    try:
+        async with public_client(sessionmaker_for_test) as client:
+            for key in ("nonexistent-slug", str(uuid.uuid4()), str(private.id)):
+                assert (await client.get(f"/api/public/items/{key}")).status_code == 404
+    finally:
+        event.remove(sync_engine, "before_cursor_execute", record)
+
+    scans = [
+        s
+        for s in statements
+        if "FROM items" in s and "items.id =" not in s and "items.slug =" not in s
+    ]
+    assert scans == []

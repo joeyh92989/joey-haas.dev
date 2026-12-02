@@ -811,11 +811,16 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
         at that key.
         """
         item_id = await _resolve_key(session, item_id)
-        result = await session.execute(select(Item).where(Item.is_public.is_(True)))
-        public_items = list(result.scalars())
-        item = next((row for row in public_items if row.id == item_id), None)
+        if item_id is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        item = await session.scalar(
+            select(Item).where(Item.id == item_id, Item.is_public.is_(True))
+        )
         if item is None:
             raise HTTPException(status_code=404, detail="Not found")
+        # Only a hit pays for the whole public set, which feeds the similar strip.
+        result = await session.execute(select(Item).where(Item.is_public.is_(True)))
+        public_items = list(result.scalars())
         runs = await _run_dates(session, Item.id == item.id)
         played = await _last_played(session, Item.id == item.id)
         read_marks = None
