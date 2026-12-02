@@ -94,11 +94,11 @@ export default function Projects() {
                 </div>
               )}
               {project.strip === 'favourites' && <CoverStrip />}
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 max-w-[min(45rem,68ch)] text-sm text-muted-foreground">
                 {project.description}
               </p>
               {project.highlights && (
-                <ul className="project-highlights mt-3 list-disc pl-5 text-sm text-muted-foreground marker:text-muted-foreground">
+                <ul className="project-highlights mt-3 max-w-[min(45rem,68ch)] list-disc pl-5 text-sm text-muted-foreground marker:text-muted-foreground">
                   {project.highlights.map((highlight) => (
                     <li key={highlight} className="mt-1 first:mt-0">
                       {highlight}
@@ -130,12 +130,12 @@ export default function Projects() {
                 </p>
               )}
               {project.line && (
-                <p className="project-line mt-4 text-sm text-foreground">
+                <p className="project-line mt-4 max-w-[min(45rem,68ch)] text-sm text-foreground">
                   {project.line}
                 </p>
               )}
               {project.differently && (
-                <p className="project-differently mt-2 text-sm text-foreground">
+                <p className="project-differently mt-2 max-w-[min(45rem,68ch)] text-sm text-foreground">
                   <strong>What I’d do differently.</strong>{' '}
                   {project.differently}
                 </p>

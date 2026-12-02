@@ -6,6 +6,10 @@ import { chromium } from '@playwright/test'
 import sharp from 'sharp'
 
 const BASE = process.env.E2E_BASE_URL ?? 'https://joey-haas.dev'
+// When shooting a local build, read live figures from this API (the page asks
+// for /api/...; a preview server has no backend, so the page would show its
+// "last saved copy" notice).
+const API = process.env.PROJECT_HEROES_API
 const OUT = new URL('../public/projects/', import.meta.url)
 const WIDTH = 1200
 const HEIGHT = 560
@@ -13,7 +17,7 @@ const MAX_BYTES = 80 * 1024
 
 // Public pages only: nothing here needs a session.
 const SHOTS = [
-  { slug: 'my-shelf', path: '/shelf/games/', scroll: 345 },
+  { slug: 'my-shelf', path: '/shelf/games/', scroll: 288 },
   { slug: 'this-site', path: '/' },
 ]
 
@@ -32,6 +36,18 @@ try {
       })
     }, theme)
     await context.route('**/api/track', (route) => route.abort())
+    if (API) {
+      await context.route('**/api/**', async (route) => {
+        const { pathname, search } = new URL(route.request().url())
+        const response = await fetch(new URL(pathname + search, API))
+        await route.fulfill({
+          status: response.status,
+          contentType:
+            response.headers.get('content-type') ?? 'application/json',
+          body: Buffer.from(await response.arrayBuffer()),
+        })
+      })
+    }
     for (const { slug, path, scroll = 0 } of SHOTS) {
       const page = await context.newPage()
       await page.goto(new URL(path, BASE).href, { waitUntil: 'networkidle' })
