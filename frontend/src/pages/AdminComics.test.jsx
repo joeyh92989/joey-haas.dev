@@ -339,6 +339,9 @@ describe('AdminComics', () => {
     expect(
       screen.queryByRole('button', { name: /^Private/ }),
     ).not.toBeInTheDocument()
+    // The search sits in the same bar, not alone above it.
+    const bar = button.closest('.ctl-bar')
+    expect(within(bar).getByRole('searchbox')).toBeVisible()
     fireEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: /^Private/ })).toBeVisible()

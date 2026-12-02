@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ITEM_COVER_CELL } from '../components/adminPageClasses.js'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
-import { SHELF_SEARCH, SHELF_TOP } from '../components/shelf-classes.js'
+import { SHELF_BAR_SEARCH } from '../components/shelf-classes.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import {
   HEAD_BULK,
@@ -829,19 +829,6 @@ export default function AdminCollection() {
       <>
         <HeroTiles {...heroFigures(rows)} />
 
-        <div className={`shelf-top ${SHELF_TOP}`}>
-          <label className={`shelf-search ${SHELF_SEARCH}`}>
-            <span className="visually-hidden">{spine.games.search}</span>
-            <Input
-              ref={searchField}
-              type="search"
-              placeholder={spine.games.search}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
-        </div>
-
         <NowPlaying
           items={rows}
           linkFor={(item) => `/admin/collection/${item.id}`}
@@ -876,6 +863,18 @@ export default function AdminCollection() {
 
         <ShelfToolbar
           labelled
+          search={
+            <label className={SHELF_BAR_SEARCH}>
+              <span className="visually-hidden">{spine.games.search}</span>
+              <Input
+                ref={searchField}
+                type="search"
+                placeholder={spine.games.search}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+          }
           groups={[
             {
               key: 'status',

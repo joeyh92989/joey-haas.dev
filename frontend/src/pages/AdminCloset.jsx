@@ -311,37 +311,47 @@ export default function AdminCloset() {
               { key: 'warm', label: 'Warm', count: counts.warm },
               { key: 'smart', label: 'Smart', count: counts.smart },
             ]}
+            togglesRow
+            togglesLabel="Show only"
+            extraToggles={
+              <>
+                {(needDetails > 0 || filter.needsDetails) && (
+                  <button
+                    type="button"
+                    className={chipBtn}
+                    aria-pressed={filter.needsDetails}
+                    onClick={() =>
+                      setFilter(
+                        filter.needsDetails
+                          ? DEFAULT_FILTER
+                          : NEEDS_DETAILS_FILTER,
+                      )
+                    }
+                  >
+                    {needsDetailsLabel(needDetails)}
+                  </button>
+                )}
+                {(warmthCount > 0 || filter.checkWarmth) && (
+                  <button
+                    type="button"
+                    className={chipBtn}
+                    aria-pressed={filter.checkWarmth}
+                    onClick={() =>
+                      setFilter(
+                        filter.checkWarmth
+                          ? DEFAULT_FILTER
+                          : CHECK_WARMTH_FILTER,
+                      )
+                    }
+                  >
+                    {checkWarmthLabel(warmthCount)}
+                  </button>
+                )}
+              </>
+            }
             value={filter}
             onChange={(next) => setFilter((prev) => settleFilter(prev, next))}
           />
-          {(needDetails > 0 || filter.needsDetails) && (
-            <button
-              type="button"
-              className={chipBtn}
-              aria-pressed={filter.needsDetails}
-              onClick={() =>
-                setFilter(
-                  filter.needsDetails ? DEFAULT_FILTER : NEEDS_DETAILS_FILTER,
-                )
-              }
-            >
-              {needsDetailsLabel(needDetails)}
-            </button>
-          )}
-          {(warmthCount > 0 || filter.checkWarmth) && (
-            <button
-              type="button"
-              className={chipBtn}
-              aria-pressed={filter.checkWarmth}
-              onClick={() =>
-                setFilter(
-                  filter.checkWarmth ? DEFAULT_FILTER : CHECK_WARMTH_FILTER,
-                )
-              }
-            >
-              {checkWarmthLabel(warmthCount)}
-            </button>
-          )}
           <div className={`closet-toolbar-end ${CLOSET_TOOLBAR_END}`}>
             <div
               className="flex flex-wrap gap-2"

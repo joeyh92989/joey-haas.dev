@@ -179,6 +179,25 @@ describe('AdminCloset', () => {
     }
   })
 
+  it('puts the toggles and the two filter buttons in one Show only row (#676)', async () => {
+    stubApi({
+      'GET /api/closet/garments': () =>
+        json(closet([garment('e', 'Plain tee', { warmth: null })])),
+    })
+    renderCloset()
+    await screen.findByRole('list')
+    const row = within(screen.getByRole('group', { name: 'Show only' }))
+    expect(
+      row.getByRole('button', { name: '1 piece needs details' }),
+    ).toBeVisible()
+    expect(
+      within(screen.getByRole('group', { name: 'Status' })).queryByRole(
+        'button',
+        { name: /needs details/ },
+      ),
+    ).toBeNull()
+  })
+
   it('has no needs-details button when every active piece is tagged', async () => {
     stubApi()
     renderCloset()

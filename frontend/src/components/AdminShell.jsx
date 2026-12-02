@@ -52,7 +52,7 @@ function AreaBadge({ badge, className }) {
   return (
     <>
       <span className={className} aria-hidden="true">
-        {badge.value}
+        {badge.value > 99 ? '99+' : badge.value}
       </span>
       <span className="visually-hidden">{`, ${badge.value} ${badge.words}`}</span>
     </>

@@ -7,7 +7,7 @@ import {
 } from '../components/shelf-classes.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { Link, useNavigate } from 'react-router'
-import { SHELF_SEARCH, SHELF_TOP } from '../components/shelf-classes.js'
+import { SHELF_BAR_SEARCH } from '../components/shelf-classes.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import {
   HEAD_BULK,
@@ -662,19 +662,18 @@ export default function AdminComics() {
         hasLine={fig.hasLine}
       />
 
-      <div className={`shelf-top ${SHELF_TOP}`}>
-        <label className={`shelf-search ${SHELF_SEARCH}`}>
-          <span className="visually-hidden">{copy.search}</span>
-          <Input
-            type="search"
-            placeholder={copy.search}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-      </div>
-
       <ShelfControls
+        search={
+          <label className={SHELF_BAR_SEARCH}>
+            <span className="visually-hidden">{copy.search}</span>
+            <Input
+              type="search"
+              placeholder={copy.search}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+        }
         activeCount={activeFilterCount(selection)}
         filters={
           <FilterChips

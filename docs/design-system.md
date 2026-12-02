@@ -48,7 +48,10 @@ Comfortable and Compact, Dim finished) on the right behind a rule. The labelled
 filter rows (`FilterChips labelled`) sit in the panel the button opens, closed
 on arrival at every width, so the count and the first game sit within one
 screen of the search box. A display toggle never goes inside the panel: it is
-how the grid draws, not what it holds.
+how the grid draws, not what it holds. A list with no display toggles (admin
+Comics) draws no Display group. On the admin lists the search field sits in this
+bar, beside the sort (`ShelfControls` `search`); the public lists keep theirs
+above the result bar.
 
 **The area band** is the one `SpineHeader`: the area's name as a link at
 `--fs-28`, the byline, the tagline and the tab row. The **byline**
@@ -432,7 +435,8 @@ The page's actions sit in groups that wrap inside themselves (#495): the
 primary links (`HEAD_GROUP`), **Bulk actions** (`HEAD_BULK`, a labelled
 `role="group"`: Publish all, Hide all, Refresh; a row of its own on a phone)
 and the view toggle. The add bar (`AddBar`) is a wrapping row, its field a row
-of its own on a phone, and every button in it shows a word: a placeholder
+of its own on a phone, and every button in it shows a word and a glyph of its own (Photos ▤, From a
+file ↥, From links ↗, Scan ▥), none repeated in the placeholder: a placeholder
 cannot wrap, so it is written to fit 320px.
 
 Admin paths that predate the rule (`/admin/collection/:id`, the item edit

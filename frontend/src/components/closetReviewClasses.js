@@ -34,12 +34,12 @@ const EVIDENCE_ITEM =
 export const EVIDENCE_FLAG = `${EVIDENCE_ITEM} before:bg-chart-4`
 export const EVIDENCE_OPINION = `${EVIDENCE_ITEM} text-muted-foreground before:box-border before:border-[1.5px] before:border-solid before:border-(--text-3) [&_strong]:font-semibold`
 
-/** The four outcomes, equal buttons; the suggested one has a border and a
- *  fill (and ", suggested" in its name). */
+/** The four outcomes, equal buttons; the suggested one has a border and the
+ *  word "Suggested" (and ", suggested" in its name), but no fill. */
 export const OUTCOME_ROW =
   'mt-4 grid grid-cols-[repeat(4,1fr)] gap-2 max-[640px]:grid-cols-[repeat(2,1fr)]'
 export const OUTCOME =
-  'grid cursor-pointer gap-[0.15rem] rounded-md border border-border bg-card p-2 text-center text-foreground [font:inherit] hover:border-(--text-3) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-primary disabled:cursor-default disabled:opacity-60 data-suggested:border-primary data-suggested:bg-(--accent-soft)'
+  'grid cursor-pointer gap-[0.15rem] rounded-md border border-border bg-card p-2 text-center text-foreground [font:inherit] hover:border-(--text-3) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-primary disabled:cursor-default disabled:opacity-60 data-suggested:border-primary'
 export const OUTCOME_LABEL = 'font-semibold'
 export const OUTCOME_HINT = 'text-[0.75rem] text-muted-foreground'
 /** The word that says the filled outcome is the suggestion, not a choice made. */

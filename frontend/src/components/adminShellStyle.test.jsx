@@ -291,4 +291,22 @@ describe('admin shell source', () => {
       expect(badge).toMatch(/left-\[calc\(50%\+/)
     }
   })
+
+  it('caps a badge at 99+ on screen and keeps the real count in the name', () => {
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <AdminShell
+          email="a@b.c"
+          badges={{ closet: { value: 150, words: 'to review' } }}
+          onSignOut={() => {}}
+        >
+          <p>Body</p>
+        </AdminShell>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('99+')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Closet, 150 to review/ }),
+    ).toBeInTheDocument()
+  })
 })

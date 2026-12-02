@@ -71,9 +71,10 @@ export const DOT_UNKNOWN = `${DOT} rounded-[50%] bg-[color:var(--text-3)]`
 /** The header's status line: one dot-and-word per state, side by side. */
 export const HEAD_STATUS = 'flex flex-wrap items-center gap-x-3 gap-y-2'
 
-/** The nightly headline as a link (Home to Jobs): underlined, 24px tall, the ring. */
+/** The nightly headline as a link (Home to Jobs): underlined, 24px tall (44px on a phone by padding that margin takes back),
+ *  the underline in the words' own colour, the ring. */
 export const HEAD_STATUS_LINK =
-  'inline-flex min-h-6 items-center underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring max-[700px]:min-h-11'
+  'inline-flex min-h-6 items-center text-muted-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring max-[700px]:-my-3 max-[700px]:py-3'
 
 /** A link in running chrome ("Today →", "Jobs →"): the accent link, 24px
  *  tall on a desktop and 44px on a phone. */

@@ -88,6 +88,9 @@ export const SHELF_LINKS =
 export const SHELF_SEARCH =
   'm-0 ml-auto block w-64 max-w-none max-[34rem]:ml-0 max-[34rem]:w-full'
 
+/** The search field inside the admin lists' controls bar. */
+export const SHELF_BAR_SEARCH = 'm-0 block w-64 max-w-full max-[34rem]:w-full'
+
 /** The unlabelled toolbar (the admin games list). */
 export const SHELF_TOOLBAR = 'mb-6 flex flex-col gap-3'
 

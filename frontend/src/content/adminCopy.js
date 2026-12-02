@@ -134,7 +134,6 @@ export const adminCopy = {
   comics: {
     addComics: 'Add comics',
     edit: 'Edit',
-    filterAndSort: 'Filter and sort',
     follow: 'Follow',
     goToAdmin: 'Go to admin',
     hideAll: 'Hide all',
