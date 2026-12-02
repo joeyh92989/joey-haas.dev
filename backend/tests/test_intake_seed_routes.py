@@ -5,6 +5,8 @@ outside the repo."""
 
 from __future__ import annotations
 
+import threading
+import time
 import uuid
 from decimal import Decimal
 
@@ -574,3 +576,30 @@ async def test_a_price_the_column_cannot_hold_makes_the_line_unreadable(
         ).json()
     assert body["added"] == 1 and body["unreadable"] == 1
     assert "price" in body["problems"][0]
+
+
+@pytest.mark.asyncio
+async def test_photos_are_decoded_one_at_a_time(sessionmaker_for_test, monkeypatch):
+    """#663: the downloads overlap, the decodes do not."""
+    live = {"now": 0, "most": 0}
+    guard = threading.Lock()
+    real = seed_import.make_garment_image
+
+    def watched(data):
+        with guard:
+            live["now"] += 1
+            live["most"] = max(live["most"], live["now"])
+        try:
+            time.sleep(0.05)
+            return real(data)
+        finally:
+            with guard:
+                live["now"] -= 1
+
+    monkeypatch.setattr(seed_import, "make_garment_image", watched)
+    text = HEADER + "".join(line(n) for n in range(1, 5))
+    async with client_for(sessionmaker_for_test) as client:
+        sitting_id = await start(client)
+        await upload(client, sitting_id, text)
+        await fetch_all(client, sitting_id)
+    assert live["most"] == 1

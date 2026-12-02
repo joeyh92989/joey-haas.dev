@@ -16,6 +16,7 @@ import closet_today_routes
 from closet_today_routes import create_closet_today_router
 from llm import LLMError
 from models import (
+    ClosetDayOverride,
     ClosetSetting,
     OutfitPlan,
     OutfitPlanQueue,
@@ -544,3 +545,53 @@ async def test_the_button_drains_the_plan_in_view_first(sessionmaker_for_test):
     assert again.json()["ranked"] == 1
     found = await rows(sessionmaker_for_test)
     assert [r.body["ranked_by"] for r in found] == ["model", "model", "template"]
+
+
+@pytest.mark.parametrize(
+    ("offset", "field"),
+    [(0, "bike"), (2, "occasion")],
+    ids=["bike on a chip day", "occasion past the chips"],
+)
+async def test_an_override_orphans_a_waiting_row_the_drain_never_sends(
+    sessionmaker_for_test, offset, field
+):
+    """#680: the plan under the old (occasion, bike) is nobody's day any more.
+    (A chip of today or tomorrow is still somebody's, so an occasion override
+    only orphans a row further out.)"""
+    await seed_week(sessionmaker_for_test)
+    await week(sessionmaker_for_test, offset, 1)
+    (old,) = await rows(sessionmaker_for_test)
+    change = (
+        {"bike": not old.bike}
+        if field == "bike"
+        else {"occasion": "weekend" if old.occasion != "weekend" else "office"}
+    )
+    async with sessionmaker_for_test() as session:
+        session.add(ClosetDayOverride(day=old.day, **change))
+        await session.commit()
+    provider = answers()
+    skipped = await drain(sessionmaker_for_test, provider)
+    assert provider.calls == []
+    assert skipped.json() == {
+        "ranked": 0,
+        "struck": 0,
+        "failed": 0,
+        "waiting": 0,  # an orphan is not counted as work to do
+        "moved": [],
+    }
+    (old,) = await rows(sessionmaker_for_test)
+    assert (old.queue_state, old.queue_attempts) == (OutfitPlanQueue.WAITING, 0)
+    # The day's own row is planned under the override, and is the one sent.
+    await week(sessionmaker_for_test, offset, 1)
+    ranked = await drain(sessionmaker_for_test, provider)
+    assert ranked.json()["ranked"] == 1 and len(provider.calls) == 1
+    new = [
+        r for r in await rows(sessionmaker_for_test) if r.body["ranked_by"] == "model"
+    ]
+    assert len(new) == 1 and (new[0].occasion, new[0].bike) != (old.occasion, old.bike)
+    assert new[0].queue_state == OutfitPlanQueue.NONE
+    (still,) = [
+        r for r in await rows(sessionmaker_for_test) if r.body["ranked_by"] != "model"
+    ]
+    assert (still.occasion, still.bike) == (old.occasion, old.bike)
+    assert still.queue_state == OutfitPlanQueue.WAITING

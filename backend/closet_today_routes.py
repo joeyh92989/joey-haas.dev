@@ -144,7 +144,7 @@ from closet_schemas import (
 )
 from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
-from llm import Image, LLMError, LLMProvider
+from llm import Image, LLMError, LLMProvider, ModelUnavailable
 from models import (
     ClosetDayOverride,
     ClosetSetting,
@@ -841,8 +841,9 @@ def create_closet_today_router(
         """One model call, or why there was none. Never raises.
 
         `with_images` is the same question as `prompt` with the shortlist's
-        photos: tried first; when the model errs or refuses the payload, the
-        text-only `prompt` is tried once, then it is the template as ever.
+        photos: tried first; when the model refuses the payload (not when it is
+        unavailable), the text-only `prompt` is tried once, then it is the
+        template as ever.
 
         `budget` is the nightly job's: once a call has failed (quota,
         overload, timeout) the rest of the run is the template.
@@ -878,7 +879,7 @@ def create_closet_today_router(
                     timeout=left,
                 )
             except TimeoutError as error:
-                raise LLMError(
+                raise ModelUnavailable(
                     "The model did not answer in time (run deadline)"
                 ) from error
 
@@ -895,6 +896,11 @@ def create_closet_today_router(
                     tried = True
                     if photos_used is not None:
                         photos_used.append(True)
+                except ModelUnavailable:
+                    # Quota, overload, a timeout or a spent chain would fail the
+                    # text prompt the same way, and a second call could double
+                    # the wait (#661): the outer handler fails the budget.
+                    raise
                 except LLMError as error:
                     logger.warning("closet rank with images failed: %s", error)
             if not tried:
@@ -2041,23 +2047,59 @@ def create_closet_today_router(
             tops |= (await _body_day(session, later.day, later.body))[1]
         return frozenset(tops)
 
-    async def _waiting_count(
+    async def _current(
+        session: AsyncSession,
+        profile: dict[str, Any],
+        keys: list[tuple[date, str, bool]],
+    ) -> list[tuple[date, str, bool]]:
+        """The (day, occasion, bike) keys somebody can still see: the day's
+        `effective()` row, or a chip of today or tomorrow (the weekly
+        occasions at the day's bike, which Today and the nightly step plan).
+        An override leaves the plan under its old key behind (#680); the queue
+        neither asks the model for it nor counts it. Its state is left as it
+        is, so lifting the override puts it back in the queue."""
+        days = {key[0] for key in keys}
+        overrides = {
+            o.day: o
+            for o in await session.scalars(
+                select(ClosetDayOverride).where(ClosetDayOverride.day.in_(days))
+            )
+        }
+        chips = {o for o in profile.get("weekly_occasions") or [] if o in OCCASIONS}
+        last_chip_day = today() + timedelta(days=1)
+        current = []
+        for day, occasion, bike in keys:
+            want_occasion, want_bike = effective(profile, overrides.get(day), day)
+            chip = day <= last_chip_day and occasion in chips
+            if bike == want_bike and (occasion == want_occasion or chip):
+                current.append((day, occasion, bike))
+        return current
+
+    async def _waiting_keys(
         session: AsyncSession, first_day: date | None = None
-    ) -> int:
-        """Waiting plans the drain would take from `first_day` (default today)."""
-        return (
-            await session.scalar(
-                select(func.count())
-                .select_from(OutfitPlan)
+    ) -> list[tuple[date, str, bool]]:
+        """Waiting plans the drain would take from `first_day` (default today),
+        in drain order: day by day, the day's effective row only."""
+        found = (
+            await session.execute(
+                select(OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.bike)
                 .where(
                     OutfitPlan.queue_state == OutfitPlanQueue.WAITING,
                     OutfitPlan.queue_attempts < QUEUE_STRIKES,
                     OutfitPlan.day >= (first_day or today()),
                     OutfitPlan.state == OutfitPlanState.PROJECTED,
                 )
+                .order_by(OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.bike)
             )
-            or 0
-        )
+        ).all()
+        profile = profile_out(await load_profile(session))
+        return await _current(session, profile, [tuple(r) for r in found])
+
+    async def _waiting_count(
+        session: AsyncSession, first_day: date | None = None
+    ) -> int:
+        """Waiting plans the drain would take from `first_day` (default today)."""
+        return len(await _waiting_keys(session, first_day))
 
     async def _drain(
         session: AsyncSession,
@@ -2079,8 +2121,11 @@ def create_closet_today_router(
         the model's note (the third makes the row `failed`, the note then being
         the cause alone) and the row keeps its picks. An outage (`is_outage`),
         a spent deadline and no model stop the run with no strike, the row
-        left waiting. Returns
-        `{ranked, struck, failed, waiting}`."""
+        left waiting. A waiting row an override left behind (neither the day's
+        `effective()` row nor a chip of today or tomorrow, #680) is skipped
+        and not counted, with no strike; its state stays, so lifting the
+        override queues it again.
+        Returns `{ranked, struck, failed, waiting}`."""
         sent = set() if sent is None else sent
         result = {"ranked": 0, "struck": 0, "failed": 0}
         await session.execute(
@@ -2092,20 +2137,9 @@ def create_closet_today_router(
         profile = profile_out(await load_profile(session))
         calls = 0
         stop = False
-        rows = (
-            await session.execute(
-                select(OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.bike)
-                .where(
-                    OutfitPlan.queue_state == OutfitPlanQueue.WAITING,
-                    OutfitPlan.queue_attempts < QUEUE_STRIKES,
-                    OutfitPlan.day >= (first_day or today()),
-                    OutfitPlan.state == OutfitPlanState.PROJECTED,
-                )
-                .order_by(OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.bike)
-            )
-        ).all()
-        if target is not None and target in {tuple(r) for r in rows}:
-            rows = [target, *(r for r in rows if tuple(r) != target)]
+        rows = await _waiting_keys(session, first_day)
+        if target is not None and target in rows:
+            rows = [target, *(r for r in rows if r != target)]
         for day, occasion, bike in rows:
             if calls >= budget or stop:
                 break
@@ -2120,6 +2154,8 @@ def create_closet_today_router(
                 or row.state != OutfitPlanState.PROJECTED
             ):
                 continue  # pinned, worn or changed since the list was read
+            if not await _current(session, profile, [(day, occasion, bike)]):
+                continue  # an override made it nobody's day meanwhile
             sent.add((day, occasion, bike))
             row.queue_state = OutfitPlanQueue.RUNNING
             await session.commit()

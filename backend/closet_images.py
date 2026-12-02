@@ -34,7 +34,6 @@ never sits beside eleven others in Render's 512 MB.
 from __future__ import annotations
 
 import io
-import warnings
 from dataclasses import dataclass
 from typing import BinaryIO
 
@@ -117,26 +116,28 @@ def _upright(data: bytes, long_edge: int) -> Image.Image:
         "That file could not be read as a photo (JPEG, PNG, WebP or HEIC)"
     )
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(data), formats=OPEN_FORMATS) as source:
-                width, height = source.size
-                if width * height > MAX_PIXELS:
-                    raise ClosetImageError(
-                        f"That photo is too large: at most {MAX_PIXELS // 1_000_000} "
-                        "megapixels"
-                    )
-                # In place, and before the turn: only the small image is
-                # decoded at full depth and transposed.
-                source.thumbnail((long_edge, long_edge), Image.Resampling.LANCZOS)
-                image = ImageOps.exif_transpose(source)
-                return _flatten(image)
+        # No `warnings.catch_warnings()`: it swaps the process-wide filter list
+        # and races when two threads decode at once (#663). The cap below is
+        # read from the header, before any decode, and is lower than Pillow's
+        # own bomb limit, so it is the one that answers; Pillow's hard
+        # DecompressionBombError (past twice its limit) is caught below.
+        with Image.open(io.BytesIO(data), formats=OPEN_FORMATS) as source:
+            width, height = source.size
+            if width * height > MAX_PIXELS:
+                raise ClosetImageError(
+                    f"That photo is too large: at most {MAX_PIXELS // 1_000_000} "
+                    "megapixels"
+                )
+            # In place, and before the turn: only the small image is
+            # decoded at full depth and transposed.
+            source.thumbnail((long_edge, long_edge), Image.Resampling.LANCZOS)
+            image = ImageOps.exif_transpose(source)
+            return _flatten(image)
     except ClosetImageError:
         raise
     except (
         UnidentifiedImageError,
         Image.DecompressionBombError,
-        Image.DecompressionBombWarning,
         OSError,
         SyntaxError,
         ValueError,

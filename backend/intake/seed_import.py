@@ -284,11 +284,18 @@ async def pending_entries(
     return [entry for entry in entries if _pending(entry)]
 
 
-async def _fetch_one(url: str) -> tuple[Any, str | None]:
-    """(the 800px photo, None), or (None, the owner's sentence)."""
+async def _fetch_one(url: str, decoding: asyncio.Lock) -> tuple[Any, str | None]:
+    """(the 800px photo, None), or (None, the owner's sentence).
+
+    The downloads overlap; the decodes take turns on `decoding`, so one
+    decoded photo sits in memory at a time (closet_images' invariant, #663)
+    and the raw bytes are dropped as soon as the 800px copy exists."""
     try:
         data = await fetch_image(url)
-        return await asyncio.to_thread(make_garment_image, data), None
+        async with decoding:
+            photo = await asyncio.to_thread(make_garment_image, data)
+        del data
+        return photo, None
     except ImageFetchError as error:
         return None, str(error)
     except ClosetImageError as error:
@@ -307,7 +314,8 @@ async def fetch_pending(
     meanwhile is kept (only the server's own keys are written)."""
     batch = (await pending_entries(session, sitting_id))[:limit]
     urls = [(entry.payload["seed"]["image_url"]) for entry in batch]
-    answers = await asyncio.gather(*(_fetch_one(url) for url in urls))
+    decoding = asyncio.Lock()
+    answers = await asyncio.gather(*(_fetch_one(url, decoding) for url in urls))
     changed = []
     for entry, url, (photo, error) in zip(batch, urls, answers, strict=True):
         fresh = await session.scalar(

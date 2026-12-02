@@ -7,7 +7,9 @@ the suite carries no binary files and each test states its input.
 import ast
 import io
 import struct
+import warnings
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -163,12 +165,35 @@ def test_the_pixel_cap_applies_to_a_real_photo(monkeypatch):
         make_thumbnail(out.getvalue())
 
 
-def test_a_decompression_bomb_warning_is_an_error(monkeypatch):
-    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 50 * 50)
+def test_the_decoder_leaves_the_global_warning_filters_alone():
+    before = list(warnings.filters)
     out = io.BytesIO()
-    Image.new("RGB", (60, 60), (1, 2, 3)).save(out, format="PNG")
-    with pytest.raises(ClosetImageError, match="could not be read"):
-        make_thumbnail(out.getvalue())
+    Image.new("RGB", (20, 20), (1, 2, 3)).save(out, format="PNG")
+    make_thumbnail(out.getvalue())
+    assert warnings.filters == before
+
+
+def test_oversized_photos_are_refused_from_many_threads(monkeypatch):
+    """#663: no thread-unsafe warning filter; the cap holds under concurrency."""
+    monkeypatch.setattr(closet_images, "MAX_PIXELS", 100 * 100)
+    big = io.BytesIO()
+    Image.new("RGB", (101, 100), (1, 2, 3)).save(big, format="PNG")
+    small = io.BytesIO()
+    Image.new("RGB", (100, 100), (1, 2, 3)).save(small, format="PNG")
+
+    def attempt(data: bytes) -> str:
+        try:
+            make_thumbnail(data)
+        except ClosetImageError as error:
+            return str(error)
+        return "ok"
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        big_results = list(pool.map(attempt, [big.getvalue()] * 64))
+        mixed = list(pool.map(attempt, [big.getvalue(), small.getvalue()] * 32))
+    assert all("too large" in r for r in big_results)
+    assert [("too large" in r) for r in mixed] == [True, False] * 32
+    assert mixed[1::2] == ["ok"] * 32
 
 
 def test_only_photo_formats_are_opened():
