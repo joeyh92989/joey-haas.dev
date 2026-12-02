@@ -5,6 +5,7 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LOAD_ERROR } from '../content/status.js'
 import { deckStat } from '../components/ReviewDeck.jsx'
+import { btn } from '../components/closetClasses.js'
 import AdminClosetReview from './AdminClosetReview.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 
@@ -194,6 +195,20 @@ describe('AdminClosetReview', () => {
       'Pack away, pick a month, suggested',
     )
     expect(outcome('Keep')).not.toHaveAttribute('data-suggested')
+    // The fill is not the only mark: the word says it is a suggestion.
+    expect(within(outcome('Pack away')).getByText('Suggested')).toBeVisible()
+    expect(within(outcome('Keep')).queryByText('Suggested')).toBeNull()
+  })
+
+  it('draws One by one and Skip as outlined buttons, not bare text (#676)', async () => {
+    stub({ 'GET /api/closet/review': review() })
+    renderPage()
+    expect(
+      (await screen.findByRole('button', { name: 'One by one' })).className,
+    ).toBe(btn('plain', 'sm'))
+    expect(
+      within(deck()).getByRole('button', { name: 'Skip' }).className,
+    ).toContain(btn('plain'))
   })
 
   it('advances the deck in order after Keep, then Skip, to the skipped end', async () => {

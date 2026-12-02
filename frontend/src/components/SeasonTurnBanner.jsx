@@ -42,7 +42,7 @@ export default function SeasonTurnBanner({
         </button>
         <button
           type="button"
-          className={btn('ghost', 'sm')}
+          className={btn('plain', 'sm')}
           disabled={busy}
           onClick={onOneByOne}
         >

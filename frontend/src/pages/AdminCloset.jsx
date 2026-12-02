@@ -287,6 +287,7 @@ export default function AdminCloset() {
         )}
         <div className={`closet-toolbar ${CLOSET_TOOLBAR}`}>
           <FilterChips
+            labelled
             groups={[
               {
                 key: 'status',
@@ -316,7 +317,7 @@ export default function AdminCloset() {
           {(needDetails > 0 || filter.needsDetails) && (
             <button
               type="button"
-              className={btn()}
+              className={chipBtn}
               aria-pressed={filter.needsDetails}
               onClick={() =>
                 setFilter(
@@ -330,7 +331,7 @@ export default function AdminCloset() {
           {(warmthCount > 0 || filter.checkWarmth) && (
             <button
               type="button"
-              className={btn()}
+              className={chipBtn}
               aria-pressed={filter.checkWarmth}
               onClick={() =>
                 setFilter(

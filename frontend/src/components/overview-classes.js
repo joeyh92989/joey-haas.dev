@@ -143,9 +143,9 @@ export const STAT_BIG_LABEL =
 /** The band: the games I am playing, ahead of everything else on the shelf.
  *  `group/now` lets a single game's card grow (`data-count="1"`). */
 export const NOW_PLAYING = 'group/now mb-6'
-/** Each item is a grid so a Wrap up button (admin) sits under its card. */
+/** Each item is `relative` so a Wrap up button (admin) sits inside its card. */
 export const NOW_PLAYING_LIST =
-  'm-0 grid list-none grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] gap-4 p-0 [&>li]:grid [&>li]:gap-2'
+  'm-0 grid list-none grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] gap-4 p-0 [&>li]:relative'
 /** The rule is --status-active, the grid's Playing dot, so the two read as
  *  one mark; it already clears 3:1 on --surface in both themes. */
 export const NOW_PLAYING_CARD =
@@ -156,4 +156,7 @@ export const NOW_PLAYING_BODY = 'flex min-w-0 flex-col gap-1'
 export const NOW_PLAYING_TITLE =
   'text-[1.125rem] leading-[1.25] font-semibold group-data-[count=1]/now:text-[1.5rem]'
 export const NOW_PLAYING_META = 'text-[0.875rem] text-muted-foreground'
-export const NOW_PLAYING_WRAP = 'justify-self-start'
+/** The card makes room under its text for the Wrap up button (admin). */
+export const NOW_PLAYING_CARD_WRAPPABLE = 'pb-16'
+/** Wrap up is a sibling of the link, laid over the card's bottom corner. */
+export const NOW_PLAYING_WRAP = 'absolute right-3 bottom-3'

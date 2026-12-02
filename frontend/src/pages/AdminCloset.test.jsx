@@ -152,6 +152,33 @@ describe('AdminCloset', () => {
     expect(tiles()).toEqual(['/admin/closet/c'])
   })
 
+  it('draws the toggles as chips that show their pressed state (#676)', async () => {
+    stubApi({
+      'GET /api/closet/garments': () =>
+        json(closet([garment('e', 'Plain tee', { warmth: null })])),
+    })
+    renderCloset()
+    await screen.findByRole('list')
+    const button = screen.getByRole('button', { name: '1 piece needs details' })
+    expect(button.className).toContain('aria-pressed:')
+    expect(button).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(button)
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('labels every filter chip row with visible text (#676)', async () => {
+    stubApi()
+    renderCloset()
+    await screen.findByRole('list')
+    for (const name of ['Status', 'Slot']) {
+      const group = screen.getByRole('group', { name })
+      const label = document.getElementById(
+        group.getAttribute('aria-labelledby'),
+      )
+      expect(label).toHaveTextContent(name)
+    }
+  })
+
   it('has no needs-details button when every active piece is tagged', async () => {
     stubApi()
     renderCloset()

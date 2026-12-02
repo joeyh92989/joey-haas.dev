@@ -11,7 +11,7 @@
 /** A bare button in Play next's cards and Up next: a small outline button. The
  *  hover is a plain `:hover` (the old rule also applied on touch). */
 export const PLAY_BTN =
-  'cursor-pointer rounded-[8px] border border-border bg-card px-2 py-1 text-foreground [font-family:inherit] [font-style:inherit] [font-weight:inherit] [line-height:inherit] [font-size:var(--fs-13)] [&:hover:not(:disabled)]:border-(--accent) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) disabled:cursor-default disabled:opacity-50'
+  'cursor-pointer whitespace-nowrap rounded-[8px] border border-border bg-card px-2 py-1 text-foreground [font-family:inherit] [font-style:inherit] [font-weight:inherit] [line-height:inherit] [font-size:var(--fs-13)] [&:hover:not(:disabled)]:border-(--accent) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) disabled:cursor-default disabled:opacity-50'
 
 /** The nudge to rate a few games. */
 export const SHELF_NUDGE =
@@ -36,7 +36,7 @@ export const PICK_META =
   'mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 [font-size:var(--fs-13)]'
 export const PICK_REASONS =
   'm-0 list-disc pl-4 [font-size:var(--fs-14)] [&>li+li]:mt-1'
-export const PICK_ACTIONS = 'mt-auto flex flex-wrap gap-2'
+export const PICK_ACTIONS = 'mt-auto flex flex-wrap items-start gap-2'
 /** "Play this" pins and starts the game; the line under it says so. */
 export const PICK_PLAY = 'inline-flex flex-col gap-[0.15rem]'
 export const PICK_PLAY_HINT = 'text-(--text-3) [font-size:var(--fs-12)]'

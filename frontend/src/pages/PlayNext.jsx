@@ -13,6 +13,7 @@ import LoadState from '../components/LoadState.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { EMPTY } from '../content/emptyStates.js'
 import { CHIP, CHIP_COUNT } from '../components/chipClasses.js'
+import { CTL_LABEL, CTL_ROW } from '../components/shelf-classes.js'
 import {
   PICK_ACTIONS,
   PICK_BODY,
@@ -102,6 +103,24 @@ function Chip({ pressed, onClick, children, hint }) {
         </span>
       )}
     </button>
+  )
+}
+
+/**
+ * A labelled row of chips: the label is visible text and names the group
+ * (design system: every chip row has a visible label).
+ */
+function ChipRow({ label, children }) {
+  const id = useId()
+  return (
+    <div className={`ctl-row ${CTL_ROW}`}>
+      <span className={`ctl-label ${CTL_LABEL}`} id={id}>
+        {label}
+      </span>
+      <div className="chip-row" role="group" aria-labelledby={id}>
+        {children}
+      </div>
+    </div>
   )
 }
 
@@ -485,6 +504,10 @@ export default function PlayNext() {
     ),
   ]
   const picks = result?.picks ?? []
+  // A type with no rows gets no chip (design system); the pressed one stays.
+  const types = TYPES.filter(
+    ([value]) => value === type || items.some((item) => item.type === value),
+  )
 
   return (
     <section>
@@ -552,18 +575,20 @@ export default function PlayNext() {
       )}
 
       <div className={`play-next-controls ${PLAY_NEXT_CONTROLS}`}>
-        <div className="chip-row" role="group" aria-label="Type">
-          {TYPES.map(([value, label]) => (
-            <Chip
-              key={value}
-              pressed={type === value}
-              onClick={() => change(setType)(value)}
-            >
-              {label}
-            </Chip>
-          ))}
-        </div>
-        <div className="chip-row" role="group" aria-label="Size">
+        {types.length > 1 && (
+          <ChipRow label="Type">
+            {types.map(([value, label]) => (
+              <Chip
+                key={value}
+                pressed={type === value}
+                onClick={() => change(setType)(value)}
+              >
+                {label}
+              </Chip>
+            ))}
+          </ChipRow>
+        )}
+        <ChipRow label="Size">
           {SIZES.map(([value, label]) => (
             <Chip
               key={value}
@@ -574,9 +599,9 @@ export default function PlayNext() {
               {label}
             </Chip>
           ))}
-        </div>
+        </ChipRow>
         {type === 'game' && (
-          <div className="chip-row" role="group" aria-label="Vibe">
+          <ChipRow label="Vibe">
             {MOODS.map(([value, label]) => (
               <Chip
                 key={value}
@@ -586,10 +611,10 @@ export default function PlayNext() {
                 {label}
               </Chip>
             ))}
-          </div>
+          </ChipRow>
         )}
         {type === 'game' && platformChoices.length > 1 && (
-          <div className="chip-row" role="group" aria-label="Platform">
+          <ChipRow label="Platform">
             {platformChoices.map(([id, name]) => (
               <Chip
                 key={id}
@@ -599,7 +624,7 @@ export default function PlayNext() {
                 {name}
               </Chip>
             ))}
-          </div>
+          </ChipRow>
         )}
       </div>
 

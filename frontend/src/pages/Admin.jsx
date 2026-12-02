@@ -114,6 +114,19 @@ function continuingMeta(card) {
   return parts.filter(Boolean).join(' · ')
 }
 
+/** Pieces named in the lead's title; the rest are counted, not listed. */
+const TITLE_PIECES = 3
+
+/** The lead outfit's title: its first pieces by name, then how many more. */
+function outfitTitle(garments) {
+  const names = garments.map((g) => g.name)
+  if (names.length <= TITLE_PIECES) return names.join(' · ')
+  return [
+    ...names.slice(0, TITLE_PIECES),
+    `+${names.length - TITLE_PIECES} more`,
+  ].join(' · ')
+}
+
 /** The lead outfit's line of detail: the occasion, the bike, the weather. */
 function outfitMeta(plan) {
   const parts = [OCCASION_LABELS[plan.occasion] ?? plan.occasion]
@@ -196,7 +209,7 @@ function ClosetCard({ review, untagged, round, onFailure }) {
           lead ? (
             <AreaLead
               cover={<OutfitSwatches garments={lead.garments} />}
-              title={lead.garments.map((g) => g.name).join(' · ')}
+              title={outfitTitle(lead.garments)}
               meta={outfitMeta(plan)}
             />
           ) : (
@@ -335,9 +348,10 @@ function ShelfCard({ items, year, round: retryRound, onFailure }) {
     )
     actions = (
       <>
+        {/* Wore this is Home's one primary button: this is a plain one. */}
         <button
           type="button"
-          className={PRIMARY}
+          className={PLAIN}
           disabled={logged || loggingId === card.item_id}
           onClick={logTonight}
         >
@@ -480,7 +494,7 @@ export default function Admin() {
   return (
     <section className="dashboard">
       <AdminPageHeader title={adminCopy.dashboard.home}>
-        <NightlyStatus nightly={nightly} />
+        <NightlyStatus nightly={nightly} to="/admin/jobs" />
       </AdminPageHeader>
 
       {endedAreas.length > 0 && <LoadState ended />}

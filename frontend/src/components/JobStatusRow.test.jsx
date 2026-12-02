@@ -106,6 +106,12 @@ describe('JobStatusRow run now', () => {
   it('shows a Run now button beside the Open link', () => {
     renderRow({ job: job({ runWords: 'Open Radar' }), run })
     expect(screen.getByRole('button', { name: 'Run now: Radar' })).toBeEnabled()
+    // An outlined button, not a link: a run is not a way to another page (#676).
+    const runButton = screen.getByRole('button', {
+      name: 'Run now: Radar',
+    })
+    expect(runButton.className).toContain('border')
+    expect(runButton.className).not.toMatch(/(^| )underline( |$)/)
     expect(screen.getByRole('link', { name: 'Open Radar' })).toHaveAttribute(
       'href',
       '/admin/radar',

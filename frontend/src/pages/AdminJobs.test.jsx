@@ -554,6 +554,28 @@ describe('Admin Jobs', () => {
     expect(within(table).getByText('Edited · Playing')).toBeInTheDocument()
   })
 
+  it('links Recent changes to the shelf only while it lists a shelf edit (#676)', async () => {
+    stubApi()
+    const { unmount } = renderAt()
+    const panel = await screen.findByRole('region', {
+      name: adminCopy.jobs.recentChanges,
+    })
+    await within(panel).findByRole('table')
+    expect(within(panel).getByRole('link', { name: /^Shelf/ })).toHaveAttribute(
+      'href',
+      '/admin/shelf/games',
+    )
+    unmount()
+
+    stubApi({ '/api/items': () => json([]) })
+    renderAt()
+    const jobsOnly = await screen.findByRole('region', {
+      name: adminCopy.jobs.recentChanges,
+    })
+    await within(jobsOnly).findByRole('table')
+    expect(within(jobsOnly).queryByRole('link', { name: /^Shelf/ })).toBeNull()
+  })
+
   it('waits on the status before calling it unreachable', async () => {
     let release
     stubApi({

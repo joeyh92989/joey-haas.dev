@@ -42,6 +42,9 @@ export const OUTCOME =
   'grid cursor-pointer gap-[0.15rem] rounded-md border border-border bg-card p-2 text-center text-foreground [font:inherit] hover:border-(--text-3) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-primary disabled:cursor-default disabled:opacity-60 data-suggested:border-primary data-suggested:bg-(--accent-soft)'
 export const OUTCOME_LABEL = 'font-semibold'
 export const OUTCOME_HINT = 'text-[0.75rem] text-muted-foreground'
+/** The word that says the filled outcome is the suggestion, not a choice made. */
+export const OUTCOME_SUGGESTED =
+  'font-mono text-[0.75rem] font-semibold text-accent-text'
 
 /** Pack away's month. */
 export const PACK_MONTH = 'mt-4 flex flex-wrap items-center gap-2'

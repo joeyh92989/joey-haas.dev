@@ -284,4 +284,11 @@ describe('admin shell source', () => {
     expect(shell.MAIN_PHONE).toContain('pb-[90px]')
     expect(shell.TABS).toContain('env(safe-area-inset-bottom')
   })
+
+  it('grows a two-digit badge away from the icon, never over it (#673)', () => {
+    for (const badge of [shell.BADGE_RAIL, shell.BADGE_TAB]) {
+      expect(badge).toContain('right-auto')
+      expect(badge).toMatch(/left-\[calc\(50%\+/)
+    }
+  })
 })

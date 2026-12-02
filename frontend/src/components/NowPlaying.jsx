@@ -10,6 +10,7 @@ import {
   NOW_PLAYING,
   NOW_PLAYING_BODY,
   NOW_PLAYING_CARD,
+  NOW_PLAYING_CARD_WRAPPABLE,
   NOW_PLAYING_COVER,
   NOW_PLAYING_LIST,
   NOW_PLAYING_META,
@@ -31,7 +32,7 @@ const copy = spine.nowPlaying
  * @param {object[]} props.items - Shelf rows, public or admin.
  * @param {(item: object) => string} props.linkFor - Where a game links.
  * @param {(item: object) => void} [props.onWrapUp] - Admin only: renders a
- *   Wrap up button beside each card, a sibling of the link (shelf rule).
+ *   Wrap up button inside each card's corner, a sibling of the link (shelf rule).
  */
 export default function NowPlaying({ items, linkFor, onWrapUp }) {
   const headingId = useId()
@@ -51,7 +52,11 @@ export default function NowPlaying({ items, linkFor, onWrapUp }) {
           <li key={item.id}>
             <Link
               to={linkFor(item)}
-              className={cx('now-playing-card', NOW_PLAYING_CARD)}
+              className={cx(
+                'now-playing-card',
+                NOW_PLAYING_CARD,
+                onWrapUp && NOW_PLAYING_CARD_WRAPPABLE,
+              )}
             >
               <span className={cx('now-playing-cover', NOW_PLAYING_COVER)}>
                 <CoverImage src={item.cover_url} type={item.type} alt="" />

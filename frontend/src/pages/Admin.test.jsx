@@ -12,6 +12,7 @@ import { ownerYear } from '../lib/formatDate.js'
 import { localToday } from '../lib/statusMoves.js'
 import AdminLayout from '../layouts/AdminLayout.jsx'
 import Admin from './Admin.jsx'
+import { PRIMARY } from '../components/adminHomeClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 
 vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
@@ -143,6 +144,13 @@ describe('Admin Home', () => {
     expect(await screen.findByText('API awake')).toBeInTheDocument()
     expect(screen.getByText(/^nightly ok · /)).toBeInTheDocument()
     expect(document.title).toBe('Home · Admin · Joey Haas')
+  })
+
+  it('links the nightly status to Jobs (#676)', async () => {
+    stubApi()
+    renderAt()
+    const link = await screen.findByRole('link', { name: /^nightly ok/ })
+    expect(link).toHaveAttribute('href', '/admin/jobs')
   })
 
   it('leads Shelf with the game in hand, and its figures', async () => {
@@ -500,6 +508,48 @@ describe('Admin Home', () => {
         { slot: 'shoes', id: 's1' },
       ],
     })
+  })
+
+  it('has one primary button on the page, not one per card (#676)', async () => {
+    stubApi({ '/api/closet/today?stored_only=true': () => json(TODAY) })
+    renderAt()
+    const closet = await card('Closet')
+    await within(closet).findByRole('button', {
+      name: adminCopy.dashboard.woreThis,
+    })
+    const shelf = await card('Shelf')
+    await within(shelf).findByRole('button', { name: /Log tonight/ })
+    const primaries = screen
+      .getAllByRole('button')
+      .filter((button) => button.className === PRIMARY)
+    expect(primaries.map((button) => button.textContent)).toEqual([
+      adminCopy.dashboard.woreThis,
+    ])
+  })
+
+  it('names three pieces and counts the rest, not all five in bold (#676)', async () => {
+    const lead = TODAY.plan.lead
+    const more = [
+      { slot: 'outer', id: 'o1', name: 'rain shell', primary_hex: '#111' },
+      { slot: 'acc', id: 'a1', name: 'beanie', primary_hex: '#222' },
+    ]
+    stubApi({
+      '/api/closet/today?stored_only=true': () =>
+        json({
+          ...TODAY,
+          plan: {
+            ...TODAY.plan,
+            lead: { ...lead, garments: [...lead.garments, ...more] },
+          },
+        }),
+    })
+    renderAt()
+    const closet = await card('Closet')
+    expect(
+      await within(closet).findByText(
+        'navy oxford · grey chinos · sneakers · +2 more',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('shows Closet as worn when today is recorded', async () => {

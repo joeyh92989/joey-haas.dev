@@ -38,9 +38,13 @@ export default function AdminJobs() {
       <Panel
         title={adminCopy.jobs.recentChanges}
         action={
-          <Link to="/admin/shelf/games">
-            {adminCopy.jobs.shelf} <span aria-hidden="true">→</span>
-          </Link>
+          // Only while a shelf edit is listed: a table of nightly runs
+          // has no shelf to go to.
+          changes.some((change) => change.key.startsWith('item-')) ? (
+            <Link to="/admin/shelf/games">
+              {adminCopy.jobs.shelf} <span aria-hidden="true">→</span>
+            </Link>
+          ) : undefined
         }
       >
         {changes.length ? (

@@ -144,7 +144,7 @@ describe('Panel and AreaCard', () => {
 })
 
 describe('JobStatusRow', () => {
-  it('draws Run now as a link-look button with a phone target', () => {
+  it('draws Run now as an outlined button, apart from the Open link, with a phone target', () => {
     render(
       <MemoryRouter>
         <ul>
@@ -163,7 +163,9 @@ describe('JobStatusRow', () => {
       </MemoryRouter>,
     )
     const button = screen.getByRole('button', { name: /Run now/ })
-    expect(button).toHaveClass('max-[700px]:min-h-11', 'text-accent-text')
+    // An outlined button (#676), so a run reads apart from the Open link.
+    expect(button).toHaveClass('max-[700px]:min-h-11', 'border')
+    expect(button).not.toHaveClass('text-accent-text')
     expect(button.className).not.toMatch(/\bjob-run-button\b.*\bbtn\b/)
     expect(screen.getByRole('link', { name: /Open/ })).toHaveClass(
       'max-[700px]:min-h-11',

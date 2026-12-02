@@ -66,6 +66,10 @@ describe('NowPlaying with Wrap up', () => {
     const link = screen.getByRole('link', { name: /Hollow/ })
     const button = screen.getByRole('button', { name: 'Wrap up: Hollow' })
     expect(link.contains(button)).toBe(false)
+    // Inside the card (#674): the link makes room, the button lies over it.
+    expect(button.parentElement).toBe(link.parentElement)
+    expect(link.className).toContain('pb-16')
+    expect(button.className).toContain('absolute')
     await userEvent.click(button)
     expect(onWrapUp).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'Hollow' }),

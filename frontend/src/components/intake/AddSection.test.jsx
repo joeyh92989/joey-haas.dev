@@ -386,6 +386,12 @@ describe('AddSection on the shelf', () => {
     expect(
       screen.getByRole('link', { name: 'Resume Longbox 1' }),
     ).toHaveAttribute('href', '/admin/collection/add/s1')
+    // Resume and Discard sit together at the right of the line (#676).
+    expect(
+      screen.getByRole('link', { name: 'Resume Longbox 1' }).parentElement,
+    ).toBe(
+      screen.getByRole('button', { name: 'Discard Longbox 1' }).parentElement,
+    )
     expect(screen.getByText('the grid')).toBeInTheDocument()
   })
 
@@ -514,7 +520,7 @@ describe('AddSection in the Closet', () => {
     const api = fakeIntakeApi()
     const onAdded = renderAt('closet')
     const field = await screen.findByRole('textbox', { name: 'Add' })
-    expect(field).toHaveAttribute('placeholder', 'Add a piece, or ▤ Photos')
+    expect(field).toHaveAttribute('placeholder', 'Add a piece')
     await user.type(field, 'Navy blazer{Enter}')
     const drawer = screen.getByRole('complementary', { name: 'Navy blazer' })
     expect(within(drawer).getByLabelText('Name')).toHaveValue('Navy blazer')

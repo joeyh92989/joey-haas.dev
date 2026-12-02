@@ -7,13 +7,7 @@ import {
 } from '../components/shelf-classes.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { Link, useNavigate } from 'react-router'
-import {
-  CTL_LABEL,
-  CTL_ROW,
-  SHELF_CONTROLS,
-  SHELF_SEARCH,
-  SHELF_TOP,
-} from '../components/shelf-classes.js'
+import { SHELF_SEARCH, SHELF_TOP } from '../components/shelf-classes.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import {
   HEAD_BULK,
@@ -25,6 +19,7 @@ import ComicCardRun from '../components/ComicCardRun.jsx'
 import ComicFigures from '../components/ComicFigures.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import FilterChips from '../components/FilterChips.jsx'
+import ShelfControls from '../components/ShelfControls.jsx'
 import PosterCard from '../components/PosterCard.jsx'
 import PosterGrid from '../components/PosterGrid.jsx'
 import ResultBar from '../components/ResultBar.jsx'
@@ -64,7 +59,11 @@ import {
   searchComics,
   sortComics,
 } from '../lib/comics.js'
-import { readShelfPref, writeShelfPref } from '../lib/shelf.js'
+import {
+  activeFilterCount,
+  readShelfPref,
+  writeShelfPref,
+} from '../lib/shelf.js'
 import {
   filterByTags,
   hasTagFilter,
@@ -588,6 +587,7 @@ export default function AdminComics() {
     publisher && !publishers.some((entry) => entry.publisher === publisher)
       ? [...publishers, { publisher, count: 0 }]
       : publishers
+  const selection = { show: chip === 'all' ? null : chip, publisher, ...picked }
   const groups = [
     {
       key: 'show',
@@ -674,20 +674,17 @@ export default function AdminComics() {
         </label>
       </div>
 
-      <section
-        className={`shelf-toolbar controls ${SHELF_CONTROLS}`}
-        aria-label={adminCopy.comics.filterAndSort}
-      >
-        <FilterChips
-          labelled
-          groups={groups}
-          value={{ show: chip === 'all' ? null : chip, publisher, ...picked }}
-          onChange={changeFilters}
-        />
-        <div className={`ctl-row ${CTL_ROW}`}>
-          <span className={`ctl-label ${CTL_LABEL}`} aria-hidden="true">
-            {spine.shelf.sort}
-          </span>
+      <ShelfControls
+        activeCount={activeFilterCount(selection)}
+        filters={
+          <FilterChips
+            labelled
+            groups={groups}
+            value={selection}
+            onChange={changeFilters}
+          />
+        }
+        sort={
           <SortControl
             value={sort}
             direction="asc"
@@ -702,8 +699,8 @@ export default function AdminComics() {
             select
             hideLabel
           />
-        </div>
-      </section>
+        }
+      />
 
       <ResultBar
         shown={visibleRows.length}

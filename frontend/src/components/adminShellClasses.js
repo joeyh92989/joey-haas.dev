@@ -67,6 +67,8 @@ export const signInLink = buttonVariants({ variant: 'outline', size: 'lg' })
 /** The frame: on a desktop a rail, the area's page list, then the page. */
 export const APP = 'min-h-screen'
 export const APP_DESKTOP = 'grid grid-cols-[64px_232px_minmax(0,1fr)]'
+/** An area with one page has no page list: the rail, then the page. */
+export const APP_DESKTOP_NARROW = 'grid grid-cols-[64px_minmax(0,1fr)]'
 export const APP_PHONE = 'block'
 
 /** The page. A phone keeps clear of the fixed tab bar (90px is off the scale). */
@@ -74,9 +76,13 @@ export const MAIN = 'min-w-0 focus:outline-none'
 export const MAIN_DESKTOP = 'px-8 pt-6 pb-8'
 export const MAIN_PHONE = 'px-4 pt-4 pb-[90px]'
 
-/** The rail: over the page list beside it, so the account panel opens above it. */
-export const RAIL =
-  'sticky top-0 z-5 flex h-screen flex-col items-center gap-2 border-r border-r-line-card bg-secondary py-4'
+/**
+ * The rail's column fills the grid row, so its fill and right border run to
+ * the foot of a tall page (#673); the rail itself sticks inside it. Over the
+ * page list beside it, so the account panel opens above it.
+ */
+export const RAIL_COL = 'z-5 border-r border-r-line-card bg-secondary'
+export const RAIL = 'sticky top-0 flex h-dvh flex-col items-center gap-2 py-4'
 export const RAIL_NAV = 'grid justify-items-center gap-2'
 
 /** The monogram, as the public masthead draws it: an outlined square, mono 500
@@ -96,17 +102,19 @@ export const TAB_LABEL = `${LABEL} font-medium`
 // The base sets no display or position: each place sets its own.
 const BADGE =
   'min-h-4 min-w-4 place-items-center rounded-[999px] bg-[color:var(--badge)] px-1 font-sans text-[0.75rem] leading-none font-semibold text-[color:var(--badge-ink)]'
-/** On a rail link: in the corner. */
-export const BADGE_RAIL = `${BADGE} absolute top-1 right-1 grid`
+/** On a rail link: anchored by its left edge, clear of the icon, so a two-digit pill grows away from it. */
+export const BADGE_RAIL = `${BADGE} absolute top-[2px] right-auto left-[calc(50%+0.5rem)] grid`
 /** On a tab: anchored by its left edge so a two-digit pill grows away from the icon. */
-export const BADGE_TAB = `${BADGE} absolute top-[6px] right-auto left-[calc(50%+0.25rem)] grid`
+export const BADGE_TAB = `${BADGE} absolute top-[6px] right-auto left-[calc(50%+0.75rem)] grid`
 /** In the page list: at the end of the row. */
 export const BADGE_PAGE = `${BADGE} static ml-auto inline-grid`
 /** In a phone segment: after the word. */
 export const BADGE_SEGMENT = `${BADGE} static ml-1 inline-grid align-middle`
 
+/** The page list's column fills the grid row like the rail's; the list sticks inside it. */
+export const SIDE_COL = 'border-r border-r-line-card bg-background'
 export const SIDE =
-  'sticky top-0 flex h-screen flex-col gap-1 overflow-y-auto border-r border-r-line-card bg-background px-3 py-4'
+  'sticky top-0 flex h-dvh flex-col gap-1 overflow-y-auto px-3 py-4'
 export const SIDE_TITLE =
   'px-3 py-2 font-heading text-xl leading-[1.2] font-medium'
 export const SIDE_SMALL =

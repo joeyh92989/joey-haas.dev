@@ -10,6 +10,7 @@ import { cx } from '../lib/cx.js'
 import {
   APP,
   APP_DESKTOP,
+  APP_DESKTOP_NARROW,
   APP_PHONE,
   AREA_ICON,
   AREA_LABEL,
@@ -22,8 +23,10 @@ import {
   MAIN_PHONE,
   PHONE_TOP,
   RAIL,
+  RAIL_COL,
   RAIL_NAV,
   SIDE,
+  SIDE_COL,
   SIDE_KICKER,
   SIDE_LIST,
   SIDE_SMALL,
@@ -111,17 +114,19 @@ function AreaLinks({ current, badges, labelClass, badgeClass, className }) {
 /** The desktop's first column: the account menu and the areas. */
 function AreaRail({ current, badges, account }) {
   return (
-    <div className={cx('admin-rail', RAIL)}>
-      <AccountMenu variant="rail" {...account} />
-      <nav aria-label={adminCopy.shell.areas} className={RAIL_NAV}>
-        <AreaLinks
-          current={current}
-          badges={badges}
-          labelClass={AREA_LABEL}
-          badgeClass={BADGE_RAIL}
-          className={railLink}
-        />
-      </nav>
+    <div className={RAIL_COL}>
+      <div className={cx('admin-rail', RAIL)}>
+        <AccountMenu variant="rail" {...account} />
+        <nav aria-label={adminCopy.shell.areas} className={RAIL_NAV}>
+          <AreaLinks
+            current={current}
+            badges={badges}
+            labelClass={AREA_LABEL}
+            badgeClass={BADGE_RAIL}
+            className={railLink}
+          />
+        </nav>
+      </div>
     </div>
   )
 }
@@ -141,48 +146,50 @@ function runs(pages) {
 function AreaPages({ area, pathname, pageBadges }) {
   const here = currentPage(area.pages, pathname)
   return (
-    <aside className={cx('admin-side', SIDE)}>
-      <p className={SIDE_TITLE}>
-        {area.label}
-        <small className={SIDE_SMALL}>{area.description}</small>
-      </p>
-      <nav aria-label={`${area.label} pages`} className="admin-side-nav">
-        {runs(area.pages).map((run) => (
-          <div key={run.group ?? 'pages'}>
-            {run.group && (
-              <p
-                className={cx('kicker', SIDE_KICKER)}
-                id={`admin-group-${run.group}`}
+    <aside className={cx('admin-side', SIDE_COL)}>
+      <div className={SIDE}>
+        <p className={SIDE_TITLE}>
+          {area.label}
+          <small className={SIDE_SMALL}>{area.description}</small>
+        </p>
+        <nav aria-label={`${area.label} pages`} className="admin-side-nav">
+          {runs(area.pages).map((run) => (
+            <div key={run.group ?? 'pages'}>
+              {run.group && (
+                <p
+                  className={cx('kicker', SIDE_KICKER)}
+                  id={`admin-group-${run.group}`}
+                >
+                  {run.group}
+                </p>
+              )}
+              <ul
+                className={SIDE_LIST}
+                aria-labelledby={
+                  run.group ? `admin-group-${run.group}` : undefined
+                }
               >
-                {run.group}
-              </p>
-            )}
-            <ul
-              className={SIDE_LIST}
-              aria-labelledby={
-                run.group ? `admin-group-${run.group}` : undefined
-              }
-            >
-              {run.pages.map((page) => (
-                <li key={page.to}>
-                  <PageLink
-                    page={page}
-                    current={page === here}
-                    className={pageLink}
-                  >
-                    {page.label}
-                    <PageBadge
+                {run.pages.map((page) => (
+                  <li key={page.to}>
+                    <PageLink
                       page={page}
-                      badges={pageBadges}
-                      className={BADGE_PAGE}
-                    />
-                  </PageLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
+                      current={page === here}
+                      className={pageLink}
+                    >
+                      {page.label}
+                      <PageBadge
+                        page={page}
+                        badges={pageBadges}
+                        className={BADGE_PAGE}
+                      />
+                    </PageLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </div>
     </aside>
   )
 }
@@ -342,6 +349,8 @@ export default function AdminShell({
   const mainRef = useRouteFocus()
   const { pathname } = useLocation()
   const area = areaFor(pathname)
+  // Home has one page, already marked in the rail: no list beside it.
+  const lonePage = area.pages.length < 2
   const account = {
     email,
     onSignOut,
@@ -363,11 +372,15 @@ export default function AdminShell({
     <div
       className={cx(
         APP,
-        phone ? cx('admin-app-phone', APP_PHONE) : APP_DESKTOP,
+        phone
+          ? cx('admin-app-phone', APP_PHONE)
+          : lonePage
+            ? APP_DESKTOP_NARROW
+            : APP_DESKTOP,
       )}
     >
       {!phone && <AreaRail current={area} badges={badges} account={account} />}
-      {!phone && (
+      {!phone && !lonePage && (
         <AreaPages area={area} pathname={pathname} pageBadges={pageBadges} />
       )}
 
