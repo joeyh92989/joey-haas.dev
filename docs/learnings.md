@@ -1,5 +1,8 @@
 # Learnings
 
+### 2026-11-30 · decision · A what-if is the picker with a given weather read and no store
+What-if answers "what would the rules pick for this date, occasion and temperature" by calling `make_plan(use_model=False, read=…)` with a typed `WeatherRead` and writing nothing, so it cannot disagree with Today's picker. The cost: a `make_plan` keyword only one route uses, and this week's planned days are not counted as projected wears, so a what-if can pick a piece the week already planned.
+PR #564 · docs/planning/2026-11-30-closet-whatif-design.md
 ### 2026-11-29 · decision · The funnel is stored per plan, from one shared rules table
 Today's "how the pieces were picked" counts are computed once, in `make_plan`, from the same ordered `RULES` table that `eligible` and `slot_pool` read, and stored in the plan body, rather than recomputed on read or kept as a second filter beside the picker. The cost is that a plan stored before it has no funnel until it is planned again, and `footnote.fit` changed meaning (the sum of the final pools).
 PR #552, #553 · docs/planning/2026-11-29-closet-today-feedback-funnel-design.md

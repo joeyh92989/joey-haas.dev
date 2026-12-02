@@ -31,6 +31,8 @@ import {
   splitWords,
   statLine,
   tagResult,
+  sharedTopLine,
+  shortLines,
 } from './closet.js'
 
 const garment = (fields) => ({
@@ -539,5 +541,40 @@ describe('runPlanQueue', () => {
       status: 409,
       moved: [],
     })
+  })
+})
+
+describe('shortLines and sharedTopLine for another day', () => {
+  const plan = { short: { outer: 1, mid: 0, top: 2, bottom: 1, shoes: 0 } }
+
+  it('says today by default and leaves outer and mid out', () => {
+    expect(shortLines(plan)).toEqual([
+      'Only 2 tops fit today.',
+      'Only 1 bottom fits today.',
+      'No pairs of shoes fit today.',
+    ])
+  })
+
+  it('says the given day, and with layers covers every short slot', () => {
+    expect(shortLines(plan, { when: 'on Saturday', layers: true })).toEqual([
+      'Only 1 outer piece fits on Saturday.',
+      'No mid layers fit on Saturday.',
+      'Only 2 tops fit on Saturday.',
+      'Only 1 bottom fits on Saturday.',
+      'No pairs of shoes fit on Saturday.',
+    ])
+  })
+
+  it('words the shared top for the day', () => {
+    const shared = { shared_top: true, short: { top: 2 } }
+    expect(sharedTopLine(shared)).toBe(
+      'Only 2 tops fit today, so the outfits share one.',
+    )
+    expect(sharedTopLine(shared, 'on Saturday')).toBe(
+      'Only 2 tops fit on Saturday, so the outfits share one.',
+    )
+    expect(sharedTopLine({ shared_top: true }, 'on Saturday')).toBe(
+      'The outfits share a top on Saturday.',
+    )
   })
 })

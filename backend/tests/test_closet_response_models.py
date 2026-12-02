@@ -63,8 +63,9 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # 33 + the week engine's five (#557): GET /days, PUT and DELETE /days/{day},
     # POST /week/plan, POST /plans/{day}/pin; and the plan queue's (#558)
     # POST /plans/queue/run; and the read-only GET /week (#562); and the
-    # Week page's edit (#563): POST /plans/{day}/swap.
-    assert seen == 41
+    # Week page's edit (#563): POST /plans/{day}/swap; and What-if (#564):
+    # GET /whatif.
+    assert seen == 42
     assert unpinned == []
 
 
@@ -271,3 +272,18 @@ async def test_week_read_body_keeps_its_exact_keys(sessionmaker_for_test):
         "today", "start", "edit_until", "plan_budget", "queue_strikes", "days",
     }  # fmt: skip
     assert set(body["days"][0]) == DAY_KEYS
+
+
+async def test_whatif_body_keeps_its_exact_keys(sessionmaker_for_test):
+    async with today.client_for(sessionmaker_for_test, no_model=True) as client:
+        body = (await client.get("/api/closet/whatif")).json()
+    assert set(body) == {
+        "today", "first", "last", "day", "occasion", "bike", "defaults", "temps",
+        "day_weather", "plan",
+    }  # fmt: skip
+    assert set(body["defaults"]) == {"occasion", "bike"}
+    assert set(body["day_weather"]) == {
+        "low", "high", "swing", "wet", "snow", "forecast", "sentence", "hours",
+    }  # fmt: skip
+    # the picks carry the keys a stored plan does (no `short` on a full pool)
+    assert set(body["plan"]) >= PLAN_KEYS - {"short"}

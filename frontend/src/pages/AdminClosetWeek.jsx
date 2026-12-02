@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
+import ClosetWhatIf from '../components/ClosetWhatIf.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import {
@@ -43,6 +44,7 @@ import {
   undoAnswer,
   weekChanges,
 } from '../lib/closetWeekEdit.js'
+import { whatIfSearch, whatIfStartDay } from '../lib/closetWhatIf.js'
 import { WEEKDAY_DAY, WEEKDAY_LONG } from '../lib/formatDate.js'
 
 const copy = adminCopy.closetWeek
@@ -55,12 +57,30 @@ const detailOf = (res, fallback = null) =>
   typeof res.body?.detail === 'string' ? res.body.detail : fallback
 
 /**
+ * The Week page's two views (#564): the ledger, and What-if (`?view=whatif`).
+ * Coming back from What-if (the Back button or the browser's) puts focus on
+ * the ledger's What-if button.
+ */
+export default function AdminClosetWeek() {
+  const [params] = useSearchParams()
+  const whatIf = params.get('view') === 'whatif'
+  // Derived while rendering: the view just changed from What-if to the ledger.
+  const [seen, setSeen] = useState(whatIf)
+  const [returned, setReturned] = useState(false)
+  if (seen !== whatIf) {
+    setSeen(whatIf)
+    setReturned(seen && !whatIf)
+  }
+  return whatIf ? <ClosetWhatIf /> : <WeekLedger focusWhatIf={returned} />
+}
+
+/**
  * Closet → Week (#562): the seven days holding `?day=` (this week when left
  * out), read from `GET /api/closet/week`, which plans and stores nothing.
  * "Today" is the server's, never the browser's. One day is open at a time,
  * and Tomorrow opens tomorrow's row, or loads next week on a Saturday.
  */
-export default function AdminClosetWeek() {
+function WeekLedger({ focusWhatIf = false }) {
   const [params, setParams] = useSearchParams()
   const dayParam = params.get('day')
   const [week, setWeek] = useState(null)
@@ -176,6 +196,14 @@ export default function AdminClosetWeek() {
       })
     return () => controller.abort()
   }, [dayParam, attempt, setParams])
+
+  // Back from What-if: focus its button once the ledger has drawn it.
+  const focusBack = useRef(focusWhatIf)
+  useEffect(() => {
+    if (!week || !focusBack.current) return
+    focusBack.current = false
+    document.querySelector('[data-week-whatif]')?.focus()
+  }, [week])
 
   useEffect(() => {
     if (!focusDay) return
@@ -854,6 +882,25 @@ export default function AdminClosetWeek() {
                 {copy.tomorrow}
               </button>
             )}
+            <button
+              type="button"
+              className={btn('plain', 'sm')}
+              data-week-whatif
+              disabled={busy}
+              onClick={() =>
+                setParams(
+                  whatIfSearch(
+                    { on: whatIfStartDay(open ?? week.today, week.today) },
+                    dayParam,
+                  ),
+                  {
+                    state: { whatIfPushed: true },
+                  },
+                )
+              }
+            >
+              {copy.whatIf.button}
+            </button>
             {!empty && week.edit_until && (
               <RedoWeek
                 week={week}

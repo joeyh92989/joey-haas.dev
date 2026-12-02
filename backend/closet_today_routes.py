@@ -57,6 +57,9 @@
   `day` (Sunday first), each with its queue fields, notes and a `stale` label
   (`inactive` or `turned_down`), plus the cached weather. It plans, stores and
   deletes nothing, takes no `job_lock` and is not a job route.
+  `GET /whatif` (#564) is What-if: `make_plan(use_model=False)` for a day, an
+  occasion, a bike and optionally typed `low` and `high`, answered and stored
+  nowhere. No model, no `store`, no `job_lock`, not a job route.
 
 - **The plan queue** (#558): `store()` marks a plan stored without a model
   answer (the week engine's rows, a day-plan whose model call failed or was
@@ -179,6 +182,10 @@ WEEK_START = 6  # #560 replaces this with profile.plan_day
 # GET /week answers a day from this many days back to OVERRIDE_DAYS_AHEAD ahead.
 WEEK_READ_BACK = 7
 WEEK_READ_AHEAD = OVERRIDE_DAYS_AHEAD
+# GET /whatif (#564) answers a day from WEEK_READ_BACK back to this many days ahead.
+WHATIF_AHEAD = 365
+# The temperatures it accepts, °F.
+WHATIF_TEMP_MIN, WHATIF_TEMP_MAX = -20, 110
 # GET /days answers at most this many dates.
 DAYS_RANGE_MAX = 31
 WEEK_DAYS_MAX = 7
@@ -362,6 +369,29 @@ class WeekReadOut(BaseModel):
     # The strikes a queued day gets before it is `failed`.
     queue_strikes: int
     days: list[WeekReadDayOut]
+
+
+class WhatIfDefaultsOut(BaseModel):
+    occasion: str
+    bike: bool
+
+
+class WhatIfOut(BaseModel):
+    """`GET /whatif` (#564): the rule picks for a day, occasion, bike and
+    temperatures, stored nowhere. `temps` says where the temperatures came
+    from; `day_weather` is the date's own read (forecast, else normals), for
+    "Use the forecast"; `plan` is `make_plan`'s body."""
+
+    today: date
+    first: date
+    last: date
+    day: date
+    occasion: str
+    bike: bool
+    defaults: WhatIfDefaultsOut
+    temps: Literal["typed", "forecast", "normals"]
+    day_weather: dict[str, Any]
+    plan: dict[str, Any]
 
 
 class SwapIn(BaseModel):
@@ -903,8 +933,12 @@ def create_closet_today_router(
         projected: closet.Projection | None = None,
         reserved: frozenset[str] = frozenset(),
         use_model: bool = True,
+        read: closet.WeatherRead | None = None,
     ) -> dict[str, Any]:
         """The plan's body for one day, occasion and bike; stores nothing.
+
+        `read` is a given weather read (What-if's, #564), used in place of the
+        day's cached hours; every other caller leaves it None.
 
         `projected` is the week engine's days already planned in this run:
         those before `day` count as wears for the repeat rules and are never
@@ -937,7 +971,8 @@ def create_closet_today_router(
             for row, label in turned
             if str(row.garment_id) != lock_id
         ]
-        read = closet.read_weather(await weather.hours_for_day(session, day), day)
+        if read is None:
+            read = closet.read_weather(await weather.hours_for_day(session, day), day)
         since = day - timedelta(weeks=request.repeat_outfit_weeks)
         recent = closet.recent_keys(
             await worn_outfits(session, since, day - timedelta(days=1)),
@@ -1418,6 +1453,69 @@ def create_closet_today_router(
             "plan_budget": profile["plan_budget"],
             "queue_strikes": QUEUE_STRIKES,
             "days": days,
+        }
+
+    @router.get("/whatif", response_model=WhatIfOut)
+    async def whatif(
+        day: date | None = None,
+        occasion: str | None = None,
+        bike: bool | None = None,
+        low: int | None = Query(default=None, ge=WHATIF_TEMP_MIN, le=WHATIF_TEMP_MAX),
+        high: int | None = Query(default=None, ge=WHATIF_TEMP_MIN, le=WHATIF_TEMP_MAX),
+        session: AsyncSession = Depends(get_session),
+    ) -> dict[str, Any]:
+        """What the rules would pick for `day`, `occasion`, `bike` and, when
+        both `low` and `high` are given, those temperatures (a typed day is dry).
+        Rule picks only: it builds no provider, stores nothing, takes no
+        `job_lock`, and counts real wears only (no projection, no reserve)."""
+        now = today()
+        first = now - timedelta(days=WEEK_READ_BACK)
+        last = now + timedelta(days=WHATIF_AHEAD)
+        day = now if day is None else day
+        if not first <= day <= last:
+            raise _unprocessable(
+                f"Pick a day from {WEEK_READ_BACK} days back to "
+                f"{WHATIF_AHEAD} days ahead"
+            )
+        if (low is None) != (high is None):
+            raise _unprocessable("Give both a low and a high, or neither")
+        if low is not None and high is not None and low > high:
+            raise _unprocessable("The low must not be above the high")
+        profile = profile_out(await load_profile(session))
+        default_occasion, default_bike = effective(
+            profile, await load_override(session, day), day
+        )
+        occasion = _occasion(occasion, default_occasion)
+        bike = default_bike if bike is None else bike
+        day_read = closet.read_weather(await weather.hours_for_day(session, day), day)
+        typed = None
+        if low is not None and high is not None:
+            typed = closet.WeatherRead(
+                low=low, high=high, wet=False, snow=False, forecast=False, typed=True
+            )
+        # The day's hours are read once: the same read answers `day_weather`
+        # and, untyped, is the picker's own question.
+        plan = await make_plan(
+            session,
+            day,
+            occasion,
+            bike,
+            read=typed if typed is not None else day_read,
+            use_model=False,
+        )
+        return {
+            "today": now,
+            "first": first,
+            "last": last,
+            "day": day,
+            "occasion": occasion,
+            "bike": bike,
+            "defaults": {"occasion": default_occasion, "bike": default_bike},
+            "temps": "typed"
+            if typed is not None
+            else ("forecast" if day_read.forecast else "normals"),
+            "day_weather": _weather_out(day_read, bike, day),
+            "plan": plan,
         }
 
     @router.post("/plan", response_model=TodayOut)

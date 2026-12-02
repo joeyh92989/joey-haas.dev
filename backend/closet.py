@@ -151,6 +151,8 @@ class WeatherRead:
     wet: bool
     snow: bool
     forecast: bool  # False: the month's normals stood in
+    # True: the owner typed the temperatures (What-if, #564), no hours behind them
+    typed: bool = False
     hours: tuple[tuple[str, int], ...] = ()  # (label, °F) for the strip
 
     @property
@@ -199,7 +201,7 @@ def _feel(temp: int) -> str:
 def read_sentence(read: WeatherRead, bike: bool, month: str = "") -> str:
     """The strip's one sentence: "Cold ride in, mild ride home — layer for
     a 23° swing." """
-    if not read.forecast:
+    if not read.forecast and not read.typed:
         when = f"a typical {month} day" if month else "a typical day"
         return f"No forecast yet; dressed for {when}."
     start, end = ("ride in", "ride home") if bike else ("morning", "afternoon")

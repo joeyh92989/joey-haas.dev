@@ -310,6 +310,10 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
   text, the Card says `text-[1rem]` so it stays 16px (Stats' changelog days,
   Daily's card). A Card that holds a combobox is `overflow-visible`, so the
   list is not clipped.
+- **A what-if** (#564, Closet Week) is a Tool card of inputs over a result card that
+  ends in a mono "Not stored" line. One `role="status"` line announces each new result;
+  focus is never moved by a result arriving, and a refusal shows as one `role="alert"`
+  under the fields, with the last result kept and marked.
 - **A narrow table header** too wide for its column gets a short, visible
   form with the full word visually hidden for a screen reader (Daily's
   "Plat." below 24rem).

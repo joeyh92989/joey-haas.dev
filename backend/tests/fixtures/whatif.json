@@ -1,0 +1,1151 @@
+{
+  "forecast": {
+    "bike": false,
+    "day": "2026-11-10",
+    "day_weather": {
+      "forecast": true,
+      "high": 48,
+      "hours": [
+        {
+          "label": "7a",
+          "temp": 30
+        },
+        {
+          "label": "9a",
+          "temp": 34
+        },
+        {
+          "label": "11a",
+          "temp": 40
+        },
+        {
+          "label": "1p",
+          "temp": 46
+        },
+        {
+          "label": "3p",
+          "temp": 48
+        },
+        {
+          "label": "6p",
+          "temp": 42
+        }
+      ],
+      "low": 30,
+      "sentence": "Freezing morning, cool afternoon \u2014 layer for a 18\u00b0 swing.",
+      "snow": false,
+      "swing": 18,
+      "wet": false
+    },
+    "defaults": {
+      "bike": false,
+      "occasion": "office"
+    },
+    "first": "2026-11-03",
+    "last": "2027-11-10",
+    "occasion": "office",
+    "plan": {
+      "alternatives": [
+        {
+          "garments": [
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000001",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
+              "name": "rain shell",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "warmth 3",
+              "secondary_hex": null,
+              "slot": "outer",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000002",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
+              "name": "navy cardigan",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "warmth 3",
+              "secondary_hex": null,
+              "slot": "mid",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000003",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000003/image?v=1",
+              "name": "navy oxford",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "top",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000004",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
+              "name": "grey trousers",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "bottom",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000005",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
+              "name": "sneakers",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "shoes",
+              "transient": false
+            }
+          ],
+          "ranked_by": "template",
+          "reason": null
+        },
+        {
+          "garments": [
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000001",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
+              "name": "rain shell",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "warmth 3",
+              "secondary_hex": null,
+              "slot": "outer",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000002",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
+              "name": "navy cardigan",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "warmth 3",
+              "secondary_hex": null,
+              "slot": "mid",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000006",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1",
+              "name": "white shirt",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "top",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000004",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
+              "name": "grey trousers",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "bottom",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000005",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
+              "name": "sneakers",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "shoes",
+              "transient": false
+            }
+          ],
+          "ranked_by": "template",
+          "reason": null
+        }
+      ],
+      "bike": false,
+      "day": "2026-11-10",
+      "footnote": {
+        "active": 11,
+        "fit": 11,
+        "skipped_recent": 0
+      },
+      "funnel": {
+        "bottom": {
+          "fixed": null,
+          "pool": 2,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 2,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 2,
+              "low": 30,
+              "rule": "season"
+            },
+            {
+              "count": 2,
+              "high": 4,
+              "low": 2,
+              "rule": "formality"
+            },
+            {
+              "count": 2,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "mid": {
+          "fixed": null,
+          "pool": 2,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 2,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 2,
+              "low": 30,
+              "rule": "season"
+            },
+            {
+              "count": 2,
+              "high": 4,
+              "low": 2,
+              "rule": "formality"
+            },
+            {
+              "count": 2,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "outer": {
+          "fixed": null,
+          "pool": 2,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 2,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 2,
+              "low": 30,
+              "rule": "season"
+            },
+            {
+              "count": 2,
+              "high": 4,
+              "low": 2,
+              "rule": "formality"
+            },
+            {
+              "count": 2,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "shoes": {
+          "fixed": null,
+          "pool": 2,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 2,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 2,
+              "low": 30,
+              "rule": "season"
+            },
+            {
+              "count": 2,
+              "high": 4,
+              "low": 2,
+              "rule": "formality"
+            },
+            {
+              "count": 2,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "top": {
+          "fixed": null,
+          "pool": 3,
+          "relaxed": [],
+          "short": false,
+          "stages": [
+            {
+              "count": 3,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 3,
+              "low": 30,
+              "rule": "season"
+            },
+            {
+              "count": 3,
+              "high": 4,
+              "low": 2,
+              "rule": "formality"
+            },
+            {
+              "count": 3,
+              "rule": "tagged"
+            },
+            {
+              "count": 3,
+              "days": 5,
+              "rule": "repeat"
+            }
+          ],
+          "total": 3
+        }
+      },
+      "lead": {
+        "garments": [
+          {
+            "color_name": null,
+            "id": "00000000-0000-4000-8000-000000000007",
+            "image": "/api/closet/garments/00000000-0000-4000-8000-000000000007/image?v=1",
+            "name": "wool coat",
+            "primary_color": null,
+            "primary_hex": null,
+            "qualifier": "warmth 4",
+            "secondary_hex": null,
+            "slot": "outer",
+            "transient": false
+          },
+          {
+            "color_name": null,
+            "id": "00000000-0000-4000-8000-000000000008",
+            "image": "/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1",
+            "name": "grey sweater",
+            "primary_color": null,
+            "primary_hex": null,
+            "qualifier": "warmth 3",
+            "secondary_hex": null,
+            "slot": "mid",
+            "transient": false
+          },
+          {
+            "color_name": null,
+            "id": "00000000-0000-4000-8000-000000000009",
+            "image": "/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1",
+            "name": "blue shirt",
+            "primary_color": null,
+            "primary_hex": null,
+            "qualifier": "not worn yet",
+            "secondary_hex": null,
+            "slot": "top",
+            "transient": false
+          },
+          {
+            "color_name": null,
+            "id": "00000000-0000-4000-8000-000000000010",
+            "image": "/api/closet/garments/00000000-0000-4000-8000-000000000010/image?v=1",
+            "name": "chinos",
+            "primary_color": null,
+            "primary_hex": null,
+            "qualifier": "not worn yet",
+            "secondary_hex": null,
+            "slot": "bottom",
+            "transient": false
+          },
+          {
+            "color_name": null,
+            "id": "00000000-0000-4000-8000-000000000011",
+            "image": "/api/closet/garments/00000000-0000-4000-8000-000000000011/image?v=1",
+            "name": "brown boots",
+            "primary_color": null,
+            "primary_hex": null,
+            "qualifier": "not worn yet",
+            "secondary_hex": null,
+            "slot": "shoes",
+            "transient": false
+          }
+        ],
+        "ranked_by": "template",
+        "reason": null
+      },
+      "lock": null,
+      "model_note": null,
+      "occasion": "office",
+      "photos": null,
+      "planned_at": "2026-11-10T06:00:00+00:00",
+      "ranked_by": "template",
+      "relaxed": {},
+      "short": {
+        "bottom": 2,
+        "mid": 2,
+        "outer": 2,
+        "shoes": 2
+      },
+      "weather": {
+        "forecast": true,
+        "high": 48,
+        "hours": [
+          {
+            "label": "7a",
+            "temp": 30
+          },
+          {
+            "label": "9a",
+            "temp": 34
+          },
+          {
+            "label": "11a",
+            "temp": 40
+          },
+          {
+            "label": "1p",
+            "temp": 46
+          },
+          {
+            "label": "3p",
+            "temp": 48
+          },
+          {
+            "label": "6p",
+            "temp": 42
+          }
+        ],
+        "low": 30,
+        "sentence": "Freezing morning, cool afternoon \u2014 layer for a 18\u00b0 swing.",
+        "snow": false,
+        "swing": 18,
+        "wet": false
+      }
+    },
+    "temps": "forecast",
+    "today": "2026-11-10"
+  },
+  "nothing_fits": {
+    "bike": false,
+    "day": "2026-11-10",
+    "day_weather": {
+      "forecast": true,
+      "high": 48,
+      "hours": [
+        {
+          "label": "7a",
+          "temp": 30
+        },
+        {
+          "label": "9a",
+          "temp": 34
+        },
+        {
+          "label": "11a",
+          "temp": 40
+        },
+        {
+          "label": "1p",
+          "temp": 46
+        },
+        {
+          "label": "3p",
+          "temp": 48
+        },
+        {
+          "label": "6p",
+          "temp": 42
+        }
+      ],
+      "low": 30,
+      "sentence": "Freezing morning, cool afternoon \u2014 layer for a 18\u00b0 swing.",
+      "snow": false,
+      "swing": 18,
+      "wet": false
+    },
+    "defaults": {
+      "bike": false,
+      "occasion": "office"
+    },
+    "first": "2026-11-03",
+    "last": "2027-11-10",
+    "occasion": "event",
+    "plan": {
+      "alternatives": [],
+      "bike": false,
+      "day": "2026-11-10",
+      "footnote": {
+        "active": 11,
+        "fit": 0,
+        "skipped_recent": 0
+      },
+      "funnel": {
+        "bottom": {
+          "fixed": null,
+          "pool": 0,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 0,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 0,
+              "low": 30,
+              "rule": "season"
+            },
+            {
+              "count": 0,
+              "high": 5,
+              "low": 3,
+              "rule": "formality"
+            },
+            {
+              "count": 0,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "mid": {
+          "fixed": null,
+          "pool": 0,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 0,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 0,
+              "low": 30,
+              "rule": "season"
+            },
+            {
+              "count": 0,
+              "high": 5,
+              "low": 3,
+              "rule": "formality"
+            },
+            {
+              "count": 0,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "outer": {
+          "fixed": null,
+          "pool": 0,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 0,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 0,
+              "low": 30,
+              "rule": "season"
+            },
+            {
+              "count": 0,
+              "high": 5,
+              "low": 3,
+              "rule": "formality"
+            },
+            {
+              "count": 0,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "shoes": {
+          "fixed": null,
+          "pool": 0,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 0,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 0,
+              "low": 30,
+              "rule": "season"
+            },
+            {
+              "count": 0,
+              "high": 5,
+              "low": 3,
+              "rule": "formality"
+            },
+            {
+              "count": 0,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "top": {
+          "fixed": null,
+          "pool": 0,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 0,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 0,
+              "low": 30,
+              "rule": "season"
+            },
+            {
+              "count": 0,
+              "high": 5,
+              "low": 3,
+              "rule": "formality"
+            },
+            {
+              "count": 0,
+              "rule": "tagged"
+            },
+            {
+              "count": 0,
+              "days": 5,
+              "rule": "repeat"
+            }
+          ],
+          "total": 3
+        }
+      },
+      "lead": null,
+      "lock": null,
+      "model_note": "Nothing in the closet fits today yet",
+      "occasion": "event",
+      "photos": null,
+      "planned_at": "2026-11-10T06:00:00+00:00",
+      "ranked_by": "template",
+      "relaxed": {},
+      "short": {
+        "bottom": 0,
+        "mid": 0,
+        "outer": 0,
+        "shoes": 0,
+        "top": 0
+      },
+      "weather": {
+        "forecast": true,
+        "high": 48,
+        "hours": [
+          {
+            "label": "7a",
+            "temp": 30
+          },
+          {
+            "label": "9a",
+            "temp": 34
+          },
+          {
+            "label": "11a",
+            "temp": 40
+          },
+          {
+            "label": "1p",
+            "temp": 46
+          },
+          {
+            "label": "3p",
+            "temp": 48
+          },
+          {
+            "label": "6p",
+            "temp": 42
+          }
+        ],
+        "low": 30,
+        "sentence": "Freezing morning, cool afternoon \u2014 layer for a 18\u00b0 swing.",
+        "snow": false,
+        "swing": 18,
+        "wet": false
+      }
+    },
+    "temps": "forecast",
+    "today": "2026-11-10"
+  },
+  "typed_cold": {
+    "bike": false,
+    "day": "2026-11-10",
+    "day_weather": {
+      "forecast": true,
+      "high": 48,
+      "hours": [
+        {
+          "label": "7a",
+          "temp": 30
+        },
+        {
+          "label": "9a",
+          "temp": 34
+        },
+        {
+          "label": "11a",
+          "temp": 40
+        },
+        {
+          "label": "1p",
+          "temp": 46
+        },
+        {
+          "label": "3p",
+          "temp": 48
+        },
+        {
+          "label": "6p",
+          "temp": 42
+        }
+      ],
+      "low": 30,
+      "sentence": "Freezing morning, cool afternoon \u2014 layer for a 18\u00b0 swing.",
+      "snow": false,
+      "swing": 18,
+      "wet": false
+    },
+    "defaults": {
+      "bike": false,
+      "occasion": "office"
+    },
+    "first": "2026-11-03",
+    "last": "2027-11-10",
+    "occasion": "office",
+    "plan": {
+      "alternatives": [
+        {
+          "garments": [
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000001",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
+              "name": "rain shell",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "warmth 3",
+              "secondary_hex": null,
+              "slot": "outer",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000002",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
+              "name": "navy cardigan",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "warmth 3",
+              "secondary_hex": null,
+              "slot": "mid",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000003",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000003/image?v=1",
+              "name": "navy oxford",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "top",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000004",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
+              "name": "grey trousers",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "bottom",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000005",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
+              "name": "sneakers",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "shoes",
+              "transient": false
+            }
+          ],
+          "ranked_by": "template",
+          "reason": null
+        },
+        {
+          "garments": [
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000001",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1",
+              "name": "rain shell",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "warmth 3",
+              "secondary_hex": null,
+              "slot": "outer",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000002",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1",
+              "name": "navy cardigan",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "warmth 3",
+              "secondary_hex": null,
+              "slot": "mid",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000006",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1",
+              "name": "white shirt",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "top",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000004",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1",
+              "name": "grey trousers",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "bottom",
+              "transient": false
+            },
+            {
+              "color_name": null,
+              "id": "00000000-0000-4000-8000-000000000005",
+              "image": "/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1",
+              "name": "sneakers",
+              "primary_color": null,
+              "primary_hex": null,
+              "qualifier": "not worn yet",
+              "secondary_hex": null,
+              "slot": "shoes",
+              "transient": false
+            }
+          ],
+          "ranked_by": "template",
+          "reason": null
+        }
+      ],
+      "bike": false,
+      "day": "2026-11-10",
+      "footnote": {
+        "active": 11,
+        "fit": 11,
+        "skipped_recent": 0
+      },
+      "funnel": {
+        "bottom": {
+          "fixed": null,
+          "pool": 2,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 2,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 2,
+              "low": 20,
+              "rule": "season"
+            },
+            {
+              "count": 2,
+              "high": 4,
+              "low": 2,
+              "rule": "formality"
+            },
+            {
+              "count": 2,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "mid": {
+          "fixed": null,
+          "pool": 2,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 2,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 2,
+              "low": 20,
+              "rule": "season"
+            },
+            {
+              "count": 2,
+              "high": 4,
+              "low": 2,
+              "rule": "formality"
+            },
+            {
+              "count": 2,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "outer": {
+          "fixed": null,
+          "pool": 2,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 2,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 2,
+              "low": 20,
+              "rule": "season"
+            },
+            {
+              "count": 2,
+              "high": 4,
+              "low": 2,
+              "rule": "formality"
+            },
+            {
+              "count": 2,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "shoes": {
+          "fixed": null,
+          "pool": 2,
+          "relaxed": [],
+          "short": true,
+          "stages": [
+            {
+              "count": 2,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 2,
+              "low": 20,
+              "rule": "season"
+            },
+            {
+              "count": 2,
+              "high": 4,
+              "low": 2,
+              "rule": "formality"
+            },
+            {
+              "count": 2,
+              "rule": "tagged"
+            }
+          ],
+          "total": 2
+        },
+        "top": {
+          "fixed": null,
+          "pool": 3,
+          "relaxed": [],
+          "short": false,
+          "stages": [
+            {
+              "count": 3,
+              "rule": "turned_down"
+            },
+            {
+              "below": 50,
+              "count": 3,
+              "low": 20,
+              "rule": "season"
+            },
+            {
+              "count": 3,
+              "high": 4,
+              "low": 2,
+              "rule": "formality"
+            },
+            {
+              "count": 3,
+              "rule": "tagged"
+            },
+            {
+              "count": 3,
+              "days": 5,
+              "rule": "repeat"
+            }
+          ],
+          "total": 3
+        }
+      },
+      "lead": {
+        "garments": [
+          {
+            "color_name": null,
+            "id": "00000000-0000-4000-8000-000000000007",
+            "image": "/api/closet/garments/00000000-0000-4000-8000-000000000007/image?v=1",
+            "name": "wool coat",
+            "primary_color": null,
+            "primary_hex": null,
+            "qualifier": "warmth 4",
+            "secondary_hex": null,
+            "slot": "outer",
+            "transient": false
+          },
+          {
+            "color_name": null,
+            "id": "00000000-0000-4000-8000-000000000008",
+            "image": "/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1",
+            "name": "grey sweater",
+            "primary_color": null,
+            "primary_hex": null,
+            "qualifier": "warmth 3",
+            "secondary_hex": null,
+            "slot": "mid",
+            "transient": false
+          },
+          {
+            "color_name": null,
+            "id": "00000000-0000-4000-8000-000000000009",
+            "image": "/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1",
+            "name": "blue shirt",
+            "primary_color": null,
+            "primary_hex": null,
+            "qualifier": "not worn yet",
+            "secondary_hex": null,
+            "slot": "top",
+            "transient": false
+          },
+          {
+            "color_name": null,
+            "id": "00000000-0000-4000-8000-000000000010",
+            "image": "/api/closet/garments/00000000-0000-4000-8000-000000000010/image?v=1",
+            "name": "chinos",
+            "primary_color": null,
+            "primary_hex": null,
+            "qualifier": "not worn yet",
+            "secondary_hex": null,
+            "slot": "bottom",
+            "transient": false
+          },
+          {
+            "color_name": null,
+            "id": "00000000-0000-4000-8000-000000000011",
+            "image": "/api/closet/garments/00000000-0000-4000-8000-000000000011/image?v=1",
+            "name": "brown boots",
+            "primary_color": null,
+            "primary_hex": null,
+            "qualifier": "not worn yet",
+            "secondary_hex": null,
+            "slot": "shoes",
+            "transient": false
+          }
+        ],
+        "ranked_by": "template",
+        "reason": null
+      },
+      "lock": null,
+      "model_note": null,
+      "occasion": "office",
+      "photos": null,
+      "planned_at": "2026-11-10T06:00:00+00:00",
+      "ranked_by": "template",
+      "relaxed": {},
+      "short": {
+        "bottom": 2,
+        "mid": 2,
+        "outer": 2,
+        "shoes": 2
+      },
+      "weather": {
+        "forecast": false,
+        "high": 35,
+        "hours": [],
+        "low": 20,
+        "sentence": "Freezing morning, cold afternoon \u2014 layer for a 15\u00b0 swing.",
+        "snow": false,
+        "swing": 15,
+        "wet": false
+      }
+    },
+    "temps": "typed",
+    "today": "2026-11-10"
+  }
+}

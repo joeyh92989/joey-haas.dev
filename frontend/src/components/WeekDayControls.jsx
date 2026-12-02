@@ -3,6 +3,7 @@ import { adminCopy } from '../content/adminCopy.js'
 import { OCCASION_LABELS } from '../lib/closet.js'
 import { answerKindsFor } from '../lib/closetWeekEdit.js'
 import { WEEKDAY_LONG } from '../lib/formatDate.js'
+import { keepChipWhole } from '../lib/keepChipWhole.js'
 import {
   btn,
   chipBtn,
@@ -61,6 +62,7 @@ export default function WeekDayControls({
         role="group"
         aria-label={edit.occasionGroup(day)}
         tabIndex={0}
+        onFocus={keepChipWhole}
       >
         {Object.entries(OCCASION_LABELS).map(([key, label]) => (
           <button

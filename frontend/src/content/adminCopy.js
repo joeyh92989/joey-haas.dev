@@ -431,6 +431,11 @@ export const adminCopy = {
       bottom: ['bottom', 'bottoms'],
       shoes: ['pair of shoes', 'pairs of shoes'],
     },
+    // The still-short line for the layers, What-if only (the funnel marks them).
+    shortLayerNames: {
+      outer: ['outer piece', 'outer pieces'],
+      mid: ['mid layer', 'mid layers'],
+    },
     sharedTop: 'Only {n} tops fit today, so the outfits share one.',
     sharedTopNoCount: 'The outfits share a top today.',
     sharedTopOne: 'Only 1 top fits today, so the outfits share it.',
@@ -741,5 +746,68 @@ export const adminCopy = {
       items.length < 3
         ? items.join(' and ')
         : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`,
+    // The what-if view (#564): the rule picks for any date, occasion and
+    // temperature. Nothing it shows is stored.
+    whatIf: {
+      // The ledger's header button, and the view's own header.
+      button: 'What-if',
+      description: 'What-if',
+      back: 'Back to the week',
+      // The form card.
+      title: 'What-if',
+      lede: 'Try a day. Rule picks only: no model call, and nothing is stored.',
+      dateLabel: 'Date',
+      lowLabel: 'Low, °F',
+      highLabel: 'High, °F',
+      occasionLabel: 'Occasion',
+      bikeLabel: 'Bike',
+      // "Use the forecast" / "Use December normals": only while typed.
+      useForecast: 'Use the forecast',
+      useNormals: (month) => `Use ${month} normals`,
+      // The line under the fields: where the temperatures came from.
+      sourceForecast: 'Temperatures from the forecast for that day.',
+      sourceNormals: (month) =>
+        `Temperatures from ${month} normals; no forecast yet.`,
+      sourceTyped: 'Temperatures you typed. A typed day is dry.',
+      typedRain: 'The forecast says rain.',
+      typedSnow: 'The forecast says snow.',
+      // After the chips, when they differ from the date's own: "Usually
+      // Office on Wednesdays."
+      usual: (what, weekday) => `Usually ${what} on ${weekday}s.`,
+      useUsual: 'Use the usual',
+      bikeSuffix: ' by bike',
+      // Client checks, before anything is sent.
+      needBoth: 'Give both a low and a high.',
+      needOrder: 'The low must not be above the high.',
+      needRange: 'Use whole degrees from -20 to 110.',
+      dayRange: (first, last) => `Pick a day from ${first} to ${last}`,
+      // The last result stays on screen after a check or a 422.
+      staleResult: 'These picks are for the last valid inputs.',
+      // The result card.
+      resultLabel: 'The picks',
+      headline: (day, what, low, high) =>
+        `${day}: ${what}, ${low}° to ${high}°`,
+      alternatives: 'Or',
+      updating: 'Updating…',
+      nothingFits: 'Nothing in the closet fits these inputs.',
+      emptyTitle: 'Nothing in the closet yet',
+      emptyAction: 'Add a piece',
+      loadFailed: 'The picks could not be worked out.',
+      // The mono, dashed line that ends every result.
+      notStored: (weekday) =>
+        `Not stored. These are the rule picks for ${weekday}; its plan is unchanged. This week’s planned days are not counted.`,
+      notStoredNothing: (weekday) =>
+        `Not stored. Nothing was picked for ${weekday}; its plan is unchanged. This week’s planned days are not counted.`,
+      // The funnel under the picks.
+      howTitle: 'How these were picked',
+      counts: (fit, recent) =>
+        `${fit} ${fit === 1 ? 'piece fits' : 'pieces fit'}; ${recent} worn too recently`,
+      // The one polite announcement: "Picks for Wednesday, Office, 28° to
+      // 45°: 4 pieces."
+      status: (weekday, what, low, high, pieces) =>
+        `Picks for ${weekday}, ${what}, ${low}° to ${high}°: ${pieces}.`,
+      statusPieces: (n) => `${n} ${n === 1 ? 'piece' : 'pieces'}`,
+      statusNothing: 'nothing fits',
+    },
   },
 }
