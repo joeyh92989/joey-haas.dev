@@ -128,6 +128,13 @@ function AdminSitting() {
   }
 
   function replaceEntry(entry) {
+    // Saving an entry again answers its refusal.
+    setRefusals((old) => {
+      if (!(entry.id in old)) return old
+      const rest = { ...old }
+      delete rest[entry.id]
+      return rest
+    })
     setSitting((old) => ({
       ...old,
       entries: old.entries.map((e) => (e.id === entry.id ? entry : e)),
@@ -280,6 +287,7 @@ function AdminSitting() {
               headingRef={headingRef}
               kinds={kinds}
               onRemoved={removeEntry}
+              refusals={refusals}
               onBack={() => goTo('shoot')}
               nextBusy={committing}
               onNext={

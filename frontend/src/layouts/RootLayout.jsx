@@ -239,7 +239,9 @@ export default function RootLayout() {
     })
   }
 
-  const context = { signedIn: Boolean(signedIn) }
+  // setSignedIn lets AdminLayout tell the public pages when its own session
+  // check or sign-out changes the answer (#646).
+  const context = { signedIn: Boolean(signedIn), setSignedIn }
 
   if (shell) {
     return (

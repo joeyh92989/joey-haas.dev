@@ -97,6 +97,9 @@ function growths(entries) {
  * @param {import('react').Ref<HTMLHeadingElement>} props.headingRef
  * @param {Array<object>} [props.kinds] The registry, for Clothes · Check's
  *   garment fields.
+ * @param {Record<string, Record<string, string>>} [props.refusals] The
+ *   commit's 422 refusals by entry id, then field (Closet sittings commit
+ *   from here, with no Details step).
  * @param {(entryId: string) => void} [props.onRemoved] Clothes · Check
  *   removed a photo, its garment and its entry.
  */
@@ -111,6 +114,7 @@ export default function CheckStep({
   headingRef,
   kinds = [],
   onRemoved = () => {},
+  refusals = {},
 }) {
   const [skipped, setSkipped] = useState(() => new Set())
   const [busy, setBusy] = useState(false)
@@ -315,6 +319,7 @@ export default function CheckStep({
           entries={seeds}
           onEntry={onEntry}
           images={images}
+          refusals={refusals}
         />
       )}
       {links.length > 0 && (
@@ -324,6 +329,7 @@ export default function CheckStep({
           entries={links}
           onEntry={onEntry}
           images={images}
+          refusals={refusals}
         />
       )}
       {closet ? (

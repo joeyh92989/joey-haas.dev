@@ -17,6 +17,7 @@ import {
 } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RootLayout from './RootLayout.jsx'
+import AdminLayout from './AdminLayout.jsx'
 
 // posts.js globs frontend/posts/*.md, and the Vitest config has no markdown
 // plugin, so the module is replaced. Tests push onto this array to publish.
@@ -166,6 +167,54 @@ describe('RootLayout page widths', () => {
 })
 
 describe('RootLayout outlet context', () => {
+  // #646: signing out in /admin must reach the public pages without a reload.
+  it('shows Sign in on the public footer after signing out in /admin', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        const path = String(url)
+        if (path.includes('/api/auth/logout') && init?.method === 'POST')
+          return { ok: true, status: 204 }
+        if (path.includes('/api/auth/me'))
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ email: 'a@b.c', signed_in: true }),
+          }
+        return { ok: false, status: 404, json: async () => ({}) }
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/admin']}>
+          <Routes>
+            <Route element={<RootLayout />}>
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<p>admin page</p>} />
+              </Route>
+              <Route path="/" element={<p>public home</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>,
+      )
+      fireEvent.click(await screen.findByRole('button', { name: /^Account/ }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+      await screen.findByText(/sign in with google/i)
+
+      // The signed-out panel's link home is an SPA navigation, no reload.
+      const home = screen
+        .getAllByRole('link')
+        .find((link) => link.getAttribute('href') === '/')
+      fireEvent.click(home)
+      await screen.findByText('public home')
+      const footer = within(screen.getByRole('contentinfo'))
+      expect(footer.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+      expect(footer.queryByRole('link', { name: 'Admin' })).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   function Probe() {
     return <p>signed in: {String(useOutletContext().signedIn)}</p>
   }

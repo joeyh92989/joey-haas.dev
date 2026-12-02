@@ -1140,6 +1140,100 @@ describe('AdminSitting', () => {
     expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull()
   })
 
+  // #664: a Closet sitting commits from Check, so its 422 refusals must show
+  // there, on the card they name, and go once that card is saved again.
+  it('shows a 422 refusal on its card in Clothes · Check until the card is saved (#664)', async () => {
+    const user = userEvent.setup()
+    const red = {
+      external_id: '11',
+      title: 'Red',
+      color_name: 'Red',
+      image_url: 'https://cdn.test/red.jpg',
+      price: '40.00',
+      sizes: [],
+    }
+    const blue = {
+      ...red,
+      external_id: '13',
+      title: 'Blue',
+      color_name: 'Blue',
+    }
+    const link = (id, chosen) =>
+      entry(id, 'typed', {
+        kind: 'garment',
+        payload: {
+          name: `Crew ${id}`,
+          brand: 'Acme',
+          color_name: 'Red',
+          primary_color: 'red',
+          image: 'held',
+          link: {
+            url: 'https://shop.test/p',
+            state: 'resolved',
+            via: 'shopify',
+          },
+          seed: { source: 'link', row: chosen ? { chosen } : {} },
+        },
+        candidates: [red, blue],
+        photo_id: `p-${id}`,
+      })
+    fakeIntakeApi({
+      sittings: [
+        {
+          id: 'c9',
+          area: 'closet',
+          kind: 'garment',
+          label: 'Links',
+          step: 'check',
+          entries: [link('e1', null), link('e2', '11')],
+        },
+      ],
+      commit: () => ({
+        status: 422,
+        body: {
+          added: 0,
+          refused: [
+            {
+              entry_id: 'e1',
+              field: 'color_name',
+              message: 'Choose this piece’s colour first',
+            },
+          ],
+          detail: '1 to fix before anything is added',
+        },
+      }),
+      choose: (found, body) => ({
+        status: 200,
+        body: {
+          ...found,
+          payload: {
+            ...found.payload,
+            seed: { source: 'link', row: { chosen: body.external_id } },
+          },
+        },
+      }),
+    })
+    renderSitting('c9', 'closet')
+    await user.click(
+      await screen.findByRole('button', { name: 'Add 2 to the closet' }),
+    )
+    const refusal = await screen.findByText('Choose this piece’s colour first')
+    expect(refusal).toHaveAttribute('role', 'alert')
+    // On the first card, not the second.
+    const cards = screen
+      .getAllByRole('listitem')
+      .filter((li) => li.querySelector('.intake-garment-fields'))
+    expect(cards[0]).toContainElement(refusal)
+    expect(
+      within(cards[1]).queryByText('Choose this piece’s colour first'),
+    ).toBeNull()
+
+    await user.click(within(cards[0]).getByRole('radio', { name: 'Blue' }))
+    await waitFor(() =>
+      expect(screen.queryByText('Choose this piece’s colour first')).toBeNull(),
+    )
+  })
+
   it('asks about a given-up piece in Clothes · Check and removes its photo', async () => {
     const user = userEvent.setup()
     const api = fakeIntakeApi({

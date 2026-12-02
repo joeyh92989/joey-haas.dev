@@ -46,7 +46,14 @@ function noPhotoWords(payload) {
  * chosen from the color's sizes, and the fields to correct. A link the
  * store would not give up is kept as typed, and says why.
  */
-function LinkCard({ entry, fields, sizeField, onSaved, onRemoved }) {
+function LinkCard({
+  entry,
+  fields,
+  sizeField,
+  onSaved,
+  onRemoved,
+  refusals = {},
+}) {
   const id = useId()
   const [edits, setEdits] = useState({})
   const [asking, setAsking] = useState(false)
@@ -252,6 +259,11 @@ function LinkCard({ entry, fields, sizeField, onSaved, onRemoved }) {
             {words.needs(needs)}
           </p>
         )}
+        {Object.values(refusals).map((message) => (
+          <p key={message} className="admin-error" role="alert">
+            {message}
+          </p>
+        ))}
         {error && (
           <p className="admin-error" role="alert">
             {error}
@@ -309,8 +321,17 @@ function LinkCard({ entry, fields, sizeField, onSaved, onRemoved }) {
  * @param {(entry: object) => void} props.onEntry An entry the API answered with.
  * @param {{pending: number, failed: boolean}} [props.images] The photo
  *   fetching, when the page runs it once for every piece in the sitting.
+ * @param {Record<string, Record<string, string>>} [props.refusals] The
+ *   commit's 422 refusals by entry id, then field; shown on that entry's card.
  */
-export default function LinkCheck({ sitting, kind, entries, onEntry, images }) {
+export default function LinkCheck({
+  sitting,
+  kind,
+  entries,
+  onEntry,
+  images,
+  refusals = {},
+}) {
   const [notice, setNotice] = useState('')
   const fields = [...LINK_FIELD_KEYS, 'size']
     .map((key) => kind.fields.find((field) => field.key === key))
@@ -341,6 +362,7 @@ export default function LinkCheck({ sitting, kind, entries, onEntry, images }) {
             entry={entry}
             fields={fields}
             sizeField={sizeField}
+            refusals={refusals[entry.id]}
             onSaved={onEntry}
             onRemoved={(updated, title) => {
               onEntry(updated)
