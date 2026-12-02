@@ -152,7 +152,7 @@ function RowBody({ job, extra, control, now }) {
             {control && (
               <button
                 type="button"
-                className={`job-run job-run-button ${PLAIN}`}
+                className={`job-run job-run-button ${PLAIN} disabled:aria-busy:cursor-progress!`}
                 disabled={running}
                 aria-busy={running}
                 onClick={control.start}
