@@ -1671,6 +1671,7 @@ def create_items_router(
         session.add(entry)
         await session.delete(item)
         await session.commit()
+        _visibility_changed()
         return RedoOut(sitting_id=sitting.id, entry_id=entry.id)
 
     # response_model=None: a bare 204 with no body.

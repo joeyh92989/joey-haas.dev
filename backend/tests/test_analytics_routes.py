@@ -1,5 +1,6 @@
 """The beacon, the admin read and the rollup (analytics_routes.py)."""
 
+import asyncio
 import json
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
@@ -546,6 +547,7 @@ HIDING = [
         lambda id_: ("/api/items/visibility", {"ids": [id_], "is_public": False}),
     ),
     ("delete", lambda id_: ("/api/items/" + id_, None)),
+    ("redo", lambda id_: ("/api/items/" + id_ + "/redo", {})),
     ("bulk-delete", lambda id_: ("/api/items/bulk-delete", {"ids": [id_]})),
 ]
 
@@ -589,3 +591,24 @@ async def test_the_public_read_is_keyed_by_the_utc_day(sessionmaker_for_test):
         second = (await client.get("/api/public/site-stats")).json()["thirty"]
     assert first["series"][-1]["day"] == "2026-10-20"
     assert second["series"][-1]["day"] == "2026-10-21"
+
+
+async def test_a_clear_during_a_build_is_not_overwritten_by_the_stale_body():
+    cache = SummaryCache(clock=lambda: 0.0)
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def slow() -> dict:
+        started.set()
+        await release.wait()
+        return {"v": "stale"}
+
+    async def fresh() -> dict:
+        return {"v": "fresh"}
+
+    pending = asyncio.create_task(cache.get("k", slow))
+    await started.wait()
+    cache.clear()
+    release.set()
+    # The in-flight caller still gets its body, but nothing is kept.
+    assert (await pending) == {"v": "stale"}
+    assert (await cache.get("k", fresh)) == {"v": "fresh"}

@@ -268,19 +268,14 @@ allowed_methods="$(curl -s -i -m 90 -X OPTIONS \
   | tr -d '\r' \
   | awk -F': ' 'tolower($1) == "access-control-allow-methods" { print $2 }')"
 
-case "$allowed_methods" in
-  *PATCH*DELETE* | *DELETE*PATCH*)
-    report_pass "CORS preflight allows PATCH and DELETE" "$allowed_methods"
-    ;;
-  "")
-    report_fail "CORS preflight allows PATCH and DELETE" \
-      "no access-control-allow-methods header returned"
-    ;;
-  *)
-    report_fail "CORS preflight allows PATCH and DELETE" \
-      "got '$allowed_methods'"
-    ;;
-esac
+name="CORS preflight allows PUT, PATCH and DELETE"
+if [ -z "$allowed_methods" ]; then
+  report_fail "$name" "no access-control-allow-methods header returned"
+elif [[ "$allowed_methods" == *PUT* && "$allowed_methods" == *PATCH* && "$allowed_methods" == *DELETE* ]]; then
+  report_pass "$name" "$allowed_methods"
+else
+  report_fail "$name" "got '$allowed_methods'"
+fi
 
 # The public collection routes are the only unauthenticated data routes.
 # /shelf and /shelf/:id are the only pages that fetch them; every
