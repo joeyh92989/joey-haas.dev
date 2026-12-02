@@ -1,5 +1,17 @@
 # Learnings
 
+### 2026-12-01 · lesson · A design PR owes its visual baselines, and Home's moves with the changelog date
+Four of the sweep's design PRs went red only on `e2e/visual.spec.js`: each changed a page the suite pins. Baselines are regenerated on the CI runner (`update-visual-baselines.yml --ref <branch>`, then an empty commit to rerun CI), never on the Mac. Home's baseline also changes whenever the newest changelog date changes, because "Last shipped" is masked by the link's box and a different date is a different box width. Two PRs that both regenerate baselines conflict on the PNGs: take main's on rebase and regenerate again.
+PR #691 · PR #694 · PR #696 · docs/planning/2026-12-01-open-issues-sweep-design.md
+
+### 2026-12-01 · lesson · A test that budgets real seconds fails on a loaded runner
+`test_the_text_retry_is_skipped_when_the_deadline_ran_out` gave the job `MIN_CALL_SECONDS + 0.3` s of wall time; on CI the setup before the first model call used it up and no call was made. It passed alone on #689 and failed on #694, an unrelated frontend PR, because a PR's CI runs on its merge with main. Drive deadline tests with a fake clock on the module under test (`closet_today_routes.time`), never on `asyncio`'s, and prove the test still fails when the guard is removed.
+PR #697
+
+### 2026-12-01 · lesson · Four implementers at once spikes the Mac past its cores
+The sweep ran four Sonnet implementers plus Opus reviewers in parallel worktrees for 45 minutes: 1-minute load median 9.1, p90 16.4, peak 28.3 on 15 cores, with free memory never under 43%. The spikes came from `npm ci`, full `vitest` runs and pytest landing together, not from memory. GitHub's runner queue, not the Mac, set the pace: ten PRs each fan out to sharded e2e jobs. Keep four as the cap; check `uptime` before each dispatch.
+docs/planning/2026-12-01-open-issues-sweep-design.md
+
 ### 2026-11-30 · decision · A what-if is the picker with a given weather read and no store
 What-if answers "what would the rules pick for this date, occasion and temperature" by calling `make_plan(use_model=False, read=…)` with a typed `WeatherRead` and writing nothing, so it cannot disagree with Today's picker. The cost: a `make_plan` keyword only one route uses, and this week's planned days are not counted as projected wears, so a what-if can pick a piece the week already planned.
 PR #564 · docs/planning/2026-11-30-closet-whatif-design.md
