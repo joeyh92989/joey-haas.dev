@@ -244,7 +244,7 @@ async def test_the_issue_page_models_publish_exactly_these_fields():
         "series_name", "issue_text", "link",
     }  # fmt: skip
     assert set(PublicVolumeLink.model_fields) == {
-        "item_id", "from_number", "to_number",
+        "item_id", "item_slug", "from_number", "to_number",
     }  # fmt: skip
     assert set(PublicVolumeNeighbour.model_fields) == {
         "slug", "label", "line_number",
