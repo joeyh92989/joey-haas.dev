@@ -230,15 +230,72 @@ describe('ComicVolume', () => {
     expect(next).toHaveTextContent('Vol. 3')
   })
 
-  it('at the ends, a plain line instead of a dead link', async () => {
-    stubApi({ page: { prev: null, next: null } })
+  it('at one end, a plain line instead of a dead link', async () => {
+    stubApi({ page: { prev: null } })
     renderVolume()
     const nav = await screen.findByRole('navigation', {
       name: 'Neighboring books',
     })
-    expect(within(nav).queryAllByRole('link')).toHaveLength(0)
+    expect(within(nav).getAllByRole('link')).toHaveLength(1)
     expect(within(nav).getByText('This is the first book.')).toBeInTheDocument()
-    expect(within(nav).getByText('This is the last book.')).toBeInTheDocument()
+  })
+
+  it('has no neighbour bar for a series of one book (#669)', async () => {
+    stubApi({ page: { prev: null, next: null } })
+    renderVolume()
+    await screen.findByRole('heading', { level: 1 })
+    expect(
+      screen.queryByRole('navigation', { name: 'Neighboring books' }),
+    ).toBeNull()
+    expect(screen.queryByText('This is the first book.')).toBeNull()
+    expect(screen.queryByText('This is the last book.')).toBeNull()
+  })
+
+  it('names the series and publisher above the heading (#669)', async () => {
+    stubApi()
+    renderVolume()
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.getByText('Saga · Image')).toBeInTheDocument()
+  })
+
+  it('falls back to the series cover when the book has none (#669)', async () => {
+    stubApi({ page: { volume: { cover_url: null, large_url: null } } })
+    renderVolume()
+    expect(
+      await screen.findByAltText('Cover of Saga, Volume Two'),
+    ).toHaveAttribute('src', 'https://example.test/saga.jpg')
+  })
+
+  it('shows a labelled placeholder, not a blank box, with no cover at all (#669)', async () => {
+    stubApi({
+      page: {
+        title: { cover_url: null },
+        volume: { cover_url: null, large_url: null },
+      },
+    })
+    renderVolume()
+    await screen.findByRole('heading', { level: 1 })
+    const cover = document.querySelector('.cover[data-nocover]')
+    expect(cover).toHaveTextContent('SagaVolume Two')
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('credits Comic Vine once, and not at all with nothing from it (#669)', async () => {
+    stubApi()
+    const { unmount } = renderVolume()
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.getAllByRole('link', { name: 'Comic Vine' })).toHaveLength(1)
+    unmount()
+    stubApi({
+      page: {
+        title: { cover_url: null },
+        volume: { cover_url: null, large_url: null, description: [] },
+      },
+    })
+    renderVolume()
+    await screen.findByText('Comic Vine has no description for this book.')
+    expect(screen.queryByRole('link', { name: 'Comic Vine' })).toBeNull()
+    expect(screen.queryByText(/Cover and description from/)).toBeNull()
   })
 
   it('names a neighbour with no number by its label alone', async () => {
@@ -250,11 +307,11 @@ describe('ComicVolume', () => {
     expect(link).not.toHaveTextContent('Vol.')
   })
 
-  it('shows the no-description line and credits Comic Vine', async () => {
+  it('shows the no-description line for a book and credits Comic Vine', async () => {
     stubApi({ page: { volume: { description: [] } } })
     renderVolume()
     expect(
-      await screen.findByText('Comic Vine has no description for this issue.'),
+      await screen.findByText('Comic Vine has no description for this book.'),
     ).toBeInTheDocument()
     for (const link of screen.getAllByRole('link', { name: 'Comic Vine' }))
       expect(link).toHaveAttribute(

@@ -274,11 +274,7 @@ export default function ComicIssue({ id, n }) {
             <dd>{readFact}</dd>
           </dl>
 
-          <ComicDescription
-            paragraphs={page.description}
-            sourceUrl={page.source_url}
-            cover={Boolean(page.large_url || page.cover_url)}
-          />
+          <ComicDescription paragraphs={page.description} />
 
           {signedIn && stored && (
             <OwnerControls
