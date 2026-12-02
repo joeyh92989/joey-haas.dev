@@ -50,8 +50,10 @@ MAX_PHOTOS = 20
 # photo is 2-8 MB. Base64 adds a third, so 14 MB encodes to under Gemini's
 # 20 MB inline limit with room left for the prompt; 15 MB would not.
 MAX_PHOTO_BYTES = 14 * 1024 * 1024
-# Raw bytes whose base64 form still fits the provider's inline request limit.
-MAX_BATCH_BYTES = MAX_REQUEST_BYTES * 3 // 4
+# Raw bytes whose base64 form still fits the provider's inline request limit,
+# less an allowance for the prompt and schema that travel in the same request.
+PROMPT_ALLOWANCE_BYTES = 256 * 1024
+MAX_BATCH_BYTES = (MAX_REQUEST_BYTES - PROMPT_ALLOWANCE_BYTES) * 3 // 4
 
 MEDIA_TYPE_VALUES = [t.value for t in ItemType]
 
