@@ -22,7 +22,10 @@ export const SHELFLE = `table-fixed border-separate [border-spacing:0.35rem] [ma
 /** A header cell: the narrowest screens swap "Platform" for a short form. */
 export const SHELFLE_TH = `font-normal [padding:0_0_0.1rem] [@media(max-width:24rem)]:relative`
 export const SHELFLE_TH_CENTER = `${SHELFLE_TH} text-center`
-export const SHELFLE_TH_TITLE = `${SHELFLE_TH} text-left w-[32%] [@media(max-width:34rem)]:w-[24%]`
+/** Genre is the column with the long single words ("Simulation", "Platformer"):
+ *  on a phone it takes a little more of the row so they sit whole. */
+export const SHELFLE_TH_GENRE = `${SHELFLE_TH_CENTER} [@media(max-width:34rem)]:w-[21%]`
+export const SHELFLE_TH_TITLE = `${SHELFLE_TH} text-left w-[32%] [@media(max-width:34rem)]:w-[22%]`
 /** "PLATFORM" (8 mono characters at the 12px floor) is wider than its column
  *  at 320px, so there the header shows "PLAT." and the full word stays for a
  *  screen reader (visually hidden, not display:none). */
@@ -38,7 +41,7 @@ export const SHELFLE_TD_TITLE = `${TD} font-semibold text-left [overflow-wrap:an
  *  dark and 4.58 light; both clear 4.5:1 for text. Close: a 2px --warn ring on
  *  the surface, a non-text mark. No: the plain cell. The hidden state word in
  *  each cell carries the same information for a screen reader. */
-export const SHELFLE_CELL = `${TD} text-center [@media(max-width:34rem)]:px-0.5 [@media(max-width:34rem)]:hyphens-auto [@media(max-width:34rem)]:[overflow-wrap:break-word] data-[state=match]:border-(--status-active) data-[state=match]:bg-(--status-active) data-[state=match]:text-(--accent-ink) data-[state=close]:border-(--warn) data-[state=close]:bg-(--surface) data-[state=close]:[box-shadow:inset_0_0_0_1px_var(--warn)] data-[state=no]:bg-(--surface) data-[state=no]:text-muted-foreground`
+export const SHELFLE_CELL = `${TD} text-center [@media(max-width:34rem)]:px-0.5 data-[state=match]:border-(--status-active) data-[state=match]:bg-(--status-active) data-[state=match]:text-(--accent-ink) data-[state=close]:border-(--warn) data-[state=close]:bg-(--surface) data-[state=close]:[box-shadow:inset_0_0_0_1px_var(--warn)] data-[state=no]:bg-(--surface) data-[state=no]:text-muted-foreground`
 export const SHELFLE_HINT = 'block font-mono [font-size:var(--fs-12)]'
 /** "earlier" and "later" do not fit a 50px cell on a phone: the arrow stays
  *  (the legend above the board explains it) and the cell's hidden text still
@@ -46,7 +49,7 @@ export const SHELFLE_HINT = 'block font-mono [font-size:var(--fs-12)]'
 export const SHELFLE_WORD = '[@media(max-width:34rem)]:hidden'
 /** An unused row is one cell with five dashed boxes. */
 export const SHELFLE_EMPTY_TD = `h-auto rounded-[4px] [border:0] bg-transparent p-0 text-center align-middle text-foreground leading-[1.2] [font-size:var(--fs-13)] [@media(max-width:34rem)]:[font-size:var(--fs-12)] [@media(max-width:34rem)]:px-1 [@media(max-width:34rem)]:py-2`
-export const SHELFLE_EMPTY_CELLS = `grid grid-cols-[32%_repeat(4,minmax(0,1fr))] gap-1 [@media(max-width:34rem)]:grid-cols-[24%_repeat(4,minmax(0,1fr))] [&>span]:block [&>span]:h-[2.6rem] [&>span]:rounded-[4px] [&>span]:border [&>span]:border-dashed [&>span]:border-line-card [&>span]:bg-(--sunken)`
+export const SHELFLE_EMPTY_CELLS = `grid grid-cols-[32%_repeat(4,minmax(0,1fr))] gap-1 [@media(max-width:34rem)]:grid-cols-[minmax(0,22fr)_minmax(0,19fr)_minmax(0,19fr)_minmax(0,21fr)_minmax(0,19fr)] [&>span]:block [&>span]:h-[2.6rem] [&>span]:rounded-[4px] [&>span]:border [&>span]:border-dashed [&>span]:border-line-card [&>span]:bg-(--sunken)`
 
 export const DAILY_LEGEND =
   'm-0 flex flex-wrap gap-3 text-(--text-3) [font-size:var(--fs-12)] [&_i]:mr-1 [&_i]:inline-block [&_i]:h-[0.8rem] [&_i]:w-[0.8rem] [&_i]:rounded-[3px] [&_i]:border [&_i]:border-line-card [&_i]:bg-(--sunken) [&_i]:align-[-2px] [&_i[data-state=match]]:border-(--status-active) [&_i[data-state=match]]:bg-(--status-active) [&_i[data-state=close]]:border-(--warn) [&_i[data-state=close]]:[box-shadow:inset_0_0_0_1px_var(--warn)]'
