@@ -20,7 +20,7 @@ schema and runs alone in `backend-migrations`. Worker databases are not dropped 
 A route that reads, then waits on HTTP or a model, calls `db.release_transaction(session)`
 (a commit with nothing pending) first: Neon pins a connection per open transaction. The write
 after the call starts a new transaction, so it must re-read or lock what it depends on
-(`_replace_pending` and `import_links` do; `_create` leans on `ux_items_external`).
+(`_replace_pending` and `import_links` do; `_create` leans on `ux_items_external`). With `expire_on_commit=False`, objects loaded before the release keep stale attributes even under `FOR UPDATE` unless re-selected with `populate_existing=True` (as `comics_routes.py` does around line 867).
 `tests/test_no_transaction_across_slow_calls.py` shows the probe. `closet_today_routes.make_plan`
 is still to do (#689 owns that file).
 

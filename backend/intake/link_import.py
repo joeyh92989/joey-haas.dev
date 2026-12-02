@@ -316,7 +316,7 @@ async def import_links(
             )
         )
     } - {None}
-    if len(landed) + len(wanted) > MAX_ENTRIES:
+    if len(landed | set(wanted)) > MAX_ENTRIES:
         raise TooManyLinks(
             f"A sitting holds at most {MAX_ENTRIES} links; commit it or start another"
         )

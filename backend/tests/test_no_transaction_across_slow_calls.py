@@ -13,6 +13,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
+from db import release_transaction
 from intake import link_import
 from models import (
     IntakeEntry,
@@ -280,3 +281,46 @@ async def test_a_series_added_during_follow_is_409_not_a_duplicate(
             await session.scalars(select(Item).where(Item.external_id == comics.VOLUME))
         )
     assert len(rows) == 1 and uuid.UUID(str(rows[0].id))
+
+
+async def test_a_link_that_landed_meanwhile_is_not_counted_twice_against_the_cap(
+    sessionmaker_for_test, monkeypatch
+):
+    factory = sessionmaker_for_test
+    rec = Recorder(factory)
+    monkeypatch.setattr(link_import, "MAX_ENTRIES", 2)
+
+    async def landed(url):
+        if link_import.normalise(url) != link_import.normalise(links.ML):
+            return
+        async with factory() as other:
+            sitting_id = (await other.scalars(select(IntakeSitting.id))).first()
+            payload, _ = link_import.draft(
+                link_import.Resolution(url, code="robots", message="x"),
+                link_import.datetime.now(link_import.UTC),
+            )
+            other.add(
+                IntakeEntry(
+                    sitting_id=sitting_id,
+                    kind="garment",
+                    state=IntakeEntryState.TYPED,
+                    payload=payload,
+                )
+            )
+            await other.commit()
+
+    _probe_resolve(monkeypatch, rec, during=landed)
+    async with intake_client(rec) as client:
+        sitting = await links.start(client)
+        response = await links.paste(client, sitting, [links.ML, links.DUER])
+    assert response.status_code == 201
+    assert response.json()["duplicates"] == 1
+
+
+async def test_release_transaction_refuses_pending_changes(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        session.add(Item(type=ItemType.COMIC, title="x", status=ItemStatus.BACKLOG))
+        with pytest.raises(RuntimeError):
+            await release_transaction(session)
+        await session.rollback()
+        await release_transaction(session)
