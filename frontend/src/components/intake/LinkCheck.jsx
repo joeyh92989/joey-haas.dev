@@ -259,8 +259,8 @@ function LinkCard({
             {words.needs(needs)}
           </p>
         )}
-        {Object.values(refusals).map((message) => (
-          <p key={message} className="admin-error" role="alert">
+        {Object.entries(refusals).map(([field, message]) => (
+          <p key={field} className="admin-error" role="alert">
             {message}
           </p>
         ))}

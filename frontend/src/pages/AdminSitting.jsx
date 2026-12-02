@@ -127,14 +127,17 @@ function AdminSitting() {
     }).catch(() => {})
   }
 
-  function replaceEntry(entry) {
-    // Saving an entry again answers its refusal.
+  /** The owner saved this entry again: that answers its commit refusal. */
+  function clearRefusal(entry) {
     setRefusals((old) => {
       if (!(entry.id in old)) return old
       const rest = { ...old }
       delete rest[entry.id]
       return rest
     })
+  }
+
+  function replaceEntry(entry) {
     setSitting((old) => ({
       ...old,
       entries: old.entries.map((e) => (e.id === entry.id ? entry : e)),
@@ -288,6 +291,7 @@ function AdminSitting() {
               kinds={kinds}
               onRemoved={removeEntry}
               refusals={refusals}
+              onEntryEdited={clearRefusal}
               onBack={() => goTo('shoot')}
               nextBusy={committing}
               onNext={

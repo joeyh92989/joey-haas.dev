@@ -167,6 +167,64 @@ describe('RootLayout page widths', () => {
 })
 
 describe('RootLayout outlet context', () => {
+  // #646: a slow mount-time check must not undo a sign-out AdminLayout reported.
+  it('ignores a late mount-time session answer after /admin reported a sign-out', async () => {
+    let answerQuiet
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        const path = String(url)
+        if (path.includes('/api/auth/me?quiet=1'))
+          return new Promise((done) => {
+            answerQuiet = () =>
+              done({
+                ok: true,
+                status: 200,
+                json: async () => ({ signed_in: true }),
+              })
+          })
+        if (path.includes('/api/auth/me'))
+          return Promise.resolve({
+            ok: false,
+            status: 401,
+            json: async () => ({}),
+          })
+        return Promise.resolve({
+          ok: false,
+          status: 404,
+          json: async () => ({}),
+        })
+      }),
+    )
+    try {
+      render(
+        <MemoryRouter initialEntries={['/admin']}>
+          <Routes>
+            <Route element={<RootLayout />}>
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<p>admin page</p>} />
+              </Route>
+              <Route path="/" element={<p>public home</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>,
+      )
+      await screen.findByText(/sign in with google/i)
+      fireEvent.click(
+        screen
+          .getAllByRole('link')
+          .find((link) => link.getAttribute('href') === '/'),
+      )
+      await screen.findByText('public home')
+      await act(async () => answerQuiet())
+      const footer = within(screen.getByRole('contentinfo'))
+      expect(footer.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+      expect(footer.queryByRole('link', { name: 'Admin' })).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   // #646: signing out in /admin must reach the public pages without a reload.
   it('shows Sign in on the public footer after signing out in /admin', async () => {
     vi.stubGlobal(

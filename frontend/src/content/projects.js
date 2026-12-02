@@ -45,7 +45,7 @@ export const projects = [
     strip: 'favourites',
     hero: {
       slug: 'my-shelf',
-      alt: 'My Shelf’s Games page: three figures (109 owned, 58 finished, 8 finished this year), the game I’m playing now, the search box, and a closed Filters button above the sort and display controls.',
+      alt: 'My Shelf’s Games page: three figures (109 owned, 58 finished, 8 finished this year), the game I’m playing now, the daily-game and Overview links, and the search box above the games count.',
       width: 1200,
       height: 560,
       /** Day the screenshot was taken: its figures are that day's. */

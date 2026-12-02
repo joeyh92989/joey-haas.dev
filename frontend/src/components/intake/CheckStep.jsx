@@ -100,6 +100,9 @@ function growths(entries) {
  * @param {Record<string, Record<string, string>>} [props.refusals] The
  *   commit's 422 refusals by entry id, then field (Closet sittings commit
  *   from here, with no Details step).
+ * @param {(entry: object) => void} [props.onEntryEdited] Called after the owner
+ *   saves, chooses or removes on a piece's card (not when a photo is fetched),
+ *   so the page can clear that piece's refusal.
  * @param {(entryId: string) => void} [props.onRemoved] Clothes · Check
  *   removed a photo, its garment and its entry.
  */
@@ -115,6 +118,7 @@ export default function CheckStep({
   kinds = [],
   onRemoved = () => {},
   refusals = {},
+  onEntryEdited = () => {},
 }) {
   const [skipped, setSkipped] = useState(() => new Set())
   const [busy, setBusy] = useState(false)
@@ -133,6 +137,11 @@ export default function CheckStep({
   const links = closet ? live(sitting.entries).filter(isLinkEntry) : []
   // One photo-fetching loop for the sitting, whatever mix of pieces it holds.
   const images = useSeedImages(sitting, [...seeds, ...links], onEntry)
+  // The cards' own saves answer a refusal; the photo fetch above does not.
+  const editedEntry = (entry) => {
+    onEntry(entry)
+    onEntryEdited(entry)
+  }
   const kindOf = (key) =>
     kinds.find((kind) => kind.key === key) ?? {
       key,
@@ -317,7 +326,7 @@ export default function CheckStep({
           sitting={sitting}
           kind={kindOf('garment')}
           entries={seeds}
-          onEntry={onEntry}
+          onEntry={editedEntry}
           images={images}
           refusals={refusals}
         />
@@ -327,7 +336,7 @@ export default function CheckStep({
           sitting={sitting}
           kind={kindOf('garment')}
           entries={links}
-          onEntry={onEntry}
+          onEntry={editedEntry}
           images={images}
           refusals={refusals}
         />

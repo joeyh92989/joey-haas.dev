@@ -35,7 +35,6 @@ try {
         configurable: true,
       })
     }, theme)
-    await context.route('**/api/track', (route) => route.abort())
     if (API) {
       await context.route('**/api/**', async (route) => {
         const { pathname, search } = new URL(route.request().url())
@@ -48,6 +47,9 @@ try {
         })
       })
     }
+    // Playwright runs the last-registered matching route first, so this one
+    // goes after the proxy and wins for /api/track.
+    await context.route('**/api/track', (route) => route.abort())
     for (const { slug, path, scroll = 0 } of SHOTS) {
       const page = await context.newPage()
       await page.goto(new URL(path, BASE).href, { waitUntil: 'networkidle' })
