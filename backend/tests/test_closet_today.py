@@ -4,6 +4,7 @@ import asyncio
 import io
 import json
 import re
+import types
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
@@ -1431,16 +1432,21 @@ async def test_the_text_retry_is_skipped_when_the_deadline_ran_out(
     ids = await seed(sessionmaker_for_test)
     await paint(sessionmaker_for_test, ids)
     await switch_on(sessionmaker_for_test)
+    # A fake clock for the route's deadline: wall time on a slow runner must
+    # not decide whether the first call happens. Only the route's `time` is
+    # replaced, never the event loop's clock.
+    clock = {"now": 1000.0}
     monkeypatch.setattr(
         closet_today_routes,
-        "JOB_DEADLINE_S",
-        closet_today_routes.MIN_CALL_SECONDS + 0.3,
+        "time",
+        types.SimpleNamespace(monotonic=lambda: clock["now"]),
     )
 
     class Slow(ImageProvider):
         async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
             self.sent.append(list(images or []))
-            await asyncio.sleep(0.6)
+            # The call uses up all but 1 s of the run's deadline.
+            clock["now"] += closet_today_routes.JOB_DEADLINE_S - 1
             raise LLMError("request too large")
 
     provider = Slow()
