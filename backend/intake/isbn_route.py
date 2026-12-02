@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from db import release_transaction
 from models import ComicVolume, Item
 from sources import openlibrary
 from sources.base import SourceError, SourceRateLimited, SourceUnavailable
@@ -80,6 +81,8 @@ def register_isbn_route(router: APIRouter, get_session: Callable[..., Any]) -> N
         except openlibrary.InvalidIsbn as error:
             raise HTTPException(422, str(error)) from error
         on_shelf = await volumes_with_isbn(session, isbn13)
+        # Open Library can take seconds: hold no transaction through it.
+        await release_transaction(session)
         reason: Reason | None = None
         book = None
         try:

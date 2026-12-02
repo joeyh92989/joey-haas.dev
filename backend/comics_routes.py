@@ -85,6 +85,7 @@ from comics_schemas import (
     VolumeStateOut,
     WallOut,
 )
+from db import release_transaction
 from intake.budget import pacific_day, remaining
 from items import _apply_detail, _copy_fields, _http_error_for, require_admin
 from llm import LLMError
@@ -367,6 +368,10 @@ def create_comics_router(
     async def _create(
         session: AsyncSession, external_id: str, *, public: bool, following: bool
     ) -> Item:
+        # Callers have only read: end that transaction before the two Comic
+        # Vine requests. A series created meanwhile trips ux_items_external
+        # below and answers 409, as two presses at once always did.
+        await release_transaction(session)
         detail, issues = await _fetch_series(external_id)
         item = Item(
             type=ItemType.COMIC,

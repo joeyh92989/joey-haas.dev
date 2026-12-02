@@ -989,6 +989,10 @@ def create_closet_today_router(
         if declined:
             recent = recent | {declined}
         reasons = (not_this or []) + await recent_not_this(session)
+        # The photo setting is read here, with the rest, so the transaction it
+        # opens ends at this commit: with it off (the default) nothing would
+        # end it before the model call.
+        images_on = use_model and await rank_images_on(session)
         # Done reading: no connection is held through the model call.
         await session.commit()
 
@@ -1004,7 +1008,7 @@ def create_closet_today_router(
         else:
             args = (found, request, read, sentence, profile, reasons)
             with_images = None
-            if await rank_images_on(session):
+            if images_on:
                 picks, images = await shortlist_images(session, found)
                 await session.commit()
                 if images:
@@ -1085,8 +1089,15 @@ def create_closet_today_router(
             "bike": body["bike"],
             "body": body,
         }
+        # Locked and populate_existing: the row may be in the session from before the
+        # model call, whose wait held no transaction, so a pin, a wear or a
+        # queue change made meanwhile must be read again, not taken from the
+        # identity map.
         existing = await session.get(
-            OutfitPlan, (values["day"], values["occasion"], values["bike"])
+            OutfitPlan,
+            (values["day"], values["occasion"], values["bike"]),
+            with_for_update=True,
+            populate_existing=True,
         )
         if existing is not None:
             if auto and existing.state != OutfitPlanState.PROJECTED:
@@ -1372,7 +1383,15 @@ def create_closet_today_router(
         if plan["lead"] is not None:
             if unpinned:
                 plan["notes"] = [UNPINNED_NOTE]
-            await store(session, plan)
+            # This read plans a projected row. Unless it began by unpinning
+            # one, it must not undo a pin or a wear made during the model
+            # call: `auto` leaves such a row as it is, and it is served.
+            if not await store(session, plan, auto=not unpinned):
+                current = await session.get(
+                    OutfitPlan, (day, occasion, bike), populate_existing=True
+                )
+                if current is not None:
+                    return await answer(session, day, dict(current.body), False)
         elif stale:
             # No new lead: drop the stale row so later reads (and stored_only)
             # don't recheck it and agree there is no plan. Only a projected
@@ -2892,7 +2911,14 @@ def create_closet_today_router(
         # transaction; no row is created when none is stored.
         profile = profile_out(await load_profile(session))
         occasion, bike = effective(profile, await load_override(session, day), day)
-        row = await session.get(OutfitPlan, (day, occasion, bike))
+        # Locked: a plan stored since this request began is read as it is, so
+        # the body rewritten below is not an older one.
+        row = await session.get(
+            OutfitPlan,
+            (day, occasion, bike),
+            with_for_update=True,
+            populate_existing=True,
+        )
         if row is not None:
             # What was worn, not the lead the row was planned with.
             row.body = {**row.body, "worn_garments": [str(g.id) for g in body.garments]}

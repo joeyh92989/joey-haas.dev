@@ -44,12 +44,14 @@ from closet_resolver import (
     resolve,
     source_for,
 )
+from db import release_transaction
 from intake.seed_file import dup_key
 from intake.seed_import import SERVER_KEYS
 from models import (
     IntakeEntry,
     IntakeEntryState,
     IntakePhoto,
+    IntakeSitting,
 )
 
 # Links read in one request: they are read together, so the page waits for
@@ -273,6 +275,8 @@ async def import_links(
         raise TooManyLinks(
             f"A sitting holds at most {MAX_ENTRIES} links; commit it or start another"
         )
+    # The stores take up to TOTAL_SECONDS: hold no transaction through them.
+    await release_transaction(session)
     gate = asyncio.Semaphore(CONCURRENCY)
     async with Fetcher() as fetcher:
 
@@ -295,9 +299,34 @@ async def import_links(
         )
         for link, task in zip(wanted, tasks, strict=True)
     ]
+    # The paste was checked against the sitting before the wait. Lock the
+    # sitting and read its links again, so a second paste (or a removed
+    # sitting) that landed meanwhile is neither doubled nor written to.
+    locked = await session.scalar(
+        select(IntakeSitting.id).where(IntakeSitting.id == sitting_id).with_for_update()
+    )
+    if locked is None:
+        raise SittingRemoved("That sitting was removed while the links were read")
+    landed = {
+        ((e.payload or {}).get("link") or {}).get("url")
+        for e in await session.scalars(
+            select(IntakeEntry).where(
+                IntakeEntry.sitting_id == sitting_id,
+                IntakeEntry.state != IntakeEntryState.IGNORED,
+            )
+        )
+    } - {None}
+    if len(landed | set(wanted)) > MAX_ENTRIES:
+        raise TooManyLinks(
+            f"A sitting holds at most {MAX_ENTRIES} links; commit it or start another"
+        )
     now = datetime.now(UTC)
-    for index, resolution in enumerate(answers):
+    index = 0
+    for resolution in answers:
         payload, candidates = draft(resolution, now)
+        if payload["link"]["url"] in landed:
+            result.duplicates += 1
+            continue
         entry = IntakeEntry(
             sitting_id=sitting_id,
             kind="garment",
@@ -308,6 +337,7 @@ async def import_links(
             # order.
             created_at=now + timedelta(microseconds=index),
         )
+        index += 1
         session.add(entry)
         result.entries.append(entry)
         if resolution.product is None:
@@ -315,6 +345,10 @@ async def import_links(
         else:
             result.read += 1
     return result
+
+
+class SittingRemoved(Exception):
+    """The sitting was removed while its links were being read."""
 
 
 class ChoiceRefused(Exception):
