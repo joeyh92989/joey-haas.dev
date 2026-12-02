@@ -15,6 +15,15 @@ same checkout still does). Keep `tests/test_migrations.py` out of `-n` runs: it 
 schema and runs alone in `backend-migrations`. Worker databases are not dropped for you;
 `psql -l | grep joeyhaas_test` lists them.
 
+## Slow external calls hold no transaction (#645)
+
+A route that reads, then waits on HTTP or a model, calls `db.release_transaction(session)`
+(a commit with nothing pending) first: Neon pins a connection per open transaction. The write
+after the call starts a new transaction, so it must re-read or lock what it depends on
+(`_replace_pending` and `import_links` do; `_create` leans on `ux_items_external`).
+`tests/test_no_transaction_across_slow_calls.py` shows the probe. `closet_today_routes.make_plan`
+is still to do (#689 owns that file).
+
 ## Item slugs (readable URLs, #479)
 
 `items.slug` (migration `0029`, nullable, partial unique index `ux_items_slug`) is the

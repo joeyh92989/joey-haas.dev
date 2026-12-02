@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import discover
+from db import release_transaction
 from formats import apply_registry_format
 from items import ItemIn, _copy_fields, require_admin
 from llm import LLMError, LLMProvider
@@ -287,6 +288,8 @@ def create_recommendations_router(
             )
         today = _today()
         platforms = tuple(body.platforms or ()) or await collection_platforms(session)
+        # The reads below start a new transaction; none is held through IGDB.
+        await release_transaction(session)
         lane_three, digital_error = await upcoming(platforms)
         suggestions = build(
             await load_pool(session, platforms, today),
@@ -387,6 +390,9 @@ def create_recommendations_router(
         picks: list[discover.Pick] = []
         note = "Nothing in the catalogue fits yet" if not short else None
         if short:
+            # Up to 150 s of model time: no transaction is open through it.
+            # `_replace_pending` locks and re-reads the rows it writes.
+            await release_transaction(session)
             payload, note = await rank(discover.build_prompt(short, refs, table))
             if payload is not None:
                 picks = discover.validate(payload, short, refs, today)

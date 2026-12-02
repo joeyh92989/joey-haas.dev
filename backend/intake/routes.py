@@ -56,6 +56,7 @@ from intake.link_import import (
     MAX_LINKS,
     ChoiceRefused,
     EntryGone,
+    SittingRemoved,
     TooManyLinks,
     choose_colour,
     import_links,
@@ -683,6 +684,8 @@ def create_intake_router(
             result = await import_links(session, sitting.id, body.urls)
         except TooManyLinks as refused:
             raise HTTPException(422, str(refused)) from None
+        except SittingRemoved as gone:
+            raise HTTPException(404, str(gone)) from None
         if not result.entries and result.duplicates == 0:
             raise HTTPException(422, "Paste product addresses that start with https://")
         sitting.step = "check"

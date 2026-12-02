@@ -81,6 +81,19 @@ def create_engine_and_sessionmaker(
     return engine, factory
 
 
+async def release_transaction(session: AsyncSession) -> None:
+    """Ends the read transaction before a slow external call (HTTP, model).
+
+    Neon pins a backend connection for as long as a transaction is open and
+    enforces idle-in-transaction limits, so a route must not hold one across
+    a 10 to 150 second wait. Call it with nothing pending: it commits, so the
+    loaded rows stay readable (`expire_on_commit=False`). The route's own
+    write after the call opens a fresh transaction and so must read or lock
+    what it depends on again; a value read before the call may be stale.
+    """
+    await session.commit()
+
+
 def engine_lifespan(engine: AsyncEngine):
     """A FastAPI lifespan that disposes `engine` on shutdown.
 
