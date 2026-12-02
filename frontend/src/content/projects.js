@@ -45,11 +45,11 @@ export const projects = [
     strip: 'favourites',
     hero: {
       slug: 'my-shelf',
-      alt: 'My Shelf’s Games page: three figures (108 owned, 58 finished, 8 finished this year), the game I’m playing now, and filter chips for status, play style and setting.',
+      alt: 'My Shelf’s Games page: three figures (109 owned, 58 finished, 8 finished this year), the game I’m playing now, the daily-game and Overview links, and the search box above the games count.',
       width: 1200,
       height: 560,
       /** Day the screenshot was taken: its figures are that day's. */
-      captured: '2026-11-15',
+      captured: '2026-12-01',
     },
     // differently: '',  // Joey's line: what I'd do differently
   },
@@ -67,7 +67,7 @@ export const projects = [
     url: profile.repo,
     hero: {
       slug: 'this-site',
-      alt: 'The home page of this site: the headline, a short introduction, and a panel with my role, focus, stack, last ship date and the game I’m playing.',
+      alt: 'The home page of this site: the headline, a short introduction, a two-row set of action buttons, and a panel with my role, focus, stack, last ship date and the game I’m playing.',
       width: 1200,
       height: 560,
     },

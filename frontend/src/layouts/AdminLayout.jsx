@@ -119,6 +119,7 @@ const RELOAD_PATHS = ['/admin', '/admin/jobs']
  */
 export default function AdminLayout() {
   const context = useOutletContext()
+  const setSiteSignedIn = context?.setSignedIn
   const [status, setStatus] = useState('checking')
   const [email, setEmail] = useState(null)
   const [slow, setSlow] = useState(false)
@@ -158,6 +159,7 @@ export default function AdminLayout() {
         // deploys is the server, not the session, and must not offer sign-in.
         if (response.status === 401 || response.status === 403) {
           setStatus('signed-out')
+          setSiteSignedIn?.(false)
           return
         }
         if (!response.ok) throw new Error(`status ${response.status}`)
@@ -165,6 +167,7 @@ export default function AdminLayout() {
         if (!live) return
         setEmail(data.email)
         setStatus('signed-in')
+        setSiteSignedIn?.(true)
       })
       .catch(() => {
         if (live) setStatus('error')
@@ -175,7 +178,7 @@ export default function AdminLayout() {
       live = false
       clearTimeout(timer)
     }
-  }, [attempt])
+  }, [attempt, setSiteSignedIn])
 
   useEffect(() => {
     // The shell, and the control that had focus, have just gone: start the
@@ -287,6 +290,7 @@ export default function AdminLayout() {
     reviewLoaded.current = false
     signedOutHere.current = true
     setStatus('signed-out')
+    setSiteSignedIn?.(false)
   }
 
   function retry() {

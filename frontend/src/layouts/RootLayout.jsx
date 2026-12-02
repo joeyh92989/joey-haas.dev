@@ -1,4 +1,12 @@
-import { Component, lazy, Suspense, useEffect, useState } from 'react'
+import {
+  Component,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { Outlet, useLocation } from 'react-router'
 import RouteErrorBoundary from '../components/RouteErrorBoundary.jsx'
 import SiteFooter from '../components/SiteFooter.jsx'
@@ -153,6 +161,13 @@ export default function RootLayout() {
   const [theme, setTheme] = useState(readStoredTheme)
   // null until the session check answers: the beacon waits for it.
   const [signedIn, setSignedIn] = useState(null)
+  // Set once AdminLayout has told us the session's state: a slower mount-time
+  // check must not overwrite it (a cold API can answer a sign-out late).
+  const told = useRef(false)
+  const tellSignedIn = useCallback((value) => {
+    told.current = true
+    setSignedIn(value)
+  }, [])
   const { pathname } = useLocation()
   const mainRef = useRouteFocus()
   const [searchOpen, setSearchOpen] = useState(false)
@@ -209,10 +224,10 @@ export default function RootLayout() {
         return body?.signed_in !== false
       })
       .then((signedIn) => {
-        if (!cancelled) setSignedIn(signedIn)
+        if (!cancelled && !told.current) setSignedIn(signedIn)
       })
       .catch(() => {
-        if (!cancelled) setSignedIn(false)
+        if (!cancelled && !told.current) setSignedIn(false)
       })
     return () => {
       cancelled = true
@@ -239,7 +254,9 @@ export default function RootLayout() {
     })
   }
 
-  const context = { signedIn: Boolean(signedIn) }
+  // setSignedIn lets AdminLayout tell the public pages when its own session
+  // check or sign-out changes the answer (#646).
+  const context = { signedIn: Boolean(signedIn), setSignedIn: tellSignedIn }
 
   if (shell) {
     return (

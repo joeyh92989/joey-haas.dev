@@ -148,4 +148,21 @@ describe('Projects', () => {
       'https://github.com/joeyh92989/joey-haas.dev',
     )
   })
+
+  // #644: prose on a 75rem page is held to the reading measure.
+  it('caps card prose at the reading measure', () => {
+    render(
+      <MemoryRouter>
+        <Projects />
+      </MemoryRouter>,
+    )
+    const MEASURE = 'max-w-[min(45rem,68ch)]'
+    for (const node of [
+      screen.getByText('A tracker.'),
+      screen.getByText('Photo import.').closest('ul'),
+      screen.getByText('I built this.'),
+    ]) {
+      expect(node.className.split(' ')).toContain(MEASURE)
+    }
+  })
 })

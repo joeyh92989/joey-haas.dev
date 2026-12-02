@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entry, fakeIntakeApi, KINDS } from '../../lib/intake.test-util.js'
 import CheckStep from './CheckStep.jsx'
@@ -116,5 +117,69 @@ describe('Check for a closet sitting from a file', () => {
     )
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(api.calls('POST', /seed-images$/)).toHaveLength(1)
+  })
+})
+
+// #664: a refusal answers to the owner's edit, not to a photo arriving.
+describe('Check refusals on a closet sitting', () => {
+  it('keeps a refusal when a fetched photo lands, and clears it on an edit', async () => {
+    const user = userEvent.setup()
+    const piece = entry('e1', 'typed', {
+      kind: 'garment',
+      photo_id: null,
+      payload: {
+        name: 'Crew',
+        category: 'top',
+        primary_color: 'red',
+        image: 'pending',
+        link: { url: 'https://shop.test/p', state: 'resolved', via: 'shopify' },
+        seed: { source: 'link', row: { chosen: '11' } },
+      },
+    })
+    const fetched = {
+      ...piece,
+      photo_id: 'p-e1',
+      payload: { ...piece.payload, image: 'held' },
+    }
+    fakeIntakeApi({
+      garments: [],
+      sittings: [
+        { id: 's1', area: 'closet', kind: 'garment', entries: [piece] },
+      ],
+      seedImages: () => ({ entries: [fetched], pending: 0 }),
+    })
+    const onEntry = vi.fn()
+    const onEntryEdited = vi.fn()
+    render(
+      <CheckStep
+        sitting={{
+          id: 's1',
+          area: 'closet',
+          kind: 'garment',
+          photos: [],
+          entries: [piece],
+        }}
+        kinds={KINDS}
+        refusals={{ e1: { color_name: 'Choose this piece’s colour first' } }}
+        onEntry={onEntry}
+        onEntryEdited={onEntryEdited}
+        onBack={vi.fn()}
+        onNext={vi.fn()}
+        next="Add 1 to the closet"
+        headingRef={{ current: null }}
+      />,
+    )
+    expect(
+      await screen.findByText('Choose this piece’s colour first'),
+    ).toHaveAttribute('role', 'alert')
+    await waitFor(() => expect(onEntry).toHaveBeenCalled())
+    expect(onEntry.mock.calls[0][0]).toEqual(fetched)
+    expect(onEntryEdited).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: /^Remove/ }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Yes, remove it' }),
+    )
+    await waitFor(() => expect(onEntryEdited).toHaveBeenCalled())
   })
 })
