@@ -299,7 +299,7 @@ class IgdbSource:
             async with httpx2.AsyncClient(timeout=TIMEOUT) as client:
                 response = await client.post(
                     TOKEN_URL,
-                    params={
+                    data={
                         "client_id": client_id,
                         "client_secret": client_secret,
                         "grant_type": "client_credentials",
@@ -307,8 +307,8 @@ class IgdbSource:
                 )
         except httpx2.HTTPError as error:
             raise SourceUnavailable(
-                self.source_name, f"token request failed: {error}"
-            ) from error
+                self.source_name, f"token request failed: {type(error).__name__}"
+            ) from None
 
         if response.status_code >= 500:
             raise SourceUnavailable(
@@ -352,8 +352,8 @@ class IgdbSource:
                     )
             except httpx2.HTTPError as error:
                 raise SourceUnavailable(
-                    self.source_name, f"request failed: {error}"
-                ) from error
+                    self.source_name, f"request failed: {type(error).__name__}"
+                ) from None
 
             logger.info("igdb POST /v4/%s -> %s", endpoint, response.status_code)
 

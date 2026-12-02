@@ -214,7 +214,8 @@ def guard_payload_size(images: list[Image]) -> None:
     The provider's own rejection is an opaque 400 arriving a long way from the
     upload that caused it.
     """
-    encoded = sum(len(base64.b64encode(image.data)) for image in images)
+    # Arithmetic, not b64encode: no copy of every photo just to measure it.
+    encoded = sum(((len(image.data) + 2) // 3) * 4 for image in images)
     if encoded > MAX_REQUEST_BYTES:
         raise LLMError(
             f"images total {encoded // (1024 * 1024)} MB once encoded, over the "

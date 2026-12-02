@@ -327,6 +327,22 @@ describe('renderHead', () => {
     expect(odd).toContain('<title>Tom &amp; &quot;Jerry&quot; &lt;3</title>')
   })
 
+  it('keeps $ replacement sequences literal in the title and description', () => {
+    const tricky = "$' $& $` $$"
+    const odd = renderHead(SHELL, {
+      ...post,
+      title: tricky,
+      description: tricky,
+    })
+    // escapeHtml turns the & of $& into &amp;; every $ sequence stays as typed.
+    const written = "$' $&amp; $` $$"
+    expect(odd).toContain(`<title>${written}</title>`)
+    expect(odd).toContain(`content="${written}"`)
+    expect(odd.match(/<title>/g)).toHaveLength(1)
+    expect(odd.match(/<\/head>/g)).toHaveLength(1)
+    expect(odd).not.toContain('<!--route-head-->')
+  })
+
   it('uses a summary card for a portrait cover', () => {
     const item = routeAt(
       publicRoutes({ posts: [], items: [ITEM] }),

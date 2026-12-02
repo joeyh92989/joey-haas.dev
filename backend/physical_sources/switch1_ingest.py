@@ -214,8 +214,7 @@ async def count_unmatched(session) -> int:
 
 def _http_error(what: str, error: SourceError) -> dict:
     """A fixed message and the error's type, never the adapter's text: it can
-    carry a request URL, and the Twitch token request puts client_secret in
-    its query string. The run's errors are stored and shown on the page."""
+    carry a request URL. The run's errors are stored and shown on the page."""
     return {"code": "http_error", "detail": f"{what} failed: {type(error).__name__}"}
 
 

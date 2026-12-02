@@ -277,3 +277,72 @@ async def test_candidate_json_carries_publisher_and_count_only_when_known():
     bare = _candidate_json("tmdb", SourceResult("2", "Dune", 2021))
     assert "publisher" not in bare
     assert "issue_count" not in bare
+
+
+def _spy_uploads(monkeypatch):
+    """Records each read's size argument and every close."""
+    from starlette.datastructures import UploadFile
+
+    reads: list[int | None] = []
+    closes: list[str] = []
+    real_read, real_close = UploadFile.read, UploadFile.close
+
+    async def read(self, size=-1):
+        reads.append(size)
+        # Starlette sets .size from the part; None is what a part without a
+        # Content-Length looks like, which the old check skipped entirely.
+        self.size = None
+        return await real_read(self, size)
+
+    async def close(self):
+        closes.append(self.filename)
+        await real_close(self)
+
+    monkeypatch.setattr(UploadFile, "read", read)
+    monkeypatch.setattr(UploadFile, "close", close)
+    return reads, closes
+
+
+async def test_a_photo_of_unknown_size_is_read_at_most_one_byte_past_the_cap(
+    monkeypatch,
+):
+    monkeypatch.setattr("importer.MAX_PHOTO_BYTES", 4)
+    reads, closes = _spy_uploads(monkeypatch)
+    async with client_for({}, StubProvider()) as client:
+        response = await client.post(
+            "/api/import/photos",
+            files={"photos": ("big.jpg", b"\xff\xd8 way too big", "image/jpeg")},
+        )
+
+    assert response.status_code == 413
+    assert reads == [5]
+    assert set(closes) == {"big.jpg"}
+
+
+async def test_a_batch_over_the_byte_limit_fails_before_reading_further(monkeypatch):
+    monkeypatch.setattr("importer.MAX_BATCH_BYTES", 10)
+    reads, closes = _spy_uploads(monkeypatch)
+    async with client_for({}, StubProvider()) as client:
+        response = await client.post(
+            "/api/import/photos",
+            files=[
+                ("photos", (f"{i}.jpg", b"\xff\xd8" + b"x" * 4, "image/jpeg"))
+                for i in range(4)
+            ],
+        )
+
+    assert response.status_code == 413
+    assert "per batch" in response.json()["detail"]
+    # 6 bytes each: the second photo is cut off at the 4 bytes left, and the
+    # third and fourth are never read.
+    assert reads == [11, 5]
+    assert set(closes) == {"0.jpg", "1.jpg", "2.jpg", "3.jpg"}
+
+
+async def test_every_upload_is_closed_on_success(monkeypatch):
+    reads, closes = _spy_uploads(monkeypatch)
+    async with client_for({}, StubProvider()) as client:
+        response = await client.post("/api/import/photos", files={"photos": JPEG})
+
+    assert response.status_code == 200
+    assert set(closes) == {"shelf.jpg"}

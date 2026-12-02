@@ -711,7 +711,7 @@ export function renderHead(html, route) {
   const marker = '<!--route-head-->'
   let out = html.replace(SHELL_TAGS[0], `${marker}\n    `)
   for (const pattern of SHELL_TAGS.slice(1)) out = out.replace(pattern, '')
-  return out.replace(marker, headTags(route))
+  return out.replace(marker, () => headTags(route))
 }
 
 /** The admin shell: the same page, kept out of search results. */

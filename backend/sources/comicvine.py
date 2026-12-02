@@ -183,7 +183,10 @@ class ComicVineSource:
                     headers={"User-Agent": USER_AGENT},
                 )
         except httpx2.HTTPError as error:
-            raise SourceError(self.source_name, f"request failed: {error}") from error
+            # str(error) can embed the full URL, which carries the api_key.
+            raise SourceError(
+                self.source_name, f"request failed: {type(error).__name__}"
+            ) from None
 
         logger.info("comicvine GET %s -> %s", path, response.status_code)
 
