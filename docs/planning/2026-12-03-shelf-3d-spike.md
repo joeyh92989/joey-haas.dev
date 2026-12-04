@@ -150,21 +150,21 @@ Filed as sub-issues of #708. A story waits on the ones named in its row.
 
 | # | Story | Waits on |
 |---|---|---|
-| 1 | Feature flag and the dark `/shelf/3d` route | — |
-| 2 | Extract the games shelf pipeline into a hook | — |
-| 3 | Scene, toon material, outlines and the WebGL fallback | 1 |
-| 4 | Bookcase layout engine and case shapes | 2 |
-| 5 | Procedural spine textures with theme sync | 3 |
-| 6 | Hover, select, camera and reduced motion | 3, 4 |
-| 7 | Inspection drawer and accessible list | 6 |
-| 8 | Cover art on the selected case | 6 |
-| 9 | Search and filter on the bookcase | 2, 6 |
-| 10 | Launch: flag on, entry point, docs and changelog | 5, 7, 8, 9 |
-| 11 | Remove the flag | 10 |
-| — | Comics on the bookcase (deferred) | 10 |
-| — | Shelf props (deferred) | 10 |
+| #710 | Feature flag and the dark `/shelf/3d` route | — |
+| #711 | Extract the games shelf pipeline into a hook | — |
+| #712 | Scene, toon material, outlines and the WebGL fallback | #710 |
+| #713 | Bookcase layout engine and case shapes | #711 |
+| #714 | Procedural spine textures with theme sync | #712 |
+| #715 | Hover, select, camera and reduced motion | #712, #713 |
+| #716 | Inspection drawer and accessible list | #715 |
+| #717 | Cover art on the selected case | #715 |
+| #718 | Search and filter on the bookcase | #711, #715 |
+| #719 | Launch: flag on, entry point, docs and changelog | #714, #716, #717, #718 |
+| #720 | Remove the flag | #719 |
+| — | Comics on the bookcase (deferred) | #719 |
+| — | Shelf props (deferred) | #719 |
 
-1 and 2 can run in parallel, then 3 and 4, then 5 and 6.
+#710 and #711 can run in parallel, then #712 and #713, then #714 and #715.
 
 ## Ship notes
 
