@@ -124,7 +124,12 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   Tab-out rules) that the tests pin, for no change a visitor sees.
   The Closet pages (#535, slice 2) take the same looks from
   `components/closetClasses.js` (`btn()`, `chipBtn`, `closetCard`, `field`,
-  `textarea`, the ring and pressed marks) and a text field's look from
+  `textarea`, the ring and pressed marks). `btn()` and `chipBtn` live in
+  `ui/button-looks.js` and the garment name/stat strings in `ui/garment-text.js`
+  (#729); `closetClasses.js` re-exports them. A component a public page renders
+  imports them from `ui/`, never from `closetClasses.js`, `adminDataClasses.js` or
+  `adminShelfClasses.js`: those are admin modules, and a static import puts them
+  in the public chunk (#706, #727, #729) and a text field's look from
   `ui/field-classes.js`, which `ui/input.jsx` shares. They carry the phone's 44px
   targets (#276) as `max-[700px]:min-h-11` themselves, since the legacy `.chip`
   and `.btn.sm` media rule no longer reaches them, and a label over a hidden file
@@ -729,7 +734,11 @@ shell from its spacing, and why `button-variants.js` has no base background).
 Lazy `components/ui` code keeps `cn`. `designConsistency.test.js` forbids `cn`,
 `ui/button`, `ui/card` and Base UI imports in the eager files, and
 `scripts/check-entry-chunk.mjs` (a CI step after the build) fails if the built
-entry chunk contains the tailwind-merge tables.
+entry chunk contains the tailwind-merge tables, or if a public route chunk
+(`PUBLIC_CHUNKS`: Item, Games, Comics, Home, Next, MonthInReview) reaches an admin
+class module (`ADMIN_CLASS_CHUNKS`) through its static imports (#727). A new public
+route chunk goes on that list. A component used on both sides splits its admin
+parts into their own file, as `PlaythroughEditor.jsx` does for `PlaythroughTable.jsx`.
 
 ## Tokens and theme (#527)
 
