@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import EmptyState from '../components/EmptyState.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import Scene from '../components/shelf3d/Scene.jsx'
@@ -10,6 +10,7 @@ import { hasWebGL } from '../lib/webgl.js'
 /** The 3D shelf (#708), behind the `shelf3d` flag. */
 export default function Shelf3D() {
   usePageTitle('3D shelf · My Shelf')
+  const [webgl] = useState(hasWebGL)
   useEffect(() => {
     const tag = document.createElement('meta')
     tag.name = 'robots'
@@ -30,7 +31,7 @@ export default function Shelf3D() {
   return (
     <section>
       <PageHeader title="3D shelf" lede={shelf3dCopy.lede} />
-      {hasWebGL() ? (
+      {webgl ? (
         <ShelfErrorBoundary fallback={fallback}>
           <Scene />
         </ShelfErrorBoundary>

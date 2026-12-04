@@ -1,8 +1,14 @@
-/** True when the browser can create a WebGL context (webgl2, then webgl). */
+/**
+ * True when the browser can create a WebGL 2 context (three 0.187 needs it;
+ * WebGL 1 alone is not enough). The probe context is released at once, so
+ * checking does not eat into the browser's limit of live contexts.
+ */
 export function hasWebGL() {
   try {
-    const canvas = document.createElement('canvas')
-    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'))
+    const gl = document.createElement('canvas').getContext('webgl2')
+    if (!gl) return false
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return true
   } catch {
     return false
   }
