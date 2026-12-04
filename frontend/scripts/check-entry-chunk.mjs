@@ -39,14 +39,8 @@ export const ADMIN_CLASS_CHUNKS = [
   'adminShelfClasses',
 ]
 
-/**
- * Known leaks, `{ chunk: [admin chunk, ...] }`.
- * TODO(#729): Next loads closetClasses through WrapUpSheet,
- * RecommendationCard and SwapSheet, which take `btn` and `chipBtn` from it.
- * Fixing that means moving the shared button looks out of the admin module,
- * which touches most of the closet; its own change.
- */
-export const EXCEPTIONS = { Next: ['closetClasses'] }
+/** Known leaks, `{ chunk: [admin chunk, ...] }`, each with its issue. Empty since #729. */
+export const EXCEPTIONS = {}
 
 /**
  * The files a chunk imports statically (`import"./x.js"`, `from"./x.js"`).

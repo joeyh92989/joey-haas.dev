@@ -1,5 +1,5 @@
 import { BOX } from './addClasses.js'
-import { btn } from './closetClasses.js'
+import { btn } from './ui/button-looks.js'
 import CoverImage from './CoverImage.jsx'
 import { dayWords } from '../lib/releaseWords.js'
 import { storeLabel } from '../lib/storeLines.js'

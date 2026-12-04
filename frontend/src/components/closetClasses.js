@@ -1,37 +1,15 @@
-import { buttonVariants } from './ui/button-variants.js'
+import { btn } from './ui/button-looks.js'
 import { FIELD_LOOK } from './ui/field-classes.js'
+import { GARMENT_NAME_TEXT, GARMENT_STAT } from './ui/garment-text.js'
+
+export { btn, chipBtn } from './ui/button-looks.js'
+export { GARMENT_NAME_TEXT, GARMENT_STAT } from './ui/garment-text.js'
 
 // The Closet pages' controls, drawn from the Button, Card and Input looks
 // (#535). The pages and what they hold are lazy, but these are plain strings
 // with no Base UI or `cn`, so any of them can take one without a runtime.
 // The legacy `.btn`, `.chip` and `.panel` classes stay for the areas not yet
 // migrated (#536).
-
-// #276: 44px tall on a phone. The legacy `.chip` and `.btn.sm` carried this in
-// one media rule; a utility has to say it itself.
-const TAP = 'max-[700px]:min-h-11'
-
-const VARIANTS = {
-  primary: 'default',
-  plain: 'outline',
-  ghost: 'ghost',
-  danger: 'destructive',
-}
-
-/**
- * A button or a link that looks like one.
- *
- * @param {'primary'|'plain'|'ghost'|'danger'} [kind]
- * @param {'default'|'sm'|'xs'} [size]
- * @returns {string} Class names.
- */
-export function btn(kind = 'plain', size = 'default') {
-  const look = buttonVariants({ variant: VARIANTS[kind], size })
-  return size === 'sm' || size === 'default' ? `${look} ${TAP}` : look
-}
-
-/** A choice that can be pressed: the filter chip's look. */
-export const chipBtn = `${buttonVariants({ variant: 'chip', size: 'chip' })} ${TAP}`
 
 /** A button that can be pressed (aria-pressed): the pressed one is marked by
  *  its border, a heavier word and an underline as well as its ink, so colour
@@ -98,16 +76,8 @@ export const GARMENT_PHOTO =
 export const GARMENT_SLOT =
   'absolute top-[0.4rem] left-[0.4rem] rounded-[999px] bg-card px-2 py-[0.05rem] font-mono text-[0.75rem] leading-[normal] font-normal text-muted-foreground'
 
-/** A garment's name under its picture. */
-export const GARMENT_NAME_TEXT =
-  'text-[0.8125rem] leading-[1.3] [overflow-wrap:anywhere]'
-
 /** The tile's name: it underlines when the tile is hovered or focused. */
 export const GARMENT_NAME = `${GARMENT_NAME_TEXT} group-[:hover]/tile:underline group-focus-visible/tile:underline`
-
-/** A mono stat line. */
-export const GARMENT_STAT =
-  'font-mono text-[0.75rem] leading-[normal] font-normal text-muted-foreground'
 
 /** Today's page: one column that may shrink (a bare grid track is as wide as
  *  its widest child's min-content, and the nowrap chip rows pushed the page
