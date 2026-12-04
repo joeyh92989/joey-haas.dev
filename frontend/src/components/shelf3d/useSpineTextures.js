@@ -14,9 +14,9 @@ import { drawSpine, SPINE_HEIGHT, SPINE_WIDTH } from '../../lib/spineTexture.js'
 /** Sizes the fonts are loaded at before the first draw. */
 const FONT_SIZES = [18, 22, 28, 40]
 
-/** A catalogue number from a Map or a plain id-to-number record. */
-function numberOf(numbers, id) {
-  return numbers instanceof Map ? numbers.get(id) : numbers?.[id]
+/** What a spine shows: when it changes, the texture is redrawn. */
+function signature(item, number) {
+  return [item.title, item.year, item.status, number].join('|')
 }
 
 function defaultCanvas() {
@@ -46,7 +46,7 @@ async function fontsReady(fonts) {
 /**
  * @param {object} options
  * @param {Array<{ id: any }>} options.items Items on the shelf.
- * @param {Map<any, number>|Record<string, number>} options.numbers Catalogue number by item id.
+ * @param {Map<any, number>} options.numbers Catalogue number by item id.
  * @param {string} options.theme `dark` or `light`; the cache key.
  * @param {object} options.tokens Resolved colours for `drawSpine`.
  * @param {{ mono: string, display: string }} options.fonts
@@ -74,8 +74,8 @@ export function useSpineTextures({
   const latestRef = useRef({})
   const cacheRef = useRef(null)
   const [builtTheme, setBuiltTheme] = useState(null)
-  // Also state, so a new item's texture repaints within the same theme.
-  const [, setBuilt] = useState(0)
+  // Also state, so a new or changed item's texture repaints within the same theme.
+  const [, bump] = useState(0)
 
   useEffect(() => {
     latestRef.current = { make, dispose, draw, createCanvas, tokens, fonts }
@@ -109,12 +109,14 @@ export function useSpineTextures({
     fontsReady(fonts).then(() => {
       const cache = cacheRef.current
       if (cancelled || !cache) return
+      const before = cache.version
       cache.prune(items.map((item) => item.id))
       for (const item of items) {
-        cache.get(item.id, theme, { item, number: numberOf(numbers, item.id) })
+        const number = numbers.get(item.id)
+        cache.get(item.id, theme, { item, number }, signature(item, number))
       }
       setBuiltTheme(theme)
-      setBuilt(cache.size)
+      if (cache.version !== before) bump((n) => n + 1)
     })
     return () => {
       cancelled = true

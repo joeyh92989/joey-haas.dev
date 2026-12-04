@@ -44,7 +44,7 @@ export function frameOf(layout) {
  * @param {object} props
  * @param {ReturnType<import('../../lib/shelf3dLayout.js').layoutShelf>} props.layout
  * @param {Array<{ id: * }>} props.items - The games laid out.
- * @param {Record<string, number>} [props.numbers] - Catalogue number by id.
+ * @param {Map<*, number>} [props.numbers] - Catalogue number by id.
  * @param {import('../../lib/shelf3dTheme.js').readTokens} props.tokens - The
  *   value of `readTokens` (see `useThemeTokens`).
  */

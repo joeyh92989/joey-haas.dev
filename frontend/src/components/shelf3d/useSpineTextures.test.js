@@ -110,4 +110,41 @@ describe('useSpineTextures', () => {
       })
     }
   })
+
+  it('redraws a spine whose status changed and disposes the old texture', async () => {
+    const { opts, live, make } = options()
+    const { result, rerender } = renderHook((p) => useSpineTextures(p), {
+      initialProps: opts,
+    })
+    await waitFor(() => expect(result.current.ready).toBe(true))
+    const old = result.current.getTexture(1)
+    rerender({
+      ...opts,
+      items: [{ ...items[0], status: 'finished' }, items[1]],
+    })
+    await waitFor(() => expect(result.current.getTexture(1)).not.toBe(old))
+    expect(make).toHaveBeenCalledTimes(3)
+    expect(live.has(old)).toBe(false)
+    expect(live.size).toBe(2)
+  })
+
+  it('paints an item swapped for another within the same theme', async () => {
+    const { opts, live } = options()
+    const { result, rerender } = renderHook((p) => useSpineTextures(p), {
+      initialProps: opts,
+    })
+    await waitFor(() => expect(result.current.ready).toBe(true))
+    const swapped = { id: 3, title: 'C', status: 'backlog', year: 1999 }
+    rerender({
+      ...opts,
+      items: [items[0], swapped],
+      numbers: new Map([
+        [1, 1],
+        [3, 3],
+      ]),
+    })
+    await waitFor(() => expect(result.current.getTexture(3)).toBeDefined())
+    expect(result.current.getTexture(2)).toBeUndefined()
+    expect(live.size).toBe(2)
+  })
 })
