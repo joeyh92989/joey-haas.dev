@@ -1,5 +1,6 @@
 import { lazy } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
+import FlaggedRoute from './components/FlaggedRoute.jsx'
 import RootLayout from './layouts/RootLayout.jsx'
 import About from './pages/About.jsx'
 import Blog from './pages/Blog.jsx'
@@ -28,6 +29,7 @@ const HowItWorks = lazy(() => import('./pages/HowItWorks.jsx'))
 const Item = lazy(() => import('./pages/Item.jsx'))
 const MonthInReview = lazy(() => import('./pages/MonthInReview.jsx'))
 const Next = lazy(() => import('./pages/Next.jsx'))
+const Shelf3D = lazy(() => import('./pages/Shelf3D.jsx'))
 const Stats = lazy(() => import('./pages/Stats.jsx'))
 const YearInReview = lazy(() => import('./pages/YearInReview.jsx'))
 const CurrentYear = lazy(() =>
@@ -170,6 +172,14 @@ export default function App() {
         <Route path="shelf/year" element={<CurrentYear />} />
         <Route path="shelf/year/:year" element={<YearInReview />} />
         <Route path="shelf/journal/:month" element={<MonthInReview />} />
+        <Route
+          path="shelf/3d"
+          element={
+            <FlaggedRoute flag="shelf3d">
+              <Shelf3D />
+            </FlaggedRoute>
+          }
+        />
         <Route path="shelf/:id" element={<Item />} />
         <Route path="shelf/:id/:part" element={<ShelfPart />} />
         {/* Pre-rename URLs, kept so links already shared still land. Each

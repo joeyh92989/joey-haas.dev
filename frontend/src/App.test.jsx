@@ -222,6 +222,46 @@ const TITLES = [
   ['/spine/year', `${new Date().getFullYear()} in review · My Shelf`],
 ]
 
+// The flagged 3D shelf (#710). Its route is written across lines, so the
+// TITLES row count below does not see it.
+describe('App /shelf/3d', () => {
+  function answerSession(signedIn) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) =>
+        String(url).includes('/api/auth/me')
+          ? Promise.resolve({
+              ok: true,
+              status: 200,
+              json: async () => ({ signed_in: signedIn }),
+            })
+          : new Promise(() => {}),
+      ),
+    )
+  }
+
+  it('is Not found when signed out', async () => {
+    answerSession(false)
+    renderAt('/shelf/3d')
+    await waitFor(() => expect(document.title).toBe('Not found · Joey Haas'))
+  })
+
+  it('shows the placeholder when signed in', async () => {
+    answerSession(true)
+    renderAt('/shelf/3d')
+    expect(
+      await screen.findByRole('heading', { name: '3D shelf' }),
+    ).toBeInTheDocument()
+    expect(document.title).toBe('3D shelf · My Shelf')
+  })
+
+  it('leaves /shelf/some-game on the item page', async () => {
+    answerSession(false)
+    renderAt('/shelf/some-game')
+    await waitFor(() => expect(document.title).toBe('My Shelf · Joey Haas'))
+  })
+})
+
 describe('App page titles', () => {
   beforeEach(() => {
     document.title = 'Stale'
