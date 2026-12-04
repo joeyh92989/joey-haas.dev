@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import PageHeader from '../components/PageHeader.jsx'
 import { usePageTitle } from '../lib/usePageTitle.js'
 
 /** Placeholder for the 3D shelf (#708), behind the `shelf3d` flag. */
@@ -13,8 +14,7 @@ export default function Shelf3D() {
   }, [])
   return (
     <section>
-      <h1>3D shelf</h1>
-      <p className="prose">This view is still being built.</p>
+      <PageHeader title="3D shelf" lede="This view is still being built." />
     </section>
   )
 }
