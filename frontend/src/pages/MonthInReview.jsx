@@ -2,11 +2,12 @@ import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import LoadState from '../components/LoadState.jsx'
 import { DIARY_FAILED } from '../content/status.js'
-import CoverKey from '../components/CoverKey.jsx'
+import EmptyState from '../components/EmptyState.jsx'
 import PosterCard from '../components/PosterCard.jsx'
 import PosterGrid from '../components/PosterGrid.jsx'
 import AgainTag from '../components/AgainTag.jsx'
 import PageHeader from '../components/PageHeader.jsx'
+import { ShelfTrail } from '../components/ShelfByline.jsx'
 import {
   DIARY,
   DIARY_DAY_ROW,
@@ -72,14 +73,14 @@ export default function MonthInReview() {
 
   return (
     <section className={cx('year-review', PAGE_WRAP)}>
-      <PageHeader
+      <ShelfTrail
         trail={[
           { label: spine.name, to: spine.path },
           { label: `${review.year} in review`, to: yearPath(review.year) },
           { label: name },
         ]}
-        title={name}
       />
+      <PageHeader title={name} />
 
       <MonthIndex
         cells={cells}
@@ -97,11 +98,13 @@ export default function MonthInReview() {
       />
 
       {data && empty && (
-        <p className="muted text-muted-foreground">
-          {diary.failed
-            ? `Nothing finished in ${name}.`
-            : `Nothing finished or played in ${name}.`}
-        </p>
+        <EmptyState
+          title={
+            diary.failed
+              ? spine.journal.emptyFinished(name)
+              : spine.journal.empty(name)
+          }
+        />
       )}
 
       {diary.failed && (
@@ -113,13 +116,13 @@ export default function MonthInReview() {
           <h2 id="month-finished" className={SECTION_H2}>
             Finished
           </h2>
-          <CoverKey />
           <PosterGrid
             items={review.finished}
-            size="compact"
+            size="comfortable"
+            layout="records"
             renderCard={(item) => (
               <>
-                <PosterCard item={item} to={itemPath(item)} />
+                <PosterCard record item={item} to={itemPath(item)} />
                 {item.again && <AgainTag />}
               </>
             )}

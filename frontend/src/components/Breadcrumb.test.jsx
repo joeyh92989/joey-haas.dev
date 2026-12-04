@@ -28,6 +28,17 @@ describe('Breadcrumb', () => {
     expect(nav.querySelector('ol')).not.toBeNull()
   })
 
+  it('sizes its links for a phone (44px tall)', () => {
+    renderTrail()
+    for (const name of ['My Shelf', 'Comics']) {
+      expect(screen.getByRole('link', { name })).toHaveClass(
+        'max-[700px]:min-h-11',
+        'max-[700px]:inline-flex',
+        'max-[700px]:items-center',
+      )
+    }
+  })
+
   it('takes a custom accessible name', () => {
     renderTrail({ label: 'You are here' })
     expect(

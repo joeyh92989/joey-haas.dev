@@ -99,9 +99,9 @@ export const SPINE_PROJECT =
 /** The journal's year: twelve cells, then the previous and next months. */
 export const MONTH_NAV = 'mt-2'
 export const MONTH_INDEX =
-  'mt-4 mb-2 grid max-w-[45rem] grid-cols-[repeat(12,1fr)] list-none [border-block:1px_solid_var(--line)] p-0'
+  'mt-4 mb-2 grid max-w-[45rem] grid-cols-[repeat(12,1fr)] max-[700px]:grid-cols-6 list-none [border-block:1px_solid_var(--line)] p-0'
 const MONTH_CELL =
-  'grid justify-items-center border-b-2 px-0 pt-2 pb-1 leading-[1.3] [font-size:var(--fs-12)]'
+  'grid justify-items-center border-b-2 px-0 pt-2 pb-1 leading-[1.3] [font-size:var(--fs-12)] max-[700px]:min-h-11 max-[700px]:content-center'
 export const MONTH_CELL_PLAIN = `${MONTH_CELL} border-b-transparent text-(--text-3)`
 export const MONTH_CELL_LINK = `${MONTH_CELL} border-b-transparent text-accent-text`
 /** The current month: its rule is the accent. */
@@ -109,4 +109,4 @@ export const MONTH_CELL_CURRENT = `${MONTH_CELL} border-b-(--accent) font-semibo
 export const MONTH_COUNT =
   'font-mono font-medium leading-[normal] [font-size:var(--fs-12)]'
 export const MONTH_STEP =
-  'm-0 flex max-w-[45rem] justify-between gap-4 [font-size:var(--fs-14)]'
+  'm-0 flex max-w-[45rem] justify-between gap-4 [font-size:var(--fs-14)] max-[700px]:[&_a]:inline-flex max-[700px]:[&_a]:min-h-11 max-[700px]:[&_a]:items-center'

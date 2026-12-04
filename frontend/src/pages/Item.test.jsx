@@ -192,6 +192,23 @@ function Where() {
   )
 }
 
+/** Fake the layout jsdom lacks: a clamped paragraph taller (or not) than its box. */
+function overflowing(yes) {
+  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+    configurable: true,
+    get: () => (yes ? 200 : 100),
+  })
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true,
+    get: () => 100,
+  })
+}
+
+afterEach(() => {
+  delete HTMLElement.prototype.scrollHeight
+  delete HTMLElement.prototype.clientHeight
+})
+
 describe('Item', () => {
   it('fetches the public item by its id', async () => {
     const fetch = stubItem()
@@ -367,6 +384,7 @@ describe('Item', () => {
   })
 
   it('clamps the description, and More and Less toggle the clamp', async () => {
+    overflowing(true)
     stubItem()
     await renderReady()
 
@@ -378,6 +396,28 @@ describe('Item', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Less' }))
     expect(description).toHaveClass('clamp-6')
+  })
+
+  it('offers no More when the description fits its clamp', async () => {
+    overflowing(false)
+    stubItem()
+    await renderReady()
+    expect(screen.getByText('Defy the god of the dead.')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'More' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps Less once expanded, and sizes More for a phone', async () => {
+    overflowing(true)
+    stubItem()
+    await renderReady()
+    const more = screen.getByRole('button', { name: 'More' })
+    expect(more).toHaveClass('max-[700px]:min-h-11')
+    await userEvent.click(more)
+    // Unclamped, the text fits by definition; Less must stay.
+    overflowing(false)
+    expect(screen.getByRole('button', { name: 'Less' })).toBeInTheDocument()
   })
 
   // Comic Vine descriptions arrive as HTML; the page shows the text, never
@@ -465,6 +505,20 @@ describe('Item', () => {
       within(strip).getByRole('link', { name: 'Dead Cells' }),
     ).toHaveAttribute('href', '/shelf/a/')
     expect(within(strip).getAllByRole('link')).toHaveLength(2)
+  })
+
+  it('draws more from this shelf as record cards that wrap titles, in four columns', async () => {
+    stubItem()
+    await renderReady()
+
+    const strip = screen.getByRole('region', { name: 'More from this shelf' })
+    const list = within(strip).getByRole('list')
+    expect(list.className).toContain('min-[701px]:grid-cols-4')
+    const cards = strip.querySelectorAll('[data-slot="card"]')
+    expect(cards).toHaveLength(2)
+    // No catalogue number (not a numbered collection), the status word instead.
+    expect(strip.textContent).not.toMatch(/No\. \d/)
+    expect(within(strip).queryByText('Dead Cells')).not.toHaveClass('truncate')
   })
 
   it('has no strip when nothing is similar', async () => {

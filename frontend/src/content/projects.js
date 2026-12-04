@@ -16,7 +16,9 @@ import { spine } from './spine.js'
  * `highlights` and `links` are optional; `links` entries take `to` for a route
  * or `href` for an external URL, and carry no arrow. `hero` is the card's
  * picture: `slug` names `public/projects/<slug>-dark.webp` and `-light.webp`
- * (made by `scripts/project-heroes.mjs`), with `alt`, `width` and `height`.
+ * (made by `scripts/project-heroes.mjs`), with `alt`, `width` and `height`,
+ * `captured` (the day of the screenshot) and `note` (the caption's tail: what
+ * the live page shows that the picture does not).
  * `differently` is Joey's "what I'd do differently" line, left unset until he
  * writes it; the card shows it only when it is set.
  */
@@ -50,11 +52,14 @@ export const projects = [
       height: 560,
       /** Day the screenshot was taken: its figures are that day's. */
       captured: '2026-12-01',
+      /** The caption's tail after the date: what is live on the real page. */
+      note: 'the shelf has today’s figures.',
     },
     // differently: '',  // Joey's line: what I'd do differently
   },
   {
     name: 'This site',
+    tagline: 'A portfolio and blog that ships by pull request',
     summary:
       'React and Vite, FastAPI behind Google sign-in, Postgres on Neon, and a pull-request pipeline to Render.',
     description:
@@ -70,6 +75,8 @@ export const projects = [
       alt: 'The home page of this site: the headline, a short introduction, a two-row set of action buttons, and a panel with my role, focus, stack, last ship date and the game I’m playing.',
       width: 1200,
       height: 560,
+      captured: '2026-12-01',
+      note: 'the home page has today’s ship date and game.',
     },
     // differently: '',  // Joey's line: what I'd do differently
   },

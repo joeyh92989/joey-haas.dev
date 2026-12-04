@@ -101,12 +101,14 @@ describe('MonthInReview', () => {
     const finished = screen.getByRole('region', { name: 'Finished' })
     expect(within(finished).getByText('Hades II')).toBeInTheDocument()
     expect(within(finished).queryByText('Pikmin 4')).toBeNull()
-    // The key to the cover marks sits above the covers.
+    // A record card, with its status word beside the mark; no cover key.
+    expect(finished.querySelectorAll('[data-slot="card"]')).toHaveLength(1)
+    expect(finished.querySelector('[data-strip]')).toHaveTextContent('Finished')
     expect(
-      within(finished).getByRole('list', {
+      within(finished).queryByRole('list', {
         name: 'Key to the marks on covers',
       }),
-    ).toBeInTheDocument()
+    ).toBeNull()
 
     const played = screen.getByRole('region', { name: 'Played' })
     expect(played).toHaveTextContent('2 days with a session logged')
@@ -142,12 +144,32 @@ describe('MonthInReview', () => {
     expect(screen.queryByRole('region', { name: 'Played' })).toBeNull()
   })
 
-  it('says so when a month has nothing in it', () => {
+  it('says so when a month has nothing in it, in an EmptyState', () => {
     answer.value = { data: ITEMS, live: true, failed: false }
-    renderAt('/shelf/journal/2026-09')
+    const { container } = renderAt('/shelf/journal/2026-09')
     expect(
       screen.getByText('Nothing finished or played in September 2026.'),
-    ).toBeInTheDocument()
+    ).toHaveClass('empty-state-title')
+    expect(container.querySelector('.empty-state')).not.toBeNull()
+  })
+
+  it('names the shelf’s owner once, above the trail', () => {
+    answer.value = { data: ITEMS, live: true, failed: false }
+    const { container } = renderAt('/shelf/journal/2026-10')
+    expect(container.querySelectorAll('.shelf-byline')).toHaveLength(1)
+    expect(
+      screen.getAllByRole('navigation', { name: 'Breadcrumb' }),
+    ).toHaveLength(1)
+  })
+
+  it('sizes a played row’s link for a phone', () => {
+    answer.value = { data: ITEMS, live: true, failed: false }
+    diary.rows = SESSIONS
+    renderAt('/shelf/journal/2026-10')
+    const row = screen
+      .getByRole('region', { name: 'Played' })
+      .querySelector('li li')
+    expect(row.className).toContain('max-[700px]:[&_a]:min-h-11')
   })
 
   it('waits for the diary before saying a month is empty', () => {

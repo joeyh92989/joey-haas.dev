@@ -42,6 +42,7 @@ vi.mock('../content/projects.js', () => ({
         width: 1200,
         height: 560,
         captured: '2026-11-15',
+        note: 'the shelf has today’s figures.',
       },
     },
     {
@@ -83,6 +84,22 @@ describe('Projects', () => {
     const { container } = renderProjects()
     expect(container.querySelector('.project-hero__caption')).toHaveTextContent(
       'Screenshot from Nov 15, 2026',
+    )
+  })
+
+  it('ends the caption with the card’s own note, not a shared one', () => {
+    const { container } = renderProjects()
+    const caption = container.querySelector('.project-hero__caption')
+    expect(caption).toHaveTextContent(
+      'Screenshot from Nov 15, 2026; the shelf has today’s figures.',
+    )
+  })
+
+  it('sizes the title links for a phone', () => {
+    renderProjects()
+    expect(screen.getByRole('link', { name: 'My Shelf' })).toHaveClass(
+      'max-[700px]:min-h-11',
+      'max-[700px]:inline-flex',
     )
   })
 

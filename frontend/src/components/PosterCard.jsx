@@ -98,6 +98,9 @@ function KeyGlyph() {
  *   it out where no card has one.
  * @param {Record<string, string>} [props.statusLabels] - The status mark's
  *   names; comics pass their own (Reading, Read).
+ * @param {boolean} [props.record] - The record-card shell without a catalogue
+ *   number, for a related list that is not a numbered collection (More from
+ *   this shelf): the status word rides the strip, the title wraps.
  * @param {number} [props.number] - The card's catalogue number. With it the
  *   card is a record card in a numbered collection (the public lists): a
  *   strip with the catalogue number and the status mark with its word, and the whole
@@ -116,6 +119,7 @@ export default function PosterCard({
   qualifier,
   statusLabels,
   number,
+  record = false,
 }) {
   const markLabel = statusLabels
     ? (item.caught_up && statusLabels.caughtUp) || statusLabels[item.status]
@@ -124,7 +128,7 @@ export default function PosterCard({
   const mark = formatMark(item)
   const coming = upcoming(item)
 
-  if (number != null) {
+  if (number != null || record) {
     const art = (
       <span
         className={cx('poster-art', POSTER_ART)}

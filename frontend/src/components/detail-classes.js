@@ -86,12 +86,12 @@ export const DIARY =
 
 /** A diary row: date, title, then the rating or minutes. */
 export const DIARY_ROW =
-  'grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line-card pb-2 [&>*]:min-w-0'
+  'grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line-card pb-2 max-[700px]:[&_a]:inline-flex max-[700px]:[&_a]:min-h-11 max-[700px]:[&_a]:items-center [&>*]:min-w-0'
 
 /** A day's rows in the Month in review: the date is the heading above, so a
  *  row is a title and its minutes. */
 export const DIARY_DAY_ROW =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line-card pb-2 [&>*]:min-w-0'
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line-card pb-2 max-[700px]:[&_a]:inline-flex max-[700px]:[&_a]:min-h-11 max-[700px]:[&_a]:items-center [&>*]:min-w-0'
 
 /** The Year in review's two columns: the months and finishes beside the
  *  genres and the crowd from 60rem, one column below. The genre bars fill
