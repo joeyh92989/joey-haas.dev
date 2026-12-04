@@ -161,8 +161,8 @@ Filed as sub-issues of #708. A story waits on the ones named in its row.
 | #718 | Search and filter on the bookcase | #711, #715 |
 | #719 | Launch: flag on, entry point, docs and changelog | #714, #716, #717, #718 |
 | #720 | Remove the flag | #719 |
-| — | Comics on the bookcase (deferred) | #719 |
-| — | Shelf props (deferred) | #719 |
+| #721 | Comics on the bookcase (deferred) | #719 |
+| #722 | Shelf props (deferred) | #719 |
 
 #710 and #711 can run in parallel, then #712 and #713, then #714 and #715.
 
