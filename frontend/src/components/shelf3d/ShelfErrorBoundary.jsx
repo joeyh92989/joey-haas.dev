@@ -1,8 +1,9 @@
 import { Component } from 'react'
 
 /**
- * Catches a render error under the 3D scene (a lost or refused WebGL context
- * throws from the canvas) and shows `fallback` instead of a blank page.
+ * Catches a render error under the 3D scene and shows `fallback` instead of a
+ * blank page. A lost context (`webglcontextlost`) is not a render error: it
+ * blanks the canvas without throwing, and #715 will handle it.
  */
 export default class ShelfErrorBoundary extends Component {
   state = { failed: false }
