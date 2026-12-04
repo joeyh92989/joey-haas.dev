@@ -50,6 +50,19 @@ for (const theme of THEMES) {
   })
 }
 
+// #710: the 3D shelf is behind the shelf3d flag, 'admin' only. A public
+// visitor sees the not-found page.
+test('/shelf/3d is Not found for a public visitor', async ({
+  page,
+  openRoute,
+}) => {
+  const { errors } = await openRoute('/shelf/3d')
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Not found' }),
+  ).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 // #180: the 30-day chart shares the column on a phone instead of scrolling
 // in its own box. The page-level check above cannot see that box.
 test('/stats chart does not scroll sideways on a phone', async ({
