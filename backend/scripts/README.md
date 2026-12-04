@@ -676,6 +676,13 @@ slow call is measured and flagged `over_120s` / `over_chain_150s`, and a
 pinned 503 is one request, not two. `usageMetadata` token counts come from the
 raw response, read by wrapping the provider instance's `_parse`.
 
+**Dates.** The prompt asks for each day's date as `YYYY-MM-DD` only. The first
+run used the older wording ("exactly as written", against lines that carry the
+weekday too), and Flash answered `2026-12-04 (Friday)`; the probe now matches an
+entry by its leading ISO date, and each call records `date_format_exact`
+(whether every returned date was bare ISO), `answer_dates`, and the raw `answer`
+(report file only, never printed).
+
 **Thinking.** Each pinned model runs at its own `llm.THINKING_LEVELS` entry
 (`MINIMAL` for both defaults); `--thinking LEVEL` (MINIMAL, LOW, MEDIUM, HIGH)
 overrides it in this process only. The level used is recorded on every call.
