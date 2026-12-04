@@ -131,11 +131,15 @@ export default function ShelfToolbar({
         }
         search={search}
         display={
-          <>
-            {layouts}
-            {!spines && !narrow && sizes}
-            {!spines && dimmer}
-          </>
+          // Nothing to show in the spines layout without a layout toggle: no
+          // empty "Display" label (the 3D shelf's toolbar, #718).
+          layouts || !spines ? (
+            <>
+              {layouts}
+              {!spines && !narrow && sizes}
+              {!spines && dimmer}
+            </>
+          ) : null
         }
       />
     )

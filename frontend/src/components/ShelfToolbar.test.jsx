@@ -137,4 +137,10 @@ describe('ShelfToolbar', () => {
       expect(button.className, name).toContain('aria-pressed:font-semibold')
     }
   })
+
+  it('leaves out the Display group in the spines layout without a layout toggle', () => {
+    renderToolbar({ labelled: true, layout: 'spines' })
+    expect(screen.queryByText('Display')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Dim finished' })).toBeNull()
+  })
 })
