@@ -16,6 +16,11 @@ import {
 import { projects } from '../content/projects.js'
 import { DAY_YEAR } from '../lib/formatDate.js'
 
+/** A title link's phone target (#702): TITLE_LINK is shared with Til, so the
+ *  44px lives here. */
+const PHONE_LINK =
+  'max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center'
+
 /**
  * Projects list. Reads static content — deliberately makes no API call, so
  * the page renders instantly regardless of backend state.
@@ -57,11 +62,17 @@ export default function Projects() {
             >
               <h2 className={RECORD_TITLE}>
                 {project.to ? (
-                  <Link to={project.to} className={TITLE_LINK}>
+                  <Link
+                    to={project.to}
+                    className={`${TITLE_LINK} ${PHONE_LINK}`}
+                  >
                     {project.name}
                   </Link>
                 ) : project.url ? (
-                  <a href={project.url} className={TITLE_LINK}>
+                  <a
+                    href={project.url}
+                    className={`${TITLE_LINK} ${PHONE_LINK}`}
+                  >
                     {project.name}
                   </a>
                 ) : (
@@ -88,7 +99,7 @@ export default function Projects() {
                       {DAY_YEAR.format(
                         new Date(`${project.hero.captured}T00:00:00Z`),
                       )}
-                      ; the shelf has today’s figures.
+                      {project.hero.note ? `; ${project.hero.note}` : '.'}
                     </p>
                   )}
                 </div>
