@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { layoutShelf, shapeFor, SHAPES } from './shelf3dLayout'
+import {
+  CAMERA_FOV,
+  EYE_RISE,
+  layoutShelf,
+  shapeFor,
+  SHAPES,
+} from './shelf3dLayout'
 
 const item = (id, platform, extra = {}) => ({
   id,
@@ -210,6 +216,23 @@ describe('layoutShelf', () => {
         layoutShelf(today(), { aspect: 1.2 }),
       )
     })
+  })
+
+  it('fits the preset cameras like the scene: shared fov, given aspect, eye rise', () => {
+    const t = Math.tan((CAMERA_FOV * Math.PI) / 360)
+    expect(CAMERA_FOV).toBe(24)
+    for (const aspect of [0.75, 1.7]) {
+      const l = layoutShelf(many(109, 'Nintendo 64'), { aspect })
+      const { position, target } = l.cameras.all
+      // FitCamera: max(h / 2t, w / (2t * aspect)) * 1.1 + depth / 2, eye risen.
+      const height = l.bounds.height + 0.6
+      const width = l.bounds.width + 0.6
+      const d =
+        Math.max(height / 2 / t, width / 2 / (t * aspect)) * 1.1 + 2.0 / 2
+      expect(position[2] - target[2]).toBeCloseTo(d, 4)
+      expect(position[1] - target[1]).toBeCloseTo(EYE_RISE)
+      expect(target[2]).toBeCloseTo(-0.9)
+    }
   })
 
   it('exposes the shape table', () => {

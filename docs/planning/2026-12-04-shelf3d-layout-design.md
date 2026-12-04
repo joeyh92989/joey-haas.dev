@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: feature
 mode: auto
 ---
@@ -74,9 +74,10 @@ shapeFor(item) → 'switch' | 'n64' | 'disc' | 'default'
   (pitch 1.98). Planks are `[rowWidth, 0.08, 2.0]` at `z = -0.9` (back at -1.9, flush
   with the case backs, 0.04 clear of the backplate's front face). Cases sit 0.03 above
   their plank (the outline hull is 0.028), the inset #712 uses. `Bookcase` adds the
-  ceiling (0.08, top at `bounds.height`), sides and backplate. Cameras fit a 35 degree
-  vertical field of view at aspect 1.5 with 0.3 padding and a 2.4 minimum framed
-  height, looking from `[cx, cy, distance]` at `[cx, cy, -0.95]`; they are for later
+  ceiling (0.08, top at `bounds.height`), sides and backplate. Cameras use the scene's
+  24 degree field of view (`CAMERA_FOV`, shared with `Scene`), the given `aspect`, the
+  eye rise `FitCamera` uses, a 1.1 margin with 0.3 padding and a 2.4 minimum framed
+  height, looking from `[cx, cy + 0.6, -0.9 + distance]` at `[cx, cy, -0.9]`; they are for later
   stories (#715), while the scene's `FitCamera` frames the whole case with `frameOf`.
 - 109 games with today's mix (77 Switch at ~0.12, 31 N64 at ~0.35) is about 9 rows.
 

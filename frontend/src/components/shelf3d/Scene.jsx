@@ -1,4 +1,5 @@
 import { Canvas } from '@react-three/fiber'
+import { CAMERA_FOV } from '../../lib/shelf3dLayout.js'
 import { useThemeTokens } from '../../lib/useThemeTokens.js'
 import Bookcase, { frameOf } from './Bookcase.jsx'
 import FitCamera from './FitCamera.jsx'
@@ -24,7 +25,7 @@ export default function Scene({ layout, items, numbers }) {
       aria-label="My games on a 3D bookshelf"
       style={{ width: '100%', height: '100%' }}
     >
-      <Canvas dpr={[1, 2]} shadows={false} flat camera={{ fov: 24 }}>
+      <Canvas dpr={[1, 2]} shadows={false} flat camera={{ fov: CAMERA_FOV }}>
         <color attach="background" args={[tokens.bg]} />
         <ambientLight intensity={0.6} />
         <directionalLight position={[3, 6, 8]} intensity={2.5} />

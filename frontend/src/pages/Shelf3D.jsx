@@ -18,9 +18,15 @@ export default function Shelf3D() {
   const { itemsRead, failed, liveItems, retry, visible, numbers } =
     useGamesShelf()
   const [stage, aspect] = useElementAspect()
+  // Keyed on what the layout reads, not on `visible`'s identity (a fresh array
+  // every render), so the slots keep their identity and memo(Case) hits.
+  const layoutKey = visible
+    .map((i) => [i.id, i.platform, i.disc_format, i.status, i.favorite].join())
+    .join('|')
   const layout = useMemo(
     () => layoutShelf(visible, { aspect }),
-    [visible, aspect],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layoutKey, aspect],
   )
   useEffect(() => {
     const tag = document.createElement('meta')

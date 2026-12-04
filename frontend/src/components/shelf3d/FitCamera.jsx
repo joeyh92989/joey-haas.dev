@@ -1,8 +1,6 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
-
-/** How far above the frame's centre the eye sits (world units). */
-const EYE_RISE = 0.6
+import { EYE_RISE } from '../../lib/shelf3dLayout.js'
 
 /**
  * Places the camera so the whole bookcase fits the canvas, looking at its

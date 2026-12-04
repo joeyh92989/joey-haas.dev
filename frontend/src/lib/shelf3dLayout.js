@@ -24,10 +24,14 @@ const LIFT = 0.03
 const BACK_Z = -1.9
 /** Plank depth: from the case backs (z -1.9) to z 0.1, past the deepest case. */
 const PLANK_DEPTH = 2.0
-/** Vertical field of view (degrees) the cameras are fitted for. */
-const CAMERA_FOV = 35
-/** Aspect ratio the cameras are fitted for. */
-const CAMERA_ASPECT = 1.5
+/** Vertical field of view (degrees) of the scene's camera and the presets. */
+export const CAMERA_FOV = 24
+/** How far above a framed region's centre the eye sits (world units). */
+export const EYE_RISE = 0.6
+/** Distance margin around a framed region. */
+const CAMERA_MARGIN = 1.1
+/** z of the plank centres: the point the cameras look at. */
+const CENTER_Z = BACK_Z + PLANK_DEPTH / 2
 /** Margin added around the framed region, in world units. */
 const CAMERA_PAD = 0.3
 /** Smallest framed height, so a single case does not fill the screen. */
@@ -65,17 +69,23 @@ export function shapeFor(item) {
 
 const round = (n) => Math.round(n * 1e6) / 1e6
 
-/** A camera that frames the box [minX, maxX] x [minY, maxY] on the front plane. */
-function frame(minX, maxX, minY, maxY) {
+/**
+ * A camera that frames the box [minX, maxX] x [minY, maxY] on the front plane
+ * for a canvas of `aspect`: the scene's own fit (`FitCamera`), with its fov,
+ * margin and eye rise.
+ */
+function frame(minX, maxX, minY, maxY, aspect) {
   const height = Math.max(maxY - minY + CAMERA_PAD * 2, CAMERA_MIN_HEIGHT)
   const width = maxX - minX + CAMERA_PAD * 2
-  const needed = Math.max(height, width / CAMERA_ASPECT)
-  const distance = needed / 2 / Math.tan((CAMERA_FOV * Math.PI) / 360)
+  const t = Math.tan((CAMERA_FOV * Math.PI) / 360)
+  const distance =
+    Math.max(height / 2 / t, width / 2 / (t * aspect)) * CAMERA_MARGIN +
+    PLANK_DEPTH / 2
   const cx = round((minX + maxX) / 2)
   const cy = round((minY + maxY) / 2)
   return {
-    position: [cx, cy, round(distance)],
-    target: [cx, cy, BACK_Z / 2],
+    position: [cx, round(cy + EYE_RISE), round(CENTER_Z + distance)],
+    target: [cx, cy, CENTER_Z],
   }
 }
 
@@ -142,7 +152,8 @@ function chooseRowWidth(items, aspect, gap) {
  *
  * @param {Array<object>} items Games, in display order.
  * @param {{ aspect?: number, rowWidth?: number, gap?: number }} [options]
- *   `aspect` defaults to 4/3 and is ignored when `rowWidth` is given.
+ *   `aspect` defaults to 4/3; with a `rowWidth` it no longer shapes the
+ *   layout but still sets the cameras' fit.
  * @returns {{
  *   slots: Array<{ id: *, index: number, row: number, shape: string,
  *     size: number[], position: number[] }>,
@@ -199,10 +210,10 @@ export function layoutShelf(
       minY = Math.min(minY, s.position[1] - s.size[1] / 2)
       maxY = Math.max(maxY, s.position[1] + s.size[1] / 2)
     }
-    return frame(minX, maxX, minY, maxY)
+    return frame(minX, maxX, minY, maxY, aspect)
   }
 
-  const all = frame(-rowWidth / 2, rowWidth / 2, 0, bounds.height)
+  const all = frame(-rowWidth / 2, rowWidth / 2, 0, bounds.height, aspect)
   const subset = (pred) =>
     frameSlots(slots.filter((_, i) => pred(placed[i].it))) ?? all
 

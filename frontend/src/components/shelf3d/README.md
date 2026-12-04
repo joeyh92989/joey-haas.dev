@@ -14,7 +14,7 @@ reaches the entry chunk.
 | `Bookcase.jsx` | Frame (planks, ceiling, sides, backplate) from a `layoutShelf` layout, plus `<Cases>`. Exports `frameOf(layout)`. |
 | `Cases.jsx` | Maps the layout's slots to `<Case>`, keyed by game id. |
 | `Case.jsx` | One game's case: an `Outlined` box at its slot, filled by shape (`switch` accent, `n64` highlight, others surface). Memoised. Props `{ slot, item, number, tokens }`; #714 swaps the material, #715 adds hover. |
-| `Outlined.jsx` | A box: toon fill, inverted hull (silhouette outline, `OUTLINE_OFFSET` 0.028) and `EdgesGeometry` crease lines. Keep neighbours at least that far apart. Disposes materials and geometry on change. |
+| `Outlined.jsx` | A box: toon fill, inverted hull (silhouette outline, `OUTLINE_OFFSET` 0.028) and `EdgesGeometry` crease lines. Keep neighbours at least that far apart, except cases on one shelf: their gap (0.012) is under the hull, so neighbouring hulls overlap into one shared ink line by design, and #715's pull-out moves the whole case with its hull. The hull and crease lines are not raycast targets (`raycast` is a no-op): only the fill is hit. Disposes materials and geometry on change. |
 | `toon.js` | `gradientMap(steps)` (cached, nearest-filtered; three steps are 64, 153, 255), `toonMaterial(color)`, `outlineMaterial(color)`, `edgeMaterial(color)`. |
 | `ShelfErrorBoundary.jsx` | Shows `fallback` when the scene throws. A lost context (`webglcontextlost`) only blanks the canvas; #715 will handle it. |
 
