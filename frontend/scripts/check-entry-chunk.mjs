@@ -1,7 +1,10 @@
-// Fails when the built entry chunk contains tailwind-merge (the `cn` package),
-// which adds ~30KB raw to every page (#530). Run after `npm run build`:
+// Two build guards, run after `npm run build`:
 //   node scripts/check-entry-chunk.mjs [dist]
-import { readFileSync } from 'node:fs'
+// 1. The built entry chunk must not contain tailwind-merge (the `cn` package),
+//    which adds ~30KB raw to every page (#530).
+// 2. A public route chunk must not statically import an admin class module,
+//    directly or through another chunk (#727): a visitor would download it.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -19,6 +22,106 @@ export function findMarkers(text) {
   return MARKERS.filter((marker) => text.includes(marker))
 }
 
+/** Public route chunks, by the name Vite gives them (`Item-<hash>.js`). */
+export const PUBLIC_CHUNKS = [
+  'Item',
+  'Games',
+  'Comics',
+  'Home',
+  'Next',
+  'MonthInReview',
+]
+
+/** Admin-only class modules no public route chunk may load. */
+export const ADMIN_CLASS_CHUNKS = [
+  'closetClasses',
+  'adminDataClasses',
+  'adminShelfClasses',
+]
+
+/**
+ * Known leaks, `{ chunk: [admin chunk, ...] }`.
+ * TODO(#727): Next loads closetClasses through WrapUpSheet,
+ * RecommendationCard and SwapSheet, which take `btn` and `chipBtn` from it.
+ * Fixing that means moving the shared button looks out of the admin module,
+ * which touches most of the closet; its own change.
+ */
+export const EXCEPTIONS = { Next: ['closetClasses'] }
+
+/**
+ * The files a chunk imports statically (`import"./x.js"`, `from"./x.js"`).
+ * Dynamic `import("./x.js")` does not count: it loads on demand.
+ */
+export function staticImports(text) {
+  const found = new Set()
+  for (const m of text.matchAll(
+    /(?:\bimport|\bfrom)\s*["']\.\/([^"']+\.js)["']/g,
+  ))
+    found.add(m[1])
+  return [...found]
+}
+
+/** The chunk name of a built file: `adminDataClasses-uS00il6X.js` -> `adminDataClasses`. */
+export function chunkName(file) {
+  return file.replace(/\.js$/, '').replace(/-[\w-]{8}$/, '')
+}
+
+/**
+ * The admin class chunks a chunk loads, following static imports through
+ * other chunks. `read(file)` returns a chunk's text, or null when absent.
+ * Returns `[{ admin, via }]`, `via` being the importing file's name.
+ */
+export function adminLeaks(file, read, admin = ADMIN_CLASS_CHUNKS) {
+  const leaks = []
+  const seen = new Set([file])
+  const queue = [file]
+  while (queue.length > 0) {
+    const current = queue.shift()
+    const text = read(current)
+    if (text == null) continue
+    for (const dep of staticImports(text)) {
+      const name = chunkName(dep)
+      if (admin.includes(name)) {
+        leaks.push({ admin: name, via: chunkName(current) })
+        continue
+      }
+      if (!seen.has(dep)) {
+        seen.add(dep)
+        queue.push(dep)
+      }
+    }
+  }
+  return leaks
+}
+
+function checkPublicChunks(dist) {
+  const assets = join(dist, 'assets')
+  const files = readdirSync(assets).filter((f) => f.endsWith('.js'))
+  const read = (f) =>
+    existsSync(join(assets, f)) ? readFileSync(join(assets, f), 'utf8') : null
+  const problems = []
+  for (const name of PUBLIC_CHUNKS) {
+    const file = files.find((f) => chunkName(f) === name)
+    if (!file) {
+      console.log(`${name}: no chunk of its own (bundled elsewhere), skipped`)
+      continue
+    }
+    const allowed = EXCEPTIONS[name] ?? []
+    for (const { admin, via } of adminLeaks(file, read)) {
+      if (allowed.includes(admin)) continue
+      const line = `${file} loads ${admin} (via ${via})`
+      if (!problems.includes(line)) problems.push(line)
+    }
+  }
+  if (problems.length > 0) {
+    console.error(
+      `A public route chunk imports an admin class module (#727):\n  ${problems.join('\n  ')}\nSplit the admin parts out of the public component, or list a known leak in EXCEPTIONS with its issue.`,
+    )
+    process.exit(1)
+  }
+  console.log(`public chunks: no admin class imports`)
+}
+
 function main(dist) {
   const html = readFileSync(join(dist, 'index.html'), 'utf8')
   const path = entryChunkPath(html)
@@ -31,6 +134,7 @@ function main(dist) {
     process.exit(1)
   }
   console.log(`${path}: no tailwind-merge`)
+  checkPublicChunks(dist)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
