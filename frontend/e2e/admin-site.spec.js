@@ -223,10 +223,10 @@ test('3D shelf: keyboard select, drawer, Next, Escape, axe', async ({
   await page.keyboard.press('Enter')
   await expect(list).toBeFocused()
   await page.keyboard.press('ArrowDown')
-  const options = page.getByRole('option')
+  const options = list.getByRole('option')
   const first = await options.first().getAttribute('aria-label')
   await expect(options.first()).toHaveAttribute('aria-selected', 'true')
-  const drawer = page.getByRole('region')
+  const drawer = page.locator('[aria-labelledby="shelf3d-drawer-title"]')
   await expect(drawer).toBeVisible()
   await expect(list).toBeFocused()
   const title = await drawer.getByRole('heading').textContent()
@@ -248,6 +248,43 @@ test('3D shelf: keyboard select, drawer, Next, Escape, axe', async ({
   await expect(drawer).toHaveCount(0)
   await expect(list).toBeFocused()
   expect(await axe()).toEqual([])
+})
+
+// #718: searching dims the other cases and the list keeps only the matches;
+// clearing the search brings every game back.
+test('3D shelf: search narrows the list and the count, clearing restores', async ({
+  page,
+}) => {
+  const items = JSON.parse(
+    readFileSync(
+      resolve(import.meta.dirname, 'fixtures/snapshot/items.json'),
+      'utf8',
+    ),
+  )
+  const games = items.filter((item) => item.type === 'game')
+  expect(games.length).toBeGreaterThan(1)
+  await page.route('**/snapshot/items.json', (route) =>
+    route.fulfill({ json: items }),
+  )
+  await page.route('**/api/public/items', (route) =>
+    route.fulfill({ json: items }),
+  )
+  await page.goto('/shelf/3d')
+  const list = page.getByRole('listbox', { name: 'Games on the shelf' })
+  const options = list.getByRole('option')
+  await expect(options).toHaveCount(games.length)
+  const count = page.locator('.resultbar .result')
+  await expect(count).toContainText(`${games.length} games`)
+
+  const search = page.getByRole('searchbox', { name: 'Search games' })
+  await search.fill(games[0].title)
+  await expect(count).toContainText(`1 of ${games.length} games`)
+  await expect(options).toHaveCount(1)
+  await expect(options.first()).toHaveAccessibleName(new RegExp(games[0].title))
+
+  await search.fill('')
+  await expect(count).toContainText(`${games.length} games`)
+  await expect(options).toHaveCount(games.length)
 })
 
 // Review shots: set E2E_SHOT_DIR to save each state at the four widths in
