@@ -1,0 +1,121 @@
+/**
+ * Spine textures for the 3D shelf (#714): draws each item's spine once per
+ * theme, after the web fonts are ready, and disposes the old ones on a theme
+ * change and on unmount.
+ *
+ * This file does not import `three`: the scene passes `make(canvas)` (for
+ * example a `CanvasTexture` with sRGB colour space and anisotropy 4) and
+ * `dispose(texture)`, which keeps the hook testable and out of the main chunk.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createSpineCache } from '../../lib/spineCache.js'
+import { drawSpine, SPINE_HEIGHT, SPINE_WIDTH } from '../../lib/spineTexture.js'
+
+/** Sizes the fonts are loaded at before the first draw. */
+const FONT_SIZES = [18, 22, 28, 40]
+
+function defaultCanvas() {
+  const canvas = document.createElement('canvas')
+  canvas.width = SPINE_WIDTH
+  canvas.height = SPINE_HEIGHT
+  return canvas
+}
+
+/** Resolve once the document's fonts, and the spine fonts, are loaded. */
+async function fontsReady(fonts) {
+  const set = typeof document === 'undefined' ? null : document.fonts
+  if (!set) return
+  try {
+    await Promise.all([
+      set.ready,
+      ...FONT_SIZES.flatMap((size) => [
+        set.load(`600 ${size}px "${fonts.display}"`),
+        set.load(`500 ${size}px "${fonts.mono}"`),
+      ]),
+    ])
+  } catch {
+    // A font that fails to load falls back to the stack; draw anyway.
+  }
+}
+
+/**
+ * @param {object} options
+ * @param {Array<{ id: any }>} options.items Items on the shelf.
+ * @param {Map<any, number>} options.numbers Catalogue number by item id.
+ * @param {string} options.theme `dark` or `light`; the cache key.
+ * @param {object} options.tokens Resolved colours for `drawSpine`.
+ * @param {{ mono: string, display: string }} options.fonts
+ * @param {(canvas: HTMLCanvasElement) => any} options.make Texture factory.
+ * @param {(texture: any) => void} options.dispose Texture disposer.
+ * @param {typeof drawSpine} [options.draw] Defaults to `drawSpine`.
+ * @param {() => HTMLCanvasElement} [options.createCanvas]
+ * @returns {{ ready: boolean, getTexture: (id: any) => any }} `ready` turns
+ *   true once the current theme's textures are built; `getTexture` returns
+ *   the current theme's texture for an id, or `undefined` before then.
+ */
+export function useSpineTextures({
+  items,
+  numbers,
+  theme,
+  tokens,
+  fonts,
+  make,
+  dispose,
+  draw = drawSpine,
+  createCanvas = defaultCanvas,
+}) {
+  // The cache is built in an effect, and its callbacks read the latest
+  // options from a ref, so a new `tokens` object never rebuilds the cache.
+  const latestRef = useRef({})
+  const cacheRef = useRef(null)
+  const [builtTheme, setBuiltTheme] = useState(null)
+
+  useEffect(() => {
+    latestRef.current = { make, dispose, draw, createCanvas, tokens, fonts }
+  })
+
+  useEffect(() => {
+    const cache = createSpineCache({
+      make: ({ item, number }) => {
+        const o = latestRef.current
+        const canvas = o.createCanvas()
+        o.draw(canvas.getContext('2d'), {
+          item,
+          number,
+          tokens: o.tokens,
+          fonts: o.fonts,
+        })
+        return o.make(canvas)
+      },
+      dispose: (tex) => latestRef.current.dispose(tex),
+    })
+    cacheRef.current = cache
+    return () => {
+      cache.clear()
+      cacheRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    cacheRef.current.setTheme(theme)
+    fontsReady(fonts).then(() => {
+      const cache = cacheRef.current
+      if (cancelled || !cache) return
+      cache.prune(items.map((item) => item.id))
+      for (const item of items) {
+        cache.get(item.id, theme, { item, number: numbers.get(item.id) })
+      }
+      setBuiltTheme(theme)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [items, numbers, theme, fonts])
+
+  const getTexture = useCallback(
+    (id) => cacheRef.current?.peek(id, theme),
+    [theme],
+  )
+  return { ready: builtTheme === theme, getTexture }
+}
