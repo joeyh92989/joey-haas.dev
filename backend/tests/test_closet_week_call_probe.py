@@ -412,3 +412,34 @@ def test_thinking_is_a_checked_level():
 
     assert argparse.BooleanOptionalAction  # --no-rank-images-on exists
     del args
+
+
+def test_the_answers_dates_are_recorded_and_printed_when_a_day_is_missing():
+    days = week()
+    answer = good_answer(days)
+    answer["days"][0]["date"] = "Tuesday, 2026-11-10"
+    answer["days"].append({"outfits": []})
+    report = {
+        "start": START.isoformat(),
+        "week": probe.week_summary(days),
+        **asyncio.run(probe.measure(days, {"flash": FakeProvider(answer)}, 1, False)),
+        "quota": probe.quota_table(("flash",)),
+    }
+    call = report["calls"][0]
+    assert call["answer_days_count"] == 8
+    assert call["answer_dates"][0] == "Tuesday, 2026-11-10"
+    assert call["answer_dates"][-1] is None
+    assert call["days_passing"] == 6
+    text = "\n".join(probe.summary_lines(report))
+    assert "answer returned 8 days, dates: ['Tuesday, 2026-11-10'" in text
+    ok = {
+        **report,
+        "calls": [
+            asyncio.run(
+                probe.measure(
+                    days, {"flash": FakeProvider(good_answer(days))}, 1, False
+                )
+            )["calls"][0]
+        ],
+    }
+    assert "answer returned" not in "\n".join(probe.summary_lines(ok))
