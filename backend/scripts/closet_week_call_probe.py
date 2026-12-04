@@ -217,6 +217,15 @@ def week_prompt(
     return "\n".join(lines), images, maps
 
 
+def answer_dates(answer: Any) -> list[Any]:
+    """The `date` of each entry the answer returned, in order and as returned
+    (None for an entry with none). No garment names."""
+    entries = answer.get("days") if isinstance(answer, dict) else None
+    if not isinstance(entries, list):
+        return []
+    return [e.get("date") if isinstance(e, dict) else None for e in entries]
+
+
 def photos_wanted(days: list[Day]) -> int:
     """Garments with a thumbnail across the week (each once), before the
     week's byte budget trims any."""
@@ -521,6 +530,8 @@ async def call_once(
         seconds=seconds,
         ok=True,
         **_seen(seen),
+        answer_dates=answer_dates(answer),
+        answer_days_count=len(answer_dates(answer)),
         days_passing=sum(1 for v in verdicts if v["ok"]),
         days=verdicts,
         **_flags(seconds),
@@ -742,6 +753,11 @@ def summary_lines(report: dict[str, Any]) -> list[str]:
             reasons = [
                 f"{v['date']}: {v['reason']}" for v in call["days"] if v["reason"]
             ]
+            if any("missing" in (v["reason"] or "") for v in call["days"]):
+                reasons.append(
+                    f"answer returned {call.get('answer_days_count')} days, "
+                    f"dates: {call.get('answer_dates')}"
+                )
         else:
             tail = f", FAILED {call['error']}"
             reasons = []
