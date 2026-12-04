@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import {
   ITEM_PLAYTHROUGHS,
   PLAYTHROUGHS_NOTE,
@@ -49,7 +55,6 @@ import SingleBookCard from '../components/SingleBookCard.jsx'
 import RunBox from '../components/RunBox.jsx'
 import RunLanes, { RunKey } from '../components/RunLanes.jsx'
 import PosterCard from '../components/PosterCard.jsx'
-import PosterGrid from '../components/PosterGrid.jsx'
 import PlaythroughTable from '../components/PlaythroughTable.jsx'
 import Rating from '../components/Rating.jsx'
 import { apiFetch } from '../lib/api.js'
@@ -603,6 +608,64 @@ function ComicCards({
 }
 
 /**
+ * "More from this shelf" is at most eight record cards: two columns on a
+ * phone, four from 701px, so eight fill two rows and a title wraps in a
+ * column wide enough to read it (#704).
+ */
+const SIMILAR_GRID =
+  'm-0 grid list-none grid-cols-2 gap-(--grid-gap) p-0 min-[701px]:grid-cols-4'
+
+/**
+ * The description, clamped to six lines. "More" shows only when the clamp
+ * hides something (measured on layout and when the box resizes), or while
+ * expanded so "Less" stays reachable. On a phone the button is 44px tall.
+ */
+function Description({ text, expanded, onToggle }) {
+  const ref = useRef(null)
+  const [overflows, setOverflows] = useState(false)
+
+  useLayoutEffect(() => {
+    const node = ref.current
+    // Expanded, nothing is clamped to measure; the last answer stands.
+    if (!node || expanded) return
+    const measure = () => setOverflows(node.scrollHeight > node.clientHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [text, expanded])
+
+  return (
+    <div className="item-description-wrap mb-5 max-w-[min(45rem,68ch)]">
+      <p
+        ref={ref}
+        className={
+          expanded
+            ? 'item-description m-0 mb-1'
+            : `item-description clamp-6 ${CLAMP_6} m-0 mb-1`
+        }
+      >
+        {text}
+      </p>
+      {(overflows || expanded) && (
+        <button
+          type="button"
+          className={cx(
+            buttonVariants({ variant: 'link', size: 'bare' }),
+            'max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:min-w-11 max-[700px]:items-center',
+          )}
+          aria-expanded={expanded}
+          onClick={onToggle}
+        >
+          {expanded ? 'Less' : 'More'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/**
  * One public item: `/shelf/:id`.
  *
  * Keyed on the id so that following a "More from this shelf" card, which
@@ -989,27 +1052,11 @@ function ItemView({
       )}
 
       {description && !comic && (
-        <div className="item-description-wrap mb-5 max-w-[min(45rem,68ch)]">
-          <p
-            className={
-              expanded
-                ? 'item-description m-0 mb-1'
-                : `item-description clamp-6 ${CLAMP_6} m-0 mb-1`
-            }
-          >
-            {description}
-          </p>
-          {/* Always offered: overflow cannot be measured before layout, and a
-              button that changes nothing on a short text is harmless. */}
-          <button
-            type="button"
-            className={buttonVariants({ variant: 'link', size: 'bare' })}
-            aria-expanded={expanded}
-            onClick={onToggleDescription}
-          >
-            {expanded ? 'Less' : 'More'}
-          </button>
-        </div>
+        <Description
+          text={description}
+          expanded={expanded}
+          onToggle={onToggleDescription}
+        />
       )}
 
       <Tiles item={item} detail={detail} />
@@ -1045,13 +1092,13 @@ function ItemView({
       {similar.length > 0 && (
         <section className="item-similar" aria-label="More from this shelf">
           <h2 className={SECTION_H2}>More from this shelf</h2>
-          <PosterGrid
-            items={similar}
-            size="compact"
-            renderCard={(card) => (
-              <PosterCard item={card} to={itemPath(card)} />
-            )}
-          />
+          <ul className={SIMILAR_GRID}>
+            {similar.map((card) => (
+              <li key={card.id}>
+                <PosterCard record item={card} to={itemPath(card)} />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </article>
