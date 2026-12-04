@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { useCaseFill } from './caseFill.js'
 import Outlined from './Outlined.jsx'
 
-/** Fill token per case shape, until spine art (#714) replaces it. */
+/** Plain face colour token per case shape. */
 const SHAPE_COLOR = { switch: 'accent', n64: 'highlight' }
 
 /**
@@ -11,9 +11,10 @@ const SHAPE_COLOR = { switch: 'accent', n64: 'highlight' }
  * @param {object} props
  * @param {{ position: number[], size: number[], shape: string }} props.slot -
  *   A `layoutShelf` slot.
- * @param {object} [props.item] - The game row (for #714 spines and #715
- *   hover); unused for now.
- * @param {number} [props.number] - The game's catalogue number; unused for now.
+ * @param {object} [props.item] - The game row (for #715 hover); the spine is
+ *   drawn from it in `Cases`.
+ * @param {number} [props.number] - The game's catalogue number (drawn on the
+ *   spine in `Cases`).
  * @param {import('three').Texture} [props.spine] - The spine texture, once
  *   drawn; the +z face shows it.
  * @param {object} props.tokens - `readTokens` value, passed down once rather
@@ -26,6 +27,7 @@ function Case({ slot, spine, tokens }) {
       position={slot.position}
       size={slot.size}
       fill={fill}
+      shared
       outline={tokens.outline}
     />
   )
