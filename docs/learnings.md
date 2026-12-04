@@ -1,5 +1,17 @@
 # Learnings
 
+### 2026-12-04 · lesson · A phone target on links in a row goes on the row's items, and a regenerated baseline is read before it is trusted
+#702 gave breadcrumb links `inline-flex min-h-11 items-center` under 700px. The links' text centred in 44px while the plain current crumb and its `/` separator stayed at the top of the line, so on a phone the trail stepped up at its last item. Nothing failed: the baseline workflow regenerated the PNGs and CI went green. It was caught only by opening `phone/shelf-item-dark.png` after the run. The fix put the target on every `li` of the list. Open the regenerated baselines of every page the change touches before the empty commit that reruns CI.
+PR #726
+
+### 2026-12-04 · lesson · A cancelled Deploy API run after a merge train is usually superseded, not failed
+`deploy.yml` uses `concurrency: deploy-api` with `cancel-in-progress: false`. GitHub keeps one pending run per group, so merging a second PR while the first one's deploy waits on CI cancels the first pending run. The later run deploys `main` with both commits. Check that the later run is green and that its SHA contains the earlier merge before calling it a failure.
+PR #726 · PR #730
+
+### 2026-12-04 · decision · Public route chunks are checked for admin class modules after every build
+The public item page loaded `closetClasses`, `adminDataClasses` and `adminShelfClasses` two hops away, through `PlaythroughTable`'s edit rows. A source grep of the page would not have seen it. `check-entry-chunk.mjs` now follows the built chunk graph from each public route chunk. Shared button looks moved to `ui/button-looks.js`, and a component used on both sides splits its admin parts into their own file.
+PR #724 · PR #730 · PR #732 · frontend/CLAUDE.md
+
 ### 2026-12-01 · lesson · A design PR owes its visual baselines, and Home's moves with the changelog date
 Four of the sweep's design PRs went red only on `e2e/visual.spec.js`: each changed a page the suite pins. Baselines are regenerated on the CI runner (`update-visual-baselines.yml --ref <branch>`, then an empty commit to rerun CI), never on the Mac. Home's baseline also changes whenever the newest changelog date changes, because "Last shipped" is masked by the link's box and a different date is a different box width. Two PRs that both regenerate baselines conflict on the PNGs: take main's on rebase and regenerate again.
 PR #691 · PR #694 · PR #696 · docs/planning/2026-12-01-open-issues-sweep-design.md
