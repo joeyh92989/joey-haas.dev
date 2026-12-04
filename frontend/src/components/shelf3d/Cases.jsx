@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
+import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
 import Case from './Case.jsx'
+import { useShelfSelectionState } from './SelectionContext.jsx'
 import { useSpineTextures } from './useSpineTextures.js'
 
 const NO_NUMBERS = new Map()
@@ -18,7 +20,10 @@ function disposeTexture(texture) {
 }
 
 /**
- * Every slot of a layout as a `Case`, keyed by game id.
+ * Every slot of a layout as a `Case`, keyed by game id. Reads the selection
+ * state once and hands each case plain booleans, so a hover change re-renders
+ * the two cases it concerns, not all of them. Hover does not count while a
+ * case is selected (the pull would cut through it).
  *
  * @param {object} props
  * @param {Array<{ id: *, position: number[], size: number[], shape: string }>} props.slots
@@ -27,6 +32,8 @@ function disposeTexture(texture) {
  * @param {object} props.tokens
  */
 export default function Cases({ slots, items, numbers = NO_NUMBERS, tokens }) {
+  const reduced = usePrefersReducedMotion()
+  const { hoveredId, selectedId } = useShelfSelectionState()
   const byId = new Map(items.map((item) => [item.id, item]))
   const ink = useMemo(
     () => ({
@@ -55,6 +62,9 @@ export default function Cases({ slots, items, numbers = NO_NUMBERS, tokens }) {
       number={numbers.get(slot.id)}
       spine={getTexture(slot.id)}
       tokens={tokens}
+      reduced={reduced}
+      hovered={selectedId == null && hoveredId === slot.id}
+      selected={selectedId === slot.id}
     />
   ))
 }

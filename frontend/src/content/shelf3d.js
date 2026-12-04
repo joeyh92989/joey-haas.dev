@@ -5,4 +5,20 @@ export const shelf3dCopy = {
   fallbackLine: 'The spines view shows the same games.',
   fallbackAction: 'Open the spines view',
   fallbackTo: '/shelf/games?view=spines',
+  // A lost WebGL context blanks the canvas; this line replaces it (#715).
+  lostLine:
+    'The 3D view stopped, most likely because the graphics driver reset.',
+  lostAction: 'Reload the page',
+  presetsLabel: 'Camera view',
 }
+
+// Camera presets above the canvas (#715); `empty` shows when none match.
+export const shelf3dPresets = [
+  { name: 'all', label: 'All', empty: 'No games on the shelf.' },
+  {
+    name: 'playing',
+    label: 'Playing',
+    empty: 'Nothing is being played right now.',
+  },
+  { name: 'favorites', label: 'Favorites', empty: 'No favorites yet.' },
+]

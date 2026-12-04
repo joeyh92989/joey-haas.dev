@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Button } from '../components/ui/button.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import Scene from '../components/shelf3d/Scene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
-import { shelf3dCopy } from '../content/shelf3d.js'
+import { shelf3dCopy, shelf3dPresets } from '../content/shelf3d.js'
+import { SelectionProvider } from '../components/shelf3d/SelectionContext.jsx'
+import { presetCounts } from '../lib/shelf3dCamera.js'
 import { layoutShelf } from '../lib/shelf3dLayout.js'
 import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
@@ -18,6 +21,8 @@ export default function Shelf3D() {
   const { itemsRead, failed, liveItems, retry, visible, numbers } =
     useGamesShelf()
   const [stage, aspect] = useElementAspect()
+  const [preset, setPreset] = useState(null)
+  const counts = presetCounts(visible)
   // Keyed on what the layout reads, not on `visible`'s identity (a fresh array
   // every render), so the slots keep their identity and memo(Case) hits.
   const layoutKey = visible
@@ -55,14 +60,50 @@ export default function Shelf3D() {
       ) : (
         <>
           <LoadState failed={failed} stale live={liveItems} onRetry={retry} />
-          <ShelfErrorBoundary fallback={fallback}>
+          <SelectionProvider>
             <div
-              ref={stage}
-              className="aspect-[3/4] max-h-[75vh] w-full md:aspect-[4/3]"
+              role="group"
+              aria-label={shelf3dCopy.presetsLabel}
+              className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1"
             >
-              <Scene layout={layout} items={visible} numbers={numbers} />
+              {shelf3dPresets.map(({ name, label, empty }) => {
+                const none = counts[name] === 0
+                return (
+                  <span key={name} className="inline-flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={none}
+                      aria-pressed={(preset?.name ?? 'all') === name}
+                      onClick={() =>
+                        setPreset((p) => ({ name, n: (p?.n ?? 0) + 1 }))
+                      }
+                    >
+                      {label}
+                    </Button>
+                    {none && (
+                      <span className="text-sm text-muted-foreground">
+                        {empty}
+                      </span>
+                    )}
+                  </span>
+                )
+              })}
             </div>
-          </ShelfErrorBoundary>
+            <ShelfErrorBoundary fallback={fallback}>
+              <div
+                ref={stage}
+                className="aspect-[3/4] max-h-[75vh] w-full md:aspect-[4/3]"
+              >
+                <Scene
+                  layout={layout}
+                  items={visible}
+                  numbers={numbers}
+                  preset={preset}
+                />
+              </div>
+            </ShelfErrorBoundary>
+          </SelectionProvider>
         </>
       )}
     </section>
