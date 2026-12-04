@@ -114,6 +114,13 @@ None (flagged route).
   toggle the theme ten times and confirm `renderer.info.memory.textures` returns to the
   same count (log it in the PR).
 
+#### Task 5: dark-theme frame contrast
+
+- #712 shipped with dark planks and ink both `--sunken`, so the frame reads as one dark
+  mass and the case outlines show only against the backplate. Try `--line` or `--surface`
+  for the dark planks and sides (keep the light theme as it is), and pick whichever gives
+  visible ink separation with the spines on. Before/after dark screenshots in the PR.
+
 ### Checks
 
 From `frontend/`: `npm run lint`, `npm run format:check`, `npm test`,
