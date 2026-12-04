@@ -10,6 +10,12 @@ export const shelf3dCopy = {
     'The 3D view stopped, most likely because the graphics driver reset.',
   lostAction: 'Reload the page',
   presetsLabel: 'Camera view',
+  skipLink: 'Skip to the list of games',
+  listLabel: 'Games on the shelf',
+  drawerOpen: 'Open the game page',
+  drawerPrevious: 'Previous',
+  drawerNext: 'Next',
+  drawerClose: 'Close',
 }
 
 // Camera presets above the canvas (#715); `empty` shows when none match.
