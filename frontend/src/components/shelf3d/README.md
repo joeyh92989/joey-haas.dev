@@ -9,20 +9,21 @@ reaches the entry chunk.
 
 | File | What |
 |---|---|
-| `Scene.jsx` | The `<Canvas>`: fixed camera, one key light plus ambient, no shadows, `--bg` behind it. Takes an optional `layout`. |
+| `Scene.jsx` | The `<Canvas>` (`flat`, so no tone mapping): one key light plus ambient, no shadows, `--bg` behind it. Takes an optional `layout`. |
+| `FitCamera.jsx` | Fits the camera to the frame (`frameOf(layout)`), eye slightly above its centre, refitting when the frame or canvas changes. |
 | `Bookcase.jsx` | Frame (planks, sides, backplate) and the cases. Exports `placeholderLayout()`, twelve cases on two rows, until #713 supplies real slots. |
-| `Outlined.jsx` | A box in the toon material plus its inverted hull (an ink outline). Disposes materials when a colour changes. |
-| `toon.js` | `gradientMap(steps)` (cached, nearest-filtered), `toonMaterial(color)`, `outlineMaterial(color)`. |
-| `ShelfErrorBoundary.jsx` | Shows `fallback` when the scene throws (a refused or lost WebGL context). |
+| `Outlined.jsx` | A box: toon fill, inverted hull (silhouette outline, `OUTLINE_OFFSET` 0.028) and `EdgesGeometry` crease lines. Keep neighbours at least that far apart. Disposes materials and geometry on change. |
+| `toon.js` | `gradientMap(steps)` (cached, nearest-filtered; three steps are 64, 153, 255), `toonMaterial(color)`, `outlineMaterial(color)`, `edgeMaterial(color)`. |
+| `ShelfErrorBoundary.jsx` | Shows `fallback` when the scene throws. A lost context (`webglcontextlost`) only blanks the canvas; #715 will handle it. |
 
-Related: `lib/webgl.js` (`hasWebGL()`), `lib/shelf3dTheme.js` (`readTokens`),
+Related: `lib/webgl.js` (`hasWebGL()`: WebGL 2 only, releases its probe context), `lib/shelf3dTheme.js` (`readTokens`),
 `lib/useThemeTokens.js`.
 
 ## Units and coordinates
 
 1 world unit = 10 cm. The bookcase is centred on x = 0, y runs up from the
 lowest plank, case backs sit at z = -1.9 and the backplate at z = -1.95, and
-the camera looks down -z from z = +9. A game case is about 0.15 x 1.70 x 1.35.
+`FitCamera` places the camera in front of the frame, looking at its centre from slightly above. Placeholder cases rest 0.03 above their plank so outlines clear it; the backplate is 0.02 thick, 0.04 behind the case backs. A game case is about 0.15 x 1.70 x 1.35.
 
 ## The layout prop
 
@@ -38,7 +39,7 @@ the camera looks down -z from z = +9. A game case is about 0.15 x 1.70 x 1.35.
 ```
 
 `Bookcase` renders `planks`, derives the sides and backplate from `bounds`,
-and draws `cases`. #713 replaces `cases` with its real slots.
+and draws `cases`. Planks and sides use `--sunken`, the backplate `--surface`. #713 replaces `cases` with its real slots.
 
 ## Theme tokens
 

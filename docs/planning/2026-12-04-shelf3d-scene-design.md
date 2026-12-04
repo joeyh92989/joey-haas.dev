@@ -59,8 +59,8 @@ Files (all new unless noted):
 - **Material and colours in one hook** (`useThemeTokens`), so #714 and #715 read the same
   tokens and re-render on a theme change, with no scene reload. Materials are memoised on
   the colour and disposed when it changes.
-- **Inverted hull, no `EdgesGeometry` yet** (my call): one technique for v1; edge accents
-  can come later if the boxes look soft.
+- **Inverted hull and `EdgesGeometry` crease lines, both**, as the brief specifies: the hull
+  gives the silhouette, the edges the creases inside it.
 - **Guard by marker string** in `check-entry-chunk.mjs`, as it does for tailwind-merge,
   rather than a size budget: the spike showed the risk is an eager import, not growth.
 - **Fallback link** goes to `/shelf/games?view=spines`, per the story.
