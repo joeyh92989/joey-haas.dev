@@ -256,7 +256,14 @@ export default function RootLayout() {
 
   // setSignedIn lets AdminLayout tell the public pages when its own session
   // check or sign-out changes the answer (#646).
-  const context = { signedIn: Boolean(signedIn), setSignedIn: tellSignedIn }
+  // `session` tells 'checking' from 'out', which `signedIn` cannot (feature
+  // flags need it; lib/flags.js).
+  const session = signedIn === null ? 'checking' : signedIn ? 'in' : 'out'
+  const context = {
+    signedIn: Boolean(signedIn),
+    session,
+    setSignedIn: tellSignedIn,
+  }
 
   if (shell) {
     return (
