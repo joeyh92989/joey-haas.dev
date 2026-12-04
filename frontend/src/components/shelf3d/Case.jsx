@@ -3,6 +3,7 @@ import { memo, useEffect, useRef } from 'react'
 import { caseTarget } from '../../lib/shelf3dSelection.js'
 import { snap, step } from '../../lib/spring.js'
 import { useCaseFill } from './caseFill.js'
+import { useCoverTexture } from './useCoverTexture.js'
 import Outlined from './Outlined.jsx'
 import { useShelfSelectionActions } from './SelectionContext.jsx'
 
@@ -26,6 +27,9 @@ const OUTLINE_TOKEN = {
  */
 const TURN_TOWARD_CAMERA = -1
 
+/** A hover asks for the cover only after this long, so a sweep requests none. */
+const HOVER_COVER_MS = 150
+
 /** Pointer travel (px, down to up) above which a click is a drag. */
 const DRAG_PX = 4
 
@@ -44,6 +48,8 @@ const REST_SPEED = 1e-3
  * @param {object} props
  * @param {{ id: *, position: number[], size: number[], shape: string }} props.slot -
  *   A `layoutShelf` slot.
+ * @param {{ id: *, cover_url?: string|null }} [props.item] - The game, for its cover.
+ * @param {{ get: Function }} [props.covers] - The scene's cover cache.
  * @param {import('three').Texture} [props.spine] - The spine texture, once
  *   drawn; the +z face shows it.
  * @param {object} props.tokens - `readTokens` value, passed down once rather
@@ -55,14 +61,26 @@ const REST_SPEED = 1e-3
  */
 function Case({
   slot,
+  item,
   spine,
+  covers,
   tokens,
   reduced = false,
   hovered = false,
   selected = false,
 }) {
   const { hover, unhover, select } = useShelfSelectionActions()
-  const fill = useCaseFill(tokens[SHAPE_COLOR[slot.shape] ?? 'surface'], spine)
+  const cover = useCoverTexture(item, {
+    active: selected || hovered,
+    delayMs: selected ? 0 : HOVER_COVER_MS,
+    cache: covers,
+  })
+  const fill = useCaseFill(
+    tokens[SHAPE_COLOR[slot.shape] ?? 'surface'],
+    spine,
+    cover,
+    slot.size[2] / slot.size[1],
+  )
   const target = caseTarget(
     {
       hoveredId: hovered ? slot.id : null,
