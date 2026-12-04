@@ -26,11 +26,27 @@ export function padNumber(n, width = 3) {
 
 /** `text` cut at the end, plus an ellipsis, until it fits `maxWidth`. */
 function ellipsise(text, size, measure, maxWidth) {
+  if (measure(text + ELLIPSIS, size) <= maxWidth) return text + ELLIPSIS
   let t = text
   while (t.length > 0 && measure(t + ELLIPSIS, size) > maxWidth) {
     t = t.slice(0, -1)
   }
   return t + ELLIPSIS
+}
+
+/**
+ * `text` plus an ellipsis, dropping whole words from the end until it fits;
+ * characters are trimmed only when a single word is left.
+ */
+function ellipsiseWords(text, size, measure, maxWidth) {
+  const words = text.split(' ')
+  while (
+    words.length > 1 &&
+    measure(words.join(' ') + ELLIPSIS, size) > maxWidth
+  ) {
+    words.pop()
+  }
+  return ellipsise(words.join(' '), size, measure, maxWidth)
 }
 
 /** Greedy wrap at spaces; `null` when a single word is wider than the line. */
@@ -103,7 +119,7 @@ export function fitTitle(
   const out = line ? [...lines, line] : lines
   if (i < words.length) {
     const last = out[out.length - 1]
-    out[out.length - 1] = ellipsise(
+    out[out.length - 1] = ellipsiseWords(
       last.endsWith(ELLIPSIS) ? last.slice(0, -1) : last,
       size,
       measure,

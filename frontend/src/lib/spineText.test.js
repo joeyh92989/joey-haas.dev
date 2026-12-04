@@ -97,4 +97,22 @@ describe('fitTitle', () => {
   it('accepts custom sizes', () => {
     expect(fitTitle('Hi', { ...base, sizes: [30, 20] }).size).toBe(30)
   })
+
+  it('drops whole words, not letters, to fit the ellipsis', () => {
+    const r = fitTitle('alpha beta gamma delta epsilon zeta eta theta', {
+      ...base,
+      maxWidth: 100,
+      maxLines: 2,
+      sizes: [20],
+    })
+    expect(r.lines.length).toBe(2)
+    const last = r.lines[1]
+    expect(last.endsWith('…')).toBe(true)
+    for (const word of last.slice(0, -1).split(' ').filter(Boolean)) {
+      expect(
+        'alpha beta gamma delta epsilon zeta eta theta'.split(' '),
+      ).toContain(word)
+    }
+    for (const l of r.lines) expect(measure(l, 20)).toBeLessThanOrEqual(100)
+  })
 })
