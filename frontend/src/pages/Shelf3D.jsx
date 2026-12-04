@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../components/ui/button.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import PageHeader from '../components/PageHeader.jsx'
+import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
 import Scene from '../components/shelf3d/Scene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
 import { shelf3dCopy, shelf3dPresets } from '../content/shelf3d.js'
-import { SelectionProvider } from '../components/shelf3d/SelectionContext.jsx'
+import ShelfList from '../components/shelf3d/ShelfList.jsx'
+import {
+  SelectionProvider,
+  useShelfSelection,
+} from '../components/shelf3d/SelectionContext.jsx'
 import { presetCounts } from '../lib/shelf3dCamera.js'
 import { layoutShelf } from '../lib/shelf3dLayout.js'
 import { useElementAspect } from '../lib/useElementAspect.js'
@@ -61,51 +66,145 @@ export default function Shelf3D() {
         <>
           <LoadState failed={failed} stale live={liveItems} onRetry={retry} />
           <SelectionProvider>
-            <div
-              role="group"
-              aria-label={shelf3dCopy.presetsLabel}
-              className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1"
-            >
-              {shelf3dPresets.map(({ name, label, empty }) => {
-                const none = counts[name] === 0
-                return (
-                  <span key={name} className="inline-flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={none}
-                      aria-pressed={(preset?.name ?? 'all') === name}
-                      onClick={() =>
-                        setPreset((p) => ({ name, n: (p?.n ?? 0) + 1 }))
-                      }
-                    >
-                      {label}
-                    </Button>
-                    {none && (
-                      <span className="text-sm text-muted-foreground">
-                        {empty}
-                      </span>
-                    )}
-                  </span>
-                )
-              })}
-            </div>
-            <ShelfErrorBoundary fallback={fallback}>
-              <div
-                ref={stage}
-                className="aspect-[3/4] max-h-[75vh] w-full md:aspect-[4/3]"
-              >
-                <Scene
-                  layout={layout}
-                  items={visible}
-                  numbers={numbers}
-                  preset={preset}
-                />
-              </div>
-            </ShelfErrorBoundary>
+            <ShelfBody
+              visible={visible}
+              numbers={numbers}
+              layout={layout}
+              stage={stage}
+              counts={counts}
+              preset={preset}
+              setPreset={setPreset}
+              fallback={fallback}
+            />
           </SelectionProvider>
         </>
       )}
     </section>
+  )
+}
+
+const STAGE_ID = 'shelf3d-stage'
+const LIST_ID = 'shelf3d-list'
+const TITLE_ID = 'shelf3d-drawer-title'
+
+/**
+ * The page's body, inside the selection provider: the canvas, and beside it
+ * (below it on a phone) the drawer and the list, all on one selection.
+ */
+function ShelfBody({
+  visible,
+  numbers,
+  layout,
+  stage,
+  counts,
+  preset,
+  setPreset,
+  fallback,
+}) {
+  const { selectedId, select, deselect } = useShelfSelection()
+  // Where focus goes back to on close: the list after a list selection, the
+  // canvas wrapper after a press on the canvas.
+  const origin = useRef('stage')
+  const index = visible.findIndex((item) => item.id === selectedId)
+  const selected = index >= 0 ? visible[index] : null
+
+  function focusList() {
+    document.getElementById(LIST_ID)?.focus()
+  }
+
+  return (
+    <>
+      <a
+        className="skip-link"
+        href={`#${LIST_ID}`}
+        onClick={(event) => {
+          event.preventDefault()
+          focusList()
+        }}
+      >
+        {shelf3dCopy.skipLink}
+      </a>
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
+        <div className="min-w-0">
+          <div
+            role="group"
+            aria-label={shelf3dCopy.presetsLabel}
+            className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1"
+          >
+            {shelf3dPresets.map(({ name, label, empty }) => {
+              const none = counts[name] === 0
+              return (
+                <span key={name} className="inline-flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={none}
+                    aria-pressed={(preset?.name ?? 'all') === name}
+                    onClick={() =>
+                      setPreset((p) => ({ name, n: (p?.n ?? 0) + 1 }))
+                    }
+                  >
+                    {label}
+                  </Button>
+                  {none && (
+                    <span className="text-sm text-muted-foreground">
+                      {empty}
+                    </span>
+                  )}
+                </span>
+              )
+            })}
+          </div>
+          <ShelfErrorBoundary fallback={fallback}>
+            <div
+              id={STAGE_ID}
+              ref={stage}
+              tabIndex={-1}
+              onPointerDown={() => {
+                origin.current = 'stage'
+              }}
+              className="aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]"
+            >
+              <Scene
+                layout={layout}
+                items={visible}
+                numbers={numbers}
+                preset={preset}
+              />
+            </div>
+          </ShelfErrorBoundary>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          {selected && (
+            <InspectDrawer
+              item={selected}
+              number={numbers.get(selected.id)}
+              prevId={index > 0 ? visible[index - 1].id : null}
+              nextId={index < visible.length - 1 ? visible[index + 1].id : null}
+              focusOnMount={false}
+              onSelect={select}
+              onClose={deselect}
+              returnFocus={() => {
+                if (origin.current === 'list') focusList()
+                else document.getElementById(STAGE_ID)?.focus()
+              }}
+            />
+          )}
+          <ShelfList
+            items={visible}
+            numbers={numbers}
+            selectedId={selectedId}
+            onSelect={(id) => {
+              origin.current = 'list'
+              select(id)
+            }}
+            onOpen={() => {
+              origin.current = 'list'
+              document.getElementById(TITLE_ID)?.focus()
+            }}
+          />
+        </div>
+      </div>
+    </>
   )
 }

@@ -116,6 +116,11 @@ describe('InspectDrawer', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus()
   })
 
+  it('leaves focus alone when focusOnMount is off', () => {
+    setup({ focusOnMount: false })
+    expect(screen.getByRole('heading', { name: 'Hades' })).not.toHaveFocus()
+  })
+
   it('has no axe violations', async () => {
     const { container } = setup()
     expect(await axeViolations(container)).toEqual([])

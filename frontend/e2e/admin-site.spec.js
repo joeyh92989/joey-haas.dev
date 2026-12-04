@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import { tabRings } from './focus-ring.js'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mockSite } from './site-mocks.js'
 
 // The Site area (#535, slice 3): Analytics with long names and big numbers, at the four review widths, in both
@@ -181,6 +183,71 @@ test('/shelf/3d renders for a signed-in admin', async ({ page }) => {
   await expect(
     page.getByRole('heading', { level: 1, name: '3D shelf' }),
   ).toBeVisible()
+})
+
+// #716: the list and drawer beside the 3D scene, driven by the keyboard, with
+// axe on the page drawer open and closed. The fixture snapshot's games stand
+// in for the shelf (the suite's database has none).
+test('3D shelf: keyboard select, drawer, Next, Escape, axe', async ({
+  page,
+}) => {
+  const items = JSON.parse(
+    readFileSync(
+      resolve(import.meta.dirname, 'fixtures/snapshot/items.json'),
+      'utf8',
+    ),
+  )
+  const games = items.filter((item) => item.type === 'game')
+  await page.route('**/snapshot/items.json', (route) =>
+    route.fulfill({ json: items }),
+  )
+  await page.route('**/api/public/items', (route) =>
+    route.fulfill({ json: items }),
+  )
+  await page.goto('/shelf/3d')
+  const list = page.getByRole('listbox', { name: 'Games on the shelf' })
+  await expect(list).toBeVisible()
+  const axe = async () =>
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa'])
+        .exclude('canvas')
+        .analyze()
+    ).violations.filter((v) => GATED.includes(v.impact))
+  expect(await axe()).toEqual([])
+
+  // Skip link, then arrow to a game: the drawer opens, focus stays on the list.
+  const skip = page.getByRole('link', { name: 'Skip to the list of games' })
+  await skip.focus()
+  await page.keyboard.press('Enter')
+  await expect(list).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  const options = page.getByRole('option')
+  const first = await options.first().getAttribute('aria-label')
+  await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+  const drawer = page.getByRole('region')
+  await expect(drawer).toBeVisible()
+  await expect(list).toBeFocused()
+  const title = await drawer.getByRole('heading').textContent()
+  expect(first).toContain(title)
+
+  // Enter moves focus into the drawer.
+  await page.keyboard.press('Enter')
+  await expect(drawer.getByRole('heading')).toBeFocused()
+  expect(await axe()).toEqual([])
+
+  // Next moves the drawer to the next game, and the list follows.
+  await drawer.getByRole('button', { name: 'Next' }).click()
+  await expect(drawer.getByRole('heading')).not.toHaveText(title)
+  await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
+
+  // Escape closes the drawer and focus returns to the list.
+  await drawer.getByRole('button', { name: 'Next' }).focus()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await expect(list).toBeFocused()
+  expect(games.length).toBeGreaterThan(1)
+  expect(await axe()).toEqual([])
 })
 
 // Review shots: set E2E_SHOT_DIR to save each state at the four widths in

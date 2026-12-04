@@ -24,7 +24,7 @@ const ACTIVE =
  * @param {object} props
  * @param {Array<{id: string, title: string, status: string, type?: string}>} props.items
  *   The visible games, in shelf order.
- * @param {Record<string, number>} props.numbers Catalogue number by item id.
+ * @param {Map<string, number>} props.numbers Catalogue number by item id.
  * @param {string|null} [props.selectedId]
  * @param {(id: string) => void} props.onSelect
  * @param {(id: string) => void} [props.onOpen] Enter on the active option.
@@ -81,12 +81,13 @@ export default function ShelfList({
             role="option"
             aria-selected={selected}
             ref={selected ? activeRef : undefined}
+            aria-label={`No. ${String(numbers.get(item.id)).padStart(3, '0')}, ${item.title}, ${statusLabel(item.status, item.type)}`}
             onClick={() => onSelect(item.id)}
             className={cx(OPTION, selected && ACTIVE)}
           >
             <span className="flex min-w-0 items-baseline gap-3">
               <CatalogueNumber
-                n={numbers[item.id]}
+                n={numbers.get(item.id)}
                 className="text-xs text-muted-foreground"
               />
               <span className="truncate">{item.title}</span>

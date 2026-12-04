@@ -30,6 +30,8 @@ const PRIMARY =
  * @param {() => void} props.onClose
  * @param {() => void} [props.returnFocus] Called after `onClose`: puts focus
  *   back where it came from (the list option or the canvas wrapper).
+ * @param {boolean} [props.focusOnMount] Focus the heading on mount (default
+ *   true); the page turns it off so arrowing the list never loses focus.
  */
 export default function InspectDrawer({
   item,
@@ -39,11 +41,12 @@ export default function InspectDrawer({
   onSelect,
   onClose,
   returnFocus,
+  focusOnMount = true,
 }) {
   const headingRef = useRef(null)
   useEffect(() => {
-    headingRef.current?.focus()
-  }, [])
+    if (focusOnMount) headingRef.current?.focus()
+  }, [focusOnMount])
 
   function close() {
     onClose()
@@ -64,7 +67,10 @@ export default function InspectDrawer({
       aria-labelledby="shelf3d-drawer-title"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
+          // Handled here: keeps the window's Escape (deselect) from also
+          // firing, and the focus return from racing it.
           event.stopPropagation()
+          event.preventDefault()
           close()
         }
       }}

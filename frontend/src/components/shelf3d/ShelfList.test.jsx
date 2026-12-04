@@ -9,7 +9,11 @@ const items = [
   { id: 'b', title: 'Bravo', status: 'active', type: 'game' },
   { id: 'c', title: 'Charlie', status: 'backlog', type: 'game' },
 ]
-const numbers = { a: 1, b: 2, c: 3 }
+const numbers = new Map([
+  ['a', 1],
+  ['b', 2],
+  ['c', 3],
+])
 
 function setup(props = {}) {
   const onSelect = vi.fn()
@@ -36,6 +40,13 @@ describe('ShelfList', () => {
     expect(options[0]).toHaveTextContent('Alpha')
     expect(options[0]).toHaveTextContent('Finished')
     expect(options[1]).toHaveTextContent('Playing')
+  })
+
+  it('names each option with its number, title and status', () => {
+    setup()
+    expect(
+      screen.getByRole('option', { name: 'No. 001, Alpha, Finished' }),
+    ).toBeInTheDocument()
   })
 
   it('marks the selection and points activedescendant at it', () => {

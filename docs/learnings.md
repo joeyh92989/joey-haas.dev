@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-12-04 · lesson · Verify a push, don't report it
+#736's review fixes were reported pushed but the branch-guard hook had blocked a chained `cd … && git push origin HEAD`, so CI ran the old code and lint went red. Push with `git -C <worktree> push origin HEAD:<branch>` and confirm with `git rev-parse origin/<branch>` before saying so.
+PR #736
+
 ### 2026-12-04 · lesson · A PR that conflicts with main gets no CI run
 `gh pr checks` says "no checks reported", which reads like pending. #731 sat conflicting on `check-entry-chunk.mjs` after a parallel session's #730; check `gh pr view --json mergeable` when checks don't appear, and rebase.
 PR #731
