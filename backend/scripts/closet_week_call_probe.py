@@ -315,8 +315,8 @@ def quota_table(models: tuple[str, ...] = DEFAULT_MODELS) -> dict[str, Any]:
     A consumer's requests land on the first model of its order (the chain only
     moves on when that one is used up): text calls on `TEXT_ORDER[0]`, calls
     with photos on `VISION_ORDER[0]`. The intake reader has no fixed budget: it
-    reads while the chain's requests left exceed `RESERVE`, so it is shown as
-    that bound (capped at one model's day when counted against a model)."""
+    reads while the chain's requests left exceed `RESERVE`, so it is listed as
+    that bound under `variable` and is not counted against any one model."""
     from closet_routes import DEFAULT_PLAN_BUDGET, DEFAULT_TAG_BUDGET
     from comics_routes import TAG_JOB_DEFAULT
     from intake import budget as intake_budget
@@ -677,19 +677,26 @@ def summary_lines(report: dict[str, Any]) -> list[str]:
     return lines
 
 
-def _host(url: str) -> str:
-    """The database host: from the URL's authority, else a `?host=` query
-    parameter (libpq style); IPv6 brackets removed."""
+def _hosts(url: str) -> list[str]:
+    """Every host the URL may connect to: the authority's, and each `host=`
+    query value (libpq and asyncpg let it override, and it may list several,
+    comma separated). IPv6 brackets are removed."""
     parts = urlsplit(url)
-    host = parts.hostname or (parse_qs(parts.query).get("host") or [""])[0]
-    return host.strip("[]")
+    found = [parts.hostname or ""]
+    for value in parse_qs(parts.query).get("host", []):
+        found.extend(value.split(","))
+    return [h.strip().strip("[]") for h in found if h.strip()]
+
+
+def _is_local(host: str) -> bool:
+    return host in LOCAL_HOSTS or host.startswith("/")  # a socket directory
 
 
 def _check_local(url: str, allow_remote: bool) -> None:
-    host = _host(url)
-    if not allow_remote and host not in LOCAL_HOSTS and host != "":
+    remote = [h for h in _hosts(url) if not _is_local(h)]
+    if not allow_remote and remote:
         raise SystemExit(
-            f"{host} is not local; this probe reads a local database "
+            f"{remote[0]} is not local; this probe reads a local database "
             "(--allow-remote to override)"
         )
 

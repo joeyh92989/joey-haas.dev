@@ -299,3 +299,15 @@ def test_the_local_check_reads_query_hosts_and_ipv6():
         probe._check_local("postgresql:///x?host=db.example.com", False)
     with pytest.raises(SystemExit):
         probe._check_local("postgresql://u:p@db.example.com/x?host=localhost", False)
+
+
+def test_every_host_given_must_be_local():
+    import pytest
+
+    probe._check_local("postgresql://u@localhost/x?host=/var/run/postgresql", False)
+    probe._check_local("postgresql:///x?host=localhost,127.0.0.1", False)
+    with pytest.raises(SystemExit):
+        probe._check_local("postgresql://u@localhost/x?host=db.example.com", False)
+    with pytest.raises(SystemExit):
+        probe._check_local("postgresql:///x?host=localhost,db.example.com", False)
+    probe._check_local("postgresql://u@localhost/x?host=db.example.com", True)
