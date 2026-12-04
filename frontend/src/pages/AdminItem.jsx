@@ -23,7 +23,7 @@ import MetadataPicker from '../components/MetadataPicker.jsx'
 import { adminListPath, runWords } from '../lib/shelf.js'
 import PlayJournal from '../components/PlayJournal.jsx'
 import TagPicker from '../components/TagPicker.jsx'
-import PlaythroughTable from '../components/PlaythroughTable.jsx'
+import PlaythroughEditor from '../components/PlaythroughEditor.jsx'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import {
   pinPath,
@@ -919,10 +919,9 @@ export default function AdminItem() {
                 ))}
               </select>
             </p>
-            <PlaythroughTable
+            <PlaythroughEditor
               type={item.type}
               runs={item.playthroughs ?? []}
-              editable
               busy={runBusy}
               onEdit={(number, changes) =>
                 writeRuns(() =>
