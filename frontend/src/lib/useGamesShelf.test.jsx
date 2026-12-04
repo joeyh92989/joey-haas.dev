@@ -217,4 +217,45 @@ describe('useGamesShelf', () => {
     expect(hook.result.current.filtered).toBe(false)
     expect(ids(hook)).toHaveLength(3)
   })
+
+  describe('ordered', () => {
+    const orderedIds = (hook) => hook.result.current.ordered.map((i) => i.id)
+
+    it('is empty before the items arrive', () => {
+      expect(setup().result.current.ordered).toEqual([])
+    })
+
+    it('has every game whatever the query and filters, visible unchanged', async () => {
+      const hook = await ready()
+      act(() => hook.result.current.setQuery('mario'))
+      act(() =>
+        hook.result.current.setFilters((f) => ({ ...f, status: 'backlog' })),
+      )
+      expect(ids(hook)).toEqual(['c-mid'])
+      expect(orderedIds(hook).sort()).toEqual(['a-new', 'b-old', 'c-mid'])
+    })
+
+    it('follows the sort value and direction', async () => {
+      const hook = await ready()
+      expect(orderedIds(hook)).toEqual(['a-new', 'c-mid', 'b-old'])
+      act(() =>
+        hook.result.current.setSort({ value: 'added', direction: 'asc' }),
+      )
+      expect(orderedIds(hook)).toEqual(['b-old', 'c-mid', 'a-new'])
+    })
+
+    it('follows the seed under a random sort', async () => {
+      const many = Array.from({ length: 12 }, (_, i) => game(`g${i}`))
+      const hook = await ready([many])
+      act(() =>
+        hook.result.current.setSort({ value: 'random', direction: 'asc' }),
+      )
+      act(() => hook.result.current.setSeed(1))
+      const first = orderedIds(hook)
+      act(() => hook.result.current.setSeed(2))
+      expect(orderedIds(hook)).not.toEqual(first)
+      act(() => hook.result.current.setSeed(1))
+      expect(orderedIds(hook)).toEqual(first)
+    })
+  })
 })
