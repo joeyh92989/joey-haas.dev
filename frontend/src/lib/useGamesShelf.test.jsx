@@ -1,0 +1,220 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { MemoryRouter, useNavigate } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readSnapshot } from './snapshot.js'
+import { useGamesShelf } from './useGamesShelf.js'
+
+vi.mock('./snapshot.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  readSnapshot: vi.fn(),
+}))
+
+const game = (id, extra = {}) => ({
+  id,
+  type: 'game',
+  title: id,
+  status: 'backlog',
+  created_at: '2026-01-01T00:00:00Z',
+  ...extra,
+})
+
+const ITEMS = [
+  game('a-new', {
+    title: 'Zelda',
+    created_at: '2026-03-01T00:00:00Z',
+    status: 'finished',
+    rating: 9,
+    year: 2017,
+    tags: [{ group: 'play_style', tag: 'rpg' }],
+  }),
+  game('b-old', {
+    title: 'Pokémon Blue',
+    created_at: '2026-01-01T00:00:00Z',
+    status: 'active',
+    rating: 5,
+    year: 1998,
+  }),
+  game('c-mid', {
+    title: 'Mario',
+    created_at: '2026-02-01T00:00:00Z',
+    status: 'backlog',
+    rating: 7,
+    year: 1985,
+    wanted: true,
+  }),
+  { id: 'm1', type: 'movie', title: 'A Movie', status: 'finished' },
+]
+
+function setup(items = ITEMS, path = '/shelf/games') {
+  vi.mocked(readSnapshot).mockImplementation(async (name) =>
+    name === 'items' ? items : null,
+  )
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+  const wrapper = ({ children }) => (
+    <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
+  )
+  return renderHook(() => useGamesShelf(), { wrapper })
+}
+
+async function ready(options) {
+  const hook = setup(...(options ?? []))
+  await waitFor(() => expect(hook.result.current.itemsRead.data).toBeTruthy())
+  return hook
+}
+
+const ids = (hook) => hook.result.current.visible.map((item) => item.id)
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('useGamesShelf', () => {
+  it('is empty before the items arrive', () => {
+    const { result } = setup()
+    expect(result.current.items).toEqual([])
+    expect(result.current.visible).toEqual([])
+    expect(result.current.numbers.size).toBe(0)
+  })
+
+  it('keeps only the games', async () => {
+    const hook = await ready()
+    expect(hook.result.current.items).toHaveLength(3)
+    expect(ids(hook).sort()).toEqual(['a-new', 'b-old', 'c-mid'])
+  })
+
+  it('numbers every game oldest first, whatever narrows the list', async () => {
+    const hook = await ready()
+    const expected = { 'b-old': 1, 'c-mid': 2, 'a-new': 3 }
+    expect(Object.fromEntries(hook.result.current.numbers)).toEqual(expected)
+    act(() => hook.result.current.setQuery('zelda'))
+    act(() => hook.result.current.setSort({ value: 'title', direction: 'asc' }))
+    act(() =>
+      hook.result.current.setFilters((f) => ({ ...f, status: 'finished' })),
+    )
+    expect(ids(hook)).toEqual(['a-new'])
+    expect(Object.fromEntries(hook.result.current.numbers)).toEqual(expected)
+  })
+
+  it('seeds the query from ?q= and narrows on setQuery, accent-folded', async () => {
+    const hook = await ready([ITEMS, '/shelf/games?q=mario'])
+    expect(hook.result.current.query).toBe('mario')
+    expect(ids(hook)).toEqual(['c-mid'])
+    act(() => hook.result.current.setQuery('pokemon'))
+    expect(ids(hook)).toEqual(['b-old'])
+    expect(hook.result.current.filtered).toBe(true)
+  })
+
+  it('follows ?q= while mounted, and keeps the query when q is removed', async () => {
+    vi.mocked(readSnapshot).mockImplementation(async (name) =>
+      name === 'items' ? ITEMS : null,
+    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    const wrapper = ({ children }) => (
+      <MemoryRouter initialEntries={['/shelf/games?q=mario']}>
+        {children}
+      </MemoryRouter>
+    )
+    const hook = renderHook(
+      () => ({ shelf: useGamesShelf(), navigate: useNavigate() }),
+      { wrapper },
+    )
+    await waitFor(() =>
+      expect(hook.result.current.shelf.itemsRead.data).toBeTruthy(),
+    )
+    expect(hook.result.current.shelf.query).toBe('mario')
+
+    act(() => hook.result.current.navigate('/shelf/games?q=zelda'))
+    expect(hook.result.current.shelf.query).toBe('zelda')
+    expect(hook.result.current.shelf.visible.map((item) => item.id)).toEqual([
+      'a-new',
+    ])
+
+    act(() => hook.result.current.navigate('/shelf/games'))
+    expect(hook.result.current.shelf.query).toBe('zelda')
+  })
+
+  it('narrows by a status filter and by a tag filter', async () => {
+    const hook = await ready()
+    expect(hook.result.current.filtered).toBe(false)
+    act(() =>
+      hook.result.current.setFilters((f) => ({ ...f, status: 'active' })),
+    )
+    expect(ids(hook)).toEqual(['b-old'])
+    expect(hook.result.current.filtered).toBe(true)
+    act(() => hook.result.current.reset())
+    act(() =>
+      hook.result.current.setFilters((f) => ({ ...f, play_style: 'rpg' })),
+    )
+    expect(ids(hook)).toEqual(['a-new'])
+    expect(hook.result.current.filtered).toBe(true)
+  })
+
+  it('offers status chips counted over all games, and a Want toggle', async () => {
+    const hook = await ready()
+    const status = hook.result.current.groups.find((g) => g.key === 'status')
+    expect(status.options.find((o) => o.value === 'backlog').count).toBe(1)
+    expect(hook.result.current.toggles).toEqual([
+      { key: 'wanted', label: 'Want', count: 1 },
+    ])
+  })
+
+  it.each([
+    [{ value: 'title', direction: 'asc' }, ['c-mid', 'b-old', 'a-new']],
+    [{ value: 'title', direction: 'desc' }, ['a-new', 'b-old', 'c-mid']],
+    [{ value: 'year', direction: 'asc' }, ['c-mid', 'b-old', 'a-new']],
+    [{ value: 'year', direction: 'desc' }, ['a-new', 'b-old', 'c-mid']],
+    [{ value: 'rating', direction: 'desc' }, ['a-new', 'c-mid', 'b-old']],
+    [{ value: 'rating', direction: 'asc' }, ['b-old', 'c-mid', 'a-new']],
+    [{ value: 'added', direction: 'desc' }, ['a-new', 'c-mid', 'b-old']],
+    [{ value: 'added', direction: 'asc' }, ['b-old', 'c-mid', 'a-new']],
+  ])('sorts by %o', async (sort, expected) => {
+    const hook = await ready()
+    act(() => hook.result.current.setSort(sort))
+    expect(ids(hook)).toEqual(expected)
+  })
+
+  it('shuffles the same way for the same seed, and differently for another', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => game(`g${i}`))
+    const hook = await ready([many])
+    act(() =>
+      hook.result.current.setSort({ value: 'random', direction: 'asc' }),
+    )
+    act(() => hook.result.current.setSeed(1))
+    const first = ids(hook)
+    act(() => hook.result.current.setSeed(2))
+    const second = ids(hook)
+    act(() => hook.result.current.setSeed(1))
+    expect(ids(hook)).toEqual(first)
+    expect(second).not.toEqual(first)
+  })
+
+  it('changes pagingKey with filters, query, sort and seed', async () => {
+    const hook = await ready()
+    const keys = [hook.result.current.pagingKey]
+    const change = (fn) => {
+      act(fn)
+      keys.push(hook.result.current.pagingKey)
+    }
+    change(() =>
+      hook.result.current.setFilters((f) => ({ ...f, status: 'backlog' })),
+    )
+    change(() => hook.result.current.setQuery('mar'))
+    change(() =>
+      hook.result.current.setSort({ value: 'title', direction: 'asc' }),
+    )
+    change(() => hook.result.current.setSeed(42))
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('reset() puts the filters and the query back', async () => {
+    const hook = await ready([ITEMS, '/shelf/games?q=mario'])
+    act(() =>
+      hook.result.current.setFilters((f) => ({ ...f, status: 'backlog' })),
+    )
+    act(() => hook.result.current.reset())
+    expect(hook.result.current.query).toBe('')
+    expect(hook.result.current.filtered).toBe(false)
+    expect(ids(hook)).toHaveLength(3)
+  })
+})
