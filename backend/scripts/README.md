@@ -676,6 +676,26 @@ slow call is measured and flagged `over_120s` / `over_chain_150s`, and a
 pinned 503 is one request, not two. `usageMetadata` token counts come from the
 raw response, read by wrapping the provider instance's `_parse`.
 
+**Thinking.** Each pinned model runs at its own `llm.THINKING_LEVELS` entry
+(`MINIMAL` for both defaults); `--thinking LEVEL` (MINIMAL, LOW, MEDIUM, HIGH)
+overrides it in this process only. The level used is recorded on every call.
+
+**Time flags.** A call is flagged `over_120s` (`llm.TIMEOUT`), `over_chain_150s`
+(the chain's budget), `over_first_share` (the budget divided by `SHARE_SPREAD`,
+what a chain gives its first model) and `over_job_deadline` (the nightly plan
+step's `JOB_DEADLINE_S`). The limits are read before the probe raises its own.
+
+**Quota.** Photo calls (intake, the tag queue, and the plan queue when
+`rank.images` is on; `--no-rank-images-on` to count it as text) count against
+`VISION_ORDER[0]`, text calls against `TEXT_ORDER[0]`. Each model shows its fit
+without intake and in the intake worst case (intake spends the model's day).
+
+**The report** is rewritten after every call, so a crash keeps what was
+measured. Each call records `finish_reason`, `cached_tokens` (calls run back to
+back; later ones may hit Gemini's implicit prefix cache), `call_order`, and
+photos wanted and trimmed by the week's byte budget; each day records its
+forecast hours (0 means the month's normals stood in).
+
 **Cost.** Defaults: 2 models x 2 repeats x 2 modes (photos, text) = 8 requests,
 4 per model, out of 20 a day per model. Run it in the day, away from the
 nightly jobs.

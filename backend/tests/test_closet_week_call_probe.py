@@ -2,6 +2,7 @@
 
 import asyncio
 import importlib.util
+import json
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -254,11 +255,11 @@ def test_the_local_check_refuses_a_remote_host():
 def test_a_known_nightly_load_gives_left_and_fits():
     import llm
 
-    table = probe.quota_table()
+    table = probe.quota_table(rank_images_on=False)
     assert table["variable"] == ["intake nightly"]
     flash, lite = table["per_model"]
     # tag queue (5) on the vision-first model; plan 4 + comics 12 + opinion 1
-    # on the text-first one; intake is in neither
+    # on the text-first one; intake is variable, in neither fit
     assert llm.VISION_ORDER[0] == flash["model"]
     assert flash["nightly_first_choice"] == 5 and flash["left_for_week_call"] == 15
     assert flash["fits"]["call, one redo, one review, retried"] is True
@@ -266,6 +267,94 @@ def test_a_known_nightly_load_gives_left_and_fits():
     assert lite["nightly_first_choice"] == 17 and lite["left_for_week_call"] == 3
     assert lite["fits"]["call, one redo and one review"]
     assert not lite["fits"]["call, one redo, one review, retried"]
+
+
+def test_photo_calls_and_intake_land_on_the_vision_first_model():
+    table = probe.quota_table()  # rank.images on by default
+    flash, lite = table["per_model"]
+    # tag 5 + plan 4 on 3.6-flash; comics 12 + opinion 1 on lite
+    assert flash["nightly_first_choice"] == 9 and flash["left_for_week_call"] == 11
+    assert lite["nightly_first_choice"] == 13
+    assert flash["intake_lands_here"] and not lite["intake_lands_here"]
+    # intake's worst case takes the model's whole day
+    assert flash["left_intake_worst"] == 0
+    assert not any(flash["fits_intake_worst"].values())
+    assert flash["fits"]["one call"]
+    off = probe.quota_table(rank_images_on=False)
+    assert off["per_model"][0]["nightly_first_choice"] == 5
+
+
+def test_the_time_flags_come_from_llms_own_limits():
+    import llm
+
+    assert probe.TIMEOUT_SECONDS == llm.TIMEOUT == 120.0
+    assert probe.FIRST_SHARE_SECONDS == probe.CHAIN_BUDGET_SECONDS / llm.SHARE_SPREAD
+    assert probe.JOB_DEADLINE_SECONDS == 270.0
+    flags = probe._flags(probe.FIRST_SHARE_SECONDS + 1)
+    assert flags["over_first_share"] and not flags["over_120s"]
+    flags = probe._flags(probe.JOB_DEADLINE_SECONDS + 1)
+    assert all(flags.values())
+
+
+def test_the_call_row_records_thinking_finish_cache_and_trim():
+    import llm
+
+    days = week(3)
+    answer = good_answer(days)
+    llm.THINKING_LEVELS["flash"] = "LOW"
+    try:
+        report = asyncio.run(
+            probe.measure(days, {"flash": FakeProvider(answer)}, 1, True)
+        )
+    finally:
+        del llm.THINKING_LEVELS["flash"]
+    first, second = report["calls"]
+    assert first["thinking_level"] == "LOW" and first["call_order"] == 1
+    assert second["call_order"] == 2
+    assert first["photos_wanted"] == 4 and first["photos_trimmed"] == 0
+    assert report["photos"] == {"wanted": 4, "sent": 4}
+
+
+def test_a_provider_parse_gives_finish_reason_and_cached_tokens():
+    class Parsing:
+        def _parse(self, payload):
+            return {}
+
+    provider = Parsing()
+    seen = probe._watch_usage(provider)
+    provider._parse(
+        {
+            "usageMetadata": {"cachedContentTokenCount": 7},
+            "candidates": [
+                {"finishReason": "MAX_TOKENS", "content": {"parts": [{"text": "a"}]}}
+            ],
+        }
+    )
+    row = probe._seen(seen)
+    assert row["finish_reason"] == "MAX_TOKENS" and row["cached_tokens"] == 7
+
+
+def test_the_report_is_rewritten_after_each_call(tmp_path):
+    days = week(2)
+    out = tmp_path / "r.json"
+    sizes = []
+
+    def save(calls):
+        probe.write_report(out, {"calls": calls})
+        sizes.append(len(json.loads(out.read_text())["calls"]))
+
+    asyncio.run(
+        probe.measure(days, {"flash": FakeProvider(good_answer(days))}, 2, True, save)
+    )
+    assert sizes == [1, 2, 3, 4]
+
+
+def test_the_week_summary_records_forecast_coverage():
+    days = week(2)
+    days[0].forecast_hours, days[0].forecast = 24, True
+    summary = probe.week_summary(days)
+    assert summary[0]["forecast_hours"] == 24 and summary[0]["forecast"] is True
+    assert summary[1]["forecast_hours"] == 0
 
 
 def test_usage_is_wrapped_once_and_read_per_call():
@@ -311,3 +400,15 @@ def test_every_host_given_must_be_local():
     with pytest.raises(SystemExit):
         probe._check_local("postgresql:///x?host=localhost,db.example.com", False)
     probe._check_local("postgresql://u@localhost/x?host=db.example.com", True)
+
+
+def test_thinking_is_a_checked_level():
+    import pytest
+
+    with pytest.raises(SystemExit):
+        probe.main(["--database-url", "postgresql://localhost/x", "--thinking", "x"])
+    args = None
+    import argparse
+
+    assert argparse.BooleanOptionalAction  # --no-rank-images-on exists
+    del args

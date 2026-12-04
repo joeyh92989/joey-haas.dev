@@ -51,15 +51,28 @@ sys.path.insert(0, str(BACKEND / "scripts"))
 import closet  # noqa: E402
 import closet_rank  # noqa: E402
 import llm  # noqa: E402
+from closet_today_routes import JOB_DEADLINE_S  # noqa: E402
 from llm import Image  # noqa: E402
 
 DEFAULT_OUT_DIR = Path.home() / "Developer" / "closet-seed"
 DEFAULT_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
+FLAG_KEYS = ("over_120s", "over_chain_150s", "over_first_share", "over_job_deadline")
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 WEEK_DAYS = 7
 CALL_CEILING_SECONDS = 300.0
 # The chain's whole-walk budget, read before the probe raises its own.
 CHAIN_BUDGET_SECONDS = llm.TOTAL_BUDGET_SECONDS
+# llm's own limits, read before the probe overrides TIMEOUT and the budget.
+TIMEOUT_SECONDS = llm.TIMEOUT
+# What a chain gives its first model: the budget divided by at most
+# SHARE_SPREAD models (llm.py `_walk`), so a model answering past this is cut
+# off in a chain of three or more.
+FIRST_SHARE_SECONDS = CHAIN_BUDGET_SECONDS / llm.SHARE_SPREAD
+# The nightly plan step's run deadline: every call in it shares this many
+# seconds (closet_today_routes.JOB_DEADLINE_S), a call is skipped with under
+# MIN_CALL_SECONDS left, and each call is given only what is left.
+JOB_DEADLINE_SECONDS = float(JOB_DEADLINE_S)
+THINKING_CHOICES = ("MINIMAL", "LOW", "MEDIUM", "HIGH")
 ABOUT = {
     "Style": "style_words",
     "Avoid": "dislikes",
@@ -105,6 +118,8 @@ class Day:
     turned_down: list[tuple[str, str, str | None]] = field(default_factory=list)
     thumbs: dict[str, Image] = field(default_factory=dict)
     profile: dict[str, Any] = field(default_factory=dict)
+    forecast_hours: int = 0  # cached weather hours found for the day
+    forecast: bool = False  # False: the month's normals stood in
 
 
 # --- the pure part ---------------------------------------------------------
@@ -200,6 +215,12 @@ def week_prompt(
                 f"  {slot}: " + ", ".join(str(n) for n in by_slot.get(slot, []))
             )
     return "\n".join(lines), images, maps
+
+
+def photos_wanted(days: list[Day]) -> int:
+    """Garments with a thumbnail across the week (each once), before the
+    week's byte budget trims any."""
+    return len({piece_id for day in days for piece_id in day.thumbs})
 
 
 def week_schema() -> dict[str, Any]:
@@ -307,16 +328,22 @@ def validate_week(answer: Any, days: list[Day]) -> list[dict[str, Any]]:
     return results
 
 
-def quota_table(models: tuple[str, ...] = DEFAULT_MODELS) -> dict[str, Any]:
+def quota_table(
+    models: tuple[str, ...] = DEFAULT_MODELS, rank_images_on: bool = True
+) -> dict[str, Any]:
     """Computed from the constants, so it moves when they do: the nightly
     consumers' default requests against the free tier's per-model day, and the
     week call's requests on top.
 
-    A consumer's requests land on the first model of its order (the chain only
-    moves on when that one is used up): text calls on `TEXT_ORDER[0]`, calls
-    with photos on `VISION_ORDER[0]`. The intake reader has no fixed budget: it
-    reads while the chain's requests left exceed `RESERVE`, so it is listed as
-    that bound under `variable` and is not counted against any one model."""
+    Each consumer's requests land on the first model of its order (the walk
+    moves on only when that one is used up): calls with photos on
+    `VISION_ORDER[0]`, text calls on `TEXT_ORDER[0]`. The closet tag queue and
+    the intake reader send photos; the plan queue sends them when
+    `rank_images_on` (`closet_settings["rank.images"]`, on since phase 1).
+    The intake reader has no fixed budget: it reads while the chain's requests
+    left exceed `RESERVE`, so it is `variable`: left out of `fits`, and
+    `fits_intake_worst` assumes it spends this model's whole day first (its
+    bound, capped at the day's requests)."""
     from closet_routes import DEFAULT_PLAN_BUDGET, DEFAULT_TAG_BUDGET
     from comics_routes import TAG_JOB_DEFAULT
     from intake import budget as intake_budget
@@ -329,26 +356,30 @@ def quota_table(models: tuple[str, ...] = DEFAULT_MODELS) -> dict[str, Any]:
             "name": "closet tag queue",
             "per_night": DEFAULT_TAG_BUDGET,
             "first_model": vision_first,
-            "source": "closet_routes.DEFAULT_TAG_BUDGET (profile tag_budget)",
+            "variable": False,
+            "source": "closet_routes.DEFAULT_TAG_BUDGET (profile tag_budget); photos",
         },
         {
             "name": "closet plan queue",
             "per_night": DEFAULT_PLAN_BUDGET,
-            "first_model": text_first,
+            "first_model": vision_first if rank_images_on else text_first,
+            "variable": False,
             "source": "closet_routes.DEFAULT_PLAN_BUDGET (profile plan_budget); "
-            "photos, when rank.images is on, go to " + vision_first,
+            + ("photos (rank.images on)" if rank_images_on else "text"),
         },
         {
             "name": "comic tags",
             "per_night": TAG_JOB_DEFAULT,
             "first_model": text_first,
-            "source": "comics_routes.TAG_JOB_DEFAULT",
+            "variable": False,
+            "source": "comics_routes.TAG_JOB_DEFAULT; text",
         },
         {
             "name": "intake nightly",
             "per_night": intake_bound,
-            "first_model": None,  # variable: spread over the chain
-            "source": "intake.budget: reads while requests left across "
+            "first_model": vision_first,
+            "variable": True,
+            "source": "intake.budget: reads photos while requests left across "
             f"{len(llm.GEMINI_MODELS)} models exceed RESERVE ({intake_budget.RESERVE})"
             "; an upper bound, it spends only when photos wait",
         },
@@ -356,6 +387,7 @@ def quota_table(models: tuple[str, ...] = DEFAULT_MODELS) -> dict[str, Any]:
             "name": "Sunday review opinions",
             "per_night": 1,
             "first_model": text_first,
+            "variable": False,
             "source": "closet_review_routes: one call a week, counted as 1 on its day",
         },
     ]
@@ -368,24 +400,31 @@ def quota_table(models: tuple[str, ...] = DEFAULT_MODELS) -> dict[str, Any]:
     }
     per_model = []
     for model in models:
-        nightly = sum(
-            min(c["per_night"], quota) for c in consumers if c["first_model"] == model
-        )
+        mine = [c for c in consumers if c["first_model"] == model]
+        nightly = sum(min(c["per_night"], quota) for c in mine if not c["variable"])
+        intake = sum(min(c["per_night"], quota) for c in mine if c["variable"])
+        worst = min(quota, nightly + (min(intake_bound, quota)))
         per_model.append(
             {
                 "model": model,
                 "daily_requests": quota,
                 "nightly_first_choice": nightly,
                 "left_for_week_call": max(0, quota - nightly),
+                "intake_lands_here": intake > 0,
+                "left_intake_worst": quota - worst,
                 "week_call_requests": week,
                 "fits": {name: nightly + n <= quota for name, n in week.items()},
+                "fits_intake_worst": {
+                    name: worst + n <= quota for name, n in week.items()
+                },
             }
         )
     return {
         "free_tier_daily_requests": quota,
         "chain_models": len(llm.GEMINI_MODELS),
+        "rank_images_on": rank_images_on,
         "consumers": consumers,
-        "variable": [c["name"] for c in consumers if c["first_model"] is None],
+        "variable": [c["name"] for c in consumers if c["variable"]],
         "week_call_requests": week,
         "per_model": per_model,
     }
@@ -410,7 +449,7 @@ def _watch_usage(provider) -> dict[str, Any]:
     record, so wrappers never nest across repeats."""
     parse = getattr(provider, "_parse", None)
     if parse is None:  # a fake without one: nothing to record
-        return {"usage": None, "output_chars": None}
+        return {"usage": None, "output_chars": None, "finish_reason": None}
     seen = getattr(parse, "seen", None)
     if seen is None:
         seen = {}
@@ -418,6 +457,7 @@ def _watch_usage(provider) -> dict[str, Any]:
         def parsing(payload: dict) -> dict:
             seen["usage"] = payload.get("usageMetadata")
             try:
+                seen["finish_reason"] = payload["candidates"][0].get("finishReason")
                 parts = payload["candidates"][0]["content"]["parts"]
                 seen["output_chars"] = sum(len(p.get("text", "")) for p in parts)
             except (KeyError, IndexError, TypeError):
@@ -426,14 +466,26 @@ def _watch_usage(provider) -> dict[str, Any]:
 
         parsing.seen = seen
         provider._parse = parsing
-    seen.update(usage=None, output_chars=None)
+    seen.update(usage=None, output_chars=None, finish_reason=None)
     return seen
+
+
+def _seen(seen: dict[str, Any]) -> dict[str, Any]:
+    usage = seen["usage"]
+    return {
+        "usage": usage,
+        "output_chars": seen["output_chars"],
+        "finish_reason": seen.get("finish_reason"),
+        "cached_tokens": (usage or {}).get("cachedContentTokenCount"),
+    }
 
 
 def _flags(seconds: float) -> dict[str, bool]:
     return {
-        "over_120s": seconds > 120.0,
+        "over_120s": seconds > TIMEOUT_SECONDS,
         "over_chain_150s": seconds > CHAIN_BUDGET_SECONDS,
+        "over_first_share": seconds > FIRST_SHARE_SECONDS,
+        "over_job_deadline": seconds > JOB_DEADLINE_SECONDS,
     }
 
 
@@ -459,8 +511,7 @@ async def call_once(
             ok=False,
             error=f"{type(error).__name__}: {error}"[:300],
             cut_before_ceiling=seconds < CALL_CEILING_SECONDS - 1,
-            usage=seen["usage"],
-            output_chars=seen["output_chars"],
+            **_seen(seen),
             **_flags(seconds),
         )
         return row
@@ -469,8 +520,7 @@ async def call_once(
     row.update(
         seconds=seconds,
         ok=True,
-        usage=seen["usage"],
-        output_chars=seen["output_chars"],
+        **_seen(seen),
         days_passing=sum(1 for v in verdicts if v["ok"]),
         days=verdicts,
         **_flags(seconds),
@@ -513,7 +563,8 @@ async def build_week(session, start: date, count: int = WEEK_DAYS) -> list[Day]:
             repeat_outfit_weeks=profile["repeat_outfit_weeks"],
             excluded=frozenset(str(row.garment_id) for row, _ in turned),
         )
-        read = closet.read_weather(await weather.hours_for_day(session, day), day)
+        hours = await weather.hours_for_day(session, day)
+        read = closet.read_weather(hours, day)
         since = day - timedelta(weeks=request.repeat_outfit_weeks)
         recent = closet.recent_keys(
             await worn_outfits(session, since, day - timedelta(days=1)),
@@ -542,6 +593,8 @@ async def build_week(session, start: date, count: int = WEEK_DAYS) -> list[Day]:
                 ],
                 thumbs={listed[i][1].id: image for i, image in zip(picks, images)},
                 profile=profile,
+                forecast_hours=len(hours),
+                forecast=bool(read.forecast),
             )
         )
         lead = closet.template(found, recent)
@@ -566,6 +619,8 @@ def week_summary(days: list[Day]) -> list[dict[str, Any]]:
             "bike": d.bike,
             "candidates": len(closet_rank.numbered(d.found)),
             "photos": len(d.thumbs),
+            "forecast_hours": d.forecast_hours,
+            "forecast": d.forecast,
         }
         for d in days
     ]
@@ -576,23 +631,43 @@ async def measure(
     providers: dict[str, Any],
     repeats: int,
     text_control: bool,
+    on_call=None,
 ) -> dict[str, Any]:
     """The report body: for each model, `repeats` calls with photos and, when
     `text_control`, as many without. `providers` maps a model name to an object
-    with `complete_json(prompt, schema, images=, budget_seconds=, final=)`."""
+    with `complete_json(prompt, schema, images=, budget_seconds=, final=)`.
+    `on_call(calls)` runs after each call (the runner rewrites the report).
+    Each call records its `call_order`: they run back to back, so a later call
+    may benefit from Gemini's implicit prefix caching (`cached_tokens`)."""
     schema = week_schema()
     photo_prompt, photos, _ = week_prompt(days)
     text_prompt, _, _ = week_prompt(days, with_images=False)
+    wanted = photos_wanted(days)
     modes = [("photos", photo_prompt, photos)]
     if text_control:
         modes.append(("text", text_prompt, []))
-    calls = []
+    calls: list[dict[str, Any]] = []
     for model, provider in providers.items():
         for mode, prompt, images in modes:
             for repeat in range(1, repeats + 1):
                 row = await call_once(provider, prompt, schema, images, days)
-                calls.append({"model": model, "mode": mode, "repeat": repeat, **row})
-    return {"calls": calls}
+                calls.append(
+                    {
+                        "call_order": len(calls) + 1,
+                        "model": model,
+                        "mode": mode,
+                        "repeat": repeat,
+                        "thinking_level": llm.THINKING_LEVELS.get(model),
+                        "photos_wanted": wanted if mode == "photos" else 0,
+                        "photos_trimmed": (wanted - len(images))
+                        if mode == "photos"
+                        else 0,
+                        **row,
+                    }
+                )
+                if on_call is not None:
+                    on_call(calls)
+    return {"calls": calls, "photos": {"wanted": wanted, "sent": len(photos)}}
 
 
 def side_by_side(calls: list[dict], days: list[Day]) -> list[dict[str, Any]]:
@@ -628,21 +703,40 @@ def side_by_side(calls: list[dict], days: list[Day]) -> list[dict[str, Any]]:
 def summary_lines(report: dict[str, Any]) -> list[str]:
     """What gets printed: numbers and dates, never a garment name."""
     lines = [f"week from {report['start']}: {len(report['week'])} days"]
+    lines.append(
+        "forecast hours per day: "
+        + ", ".join(str(d.get("forecast_hours", "?")) for d in report["week"])
+        + " (0 = the month's normals stood in)"
+    )
+    lines.append(
+        "calls ran in the order printed, back to back: later calls may be "
+        "faster from implicit prefix caching (see cached tokens)"
+    )
     for call in report["calls"]:
         head = (
             f"{call['model']} {call['mode']} #{call['repeat']}: "
             f"{call['seconds']}s, prompt {call['prompt_bytes']} B, "
             f"{call['images']} images ({call['image_bytes_base64']} B base64)"
         )
-        flags = [k for k in ("over_120s", "over_chain_150s") if call.get(k)]
+        flags = [k for k in FLAG_KEYS if call.get(k)]
+        head += f", thinking {call.get('thinking_level') or 'default'}"
+        if call.get("photos_trimmed"):
+            head += f", {call['photos_trimmed']} photos trimmed by the budget"
         if call["ok"]:
             usage = call.get("usage") or {}
             tokens = usage.get("candidatesTokenCount")
             thought = usage.get("thoughtsTokenCount")
+            cached = (
+                ""
+                if call.get("cached_tokens") is None
+                else f", {call['cached_tokens']} cached tokens"
+            )
             tail = (
                 f", out {call.get('output_chars')} chars"
                 f"{'' if tokens is None else f', {tokens} tokens'}"
                 f"{'' if thought is None else f' (+{thought} thinking)'}"
+                f", finish {call.get('finish_reason')}"
+                f"{cached}"
                 f", {call['days_passing']}/7 days pass"
             )
             reasons = [
@@ -657,19 +751,24 @@ def summary_lines(report: dict[str, Any]) -> list[str]:
     lines.append("quota (requests per model per day):")
     quota = report["quota"]
     lines.append(
-        "  intake nightly is variable (it spends only when photos wait, spread "
-        "over the chain) and is excluded from the per-model fit below"
+        f"  consumers land on the first model of their order; rank.images "
+        f"{'on' if quota.get('rank_images_on') else 'off'}. Intake reads photos "
+        "while requests left stay above its reserve, so it spends the "
+        "vision-first model first: shown as its own worst case below"
     )
     for model in quota["per_model"]:
         lines.append(
             f"  {model['model']}: {model['daily_requests']} a day, nightly first "
-            f"choice {model['nightly_first_choice']}, "
-            f"left {model['left_for_week_call']}"
+            f"choice {model['nightly_first_choice']} (without intake), "
+            f"left {model['left_for_week_call']}; "
+            f"left in the intake worst case {model['left_intake_worst']}"
         )
         for name, ok in model["fits"].items():
+            worst = model["fits_intake_worst"][name]
             lines.append(
                 f"    week call {name} ({model['week_call_requests'][name]}): "
-                f"{'fits' if ok else 'does not fit'}"
+                f"without intake {'fits' if ok else 'does not fit'}; "
+                f"intake worst case {'fits' if worst else 'does not fit'}"
             )
     lines.append("")
     lines.append("your read, per day (A = first model, B = second, = tie):")
@@ -701,6 +800,11 @@ def _check_local(url: str, allow_remote: bool) -> None:
         )
 
 
+def write_report(path: Path, report: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=1, default=str) + "\n")
+
+
 async def run(args) -> tuple[Path, dict[str, Any]]:
     from dotenv import load_dotenv
     from migrate_neon import main_checkout_env
@@ -728,20 +832,36 @@ async def run(args) -> tuple[Path, dict[str, Any]]:
     # The probe's own ceiling: one pinned model, 300 s, this process only.
     llm.TIMEOUT = CALL_CEILING_SECONDS
     llm.TOTAL_BUDGET_SECONDS = CALL_CEILING_SECONDS
+    if args.thinking:
+        for model in args.models:
+            llm.THINKING_LEVELS[model] = args.thinking
     providers = {m: llm.GeminiProvider(key, model=m) for m in args.models}
+    out = args.out or DEFAULT_OUT_DIR / f"week-call-report-{date.today()}.json"
+    # The quota table first (its imports can fail), then the report is
+    # rewritten after every call so a crash keeps what was measured.
     report = {
         "generated": datetime.now().isoformat(timespec="seconds"),
         "start": args.start.isoformat(),
         "models": list(args.models),
         "ceiling_seconds": CALL_CEILING_SECONDS,
+        "thinking_override": args.thinking,
         "week": week_summary(days),
-        **await measure(days, providers, args.repeats, not args.no_text_control),
+        "quota": quota_table(tuple(args.models), args.rank_images_on),
+        "calls": [],
     }
-    report["side_by_side"] = side_by_side(report["calls"], days)
-    report["quota"] = quota_table(tuple(args.models))
-    out = args.out or DEFAULT_OUT_DIR / f"week-call-report-{date.today()}.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=1, default=str) + "\n")
+
+    def save(calls: list[dict]) -> None:
+        report["calls"] = calls
+        report["side_by_side"] = side_by_side(calls, days)
+        write_report(out, report)
+
+    save([])
+    report.update(
+        await measure(
+            days, providers, args.repeats, not args.no_text_control, on_call=save
+        )
+    )
+    save(report["calls"])
     return out, report
 
 
@@ -776,6 +896,21 @@ def main(argv: list[str] | None = None) -> int:
         type=date.fromisoformat,
         default=date.today() + timedelta(days=1),
         help="first day of the week (default tomorrow)",
+    )
+    parser.add_argument(
+        "--thinking",
+        type=str.upper,
+        choices=THINKING_CHOICES,
+        default=None,
+        help="thinking level for the pinned models, this process only "
+        "(default: each model's own THINKING_LEVELS entry)",
+    )
+    parser.add_argument(
+        "--rank-images-on",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="count the plan queue's calls as photo calls in the quota table "
+        "(closet_settings rank.images; on since phase 1)",
     )
     parser.add_argument("--allow-remote", action="store_true")
     args = parser.parse_args(argv)
