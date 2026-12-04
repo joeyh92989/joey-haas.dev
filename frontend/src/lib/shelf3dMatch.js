@@ -45,3 +45,12 @@ export function dimColor(hex, bgHex, amount) {
   )
   return `#${channels.join('')}`
 }
+
+/** An unmatched case's fill and spine mix toward `--bg` by this much. */
+export const DIM_AMOUNT = 0.7
+
+/** Its ink (outline) mixes less, so the dim case keeps a readable edge: about 40% ink. */
+export const INK_DIM_AMOUNT = 0.6
+
+/** How far an unmatched case sits back from its plank's front (scene units). */
+export const RECESS_Z = 0.25

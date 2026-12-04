@@ -1,11 +1,15 @@
 import '@testing-library/jest-dom'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
+const sceneProps = vi.hoisted(() => ({ last: null }))
 vi.mock('../lib/webgl.js', () => ({ hasWebGL: () => true }))
 vi.mock('../components/shelf3d/Scene.jsx', () => ({
-  default: () => <p>scene</p>,
+  default: (props) => {
+    sceneProps.last = props
+    return <p>scene</p>
+  },
 }))
 
 const games = [
@@ -19,7 +23,21 @@ vi.mock('../lib/useGamesShelf.js', () => ({
     itemsRead: { data: games },
     failed: false,
     liveItems: null,
+    items: games,
+    ordered: games,
     visible: shown.ids ? games.filter((g) => shown.ids.includes(g.id)) : games,
+    filtered: shown.ids !== null,
+    query: '',
+    setQuery: () => {},
+    filters: {},
+    setFilters: () => {},
+    sort: { value: 'title', direction: 'asc' },
+    setSort: () => {},
+    seed: 0,
+    setSeed: () => {},
+    groups: [],
+    toggles: [],
+    reset: () => {},
     numbers: new Map([
       ['a', 1],
       ['b', 2],
@@ -47,7 +65,9 @@ function setup() {
 describe('Shelf3D list and drawer', () => {
   it('shows no drawer until a game is selected', () => {
     setup()
-    expect(screen.queryByRole('region')).toBeNull()
+    expect(
+      screen.queryByRole('region', { name: /Alpha|Bravo|Charlie/ }),
+    ).toBeNull()
   })
 
   it('selects from the list, opens the drawer, and Next moves it', () => {
@@ -71,8 +91,13 @@ describe('Shelf3D list and drawer', () => {
     fireEvent.keyDown(list, { key: 'ArrowDown' })
     fireEvent.keyDown(list, { key: 'Enter' })
     expect(screen.getByRole('heading', { name: 'Alpha' })).toHaveFocus()
-    fireEvent.keyDown(screen.getByRole('region'), { key: 'Escape' })
-    expect(screen.queryByRole('region')).toBeNull()
+    fireEvent.keyDown(
+      screen.getByRole('region', { name: /Alpha|Bravo|Charlie/ }),
+      { key: 'Escape' },
+    )
+    expect(
+      screen.queryByRole('region', { name: /Alpha|Bravo|Charlie/ }),
+    ).toBeNull()
     expect(list).toHaveFocus()
   })
 
@@ -90,10 +115,44 @@ describe('Shelf3D list and drawer', () => {
     expect(screen.getByRole('region', { name: 'Alpha' })).toBeInTheDocument()
     shown.ids = ['b', 'c']
     rerenderPage(page())
-    expect(screen.queryByRole('region')).toBeNull()
+    expect(
+      screen.queryByRole('region', { name: /Alpha|Bravo|Charlie/ }),
+    ).toBeNull()
     // Alpha returns: a dangling selection would reopen its drawer.
     shown.ids = null
     rerenderPage(page())
     expect(screen.queryByRole('region', { name: 'Alpha' })).toBeNull()
+  })
+
+  it('lays out every game and lights only the matches', () => {
+    setup()
+    expect(sceneProps.last.items.map((g) => g.id)).toEqual(['a', 'b', 'c'])
+    expect(sceneProps.last.matched).toBeNull()
+    shown.ids = ['b']
+    rerenderPage(page())
+    // The shelf keeps all three cases; only Bravo is lit and listed.
+    expect(sceneProps.last.items.map((g) => g.id)).toEqual(['a', 'b', 'c'])
+    expect([...sceneProps.last.matched]).toEqual(['b'])
+    expect(
+      within(screen.getByRole('listbox')).getAllByRole('option'),
+    ).toHaveLength(1)
+    expect(screen.getByText(/1 of 3 games/)).toBeInTheDocument()
+  })
+
+  it('Next and Previous skip games the search left out', () => {
+    const list = setup()
+    shown.ids = ['a', 'c']
+    rerenderPage(page())
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('region', { name: 'Charlie' })).toBeInTheDocument()
+  })
+
+  it('shows an empty line when nothing matches', () => {
+    setup()
+    shown.ids = []
+    rerenderPage(page())
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.getByText(/0 of 3 games/)).toBeInTheDocument()
   })
 })

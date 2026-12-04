@@ -3,16 +3,22 @@ import { Button } from '../components/ui/button.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import PageHeader from '../components/PageHeader.jsx'
+import ResultBar from '../components/ResultBar.jsx'
+import ShelfToolbar from '../components/ShelfToolbar.jsx'
+import { Input } from '../components/ui/input.jsx'
 import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
 import SceneView from '../components/shelf3d/Scene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
 import { shelf3dCopy, shelf3dPresets } from '../content/shelf3d.js'
+import { spine } from '../content/spine.js'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
 import {
   SelectionProvider,
   useShelfSelection,
 } from '../components/shelf3d/SelectionContext.jsx'
+import { SHELF_SEARCH } from '../components/shelf-classes.js'
 import { presetCounts } from '../lib/shelf3dCamera.js'
+import { matchSet } from '../lib/shelf3dMatch.js'
 import { layoutShelf } from '../lib/shelf3dLayout.js'
 import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
@@ -23,20 +29,31 @@ import { hasWebGL } from '../lib/webgl.js'
 export default function Shelf3D() {
   usePageTitle('3D shelf · My Shelf')
   const [webgl] = useState(hasWebGL)
-  const { itemsRead, failed, liveItems, retry, visible, numbers } =
-    useGamesShelf()
+  const shelf = useGamesShelf()
+  const { itemsRead, failed, liveItems, retry, ordered, visible, numbers } =
+    shelf
   const [stage, aspect] = useElementAspect()
   const [preset, setPreset] = useState(null)
-  const counts = presetCounts(visible)
-  // Keyed on what the layout reads, not on `visible`'s identity (a fresh array
-  // every render), so the slots keep their identity and memo(Case) hits.
-  const layoutKey = visible
+  const counts = presetCounts(ordered)
+  // The layout holds every game in the current sort, whatever the search and
+  // filters say, so a search dims cases in place and never moves one. Keyed on
+  // what the layout reads, not on `ordered`'s identity (a fresh array every
+  // render), so the slots keep their identity and memo(Case) hits.
+  const layoutKey = ordered
     .map((i) => [i.id, i.platform, i.disc_format, i.status, i.favorite].join())
     .join('|')
   const layout = useMemo(
-    () => layoutShelf(visible, { aspect }),
+    () => layoutShelf(ordered, { aspect }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [layoutKey, aspect],
+  )
+  // The lit cases. A new Set only when the matching ids change, so the memoised
+  // scene does not re-render on a hover.
+  const visibleKey = visible.map((i) => i.id).join('|')
+  const matched = useMemo(
+    () => matchSet(visible, shelf.filtered),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visibleKey, shelf.filtered],
   )
   useEffect(() => {
     const tag = document.createElement('meta')
@@ -67,6 +84,9 @@ export default function Shelf3D() {
           <LoadState failed={failed} stale live={liveItems} onRetry={retry} />
           <SelectionProvider>
             <ShelfBody
+              shelf={shelf}
+              matched={matched}
+              ordered={ordered}
               visible={visible}
               numbers={numbers}
               layout={layout}
@@ -96,6 +116,9 @@ const Scene = memo(SceneView)
  * (below it on a phone) the drawer and the list, all on one selection.
  */
 function ShelfBody({
+  shelf,
+  matched,
+  ordered,
   visible,
   numbers,
   layout,
@@ -106,6 +129,13 @@ function ShelfBody({
   fallback,
 }) {
   const { selectedId, select, deselect } = useShelfSelection()
+  const searchField = useRef(null)
+  const games = spine.games
+  function clearAll() {
+    shelf.reset()
+    // Clear filters unmounts itself; focus would fall to the body.
+    searchField.current?.focus()
+  }
   // Where focus goes back to on close: the list after a list selection, the
   // canvas wrapper after a press on the canvas.
   const origin = useRef('stage')
@@ -134,7 +164,40 @@ function ShelfBody({
       >
         {shelf3dCopy.skipLink}
       </a>
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
+      <label className={`mb-3 ${SHELF_SEARCH}`}>
+        <span className="visually-hidden">{games.search}</span>
+        <Input
+          ref={searchField}
+          id="shelf-search"
+          name="q"
+          type="search"
+          placeholder={games.search}
+          value={shelf.query}
+          onChange={(event) => shelf.setQuery(event.target.value)}
+        />
+      </label>
+      <ResultBar
+        shown={visible.length}
+        total={shelf.items.length}
+        filtered={shelf.filtered}
+        noun={games.noun}
+        onClear={clearAll}
+      />
+      {/* The spines layout leaves out the poster size and dim controls,
+          which only the 2D grids have. */}
+      <ShelfToolbar
+        labelled
+        layout="spines"
+        groups={shelf.groups}
+        toggles={shelf.toggles}
+        filters={shelf.filters}
+        onFiltersChange={shelf.setFilters}
+        sort={shelf.sort}
+        onSortChange={shelf.setSort}
+        seed={shelf.seed}
+        onShuffle={() => shelf.setSeed((current) => current + 1)}
+      />
+      <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
         <div className="min-w-0">
           <div
             role="group"
@@ -177,8 +240,9 @@ function ShelfBody({
             >
               <Scene
                 layout={layout}
-                items={visible}
+                items={ordered}
                 numbers={numbers}
+                matched={matched}
                 preset={preset}
               />
             </div>
@@ -200,19 +264,29 @@ function ShelfBody({
               }}
             />
           )}
-          <ShelfList
-            items={visible}
-            numbers={numbers}
-            selectedId={selectedId}
-            onSelect={(id) => {
-              origin.current = 'list'
-              select(id)
-            }}
-            onOpen={() => {
-              origin.current = 'list'
-              document.getElementById(TITLE_ID)?.focus()
-            }}
-          />
+          {visible.length === 0 ? (
+            <EmptyState
+              title={
+                shelf.query.trim()
+                  ? games.noMatchSearch(shelf.query.trim())
+                  : games.noMatch
+              }
+            />
+          ) : (
+            <ShelfList
+              items={visible}
+              numbers={numbers}
+              selectedId={selectedId}
+              onSelect={(id) => {
+                origin.current = 'list'
+                select(id)
+              }}
+              onOpen={() => {
+                origin.current = 'list'
+                document.getElementById(TITLE_ID)?.focus()
+              }}
+            />
+          )}
         </div>
       </div>
     </>

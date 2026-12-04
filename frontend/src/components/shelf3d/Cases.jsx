@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { createCoverCache } from '../../lib/coverCache.js'
 import { disposeCover, loadCover } from './coverLoader.js'
+import { isMatched } from '../../lib/shelf3dMatch.js'
 import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
 import Case from './Case.jsx'
 import { useShelfSelectionState } from './SelectionContext.jsx'
@@ -32,8 +33,17 @@ function disposeTexture(texture) {
  * @param {Array<{ id: * }>} props.items - The games laid out (the visible list).
  * @param {Map<*, number>} [props.numbers] - Catalogue number by id.
  * @param {object} props.tokens
+ * @param {Set<*>|null} [props.matched] - Ids of the games the search leaves
+ *   lit (`matchSet`); null lights every case. Each case gets a boolean, so a
+ *   search re-renders only the cases whose state flips.
  */
-export default function Cases({ slots, items, numbers = NO_NUMBERS, tokens }) {
+export default function Cases({
+  slots,
+  items,
+  numbers = NO_NUMBERS,
+  tokens,
+  matched = null,
+}) {
   const reduced = usePrefersReducedMotion()
   const { hoveredId, selectedId } = useShelfSelectionState()
   // One cache per scene: its covers are disposed when the scene unmounts.
@@ -73,6 +83,7 @@ export default function Cases({ slots, items, numbers = NO_NUMBERS, tokens }) {
       reduced={reduced}
       hovered={selectedId == null && hoveredId === slot.id}
       selected={selectedId === slot.id}
+      matched={isMatched(matched, slot.id)}
     />
   ))
 }

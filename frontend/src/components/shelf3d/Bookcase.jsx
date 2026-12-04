@@ -45,10 +45,18 @@ export function frameOf(layout) {
  * @param {ReturnType<import('../../lib/shelf3dLayout.js').layoutShelf>} props.layout
  * @param {Array<{ id: * }>} props.items - The games laid out.
  * @param {Map<*, number>} [props.numbers] - Catalogue number by id.
+ * @param {Set<*>|null} [props.matched] - Ids of the games the search leaves
+ *   lit (`matchSet`); null lights every case.
  * @param {import('../../lib/shelf3dTheme.js').readTokens} props.tokens - The
  *   value of `readTokens` (see `useThemeTokens`).
  */
-export default function Bookcase({ layout, items, numbers, tokens }) {
+export default function Bookcase({
+  layout,
+  items,
+  numbers,
+  tokens,
+  matched = null,
+}) {
   const { bounds, planks, slots } = layout
   const { depth, center } = frameOf(layout)
   const ceilingY = bounds.height - CEILING / 2
@@ -90,7 +98,13 @@ export default function Bookcase({ layout, items, numbers, tokens }) {
         color={tokens.surface}
         outline={tokens.outline}
       />
-      <Cases slots={slots} items={items} numbers={numbers} tokens={tokens} />
+      <Cases
+        slots={slots}
+        items={items}
+        numbers={numbers}
+        tokens={tokens}
+        matched={matched}
+      />
     </group>
   )
 }

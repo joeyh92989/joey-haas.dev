@@ -1,5 +1,11 @@
 import { useFrame } from '@react-three/fiber'
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
+import {
+  DIM_AMOUNT,
+  INK_DIM_AMOUNT,
+  RECESS_Z,
+  dimColor,
+} from '../../lib/shelf3dMatch.js'
 import { caseTarget } from '../../lib/shelf3dSelection.js'
 import { snap, step } from '../../lib/spring.js'
 import { useCaseFill } from './caseFill.js'
@@ -58,6 +64,9 @@ const REST_SPEED = 1e-3
  * @param {boolean} [props.hovered] - The pointer is over this case and no
  *   case is selected.
  * @param {boolean} [props.selected] - This case is the selection.
+ * @param {boolean} [props.matched] - The search and filters leave this game
+ *   in (#718). Unmatched: dimmed toward the background, recessed, and deaf to
+ *   the pointer.
  */
 function Case({
   slot,
@@ -68,6 +77,7 @@ function Case({
   reduced = false,
   hovered = false,
   selected = false,
+  matched = true,
 }) {
   const { hover, unhover, select } = useShelfSelectionActions()
   const cover = useCoverTexture(item, {
@@ -75,11 +85,16 @@ function Case({
     delayMs: selected ? 0 : HOVER_COVER_MS,
     cache: covers,
   })
+  const fade = useMemo(
+    () => (matched ? null : { bg: tokens.bg, amount: DIM_AMOUNT }),
+    [matched, tokens.bg],
+  )
   const fill = useCaseFill(
     tokens[SHAPE_COLOR[slot.shape] ?? 'surface'],
     spine,
     cover,
     slot.size[2] / slot.size[1],
+    fade,
   )
   const target = caseTarget(
     {
@@ -90,10 +105,12 @@ function Case({
   )
   const group = useRef(null)
   const motion = useRef({ z: 0, vz: 0, r: 0, vr: 0 })
-  const goal = useRef(target)
+  // The spring's goal: the selection target, set back when unmatched.
+  const recess = matched ? 0 : RECESS_Z
+  const goal = useRef({ z: target.z - recess, rotY: target.rotY })
   useEffect(() => {
-    goal.current = target
-  }, [target.z, target.rotY]) // eslint-disable-line react-hooks/exhaustive-deps
+    goal.current = { z: target.z - recess, rotY: target.rotY }
+  }, [target.z, target.rotY, recess])
   const [x, y, z] = slot.position
 
   useFrame((_, dt) => {
@@ -124,34 +141,46 @@ function Case({
     },
     [unhover, slot.id],
   )
+  // A case that stops matching under the pointer is no longer hovered.
+  useEffect(() => {
+    if (!matched) {
+      unhover(slot.id)
+      document.body.style.cursor = ''
+    }
+  }, [matched, unhover, slot.id])
+  const ink = tokens[OUTLINE_TOKEN[target.outline]]
+
+  // An unmatched case has no handlers, so it can be neither hovered nor
+  // selected; a click on it falls through to the empty-space deselect.
+  const events = matched
+    ? {
+        onPointerOver: (e) => {
+          e.stopPropagation()
+          hover(slot.id)
+          document.body.style.cursor = 'pointer'
+        },
+        onPointerOut: (e) => {
+          e.stopPropagation()
+          unhover(slot.id)
+          document.body.style.cursor = ''
+        },
+        onClick: (e) => {
+          e.stopPropagation()
+          // R3F v9 fires click wherever the pointer went; a drag is an orbit.
+          if (e.delta > DRAG_PX) return
+          select(slot.id)
+        },
+      }
+    : {}
 
   return (
-    <group
-      ref={group}
-      position={[x, y, z]}
-      onPointerOver={(e) => {
-        e.stopPropagation()
-        hover(slot.id)
-        document.body.style.cursor = 'pointer'
-      }}
-      onPointerOut={(e) => {
-        e.stopPropagation()
-        unhover(slot.id)
-        document.body.style.cursor = ''
-      }}
-      onClick={(e) => {
-        e.stopPropagation()
-        // R3F v9 fires click wherever the pointer went; a drag is an orbit.
-        if (e.delta > DRAG_PX) return
-        select(slot.id)
-      }}
-    >
+    <group ref={group} position={[x, y, z]} {...events}>
       <Outlined
         position={[0, 0, 0]}
         size={slot.size}
         fill={fill}
         shared
-        outline={tokens[OUTLINE_TOKEN[target.outline]]}
+        outline={matched ? ink : dimColor(ink, tokens.bg, INK_DIM_AMOUNT)}
       />
     </group>
   )

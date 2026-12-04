@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { Color } from 'three'
+import { dimColor } from '../../lib/shelf3dMatch.js'
 import { toonMaterial } from './toon.js'
 
 /** A cover this close to the face's shape is stretched, not letterboxed. */
@@ -51,8 +52,31 @@ function applyFit(texture, faceAspect) {
   texture.offset.set(offset[0], offset[1])
 }
 
+/**
+ * Mixes a material's base colour (after its map) toward `fade.bg` by
+ * `fade.amount` in the shader, so a textured face dims like a plain one.
+ */
+function fadeInShader(material, fade, previous) {
+  const fadeColor = new Color(fade.bg)
+  material.onBeforeCompile = (shader) => {
+    previous?.(shader)
+    shader.uniforms.fadeColor = { value: fadeColor }
+    shader.uniforms.fadeAmount = { value: fade.amount }
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 fadeColor;\nuniform float fadeAmount;',
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, fadeColor, fadeAmount);`,
+      )
+  }
+}
+
 /** A cover material: the cover on the face, the case colour where it letterboxes. */
-function coverMaterial(cover, color, faceAspect) {
+function coverMaterial(cover, color, faceAspect, fade) {
   applyFit(cover, faceAspect)
   const material = toonMaterial('#ffffff')
   material.map = cover
@@ -72,6 +96,7 @@ function coverMaterial(cover, color, faceAspect) {
         #endif`,
       )
   }
+  if (fade) fadeInShader(material, fade, material.onBeforeCompile)
   material.needsUpdate = true
   return material
 }
@@ -89,21 +114,40 @@ function coverMaterial(cover, color, faceAspect) {
  * @param {import('three').Texture} [spine] - The spine texture, when drawn.
  * @param {import('three').Texture|null} [cover] - The cover texture, when loaded.
  * @param {number} [faceAspect] - The +x face's width / height (depth / height).
+ * @param {{ bg: string, amount: number }|null} [fade] - Mix every face toward
+ *   `bg` by `amount` (an unmatched case, #718); null leaves them as they are.
  * @returns {import('three').Material[]}
  */
-export function useCaseFill(color, spine, cover = null, faceAspect = 0.8) {
-  const plain = plainFor(color)
+export function useCaseFill(
+  color,
+  spine,
+  cover = null,
+  faceAspect = 0.8,
+  fade = null,
+) {
+  const fadeBg = fade?.bg
+  const fadeAmount = fade?.amount
+  const plain = plainFor(fade ? dimColor(color, fadeBg, fadeAmount) : color)
   const face = useMemo(() => {
     if (!spine) return null
     const material = toonMaterial('#ffffff')
     material.map = spine
+    if (fadeBg) fadeInShader(material, { bg: fadeBg, amount: fadeAmount })
     material.needsUpdate = true
     return material
-  }, [spine])
+  }, [spine, fadeBg, fadeAmount])
   useEffect(() => () => face?.dispose(), [face])
   const front = useMemo(
-    () => (cover ? coverMaterial(cover, color, faceAspect) : null),
-    [cover, color, faceAspect],
+    () =>
+      cover
+        ? coverMaterial(
+            cover,
+            fadeBg ? dimColor(color, fadeBg, fadeAmount) : color,
+            faceAspect,
+            fadeBg ? { bg: fadeBg, amount: fadeAmount } : null,
+          )
+        : null,
+    [cover, color, faceAspect, fadeBg, fadeAmount],
   )
   useEffect(() => () => front?.dispose(), [front])
   return useMemo(

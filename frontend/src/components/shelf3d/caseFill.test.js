@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { Texture } from 'three'
+import { Color, Texture } from 'three'
+import { dimColor } from '../../lib/shelf3dMatch.js'
 import { coverFit, useCaseFill } from './caseFill.js'
 
 describe('useCaseFill', () => {
@@ -104,5 +105,47 @@ describe('useCaseFill cover', () => {
     expect(frontDispose).toHaveBeenCalledTimes(1)
     expect(result.current[0]).toBe(result.current[1])
     expect(dispose).not.toHaveBeenCalled()
+  })
+})
+
+describe('useCaseFill fade', () => {
+  const fade = { bg: '#000000', amount: 0.5 }
+
+  it('uses a plain material mixed toward the background', () => {
+    const lit = renderHook(() => useCaseFill('#ff8000')).result.current
+    const dim = renderHook(() => useCaseFill('#ff8000', null, null, 0.8, fade))
+      .result.current
+    expect(dim[1]).not.toBe(lit[1])
+    expect(dim[1].color.getHexString()).toBe(
+      new Color(dimColor('#ff8000', '#000000', 0.5)).getHexString(),
+    )
+  })
+
+  it('shares the dimmed plain material across cases', () => {
+    const a = renderHook(() => useCaseFill('#123456', null, null, 0.8, fade))
+      .result.current
+    const b = renderHook(() => useCaseFill('#123456', null, null, 0.8, fade))
+      .result.current
+    expect(a[1]).toBe(b[1])
+  })
+
+  it('fades the spine material in the shader, and rebuilds it on a change', () => {
+    const tex = new Texture()
+    const { result, rerender } = renderHook(
+      ({ f }) => useCaseFill('#445566', tex, null, 0.8, f),
+      { initialProps: { f: null } },
+    )
+    const lit = result.current[2]
+    rerender({ f: fade })
+    const dim = result.current[2]
+    expect(dim).not.toBe(lit)
+    expect(dim.map).toBe(tex)
+    const shader = {
+      uniforms: {},
+      fragmentShader: '#include <common>\n#include <map_fragment>',
+    }
+    dim.onBeforeCompile(shader)
+    expect(shader.uniforms.fadeColor).toBeDefined()
+    expect(shader.fragmentShader).toContain('fadeAmount')
   })
 })
