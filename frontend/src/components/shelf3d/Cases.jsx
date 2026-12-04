@@ -1,5 +1,7 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
+import { createCoverCache } from '../../lib/coverCache.js'
+import { disposeCover, loadCover } from './coverLoader.js'
 import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
 import Case from './Case.jsx'
 import { useShelfSelectionState } from './SelectionContext.jsx'
@@ -34,6 +36,11 @@ function disposeTexture(texture) {
 export default function Cases({ slots, items, numbers = NO_NUMBERS, tokens }) {
   const reduced = usePrefersReducedMotion()
   const { hoveredId, selectedId } = useShelfSelectionState()
+  // One cache per scene: its covers are disposed when the scene unmounts.
+  const [covers] = useState(() =>
+    createCoverCache({ load: loadCover, dispose: disposeCover }),
+  )
+  useEffect(() => () => covers.clear(), [covers])
   const byId = new Map(items.map((item) => [item.id, item]))
   const ink = useMemo(
     () => ({
@@ -61,6 +68,7 @@ export default function Cases({ slots, items, numbers = NO_NUMBERS, tokens }) {
       item={byId.get(slot.id)}
       number={numbers.get(slot.id)}
       spine={getTexture(slot.id)}
+      covers={covers}
       tokens={tokens}
       reduced={reduced}
       hovered={selectedId == null && hoveredId === slot.id}

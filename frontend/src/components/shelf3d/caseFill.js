@@ -1,5 +1,9 @@
 import { useEffect, useMemo } from 'react'
+import { Color } from 'three'
 import { toonMaterial } from './toon.js'
+
+/** A cover this close to the face's shape is stretched, not letterboxed. */
+const STRETCH_TOLERANCE = 0.1
 
 /**
  * Plain face materials, shared per colour: a shelf has a handful of case
@@ -13,17 +17,81 @@ function plainFor(color) {
 }
 
 /**
+ * How to place a cover on a face so it is not distorted: `repeat` and `offset`
+ * for the texture. Close shapes (a 3:4 game cover on the 1.35 x 1.70 face)
+ * stretch to fill; otherwise the cover is fitted whole and centred, and the
+ * uv range outside 0..1 is the letterbox.
+ *
+ * @param {number} imageAspect - Cover width / height.
+ * @param {number} faceAspect - Face width / height.
+ * @returns {{ repeat: number[], offset: number[] }}
+ */
+export function coverFit(imageAspect, faceAspect) {
+  const ratio = imageAspect / faceAspect
+  if (
+    !Number.isFinite(ratio) ||
+    ratio <= 0 ||
+    Math.abs(ratio - 1) <= STRETCH_TOLERANCE
+  ) {
+    return { repeat: [1, 1], offset: [0, 0] }
+  }
+  if (ratio > 1) return { repeat: [1, ratio], offset: [0, (1 - ratio) / 2] }
+  return { repeat: [1 / ratio, 1], offset: [(1 - 1 / ratio) / 2, 0] }
+}
+
+/** Sets a texture's fit. Outside the hook so the cached texture is not "props". */
+function applyFit(texture, faceAspect) {
+  const image = texture.image
+  const aspect =
+    image && image.width && image.height
+      ? image.width / image.height
+      : faceAspect
+  const { repeat, offset } = coverFit(aspect, faceAspect)
+  texture.repeat.set(repeat[0], repeat[1])
+  texture.offset.set(offset[0], offset[1])
+}
+
+/** A cover material: the cover on the face, the case colour where it letterboxes. */
+function coverMaterial(cover, color, faceAspect) {
+  applyFit(cover, faceAspect)
+  const material = toonMaterial('#ffffff')
+  material.map = cover
+  const letterbox = new Color(color)
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.letterbox = { value: letterbox }
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 letterbox;',
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        #ifdef USE_MAP
+        if (vMapUv.x < 0.0 || vMapUv.x > 1.0 || vMapUv.y < 0.0 || vMapUv.y > 1.0) diffuseColor.rgb = letterbox;
+        #endif`,
+      )
+  }
+  material.needsUpdate = true
+  return material
+}
+
+/**
  * A case's three-slot fill for `Outlined`: [+x, the four plain faces, +z].
- * Slot 0 is plain until #717 swaps in a cover; slot 2 is the spine texture
+ * Slot 0 is plain until a cover texture arrives (#717), then this case's own
+ * material with the cover fitted to the face (see `coverFit`), the case colour
+ * where it letterboxes; slot 2 is the spine texture
  * (toward the camera) once it exists. The plain material is shared per colour
  * and never disposed; the spine face's material is this case's own and is
  * disposed when it changes. The texture belongs to the spine cache.
  *
  * @param {string} color - Plain face colour.
  * @param {import('three').Texture} [spine] - The spine texture, when drawn.
+ * @param {import('three').Texture|null} [cover] - The cover texture, when loaded.
+ * @param {number} [faceAspect] - The +x face's width / height (depth / height).
  * @returns {import('three').Material[]}
  */
-export function useCaseFill(color, spine) {
+export function useCaseFill(color, spine, cover = null, faceAspect = 0.8) {
   const plain = plainFor(color)
   const face = useMemo(() => {
     if (!spine) return null
@@ -33,5 +101,13 @@ export function useCaseFill(color, spine) {
     return material
   }, [spine])
   useEffect(() => () => face?.dispose(), [face])
-  return useMemo(() => [plain, plain, face ?? plain], [plain, face])
+  const front = useMemo(
+    () => (cover ? coverMaterial(cover, color, faceAspect) : null),
+    [cover, color, faceAspect],
+  )
+  useEffect(() => () => front?.dispose(), [front])
+  return useMemo(
+    () => [front ?? plain, plain, face ?? plain],
+    [plain, face, front],
+  )
 }
