@@ -249,3 +249,53 @@ def test_the_local_check_refuses_a_remote_host():
     with pytest.raises(SystemExit):
         probe._check_local("postgresql://u:p@db.example.com/x", False)
     probe._check_local("postgresql://u:p@db.example.com/x", True)
+
+
+def test_a_known_nightly_load_gives_left_and_fits():
+    import llm
+
+    table = probe.quota_table()
+    assert table["variable"] == ["intake nightly"]
+    flash, lite = table["per_model"]
+    # tag queue (5) on the vision-first model; plan 4 + comics 12 + opinion 1
+    # on the text-first one; intake is in neither
+    assert llm.VISION_ORDER[0] == flash["model"]
+    assert flash["nightly_first_choice"] == 5 and flash["left_for_week_call"] == 15
+    assert flash["fits"]["call, one redo, one review, retried"] is True
+    assert llm.TEXT_ORDER[0] == lite["model"]
+    assert lite["nightly_first_choice"] == 17 and lite["left_for_week_call"] == 3
+    assert lite["fits"]["call, one redo and one review"]
+    assert not lite["fits"]["call, one redo, one review, retried"]
+
+
+def test_usage_is_wrapped_once_and_read_per_call():
+    class Parsing:
+        def _parse(self, payload):
+            return {"ok": True}
+
+    provider = Parsing()
+    first = probe._watch_usage(provider)
+    wrapper = provider._parse
+    provider._parse(
+        {
+            "usageMetadata": {"n": 1},
+            "candidates": [{"content": {"parts": [{"text": "ab"}]}}],
+        }
+    )
+    assert first["usage"] == {"n": 1} and first["output_chars"] == 2
+    second = probe._watch_usage(provider)
+    assert provider._parse is wrapper
+    assert second["usage"] is None
+    provider._parse({"usageMetadata": {"n": 2}})
+    assert second["usage"] == {"n": 2}
+
+
+def test_the_local_check_reads_query_hosts_and_ipv6():
+    import pytest
+
+    probe._check_local("postgresql://u:p@[::1]:5432/closet_probe", False)
+    probe._check_local("postgresql:///closet_probe?host=localhost", False)
+    with pytest.raises(SystemExit):
+        probe._check_local("postgresql:///x?host=db.example.com", False)
+    with pytest.raises(SystemExit):
+        probe._check_local("postgresql://u:p@db.example.com/x?host=localhost", False)

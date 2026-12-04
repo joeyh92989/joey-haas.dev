@@ -42,6 +42,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from time import monotonic
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
@@ -346,7 +347,7 @@ def quota_table(models: tuple[str, ...] = DEFAULT_MODELS) -> dict[str, Any]:
         {
             "name": "intake nightly",
             "per_night": intake_bound,
-            "first_model": vision_first,
+            "first_model": None,  # variable: spread over the chain
             "source": "intake.budget: reads while requests left across "
             f"{len(llm.GEMINI_MODELS)} models exceed RESERVE ({intake_budget.RESERVE})"
             "; an upper bound, it spends only when photos wait",
@@ -384,6 +385,7 @@ def quota_table(models: tuple[str, ...] = DEFAULT_MODELS) -> dict[str, Any]:
         "free_tier_daily_requests": quota,
         "chain_models": len(llm.GEMINI_MODELS),
         "consumers": consumers,
+        "variable": [c["name"] for c in consumers if c["first_model"] is None],
         "week_call_requests": week,
         "per_model": per_model,
     }
@@ -403,22 +405,28 @@ def _bytes(prompt: str, images) -> dict[str, int]:
 
 def _watch_usage(provider) -> dict[str, Any]:
     """Records the last response's `usageMetadata` and the answer's text
-    length by wrapping this instance's `_parse` (llm.py stays as it is)."""
-    seen: dict[str, Any] = {"usage": None, "output_chars": None}
+    length by wrapping this instance's `_parse` (llm.py stays as it is).
+    The wrapper is installed once per provider; each call resets the same
+    record, so wrappers never nest across repeats."""
     parse = getattr(provider, "_parse", None)
     if parse is None:  # a fake without one: nothing to record
-        return seen
+        return {"usage": None, "output_chars": None}
+    seen = getattr(parse, "seen", None)
+    if seen is None:
+        seen = {}
 
-    def parsing(payload: dict) -> dict:
-        seen["usage"] = payload.get("usageMetadata")
-        try:
-            parts = payload["candidates"][0]["content"]["parts"]
-            seen["output_chars"] = sum(len(p.get("text", "")) for p in parts)
-        except (KeyError, IndexError, TypeError):
-            pass
-        return parse(payload)
+        def parsing(payload: dict) -> dict:
+            seen["usage"] = payload.get("usageMetadata")
+            try:
+                parts = payload["candidates"][0]["content"]["parts"]
+                seen["output_chars"] = sum(len(p.get("text", "")) for p in parts)
+            except (KeyError, IndexError, TypeError):
+                pass
+            return parse(payload)
 
-    provider._parse = parsing
+        parsing.seen = seen
+        provider._parse = parsing
+    seen.update(usage=None, output_chars=None)
     return seen
 
 
@@ -648,6 +656,10 @@ def summary_lines(report: dict[str, Any]) -> list[str]:
     lines.append("")
     lines.append("quota (requests per model per day):")
     quota = report["quota"]
+    lines.append(
+        "  intake nightly is variable (it spends only when photos wait, spread "
+        "over the chain) and is excluded from the per-model fit below"
+    )
     for model in quota["per_model"]:
         lines.append(
             f"  {model['model']}: {model['daily_requests']} a day, nightly first "
@@ -665,9 +677,16 @@ def summary_lines(report: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _host(url: str) -> str:
+    """The database host: from the URL's authority, else a `?host=` query
+    parameter (libpq style); IPv6 brackets removed."""
+    parts = urlsplit(url)
+    host = parts.hostname or (parse_qs(parts.query).get("host") or [""])[0]
+    return host.strip("[]")
+
+
 def _check_local(url: str, allow_remote: bool) -> None:
-    host = url.split("@")[-1].split("/")[0].split(":")[0] if "@" in url else ""
-    host = host or url.split("//")[-1].split("/")[0].split(":")[0]
+    host = _host(url)
     if not allow_remote and host not in LOCAL_HOSTS and host != "":
         raise SystemExit(
             f"{host} is not local; this probe reads a local database "
