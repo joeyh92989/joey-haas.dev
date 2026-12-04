@@ -119,6 +119,8 @@ describe('shared component rules', () => {
     const CATALOGUE_ALLOWED = new Set([
       'components/CatalogueNumber.jsx',
       'components/RecordCard.jsx',
+      // The 3D shelf's list is a numbered collection of games (#716).
+      'components/shelf3d/ShelfList.jsx',
     ])
     expect(
       offenders(
