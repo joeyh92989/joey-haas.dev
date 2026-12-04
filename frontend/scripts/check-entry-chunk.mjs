@@ -115,7 +115,7 @@ function checkPublicChunks(dist) {
   }
   if (problems.length > 0) {
     console.error(
-      `A public route chunk imports an admin class module (#727):\n  ${problems.join('\n  ')}\nSplit the admin parts out of the public component, or list a known leak in EXCEPTIONS with its issue (#729).`,
+      `A public route chunk imports an admin class module (#727):\n  ${problems.join('\n  ')}\nSplit the admin parts out of the public component, or list a known leak in EXCEPTIONS with its issue.`,
     )
     process.exit(1)
   }
