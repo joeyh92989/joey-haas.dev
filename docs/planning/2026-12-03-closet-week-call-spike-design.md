@@ -116,6 +116,66 @@ flowchart LR
 - The design doc's open question (GeminiProvider's own timeout below `llm.TIMEOUT`) is
   answered as a side effect: the report records whether any call was cut before 300 s.
 
+## Outcome (2026-12-03)
+
+Run against a local copy of the closet taken that evening (50 garments, 49 active, all
+with a photo; 202 forecast hours) for the week 2026-12-04 to 2026-12-10. Each call sent
+one week: 7 days, 34 to 35 candidates a day, **30 photos (277 KB base64) sent once**,
+none trimmed by the budget. Reports stay outside the repo (garment names).
+
+| Model, thinking | Calls | Wall time | Days passing | Notes |
+|---|---|---|---|---|
+| `gemini-3.6-flash`, HIGH, photos | 2 | 503 at 3.4 s; 68.6 s | 7/7 | +6.0k thinking tokens |
+| `gemini-3.6-flash`, HIGH, text | 2 | 117.0 s; 84.8 s | 0/7 (date form); 7/7 | +10.9k / +7.7k thinking |
+| `gemini-3.6-flash`, LOW, photos | 6 | 21.1, 13.6, 22.4, 15.1, 109.9, 90.1 s | 7/7 once the date matched | 4 of 6 wrote the date as `2026-12-04 (Friday)` |
+| `gemini-3.5-flash-lite`, MINIMAL | 4 | 9.7, 9.3 (photos); 6.6, 6.7 (text) | 7/7 every call | |
+| `gemini-3.5-flash-lite`, LOW, photos | 2 | 8.2, 7.5 s | 7/7 | |
+
+- **Size:** answers were 1.1k to 1.7k output tokens (4.4k to 6.4k characters), `finishReason`
+  STOP every time, against a 65,536 output limit for both models
+  (https://aistudio.google.com/docs/models/gemini-3.6-flash, .../gemini-3.5-flash-lite).
+  A repeat of the same prompt reused about 34k cached tokens.
+- **Time:** every Flash call stayed under `TIMEOUT` (120 s); 2 of 6 at LOW and 3 of 3 at
+  HIGH were over the first model's share of a chain (150 s / `SHARE_SPREAD` = 50 s).
+  Lite never exceeded 10 s. The job-deadline flag is a per-call lower bound (the 270 s is
+  shared by the night's calls).
+- **Thinking:** both models accept minimal, low, medium and high
+  (https://aistudio.google.com/docs/thinking); 3.6-flash's own default is medium, which
+  `THINKING_LEVELS` pins to MINIMAL.
+- **Dates:** the first prompt asked for each date "exactly as written" next to a line
+  `2026-12-04 (Friday) - …`; Flash copied the weekday, lite did not. The probe now matches
+  the leading ISO date and the prompt asks for YYYY-MM-DD only.
+- **Quality (Joey, blind, sides shuffled per day):** Flash at LOW better on 5 days, lite
+  better on 2, no ties. One week, one read: a lean, not proof.
+- **Quota:** `gemini-3.6-flash` reached its 20 requests that day (the nightly run's share
+  plus about 10 probe calls). From the code's defaults, with `rank.images` on, it has 11
+  left after the nightly jobs and 0 if intake spends its budget there first.
+
+### Recommendation
+
+1. **One call for the week stays.** It fits with room to spare and per-day validation
+   holds; the per-day fallback is not needed for size.
+2. **The week call runs Flash at LOW thinking**, not HIGH (HIGH took 69 to 117 s and 6k
+   to 11k thinking tokens for no measured gain).
+3. **Its own time budget, not a slot in the 150 s chain:** a single call up to `TIMEOUT`
+   with one retry, since it runs from the queue with nobody waiting. Flash's tail (90 s,
+   110 s) would miss a 50 s share about a third of the time.
+4. **Lite as the last resort, ahead of rule picks** (changes the design's "no fall
+   through to a lite model", Joey's decision 2026-12-03): lite was valid 7/7 every call
+   in under 10 s and won 2 of 7 days. Claude Haiku still does not count.
+5. **Reserve the week call's requests** (1 to 3 a night on the planning night) before
+   intake can spend the vision-first model, or lead the order with a full Flash model
+   intake does not hit first.
+6. **Pin the date format** in the week answer (a schema pattern or days by position).
+7. **Photo cap stays at 4 per slot**: the week needed 30 photos, none trimmed.
+
+Accepted spike limits: the probe rebuilds the week's shortlists without the week engine's
+pinned-day look-ahead, `not_this` reasons or stored-plan seeding, and describes each piece
+as of its first day; latency and size depend on shortlist and photo counts, which match.
+
+Pending: two `gemini-3.6-flash` LOW calls with the YYYY-MM-DD prompt (quota reset
+2026-12-04), to confirm 7/7 without the lenient match.
+
 ## Smoke check
 
 None: nothing ships to production. The PR adds a script, its README section and its test.
