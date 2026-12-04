@@ -7,6 +7,7 @@ describe('toon helpers', () => {
     const map = gradientMap(3)
     expect(map.image.width).toBe(3)
     expect(map.image.data.length).toBe(3)
+    expect(Array.from(map.image.data)).toEqual([64, 153, 255])
     expect(map.minFilter).toBe(NearestFilter)
     expect(map.magFilter).toBe(NearestFilter)
     expect(gradientMap(3)).toBe(map)
@@ -23,5 +24,8 @@ describe('toon helpers', () => {
     const m = outlineMaterial('#000000')
     expect(m.side).toBe(1) // BackSide
     expect(m.type).toBe('MeshBasicMaterial')
+    expect(m.polygonOffset).toBe(true)
+    expect(m.polygonOffsetFactor).toBe(1)
+    expect(m.polygonOffsetUnits).toBe(1)
   })
 })
