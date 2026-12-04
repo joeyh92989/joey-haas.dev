@@ -114,6 +114,12 @@ None (flagged route).
   toggle the theme ten times and confirm `renderer.info.memory.textures` returns to the
   same count (log it in the PR).
 
+Note from #713's review: `Outlined` (from #712) only takes `color`. Add a `fill` prop (a
+material or six-material array) so `Case` can pass the spine material for `+z`, leaving
+`+x` for #717's cover. Share the ink and edge materials per token and the hull and edge
+geometry per shape (four shapes) inside `Outlined`, since per-case fill materials make
+the per-case copies of the rest pointless (#713 measured 348 draw calls, ~327 materials).
+
 #### Task 5: dark-theme frame contrast
 
 - #712 shipped with dark planks and ink both `--sunken`, so the frame reads as one dark
