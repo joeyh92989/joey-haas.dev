@@ -92,4 +92,34 @@ describe('createCoverCache', () => {
     expect(dispose).toHaveBeenCalledWith(tex)
     expect(dispose).toHaveBeenCalledTimes(1)
   })
+
+  describe('peek', () => {
+    it('returns a held texture without touching recency', async () => {
+      const { cache, dispose } = setup(2)
+      const a = await cache.get(1, 'u1')
+      await cache.get(2, 'u2')
+      expect(cache.peek(1)).toBe(a)
+      await cache.get(3, 'u3')
+      expect(dispose).toHaveBeenCalledWith(a)
+      expect(cache.peek(1)).toBeUndefined()
+    })
+
+    it('is undefined for an unknown id', () => {
+      expect(setup().cache.peek(9)).toBeUndefined()
+    })
+
+    it('is undefined for a failed load', async () => {
+      const load = vi.fn(() => Promise.reject(new Error('x')))
+      const cache = createCoverCache({ load, dispose: vi.fn() })
+      await cache.get(1, 'u')
+      expect(cache.peek(1)).toBeUndefined()
+    })
+
+    it('is undefined after clear', async () => {
+      const { cache } = setup()
+      await cache.get(1, 'u1')
+      cache.clear()
+      expect(cache.peek(1)).toBeUndefined()
+    })
+  })
 })

@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react'
  * @param {object} opts
  * @param {boolean} opts.active
  * @param {number} [opts.delayMs]
- * @param {{ get: (id: string|number, url: string) => Promise<unknown> }} [opts.cache]
+ * @param {{ get: (id: string|number, url: string) => Promise<unknown>, peek: (id: string|number) => unknown }} [opts.cache]
  * @returns {unknown} the texture, or null
  */
 export function useCoverTexture(item, { active, delayMs = 0, cache } = {}) {
@@ -37,5 +37,12 @@ export function useCoverTexture(item, { active, delayMs = 0, cache } = {}) {
     }
   }, [active, cache, id, url, delayMs])
 
-  return active && loaded.id === id ? loaded.texture : null
+  // Only a texture the cache still owns: an LRU eviction while the case was
+  // inactive disposed it, and three would re-upload it (a leaked GPU copy).
+  return active &&
+    loaded.id === id &&
+    cache &&
+    cache.peek(id) === loaded.texture
+    ? loaded.texture
+    : null
 }

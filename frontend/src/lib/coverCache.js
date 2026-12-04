@@ -18,6 +18,7 @@ export const COVER_CACHE_MAX = 24
  * @param {number} [opts.max] LRU cap on loaded textures
  * @returns {{
  *   get: (id: string|number, url: string|null|undefined) => Promise<T|null>,
+ *   peek: (id: string|number) => T|undefined,
  *   clear: () => void,
  * }}
  */
@@ -31,6 +32,9 @@ export function createCoverCache({ load, dispose, max = COVER_CACHE_MAX }) {
   let epoch = 0
 
   function trim() {
+    // Assumes one active case at a time (hover is suppressed while a case is
+    // selected), so the most recent entry is the one on screen and LRU never
+    // reaches it before COVER_CACHE_MAX newer loads. No refcount.
     while (loaded.size > max) {
       const oldest = loaded.keys().next().value
       dispose(loaded.get(oldest))
@@ -84,6 +88,14 @@ export function createCoverCache({ load, dispose, max = COVER_CACHE_MAX }) {
       }
       if (failed.has(id)) return Promise.resolve(null)
       return pending.get(id) ?? start(id, url)
+    },
+
+    /**
+     * The loaded texture if the cache still holds it, else undefined.
+     * Does not touch recency.
+     */
+    peek(id) {
+      return loaded.get(id)
     },
 
     /** Dispose every loaded texture once and forget everything. */

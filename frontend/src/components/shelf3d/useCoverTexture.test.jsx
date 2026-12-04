@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createCoverCache } from '../../lib/coverCache.js'
 import { useCoverTexture } from './useCoverTexture.js'
 
 const item = { id: 7, cover_url: 'https://img/7.jpg' }
@@ -12,7 +13,8 @@ function fakeCache(texture = { t: 1 }) {
         resolve = () => r(texture)
       }),
   )
-  return { cache: { get }, get, settle: () => resolve(), texture }
+  const peek = vi.fn(() => texture)
+  return { cache: { get, peek }, get, settle: () => resolve(), texture }
 }
 
 beforeEach(() => vi.useFakeTimers())
@@ -108,5 +110,29 @@ describe('useCoverTexture', () => {
     act(() => vi.advanceTimersByTime(0))
     await act(async () => settle())
     expect(result.current).toBeNull()
+  })
+
+  it('never returns a texture the cache evicted while inactive', async () => {
+    const disposed = []
+    const cache = createCoverCache({
+      load: (url) => Promise.resolve({ url }),
+      dispose: (t) => disposed.push(t),
+      max: 1,
+    })
+    const { result, rerender } = renderHook(
+      ({ active }) => useCoverTexture(item, { active, cache }),
+      { initialProps: { active: true } },
+    )
+    await act(async () => vi.advanceTimersByTime(0))
+    const first = result.current
+    expect(first).not.toBeNull()
+    rerender({ active: false })
+    await cache.get(8, 'https://img/8.jpg')
+    expect(disposed).toContain(first)
+    rerender({ active: true })
+    expect(result.current).toBeNull()
+    await act(async () => vi.advanceTimersByTime(0))
+    expect(result.current).not.toBeNull()
+    expect(result.current).not.toBe(first)
   })
 })
