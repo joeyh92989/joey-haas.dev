@@ -1,0 +1,29 @@
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../lib/webgl.js', () => ({ hasWebGL: () => false }))
+vi.mock('../components/shelf3d/Scene.jsx', () => ({
+  default: () => <p>scene</p>,
+}))
+
+import Shelf3D from './Shelf3D.jsx'
+
+describe('Shelf3D without WebGL', () => {
+  it('shows the empty state and the spines link, not the scene', () => {
+    render(
+      <MemoryRouter>
+        <Shelf3D />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('heading', { name: '3D shelf' })).toBeTruthy()
+    expect(screen.getByText(/needs WebGL/)).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Open the spines view' }),
+    ).toHaveProperty(
+      'href',
+      expect.stringMatching(/\/shelf\/games\?view=spines$/),
+    )
+    expect(screen.queryByText('scene')).toBeNull()
+  })
+})

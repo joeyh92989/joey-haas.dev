@@ -23,6 +23,7 @@ export default function Scene({ layout }) {
         dpr={[1, 2]}
         shadows={false}
         camera={{ position: [0, 1.95, 9], fov: 35 }}
+        onCreated={({ camera }) => camera.lookAt(0, 1.95, 0)}
       >
         <color attach="background" args={[tokens.bg]} />
         <ambientLight intensity={0.9} />
