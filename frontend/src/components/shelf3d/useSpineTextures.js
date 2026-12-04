@@ -9,20 +9,21 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createSpineCache } from '../../lib/spineCache.js'
-import { drawSpine, SPINE_HEIGHT, SPINE_WIDTH } from '../../lib/spineTexture.js'
+import { shapeFor } from '../../lib/shelf3dLayout.js'
+import { drawSpine, spineSize } from '../../lib/spineTexture.js'
 
 /** Sizes the fonts are loaded at before the first draw. */
 const FONT_SIZES = [18, 22, 28, 40]
 
 /** What a spine shows: when it changes, the texture is redrawn. */
 function signature(item, number) {
-  return [item.title, item.year, item.status, number].join('|')
+  return [item.title, item.year, item.status, number, shapeFor(item)].join('|')
 }
 
-function defaultCanvas() {
+function defaultCanvas({ width, height }) {
   const canvas = document.createElement('canvas')
-  canvas.width = SPINE_WIDTH
-  canvas.height = SPINE_HEIGHT
+  canvas.width = width
+  canvas.height = height
   return canvas
 }
 
@@ -34,7 +35,7 @@ async function fontsReady(fonts) {
     await Promise.all([
       set.ready,
       ...FONT_SIZES.flatMap((size) => [
-        set.load(`600 ${size}px "${fonts.display}"`),
+        set.load(`500 ${size}px "${fonts.display}"`),
         set.load(`500 ${size}px "${fonts.mono}"`),
       ]),
     ])
@@ -53,7 +54,7 @@ async function fontsReady(fonts) {
  * @param {(canvas: HTMLCanvasElement) => any} options.make Texture factory.
  * @param {(texture: any) => void} options.dispose Texture disposer.
  * @param {typeof drawSpine} [options.draw] Defaults to `drawSpine`.
- * @param {() => HTMLCanvasElement} [options.createCanvas]
+ * @param {(size: {width: number, height: number}) => HTMLCanvasElement} [options.createCanvas]
  * @returns {{ ready: boolean, getTexture: (id: any) => any }} `ready` turns
  *   true once the current theme's textures are built; `getTexture` returns
  *   the current theme's texture for an id, or `undefined` before then.
@@ -85,12 +86,14 @@ export function useSpineTextures({
     const cache = createSpineCache({
       make: ({ item, number }) => {
         const o = latestRef.current
-        const canvas = o.createCanvas()
+        const size = spineSize(shapeFor(item))
+        const canvas = o.createCanvas(size)
         o.draw(canvas.getContext('2d'), {
           item,
           number,
           tokens: o.tokens,
           fonts: o.fonts,
+          size,
         })
         return o.make(canvas)
       },

@@ -5,17 +5,32 @@
  * values passed in, so it runs against a recording fake in tests (jsdom has no
  * 2D context) and against a real canvas in the scene.
  */
-import { fitTitle, padNumber } from './spineText.js'
+import { SHAPES } from './shelf3dLayout.js'
+import { fitTitle, padNumber, TITLE_SIZES } from './spineText.js'
 
-/** Canvas width in pixels (the spine's short side). */
-export const SPINE_WIDTH = 128
-/** Canvas height in pixels (the spine's long side, vertical). */
+/** Canvas height in pixels (the spine's long side, vertical), every shape. */
 export const SPINE_HEIGHT = 512
 
 const PAD = 12
 const TOP_BAND = 64
 const BOTTOM_BAND = 88
-const SQUARE = 20
+/** Mono glyph advance, in em: JetBrains Mono is 0.6. */
+const MONO_EM = 0.6
+const WEIGHT = 500
+
+/**
+ * The canvas size for a case shape: 512 tall, as wide as the spine face is in
+ * proportion (thickness / height), so the texture is not squashed on a thin
+ * case. Rounded up to an even number, at least 32.
+ *
+ * @param {'switch'|'n64'|'disc'|'default'} [shape]
+ * @returns {{ width: number, height: number }}
+ */
+export function spineSize(shape = 'default') {
+  const [thickness, height] = (SHAPES[shape] ?? SHAPES.default).size
+  const raw = Math.ceil((SPINE_HEIGHT * thickness) / height)
+  return { width: Math.max(32, raw + (raw % 2)), height: SPINE_HEIGHT }
+}
 
 /**
  * Draw one spine onto a 128 x 512 canvas context: surface background, a 1 px
@@ -32,10 +47,14 @@ const SQUARE = 20
  *   statusActive: string }} spec.tokens Resolved colours; `muted` falls back
  *   to `text` when absent.
  * @param {{ mono: string, display: string }} spec.fonts Font family names.
+ * @param {{ width: number, height: number }} [spec.size] The canvas size
+ *   (`spineSize` of the case shape); defaults to the default shape's.
  */
-export function drawSpine(ctx, { item, number, tokens, fonts }) {
-  const w = SPINE_WIDTH
-  const h = SPINE_HEIGHT
+export function drawSpine(
+  ctx,
+  { item, number, tokens, fonts, size = spineSize('default') },
+) {
+  const { width: w, height: h } = size
   const cx = w / 2
   const muted = tokens.muted ?? tokens.text
 
@@ -48,30 +67,40 @@ export function drawSpine(ctx, { item, number, tokens, fonts }) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
 
-  // Top: catalogue number.
+  // Top: catalogue number, as large as the face is wide.
+  const numberSize = Math.max(
+    9,
+    Math.min(28, Math.floor((w - 6) / (3 * MONO_EM * 1.05))),
+  )
   ctx.fillStyle = tokens.text
-  ctx.font = `600 28px "${fonts.mono}"`
+  ctx.font = `${WEIGHT} ${numberSize}px "${fonts.mono}"`
   ctx.fillText(padNumber(number), cx, TOP_BAND / 2)
 
-  // Centre: the title, rotated so it reads bottom to top.
+  // Centre: the title, rotated so it reads bottom to top. Two lines stack
+  // across the width, so the size cap follows it.
   const bandTop = TOP_BAND
   const bandHeight = h - TOP_BAND - BOTTOM_BAND
-  const measure = (text, size) => {
-    ctx.font = `600 ${size}px "${fonts.display}"`
+  const cap = Math.max(8, (w - 8) / 2.3)
+  const sizes = [
+    ...new Set(TITLE_SIZES.map((s) => Math.floor(Math.min(s, cap)))),
+  ]
+  const measure = (text, px) => {
+    ctx.font = `${WEIGHT} ${px}px "${fonts.display}"`
     return ctx.measureText(text).width
   }
-  const { lines, size } = fitTitle(item.title, {
+  const { lines, size: titleSize } = fitTitle(item.title, {
     measure,
     maxWidth: bandHeight - PAD * 2,
     maxLines: 2,
+    sizes,
   })
   if (lines.length > 0) {
-    const lineHeight = size * 1.15
+    const lineHeight = titleSize * 1.15
     ctx.save()
     ctx.translate(cx, bandTop + bandHeight / 2)
     ctx.rotate(-Math.PI / 2)
     ctx.fillStyle = tokens.text
-    ctx.font = `600 ${size}px "${fonts.display}"`
+    ctx.font = `${WEIGHT} ${titleSize}px "${fonts.display}"`
     lines.forEach((line, i) => {
       const y = (i - (lines.length - 1) / 2) * lineHeight
       ctx.fillText(line, 0, y)
@@ -80,19 +109,24 @@ export function drawSpine(ctx, { item, number, tokens, fonts }) {
   }
 
   // Bottom: year and status square.
+  const yearSize = Math.max(
+    8,
+    Math.min(22, Math.floor((w - 4) / (4 * MONO_EM * 1.05))),
+  )
   if (item.year !== null && item.year !== undefined) {
     ctx.fillStyle = muted
-    ctx.font = `500 22px "${fonts.mono}"`
+    ctx.font = `${WEIGHT} ${yearSize}px "${fonts.mono}"`
     ctx.fillText(String(item.year), cx, h - BOTTOM_BAND + 22)
   }
-  const sx = cx - SQUARE / 2
-  const sy = h - PAD - SQUARE - 8
+  const square = Math.min(20, Math.round(w * 0.5))
+  const sx = cx - square / 2
+  const sy = h - PAD - square - 8
   if (item.status === 'active' || item.status === 'finished') {
     ctx.fillStyle = item.status === 'active' ? tokens.statusActive : tokens.text
-    ctx.fillRect(sx, sy, SQUARE, SQUARE)
+    ctx.fillRect(sx, sy, square, square)
   } else {
     ctx.strokeStyle = tokens.line
     ctx.lineWidth = 2
-    ctx.strokeRect(sx, sy, SQUARE, SQUARE)
+    ctx.strokeRect(sx, sy, square, square)
   }
 }

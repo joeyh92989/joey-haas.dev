@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { drawSpine, SPINE_HEIGHT, SPINE_WIDTH } from './spineTexture.js'
+import { drawSpine, SPINE_HEIGHT, spineSize } from './spineTexture.js'
 
 const tokens = {
   surface: '#111111',
@@ -45,9 +45,16 @@ const ops = (ctx, op) => ctx.log.filter((e) => e.op === op)
 const item = { id: 1, title: 'Hades', status: 'active', year: 2020 }
 
 describe('drawSpine', () => {
-  it('exports the canvas size, portrait', () => {
-    expect(SPINE_WIDTH).toBe(128)
+  it('sizes the canvas to the case: 512 tall, as wide as the face is', () => {
     expect(SPINE_HEIGHT).toBe(512)
+    expect(spineSize('switch')).toEqual({ width: 34, height: 512 })
+    expect(spineSize('disc')).toEqual({ width: 46, height: 512 })
+    expect(spineSize('n64')).toEqual({ width: 136, height: 512 })
+    expect(spineSize('nope')).toEqual(spineSize('default'))
+    for (const shape of ['switch', 'n64', 'disc', 'default']) {
+      expect(spineSize(shape).width).toBeGreaterThanOrEqual(32)
+      expect(spineSize(shape).width % 2).toBe(0)
+    }
   })
 
   it('fills the background with the surface colour', () => {
@@ -55,7 +62,7 @@ describe('drawSpine', () => {
     drawSpine(ctx, { item, number: 7, tokens, fonts })
     const first = ops(ctx, 'fillRect')[0]
     expect(first.fill).toBe('#111111')
-    expect(first.args).toEqual([0, 0, SPINE_WIDTH, SPINE_HEIGHT])
+    expect(first.args).toEqual([0, 0, spineSize('default').width, SPINE_HEIGHT])
   })
 
   it('strokes a border in the line colour', () => {
@@ -94,6 +101,7 @@ describe('drawSpine', () => {
       number: 7,
       tokens,
       fonts,
+      size: spineSize('n64'),
     })
     const texts = ops(ctx, 'fillText').map((e) => e.args[0])
     expect(texts.filter((t) => /Zelda|Legend|Kingdom/.test(t)).length).toBe(2)
@@ -157,5 +165,23 @@ describe('drawSpine', () => {
     expect(ops(ctx, 'fillText').some((e) => /^\d{4}$/.test(e.args[0]))).toBe(
       false,
     )
+  })
+
+  it('uses only the loaded weight, 500', () => {
+    const ctx = fakeCtx()
+    drawSpine(ctx, { item, number: 7, tokens, fonts })
+    const weights = ops(ctx, 'fillText').map((e) => e.font.split(' ')[0])
+    expect(new Set(weights)).toEqual(new Set(['500']))
+  })
+
+  it('keeps every text within a thin spine', () => {
+    const ctx = fakeCtx()
+    const size = spineSize('switch')
+    drawSpine(ctx, { item, number: 7, tokens, fonts, size })
+    const px = (e) => Number(/(\d+)px/.exec(e.font)[1])
+    const number = ops(ctx, 'fillText').find((e) => e.args[0] === '007')
+    expect(px(number) * 0.6 * 3).toBeLessThanOrEqual(size.width)
+    const year = ops(ctx, 'fillText').find((e) => e.args[0] === '2020')
+    expect(px(year) * 0.6 * 4).toBeLessThanOrEqual(size.width)
   })
 })

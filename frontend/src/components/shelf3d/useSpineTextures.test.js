@@ -58,6 +58,7 @@ describe('useSpineTextures', () => {
     expect(make).toHaveBeenCalledTimes(2)
     expect(draw).toHaveBeenCalledTimes(2)
     expect(draw.mock.calls[0][1]).toMatchObject({ number: 1, tokens, fonts })
+    expect(draw.mock.calls[0][1].size).toEqual({ width: 46, height: 512 })
     expect(result.current.getTexture(1)).toBeDefined()
   })
 
