@@ -36,7 +36,7 @@ describe('dimColor', () => {
 
   it('mixes linearly in sRGB and rounds', () => {
     expect(dimColor('#ffffff', '#000000', 0.5)).toBe('#808080')
-    expect(dimColor('#c8a064', '#000000', 0.25)).toBe('#967848')
+    expect(dimColor('#c8a064', '#000000', 0.25)).toBe('#96784b')
   })
 
   it('accepts #rgb shorthand and case-insensitive hex', () => {
