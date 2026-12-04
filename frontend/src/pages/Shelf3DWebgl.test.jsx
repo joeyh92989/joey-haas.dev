@@ -1,12 +1,13 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../lib/webgl.js', () => ({ hasWebGL: () => true }))
 vi.mock('../components/shelf3d/Scene.jsx', () => ({
-  default: ({ layout, items }) => (
+  default: ({ layout, items, preset }) => (
     <p>
-      scene {layout.slots.length} slots {items.length} items
+      scene {layout.slots.length} slots {items.length} items preset{' '}
+      {preset ? `${preset.name}#${preset.n}` : 'none'}
     </p>
   ),
 }))
@@ -63,7 +64,38 @@ describe('Shelf3D with WebGL', () => {
       shelf({ itemsRead: { data: games }, visible: games }),
     )
     mount()
-    expect(screen.getByText('scene 2 slots 2 items')).toBeTruthy()
+    expect(screen.getByText('scene 2 slots 2 items preset none')).toBeTruthy()
     expect(screen.queryByText(/needs WebGL/)).toBeNull()
+  })
+
+  it('disables a preset with no games and says why', () => {
+    vi.mocked(useGamesShelf).mockReturnValue(
+      shelf({ itemsRead: { data: games }, visible: games }),
+    )
+    mount()
+    expect(screen.getByRole('button', { name: 'All' }).disabled).toBe(false)
+    expect(screen.getByRole('button', { name: 'Playing' }).disabled).toBe(true)
+    expect(screen.getByText('Nothing is being played right now.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Favorites' }).disabled).toBe(
+      true,
+    )
+    expect(screen.getByText('No favorites yet.')).toBeTruthy()
+  })
+
+  it('sends a preset request to the scene, a new one per click', () => {
+    const played = [{ ...games[0], status: 'active' }, games[1]]
+    vi.mocked(useGamesShelf).mockReturnValue(
+      shelf({ itemsRead: { data: played }, visible: played }),
+    )
+    mount()
+    const playing = screen.getByRole('button', { name: 'Playing' })
+    expect(playing.disabled).toBe(false)
+    expect(screen.getByRole('button', { name: 'All' }).ariaPressed).toBe('true')
+    expect(playing.ariaPressed).toBe('false')
+    fireEvent.click(playing)
+    expect(playing.ariaPressed).toBe('true')
+    expect(screen.getByText(/preset playing#1/)).toBeTruthy()
+    fireEvent.click(playing)
+    expect(screen.getByText(/preset playing#2/)).toBeTruthy()
   })
 })
