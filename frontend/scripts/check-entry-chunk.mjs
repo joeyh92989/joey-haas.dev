@@ -41,7 +41,7 @@ export const ADMIN_CLASS_CHUNKS = [
 
 /**
  * Known leaks, `{ chunk: [admin chunk, ...] }`.
- * TODO(#727): Next loads closetClasses through WrapUpSheet,
+ * TODO(#729): Next loads closetClasses through WrapUpSheet,
  * RecommendationCard and SwapSheet, which take `btn` and `chipBtn` from it.
  * Fixing that means moving the shared button looks out of the admin module,
  * which touches most of the closet; its own change.
@@ -115,7 +115,7 @@ function checkPublicChunks(dist) {
   }
   if (problems.length > 0) {
     console.error(
-      `A public route chunk imports an admin class module (#727):\n  ${problems.join('\n  ')}\nSplit the admin parts out of the public component, or list a known leak in EXCEPTIONS with its issue.`,
+      `A public route chunk imports an admin class module (#727):\n  ${problems.join('\n  ')}\nSplit the admin parts out of the public component, or list a known leak in EXCEPTIONS with its issue (#729).`,
     )
     process.exit(1)
   }
