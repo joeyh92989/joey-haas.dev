@@ -48,6 +48,14 @@ describe('useFlag', () => {
     )
   })
 
+  it('throws for an admin flag when the context has no session', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    FLAGS.shelf3d = 'admin'
+    expect(() => renderFlag('shelf3d', {})).toThrow(
+      "useFlag('shelf3d') needs RootLayout's outlet context",
+    )
+  })
+
   it('turns a flag on from ?flags= in dev, signed out', () => {
     vi.stubEnv('DEV', true)
     renderFlag('shelf3d', { session: 'out', url: '/p?flags=other,shelf3d' })

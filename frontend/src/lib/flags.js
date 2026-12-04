@@ -30,6 +30,10 @@ export function useFlag(name) {
   const state = FLAGS[name]
   if (state === 'on') return true
   if (state === 'off') return false
-  const session = context?.session ?? 'checking'
+  const session = context?.session
+  if (session === undefined)
+    throw new Error(
+      `useFlag('${name}') needs RootLayout's outlet context (no session found)`,
+    )
   return session === 'checking' ? 'checking' : session === 'in'
 }

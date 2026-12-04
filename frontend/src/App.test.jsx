@@ -222,8 +222,12 @@ const TITLES = [
   ['/spine/year', `${new Date().getFullYear()} in review · My Shelf`],
 ]
 
-// The flagged 3D shelf (#710). Its route is written across lines, so the
-// TITLES row count below does not see it.
+// The flagged 3D shelf (#710). It has no TITLES row: the shared beforeEach
+// mocks /api/auth/me by endsWith, but RootLayout asks /api/auth/me?quiet=1,
+// so the session would never leave 'checking'. It is listed in
+// TITLED_ELSEWHERE and tested here with its own fetch stub.
+const TITLED_ELSEWHERE = ['/shelf/3d']
+
 describe('App /shelf/3d', () => {
   function answerSession(signedIn) {
     vi.stubGlobal(
@@ -320,6 +324,6 @@ describe('App page titles', () => {
       .filter((line) => /<Route (?:path=|index)/.test(line))
       .filter((line) => !/\}>\s*$/.test(line))
       .filter((line) => !/Navigate|Redirect/.test(line))
-    expect(TITLES).toHaveLength(routes.length)
+    expect(TITLES.length + TITLED_ELSEWHERE.length).toBe(routes.length)
   })
 })

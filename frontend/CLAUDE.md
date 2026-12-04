@@ -791,8 +791,9 @@ session only), `'on'` (everyone).
   its chunk (and any heavy dependency) is requested only once the flag passes.
 - While a flag is `'admin'` or `'off'`, its route gets no `STATIC_PAGES` row, no
   `render.yaml` rewrite, no sitemap, nav or `LayoutToggle` entry and no changelog line;
-  those arrive when the flag goes to `'on'`. A route written across several lines is not
-  counted by App.test.jsx's "covers every titled route"; add a test of its own.
+  those arrive when the flag goes to `'on'`. A route that cannot sit in App.test.jsx's
+  `TITLES` (a flagged one needs its own session stub) goes in `TITLED_ELSEWHERE`, with a
+  describe block of its own, so "covers every titled route" still counts it.
 - Backend: a flagged route under `/shelf/` also needs its name in `item_slugs.RESERVED` and
   `analytics._EXACT_PATHS` (as `3d` has).
 - Removing a flag: delete its `FLAGS` entry, replace `FlaggedRoute` with the page in

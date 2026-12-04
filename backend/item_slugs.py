@@ -18,9 +18,8 @@ import uuid
 from collections.abc import Callable, Iterable
 
 # Pages under /shelf/ that are not items (App.jsx's declared routes, `3d`
-# among them), plus
-# `feed-xml` (the feed's own file). An item slugged `games` would be
-# unreachable, so it gets a suffix like any other collision.
+# among them), plus `feed-xml` (the feed's own file). An item slugged
+# `games` would be unreachable, so it gets a suffix like any other collision.
 RESERVED = frozenset(
     {"games", "comics", "intake", "next", "how", "year", "journal", "daily", "3d"}
     | {"feed-xml"}
