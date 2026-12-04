@@ -605,8 +605,11 @@ export const spine = {
     noMatchSearch: (query) => `No games match “${query}”.`,
     overviewCharts: 'Status, ratings and finishes',
   },
-  /** The month journal's index; these are the screen-reader strings. */
+  /** The month journal: the index's screen-reader strings and the empty month. */
   journal: {
+    /** An empty month; the diary-failed line claims only the finishes. */
+    empty: (name) => `Nothing finished or played in ${name}.`,
+    emptyFinished: (name) => `Nothing finished in ${name}.`,
     finished: (count) => `${count} finished`,
     played: 'played',
     nothing: 'nothing',
