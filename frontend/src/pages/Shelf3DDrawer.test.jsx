@@ -13,12 +13,13 @@ const games = [
   { id: 'b', slug: 'b', title: 'Bravo', status: 'active', type: 'game' },
   { id: 'c', slug: 'c', title: 'Charlie', status: 'backlog', type: 'game' },
 ]
+const shown = vi.hoisted(() => ({ ids: null }))
 vi.mock('../lib/useGamesShelf.js', () => ({
   useGamesShelf: () => ({
     itemsRead: { data: games },
     failed: false,
     liveItems: null,
-    visible: games,
+    visible: shown.ids ? games.filter((g) => shown.ids.includes(g.id)) : games,
     numbers: new Map([
       ['a', 1],
       ['b', 2],
@@ -29,12 +30,17 @@ vi.mock('../lib/useGamesShelf.js', () => ({
 
 import Shelf3D from './Shelf3D.jsx'
 
+const page = () => (
+  <MemoryRouter>
+    <Shelf3D />
+  </MemoryRouter>
+)
+
+let rerenderPage
+
 function setup() {
-  render(
-    <MemoryRouter>
-      <Shelf3D />
-    </MemoryRouter>,
-  )
+  shown.ids = null
+  rerenderPage = render(page()).rerender
   return screen.getByRole('listbox')
 }
 
@@ -76,5 +82,18 @@ describe('Shelf3D list and drawer', () => {
       screen.getByRole('link', { name: 'Skip to the list of games' }),
     )
     expect(list).toHaveFocus()
+  })
+
+  it('clears the selection when its game leaves the visible list', () => {
+    const list = setup()
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    expect(screen.getByRole('region', { name: 'Alpha' })).toBeInTheDocument()
+    shown.ids = ['b', 'c']
+    rerenderPage(page())
+    expect(screen.queryByRole('region')).toBeNull()
+    // Alpha returns: a dangling selection would reopen its drawer.
+    shown.ids = null
+    rerenderPage(page())
+    expect(screen.queryByRole('region', { name: 'Alpha' })).toBeNull()
   })
 })

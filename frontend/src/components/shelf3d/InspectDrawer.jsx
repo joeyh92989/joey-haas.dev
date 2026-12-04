@@ -44,9 +44,22 @@ export default function InspectDrawer({
   focusOnMount = true,
 }) {
   const headingRef = useRef(null)
+  const prevRef = useRef(null)
+  const nextRef = useRef(null)
   useEffect(() => {
     if (focusOnMount) headingRef.current?.focus()
   }, [focusOnMount])
+
+  // A native-disabled button drops focus to <body>: when the button that had
+  // focus is disabled by a move, hand focus to the other one, else the heading.
+  useEffect(() => {
+    const active = document.activeElement
+    if (active === prevRef.current && !prevId) {
+      ;(nextId ? nextRef : headingRef).current?.focus()
+    } else if (active === nextRef.current && !nextId) {
+      ;(prevId ? prevRef : headingRef).current?.focus()
+    }
+  }, [prevId, nextId])
 
   function close() {
     onClose()
@@ -101,6 +114,7 @@ export default function InspectDrawer({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            ref={prevRef}
             className={cx(BTN)}
             disabled={!prevId}
             onClick={() => onSelect(prevId)}
@@ -109,6 +123,7 @@ export default function InspectDrawer({
           </button>
           <button
             type="button"
+            ref={nextRef}
             className={cx(BTN)}
             disabled={!nextId}
             onClick={() => onSelect(nextId)}

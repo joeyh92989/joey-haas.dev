@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../components/ui/button.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
-import Scene from '../components/shelf3d/Scene.jsx'
+import SceneView from '../components/shelf3d/Scene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
 import { shelf3dCopy, shelf3dPresets } from '../content/shelf3d.js'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
@@ -87,6 +87,10 @@ const STAGE_ID = 'shelf3d-stage'
 const LIST_ID = 'shelf3d-list'
 const TITLE_ID = 'shelf3d-drawer-title'
 
+// Memoised: ShelfBody re-renders on every hover (it reads the selection
+// context), and the canvas tree only needs to follow its own props.
+const Scene = memo(SceneView)
+
 /**
  * The page's body, inside the selection provider: the canvas, and beside it
  * (below it on a phone) the drawer and the list, all on one selection.
@@ -107,6 +111,12 @@ function ShelfBody({
   const origin = useRef('stage')
   const index = visible.findIndex((item) => item.id === selectedId)
   const selected = index >= 0 ? visible[index] : null
+  // A selection whose game left the visible list would reopen its drawer if
+  // the game came back; clear it.
+  const dangling = selectedId !== null && index < 0
+  useEffect(() => {
+    if (dangling) deselect()
+  }, [dangling, deselect])
 
   function focusList() {
     document.getElementById(LIST_ID)?.focus()

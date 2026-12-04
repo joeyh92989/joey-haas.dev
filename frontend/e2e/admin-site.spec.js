@@ -198,6 +198,7 @@ test('3D shelf: keyboard select, drawer, Next, Escape, axe', async ({
     ),
   )
   const games = items.filter((item) => item.type === 'game')
+  expect(games.length).toBeGreaterThan(1)
   await page.route('**/snapshot/items.json', (route) =>
     route.fulfill({ json: items }),
   )
@@ -246,7 +247,6 @@ test('3D shelf: keyboard select, drawer, Next, Escape, axe', async ({
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
   await expect(list).toBeFocused()
-  expect(games.length).toBeGreaterThan(1)
   expect(await axe()).toEqual([])
 })
 

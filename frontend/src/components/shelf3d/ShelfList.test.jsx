@@ -113,4 +113,48 @@ describe('ShelfList', () => {
     const { container } = setup()
     expect(await axeViolations(container)).toEqual([])
   })
+
+  it('scrolls only its own container, never the window', () => {
+    const scrollTo = vi.fn()
+    const scrollIntoView = vi.fn()
+    window.scrollTo = scrollTo
+    Element.prototype.scrollIntoView = scrollIntoView
+    const { rerender } = setup({ selectedId: 'a' })
+    const list = screen.getByRole('listbox')
+    Object.defineProperty(list, 'clientHeight', {
+      value: 100,
+      configurable: true,
+    })
+    for (const o of screen.getAllByRole('option')) {
+      const n = ['a', 'b', 'c'].indexOf(o.id.replace('shelf3d-option-', ''))
+      Object.defineProperty(o, 'offsetTop', {
+        value: n * 60,
+        configurable: true,
+      })
+      Object.defineProperty(o, 'offsetHeight', {
+        value: 60,
+        configurable: true,
+      })
+    }
+    list.scrollTop = 0
+    rerender(
+      <ShelfList
+        items={items}
+        numbers={numbers}
+        selectedId="c"
+        onSelect={vi.fn()}
+      />,
+    )
+    // option c spans 120..180; viewport 0..100 -> bottom aligns at 80
+    expect(list.scrollTop).toBe(80)
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('never reads "No. undefined" for a missing number', () => {
+    setup({ numbers: new Map() })
+    for (const o of screen.getAllByRole('option')) {
+      expect(o.getAttribute('aria-label')).not.toMatch(/undefined/)
+    }
+  })
 })

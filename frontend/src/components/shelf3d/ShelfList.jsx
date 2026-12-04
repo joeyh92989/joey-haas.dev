@@ -9,7 +9,7 @@ import StatusMark from '../StatusMark.jsx'
 export const optionId = (id) => `shelf3d-option-${id}`
 
 const LIST =
-  'm-0 max-h-[60vh] list-none overflow-y-auto border border-line-card bg-surface p-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
+  'relative m-0 max-h-[60vh] list-none overflow-y-auto border border-line-card bg-surface p-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
 const OPTION =
   'flex min-h-11 cursor-pointer items-center justify-between gap-3 border-b border-line-card px-4 py-2 last:border-b-0 md:min-h-0'
 const ACTIVE =
@@ -36,11 +36,21 @@ export default function ShelfList({
   onSelect,
   onOpen,
 }) {
+  const listRef = useRef(null)
   const activeRef = useRef(null)
   const index = items.findIndex((item) => item.id === selectedId)
 
   useEffect(() => {
-    activeRef.current?.scrollIntoView?.({ block: 'nearest' })
+    // Scroll the list itself: scrollIntoView would scroll the window too and
+    // jump the page when a case is picked on the canvas.
+    const list = listRef.current
+    const option = activeRef.current
+    if (!list || !option) return
+    const top = option.offsetTop
+    const bottom = top + option.offsetHeight
+    if (top < list.scrollTop) list.scrollTop = top
+    else if (bottom > list.scrollTop + list.clientHeight)
+      list.scrollTop = bottom - list.clientHeight
   }, [selectedId])
 
   function onKeyDown(event) {
@@ -65,6 +75,7 @@ export default function ShelfList({
   return (
     <ul
       id="shelf3d-list"
+      ref={listRef}
       role="listbox"
       tabIndex={0}
       aria-label={shelf3dCopy.listLabel}
@@ -81,15 +92,24 @@ export default function ShelfList({
             role="option"
             aria-selected={selected}
             ref={selected ? activeRef : undefined}
-            aria-label={`No. ${String(numbers.get(item.id)).padStart(3, '0')}, ${item.title}, ${statusLabel(item.status, item.type)}`}
+            aria-label={[
+              numbers.has(item.id) &&
+                `No. ${String(numbers.get(item.id)).padStart(3, '0')}`,
+              item.title,
+              statusLabel(item.status, item.type),
+            ]
+              .filter(Boolean)
+              .join(', ')}
             onClick={() => onSelect(item.id)}
             className={cx(OPTION, selected && ACTIVE)}
           >
             <span className="flex min-w-0 items-baseline gap-3">
-              <CatalogueNumber
-                n={numbers.get(item.id)}
-                className="text-xs text-muted-foreground"
-              />
+              {numbers.has(item.id) && (
+                <CatalogueNumber
+                  n={numbers.get(item.id)}
+                  className="text-xs text-muted-foreground"
+                />
+              )}
               <span className="truncate">{item.title}</span>
             </span>
             <StatusMark status={item.status}>

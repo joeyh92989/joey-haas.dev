@@ -125,4 +125,58 @@ describe('InspectDrawer', () => {
     const { container } = setup()
     expect(await axeViolations(container)).toEqual([])
   })
+
+  it('moves focus to the other nav button when Next becomes disabled', () => {
+    const { rerender, onSelect, onClose } = setup()
+    screen.getByRole('button', { name: 'Next' }).focus()
+    rerender(
+      <MemoryRouter>
+        <InspectDrawer
+          item={item}
+          number={7}
+          prevId="p"
+          nextId={null}
+          onSelect={onSelect}
+          onClose={onClose}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: 'Previous' })).toHaveFocus()
+  })
+
+  it('moves focus to the heading when Previous disables and Next is disabled too', () => {
+    const { rerender, onSelect, onClose } = setup({ prevId: 'p', nextId: null })
+    screen.getByRole('button', { name: 'Previous' }).focus()
+    rerender(
+      <MemoryRouter>
+        <InspectDrawer
+          item={item}
+          number={7}
+          prevId={null}
+          nextId={null}
+          onSelect={onSelect}
+          onClose={onClose}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('heading', { name: 'Hades' })).toHaveFocus()
+  })
+
+  it('moves focus to Next when Previous becomes disabled at the start', () => {
+    const { rerender, onSelect, onClose } = setup()
+    screen.getByRole('button', { name: 'Previous' }).focus()
+    rerender(
+      <MemoryRouter>
+        <InspectDrawer
+          item={item}
+          number={7}
+          prevId={null}
+          nextId="n"
+          onSelect={onSelect}
+          onClose={onClose}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus()
+  })
 })
