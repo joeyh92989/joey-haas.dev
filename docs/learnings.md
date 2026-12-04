@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-12-03 · lesson · A model asked to copy a label back copies its decoration too
+The week probe asked for each date "exactly as written" beside `2026-12-04 (Friday) - …`; Flash returned `2026-12-04 (Friday)` on 4 of 6 calls, lite the bare date, and an exact match scored Flash 0/7. Ask for the bare value (`YYYY-MM-DD only`), pin it with a schema pattern or match by position, and keep the raw answer in a probe's report so a 0/7 can be read before it is believed. Probe runs spend the same free quota as production: ten calls used up `gemini-3.6-flash` for the day.
+PR #707 · docs/planning/2026-12-03-closet-week-call-spike-design.md
+
 ### 2026-12-01 · lesson · A design PR owes its visual baselines, and Home's moves with the changelog date
 Four of the sweep's design PRs went red only on `e2e/visual.spec.js`: each changed a page the suite pins. Baselines are regenerated on the CI runner (`update-visual-baselines.yml --ref <branch>`, then an empty commit to rerun CI), never on the Mac. Home's baseline also changes whenever the newest changelog date changes, because "Last shipped" is masked by the link's box and a different date is a different box width. Two PRs that both regenerate baselines conflict on the PNGs: take main's on rebase and regenerate again.
 PR #691 · PR #694 · PR #696 · docs/planning/2026-12-01-open-issues-sweep-design.md
