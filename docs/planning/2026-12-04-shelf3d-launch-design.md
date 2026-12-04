@@ -131,3 +131,41 @@ a11y e2e specs. Backend untouched.
 
 No migration. `render.yaml` gains one rewrite (Blueprint sync on merge). No secrets or
 Render settings. Rollback: revert the PR (the flag returns to `'admin'`).
+
+## Appendix: launch copy (writer agent, 2026-12-04; use as written)
+
+- **STATIC_PAGES description:** My games as cases on a 3D bookcase: hover to pull one out,
+  select it to see its cover, status and rating, and filter the shelf like the games list.
+- **Lede:** keep "My games on a 3D bookshelf."
+- **Toggle label:** `threeD: '3D'` beside `layouts: { cards, spines }` in `content/spine.js`;
+  no extra accessible name (the chip is a link whose text is its name).
+- **Links back:** visible `Cards · Spines` (the `·` is `aria-hidden`); Cards link accessible
+  name "Cards view of the games shelf" → `/shelf/games`; Spines link "Spines view of the
+  games shelf" → `/shelf/games?view=spines`; if wrapped in a nav/group, name it "Other
+  views of this shelf".
+- **Changelog bullet:** Shelf: [My Shelf in 3D](/shelf/3d) shows my games as cases on a
+  bookcase. Hover pulls a case forward, selecting one turns it to show its cover, and
+  search and filters dim the cases that don't match. The games shelf has a 3D option
+  beside Cards and Spines.
+- **design-system.md section:**
+
+  > ## The 3D shelf
+  >
+  > `/shelf/3d` draws the games as cases on a cel-shaded bookcase in a WebGL canvas. The
+  > scene reads its colors from the site's tokens: `--bg`, `--surface`, `--sunken`,
+  > `--line`, `--text`, `--text-2`, `--accent`, `--highlight` and the `--status-*` set. It
+  > defines no palette of its own. Outlines use `--text` in light mode and `--sunken` in
+  > dark. Hover is `--accent` and selection is `--highlight`. The status square on a spine
+  > uses the same fills as `StatusMark`.
+  >
+  > The canvas is never the only way in. The keyboard-friendly list beside it and the
+  > drawer that opens on selection are its twin. Anything the scene shows (a title, a
+  > status, a rating, the link to the game's page) is also in the list or the drawer, and
+  > search, filters and Previous/Next drive both. Without WebGL the page shows a link to
+  > the spines view.
+  >
+  > The scene reads the tokens again when the theme changes, so colors update live and a
+  > reload is not needed.
+
+  Check each claim against the shipped code before committing it (e.g. outline tokens
+  after #714's dark contrast pass) and adjust the fact, not the voice.
