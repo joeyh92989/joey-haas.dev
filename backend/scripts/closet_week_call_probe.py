@@ -692,7 +692,7 @@ async def run(args) -> tuple[Path, dict[str, Any]]:
         await engine.dispose()
     if not any(closet.template(d.found) for d in days):
         raise SystemExit(
-            f"nothing to wear for {args.start} onward in {args.database_url}: "
+            f"nothing to wear for {args.start} onward in that database: "
             "no active garments (load the closet copy first, see "
             "scripts/README.md)"
         )
