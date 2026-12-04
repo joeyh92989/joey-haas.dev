@@ -2,8 +2,12 @@ import { memo } from 'react'
 import { useCaseFill } from './caseFill.js'
 import Outlined from './Outlined.jsx'
 
-/** Plain face colour token per case shape. */
-const SHAPE_COLOR = { switch: 'accent', n64: 'highlight' }
+/**
+ * Plain face colour token per case shape (default `surface`). Never `accent`
+ * or `highlight`: those are the hover and selected outline colours (#715), so
+ * a case filled with one could not show the state.
+ */
+const SHAPE_COLOR = { n64: 'line' }
 
 /**
  * One game's case: an outlined box at its layout slot.
