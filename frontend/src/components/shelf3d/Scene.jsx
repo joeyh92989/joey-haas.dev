@@ -1,0 +1,36 @@
+import { Canvas } from '@react-three/fiber'
+import { useThemeTokens } from '../../lib/useThemeTokens.js'
+import Bookcase, { frameOf, placeholderLayout } from './Bookcase.jsx'
+import FitCamera from './FitCamera.jsx'
+
+const DEFAULT_LAYOUT = placeholderLayout()
+
+/**
+ * The 3D shelf's canvas: a camera fitted to the bookcase, one key light plus
+ * ambient, no shadows, the page's `--bg` behind it. `flat` turns off tone
+ * mapping so token colours render true. Heavy: import it only from the lazy
+ * Shelf3D page, never from an eager module.
+ *
+ * @param {object} props
+ * @param {object} [props.layout] - A `layoutShelf`-shaped layout; defaults to
+ *   the placeholder.
+ */
+export default function Scene({ layout = DEFAULT_LAYOUT }) {
+  const tokens = useThemeTokens()
+  const frame = frameOf(layout)
+  return (
+    <div
+      role="img"
+      aria-label="My games on a 3D bookshelf"
+      style={{ width: '100%', aspectRatio: '4 / 3', maxHeight: '75vh' }}
+    >
+      <Canvas dpr={[1, 2]} shadows={false} flat camera={{ fov: 24 }}>
+        <color attach="background" args={[tokens.bg]} />
+        <ambientLight intensity={0.6} />
+        <directionalLight position={[3, 6, 8]} intensity={2.5} />
+        <FitCamera {...frame} />
+        <Bookcase layout={layout} tokens={tokens} />
+      </Canvas>
+    </div>
+  )
+}

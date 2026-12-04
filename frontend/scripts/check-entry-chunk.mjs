@@ -1,7 +1,8 @@
 // Two build guards, run after `npm run build`:
 //   node scripts/check-entry-chunk.mjs [dist]
 // 1. The built entry chunk must not contain tailwind-merge (the `cn` package),
-//    which adds ~30KB raw to every page (#530).
+//    which adds ~30KB raw to every page (#530), nor three.js (the 3D shelf,
+//    #712), which must stay behind the lazy Shelf3D page boundary.
 // 2. A public route chunk must not statically import an admin class module,
 //    directly or through another chunk (#727): a visitor would download it.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -10,6 +11,9 @@ import { fileURLToPath } from 'node:url'
 
 /** Property names of the `cn` engine's tables; they survive minification. */
 export const MARKERS = ['orderSensitiveModifiers', 'postfixLookupGroups']
+
+/** A string three.js keeps through minification (a class name it registers). */
+export const THREE_MARKERS = ['WebGLRenderer']
 
 /** The entry script's path in a built index.html, or null. */
 export function entryChunkPath(html) {
@@ -20,6 +24,11 @@ export function entryChunkPath(html) {
 /** The markers found in a chunk's text. */
 export function findMarkers(text) {
   return MARKERS.filter((marker) => text.includes(marker))
+}
+
+/** The three.js markers found in a chunk's text. */
+export function findThreeMarkers(text) {
+  return THREE_MARKERS.filter((marker) => text.includes(marker))
 }
 
 /** Public route chunks, by the name Vite gives them (`Item-<hash>.js`). */
@@ -120,14 +129,21 @@ function main(dist) {
   const html = readFileSync(join(dist, 'index.html'), 'utf8')
   const path = entryChunkPath(html)
   if (!path) throw new Error(`no entry script in ${dist}/index.html`)
-  const found = findMarkers(readFileSync(join(dist, path), 'utf8'))
+  const text = readFileSync(join(dist, path), 'utf8')
+  const found = findMarkers(text)
+  const three = findThreeMarkers(text)
   if (found.length > 0) {
     console.error(
       `${path} contains tailwind-merge (${found.join(', ')}): an eager file imports cn. See frontend/CLAUDE.md, "cx".`,
     )
-    process.exit(1)
   }
-  console.log(`${path}: no tailwind-merge`)
+  if (three.length > 0) {
+    console.error(
+      `${path} contains three.js (${three.join(', ')}): an eager file imports three or @react-three. Keep them behind the lazy Shelf3D page boundary (pages/Shelf3D.jsx).`,
+    )
+  }
+  if (found.length > 0 || three.length > 0) process.exit(1)
+  console.log(`${path}: no tailwind-merge, no three.js`)
   checkPublicChunks(dist)
 }
 

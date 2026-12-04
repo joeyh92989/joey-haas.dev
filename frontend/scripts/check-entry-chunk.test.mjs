@@ -4,6 +4,7 @@ import {
   chunkName,
   entryChunkPath,
   findMarkers,
+  findThreeMarkers,
   staticImports,
 } from './check-entry-chunk.mjs'
 
@@ -57,5 +58,12 @@ describe('check-entry-chunk', () => {
       'b-bbbbbbbb.js': 'import"./a-aaaaaaaa.js"',
     }
     expect(adminLeaks('a-aaaaaaaa.js', (f) => files[f] ?? null)).toEqual([])
+  })
+
+  it('flags a chunk that carries three.js', () => {
+    expect(findThreeMarkers('class x{};new WebGLRenderer({})')).toEqual([
+      'WebGLRenderer',
+    ])
+    expect(findThreeMarkers('const x = 1')).toEqual([])
   })
 })
