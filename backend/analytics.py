@@ -62,6 +62,7 @@ RANGES: dict[str, int | None] = {"7d": 7, "30d": 30, "90d": 90, "all": None}
 # pre-rename /spine* paths are not counted either: they only redirect to
 # /shelf*, which the beacon then reports, so counting both would count a
 # visit twice. Rows recorded before the rename keep their /spine path.
+# /shelf/3d is listed because `3d` is a reserved slug, so it is no item key.
 _EXACT_PATHS = frozenset(
     {
         "/",
@@ -81,6 +82,7 @@ _EXACT_PATHS = frozenset(
         "/shelf/how",
         "/shelf/intake",
         "/shelf/year",
+        "/shelf/3d",
     }
 )
 # An item's key in its URL: its id, or its slug (item_slugs.py; #479). A slug
