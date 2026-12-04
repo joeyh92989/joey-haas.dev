@@ -14,7 +14,8 @@ import {
   SWAP_SLOTS,
   SWAP_TITLE,
 } from './adminHomeClasses.js'
-import { chipBtn, GARMENT_NAME_TEXT, GARMENT_STAT } from './closetClasses.js'
+import { chipBtn } from './ui/button-looks.js'
+import { GARMENT_NAME_TEXT, GARMENT_STAT } from './ui/garment-text.js'
 import { Swatch } from './OutfitSwatches.jsx'
 import Sheet from './Sheet.jsx'
 
