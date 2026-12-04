@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-04
+
+- Shelf and projects pages: a game's More button shows only when the description is cut off, More from this shelf wraps titles in four columns, the [month journal](/shelf/journal/2026-11/) uses the shelf's cards, byline and empty state, and links on a phone are at least 44px tall. The [This site](/projects) card now has its own tagline and screenshot date.
+
 ## 2026-12-01
 
 - Shelf and year pages: the month bars on the year pages are larger tap targets and show their counts without hovering, and the intake demo's shelf scrolls instead of cutting off titles, with its Probable and Check colours in the right order.
