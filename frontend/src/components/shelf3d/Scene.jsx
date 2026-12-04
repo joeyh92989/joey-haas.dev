@@ -14,7 +14,7 @@ import FitCamera from './FitCamera.jsx'
  * @param {object} props
  * @param {object} props.layout - The `layoutShelf` output for `items`.
  * @param {Array<{ id: * }>} props.items - The games laid out.
- * @param {Record<string, number>} [props.numbers] - Catalogue number by id.
+ * @param {Map<*, number>} [props.numbers] - Catalogue number by id.
  */
 export default function Scene({ layout, items, numbers }) {
   const tokens = useThemeTokens()
