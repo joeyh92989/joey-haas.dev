@@ -79,30 +79,18 @@ function frame(minX, maxX, minY, maxY) {
   }
 }
 
-/**
- * Lay games out on the bookcase.
- *
- * Rows fill left to right in list order until the next case would pass
- * `rowWidth`, then a new row starts below. Cases stand on their plank with
- * their backs aligned, so deeper cases jut forward.
- *
- * @param {Array<object>} items Games, in display order.
- * @param {{ rowWidth?: number, gap?: number }} [options]
- * @returns {{
- *   slots: Array<{ id: *, index: number, row: number, shape: string,
- *     size: number[], position: number[] }>,
- *   planks: Array<{ row: number, position: number[], size: number[] }>,
- *   rows: number,
- *   bounds: { width: number, height: number },
- *   cameras: Record<'all'|'playing'|'favorites',
- *     { position: number[], target: number[] }>,
- * }}
- */
-export function layoutShelf(items, { rowWidth = 2.6, gap = 0.012 } = {}) {
-  const pitch =
-    Math.max(...Object.values(SHAPES).map((s) => s.size[1])) + PLANK + CLEARANCE
+/** Narrowest and widest row the layout picks on its own, in world units. */
+const MIN_ROW_WIDTH = 2.6
+const MAX_ROW_WIDTH = 12
+/** Side boards add this much to the framed width (two boards of 0.1). */
+const SIDES = 0.2
 
-  // First pass: assign rows.
+/** Row pitch: the tallest case, a plank and the clearance above the cases. */
+const PITCH =
+  Math.max(...Object.values(SHAPES).map((s) => s.size[1])) + PLANK + CLEARANCE
+
+/** Assign each item a row and a left offset in it for a given row width. */
+function place(items, rowWidth, gap) {
   const placed = []
   let row = 0
   let cursor = 0
@@ -118,8 +106,60 @@ export function layoutShelf(items, { rowWidth = 2.6, gap = 0.012 } = {}) {
     placed.push({ it, index, row, shape, size, left })
     cursor = left + size[0]
   })
+  return { placed, rows: Math.max(1, row + 1) }
+}
 
-  const rows = Math.max(1, row + 1)
+/**
+ * The row width (0.1 steps within the clamp) whose framed width/height is
+ * closest to `aspect`; the smaller width wins a tie. Rows are whole numbers,
+ * so the closed form sqrt(aspect * pitch * total thickness) is only the
+ * neighbourhood: scanning is cheap and exact.
+ */
+function chooseRowWidth(items, aspect, gap) {
+  let best = MIN_ROW_WIDTH
+  let bestMiss = Infinity
+  for (let w = MIN_ROW_WIDTH; w <= MAX_ROW_WIDTH + 1e-9; w += 0.1) {
+    const width = round(w)
+    const { rows } = place(items, width, gap)
+    const miss = Math.abs(Math.log((width + SIDES) / (rows * PITCH) / aspect))
+    if (miss < bestMiss - 1e-9) {
+      best = width
+      bestMiss = miss
+    }
+  }
+  return best
+}
+
+/**
+ * Lay games out on the bookcase.
+ *
+ * Rows fill left to right in list order until the next case would pass
+ * `rowWidth`, then a new row starts below. Cases stand on their plank with
+ * their backs aligned, so deeper cases jut forward. Without a `rowWidth`, the
+ * width is chosen (2.6 to 12 units) so the whole case, sides included, is as
+ * close to `aspect` (width / height) as whole rows allow; a short list stays
+ * at the minimum width, on one row.
+ *
+ * @param {Array<object>} items Games, in display order.
+ * @param {{ aspect?: number, rowWidth?: number, gap?: number }} [options]
+ *   `aspect` defaults to 4/3 and is ignored when `rowWidth` is given.
+ * @returns {{
+ *   slots: Array<{ id: *, index: number, row: number, shape: string,
+ *     size: number[], position: number[] }>,
+ *   planks: Array<{ row: number, position: number[], size: number[] }>,
+ *   rows: number,
+ *   bounds: { width: number, height: number },
+ *   cameras: Record<'all'|'playing'|'favorites',
+ *     { position: number[], target: number[] }>,
+ * }}
+ */
+export function layoutShelf(
+  items,
+  { aspect = 4 / 3, rowWidth: given, gap = 0.012 } = {},
+) {
+  const pitch = PITCH
+  const rowWidth = given ?? chooseRowWidth(items, aspect, gap)
+  const { placed, rows } = place(items, rowWidth, gap)
   const plankTop = (r) => (rows - 1 - r) * pitch + PLANK
 
   const slots = placed.map(({ it, index, row: r, shape, size, left }) => ({

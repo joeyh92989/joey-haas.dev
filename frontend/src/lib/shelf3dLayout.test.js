@@ -38,7 +38,7 @@ describe('shapeFor', () => {
 
 describe('layoutShelf', () => {
   it('draws one shelf for an empty list', () => {
-    const l = layoutShelf([])
+    const l = layoutShelf([], { rowWidth: 2.6 })
     expect(l.slots).toEqual([])
     expect(l.rows).toBe(1)
     expect(l.planks).toHaveLength(1)
@@ -61,7 +61,7 @@ describe('layoutShelf', () => {
 
   it('fills a row then wraps', () => {
     // 0.15 wide cases + 0.012 gap: 16 fit in 2.6
-    const l = layoutShelf(many(17, 'PlayStation 5'))
+    const l = layoutShelf(many(17, 'PlayStation 5'), { rowWidth: 2.6 })
     const rows = l.slots.map((s) => s.row)
     expect(rows.filter((r) => r === 0)).toHaveLength(16)
     expect(rows[16]).toBe(1)
@@ -76,7 +76,7 @@ describe('layoutShelf', () => {
       item(3, null),
       item(4, 'Nintendo Switch 2'),
     ]
-    const l = layoutShelf(items)
+    const l = layoutShelf(items, { rowWidth: 2.6 })
     expect(l.rows).toBe(1)
     const spans = l.slots.map((s) => [
       s.position[0] - s.size[0] / 2,
@@ -96,7 +96,7 @@ describe('layoutShelf', () => {
       ...many(31, 'Nintendo 64', 200),
       item(300, null),
     ]
-    const l = layoutShelf(items)
+    const l = layoutShelf(items, { rowWidth: 2.6 })
     expect(items).toHaveLength(109)
     expect(l.slots).toHaveLength(109)
     expect(Math.abs(l.rows - 9)).toBeLessThanOrEqual(1)
@@ -112,7 +112,7 @@ describe('layoutShelf', () => {
   })
 
   it('keeps hulls off the plank, the backplate and the ceiling', () => {
-    const l = layoutShelf(many(40, 'Nintendo 64'))
+    const l = layoutShelf(many(40, 'Nintendo 64'), { rowWidth: 2.6 })
     const hull = 0.028
     for (const s of l.slots) {
       const plank = l.planks[s.row]
@@ -130,13 +130,13 @@ describe('layoutShelf', () => {
   })
 
   it('stacks rows from the top down', () => {
-    const l = layoutShelf(many(40, 'PlayStation 5'))
+    const l = layoutShelf(many(40, 'PlayStation 5'), { rowWidth: 2.6 })
     const y = (row) => l.slots.find((s) => s.row === row).position[1]
     expect(y(0)).toBeGreaterThan(y(1))
   })
 
   it('falls back to the all camera when nothing is playing or favorite', () => {
-    const l = layoutShelf(many(5, 'Nintendo Switch'))
+    const l = layoutShelf(many(5, 'Nintendo Switch'), { rowWidth: 2.6 })
     expect(l.cameras.playing).toEqual(l.cameras.all)
     expect(l.cameras.favorites).toEqual(l.cameras.all)
   })
@@ -145,7 +145,7 @@ describe('layoutShelf', () => {
     const items = many(60, 'PlayStation 5')
     items[0] = { ...items[0], status: 'active' }
     items[59] = { ...items[59], favorite: true }
-    const l = layoutShelf(items)
+    const l = layoutShelf(items, { rowWidth: 2.6 })
     expect(l.cameras.playing).not.toEqual(l.cameras.all)
     expect(l.cameras.favorites).not.toEqual(l.cameras.all)
     expect(l.cameras.playing.target[1]).toBeGreaterThan(
@@ -158,7 +158,58 @@ describe('layoutShelf', () => {
       ...many(30, 'Nintendo 64'),
       ...many(30, 'Nintendo Switch', 50),
     ]
-    expect(layoutShelf(items)).toEqual(layoutShelf(items))
+    expect(layoutShelf(items, { rowWidth: 2.6 })).toEqual(
+      layoutShelf(items, { rowWidth: 2.6 }),
+    )
+  })
+
+  describe('width from aspect', () => {
+    const today = () => [
+      ...many(63, 'Nintendo Switch'),
+      ...many(14, 'Nintendo Switch 2', 100),
+      ...many(31, 'Nintendo 64', 200),
+      item(300, null),
+    ]
+    const framed = (l) => (l.bounds.width + 0.2) / l.bounds.height
+
+    it('lays today mix at 4/3 as about three rows of about 7 units', () => {
+      const l = layoutShelf(today())
+      expect(l.rows).toBe(3)
+      expect(l.bounds.width).toBeGreaterThan(6.5)
+      expect(l.bounds.width).toBeLessThan(8)
+      expect(Math.abs(framed(l) - 4 / 3)).toBeLessThan(0.15)
+      expect(l.slots).toHaveLength(109)
+    })
+
+    it('goes narrower with more rows for a portrait aspect', () => {
+      const wide = layoutShelf(today(), { aspect: 4 / 3 })
+      const tall = layoutShelf(today(), { aspect: 3 / 4 })
+      expect(tall.bounds.width).toBeLessThan(wide.bounds.width)
+      expect(tall.rows).toBeGreaterThan(wide.rows)
+      expect(Math.abs(framed(tall) - 3 / 4)).toBeLessThan(0.15)
+    })
+
+    it('keeps a handful of games at the minimum width on one row', () => {
+      const l = layoutShelf(many(6, 'Nintendo Switch'))
+      expect(l.rows).toBe(1)
+      expect(l.bounds.width).toBeCloseTo(2.6)
+    })
+
+    it('caps the width at 12 units', () => {
+      const l = layoutShelf(many(400, 'Nintendo 64'), { aspect: 20 })
+      expect(l.bounds.width).toBeLessThanOrEqual(12 + 1e-9)
+    })
+
+    it('lets an explicit rowWidth win over the aspect', () => {
+      const l = layoutShelf(today(), { aspect: 3 / 4, rowWidth: 5 })
+      expect(l.bounds.width).toBe(5)
+    })
+
+    it('is deterministic', () => {
+      expect(layoutShelf(today(), { aspect: 1.2 })).toEqual(
+        layoutShelf(today(), { aspect: 1.2 }),
+      )
+    })
   })
 
   it('exposes the shape table', () => {

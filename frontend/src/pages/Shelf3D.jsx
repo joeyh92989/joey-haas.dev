@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import PageHeader from '../components/PageHeader.jsx'
@@ -6,6 +6,7 @@ import Scene from '../components/shelf3d/Scene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
 import { shelf3dCopy } from '../content/shelf3d.js'
 import { layoutShelf } from '../lib/shelf3dLayout.js'
+import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { hasWebGL } from '../lib/webgl.js'
@@ -16,6 +17,11 @@ export default function Shelf3D() {
   const [webgl] = useState(hasWebGL)
   const { itemsRead, failed, liveItems, retry, visible, numbers } =
     useGamesShelf()
+  const [stage, aspect] = useElementAspect()
+  const layout = useMemo(
+    () => layoutShelf(visible, { aspect }),
+    [visible, aspect],
+  )
   useEffect(() => {
     const tag = document.createElement('meta')
     tag.name = 'robots'
@@ -44,11 +50,12 @@ export default function Shelf3D() {
         <>
           <LoadState failed={failed} stale live={liveItems} onRetry={retry} />
           <ShelfErrorBoundary fallback={fallback}>
-            <Scene
-              layout={layoutShelf(visible)}
-              items={visible}
-              numbers={numbers}
-            />
+            <div
+              ref={stage}
+              className="aspect-[3/4] max-h-[75vh] w-full md:aspect-[4/3]"
+            >
+              <Scene layout={layout} items={visible} numbers={numbers} />
+            </div>
           </ShelfErrorBoundary>
         </>
       )}

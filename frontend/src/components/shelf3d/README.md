@@ -9,7 +9,7 @@ reaches the entry chunk.
 
 | File | What |
 |---|---|
-| `Scene.jsx` | The `<Canvas>` (`flat`, so no tone mapping): one key light plus ambient, no shadows, `--bg` behind it. Takes `layout`, `items`, `numbers`. |
+| `Scene.jsx` | The `<Canvas>` (`flat`, so no tone mapping): one key light plus ambient, no shadows, `--bg` behind it. Takes `layout`, `items`, `numbers`; fills its parent, which sets the canvas shape (`Shelf3D` measures it and passes `aspect` to `layoutShelf`). |
 | `FitCamera.jsx` | Fits the camera to the frame (`frameOf(layout)`), eye slightly above its centre, refitting when the frame or canvas changes. |
 | `Bookcase.jsx` | Frame (planks, ceiling, sides, backplate) from a `layoutShelf` layout, plus `<Cases>`. Exports `frameOf(layout)`. |
 | `Cases.jsx` | Maps the layout's slots to `<Case>`, keyed by game id. |

@@ -43,7 +43,7 @@ z = 0, rows stacked from the top down so the first items sit at eye level.
 | `default` | anything else, including no platform | 0.15 | 1.70 | 1.35 |
 
 ```js
-layoutShelf(items, { rowWidth = 2.6, gap = 0.012 } = {}) → {
+layoutShelf(items, { aspect = 4 / 3, rowWidth, gap = 0.012 } = {}) → {
   slots: [{ id, index, row, shape, size: [x, y, z], position: [x, y, z] }],
   planks: [{ row, position, size }],
   rows,            // count, ≥ 1 even when empty (the frame still draws one shelf)
@@ -62,6 +62,12 @@ shapeFor(item) → 'switch' | 'n64' | 'disc' | 'default'
 - `cameras.all` frames `bounds`; `playing` and `favorites` frame the slots with
   `status === 'active'` (the real status name, shown as "Playing") / `favorite` (falling
   back to `all` when none match).
+- Width from aspect (changed in review: a fixed 2.6 gave a 2.6 x 17.8 column in a 4:3
+  canvas): without `rowWidth`, the width is the one in 2.6..12 (0.1 steps) whose framed
+  width (+0.2 for the sides) over height is closest to `aspect`; short lists stay at 2.6
+  on one row. `Shelf3D` measures the canvas wrapper (`useElementAspect`, bucketed to 0.1,
+  `aspect-[3/4]` below `md`, `4/3` from `md`, `max-h-[75vh]`) and passes it in. Today's
+  109 games: 3 rows of about 7.4 units at 4/3, 4 rows at 3/4.
 - Phase A decisions: y = 0 is the underside of the lowest plank; row 0 is the top row;
   plank top of row r is `(rows - 1 - r) * pitch + 0.08`. Rows are left-aligned from
   `x = -rowWidth / 2`, so `bounds.width = rowWidth` and `bounds.height = rows * pitch`
