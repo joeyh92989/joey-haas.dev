@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-12-04 · lesson · A PR that conflicts with main gets no CI run
+`gh pr checks` says "no checks reported", which reads like pending. #731 sat conflicting on `check-entry-chunk.mjs` after a parallel session's #730; check `gh pr view --json mergeable` when checks don't appear, and rebase.
+PR #731
+
 ### 2026-12-04 · lesson · A phone target on links in a row goes on the row's items, and a regenerated baseline is read before it is trusted
 #702 gave breadcrumb links `inline-flex min-h-11 items-center` under 700px. The links' text centred in 44px while the plain current crumb and its `/` separator stayed at the top of the line, so on a phone the trail stepped up at its last item. Nothing failed: the baseline workflow regenerated the PNGs and CI went green. It was caught only by opening `phone/shelf-item-dark.png` after the run. The fix put the target on every `li` of the list. Open the regenerated baselines of every page the change touches before the empty commit that reruns CI.
 PR #726

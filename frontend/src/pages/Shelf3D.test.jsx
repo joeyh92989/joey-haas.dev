@@ -7,6 +7,15 @@ vi.mock('../components/shelf3d/Scene.jsx', () => ({
   default: () => <p>scene</p>,
 }))
 
+vi.mock('../lib/useGamesShelf.js', () => ({
+  useGamesShelf: () => ({
+    itemsRead: { data: null },
+    failed: false,
+    visible: [],
+    numbers: {},
+  }),
+}))
+
 import Shelf3D from './Shelf3D.jsx'
 
 describe('Shelf3D without WebGL', () => {
