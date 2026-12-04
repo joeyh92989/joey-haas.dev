@@ -23,7 +23,7 @@ const shelf = (over = {}) => ({
   liveItems: false,
   retry,
   visible: [],
-  numbers: {},
+  numbers: new Map(),
   ...over,
 })
 const games = [
