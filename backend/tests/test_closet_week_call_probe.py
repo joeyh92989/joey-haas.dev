@@ -432,6 +432,7 @@ def test_the_answers_dates_are_recorded_and_printed_when_a_day_is_missing():
     assert call["days_passing"] == 6
     text = "\n".join(probe.summary_lines(report))
     assert "answer returned 8 days, dates: ['Tuesday, 2026-11-10'" in text
+    assert call["date_format_exact"] is False
     ok = {
         **report,
         "calls": [
@@ -443,3 +444,51 @@ def test_the_answers_dates_are_recorded_and_printed_when_a_day_is_missing():
         ],
     }
     assert "answer returned" not in "\n".join(probe.summary_lines(ok))
+
+
+def test_dates_with_a_weekday_match_by_their_leading_iso_date():
+    days = week()
+    answer = good_answer(days)
+    for entry in answer["days"]:
+        d = date.fromisoformat(entry["date"])
+        entry["date"] = f"{d.isoformat()} ({d:%A})"
+    verdicts = probe.validate_week(answer, days)
+    assert all(v["ok"] for v in verdicts)
+    assert probe.date_format_exact(answer) is False
+    assert probe.date_format_exact(good_answer(days)) is True
+    assert probe.date_format_exact({}) is False
+    # a date that merely contains digits after the day is not that day
+    answer["days"][0]["date"] = f"{days[0].day.isoformat()}7"
+    assert probe.validate_week(answer, days)[0]["ok"] is False
+
+
+def test_the_raw_answer_is_in_the_row_but_not_the_summary():
+    days = week()
+    answer = good_answer(days)
+    report = {
+        "start": START.isoformat(),
+        "week": probe.week_summary(days),
+        **asyncio.run(probe.measure(days, {"flash": FakeProvider(answer)}, 1, False)),
+        "quota": probe.quota_table(("flash",)),
+    }
+    assert report["calls"][0]["answer"] == answer
+    assert report["calls"][0]["date_format_exact"] is True
+    assert "Works." not in "\n".join(probe.summary_lines(report))
+
+
+def test_every_day_missing_prints_what_the_answer_returned():
+    days = week()
+    answer = good_answer(days)
+    for entry in answer["days"]:
+        entry["date"] = "Day one"
+    report = {
+        "start": START.isoformat(),
+        "week": probe.week_summary(days),
+        **asyncio.run(probe.measure(days, {"flash": FakeProvider(answer)}, 1, False)),
+        "quota": probe.quota_table(("flash",)),
+    }
+    lines = probe.summary_lines(report)
+    text = "\n".join(lines)
+    assert "answer returned 7 days, dates: ['Day one'" in text
+    assert "every day: the day is missing from the answer" in text
+    assert "0/7 days pass" in text

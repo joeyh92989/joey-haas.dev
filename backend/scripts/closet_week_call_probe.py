@@ -36,6 +36,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -57,6 +58,7 @@ from llm import Image  # noqa: E402
 DEFAULT_OUT_DIR = Path.home() / "Developer" / "closet-seed"
 DEFAULT_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
 FLAG_KEYS = ("over_120s", "over_chain_150s", "over_first_share", "over_job_deadline")
+ISO_LEAD = re.compile(r"\d{4}-\d{2}-\d{2}(?!\d)")
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 WEEK_DAYS = 7
 CALL_CEILING_SECONDS = 300.0
@@ -101,7 +103,7 @@ garments again and do not mention numbers.
 
 When at least three tops fit a day, give each of that day's outfits a
 different top. Answer with one entry for each day, in the order given, each
-carrying its date exactly as written.
+carrying its date as YYYY-MM-DD only (no weekday, no other text).
 """
 
 
@@ -226,6 +228,15 @@ def answer_dates(answer: Any) -> list[Any]:
     return [e.get("date") if isinstance(e, dict) else None for e in entries]
 
 
+def date_format_exact(answer: Any) -> bool:
+    """True when the answer returned dates and every one is a bare ISO date,
+    so no lenient match was needed."""
+    dates = answer_dates(answer)
+    return bool(dates) and all(
+        isinstance(d, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) for d in dates
+    )
+
+
 def photos_wanted(days: list[Day]) -> int:
     """Garments with a thumbnail across the week (each once), before the
     week's byte budget trims any."""
@@ -268,7 +279,10 @@ def validate_week(answer: Any, days: list[Day]) -> list[dict[str, Any]]:
     if isinstance(entries, list):
         for entry in entries:
             if isinstance(entry, dict) and isinstance(entry.get("date"), str):
-                by_date.setdefault(entry["date"], entry)
+                by_date.setdefault(entry["date"], entry)  # exact match first
+                lead = ISO_LEAD.match(entry["date"].strip())
+                if lead:  # "2026-12-04 (Friday)" is that day too
+                    by_date.setdefault(lead.group(0), entry)
     results = []
     for day, local in zip(days, maps, strict=True):
         verdict: dict[str, Any] = {
@@ -532,6 +546,8 @@ async def call_once(
         **_seen(seen),
         answer_dates=answer_dates(answer),
         answer_days_count=len(answer_dates(answer)),
+        date_format_exact=date_format_exact(answer),
+        answer=answer,  # raw parsed answer: the report only, never printed
         days_passing=sum(1 for v in verdicts if v["ok"]),
         days=verdicts,
         **_flags(seconds),
@@ -754,9 +770,16 @@ def summary_lines(report: dict[str, Any]) -> list[str]:
                 f"{v['date']}: {v['reason']}" for v in call["days"] if v["reason"]
             ]
             if any("missing" in (v["reason"] or "") for v in call["days"]):
-                reasons.append(
+                if (
+                    len(reasons) == len(call["days"])
+                    and len(set(v["reason"] for v in call["days"])) == 1
+                ):
+                    reasons = [f"every day: {call['days'][0]['reason']}"]
+                reasons.insert(
+                    0,
                     f"answer returned {call.get('answer_days_count')} days, "
-                    f"dates: {call.get('answer_dates')}"
+                    f"dates: {call.get('answer_dates')} "
+                    f"(bare ISO: {call.get('date_format_exact')})",
                 )
         else:
             tail = f", FAILED {call['error']}"
