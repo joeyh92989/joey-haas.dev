@@ -7,6 +7,7 @@ import PlaythroughTable, {
   journalText,
   outcomeLabel,
 } from './PlaythroughTable.jsx'
+import PlaythroughEditor from './PlaythroughEditor.jsx'
 
 const RUNS = [
   {
@@ -42,7 +43,7 @@ describe('PlaythroughTable', () => {
   })
 
   it('offers no delete for the open run', () => {
-    render(<PlaythroughTable runs={RUNS} editable />)
+    render(<PlaythroughEditor runs={RUNS} />)
     expect(
       screen.getByRole('button', { name: 'Delete playthrough 1' }),
     ).toBeInTheDocument()
@@ -60,7 +61,7 @@ describe('PlaythroughTable', () => {
 describe('the cell text', () => {
   it('keeps a refused past run open with what was typed', async () => {
     const onAdd = vi.fn().mockResolvedValue(false)
-    render(<PlaythroughTable runs={RUNS} editable onAdd={onAdd} />)
+    render(<PlaythroughEditor runs={RUNS} onAdd={onAdd} />)
     await userEvent.click(screen.getByText('Add a past playthrough'))
     const started = screen.getByLabelText('Started')
     await userEvent.type(started, '2026-02-01')
@@ -74,7 +75,7 @@ describe('the cell text', () => {
 
   it('closes the past-run form once it is saved', async () => {
     const onAdd = vi.fn().mockResolvedValue(true)
-    render(<PlaythroughTable runs={RUNS} editable onAdd={onAdd} />)
+    render(<PlaythroughEditor runs={RUNS} onAdd={onAdd} />)
     await userEvent.click(screen.getByText('Add a past playthrough'))
     await userEvent.click(screen.getByRole('button', { name: 'Add' }))
     expect(
@@ -119,17 +120,16 @@ describe('PlaythroughTable for a comic', () => {
       journal_minutes: 0,
     }
     const { unmount } = render(
-      <PlaythroughTable runs={[]} type="comic" editable onAdd={() => {}} />,
+      <PlaythroughEditor runs={[]} type="comic" onAdd={() => {}} />,
     )
     expect(screen.getByText('No reads yet.')).toBeInTheDocument()
     await userEvent.click(screen.getByText('Add a past read'))
     expect(screen.getByRole('group', { name: 'Past read' })).toBeInTheDocument()
     unmount()
     render(
-      <PlaythroughTable
+      <PlaythroughEditor
         runs={[run]}
         type="comic"
-        editable
         onEdit={() => {}}
         onDelete={() => {}}
       />,
