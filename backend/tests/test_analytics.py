@@ -406,6 +406,11 @@ def test_every_public_route_in_the_app_is_counted():
     assert missing == []
 
 
+def test_the_dark_3d_shelf_page_is_counted_as_its_own_path():
+    """`3d` is a reserved slug, so /shelf/3d is a page, not an item key."""
+    assert normalise_path("/shelf/3d") == "/shelf/3d"
+
+
 @pytest.mark.parametrize(
     "host, named",
     [

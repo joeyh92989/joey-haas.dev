@@ -774,3 +774,28 @@ once (`--bg` is the page, `--surface` the card, `--text` ink).
   these tokens, and `@theme inline` exposes them (`--color-accent-text` gives
   `text-accent-text`). shadcn's `--accent` is `--sh-accent` (`--color-accent`);
   its `--chart-1..5` are not declared because `--chart-2` is a site token.
+
+## Feature flags (#710)
+
+A flag's state lives in code, in `src/lib/flags.js` (`FLAGS`), so turning one on is a
+reviewed PR and needs no Render setting. Values: `'off'` (never), `'admin'` (a signed-in
+session only), `'on'` (everyone).
+
+- `useFlag(name)` returns `'checking' | true | false`. It reads `session` (`'checking' |
+  'in' | 'out'`) from RootLayout's outlet context, so it works under any route inside
+  RootLayout. An unknown name throws.
+- In `npm run dev` only, `?flags=shelf3d,other` turns the named flags on for that tab, so
+  local work needs no sign-in. A production build drops that branch.
+- `components/FlaggedRoute.jsx` wraps a route's page: `'checking'` shows the loading line,
+  `false` shows NotFound, `true` renders its children in `Suspense`. Pass a `lazy()` page so
+  its chunk (and any heavy dependency) is requested only once the flag passes.
+- While a flag is `'admin'` or `'off'`, its route gets no `STATIC_PAGES` row, no
+  `render.yaml` rewrite, no sitemap, nav or `LayoutToggle` entry and no changelog line;
+  those arrive when the flag goes to `'on'`. A route that cannot sit in App.test.jsx's
+  `TITLES` (a flagged one needs its own session stub) goes in `TITLED_ELSEWHERE`, with a
+  describe block of its own, so "covers every titled route" still counts it.
+- Backend: a flagged route under `/shelf/` also needs its name in `item_slugs.RESERVED` and
+  `analytics._EXACT_PATHS` (as `3d` has).
+- Removing a flag: delete its `FLAGS` entry, replace `FlaggedRoute` with the page in
+  `App.jsx`, and drop its tests.
+- The one flag today is `shelf3d` (the 3D shelf at `/shelf/3d`, epic #708).

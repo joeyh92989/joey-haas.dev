@@ -274,7 +274,12 @@ describe('RootLayout outlet context', () => {
   })
 
   function Probe() {
-    return <p>signed in: {String(useOutletContext().signedIn)}</p>
+    const { signedIn, session } = useOutletContext()
+    return (
+      <p>
+        signed in: {String(signedIn)}, session: {session}
+      </p>
+    )
   }
 
   function renderProbe() {
@@ -300,10 +305,37 @@ describe('RootLayout outlet context', () => {
     )
 
     renderProbe()
-    expect(screen.getByText('signed in: false')).toBeInTheDocument()
+    expect(screen.getByText(/signed in: false/)).toBeInTheDocument()
 
     resolve(new Response('{}', { status: 200 }))
-    expect(await screen.findByText('signed in: true')).toBeInTheDocument()
+    expect(await screen.findByText(/signed in: true/)).toBeInTheDocument()
+  })
+
+  it('reports a session of checking, then in or out', async () => {
+    let resolve
+    vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done
+      }),
+    )
+    renderProbe()
+    expect(
+      screen.getByText('signed in: false, session: checking'),
+    ).toBeInTheDocument()
+    resolve(new Response('{"signed_in":true}', { status: 200 }))
+    expect(
+      await screen.findByText('signed in: true, session: in'),
+    ).toBeInTheDocument()
+  })
+
+  it('reports a session of out when the check fails', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('{}', { status: 401 }),
+    )
+    renderProbe()
+    expect(
+      await screen.findByText('signed in: false, session: out'),
+    ).toBeInTheDocument()
   })
 
   it('asks quietly, so a signed-out visitor gets no 401 in the console', async () => {
@@ -316,7 +348,7 @@ describe('RootLayout outlet context', () => {
     expect(String(spy.mock.calls[0][0])).toContain('/api/auth/me?quiet=1')
     // A 200 that says signed_in: false is signed out.
     await Promise.resolve()
-    expect(screen.getByText('signed in: false')).toBeInTheDocument()
+    expect(screen.getByText(/signed in: false/)).toBeInTheDocument()
   })
 
   it('is true for a quiet answer that says signed_in: true', async () => {
@@ -324,7 +356,7 @@ describe('RootLayout outlet context', () => {
       new Response('{"email":"a@b.c","signed_in":true}', { status: 200 }),
     )
     renderProbe()
-    expect(await screen.findByText('signed in: true')).toBeInTheDocument()
+    expect(await screen.findByText(/signed in: true/)).toBeInTheDocument()
   })
 
   it('stays false when the session check fails', async () => {
@@ -335,7 +367,7 @@ describe('RootLayout outlet context', () => {
     renderProbe()
     // Let the rejected check settle before asserting nothing changed.
     await Promise.resolve()
-    expect(screen.getByText('signed in: false')).toBeInTheDocument()
+    expect(screen.getByText(/signed in: false/)).toBeInTheDocument()
   })
 })
 

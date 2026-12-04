@@ -175,6 +175,14 @@ for (const state of STATES) {
   }
 }
 
+// #710: signed in, the flagged 3D shelf placeholder renders.
+test('/shelf/3d renders for a signed-in admin', async ({ page }) => {
+  await page.goto('/shelf/3d')
+  await expect(
+    page.getByRole('heading', { level: 1, name: '3D shelf' }),
+  ).toBeVisible()
+})
+
 // Review shots: set E2E_SHOT_DIR to save each state at the four widths in
 // both themes.
 test('site review shots', async ({ page }) => {
