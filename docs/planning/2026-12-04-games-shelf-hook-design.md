@@ -42,7 +42,7 @@ flowchart LR
 | `items` (all games), `numbers` (`Map` id → number, over all games) | 142, 232 |
 | `query`, `setQuery` (seeded from and re-synced to `?q=`, never written back) | 155–176 |
 | `filters`, `setFilters`, `sort`, `setSort`, `seed`, `setSeed` | 150, 177–178 |
-| `statusCounts`, `groups` (status, tag chips, platform), `wanted` | 230–262 |
+| `groups` (status, tag chips, platform) and `toggles` (the Want toggle, with its count) | 230–262 |
 | `visible`, `filtered`, `pagingKey` | 263–277 |
 | `reset()` (filters and query back to defaults) | 284–287 |
 

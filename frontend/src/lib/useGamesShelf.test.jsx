@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readSnapshot } from './snapshot.js'
 import { useGamesShelf } from './useGamesShelf.js'
@@ -103,6 +103,35 @@ describe('useGamesShelf', () => {
     act(() => hook.result.current.setQuery('pokemon'))
     expect(ids(hook)).toEqual(['b-old'])
     expect(hook.result.current.filtered).toBe(true)
+  })
+
+  it('follows ?q= while mounted, and keeps the query when q is removed', async () => {
+    vi.mocked(readSnapshot).mockImplementation(async (name) =>
+      name === 'items' ? ITEMS : null,
+    )
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    const wrapper = ({ children }) => (
+      <MemoryRouter initialEntries={['/shelf/games?q=mario']}>
+        {children}
+      </MemoryRouter>
+    )
+    const hook = renderHook(
+      () => ({ shelf: useGamesShelf(), navigate: useNavigate() }),
+      { wrapper },
+    )
+    await waitFor(() =>
+      expect(hook.result.current.shelf.itemsRead.data).toBeTruthy(),
+    )
+    expect(hook.result.current.shelf.query).toBe('mario')
+
+    act(() => hook.result.current.navigate('/shelf/games?q=zelda'))
+    expect(hook.result.current.shelf.query).toBe('zelda')
+    expect(hook.result.current.shelf.visible.map((item) => item.id)).toEqual([
+      'a-new',
+    ])
+
+    act(() => hook.result.current.navigate('/shelf/games'))
+    expect(hook.result.current.shelf.query).toBe('zelda')
   })
 
   it('narrows by a status filter and by a tag filter', async () => {
