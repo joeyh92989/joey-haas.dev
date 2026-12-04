@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { Profiler } from 'react'
 import {
   SelectionProvider,
   useShelfSelection,
@@ -105,22 +106,23 @@ describe('useShelfSelection', () => {
 
 describe('useShelfSelectionActions', () => {
   it('is stable: an actions-only consumer does not re-render on hover', () => {
-    let renders = 0
     function Actor() {
-      renders += 1
       const { hover } = useShelfSelectionActions()
       return <button onClick={() => hover(1)}>go</button>
     }
+    const onRender = vi.fn()
     render(
       <SelectionProvider>
-        <Actor />
+        <Profiler id="actor" onRender={onRender}>
+          <Actor />
+        </Profiler>
         <Probe />
       </SelectionProvider>,
     )
-    const before = renders
+    const before = onRender.mock.calls.length
     fireEvent.click(screen.getByText('hover'))
     fireEvent.click(screen.getByText('select'))
     expect(screen.getByTestId('state').textContent).toBe('1/2')
-    expect(renders).toBe(before)
+    expect(onRender.mock.calls.length).toBe(before)
   })
 })
