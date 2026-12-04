@@ -60,7 +60,18 @@ shapeFor(item) → 'switch' | 'n64' | 'disc' | 'default'
 - Row pitch = tallest shape in the whole layout (1.72) + plank thickness 0.08 + clearance
   0.18.
 - `cameras.all` frames `bounds`; `playing` and `favorites` frame the slots with
-  `status === 'playing'` / `favorite` (falling back to `all` when none match).
+  `status === 'active'` (the real status name, shown as "Playing") / `favorite` (falling
+  back to `all` when none match).
+- Phase A decisions: y = 0 is the underside of the lowest plank; row 0 is the top row;
+  plank top of row r is `(rows - 1 - r) * pitch + 0.08`. Rows are left-aligned from
+  `x = -rowWidth / 2`, so `bounds.width = rowWidth` and `bounds.height = rows * pitch`
+  (pitch 1.98). Planks are `[rowWidth, 0.08, 2.0]` at `z = -0.9` (back at -1.9, flush
+  with the case backs, 0.04 clear of the backplate's front face). Cases sit 0.03 above
+  their plank (the outline hull is 0.028), the inset #712 uses. `Bookcase` adds the
+  ceiling (0.08, top at `bounds.height`), sides and backplate. Cameras fit a 35 degree
+  vertical field of view at aspect 1.5 with 0.3 padding and a 2.4 minimum framed
+  height, looking from `[cx, cy, distance]` at `[cx, cy, -0.95]`; they are for later
+  stories (#715), while the scene's `FitCamera` frames the whole case with `frameOf`.
 - 109 games with today's mix (77 Switch at ~0.12, 31 N64 at ~0.35) is about 9 rows.
 
 ## Decisions and tradeoffs

@@ -5,17 +5,25 @@
  * Pure and deterministic: no `three`, no React, so it runs in jsdom tests and
  * can be reused by hover and selection code. Units: 1 world unit = 10 cm. The
  * bookcase is centred on x = 0 with its front plane at z = 0; the floor of the
- * lowest shelf is y = 0 and the first row is the top one, at eye level.
+ * lowest plank is y = 0 and the first row is the top one, at eye level.
  */
 
 /** Plank (shelf board) thickness in world units. */
 const PLANK = 0.08
 /** Empty height between the top of a case and the plank above it. */
 const CLEARANCE = 0.18
-/** z of the back of every case; the backplate sits just behind, at -1.95. */
+/**
+ * Cases rest this far above their plank so the outline hull (0.028) clears
+ * it; the same inset #712 uses.
+ */
+const LIFT = 0.03
+/**
+ * z of the back of every case. The backplate's front face is 0.04 behind
+ * (backplate centre -1.95), so hulls do not poke through it.
+ */
 const BACK_Z = -1.9
-/** Plank depth: from the backplate to just past the deepest case. */
-const PLANK_DEPTH = 2.05
+/** Plank depth: from the case backs (z -1.9) to z 0.1, past the deepest case. */
+const PLANK_DEPTH = 2.0
 /** Vertical field of view (degrees) the cameras are fitted for. */
 const CAMERA_FOV = 35
 /** Aspect ratio the cameras are fitted for. */
@@ -122,7 +130,7 @@ export function layoutShelf(items, { rowWidth = 2.6, gap = 0.012 } = {}) {
     size: [...size],
     position: [
       round(-rowWidth / 2 + left + size[0] / 2),
-      round(plankTop(r) + size[1] / 2),
+      round(plankTop(r) + LIFT + size[1] / 2),
       round(BACK_Z + size[2] / 2),
     ],
   }))
@@ -132,7 +140,7 @@ export function layoutShelf(items, { rowWidth = 2.6, gap = 0.012 } = {}) {
     position: [
       0,
       round(plankTop(r) - PLANK / 2),
-      round(BACK_Z + PLANK_DEPTH / 2 - 0.05),
+      round(BACK_Z + PLANK_DEPTH / 2),
     ],
     size: [rowWidth, PLANK, PLANK_DEPTH],
   }))

@@ -48,13 +48,14 @@ describe('layoutShelf', () => {
     }
   })
 
-  it('places one item on its plank, centred in z-back alignment', () => {
+  it('places one item on its plank, back at z -1.9', () => {
     const l = layoutShelf([item(7, 'Nintendo Switch')])
     const [s] = l.slots
     expect(s).toMatchObject({ id: 7, index: 0, row: 0, shape: 'switch' })
     expect(s.size).toEqual([0.11, 1.72, 1.05])
     const plankTop = l.planks[0].position[1] + l.planks[0].size[1] / 2
-    expect(s.position[1]).toBeCloseTo(plankTop + 1.72 / 2)
+    // 0.03 inset keeps the outline hull off the plank.
+    expect(s.position[1]).toBeCloseTo(plankTop + 0.03 + 1.72 / 2)
     expect(s.position[2]).toBeCloseTo(-1.9 + 1.05 / 2)
   })
 
@@ -107,6 +108,24 @@ describe('layoutShelf', () => {
       expect(s.position[1] + s.size[1] / 2).toBeLessThanOrEqual(
         l.bounds.height + 1e-9,
       )
+    }
+  })
+
+  it('keeps hulls off the plank, the backplate and the ceiling', () => {
+    const l = layoutShelf(many(40, 'Nintendo 64'))
+    const hull = 0.028
+    for (const s of l.slots) {
+      const plank = l.planks[s.row]
+      const plankTop = plank.position[1] + plank.size[1] / 2
+      expect(s.position[1] - s.size[1] / 2 - plankTop).toBeGreaterThanOrEqual(
+        hull,
+      )
+      expect(s.position[2] - s.size[2] / 2).toBeCloseTo(-1.9)
+      expect(plank.position[2] - plank.size[2] / 2).toBeCloseTo(-1.9)
+      // The ceiling plank bottom is bounds.height - 0.08.
+      expect(
+        l.bounds.height - 0.08 - (s.position[1] + s.size[1] / 2),
+      ).toBeGreaterThanOrEqual(hull)
     }
   })
 

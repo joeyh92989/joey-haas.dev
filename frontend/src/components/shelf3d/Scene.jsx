@@ -1,9 +1,7 @@
 import { Canvas } from '@react-three/fiber'
 import { useThemeTokens } from '../../lib/useThemeTokens.js'
-import Bookcase, { frameOf, placeholderLayout } from './Bookcase.jsx'
+import Bookcase, { frameOf } from './Bookcase.jsx'
 import FitCamera from './FitCamera.jsx'
-
-const DEFAULT_LAYOUT = placeholderLayout()
 
 /**
  * The 3D shelf's canvas: a camera fitted to the bookcase, one key light plus
@@ -12,10 +10,11 @@ const DEFAULT_LAYOUT = placeholderLayout()
  * Shelf3D page, never from an eager module.
  *
  * @param {object} props
- * @param {object} [props.layout] - A `layoutShelf`-shaped layout; defaults to
- *   the placeholder.
+ * @param {object} props.layout - The `layoutShelf` output for `items`.
+ * @param {Array<{ id: * }>} props.items - The games laid out.
+ * @param {Record<string, number>} [props.numbers] - Catalogue number by id.
  */
-export default function Scene({ layout = DEFAULT_LAYOUT }) {
+export default function Scene({ layout, items, numbers }) {
   const tokens = useThemeTokens()
   const frame = frameOf(layout)
   return (
@@ -29,7 +28,12 @@ export default function Scene({ layout = DEFAULT_LAYOUT }) {
         <ambientLight intensity={0.6} />
         <directionalLight position={[3, 6, 8]} intensity={2.5} />
         <FitCamera {...frame} />
-        <Bookcase layout={layout} tokens={tokens} />
+        <Bookcase
+          layout={layout}
+          items={items}
+          numbers={numbers}
+          tokens={tokens}
+        />
       </Canvas>
     </div>
   )
