@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { spine } from '../content/spine.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
 import {
@@ -71,6 +72,7 @@ export default function SortControl({
   hideLabel = false,
   className,
 }) {
+  const selectId = useId()
   const phone = useMediaQuery(NARROW)
   const asSelect = select || phone
   const isRandom = value === 'random'
@@ -93,6 +95,8 @@ export default function SortControl({
         {label}
       </span>
       <select
+        id={selectId}
+        name="sort"
         className={SORT_SELECT_FIELD}
         value={value}
         onChange={(event) => choose(event.target.value)}

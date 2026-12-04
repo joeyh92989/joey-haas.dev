@@ -4,7 +4,7 @@ import CoverImage from './CoverImage.jsx'
 import { spine } from '../content/spine.js'
 import { nowPlaying } from '../lib/nowPlaying.js'
 import { dayWords } from '../lib/releaseWords.js'
-import { btn } from './closetClasses.js'
+import { buttonVariants } from './ui/button-variants.js'
 import { cx } from '../lib/cx.js'
 import {
   NOW_PLAYING,
@@ -81,7 +81,8 @@ export default function NowPlaying({ items, linkFor, onWrapUp }) {
               <button
                 type="button"
                 className={cx(
-                  btn('plain', 'sm'),
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
+                  'max-[700px]:min-h-11',
                   'now-playing-wrap',
                   NOW_PLAYING_WRAP,
                 )}

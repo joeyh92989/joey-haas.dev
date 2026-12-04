@@ -216,3 +216,20 @@ describe('SortControl touch targets (#651)', () => {
     expect(flip.className).toMatch(/(^| )min-h-11( |$)/)
   })
 })
+
+describe('SortControl select identity (#699)', () => {
+  it('gives the select a name and an id', () => {
+    renderSort()
+    const select = screen.getByRole('combobox', { name: 'Sort' })
+    expect(select).toHaveAttribute('name', 'sort')
+    expect(select.id).not.toBe('')
+  })
+
+  it('gives two controls on one page different ids', () => {
+    renderSort()
+    renderSort({ label: 'Sort the second' })
+    const [a, b] = screen.getAllByRole('combobox')
+    expect(a.id).not.toBe('')
+    expect(a.id).not.toBe(b.id)
+  })
+})

@@ -2,6 +2,9 @@ import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import NowPlaying from './NowPlaying.jsx'
 
@@ -79,5 +82,32 @@ describe('NowPlaying with Wrap up', () => {
   it('has no button on the public band', () => {
     renderBand([game('Hollow')])
     expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+describe('NowPlaying bundle (#706)', () => {
+  it('does not import the admin closetClasses module', () => {
+    const source = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), 'NowPlaying.jsx'),
+      'utf8',
+    )
+    expect(source).not.toMatch(/closetClasses/)
+  })
+
+  it('keeps the wrap-up button label, handler and phone height', async () => {
+    const onWrapUp = vi.fn()
+    render(
+      <MemoryRouter>
+        <NowPlaying
+          items={[game('Hollow')]}
+          linkFor={(item) => `/shelf/${item.id}/`}
+          onWrapUp={onWrapUp}
+        />
+      </MemoryRouter>,
+    )
+    const button = screen.getByRole('button', { name: /Hollow/ })
+    expect(button).toHaveClass('max-[700px]:min-h-11')
+    await userEvent.click(button)
+    expect(onWrapUp).toHaveBeenCalledTimes(1)
   })
 })
