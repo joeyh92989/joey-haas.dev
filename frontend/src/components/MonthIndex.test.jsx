@@ -81,6 +81,17 @@ describe('MonthIndex', () => {
     expect(screen.queryByRole('link', { name: /Previous month/ })).toBeNull()
   })
 
+  it('wraps to six columns on a phone and sizes cells and step links for touch', () => {
+    renderIndex()
+    const nav = screen.getByRole('navigation', { name: 'Months' })
+    const list = within(nav).getByRole('list')
+    expect(list).toHaveClass('max-[700px]:grid-cols-6')
+    const cell = within(list).getByRole('link', { name: /^September 2026/ })
+    expect(cell).toHaveClass('max-[700px]:min-h-11')
+    const step = nav.querySelector('.month-step')
+    expect(step.className).toContain('max-[700px]:[&_a]:min-h-11')
+  })
+
   it('has no axe violations', async () => {
     const { container } = renderIndex()
     expect(await axeViolations(container)).toEqual([])
