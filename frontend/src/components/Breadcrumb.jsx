@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 // text, so a screen reader does not announce it. The `crumbs` class names
 // stay as hooks for tests and the styles of other pages.
 const LIST =
-  "m-0 mb-3 flex list-none flex-wrap gap-x-2 gap-y-1 p-0 text-[0.8125rem] text-muted-foreground [&_li+li]:before:mr-2 [&_li+li]:before:text-muted-foreground [&_li+li]:before:content-['/'_/_''] [&_li[aria-current]]:text-foreground [&_li[aria-current]]:font-medium [&_li]:max-w-full [&_li]:min-w-0 [&_li]:[overflow-wrap:anywhere]"
+  "m-0 mb-3 flex list-none flex-wrap gap-x-2 gap-y-1 p-0 text-[0.8125rem] text-muted-foreground [&_li+li]:before:mr-2 [&_li+li]:before:text-muted-foreground [&_li+li]:before:content-['/'_/_''] [&_li[aria-current]]:text-foreground [&_li[aria-current]]:font-medium [&_li]:max-w-full [&_li]:min-w-0 [&_li]:[overflow-wrap:anywhere] max-[700px]:[&_li]:inline-flex max-[700px]:[&_li]:min-h-11 max-[700px]:[&_li]:items-center max-[700px]:gap-y-0"
 const BAR =
   'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 [&>nav]:max-w-full [&>nav]:min-w-0'
 const LINK =
