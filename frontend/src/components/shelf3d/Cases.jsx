@@ -1,4 +1,20 @@
+import { useMemo } from 'react'
+import { CanvasTexture, SRGBColorSpace } from 'three'
 import Case from './Case.jsx'
+import { useSpineTextures } from './useSpineTextures.js'
+
+const FONTS = { mono: 'JetBrains Mono', display: 'Source Serif 4' }
+
+function makeTexture(canvas) {
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+function disposeTexture(texture) {
+  texture.dispose()
+}
 
 /**
  * Every slot of a layout as a `Case`, keyed by game id.
@@ -11,12 +27,32 @@ import Case from './Case.jsx'
  */
 export default function Cases({ slots, items, numbers = {}, tokens }) {
   const byId = new Map(items.map((item) => [item.id, item]))
+  const ink = useMemo(
+    () => ({
+      surface: tokens.surface,
+      line: tokens.line,
+      text: tokens.text,
+      muted: tokens.muted,
+      statusActive: tokens.status.active,
+    }),
+    [tokens],
+  )
+  const { getTexture } = useSpineTextures({
+    items,
+    numbers,
+    theme: tokens.theme,
+    tokens: ink,
+    fonts: FONTS,
+    make: makeTexture,
+    dispose: disposeTexture,
+  })
   return slots.map((slot) => (
     <Case
       key={slot.id}
       slot={slot}
       item={byId.get(slot.id)}
       number={numbers[slot.id]}
+      spine={getTexture(slot.id)}
       tokens={tokens}
     />
   ))

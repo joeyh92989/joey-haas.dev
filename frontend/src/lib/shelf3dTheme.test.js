@@ -11,6 +11,7 @@ const base = {
   '--sunken': '#0a0a0a',
   '--line': '#333',
   '--text': '#eee',
+  '--text-2': '#bbb',
   '--accent': '#f90',
   '--highlight': '#ff0',
   '--status-active': '#0f0',
@@ -43,5 +44,15 @@ describe('readTokens', () => {
 
   it('treats a missing theme as dark', () => {
     expect(readTokens({ dataset: {} }, styleFor(base)).outline).toBe('#0a0a0a')
+  })
+
+  it('names the theme and reads the muted colour', () => {
+    const dark = readTokens({ dataset: { theme: 'dark' } }, styleFor(base))
+    expect(dark.theme).toBe('dark')
+    expect(dark.muted).toBe('#bbb')
+    expect(
+      readTokens({ dataset: { theme: 'light' } }, styleFor(base)).theme,
+    ).toBe('light')
+    expect(readTokens({ dataset: {} }, styleFor(base)).theme).toBe('dark')
   })
 })

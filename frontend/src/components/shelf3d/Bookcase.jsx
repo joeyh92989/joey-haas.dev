@@ -12,6 +12,12 @@ const SIDE = 0.1
 const CEILING = 0.08
 /** Backplate thickness; its front face sits 0.04 behind the case backs. */
 const BACKPLATE = 0.02
+/**
+ * Token for the planks, ceiling and sides. Dark used `--sunken`, the same as
+ * the ink, so the frame read as one mass and outlines showed only on the
+ * backplate (#714).
+ */
+const FRAME = { light: 'sunken', dark: 'surface' }
 /** z of the backplate's centre. */
 const BACKPLATE_Z = -1.95
 
@@ -46,6 +52,8 @@ export default function Bookcase({ layout, items, numbers, tokens }) {
   const { bounds, planks, slots } = layout
   const { depth, center } = frameOf(layout)
   const ceilingY = bounds.height - CEILING / 2
+  const frame = FRAME[tokens.theme] ?? FRAME.light
+  const frameColor = tokens[frame]
   return (
     <group>
       {planks.map((p) => (
@@ -53,14 +61,14 @@ export default function Bookcase({ layout, items, numbers, tokens }) {
           key={p.row}
           position={p.position}
           size={p.size}
-          color={tokens.sunken}
+          color={frameColor}
           outline={tokens.outline}
         />
       ))}
       <Outlined
         position={[0, ceilingY, center[2]]}
         size={[bounds.width, CEILING, depth]}
-        color={tokens.sunken}
+        color={frameColor}
         outline={tokens.outline}
       />
       {[-1, 1].map((side) => (
@@ -72,7 +80,7 @@ export default function Bookcase({ layout, items, numbers, tokens }) {
             center[2],
           ]}
           size={[SIDE, bounds.height, depth]}
-          color={tokens.sunken}
+          color={frameColor}
           outline={tokens.outline}
         />
       ))}
