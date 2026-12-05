@@ -160,6 +160,35 @@ describe('buildN64', () => {
     expect(box.max.x - box.min.x).toBeLessThan(1.5)
   })
 
+  it('keeps the cartridge under 500 triangles, with its top an arc', () => {
+    const { group } = buildN64()
+    const cart = group.getObjectByName('cartridge')
+    let tris = 0
+    cart.traverse((o) => {
+      if (!o.isMesh) return
+      const g = o.geometry
+      tris += (g.index ? g.index.count : g.attributes.position.count) / 3
+    })
+    expect(tris).toBeGreaterThan(100)
+    expect(tris).toBeLessThan(500)
+    // the crown stands above the shoulders: one arc, not a flat top
+    const at = (x) => {
+      let top = -Infinity
+      const v = new THREE.Vector3()
+      cart.traverse((o) => {
+        if (!o.isMesh || o.name === 'label') return
+        const pos = o.geometry.attributes.position
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i)
+          if (Math.abs(v.x - x) < 0.01) top = Math.max(top, v.y)
+        }
+      })
+      return top
+    }
+    expect(at(0)).toBeGreaterThan(0.7)
+    expect(at(0.55)).toBeLessThan(0.69)
+  })
+
   it('repaints the label from a cover, and clears it with null', () => {
     const ctx = {
       fillRect: vi.fn(),
