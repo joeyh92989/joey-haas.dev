@@ -287,6 +287,128 @@ test('3D shelf: search narrows the list and the count, clearing restores', async
   await expect(options).toHaveCount(games.length)
 })
 
+// #745: the phone's stages and touch. `?quality=low` builds the canvas on
+// software GL (CI would otherwise show the poster); the tap flow is browse,
+// pull, show, with a touch swipe over the canvas still scrolling the page.
+test.describe('3D shelf on a phone', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  test('3D shelf phone: browse, tap a case, Show, and a swipe scrolls the page', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    const items = JSON.parse(
+      readFileSync(
+        resolve(import.meta.dirname, 'fixtures/snapshot/items.json'),
+        'utf8',
+      ),
+    )
+    await page.route('**/snapshot/items.json', (route) =>
+      route.fulfill({ json: items }),
+    )
+    await page.route('**/api/public/items', (route) =>
+      route.fulfill({ json: items }),
+    )
+    await page.goto('/shelf/3d?quality=low')
+    const stage = page.locator('#shelf3d-stage')
+    await expect(stage.locator('canvas')).toBeVisible({ timeout: 30_000 })
+    await stage.scrollIntoViewIfNeeded()
+
+    await page.getByRole('button', { name: 'Browse the shelf' }).tap()
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+    // The move is drawn a frame at a time (slow on software GL) and the fixture
+    // has few games: tap down the middle of the shelf until a case answers.
+    const bar = page.getByRole('region', { name: 'Case you picked' })
+    const box = await stage.boundingBox()
+    await expect(async () => {
+      for (const y of [0.3, 0.42, 0.55, 0.68]) {
+        await page.touchscreen.tap(
+          box.x + box.width * 0.5,
+          box.y + box.height * y,
+        )
+        try {
+          await expect(bar).toBeVisible({ timeout: 1500 })
+          return
+        } catch {
+          // This spot was empty shelf: try the next.
+        }
+      }
+      throw new Error('no case answered a tap')
+    }).toPass({ timeout: 25_000 })
+    await expect(bar).toContainText(/No\. \d{3}/)
+    await page.getByRole('button', { name: 'Show' }).tap()
+    await expect(
+      page.locator('[aria-labelledby="shelf3d-drawer-title"]'),
+    ).toBeVisible()
+
+    // The canvas leaves vertical swipes and pinch to the browser.
+    expect(
+      await stage
+        .locator('canvas')
+        .evaluate((el) => getComputedStyle(el).touchAction),
+    ).toBe('pan-y pinch-zoom')
+    // A real touch swipe that starts over the canvas scrolls the page. Start
+    // from the top so the page has room to scroll, and aim at the part of the
+    // canvas that is on screen.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+    const room = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    )
+    expect(room, 'the page must be able to scroll').toBeGreaterThan(150)
+    const top = await stage.locator('canvas').boundingBox()
+    const viewH = page.viewportSize().height
+    const visTop = Math.max(top.y, 0)
+    const visBottom = Math.min(top.y + top.height, viewH)
+    expect(visBottom - visTop, 'canvas on screen').toBeGreaterThan(100)
+    const cdp = await page.context().newCDPSession(page)
+    const swipe = (y) =>
+      cdp.send('Input.synthesizeScrollGesture', {
+        x: Math.round(top.x + top.width / 2),
+        y: Math.round(y),
+        yDistance: -300,
+        gestureSourceType: 'touch',
+      })
+    // Control: the same swipe on plain page content, off the canvas. CI's
+    // headless Chromium on Linux scrolls nothing from a synthesized touch
+    // gesture (the control reads 0 there; PR #754), so where the control
+    // cannot scroll, the touch-action check above is the guarantee and the
+    // canvas swipe is skipped with a note.
+    const offCanvas =
+      visTop > 120 ? visTop / 2 : visBottom + (viewH - visBottom) / 2
+    await swipe(offCanvas)
+    const canSynthesize = await expect
+      .poll(() => page.evaluate(() => window.scrollY), { timeout: 5_000 })
+      .toBeGreaterThan(100)
+      .then(
+        () => true,
+        () => false,
+      )
+    if (!canSynthesize) {
+      test.info().annotations.push({
+        type: 'skipped-check',
+        description:
+          'this browser does not scroll from a synthesized touch swipe; canvas swipe not checked',
+      })
+      return
+    }
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+    await swipe((visTop + visBottom) / 2)
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY), {
+        message: `swipe over the canvas scrolls the page (room ${room}px)`,
+        timeout: 15_000,
+      })
+      .toBeGreaterThan(100)
+  })
+})
+
 // Review shots: set E2E_SHOT_DIR to save each state at the four widths in
 // both themes.
 test('site review shots', async ({ page }) => {

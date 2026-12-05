@@ -27,7 +27,7 @@ export const SELECT_ROT_Y = 0.61
  * Actions: `{ type: 'hover', id }`, `{ type: 'unhover', id }` (only clears
  * when `id` is the hovered case, so a late out-event cannot clear a newer
  * hover), `{ type: 'select', id }`, `{ type: 'deselect' }` (empty space) and
- * `{ type: 'escape' }`. Returns the same object when nothing changes.
+ * `{ type: 'escape' }` (clears both). Returns the same object when nothing changes.
  *
  * @param {{hoveredId: *, selectedId: *}} state
  * @param {{type: string, id?: *}} action
@@ -48,8 +48,13 @@ export function selectionReducer(state, action) {
         ? state
         : { ...state, selectedId: action.id }
     case 'deselect':
-    case 'escape':
       return state.selectedId === null ? state : { ...state, selectedId: null }
+    case 'escape':
+      // Also puts back a pulled case: on a phone a tap pulls it, and there is
+      // no pointer leaving to let it go.
+      return state.selectedId === null && state.hoveredId === null
+        ? state
+        : { ...state, selectedId: null, hoveredId: null }
     default:
       return state
   }

@@ -29,6 +29,7 @@ import { presetCounts } from '../lib/shelf3dCamera.js'
 import { matchSet } from '../lib/shelf3dMatch.js'
 import { useFlag } from '../lib/flags.js'
 import { layoutShelf } from '../lib/shelf3dLayout.js'
+import { useMediaQuery } from '../lib/useMediaQuery.js'
 import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
@@ -185,11 +186,21 @@ function ShelfBody({
   // A phone has the drawer under the stage: after a pick on the canvas, bring
   // it into view only if it is off screen ('nearest' never recentres).
   const drawerBox = useRef(null)
+  const touchy = useMediaQuery('(pointer: coarse), (max-width: 767px)')
   useEffect(() => {
     if (!room || !selectedId || origin.current !== 'stage') return
     if (window.matchMedia?.('(min-width: 768px)').matches) return
     drawerBox.current?.scrollIntoView?.({ block: 'nearest' })
   }, [room, selectedId])
+
+  // Show on the pick bar removes the button that had focus: put it on the
+  // drawer's title, not the body. A pick from the list or a key keeps its focus.
+  useEffect(() => {
+    if (!selectedId) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    document.getElementById(TITLE_ID)?.focus({ preventScroll: true })
+  }, [selectedId])
 
   function focusList() {
     document.getElementById(LIST_ID)?.focus()
@@ -375,6 +386,11 @@ function ShelfBody({
         <div className="mt-4 flex flex-col gap-4">
           <div className="relative min-w-0">
             {stageBlock}
+            {room && touchy && !poster && !checking && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {shelf3dCopy.touchHint}
+              </p>
+            )}
             {selected && (
               <div
                 ref={drawerBox}

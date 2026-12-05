@@ -28,6 +28,7 @@ vi.mock('three/examples/jsm/environments/RoomEnvironment.js', () => ({
   },
 }))
 vi.mock('./room/buildShell.js', () => ({
+  RX: 11,
   buildShell: () => {
     const b = { group: {}, disposed: 0, dispose: () => b.disposed++ }
     builds.push(b)
