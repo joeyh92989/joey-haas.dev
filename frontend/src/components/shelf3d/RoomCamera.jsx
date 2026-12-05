@@ -26,6 +26,7 @@ export function viewFor(aspect) {
 /** Pointer parallax: the eye slides up to this far, about 1.8 degrees. */
 const PARALLAX = { x: 1.13, y: 0.63 }
 const EASE = 4
+const SETTLED = 0.001
 
 const R = new THREE.Vector3()
 const U = new THREE.Vector3()
@@ -51,14 +52,23 @@ export default function RoomCamera() {
   const parallax = parallaxOn(fine, reduced)
   const gl = useThree((s) => s.gl)
   const pointer = useThree((s) => s.pointer)
+  const invalidate = useThree((s) => s.invalidate)
 
   // R3F keeps the last pointer position after the pointer leaves; recentre it.
   useEffect(() => {
     const el = gl.domElement
-    const recentre = () => pointer.set(0, 0)
+    const recentre = () => {
+      pointer.set(0, 0)
+      invalidate()
+    }
+    // The frame loop is on demand: a pointer move starts the easing.
     el.addEventListener('pointerleave', recentre)
-    return () => el.removeEventListener('pointerleave', recentre)
-  }, [gl, pointer])
+    el.addEventListener('pointermove', invalidate)
+    return () => {
+      el.removeEventListener('pointerleave', recentre)
+      el.removeEventListener('pointermove', invalidate)
+    }
+  }, [gl, pointer, invalidate])
 
   useFrame((state, delta) => {
     const { camera } = state
@@ -93,6 +103,12 @@ export default function RoomCamera() {
       .addScaledVector(R, ease.current.x * PARALLAX.x)
       .addScaledVector(U, ease.current.y * PARALLAX.y)
     camera.lookAt(target)
+    // Draw again while the eye is still easing toward its goal; stop once it settles.
+    if (
+      Math.abs(goalX - ease.current.x) > SETTLED ||
+      Math.abs(goalY - ease.current.y) > SETTLED
+    )
+      state.invalidate()
   })
   return null
 }

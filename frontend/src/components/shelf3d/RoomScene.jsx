@@ -51,6 +51,7 @@ export default function RoomScene() {
     >
       <Canvas
         dpr={[1, 2]}
+        frameloop="demand"
         shadows="percentage"
         camera={{ fov: 17, near: 6, far: 140 }}
         gl={{ toneMapping: THREE.ACESFilmicToneMapping }}
@@ -77,24 +78,32 @@ export default function RoomScene() {
 export function Room({ theme }) {
   const scene = useThree((s) => s.scene)
   const gl = useThree((s) => s.gl)
+  const invalidate = useThree((s) => s.invalidate)
   const def = themeFor(theme)
   // Built in the effect and disposed by its own cleanup, so every build gets
   // exactly one dispose, also under StrictMode's mount, cleanup, mount.
-  useEffect(() => mountRoom(scene, def), [scene, def])
+  useEffect(() => mountRoom(scene, def, invalidate), [scene, def, invalidate])
 
   // One PMREM environment for the scene's life; its intensity follows the theme.
-  useEffect(() => attachEnvironment(gl, scene), [gl, scene])
-  useEffect(() => applyTheme(gl, scene, def), [gl, scene, def])
+  useEffect(
+    () => attachEnvironment(gl, scene, invalidate),
+    [gl, scene, invalidate],
+  )
+  useEffect(
+    () => applyTheme(gl, scene, def, invalidate),
+    [gl, scene, def, invalidate],
+  )
 
   return null
 }
 
 /** Builds the RoomEnvironment map and sets it on the scene; returns the cleanup. */
-function attachEnvironment(renderer, scene) {
+function attachEnvironment(renderer, scene, invalidate) {
   const pmrem = new THREE.PMREMGenerator(renderer)
   const env = new RoomEnvironment()
   const target = pmrem.fromScene(env, 0.04)
   scene.environment = target.texture
+  invalidate()
   pmrem.dispose()
   env.dispose()
   return () => {
@@ -104,20 +113,22 @@ function attachEnvironment(renderer, scene) {
 }
 
 /** Sets the theme's environment intensity, background and exposure; returns the cleanup. */
-function applyTheme(renderer, scene, def) {
+function applyTheme(renderer, scene, def, invalidate) {
   scene.environmentIntensity = def.env
   scene.background = new THREE.Color(def.bg)
   renderer.toneMappingExposure = def.exposure
+  invalidate()
   return () => {
     scene.background = null
   }
 }
 
 /** Builds the shell and rig, adds them to the scene, and returns the cleanup. */
-function mountRoom(scene, def) {
+function mountRoom(scene, def, invalidate) {
   const shell = buildShell(def)
   const lighting = buildLighting(def)
   scene.add(shell.group, lighting.group)
+  invalidate()
   return () => {
     scene.remove(shell.group, lighting.group)
     shell.dispose()

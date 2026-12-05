@@ -9,6 +9,7 @@ vi.mock('@react-three/fiber', () => ({
   useThree: (select) =>
     select({
       scene: { add() {}, remove() {} },
+      invalidate() {},
       gl: { domElement: document.createElement('canvas') },
     }),
 }))

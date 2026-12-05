@@ -29,10 +29,19 @@ function setup() {
   state.pointer = new THREE.Vector2(0.8, 0.5)
   state.size = { width: 1280, height: 800 }
   state.camera = new THREE.PerspectiveCamera()
+  state.invalidate = vi.fn()
   return canvas
 }
+let delta = 10
 const step = () =>
-  frame.fn({ camera: state.camera, pointer: state.pointer }, 10)
+  frame.fn(
+    {
+      camera: state.camera,
+      pointer: state.pointer,
+      invalidate: state.invalidate,
+    },
+    delta,
+  )
 
 describe('parallaxOn', () => {
   it('needs a fine pointer and no reduced-motion setting', () => {
@@ -97,5 +106,32 @@ describe('RoomCamera', () => {
     expect(state.pointer.x).toBe(0)
     unmount()
     expect(remove).toHaveBeenCalledWith('pointerleave', expect.any(Function))
+  })
+})
+
+describe('RoomCamera on demand', () => {
+  it('asks for another frame while easing and stops once settled', () => {
+    setup()
+    media.fine = true
+    media.reduced = false
+    render(<RoomCamera />)
+    delta = 0.016
+    state.pointer.set(0.8, 0.5)
+    step()
+    expect(state.invalidate).toHaveBeenCalled()
+    state.invalidate.mockClear()
+    // Ease long enough to settle on the goal.
+    delta = 10
+    step()
+    state.invalidate.mockClear()
+    step()
+    expect(state.invalidate).not.toHaveBeenCalled()
+  })
+
+  it('draws again on a pointer move', () => {
+    const canvas = setup()
+    render(<RoomCamera />)
+    canvas.dispatchEvent(new Event('pointermove'))
+    expect(state.invalidate).toHaveBeenCalled()
   })
 })
