@@ -1,5 +1,5 @@
 import { Canvas, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { shelf3dCopy } from '../../content/shelf3d.js'
@@ -13,21 +13,14 @@ import { useShelfSelectionActions } from './SelectionContext.jsx'
 /**
  * The cozy-room 3D shelf's canvas (`shelf3dRoom` flag): a fixed camera on a
  * bedroom at dusk (dark) or in the afternoon (light), lit by a striped sun
- * through the window blinds. Takes the same props as `Scene` so the page can
- * swap one for the other; `layout`, `items`, `numbers` and `matched` are not
- * used yet (the bookcase and cases are later stories). Must sit inside a
+ * through the window blinds. Takes no props of its own: the page passes it the
+ * same props as `Scene` (`layout`, `items`, `numbers`, `matched`) and they are
+ * ignored until the bookcase and cases land (later stories). Must sit inside a
  * `SelectionProvider`: a click on empty space deselects. A lost WebGL context
  * replaces the canvas with a reload line. Heavy: import it only from the lazy
  * Shelf3D page. It fills its parent, which sets the canvas shape.
- *
- * @param {object} props
- * @param {object} [props.layout]
- * @param {Array<{ id: * }>} [props.items]
- * @param {Map<*, number>} [props.numbers]
- * @param {Set<*>|null} [props.matched]
  */
-// eslint-disable-next-line no-unused-vars
-export default function RoomScene({ layout, items, numbers, matched }) {
+export default function RoomScene() {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
   const [lost, setLost] = useState(false)
@@ -81,25 +74,19 @@ export default function RoomScene({ layout, items, numbers, matched }) {
  * theme flips (the old ones are disposed), with the scene's environment map,
  * background and exposure set to match.
  */
-function Room({ theme }) {
+export function Room({ theme }) {
   const scene = useThree((s) => s.scene)
   const gl = useThree((s) => s.gl)
   const def = themeFor(theme)
-  const shell = useMemo(() => buildShell(def), [def])
-  const lighting = useMemo(() => buildLighting(def), [def])
-  useEffect(() => () => shell.dispose(), [shell])
-  useEffect(() => () => lighting.dispose(), [lighting])
+  // Built in the effect and disposed by its own cleanup, so every build gets
+  // exactly one dispose, also under StrictMode's mount, cleanup, mount.
+  useEffect(() => mountRoom(scene, def), [scene, def])
 
   // One PMREM environment for the scene's life; its intensity follows the theme.
   useEffect(() => attachEnvironment(gl, scene), [gl, scene])
   useEffect(() => applyTheme(gl, scene, def), [gl, scene, def])
 
-  return (
-    <>
-      <primitive object={shell.group} />
-      <primitive object={lighting.group} />
-    </>
-  )
+  return null
 }
 
 /** Builds the RoomEnvironment map and sets it on the scene; returns the cleanup. */
@@ -123,5 +110,17 @@ function applyTheme(renderer, scene, def) {
   renderer.toneMappingExposure = def.exposure
   return () => {
     scene.background = null
+  }
+}
+
+/** Builds the shell and rig, adds them to the scene, and returns the cleanup. */
+function mountRoom(scene, def) {
+  const shell = buildShell(def)
+  const lighting = buildLighting(def)
+  scene.add(shell.group, lighting.group)
+  return () => {
+    scene.remove(shell.group, lighting.group)
+    shell.dispose()
+    lighting.dispose()
   }
 }

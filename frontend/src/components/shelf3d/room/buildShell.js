@@ -31,7 +31,8 @@ const T = 0.6
  * The window's look depends on `theme` (a `THEMES` entry): the sky gradient and
  * the blinds' glow. Rebuild on a theme flip and dispose the old one.
  *
- * Returns `{ group, dispose }`. Named children: `floor`, `walls`, `skirting`,
+ * Returns `{ group, dispose }`; `dispose()` calls `dispose()` on every geometry,
+ * material, texture and instanced mesh the builder created. Named children: `floor`, `walls`, `skirting`,
  * `outlet`, `rug`, `window` (with `blinds` and `stripeBars`), and the empty
  * `bookcase` and `tvStand` mounts.
  *
@@ -183,18 +184,22 @@ export function buildShell(theme) {
 
   const pitch = 0.36
   const n = Math.floor((wh - 0.5) / pitch)
-  const slats = new THREE.InstancedMesh(
-    track.geometry(new RoundedBoxGeometry(ww - 0.12, 0.035, 0.36, 1, 0.012)),
-    blindMat,
-    n,
+  const slats = track.instanced(
+    new THREE.InstancedMesh(
+      track.geometry(new RoundedBoxGeometry(ww - 0.12, 0.035, 0.36, 1, 0.012)),
+      blindMat,
+      n,
+    ),
   )
   slats.name = 'blinds'
-  const bars = new THREE.InstancedMesh(
-    track.geometry(new THREE.BoxGeometry(ww + 1, pitch * 0.48, 0.04)),
-    track.material(
-      new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
+  const bars = track.instanced(
+    new THREE.InstancedMesh(
+      track.geometry(new THREE.BoxGeometry(ww + 1, pitch * 0.48, 0.04)),
+      track.material(
+        new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
+      ),
+      n,
     ),
-    n,
   )
   bars.name = 'stripeBars'
   const m4 = new THREE.Matrix4()

@@ -29,6 +29,12 @@ const EASE = 4
 
 const R = new THREE.Vector3()
 const U = new THREE.Vector3()
+const TARGET = new THREE.Vector3()
+
+/** Parallax runs only with a fine pointer and no reduced-motion setting. */
+export function parallaxOn(fine, reduced) {
+  return fine && !reduced
+}
 
 /**
  * Puts a perspective camera on a fixed view, and sets its field of view so the
@@ -42,7 +48,7 @@ export default function RoomCamera() {
   const reduced = usePrefersReducedMotion()
   const fine = useMediaQuery('(pointer: fine)')
   const ease = useRef({ x: 0, y: 0 })
-  const parallax = fine && !reduced
+  const parallax = parallaxOn(fine, reduced)
   const gl = useThree((s) => s.gl)
   const pointer = useThree((s) => s.pointer)
 
@@ -56,17 +62,18 @@ export default function RoomCamera() {
 
   useFrame((state, delta) => {
     const { camera } = state
-    const view = viewFor(size.width / size.height)
+    const aspect = size.width / Math.max(1, size.height)
+    const view = viewFor(aspect)
     const a = (view.a * Math.PI) / 180
     const p = (view.pitch * Math.PI) / 180
-    const target = new THREE.Vector3(view.tx, view.ty, view.tz)
+    const target = TARGET.set(view.tx, view.ty, view.tz)
     const goalX = parallax ? state.pointer.x : 0
     const goalY = parallax ? state.pointer.y : 0
     const k = Math.min(1, delta * EASE)
     ease.current.x += (goalX - ease.current.x) * k
     ease.current.y += (goalY - ease.current.y) * k
 
-    camera.aspect = size.width / size.height
+    camera.aspect = aspect
     camera.fov =
       (2 * Math.atan(view.halfW / CAMERA_DISTANCE / camera.aspect) * 180) /
       Math.PI

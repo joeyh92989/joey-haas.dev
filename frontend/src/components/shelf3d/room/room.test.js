@@ -83,7 +83,10 @@ describe('buildShell', () => {
     const { group, dispose } = buildShell(THEMES.dark)
     const all = [...resources(group)]
     expect(all.length).toBeGreaterThan(10)
-    const spies = all.map((r) => vi.spyOn(r, 'dispose'))
+    const instanced = []
+    group.traverse((o) => o.isInstancedMesh && instanced.push(o))
+    expect(instanced.length).toBeGreaterThanOrEqual(2)
+    const spies = [...all, ...instanced].map((r) => vi.spyOn(r, 'dispose'))
     dispose()
     spies.forEach((spy) => expect(spy).toHaveBeenCalled())
   })

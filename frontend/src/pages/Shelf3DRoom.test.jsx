@@ -79,6 +79,14 @@ describe('Shelf3D shelf3dRoom flag', () => {
     expect(screen.queryByRole('group', { name: /camera/i })).toBeNull()
   })
 
+  it('shows neither scene, nor presets, while the admin check runs', () => {
+    mount({ session: 'checking' })
+    expect(screen.queryByText('old scene')).toBeNull()
+    expect(screen.queryByText('room scene')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'All' })).toBeNull()
+    expect(document.getElementById('shelf3d-stage')).not.toBeNull()
+  })
+
   it('takes the dev override ?flags=shelf3dRoom', () => {
     mount({ url: '/shelf/3d?flags=shelf3dRoom' })
     expect(screen.getByText('room scene')).toBeInTheDocument()

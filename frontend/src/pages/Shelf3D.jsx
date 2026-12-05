@@ -41,7 +41,9 @@ export default function Shelf3D() {
   const { itemsRead, failed, liveItems, retry, ordered, visible, numbers } =
     shelf
   // The cozy room replaces the scene for admins (and `?flags=shelf3dRoom` in dev).
-  const room = useFlag('shelf3dRoom') === true
+  const roomFlag = useFlag('shelf3dRoom')
+  const room = roomFlag === true
+  const checking = roomFlag === 'checking'
   const [stage, aspect] = useElementAspect()
   const [preset, setPreset] = useState(null)
   const counts = presetCounts(ordered)
@@ -97,6 +99,7 @@ export default function Shelf3D() {
               counts={counts}
               preset={preset}
               room={room}
+              checking={checking}
               setPreset={setPreset}
               fallback={fallback}
             />
@@ -131,6 +134,7 @@ function ShelfBody({
   counts,
   preset,
   room,
+  checking,
   setPreset,
   fallback,
 }) {
@@ -228,7 +232,7 @@ function ShelfBody({
       />
       <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
         <div className="min-w-0">
-          {!room && (
+          {!room && !checking && (
             <div
               role="group"
               aria-label={shelf3dCopy.presetsLabel}
@@ -269,7 +273,7 @@ function ShelfBody({
               }}
               className="aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]"
             >
-              {room ? (
+              {checking ? null : room ? (
                 <RoomScene
                   layout={layout}
                   items={ordered}

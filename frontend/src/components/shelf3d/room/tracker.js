@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 
 /**
- * Remembers the geometries, materials and textures a builder creates, so the
- * builder's `dispose()` frees exactly those. A shared material is disposed once.
+ * Remembers the geometries, materials, textures and instanced meshes a builder
+ * creates, so the builder's `dispose()` calls `dispose()` on exactly those (an
+ * instanced mesh's dispose frees its instance buffers). A resource is disposed once.
  */
 export function createTracker() {
   const owned = new Set()
@@ -14,6 +15,8 @@ export function createTracker() {
     geometry: keep,
     material: keep,
     texture: keep,
+    /** An `InstancedMesh`: its `dispose()` frees the instance matrix buffer. */
+    instanced: keep,
     /** A canvas texture; `srgb` is false for data maps (bump). */
     canvasTexture(canvas, { srgb = true, anisotropy = 4 } = {}) {
       const texture = keep(new THREE.CanvasTexture(canvas))
