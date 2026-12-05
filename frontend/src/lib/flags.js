@@ -8,7 +8,7 @@ import { useOutletContext, useSearchParams } from 'react-router'
  *   'on'    on for everyone
  */
 export const FLAGS = {
-  shelf3d: 'admin',
+  shelf3d: 'on',
 }
 
 /** The dev-only `?flags=a,b` override. A production build drops the branch. */

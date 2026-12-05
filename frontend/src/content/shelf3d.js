@@ -1,4 +1,4 @@
-// Words for the flagged 3D shelf (#708).
+// Words for the 3D shelf (#708).
 export const shelf3dCopy = {
   lede: 'My games on a 3D bookshelf.',
   fallbackTitle: 'The 3D shelf needs WebGL, and this browser has none.',
@@ -9,7 +9,12 @@ export const shelf3dCopy = {
   lostLine:
     'The 3D view stopped, most likely because the graphics driver reset.',
   lostAction: 'Reload the page',
-  spinesLink: 'The spines view',
+  viewsLabel: 'Other views of this shelf',
+  cardsLink: 'Cards',
+  cardsLinkName: 'Cards view of the games shelf',
+  cardsTo: '/shelf/games',
+  spinesLink: 'Spines',
+  spinesLinkName: 'Spines view of the games shelf',
   presetsLabel: 'Camera view',
   skipLink: 'Skip to the list of games',
   listLabel: 'Games on the shelf',
@@ -17,6 +22,15 @@ export const shelf3dCopy = {
   drawerPrevious: 'Previous',
   drawerNext: 'Next',
   drawerClose: 'Close',
+}
+
+// The page's description for the head, prerender, sitemap and search (#719).
+export const shelf3dPage = {
+  path: '/shelf/3d',
+  title: '3D shelf',
+  headTitle: '3D shelf · My Shelf',
+  description:
+    'My games as cases on a 3D bookcase: hover to pull one out, select it to see its cover, status and rating, and filter the shelf like the games list.',
 }
 
 // Camera presets above the canvas (#715); `empty` shows when none match.

@@ -13,6 +13,7 @@ import { clip } from '../lib/clip.js'
 import { daily } from './daily.js'
 import { intake } from './intake.js'
 import { profile } from './profile.js'
+import { shelf3dPage } from './shelf3d.js'
 import { spine } from './spine.js'
 
 const SITE_DESCRIPTION =
@@ -54,6 +55,13 @@ export const STATIC_PAGES = [
     spine.games.title,
     `${spine.games.title} · ${spine.name}`,
     spine.games.lede,
+  ),
+  row(
+    shelf3dPage.path,
+    shelf3dPage.title,
+    shelf3dPage.headTitle,
+    shelf3dPage.description,
+    ['3d', 'bookcase', 'bookshelf'],
   ),
   row(
     spine.next.path,

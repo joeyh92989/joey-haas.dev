@@ -129,6 +129,8 @@ next_title="$(curl -s -m 90 "$SITE_URL/shelf/next" | grep -o '<title>[^<]*</titl
 check_equals "GET /shelf/next has its own prerendered title" "$next_title" "<title>What’s next · My Shelf</title>"
 games_title="$(curl -s -m 90 "$SITE_URL/shelf/games" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/games has its own prerendered title" "$games_title" "<title>Games · My Shelf</title>"
+shelf3d_title="$(curl -s -m 90 "$SITE_URL/shelf/3d" | grep -o '<title>[^<]*</title>')"
+check_equals "GET /shelf/3d has its own prerendered title" "$shelf3d_title" "<title>3D shelf · My Shelf</title>"
 stats_title="$(curl -s -m 90 "$SITE_URL/stats" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /stats has its own prerendered title" "$stats_title" "<title>Stats · Joey Haas</title>"
 daily_title="$(curl -s -m 90 "$SITE_URL/daily" | grep -o '<title>[^<]*</title>')"

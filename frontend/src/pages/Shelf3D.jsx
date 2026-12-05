@@ -10,7 +10,7 @@ import { Input } from '../components/ui/input.jsx'
 import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
 import SceneView from '../components/shelf3d/Scene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
-import { shelf3dCopy, shelf3dPresets } from '../content/shelf3d.js'
+import { shelf3dCopy, shelf3dPage, shelf3dPresets } from '../content/shelf3d.js'
 import { spine } from '../content/spine.js'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
 import {
@@ -29,10 +29,11 @@ import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { hasWebGL } from '../lib/webgl.js'
+import { withSearch } from '../lib/searchLink.js'
 
-/** The 3D shelf (#708), behind the `shelf3d` flag. */
+/** The 3D shelf (#708), behind the `shelf3d` flag (on since #719). */
 export default function Shelf3D() {
-  usePageTitle('3D shelf · My Shelf')
+  usePageTitle(shelf3dPage.headTitle)
   const [webgl] = useState(hasWebGL)
   const shelf = useGamesShelf()
   const { itemsRead, failed, liveItems, retry, ordered, visible, numbers } =
@@ -60,13 +61,6 @@ export default function Shelf3D() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [visibleKey, shelf.filtered],
   )
-  useEffect(() => {
-    const tag = document.createElement('meta')
-    tag.name = 'robots'
-    tag.content = 'noindex'
-    document.head.appendChild(tag)
-    return () => tag.remove()
-  }, [])
   const fallback = (
     <EmptyState
       title={shelf3dCopy.fallbackTitle}
@@ -170,8 +164,26 @@ function ShelfBody({
         {shelf3dCopy.skipLink}
       </a>
       <div className={`shelf-top ${SHELF_TOP}`}>
-        <p className={`shelf-links ${SHELF_LINKS}`}>
-          <Link to={shelf3dCopy.fallbackTo}>{shelf3dCopy.spinesLink}</Link>
+        <p
+          role="group"
+          aria-label={shelf3dCopy.viewsLabel}
+          className={`shelf-links items-center ${SHELF_LINKS}`}
+        >
+          <Link
+            to={withSearch(shelf3dCopy.cardsTo, shelf.query)}
+            aria-label={shelf3dCopy.cardsLinkName}
+          >
+            {shelf3dCopy.cardsLink}
+          </Link>{' '}
+          <span aria-hidden="true">·</span>{' '}
+          <Link
+            to={withSearch(shelf3dCopy.cardsTo, shelf.query, {
+              view: 'spines',
+            })}
+            aria-label={shelf3dCopy.spinesLinkName}
+          >
+            {shelf3dCopy.spinesLink}
+          </Link>
         </p>
         <label className={`shelf-search ${SHELF_SEARCH}`}>
           <span className="visually-hidden">{games.search}</span>

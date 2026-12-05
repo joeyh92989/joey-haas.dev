@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { NO_FILTER } from '../lib/shelf.js'
 import ShelfToolbar from './ShelfToolbar.jsx'
@@ -16,31 +17,51 @@ function renderToolbar(props = {}) {
     onDimChange: vi.fn(),
   }
   render(
-    <ShelfToolbar
-      groups={[
-        {
-          key: 'type',
-          label: 'Type',
-          options: [
-            { value: 'game', label: 'Games', count: 2 },
-            { value: 'movie', label: 'Film & TV', count: 1 },
-          ],
-        },
-      ]}
-      toggles={[{ key: 'wanted', label: 'Want', count: 1 }]}
-      filters={NO_FILTER}
-      sort={{ value: 'added', direction: 'desc' }}
-      seed={5}
-      size="comfortable"
-      dim={false}
-      {...handlers}
-      {...props}
-    />,
+    <MemoryRouter>
+      <ShelfToolbar
+        groups={[
+          {
+            key: 'type',
+            label: 'Type',
+            options: [
+              { value: 'game', label: 'Games', count: 2 },
+              { value: 'movie', label: 'Film & TV', count: 1 },
+            ],
+          },
+        ]}
+        toggles={[{ key: 'wanted', label: 'Want', count: 1 }]}
+        filters={NO_FILTER}
+        sort={{ value: 'added', direction: 'desc' }}
+        seed={5}
+        size="comfortable"
+        dim={false}
+        {...handlers}
+        {...props}
+      />
+    </MemoryRouter>,
   )
   return handlers
 }
 
 describe('ShelfToolbar', () => {
+  it('offers the 3D link beside Cards and Spines only when asked', () => {
+    renderToolbar({
+      labelled: true,
+      onLayoutChange: vi.fn(),
+      threeD: true,
+      query: 'mario',
+    })
+    expect(screen.getByRole('link', { name: '3D' })).toHaveAttribute(
+      'href',
+      '/shelf/3d?q=mario',
+    )
+  })
+
+  it('has no 3D link without the prop', () => {
+    renderToolbar({ labelled: true, onLayoutChange: vi.fn() })
+    expect(screen.queryByRole('link', { name: '3D' })).toBeNull()
+  })
+
   it('composes the chips and the sort', async () => {
     const { onFiltersChange, onSortChange } = renderToolbar()
 

@@ -807,4 +807,9 @@ session only), `'on'` (everyone).
   `analytics._EXACT_PATHS` (as `3d` has).
 - Removing a flag: delete its `FLAGS` entry, replace `FlaggedRoute` with the page in
   `App.jsx`, and drop its tests.
-- The one flag today is `shelf3d` (the 3D shelf at `/shelf/3d`, epic #708).
+- The one flag today is `shelf3d` (the 3D shelf at `/shelf/3d`, epic #708). It is `'on'`
+  since the launch (#719): the route has its `STATIC_PAGES` row, `render.yaml` rewrite and
+  `LayoutToggle` entry, and `App.test.jsx` lists it in `TITLES`. #720 removes the flag a
+  week later; until then roll back by reverting the launch PR (#740), which returns the flag
+  to `'admin'` together with those entries (flipping the flag alone would leave the chip,
+  sitemap, search entry and prerendered head pointing at Not found).

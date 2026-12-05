@@ -288,6 +288,8 @@ export default function Games() {
             onDimChange={changeDim}
             layout={layout}
             onLayoutChange={changeLayout}
+            threeD
+            query={query}
           />
 
           {visible.length === 0 ? (

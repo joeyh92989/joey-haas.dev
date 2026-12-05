@@ -39,6 +39,7 @@ export const PUBLIC_CHUNKS = [
   'Home',
   'Next',
   'MonthInReview',
+  'Shelf3D',
 ]
 
 /** Admin-only class modules no public route chunk may load. */

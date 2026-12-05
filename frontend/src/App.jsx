@@ -147,7 +147,7 @@ function KeyedAdminGarment() {
  * Route table. Declarative mode — see the site shell spec, Key Decision 1.
  * All child routes render inside RootLayout's <Outlet />.
  */
-// Dark until launch (#708): lib/flags.js decides who sees it.
+// Launched (#719): the flag is 'on' in lib/flags.js; #720 removes it.
 const shelf3d = (
   <FlaggedRoute flag="shelf3d">
     <Shelf3D />

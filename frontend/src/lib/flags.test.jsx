@@ -58,12 +58,14 @@ describe('useFlag', () => {
 
   it('turns a flag on from ?flags= in dev, signed out', () => {
     vi.stubEnv('DEV', true)
+    FLAGS.shelf3d = 'admin'
     renderFlag('shelf3d', { session: 'out', url: '/p?flags=other,shelf3d' })
     expect(screen.getByText('flag: true')).toBeInTheDocument()
   })
 
   it('ignores ?flags= when not in dev', () => {
     vi.stubEnv('DEV', false)
+    FLAGS.shelf3d = 'admin'
     renderFlag('shelf3d', { session: 'out', url: '/p?flags=shelf3d' })
     expect(screen.getByText('flag: false')).toBeInTheDocument()
   })
