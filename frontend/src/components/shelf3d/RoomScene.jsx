@@ -87,7 +87,7 @@ export default function RoomScene({
     )
   }
   return (
-    <div className="relative h-full w-full touch-pan-y">
+    <div className="relative h-full w-full touch-pan-y touch-pinch-zoom [&_canvas]:touch-pan-y [&_canvas]:touch-pinch-zoom">
       <div
         role="img"
         aria-label="My games on a 3D bookshelf in a cozy room"

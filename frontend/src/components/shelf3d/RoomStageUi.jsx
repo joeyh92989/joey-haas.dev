@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { shelf3dCopy } from '../../content/shelf3d.js'
 import { Button } from '../ui/button.jsx'
 import PickBar from './PickBar.jsx'
@@ -36,14 +36,20 @@ export default function RoomStageUi({
 }) {
   const { hoveredId, selectedId } = useShelfSelectionState()
   const actions = useShelfSelectionActions()
+  // A search can dim the pulled case: it is put back, and the bar never names it.
+  const dimmed = hoveredId != null && matched != null && !matched.has(hoveredId)
+  useEffect(() => {
+    if (dimmed) actions.unhover(hoveredId)
+  }, [dimmed, hoveredId, actions])
   const pulled = useMemo(
-    () => items.find((item) => item.id === hoveredId) ?? null,
-    [items, hoveredId],
+    () =>
+      dimmed ? null : (items.find((item) => item.id === hoveredId) ?? null),
+    [items, hoveredId, dimmed],
   )
   if (!staged) return null
   const shelf = view === 'shelf'
   const step = (dir) => {
-    const id = stepId(items, matched, hoveredId, dir)
+    const id = stepId(items, matched, hoveredId, dir, stage.planRef.current)
     if (id == null) return
     actions.hover(id)
     stage.follow(id)

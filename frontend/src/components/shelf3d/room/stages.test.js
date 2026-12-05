@@ -168,6 +168,20 @@ describe('stepId (Previous and Next)', () => {
     expect(stepId(order, matched, 1, 1)).toBe(4)
     expect(stepId(order, matched, 4, -1)).toBe(1)
   })
+  it('skips the easel case, which the shelf view cannot follow', () => {
+    const planned = {
+      shelfZ: 10,
+      entries: [
+        { id: 1, row: 0, home: [0] },
+        { id: 2, row: -1, home: [0] },
+        { id: 3, row: 1, home: [1] },
+      ],
+    }
+    const three = [{ id: 1 }, { id: 2 }, { id: 3 }]
+    expect(stepId(three, null, 1, 1, planned)).toBe(3)
+    expect(stepId(three, null, 3, -1, planned)).toBe(1)
+    expect(stepId(three, null, 1, 1)).toBe(2)
+  })
   it('wraps at the ends', () => {
     expect(stepId(order, null, 4, 1)).toBe(1)
     expect(stepId(order, null, 1, -1)).toBe(4)

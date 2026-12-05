@@ -42,8 +42,9 @@ export function parallaxOn(fine, reduced) {
  * Puts a perspective camera on a fixed view, and sets its field of view so the
  * frame is `halfW` wide at the look-at point whatever the aspect. With a fine
  * pointer (a mouse) and no reduced-motion setting, the eye eases a little
- * toward the pointer. There are no controls: nothing here listens for touch or
- * wheel, so the page still scrolls over the canvas.
+ * toward the pointer. There are no camera controls (no orbit, no zoom): the
+ * wheel and vertical swipes belong to the page. A phone's sideways drag in the
+ * shelf view is handled by `useCaseTouch`, not here.
  *
  * With a `stage` (`useStage`) on a phone the camera has two stages: the portrait
  * room view and the shelf view (#745), where it looks at the bookcase's front at

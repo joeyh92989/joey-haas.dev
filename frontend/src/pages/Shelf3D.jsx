@@ -193,6 +193,15 @@ function ShelfBody({
     drawerBox.current?.scrollIntoView?.({ block: 'nearest' })
   }, [room, selectedId])
 
+  // Show on the pick bar removes the button that had focus: put it on the
+  // drawer's title, not the body. A pick from the list or a key keeps its focus.
+  useEffect(() => {
+    if (!selectedId) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    document.getElementById(TITLE_ID)?.focus({ preventScroll: true })
+  }, [selectedId])
+
   function focusList() {
     document.getElementById(LIST_ID)?.focus()
   }

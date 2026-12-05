@@ -174,12 +174,16 @@ export function nearestCase(points, tap, radius) {
  * @param {Set<*>|null} matched Lit ids, or null for all.
  * @param {*} fromId
  * @param {1|-1} dir
+ * @param {{ shelfZ: number, entries: Array }|null} [plan] When given, the
+ *   Playing game on the easel (`row < 0`) is skipped: the shelf view cannot
+ *   follow it, so the bar steps only through cases on the planks.
  * @returns {*} An id, or null when no game is matched.
  */
-export function stepId(order, matched, fromId, dir) {
+export function stepId(order, matched, fromId, dir, plan = null) {
   const ids = order
     .map((item) => item.id)
     .filter((id) => matched == null || matched.has(id))
+    .filter((id) => plan == null || caseZ(plan, id) != null)
   if (ids.length === 0) return null
   const at = ids.indexOf(fromId)
   if (at < 0) return dir > 0 ? ids[0] : ids[ids.length - 1]

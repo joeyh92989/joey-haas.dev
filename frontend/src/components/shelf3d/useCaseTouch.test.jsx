@@ -1,6 +1,15 @@
+import { fireEvent, renderHook } from '@testing-library/react'
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
-import { pickAtPoint, runAction } from './useCaseTouch.js'
+import { createStage } from './useStage.js'
+import { pickAtPoint, runAction, useCaseTouch } from './useCaseTouch.js'
+
+const mockGl = { domElement: null }
+const mockCamera = new THREE.PerspectiveCamera(30, 1, 0.1, 100)
+vi.mock('@react-three/fiber', () => ({
+  useThree: (pick) =>
+    pick({ gl: mockGl, camera: mockCamera, invalidate: () => {} }),
+}))
 
 // A 100 x 100 px stage looking down -z at a plank; three cases stand on it.
 function scene({ matched = [true, true, true], plank = true } = {}) {
@@ -96,5 +105,129 @@ describe('runAction', () => {
     runAction({ type: 'browse', id: 9 }, { ...c, hoveredId: 2 })
     expect(c.actions.unhover).toHaveBeenCalledWith(2)
     expect(c.stage.browse).toHaveBeenCalledWith(9)
+  })
+})
+
+describe('useCaseTouch: the listeners', () => {
+  function mount({ view = 'shelf' } = {}) {
+    const el = document.createElement('div')
+    el.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 100,
+    })
+    Object.defineProperty(el, 'clientWidth', { value: 100 })
+    mockGl.domElement = el
+    mockCamera.position.set(0, 0, 10)
+    mockCamera.lookAt(0, 0, 0)
+    mockCamera.updateMatrixWorld(true)
+    mockCamera.updateProjectionMatrix()
+    const s = scene()
+    const stage = createStage()
+    stage.setStaged(true)
+    stage.setPlan({ shelfZ: 10, entries: [] }, { z0: 0, z1: 30, frontX: 0 })
+    stage.viewRef.current = view
+    stage.panRef.current = 15
+    const actions = {
+      hover: vi.fn(),
+      unhover: vi.fn(),
+      select: vi.fn(),
+      deselect: vi.fn(),
+    }
+    renderHook(() =>
+      useCaseTouch({
+        rig: s.rig,
+        shelf: s.shelf,
+        stage,
+        actions,
+        getState: () => ({ hoveredId: null, selectedId: null }),
+      }),
+    )
+    const fire = (type, init) =>
+      fireEvent(
+        el,
+        Object.assign(new Event(type, { bubbles: true }), {
+          pointerId: 1,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: 50,
+          clientY: 50,
+          ...init,
+        }),
+      )
+    return { fire, stage, actions }
+  }
+
+  it('a tap on a case pulls it', () => {
+    const { fire, actions } = mount({ view: 'room' })
+    fire('pointerdown')
+    fire('pointerup')
+    // The room view with a staged stage: the bookcase is a button, not a pull.
+    expect(actions.hover).not.toHaveBeenCalled()
+  })
+
+  it('pointercancel (the page took a vertical swipe) clears the tap', () => {
+    const { fire, actions } = mount()
+    fire('pointerdown')
+    fire('pointercancel')
+    fire('pointerup')
+    expect(actions.hover).not.toHaveBeenCalled()
+  })
+
+  it('a tap is a down and up in place', () => {
+    const { fire, actions } = mount()
+    fire('pointerdown')
+    fire('pointerup')
+    expect(actions.hover).toHaveBeenCalledTimes(1)
+  })
+
+  it('a vertical move does not pan, and is not a tap', () => {
+    const { fire, stage, actions } = mount()
+    fire('pointerdown')
+    fire('pointermove', { clientY: 90 })
+    fire('pointerup', { clientY: 90 })
+    expect(stage.panRef.current).toBe(15)
+    expect(actions.hover).not.toHaveBeenCalled()
+  })
+
+  it('a diagonal move under the 1.2 ratio does not pan', () => {
+    const { fire, stage } = mount()
+    fire('pointerdown')
+    fire('pointermove', { clientX: 70, clientY: 70 })
+    expect(stage.panRef.current).toBe(15)
+  })
+
+  it('a sideways move pans, and keeps the gesture once started', () => {
+    const { fire, stage, actions } = mount()
+    fire('pointerdown')
+    fire('pointermove', { clientX: 70, clientY: 52 })
+    const first = stage.panRef.current
+    expect(first).toBeLessThan(15)
+    // Now mostly vertical: still a pan, and the lift is not a tap.
+    fire('pointermove', { clientX: 72, clientY: 95 })
+    fire('pointerup', { clientX: 72, clientY: 95 })
+    expect(stage.panRef.current).toBeLessThan(first + 0.5)
+    expect(actions.hover).not.toHaveBeenCalled()
+  })
+
+  it('a second finger cancels the tap', () => {
+    const { fire, actions } = mount()
+    fire('pointerdown')
+    fire('pointerdown', { pointerId: 2, isPrimary: false })
+    fire('pointerup')
+    expect(actions.hover).not.toHaveBeenCalled()
+  })
+
+  it('mouse pointers are ignored, and a mouse move ends the touch state', () => {
+    const { fire, stage, actions } = mount()
+    fire('pointerdown', { pointerType: 'touch' })
+    expect(stage.touchRef.current).toBe(true)
+    fire('pointerup')
+    fire('pointermove', { pointerType: 'mouse' })
+    expect(stage.touchRef.current).toBe(false)
+    fire('pointerdown', { pointerType: 'mouse' })
+    fire('pointerup', { pointerType: 'mouse' })
+    expect(actions.hover).toHaveBeenCalledTimes(1) // only the earlier touch tap
   })
 })

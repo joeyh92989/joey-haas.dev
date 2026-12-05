@@ -289,14 +289,14 @@ test('3D shelf: search narrows the list and the count, clearing restores', async
 
 // #745: the phone's stages and touch. `?quality=low` builds the canvas on
 // software GL (CI would otherwise show the poster); the tap flow is browse,
-// pull, show, with the page still scrolling over the canvas.
+// pull, show, with a touch swipe over the canvas still scrolling the page.
 test.describe('3D shelf on a phone', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
   })
-  test('3D shelf phone: browse, tap a case, Show, and the page scrolls', async ({
+  test('3D shelf phone: browse, tap a case, Show, and a swipe scrolls the page', async ({
     page,
   }) => {
     test.setTimeout(60_000)
@@ -331,23 +331,41 @@ test.describe('3D shelf on a phone', () => {
           box.x + box.width * 0.5,
           box.y + box.height * y,
         )
-        if (await bar.isVisible()) return
+        try {
+          await expect(bar).toBeVisible({ timeout: 1500 })
+          return
+        } catch {
+          // This spot was empty shelf: try the next.
+        }
       }
       throw new Error('no case answered a tap')
-    }).toPass({ timeout: 20_000 })
+    }).toPass({ timeout: 25_000 })
     await expect(bar).toContainText(/No\. \d{3}/)
     await page.getByRole('button', { name: 'Show' }).tap()
     await expect(
       page.locator('[aria-labelledby="shelf3d-drawer-title"]'),
     ).toBeVisible()
 
-    // A wheel over the canvas still scrolls the page (the canvas takes none).
-    await page.evaluate(() => window.scrollTo(0, 0))
-    await page.mouse.move(box.x + 100, 300)
-    await page.mouse.wheel(0, 400)
+    // The canvas leaves vertical swipes and pinch to the browser.
+    expect(
+      await stage
+        .locator('canvas')
+        .evaluate((el) => getComputedStyle(el).touchAction),
+    ).toBe('pan-y pinch-zoom')
+    // A real touch swipe that starts over the canvas scrolls the page.
+    await stage.scrollIntoViewIfNeeded()
+    const before = await page.evaluate(() => window.scrollY)
+    const top = await stage.boundingBox()
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.synthesizeScrollGesture', {
+      x: Math.round(top.x + top.width / 2),
+      y: Math.round(top.y + Math.min(top.height, 500) / 2),
+      yDistance: -400,
+      gestureSourceType: 'touch',
+    })
     await expect
       .poll(() => page.evaluate(() => window.scrollY))
-      .toBeGreaterThan(100)
+      .toBeGreaterThan(before + 100)
   })
 })
 

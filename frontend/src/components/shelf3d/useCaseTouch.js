@@ -94,6 +94,11 @@ export function useCaseTouch({ rig, shelf, stage, actions, getState }) {
     // In the capture phase, before R3F reads the same event: the handlers for
     // mouse hover and click look at this to leave a finger alone.
     const onDown = (e) => {
+      // A second finger is a pinch or a stray palm, not a tap.
+      if (!e.isPrimary) {
+        down = null
+        return
+      }
       const touch = e.pointerType !== 'mouse'
       stage.setTouch(touch)
       down = touch
@@ -107,11 +112,18 @@ export function useCaseTouch({ rig, shelf, stage, actions, getState }) {
           }
         : null
     }
+    // A mouse moving over the canvas (a hybrid laptop) ends the touch state.
+    const onMouseMove = (e) => {
+      if (e.pointerType === 'mouse') stage.setTouch(false)
+    }
     const onMove = (e) => {
       if (!down || e.pointerId !== down.id) return
       const dx = e.clientX - down.x
       const dy = e.clientY - down.y
       const { selectedId } = getState()
+      // Once a pan starts (`down.panning`) it keeps the gesture, whatever the
+      // finger does next; before that, only a mostly sideways move starts one,
+      // so an up or down swipe stays the page's.
       if (
         stage.inShelf() &&
         selectedId == null &&
@@ -162,11 +174,13 @@ export function useCaseTouch({ rig, shelf, stage, actions, getState }) {
     }
     el.addEventListener('pointerdown', onDown, true)
     el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointermove', onMouseMove, true)
     el.addEventListener('pointerup', onUp)
     el.addEventListener('pointercancel', onCancel)
     return () => {
       el.removeEventListener('pointerdown', onDown, true)
       el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointermove', onMouseMove, true)
       el.removeEventListener('pointerup', onUp)
       el.removeEventListener('pointercancel', onCancel)
     }

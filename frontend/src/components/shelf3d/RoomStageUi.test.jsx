@@ -96,6 +96,13 @@ describe('RoomStageUi', () => {
     expect(a.state()).toBe('1/null')
   })
 
+  it('puts back a pulled case a search dims, and the bar never names it', () => {
+    const a = setup({ matched: new Set([2, 3]) })
+    fireEvent.click(screen.getByText('pull1'))
+    expect(screen.queryByRole('region')).toBeNull()
+    expect(a.state()).toBe('null/null')
+  })
+
   it('Show selects the pulled case and the bar goes', () => {
     const a = setup({})
     fireEvent.click(screen.getByText('pull1'))
