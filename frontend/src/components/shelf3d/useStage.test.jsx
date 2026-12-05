@@ -74,3 +74,37 @@ describe('the stage controller', () => {
     expect(result.current.touch).toBe(false)
   })
 })
+
+describe('the zoom target', () => {
+  it('is held for the camera, and asks for a frame when it changes', () => {
+    const stage = createStage()
+    const draw = vi.fn()
+    stage.setInvalidate(draw)
+    stage.setTarget('n64')
+    expect(stage.targetRef.current).toBe('n64')
+    expect(stage.activeTarget()).toBe('n64')
+    expect(draw).toHaveBeenCalledTimes(1)
+    stage.setTarget('n64')
+    expect(draw).toHaveBeenCalledTimes(1)
+    stage.setTarget(null)
+    expect(stage.activeTarget()).toBeNull()
+    expect(draw).toHaveBeenCalledTimes(2)
+  })
+
+  it('is inert on a staged canvas, where the phone stages apply', () => {
+    const stage = createStage()
+    stage.setStaged(true)
+    stage.setTarget('tv')
+    expect(stage.activeTarget()).toBeNull()
+    stage.setStaged(false)
+    expect(stage.activeTarget()).toBe('tv')
+  })
+
+  it('knows the bookcase sections once it has the plan', () => {
+    const stage = createStage()
+    stage.setPlan(plan, shelfBounds(plan))
+    expect(stage.sectionsRef.current.length).toBeGreaterThan(0)
+    stage.setPlan(null, null)
+    expect(stage.sectionsRef.current).toEqual([])
+  })
+})

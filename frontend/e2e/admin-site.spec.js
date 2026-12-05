@@ -287,6 +287,195 @@ test('3D shelf: search narrows the list and the count, clearing restores', async
   await expect(options).toHaveCount(games.length)
 })
 
+/** The contrast of an element's text on what is behind it (as admin-data.spec.js does). */
+function textContrast(locator) {
+  return locator.evaluate((el) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    const rgba = (css) => {
+      ctx.clearRect(0, 0, 1, 1)
+      ctx.fillStyle = '#000'
+      ctx.fillStyle = css
+      ctx.fillRect(0, 0, 1, 1)
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+      return [r, g, b, a / 255]
+    }
+    const layers = []
+    for (let up = el; up; up = up.parentElement) {
+      const [r, g, b, a] = rgba(getComputedStyle(up).backgroundColor)
+      if (a > 0) layers.push([r, g, b, a])
+      if (a === 1) break
+    }
+    let back = [255, 255, 255]
+    for (const [r, g, b, a] of layers.reverse())
+      back = [
+        r * a + back[0] * (1 - a),
+        g * a + back[1] * (1 - a),
+        b * a + back[2] * (1 - a),
+      ]
+    const [fr, fg, fb, fa] = rgba(getComputedStyle(el).color)
+    const fore = [
+      fr * fa + back[0] * (1 - fa),
+      fg * fa + back[1] * (1 - fa),
+      fb * fa + back[2] * (1 - fa),
+    ]
+    const lum = ([r, g, b]) =>
+      [r, g, b]
+        .map((c) => c / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const [hi, lo] = [lum(fore), lum(back)].sort((a, b) => b - a)
+    return (hi + 0.05) / (lo + 0.05)
+  })
+}
+
+// #757: the desktop zoom rail. `?quality=low` builds the canvas on software GL
+// (CI would otherwise show the poster). The fixture has no N64 games, so the
+// test adds some (one is Body Harvest, which the cartridge rule falls back to
+// when no N64 game has a play date). CI's software GL is slow: this drives the
+// rail and Escape only, and leaves the canvas's own clicks to the unit tests.
+test.describe('3D shelf zoom rail on a desktop', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+  const cover =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  const n64 = Array.from({ length: 7 }, (_, i) => ({
+    type: 'game',
+    id: `22222222-bbbb-4bbb-8bbb-00000000000${i}`,
+    slug: i === 3 ? 'body-harvest' : `n64-fixture-${i}`,
+    title: i === 3 ? 'Body Harvest' : `N64 Fixture ${i}`,
+    platform: 'Nintendo 64',
+    platforms: ['Nintendo 64'],
+    status: 'backlog',
+    favorite: false,
+    wanted: false,
+    year: 1998,
+    genres: [],
+    cover_url: cover,
+    tags: [],
+  }))
+  async function load(page, query) {
+    const fixture = JSON.parse(
+      readFileSync(
+        resolve(import.meta.dirname, 'fixtures/snapshot/items.json'),
+        'utf8',
+      ),
+    )
+    const items = [...fixture, ...n64]
+    await page.route('**/snapshot/items.json', (route) =>
+      route.fulfill({ json: items }),
+    )
+    await page.route('**/api/public/items', (route) =>
+      route.fulfill({ json: items }),
+    )
+    await page.goto(`/shelf/3d?quality=low${query}`)
+    return page.getByRole('navigation', {
+      name: 'Zoom to a place in the room',
+    })
+  }
+
+  test('3D shelf zoom: rail to N64, the cartridge game, Escape, and at= in the URL', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    const rail = await load(page, '')
+    await expect(page.locator('#shelf3d-stage canvas')).toBeVisible({
+      timeout: 30_000,
+    })
+    const current = rail.locator('[aria-current]')
+    await expect(current).toHaveText(/Whole room/)
+    // The rail's sections come from the data: the fixture's one platform, and
+    // the N64 run of seven.
+    await expect(
+      rail.getByRole('button', { name: 'Nintendo 64, 7 games' }),
+    ).toBeVisible()
+    await expect(
+      rail.getByRole('button', { name: 'Fixture Console, 31 games' }),
+    ).toBeVisible()
+
+    await rail.getByRole('button', { name: /^N64/ }).click()
+    await expect(current).toHaveCount(1)
+    await expect(current).toHaveText(/N64/)
+    await expect(rail).toContainText('In the console: Body Harvest')
+    await expect(page).toHaveURL(/[?&]at=n64\b/)
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+
+    // Escape (focus is on the rail's button, not a text field) steps back.
+    await page.keyboard.press('Escape')
+    await expect(current).toHaveText(/Whole room/)
+    await expect(page).not.toHaveURL(/[?&]at=/)
+
+    // A section, then Back to the room, which leaves focus on the rail.
+    await rail.getByRole('button', { name: 'Nintendo 64, 7 games' }).click()
+    await expect(page).toHaveURL(/[?&]at=platform-nintendo-64/)
+    await page.getByRole('button', { name: 'Back to the room' }).click()
+    await expect(current).toHaveText(/Whole room/)
+    await expect(rail.getByRole('button', { name: 'Whole room' })).toBeFocused()
+
+    // The rail's small text reads at 4.5:1 in both themes, on the page and on
+    // the current entry.
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(
+        (value) => document.documentElement.setAttribute('data-theme', value),
+        theme,
+      )
+      await page.waitForTimeout(400)
+      for (const name of ['Whole room', 'N64']) {
+        await rail.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+        const note = rail.locator('[aria-current] span').last()
+        expect(
+          await textContrast(note),
+          `${theme} current ${name}`,
+        ).toBeGreaterThan(4.5)
+      }
+      const quiet = rail.getByText('In the console: Body Harvest')
+      await rail.getByRole('button', { name: 'Whole room' }).click()
+      expect(await textContrast(quiet), `${theme} note`).toBeGreaterThan(4.5)
+      expect(
+        await textContrast(rail.getByText('Games', { exact: true })),
+        `${theme} heading`,
+      ).toBeGreaterThan(4.5)
+      expect(
+        await textContrast(rail.getByText('7', { exact: true })),
+        `${theme} count`,
+      ).toBeGreaterThan(4.5)
+    }
+
+    // No sideways scroll with the rail, at both laptop widths.
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 })
+      const scroll = await page.evaluate(() => {
+        const el = document.documentElement
+        return el.scrollWidth - el.clientWidth
+      })
+      expect(scroll, `sideways scroll at ${width}px`).toBeLessThanOrEqual(0)
+    }
+  })
+
+  test('3D shelf zoom: no rail below lg, and the stage keeps its width', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width: 900, height: 800 })
+    const rail = await load(page, '&at=n64')
+    await expect(page.locator('#shelf3d-stage')).toBeVisible()
+    await expect(rail).toHaveCount(0)
+    await expect(page).toHaveURL(/[?&]at=n64\b/)
+  })
+
+  test('3D shelf zoom: ?at=n64 opens on the console', async ({ page }) => {
+    test.setTimeout(90_000)
+    const rail = await load(page, '&at=n64')
+    await expect(rail.locator('[aria-current]')).toHaveText(/N64/)
+    await expect(rail).toContainText('In the console: Body Harvest')
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+  })
+})
+
 // #745: the phone's stages and touch. `?quality=low` builds the canvas on
 // software GL (CI would otherwise show the poster); the tap flow is browse,
 // pull, show, with a touch swipe over the canvas still scrolling the page.

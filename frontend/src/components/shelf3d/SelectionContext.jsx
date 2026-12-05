@@ -5,9 +5,11 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
 } from 'react'
 import {
   INITIAL_SELECTION,
+  escapeStep,
   selectionReducer,
 } from '../../lib/shelf3dSelection.js'
 
@@ -32,13 +34,26 @@ function inTextField(target) {
 /**
  * Holds the 3D shelf's hover and selection so the scene, the drawer and list
  * (#716) and search (#718) read and set the same state. Escape on the window
- * deselects, unless the key was already handled (`defaultPrevented`, e.g. by a
- * dialog) or focus is in a text field.
+ * steps back, unless the key was already handled (`defaultPrevented`, e.g. by a
+ * dialog) or focus is in a text field: first a shown case (and its drawer),
+ * then, when `zoomed`, the zoom (`onZoomOut`), then a pulled case.
  *
- * @param {{children: import('react').ReactNode}} props
+ * @param {object} props
+ * @param {import('react').ReactNode} props.children
+ * @param {boolean} [props.zoomed] The camera is on a zoom target (#757).
+ * @param {() => void} [props.onZoomOut] Leaves the zoom target.
  */
-export function SelectionProvider({ children }) {
+export function SelectionProvider({
+  children,
+  zoomed = false,
+  onZoomOut = undefined,
+}) {
   const [state, dispatch] = useReducer(selectionReducer, INITIAL_SELECTION)
+  // Read when the key is pressed, so the listener is added once.
+  const latest = useRef({ state, zoomed, onZoomOut })
+  useEffect(() => {
+    latest.current = { state, zoomed, onZoomOut }
+  })
 
   const hover = useCallback((id) => dispatch({ type: 'hover', id }), [])
   const unhover = useCallback((id) => dispatch({ type: 'unhover', id }), [])
@@ -53,7 +68,10 @@ export function SelectionProvider({ children }) {
     function onKeyDown(event) {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (inTextField(event.target)) return
-      dispatch({ type: 'escape' })
+      const { state: now, zoomed: zoom, onZoomOut: out } = latest.current
+      const step = escapeStep(now, zoom && typeof out === 'function')
+      if (step === 'zoom') out()
+      else if (step === 'selection') dispatch({ type: 'escape' })
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

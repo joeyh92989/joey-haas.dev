@@ -77,3 +77,18 @@ export function caseTarget(state, id) {
   }
   return { z: 0, rotY: 0, outline: 'ink' }
 }
+
+/**
+ * What Escape undoes, in order: a shown case (and its drawer), then the zoom,
+ * then a pulled case. The zoom comes before a mere hover, so with the pointer
+ * resting on a case Escape still zooms out in one press.
+ *
+ * @param {{hoveredId: *, selectedId: *}} state
+ * @param {boolean} zoomed Whether the camera is on a zoom target.
+ * @returns {'selection'|'zoom'|'none'}
+ */
+export function escapeStep(state, zoomed) {
+  if (state.selectedId != null) return 'selection'
+  if (zoomed) return 'zoom'
+  return state.hoveredId != null ? 'selection' : 'none'
+}

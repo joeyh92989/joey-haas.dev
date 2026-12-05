@@ -23,9 +23,9 @@ function Probe() {
   )
 }
 
-function setup() {
+function setup(props = {}) {
   render(
-    <SelectionProvider>
+    <SelectionProvider {...props}>
       <Probe />
     </SelectionProvider>,
   )
@@ -53,6 +53,33 @@ describe('SelectionProvider', () => {
     click('select')
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(state()).toBe('null/null')
+  })
+
+  it('Escape steps back in order: the shown case, then the zoom, then nothing', () => {
+    const onZoomOut = vi.fn()
+    const { state, click } = setup({ zoomed: true, onZoomOut })
+    click('select')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(state()).toBe('null/null')
+    expect(onZoomOut).not.toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onZoomOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('Escape zooms out even with a case hovered, and never when not zoomed', () => {
+    const onZoomOut = vi.fn()
+    const zoomed = setup({ zoomed: true, onZoomOut })
+    zoomed.click('hover')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onZoomOut).toHaveBeenCalledTimes(1)
+    expect(zoomed.state()).toBe('1/null')
+  })
+
+  it('does not zoom out from a text field', () => {
+    const onZoomOut = vi.fn()
+    setup({ zoomed: true, onZoomOut })
+    fireEvent.keyDown(screen.getByLabelText('search'), { key: 'Escape' })
+    expect(onZoomOut).not.toHaveBeenCalled()
   })
 
   it('ignores Escape that was already handled', () => {

@@ -6,6 +6,7 @@ import {
   SELECT_Z,
   SELECT_ROT_Y,
   caseTarget,
+  escapeStep,
   selectionReducer,
 } from './shelf3dSelection.js'
 
@@ -155,4 +156,22 @@ describe('selected case clearance', () => {
       expect(backCorner).toBeGreaterThanOrEqual(deepest + 2 * OUTLINE_OFFSET)
     },
   )
+})
+
+describe('escapeStep', () => {
+  const idle = INITIAL_SELECTION
+  it('undoes a shown case before the zoom, and the zoom before a hover', () => {
+    expect(escapeStep({ hoveredId: null, selectedId: 1 }, true)).toBe(
+      'selection',
+    )
+    expect(escapeStep({ hoveredId: 2, selectedId: null }, true)).toBe('zoom')
+    expect(escapeStep(idle, true)).toBe('zoom')
+  })
+
+  it('puts back a pulled case when there is no zoom, and does nothing when idle', () => {
+    expect(escapeStep({ hoveredId: 2, selectedId: null }, false)).toBe(
+      'selection',
+    )
+    expect(escapeStep(idle, false)).toBe('none')
+  })
 })
