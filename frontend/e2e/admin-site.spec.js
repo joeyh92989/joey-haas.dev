@@ -352,20 +352,33 @@ test.describe('3D shelf on a phone', () => {
         .locator('canvas')
         .evaluate((el) => getComputedStyle(el).touchAction),
     ).toBe('pan-y pinch-zoom')
-    // A real touch swipe that starts over the canvas scrolls the page.
-    await stage.scrollIntoViewIfNeeded()
-    const before = await page.evaluate(() => window.scrollY)
-    const top = await stage.boundingBox()
+    // A real touch swipe that starts over the canvas scrolls the page. Start
+    // from the top so the page has room to scroll, and aim at the part of the
+    // canvas that is on screen.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+    const room = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    )
+    expect(room, 'the page must be able to scroll').toBeGreaterThan(150)
+    const top = await stage.locator('canvas').boundingBox()
+    const viewH = page.viewportSize().height
+    const visTop = Math.max(top.y, 0)
+    const visBottom = Math.min(top.y + top.height, viewH)
+    expect(visBottom - visTop, 'canvas on screen').toBeGreaterThan(100)
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Input.synthesizeScrollGesture', {
       x: Math.round(top.x + top.width / 2),
-      y: Math.round(top.y + Math.min(top.height, 500) / 2),
-      yDistance: -400,
+      y: Math.round((visTop + visBottom) / 2),
+      yDistance: -300,
       gestureSourceType: 'touch',
     })
     await expect
-      .poll(() => page.evaluate(() => window.scrollY))
-      .toBeGreaterThan(before + 100)
+      .poll(() => page.evaluate(() => window.scrollY), {
+        message: `swipe over the canvas scrolls the page (room ${room}px)`,
+        timeout: 15_000,
+      })
+      .toBeGreaterThan(100)
   })
 })
 
