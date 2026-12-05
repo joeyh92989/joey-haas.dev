@@ -101,7 +101,11 @@ export function stepCamera(cam, goal, dt, reduced) {
     cam.t = Math.min(1, cam.t + dt / MOVE_SECONDS)
     const e = easeInOut(cam.t)
     for (const k of Object.keys(goal)) {
-      cam.cur[k] = cam.from[k] + (goal[k] - cam.from[k]) * e
+      // The frame's width is interpolated geometrically, so a zoom feels even.
+      cam.cur[k] =
+        k === 'halfW' && cam.from[k] > 0 && goal[k] > 0
+          ? cam.from[k] * (goal[k] / cam.from[k]) ** e
+          : cam.from[k] + (goal[k] - cam.from[k]) * e
     }
     return cam.t < 1
   }

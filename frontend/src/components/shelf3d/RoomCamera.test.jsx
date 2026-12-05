@@ -22,6 +22,10 @@ vi.mock('../../lib/usePrefersReducedMotion.js', () => ({
 }))
 
 import RoomCamera, { parallaxOn, viewFor, VIEWS } from './RoomCamera.jsx'
+import { planBookcase } from './room/buildBookcase.js'
+import { shelfBounds } from './room/stages.js'
+import { PROP_VIEWS } from './room/targets.js'
+import { createStage } from './useStage.js'
 
 function setup() {
   const canvas = document.createElement('canvas')
@@ -133,5 +137,126 @@ describe('RoomCamera on demand', () => {
     render(<RoomCamera />)
     canvas.dispatchEvent(new Event('pointermove'))
     expect(state.invalidate).toHaveBeenCalled()
+  })
+})
+
+describe('RoomCamera zoom targets', () => {
+  const look = () => {
+    const forward = new THREE.Vector3()
+    state.camera.getWorldDirection(forward)
+    return forward
+  }
+  const items = Array.from({ length: 30 }, (_, i) => ({
+    id: i,
+    platform: 'Nintendo 64',
+  }))
+
+  function mount(reduced = false) {
+    setup()
+    media.fine = false
+    media.reduced = reduced
+    const stage = createStage()
+    const plan = planBookcase(items)
+    stage.setPlan(plan, shelfBounds(plan))
+    stage.setInvalidate(state.invalidate)
+    render(<RoomCamera stage={stage} />)
+    return stage
+  }
+
+  it('opens on a target at once, with no move', () => {
+    setup()
+    media.fine = false
+    const stage = createStage()
+    stage.setTarget('n64')
+    render(<RoomCamera stage={stage} />)
+    delta = 0.016
+    step()
+    expect(state.camera.fov).toBeCloseTo(
+      (2 * Math.atan(PROP_VIEWS.n64.halfW / 36 / 1.6) * 180) / Math.PI,
+      3,
+    )
+    state.invalidate.mockClear()
+    step()
+    expect(state.invalidate).not.toHaveBeenCalled()
+  })
+
+  it('eases to a new target over 0.85 s, then settles', () => {
+    const stage = mount()
+    delta = 0.016
+    step()
+    const fov0 = state.camera.fov
+    stage.setTarget('tv')
+    state.invalidate.mockClear()
+    step()
+    // Underway: a frame is asked for, and the frame has not jumped to the goal.
+    expect(state.invalidate).toHaveBeenCalled()
+    const goalFov =
+      (2 * Math.atan(PROP_VIEWS.tv.halfW / 36 / 1.6) * 180) / Math.PI
+    expect(state.camera.fov).toBeLessThan(fov0)
+    expect(state.camera.fov).toBeGreaterThan(goalFov)
+    for (let i = 0; i < 60; i++) step()
+    expect(state.camera.fov).toBeCloseTo(goalFov, 3)
+    state.invalidate.mockClear()
+    step()
+    expect(state.invalidate).not.toHaveBeenCalled()
+  })
+
+  it('cuts to the target under reduced motion', () => {
+    const stage = mount(true)
+    delta = 0.016
+    step()
+    stage.setTarget('dock')
+    step()
+    expect(state.camera.fov).toBeCloseTo(
+      (2 * Math.atan(PROP_VIEWS.dock.halfW / 36 / 1.6) * 180) / Math.PI,
+      3,
+    )
+    media.reduced = false
+  })
+
+  it('starts a move whenever the goal changes, and goes back to the room', () => {
+    const stage = mount()
+    delta = 0.016
+    step()
+    stage.setTarget('rug')
+    step()
+    for (let i = 0; i < 60; i++) step()
+    const at = look().clone()
+    stage.setTarget(null)
+    step()
+    expect(look().distanceTo(at)).toBeGreaterThan(0)
+    for (let i = 0; i < 60; i++) step()
+    expect(state.camera.fov).toBeCloseTo(
+      (2 * Math.atan(VIEWS.room.halfW / 36 / 1.6) * 180) / Math.PI,
+      3,
+    )
+  })
+
+  it('ignores the target on a staged canvas', () => {
+    const stage = mount()
+    stage.setStaged(true)
+    stage.setTarget('n64')
+    delta = 0.016
+    step()
+    for (let i = 0; i < 5; i++) step()
+    expect(state.camera.fov).toBeCloseTo(
+      (2 * Math.atan(VIEWS.room.halfW / 36 / 1.6) * 180) / Math.PI,
+      3,
+    )
+  })
+
+  it('waits for the bookcase on a section target, then moves to it', () => {
+    setup()
+    media.fine = false
+    const stage = createStage()
+    stage.setTarget('platform-nintendo-64')
+    render(<RoomCamera stage={stage} />)
+    delta = 0.016
+    step()
+    const roomFov = state.camera.fov
+    const plan = planBookcase(items)
+    stage.setPlan(plan, shelfBounds(plan))
+    for (let i = 0; i < 80; i++) step()
+    expect(state.camera.fov).toBeLessThan(roomFov)
   })
 })

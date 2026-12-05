@@ -1,4 +1,4 @@
-import { shelfBounds, SHELF_VIEW } from './stages.js'
+import { shelfBounds, shelfView, SHELF_VIEW } from './stages.js'
 import { wholeBookcase } from './sections.js'
 
 /**
@@ -129,4 +129,35 @@ export function targetView(
   if (id === 'all') return sectionTarget(wholeBookcase(plan), plan, aspect)
   const section = sections.find((s) => s.id === id)
   return section ? sectionTarget(section, plan, aspect) : null
+}
+
+/**
+ * Where the camera should be: the phone's shelf view, else a target's view,
+ * else the room. `key` names the goal; the camera starts a 0.85 s move
+ * whenever it changes. A target whose view is not known yet (the bookcase is
+ * not planned) is the room until it is, so the camera moves when it arrives.
+ *
+ * @param {object} input
+ * @param {boolean} input.inShelf The phone's shelf stage is on.
+ * @param {string|null} input.target The zoom target's id (desktop only).
+ * @param {object|null} input.bounds `shelfBounds(plan)`, or null.
+ * @param {number} input.panZ The shelf view's pan (world z).
+ * @param {object|null} input.plan
+ * @param {Array} input.sections
+ * @param {number} input.aspect
+ * @returns {{ key: string, view: object }}
+ */
+export function cameraGoal({
+  inShelf,
+  target,
+  bounds,
+  panZ,
+  plan,
+  sections,
+  aspect,
+}) {
+  if (inShelf) return { key: 'shelf', view: shelfView(bounds, panZ) }
+  const view = targetView(target, { plan, sections, aspect })
+  if (view) return { key: target, view }
+  return { key: 'room', view: viewFor(aspect) }
 }

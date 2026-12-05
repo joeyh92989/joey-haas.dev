@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { bookcaseSections } from './room/sections.js'
 import { caseZ, clampPan, needsFollow } from './room/stages.js'
 
 /**
@@ -8,11 +9,11 @@ import { caseZ, clampPan, needsFollow } from './room/stages.js'
  * frame and never re-render; only `view` and `touch` (what the buttons and
  * the pick bar draw) are React state, returned beside the object.
  *
- * Refs the canvas fills in: `boundsRef` and `planRef` (`RoomCases`, once the
+ * Refs the canvas fills in: `boundsRef`, `planRef` and `sectionsRef` (`RoomCases`, once the
  * plan is built), `invalidateRef` (`RoomCamera`, to draw a frame for a change
  * made from outside the canvas), `stagedRef` (`RoomScene`: a coarse pointer or
  * a narrow stage, where the two stages apply; a mouse on a wide stage keeps the
- * one fixed view).
+ * one fixed view, or a zoom target: `targetRef`, set by `setTarget`).
  *
  * @returns {{ stage: object, view: 'room'|'shelf', touch: boolean }}
  */
@@ -30,6 +31,8 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     panRef: { current: 0 },
     boundsRef: { current: null },
     planRef: { current: null },
+    sectionsRef: { current: [] },
+    targetRef: { current: null },
     stagedRef: { current: false },
     invalidateRef: { current: null },
     touchRef: { current: false },
@@ -46,6 +49,7 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     /** The bookcase's plan and bounds, or null when it is gone. */
     setPlan(plan, bounds) {
       stage.planRef.current = plan
+      stage.sectionsRef.current = plan ? bookcaseSections(plan) : []
       stage.boundsRef.current = bounds
       stage.invalidateRef.current?.()
     },
@@ -53,6 +57,20 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     setInvalidate(fn) {
       stage.invalidateRef.current = fn
     },
+    /**
+     * The desktop zoom target's id (`room/targets.js`), or null for the whole
+     * room. The page owns it (the URL's `at`); this hands it to the camera.
+     * It does nothing on a staged canvas, where the phone's stages apply.
+     */
+    setTarget(next) {
+      const id = next ?? null
+      if (stage.targetRef.current === id) return
+      stage.targetRef.current = id
+      stage.invalidateRef.current?.()
+    },
+    /** The target the camera goes to: none while staged. */
+    activeTarget: () =>
+      stage.stagedRef.current ? null : stage.targetRef.current,
     setView(next) {
       if (stage.viewRef.current === next) return
       stage.viewRef.current = next

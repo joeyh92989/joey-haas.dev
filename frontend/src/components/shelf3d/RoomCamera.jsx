@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { useMediaQuery } from '../../lib/useMediaQuery.js'
 import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
-import { shelfView, startMove, stepCamera } from './room/stages.js'
-import { VIEWS, viewFor } from './room/targets.js'
+import { startMove, stepCamera } from './room/stages.js'
+import { VIEWS, cameraGoal, viewFor } from './room/targets.js'
 
 /** Distance from the eye to the look-at point, in the room's units (1 = 10 cm). */
 export const CAMERA_DISTANCE = 36
@@ -33,6 +33,11 @@ export function parallaxOn(fine, reduced) {
  * wheel and vertical swipes belong to the page. A phone's sideways drag in the
  * shelf view is handled by `useCaseTouch`, not here.
  *
+ * With a `stage` (`useStage`) on a desktop, the camera also goes to the zoom
+ * target the stage holds (`room/targets.js`: a section of the bookcase or a
+ * prop), an eased move of 0.85 s that starts whenever the goal changes and is a
+ * cut under reduced motion.
+ *
  * With a `stage` (`useStage`) on a phone the camera has two stages: the portrait
  * room view and the shelf view (#745), where it looks at the bookcase's front at
  * `stage.panRef`. Moving between them eases over 0.85 s, one frame at a time
@@ -51,7 +56,7 @@ export default function RoomCamera({ stage = null }) {
   const pointer = useThree((s) => s.pointer)
   const invalidate = useThree((s) => s.invalidate)
   // The camera's pose: where it is, where the current move began, how far along.
-  const cam = useRef({ cur: null, from: {}, t: 1, shelf: false })
+  const cam = useRef({ cur: null, from: {}, t: 1, key: null })
 
   useEffect(() => {
     if (!stage) return undefined
@@ -78,16 +83,25 @@ export default function RoomCamera({ stage = null }) {
   useFrame((state, delta) => {
     const { camera } = state
     const aspect = size.width / Math.max(1, size.height)
-    const bounds = stage?.boundsRef.current
     const inShelf = !!stage?.inShelf()
-    const goal = inShelf
-      ? shelfView(bounds, stage.panRef.current)
-      : viewFor(aspect)
+    const { key, view: goal } = cameraGoal({
+      inShelf,
+      target: stage?.activeTarget() ?? null,
+      bounds: stage?.boundsRef.current ?? null,
+      panZ: stage?.panRef.current ?? 0,
+      plan: stage?.planRef.current ?? null,
+      sections: stage?.sectionsRef.current ?? [],
+      aspect,
+    })
     const c = cam.current
     let moving = false
-    if (!c.cur) c.cur = { ...goal }
-    if (c.shelf !== inShelf) {
-      c.shelf = inShelf
+    if (!c.cur) {
+      c.cur = { ...goal }
+      c.key = key
+    }
+    // A new goal (a stage, a zoom target, back to the room) is an eased move.
+    if (c.key !== key) {
+      c.key = key
       startMove(c)
     }
     if (inShelf || c.t < 1) moving = stepCamera(c, goal, delta, reduced)
@@ -102,6 +116,8 @@ export default function RoomCamera({ stage = null }) {
     ease.current.x += (goalX - ease.current.x) * k
     ease.current.y += (goalY - ease.current.y) * k
 
+    // The parallax is the same size on screen at every zoom.
+    const zoom = Math.min(1, view.halfW / VIEWS.room.halfW)
     camera.aspect = aspect
     camera.fov =
       (2 * Math.atan(view.halfW / CAMERA_DISTANCE / camera.aspect) * 180) /
@@ -119,8 +135,8 @@ export default function RoomCamera({ stage = null }) {
     R.setFromMatrixColumn(camera.matrixWorld, 0)
     U.setFromMatrixColumn(camera.matrixWorld, 1)
     camera.position
-      .addScaledVector(R, ease.current.x * PARALLAX.x)
-      .addScaledVector(U, ease.current.y * PARALLAX.y)
+      .addScaledVector(R, ease.current.x * PARALLAX.x * zoom)
+      .addScaledVector(U, ease.current.y * PARALLAX.y * zoom)
     camera.lookAt(target)
     if (moving) state.invalidate()
     // Draw again while the eye is still easing toward its goal; stop once it settles.
