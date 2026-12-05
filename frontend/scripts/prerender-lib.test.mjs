@@ -140,6 +140,7 @@ describe('publicRoutes', () => {
       '/projects',
       '/shelf',
       '/shelf/games',
+      '/shelf/3d',
       '/shelf/next',
       '/shelf/how',
       '/shelf/comics',
@@ -276,7 +277,7 @@ describe('publicRoutes', () => {
   it('leaves out Blog with nothing published, and items without an id', () => {
     const bare = publicRoutes({ posts: [], items: [{ title: 'No id' }] })
     expect(bare.map((route) => route.path)).not.toContain('/blog')
-    expect(bare).toHaveLength(13)
+    expect(bare).toHaveLength(14)
   })
 })
 
@@ -690,7 +691,7 @@ describe('noindex, sitemap and robots', () => {
 
   it('lists every route, with a post’s date', () => {
     const xml = sitemap(publicRoutes({ posts: [POST], items: [ITEM] }))
-    expect(xml.match(/<url>/g)).toHaveLength(15)
+    expect(xml.match(/<url>/g)).toHaveLength(16)
     expect(xml).toContain(
       '<loc>https://joey-haas.dev/blog/how-my-shelf-works</loc><lastmod>2026-10-02</lastmod>',
     )

@@ -36,6 +36,9 @@ services:
         source: /shelf/games
         destination: /shelf/games/index.html
       - type: rewrite
+        source: /shelf/3d
+        destination: /shelf/3d/index.html
+      - type: rewrite
         source: /shelf/next
         destination: /shelf/next/index.html
       - type: rewrite

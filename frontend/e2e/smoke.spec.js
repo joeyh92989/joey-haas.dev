@@ -50,15 +50,13 @@ for (const theme of THEMES) {
   })
 }
 
-// #710: the 3D shelf is behind the shelf3d flag, 'admin' only. A public
-// visitor sees the not-found page.
-test('/shelf/3d is Not found for a public visitor', async ({
-  page,
-  openRoute,
-}) => {
+// #719: the 3D shelf is public. Headless Chromium may or may not give it
+// WebGL and the e2e server has no items, so the body may be the fallback or
+// a loading line; what matters is the page heading, not Not found.
+test('/shelf/3d renders for a public visitor', async ({ page, openRoute }) => {
   const { errors } = await openRoute('/shelf/3d')
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Not found' }),
+    page.getByRole('heading', { level: 1, name: '3D shelf' }),
   ).toBeVisible()
   expect(errors).toEqual([])
 })
