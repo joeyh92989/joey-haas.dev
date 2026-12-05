@@ -1,5 +1,5 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { Button } from '../components/ui/button.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
@@ -8,12 +8,14 @@ import ResultBar from '../components/ResultBar.jsx'
 import ShelfToolbar from '../components/ShelfToolbar.jsx'
 import { Input } from '../components/ui/input.jsx'
 import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
+import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
 import RoomSceneView from '../components/shelf3d/RoomScene.jsx'
 import SceneView from '../components/shelf3d/Scene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
 import { shelf3dCopy, shelf3dPage, shelf3dPresets } from '../content/shelf3d.js'
 import { spine } from '../content/spine.js'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
+import { parseQuality } from '../components/shelf3d/useQuality.js'
 import {
   SelectionProvider,
   useShelfSelection,
@@ -44,6 +46,14 @@ export default function Shelf3D() {
   const roomFlag = useFlag('shelf3dRoom')
   const room = roomFlag === true
   const checking = roomFlag === 'checking'
+  // `?q=`, `?hud=1` and `?poster=1`; a canvas that runs too slowly asks for the poster too.
+  const [params] = useSearchParams()
+  const quality = useMemo(() => parseQuality(params), [params])
+  const [tooSlow, setTooSlow] = useState(false)
+  const onPoster = useCallback(() => setTooSlow(true), [])
+  // With the room on, the still image replaces both the canvas and the old
+  // no-WebGL page, and the list stays beside it.
+  const poster = room && (!webgl || quality.poster || tooSlow)
   const [stage, aspect] = useElementAspect()
   const [preset, setPreset] = useState(null)
   const counts = presetCounts(ordered)
@@ -80,7 +90,7 @@ export default function Shelf3D() {
   return (
     <section>
       <PageHeader title="3D shelf" lede={shelf3dCopy.lede} />
-      {!webgl ? (
+      {!webgl && !room ? (
         fallback
       ) : !itemsRead.data ? (
         <LoadState loading={!failed} failed={failed} onRetry={retry} />
@@ -99,6 +109,9 @@ export default function Shelf3D() {
               counts={counts}
               preset={preset}
               room={room}
+              poster={poster}
+              quality={quality}
+              onPoster={onPoster}
               checking={checking}
               setPreset={setPreset}
               fallback={fallback}
@@ -134,6 +147,9 @@ function ShelfBody({
   counts,
   preset,
   room,
+  poster,
+  quality,
+  onPoster,
   checking,
   setPreset,
   fallback,
@@ -188,12 +204,16 @@ function ShelfBody({
             : 'aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]'
         }
       >
-        {checking ? null : room ? (
+        {checking ? null : poster ? (
+          <RoomPoster />
+        ) : room ? (
           <RoomScene
             layout={layout}
             items={ordered}
             numbers={numbers}
             matched={matched}
+            quality={quality}
+            onPoster={onPoster}
           />
         ) : (
           <Scene

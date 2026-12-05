@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { hasWebGL } from './webgl.js'
+import { hasWebGL, isSoftwareGL } from './webgl.js'
 
 function stubContext(impl) {
   return vi
@@ -32,5 +32,30 @@ describe('hasWebGL', () => {
   it('is true when the lose-context extension is missing', () => {
     stubContext(() => ({ getExtension: () => null }))
     expect(hasWebGL()).toBe(true)
+  })
+})
+
+describe('isSoftwareGL', () => {
+  const ctx = (name, loseContext = vi.fn()) => ({
+    getExtension: (ext) =>
+      ext === 'WEBGL_lose_context'
+        ? { loseContext }
+        : { UNMASKED_RENDERER_WEBGL: 1 },
+    getParameter: () => name,
+  })
+
+  it('is true on a CPU rasteriser, and releases the probe context', () => {
+    const loseContext = vi.fn()
+    stubContext(() => ctx('ANGLE (Google, Vulkan, SwiftShader)', loseContext))
+    expect(isSoftwareGL()).toBe(true)
+    expect(loseContext).toHaveBeenCalledOnce()
+  })
+
+  it('is false on a real GPU, and where there is no WebGL', () => {
+    stubContext(() => ctx('Apple M5 Pro'))
+    expect(isSoftwareGL()).toBe(false)
+    vi.restoreAllMocks()
+    stubContext(() => null)
+    expect(isSoftwareGL()).toBe(false)
   })
 })
