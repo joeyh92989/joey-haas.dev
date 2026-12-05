@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
-import { Color } from 'three'
-import { dimColor } from '../../lib/shelf3dMatch.js'
+import { Color, Vector3 } from 'three'
+import { dimColor, hexToSrgb } from '../../lib/shelf3dMatch.js'
 import { toonMaterial } from './toon.js'
 
 /** A cover this close to the face's shape is stretched, not letterboxed. */
@@ -54,10 +54,18 @@ function applyFit(texture, faceAspect) {
 
 /**
  * Mixes a material's base colour (after its map) toward `fade.bg` by
- * `fade.amount` in the shader, so a textured face dims like a plain one.
+ * `fade.amount` in the shader, so a textured face dims like a plain one. The
+ * mix runs in sRGB (like `dimColor`, which dims the plain faces), not in the
+ * shader's linear space: `fadeColor` carries the background's sRGB values, and
+ * the base colour is encoded to sRGB, mixed, then decoded back.
+ *
+ * @param {import('three').Material} material
+ * @param {{ bg: string, amount: number }} fade
+ * @param {Function} [previous] - An earlier `onBeforeCompile` to run first.
+ * @param {string} key - This material kind's program cache key.
  */
-function fadeInShader(material, fade, previous) {
-  const fadeColor = new Color(fade.bg)
+function fadeInShader(material, fade, previous, key) {
+  const fadeColor = new Vector3(...hexToSrgb(fade.bg))
   material.onBeforeCompile = (shader) => {
     previous?.(shader)
     shader.uniforms.fadeColor = { value: fadeColor }
@@ -70,9 +78,12 @@ function fadeInShader(material, fade, previous) {
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, fadeColor, fadeAmount);`,
+        diffuseColor.rgb = sRGBTransferEOTF(vec4(mix(sRGBTransferOETF(vec4(diffuseColor.rgb, 1.0)).rgb, fadeColor, fadeAmount), 1.0)).rgb;`,
       )
   }
+  // The patched closures print the same source, which is three's default
+  // program key; a distinct key keeps a patched material from reusing another's.
+  material.customProgramCacheKey = () => key
 }
 
 /** A cover material: the cover on the face, the case colour where it letterboxes. */
@@ -96,7 +107,10 @@ function coverMaterial(cover, color, faceAspect, fade) {
         #endif`,
       )
   }
-  if (fade) fadeInShader(material, fade, material.onBeforeCompile)
+  material.customProgramCacheKey = () => 'shelf3d-cover'
+  if (fade) {
+    fadeInShader(material, fade, material.onBeforeCompile, 'shelf3d-cover-fade')
+  }
   material.needsUpdate = true
   return material
 }
@@ -132,7 +146,15 @@ export function useCaseFill(
     if (!spine) return null
     const material = toonMaterial('#ffffff')
     material.map = spine
-    if (fadeBg) fadeInShader(material, { bg: fadeBg, amount: fadeAmount })
+    material.customProgramCacheKey = () => 'shelf3d-spine'
+    if (fadeBg) {
+      fadeInShader(
+        material,
+        { bg: fadeBg, amount: fadeAmount },
+        undefined,
+        'shelf3d-spine-fade',
+      )
+    }
     material.needsUpdate = true
     return material
   }, [spine, fadeBg, fadeAmount])
@@ -142,7 +164,7 @@ export function useCaseFill(
       cover
         ? coverMaterial(
             cover,
-            fadeBg ? dimColor(color, fadeBg, fadeAmount) : color,
+            color, // the shader fades the letterbox with the rest of the face
             faceAspect,
             fadeBg ? { bg: fadeBg, amount: fadeAmount } : null,
           )

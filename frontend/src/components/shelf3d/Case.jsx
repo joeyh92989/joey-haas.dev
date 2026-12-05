@@ -81,10 +81,14 @@ function Case({
 }) {
   const { hover, unhover, select } = useShelfSelectionActions()
   const cover = useCoverTexture(item, {
-    active: selected || hovered,
+    active: (selected || hovered) && matched,
     delayMs: selected ? 0 : HOVER_COVER_MS,
     cache: covers,
   })
+  const wasHovered = useRef(false)
+  useEffect(() => {
+    wasHovered.current = hovered
+  }, [hovered])
   const fade = useMemo(
     () => (matched ? null : { bg: tokens.bg, amount: DIM_AMOUNT }),
     [matched, tokens.bg],
@@ -144,8 +148,9 @@ function Case({
   // A case that stops matching under the pointer is no longer hovered.
   useEffect(() => {
     if (!matched) {
+      // Only the case under the pointer owns the cursor; another may own it now.
+      if (wasHovered.current) document.body.style.cursor = ''
       unhover(slot.id)
-      document.body.style.cursor = ''
     }
   }, [matched, unhover, slot.id])
   const ink = tokens[OUTLINE_TOKEN[target.outline]]

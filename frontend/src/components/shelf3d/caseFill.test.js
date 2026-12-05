@@ -148,4 +148,36 @@ describe('useCaseFill fade', () => {
     expect(shader.uniforms.fadeColor).toBeDefined()
     expect(shader.fragmentShader).toContain('fadeAmount')
   })
+
+  it('keeps the fade colour as sRGB, not linearised', () => {
+    const tex = new Texture()
+    const { result } = renderHook(() =>
+      useCaseFill('#445566', tex, null, 0.8, { bg: '#ff8000', amount: 0.5 }),
+    )
+    const shader = {
+      uniforms: {},
+      fragmentShader: '#include <common>\n#include <map_fragment>',
+    }
+    result.current[2].onBeforeCompile(shader)
+    const v = shader.uniforms.fadeColor.value
+    expect([v.x, v.y, v.z]).toEqual([1, 128 / 255, 0])
+    expect(shader.fragmentShader).toContain('sRGBTransferOETF')
+    expect(shader.fragmentShader).toContain('sRGBTransferEOTF')
+  })
+
+  it('gives each patched material kind its own program cache key', () => {
+    const spineTex = new Texture()
+    const coverTex = new Texture()
+    coverTex.image = { width: 300, height: 400 }
+    const lit = renderHook(() =>
+      useCaseFill('#445566', spineTex, coverTex, 0.8),
+    ).result.current
+    const dim = renderHook(() =>
+      useCaseFill('#445566', spineTex, coverTex, 0.8, fade),
+    ).result.current
+    const keys = [lit[2], dim[2], lit[0], dim[0]].map((m) =>
+      m.customProgramCacheKey(),
+    )
+    expect(new Set(keys).size).toBe(4)
+  })
 })

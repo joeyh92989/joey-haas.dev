@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { Button } from '../components/ui/button.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
@@ -16,7 +17,11 @@ import {
   SelectionProvider,
   useShelfSelection,
 } from '../components/shelf3d/SelectionContext.jsx'
-import { SHELF_SEARCH } from '../components/shelf-classes.js'
+import {
+  SHELF_LINKS,
+  SHELF_SEARCH,
+  SHELF_TOP,
+} from '../components/shelf-classes.js'
 import { presetCounts } from '../lib/shelf3dCamera.js'
 import { matchSet } from '../lib/shelf3dMatch.js'
 import { layoutShelf } from '../lib/shelf3dLayout.js'
@@ -164,18 +169,23 @@ function ShelfBody({
       >
         {shelf3dCopy.skipLink}
       </a>
-      <label className={`mb-3 ${SHELF_SEARCH}`}>
-        <span className="visually-hidden">{games.search}</span>
-        <Input
-          ref={searchField}
-          id="shelf-search"
-          name="q"
-          type="search"
-          placeholder={games.search}
-          value={shelf.query}
-          onChange={(event) => shelf.setQuery(event.target.value)}
-        />
-      </label>
+      <div className={`shelf-top ${SHELF_TOP}`}>
+        <p className={`shelf-links ${SHELF_LINKS}`}>
+          <Link to={shelf3dCopy.fallbackTo}>{shelf3dCopy.spinesLink}</Link>
+        </p>
+        <label className={`shelf-search ${SHELF_SEARCH}`}>
+          <span className="visually-hidden">{games.search}</span>
+          <Input
+            ref={searchField}
+            id="shelf-search"
+            name="q"
+            type="search"
+            placeholder={games.search}
+            value={shelf.query}
+            onChange={(event) => shelf.setQuery(event.target.value)}
+          />
+        </label>
+      </div>
       <ResultBar
         shown={visible.length}
         total={shelf.items.length}

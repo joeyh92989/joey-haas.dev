@@ -28,6 +28,14 @@ function parseHex(hex) {
 }
 
 /**
+ * @param {string} hex `#rgb` or `#rrggbb`.
+ * @returns {number[]} The sRGB channels, each 0 to 1 (not linearised).
+ */
+export function hexToSrgb(hex) {
+  return parseHex(hex).map((c) => c / 255)
+}
+
+/**
  * Mixes `hex` toward `bgHex` linearly in sRGB: 0 is `hex`, 1 is `bgHex`.
  *
  * @param {string} hex `#rgb` or `#rrggbb`.
@@ -53,4 +61,4 @@ export const DIM_AMOUNT = 0.7
 export const INK_DIM_AMOUNT = 0.6
 
 /** How far an unmatched case sits back from its plank's front (scene units). */
-export const RECESS_Z = 0.25
+export const RECESS_Z = 0.12
