@@ -7,6 +7,7 @@ import { useThemeTokens } from '../../lib/useThemeTokens.js'
 import { Button } from '../ui/button.jsx'
 import RoomCamera from './RoomCamera.jsx'
 import RoomCases from './RoomCases.jsx'
+import RoomProps from './RoomProps.jsx'
 import { buildShell } from './room/buildShell.js'
 import { buildLighting, themeFor } from './room/lighting.js'
 import { useShelfSelectionActions } from './SelectionContext.jsx'
@@ -15,7 +16,7 @@ import { useShelfSelectionActions } from './SelectionContext.jsx'
  * The cozy-room 3D shelf's canvas (`shelf3dRoom` flag): a fixed camera on a
  * bedroom at dusk (dark) or in the afternoon (light), lit by a striped sun
  * through the window blinds, with the bookcase and every game's case on it
- * (`RoomCases`). Takes `items` (all games in order), `numbers` and `matched`
+ * (`RoomCases`), and the props (`RoomProps`: TV, CRT, N64, lamp). Takes `items` (all games in order), `numbers` and `matched`
  * from the page; the page's `layout` and `preset` props are not used. Must sit inside a
  * `SelectionProvider`: a click on empty space deselects. A lost WebGL context
  * replaces the canvas with a reload line. Heavy: import it only from the lazy
@@ -65,6 +66,12 @@ export default function RoomScene({ items, numbers, matched }) {
         }
       >
         <Room theme={tokens.theme} />
+        <RoomProps
+          theme={tokens.theme}
+          items={items}
+          numbers={numbers}
+          matched={matched}
+        />
         <RoomCamera />
         {/* After the camera: a shown case reads the camera's final pose. */}
         <RoomCases items={items} numbers={numbers} matched={matched} />
