@@ -367,12 +367,28 @@ test.describe('3D shelf on a phone', () => {
     const visBottom = Math.min(top.y + top.height, viewH)
     expect(visBottom - visTop, 'canvas on screen').toBeGreaterThan(100)
     const cdp = await page.context().newCDPSession(page)
-    await cdp.send('Input.synthesizeScrollGesture', {
-      x: Math.round(top.x + top.width / 2),
-      y: Math.round((visTop + visBottom) / 2),
-      yDistance: -300,
-      gestureSourceType: 'touch',
-    })
+    const swipe = (y) =>
+      cdp.send('Input.synthesizeScrollGesture', {
+        x: Math.round(top.x + top.width / 2),
+        y: Math.round(y),
+        yDistance: -300,
+        gestureSourceType: 'touch',
+      })
+    // Control: the same swipe on plain page content, off the canvas, so a
+    // browser that cannot synthesize a touch scroll fails here and not as a
+    // canvas bug.
+    const offCanvas =
+      visTop > 120 ? visTop / 2 : visBottom + (viewH - visBottom) / 2
+    await swipe(offCanvas)
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY), {
+        message: `control: a swipe off the canvas at y=${Math.round(offCanvas)} scrolls the page (room ${room}px)`,
+        timeout: 15_000,
+      })
+      .toBeGreaterThan(100)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+    await swipe((visTop + visBottom) / 2)
     await expect
       .poll(() => page.evaluate(() => window.scrollY), {
         message: `swipe over the canvas scrolls the page (room ${room}px)`,
