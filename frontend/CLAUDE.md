@@ -813,3 +813,18 @@ session only), `'on'` (everyone).
   week later; until then roll back by reverting the launch PR (#740), which returns the flag
   to `'admin'` together with those entries (flipping the flag alone would leave the chip,
   sitemap, search entry and prerendered head pointing at Not found).
+- The cards and 3D views are one shelf (#756). `useGamesShelf` reads its state from the URL
+  on mount and writes it back with replace (`lib/shelfUrl.js`: `q`, `status`, `platform`,
+  `tag`, `want`, `sort`, `dir`, `seed` for Random, `dim`, plus `game` and `at` for the 3D
+  page), and it is the one writer of those params; the view links carry the whole query.
+  A click on them goes through `lib/viewSwitch.js` (`document.startViewTransition` with
+  `flushSync`, since React Router's `viewTransition` needs a data router) and passes
+  `location.state.viewSwitch`, which makes `useRouteFocus` restore the toolbar's viewport
+  offset instead of scrolling to the top (and announces the view; if the toolbar never
+  draws it falls back to the ordinary push). The transition's callback waits for the target
+  page's `data-view-page` root to hold its toolbar, since React Router commits in
+  `startTransition` and both pages draw one. The hook adopts a URL it did not write (a
+  link, Back, Forward) and ignores the ones it wrote that the router delivers late. `dim`
+  is written only where it differs from the stored preference (`dim=0` survives). A `game`
+  naming a game the filters hide is dropped, not selected. The `LayoutToggle` 3D chip
+  shows only while `shelf3d` is on.

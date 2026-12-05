@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import CoverKey from '../components/CoverKey.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -44,6 +44,7 @@ import { dailyPool } from '../lib/daily.js'
 import { formatDate, ownerYear } from '../lib/formatDate.js'
 import { STALE_HOURS } from '../lib/nightly.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
+import { useFlag } from '../lib/flags.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { useSnapshotThenLive } from '../lib/useSnapshotThenLive.js'
 import { isDimmable, readShelfPref, writeShelfPref } from '../lib/shelf.js'
@@ -128,6 +129,10 @@ export default function Games() {
     setSort,
     seed,
     setSeed,
+    dim,
+    setDim,
+    search: carried,
+    game,
     groups,
     toggles,
     visible,
@@ -136,6 +141,8 @@ export default function Games() {
     reset,
   } = useGamesShelf()
   const [searchParams, setSearchParams] = useSearchParams()
+  // The 3D chip shows only while the flag is on for this visitor.
+  const shelf3d = useFlag('shelf3d')
   // The spine view lives only in the URL (?view=spines): never the default,
   // never stored, so a share and the prerendered page agree.
   const layout = searchParams.get('view') === 'spines' ? 'spines' : 'cards'
@@ -154,7 +161,27 @@ export default function Games() {
     const stored = readShelfPref('shelf.public.size', 'comfortable')
     return SIZES.includes(stored) ? stored : 'comfortable'
   })
-  const [dim, setDim] = useState(() => readShelfPref('shelf.public.dim', false))
+  // A switch from the 3D shelf with a game picked (`game=<slug>`): that card
+  // gets a brief outline, once, when the page has its games, and the page does
+  // not scroll to it. Later changes to the list or the URL do not repeat it.
+  const [arrivedWith] = useState(game)
+  const flashed = useRef(false)
+  useEffect(() => {
+    if (flashed.current || !itemsRead.data) return
+    flashed.current = true
+    if (!arrivedWith) return
+    const href = itemPath(arrivedWith)
+    const card = [...document.querySelectorAll('.poster-grid a')]
+      .find((link) => link.getAttribute('href') === href)
+      ?.closest('li')
+    card?.animate?.(
+      [
+        { outline: '2px solid var(--accent)', outlineOffset: '2px' },
+        { outline: '2px solid transparent', outlineOffset: '2px' },
+      ],
+      { duration: 1600, easing: 'ease-out' },
+    )
+  }, [arrivedWith, itemsRead.data])
   const narrow = useMediaQuery(NARROW)
   const [chartsOpen, setChartsOpen] = useState(false)
   const searchField = useRef(null)
@@ -214,7 +241,7 @@ export default function Games() {
   }
 
   return (
-    <section>
+    <section data-view-page="cards">
       {header}
       <LoadState
         className="mt-3"
@@ -288,8 +315,8 @@ export default function Games() {
             onDimChange={changeDim}
             layout={layout}
             onLayoutChange={changeLayout}
-            threeD
-            query={query}
+            threeD={shelf3d === true}
+            carry={carried}
           />
 
           {visible.length === 0 ? (

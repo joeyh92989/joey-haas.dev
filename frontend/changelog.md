@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-05
+
+- Shelf: switching between the cards and [3D](/shelf/3d) views keeps your filters, sort, search and place on the page.
+
 ## 2026-12-04
 
 - Shelf: [My Shelf in 3D](/shelf/3d) shows my games as cases on a bookcase. Hover pulls a case forward, selecting one turns it to show its cover, and search and filters dim the cases that don't match. The games shelf has a 3D option beside Cards and Spines.

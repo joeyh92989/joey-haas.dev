@@ -37,6 +37,9 @@ const shelf = (over = {}) => ({
   setSort: vi.fn(),
   seed: 0,
   setSeed: vi.fn(),
+  game: null,
+  setGame: vi.fn(),
+  search: '',
   groups: [],
   toggles: [],
   reset: vi.fn(),
@@ -49,9 +52,9 @@ const games = [
   { id: 2, platform: 'Nintendo 64' },
 ]
 
-function mount() {
+function mount(path = '/') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<Outlet context={{ session: 'out' }} />}>
           <Route path="*" element={<Shelf3D />} />
@@ -84,9 +87,12 @@ describe('Shelf3D with WebGL', () => {
     expect(document.querySelector('meta[name="robots"]')).toBeNull()
   })
 
-  it('carries the search into the Cards and Spines links', () => {
+  it('carries the whole query into the Cards and Spines links', () => {
     vi.mocked(useGamesShelf).mockReturnValue(
-      shelf({ itemsRead: { data: [] }, query: '  zelda link ' }),
+      shelf({
+        itemsRead: { data: [] },
+        search: '?q=zelda+link&status=finished',
+      }),
     )
     mount()
     const group = screen.getByRole('group', {
@@ -94,10 +100,13 @@ describe('Shelf3D with WebGL', () => {
     })
     expect(
       within(group).getByRole('link', { name: /Cards view/ }),
-    ).toHaveAttribute('href', '/shelf/games?q=zelda+link')
+    ).toHaveAttribute('href', '/shelf/games?q=zelda+link&status=finished')
     expect(
       within(group).getByRole('link', { name: /Spines view/ }),
-    ).toHaveAttribute('href', '/shelf/games?view=spines&q=zelda+link')
+    ).toHaveAttribute(
+      'href',
+      '/shelf/games?q=zelda+link&status=finished&view=spines',
+    )
   })
 
   it('shows the loading line, not the scene, until the items arrive', () => {

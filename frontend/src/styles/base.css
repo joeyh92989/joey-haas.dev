@@ -203,6 +203,24 @@ main h1[tabindex='-1']:focus,
   }
 }
 
+/* The cards <-> 3D switch (lib/viewSwitch.js) runs inside
+   document.startViewTransition: a 250 ms cross-fade of the whole page, no
+   slide. Reduced motion never starts the transition, and this rule cuts it
+   for any other. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 250ms;
+  animation-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 @keyframes search-in {
   from {
     opacity: 0;

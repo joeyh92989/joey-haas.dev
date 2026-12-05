@@ -46,6 +46,7 @@ export default function ShelfControls({
   const panelId = useId()
   return (
     <section
+      data-shelf-toolbar
       className={`shelf-toolbar controls ${SHELF_CONTROLS}`}
       aria-label="Filter and sort"
     >

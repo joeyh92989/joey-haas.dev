@@ -1467,7 +1467,7 @@ describe('Games spine view', () => {
     await renderAt('/shelf/games?q=dune')
     await userEvent.click(screen.getByRole('button', { name: 'Spines' }))
     expect(screen.getByTestId('where')).toHaveTextContent(
-      /^\?q=dune&view=spines$/,
+      /^\?view=spines&q=dune$/,
     )
     expect(document.querySelectorAll('.shelf-spine')).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: 'Cards' }))

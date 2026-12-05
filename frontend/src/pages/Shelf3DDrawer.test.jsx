@@ -1,5 +1,11 @@
 import '@testing-library/jest-dom'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -20,7 +26,7 @@ const games = [
   { id: 'b', slug: 'b', title: 'Bravo', status: 'active', type: 'game' },
   { id: 'c', slug: 'c', title: 'Charlie', status: 'backlog', type: 'game' },
 ]
-const shown = vi.hoisted(() => ({ ids: null }))
+const shown = vi.hoisted(() => ({ ids: null, game: null, setGame: vi.fn() }))
 vi.mock('../lib/useGamesShelf.js', () => ({
   useGamesShelf: () => ({
     itemsRead: { data: games },
@@ -38,6 +44,9 @@ vi.mock('../lib/useGamesShelf.js', () => ({
     setSort: () => {},
     seed: 0,
     setSeed: () => {},
+    game: shown.game,
+    setGame: shown.setGame,
+    search: '',
     groups: [],
     toggles: [],
     reset: () => {},
@@ -65,11 +74,41 @@ let rerenderPage
 
 function setup() {
   shown.ids = null
+  shown.game = null
+  shown.setGame.mockClear()
   rerenderPage = render(page()).rerender
   return screen.getByRole('listbox')
 }
 
 describe('Shelf3D list and drawer', () => {
+  it('opens the game named by game= in the URL on mount', () => {
+    shown.game = null
+    shown.setGame.mockClear()
+    shown.game = 'b'
+    render(page())
+    expect(screen.getByRole('region', { name: 'Bravo' })).toBeInTheDocument()
+    expect(shown.setGame).not.toHaveBeenCalledWith(null)
+  })
+
+  it('drops a game= that names no game, and writes the pick back', () => {
+    const list = setup()
+    shown.game = 'nope'
+    cleanup()
+    render(page())
+    expect(
+      screen.queryByRole('region', { name: /Alpha|Bravo|Charlie/ }),
+    ).toBeNull()
+    expect(shown.setGame).toHaveBeenLastCalledWith(null)
+    shown.game = null
+    cleanup()
+    render(page())
+    const options = screen.getByRole('listbox')
+    options.focus()
+    fireEvent.keyDown(options, { key: 'ArrowDown' })
+    expect(shown.setGame).toHaveBeenLastCalledWith('a')
+    expect(list).toBeTruthy()
+  })
+
   it('shows no drawer until a game is selected', () => {
     setup()
     expect(

@@ -42,7 +42,8 @@ const NARROW = '(max-width: 34rem)'
  *   has no poster size or dimming, so those controls are left out of it.
  * @param {(next: 'cards'|'spines') => void} [props.onLayoutChange]
  * @param {boolean} [props.threeD] - Also offer the link to the 3D shelf.
- * @param {string} [props.query] - The search the 3D link carries.
+ * @param {string} [props.carry] - The query the 3D link carries (`?...`), as
+ *   the shelf hook built it; the current location's when left out.
  * @param {import('react').ReactNode} [props.search] - Labelled layout only:
  *   the search field, drawn in the controls bar.
  * @param {boolean} [props.labelled] - The public shelf's layout: a visible
@@ -68,7 +69,7 @@ export default function ShelfToolbar({
   layout = 'cards',
   onLayoutChange,
   threeD = false,
-  query = '',
+  carry,
 }) {
   const narrow = useMediaQuery(NARROW)
 
@@ -110,7 +111,7 @@ export default function ShelfToolbar({
       layout={layout}
       onChange={onLayoutChange}
       threeD={threeD}
-      query={query}
+      carry={carry}
     />
   )
 
