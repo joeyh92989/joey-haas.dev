@@ -46,6 +46,48 @@ export const shelf3dCopy = {
     'Tap the bookcase to step up to it. Tap a case to slide it out; tap it again, or Show, to open it. Drag sideways to move along the shelf.',
 }
 
+// The desktop zoom (#757): the rail beside the stage, and the hover names of
+// the places in the room. The rail is the keyboard route and the text twin of
+// what the scene shows as pictures.
+const games = (n) => (n === 1 ? '1 game' : `${n} games`)
+
+export const shelf3dRail = {
+  label: 'Zoom to a place in the room',
+  gamesGroup: 'Games',
+  roomGroup: 'The room',
+  all: 'All games',
+  wholeRoom: 'Whole room',
+  count: games,
+  // The bookcase's own sections are named from the data (`bookcaseSections`).
+  tv: 'TV',
+  n64: 'N64',
+  dock: 'Switch dock',
+  hoth: 'Snow scene',
+  rug: 'Rug build',
+  nowPlaying: (title) => `Now playing: ${title}`,
+  inConsole: (title) => `In the console: ${title}`,
+  back: 'Back to the room',
+}
+
+/**
+ * Hover text by zoom target id: the props, and each section as "Nintendo 64,
+ * 31 games".
+ *
+ * @param {Array<{ id: string, label: string, count: number }>} sections
+ * @returns {Record<string, string>}
+ */
+export function shelf3dHoverLabels(sections) {
+  const out = {
+    tv: shelf3dRail.tv,
+    n64: shelf3dRail.n64,
+    dock: shelf3dRail.dock,
+    hoth: shelf3dRail.hoth,
+    rug: shelf3dRail.rug,
+  }
+  for (const s of sections) out[s.id] = `${s.label}, ${games(s.count)}`
+  return out
+}
+
 // The page's description for the head, prerender, sitemap and search (#719).
 export const shelf3dPage = {
   path: '/shelf/3d',

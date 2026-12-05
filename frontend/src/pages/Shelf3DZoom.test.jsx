@@ -1,0 +1,199 @@
+import '@testing-library/jest-dom'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FLAGS } from '../lib/flags.js'
+
+const { scene, media } = vi.hoisted(() => ({
+  scene: { props: null },
+  media: { touchy: false },
+}))
+vi.mock('../lib/webgl.js', () => ({
+  hasWebGL: () => true,
+  isSoftwareGL: () => false,
+}))
+vi.mock('../lib/useMediaQuery.js', () => ({
+  useMediaQuery: () => media.touchy,
+}))
+vi.mock('../components/shelf3d/Scene.jsx', () => ({ default: () => null }))
+vi.mock('../components/shelf3d/RoomScene.jsx', () => ({
+  default: (props) => {
+    scene.props = props
+    return <p>room scene</p>
+  },
+}))
+vi.mock('../lib/useGamesShelf.js', () => ({ useGamesShelf: vi.fn() }))
+
+import { useGamesShelf } from '../lib/useGamesShelf.js'
+import Shelf3D from './Shelf3D.jsx'
+
+const original = { ...FLAGS }
+beforeEach(() => {
+  media.touchy = false
+})
+afterEach(() => {
+  Object.assign(FLAGS, original)
+})
+
+const games = [
+  ...Array.from({ length: 8 }, (_, i) => ({
+    id: `s${i}`,
+    title: `Switch ${i}`,
+    platform: 'Nintendo Switch',
+    status: 'backlog',
+  })),
+  ...Array.from({ length: 8 }, (_, i) => ({
+    id: `n${i}`,
+    title: i === 3 ? 'Body Harvest' : `N64 ${i}`,
+    platform: 'Nintendo 64',
+    status: 'backlog',
+    slug: i === 3 ? 'body-harvest' : `n64-${i}`,
+    cover_url: `https://example.test/${i}.jpg`,
+  })),
+]
+// The page's sort leaves a Switch game between the N64 games.
+const sorted = [games[8], games[0], ...games.slice(9), ...games.slice(1, 8)]
+const setAt = vi.fn()
+function mount({ at = null } = {}) {
+  vi.mocked(useGamesShelf).mockReturnValue({
+    itemsRead: { data: sorted },
+    failed: false,
+    liveItems: false,
+    retry: vi.fn(),
+    items: sorted,
+    visible: sorted,
+    ordered: sorted,
+    filtered: false,
+    query: '',
+    setQuery: vi.fn(),
+    filters: {},
+    setFilters: vi.fn(),
+    sort: { value: 'title', direction: 'asc' },
+    setSort: vi.fn(),
+    seed: 0,
+    setSeed: vi.fn(),
+    game: null,
+    setGame: () => {},
+    at,
+    setAt,
+    search: '',
+    groups: [],
+    toggles: [],
+    reset: vi.fn(),
+    numbers: new Map(),
+  })
+  return render(
+    <MemoryRouter initialEntries={['/shelf/3d']}>
+      <Routes>
+        <Route element={<Outlet context={{ session: 'in' }} />}>
+          <Route path="/shelf/3d" element={<Shelf3D />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('the room page on a desktop (#757)', () => {
+  beforeEach(() => setAt.mockClear())
+
+  it('stands the bookcase platform first, then the sort; sections follow', () => {
+    mount()
+    const platforms = scene.props.items.map((i) => i.platform)
+    expect(platforms.slice(0, 8)).toEqual(Array(8).fill('Nintendo 64'))
+    expect(
+      scene.props.items.filter((i) => i.platform === 'Nintendo 64')[0].id,
+    ).toBe('n0')
+    expect(scene.props.sections.map((s) => s.id)).toEqual([
+      'platform-nintendo-64',
+      'platform-nintendo-switch',
+    ])
+    expect(scene.props.labels['platform-nintendo-64']).toBe(
+      'Nintendo 64, 8 games',
+    )
+    expect(scene.props.labels.n64).toBe('N64')
+  })
+
+  it('draws the rail beside the stage, with the cartridge game in text', () => {
+    mount()
+    expect(
+      screen.getByRole('navigation', { name: 'Zoom to a place in the room' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('In the console: Body Harvest')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Whole room' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Back to the room' }),
+    ).toBeNull()
+    expect(scene.props.target).toBeNull()
+  })
+
+  it('opens on the target in the URL: rail current, scene told, Back shown', () => {
+    mount({ at: 'n64' })
+    expect(scene.props.target).toBe('n64')
+    expect(
+      document.querySelector('[data-rail-id][aria-current]'),
+    ).toHaveAttribute('data-rail-id', 'n64')
+    expect(
+      screen.getByRole('button', { name: 'Back to the room' }),
+    ).toBeInTheDocument()
+  })
+
+  it('opens on a section by its id', () => {
+    mount({ at: 'platform-nintendo-64' })
+    expect(scene.props.target).toBe('platform-nintendo-64')
+  })
+
+  it('takes a target the room does not have as the whole room', () => {
+    mount({ at: 'nowhere' })
+    expect(scene.props.target).toBeNull()
+  })
+
+  it('a rail click writes the target to the URL state', () => {
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: /^N64/ }))
+    expect(setAt).toHaveBeenLastCalledWith('n64')
+  })
+
+  it('a click in the room (a proxy) writes it too', () => {
+    mount()
+    act(() => scene.props.onTarget('rug'))
+    expect(setAt).toHaveBeenLastCalledWith('rug')
+  })
+
+  it('Back to the room and Escape both clear the target', () => {
+    mount({ at: 'tv' })
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the room' }))
+    expect(setAt).toHaveBeenLastCalledWith(null)
+    setAt.mockClear()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(setAt).toHaveBeenCalledWith(null)
+  })
+
+  it('Escape does nothing in the whole room', () => {
+    mount()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(setAt).not.toHaveBeenCalled()
+  })
+})
+
+describe('the room page on a phone', () => {
+  it('has no rail, and ignores the target in the URL', () => {
+    media.touchy = true
+    mount({ at: 'n64' })
+    expect(screen.queryByRole('navigation', { name: /zoom/i })).toBeNull()
+    expect(scene.props.target).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Back to the room' }),
+    ).toBeNull()
+  })
+})
+
+describe('the flat scene', () => {
+  it('has no rail with the flag off', () => {
+    FLAGS.shelf3dRoom = 'off'
+    mount({ at: 'n64' })
+    expect(screen.queryByRole('navigation', { name: /zoom/i })).toBeNull()
+  })
+})

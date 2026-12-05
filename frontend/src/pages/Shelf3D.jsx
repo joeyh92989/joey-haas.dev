@@ -9,10 +9,24 @@ import ShelfToolbar from '../components/ShelfToolbar.jsx'
 import { Input } from '../components/ui/input.jsx'
 import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
+import RoomRail from '../components/shelf3d/RoomRail.jsx'
+import { planBookcase } from '../components/shelf3d/room/buildBookcase.js'
+import {
+  bookcaseSections,
+  platformFirst,
+} from '../components/shelf3d/room/sections.js'
+import { isTarget } from '../components/shelf3d/room/targets.js'
+import { cartridgeGame } from '../components/shelf3d/RoomProps.jsx'
 import RoomSceneView from '../components/shelf3d/RoomScene.jsx'
 import SceneView from '../components/shelf3d/Scene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
-import { shelf3dCopy, shelf3dPage, shelf3dPresets } from '../content/shelf3d.js'
+import {
+  shelf3dCopy,
+  shelf3dHoverLabels,
+  shelf3dPage,
+  shelf3dPresets,
+  shelf3dRail,
+} from '../content/shelf3d.js'
 import { spine } from '../content/spine.js'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
 import { parseQuality } from '../components/shelf3d/useQuality.js'
@@ -89,6 +103,33 @@ export default function Shelf3D() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [visibleKey, shelf.filtered],
   )
+  // The room's bookcase stands platform first, then the page's sort (so its
+  // sections exist whatever the sort); the cards and the flat scene keep the
+  // sort as is. The rail and the hit proxies read the same plan and sections.
+  const roomItems = useMemo(
+    () => (room ? platformFirst(ordered) : ordered),
+    [room, ordered],
+  )
+  const planKey = room
+    ? roomItems
+        .map((i) => [i.id, i.platform, i.disc_format, i.status].join())
+        .join('|')
+    : ''
+  const plan = useMemo(
+    () => (room ? planBookcase(roomItems) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [planKey],
+  )
+  const sections = useMemo(
+    () => (plan ? bookcaseSections(plan) : NO_SECTIONS),
+    [plan],
+  )
+  // The zoom target rides in the URL (`at=n64`). Phones keep their stages and
+  // ignore it; an `at` the room does not have is no target.
+  const touchy = useMediaQuery('(pointer: coarse), (max-width: 767px)')
+  const { at, setAt } = shelf
+  const target = room && !touchy && isTarget(at, sections) ? at : null
+  const zoomOut = useCallback(() => setAt(null), [setAt])
   const fallback = (
     <EmptyState
       title={shelf3dCopy.fallbackTitle}
@@ -109,11 +150,17 @@ export default function Shelf3D() {
       ) : (
         <>
           <LoadState failed={failed} stale live={liveItems} onRetry={retry} />
-          <SelectionProvider>
+          <SelectionProvider zoomed={target != null} onZoomOut={zoomOut}>
             <ShelfBody
               shelf={shelf}
               matched={matched}
               ordered={ordered}
+              roomItems={roomItems}
+              plan={plan}
+              sections={sections}
+              target={target}
+              onTarget={setAt}
+              touchy={touchy}
               visible={visible}
               numbers={numbers}
               layout={layout}
@@ -135,6 +182,7 @@ export default function Shelf3D() {
   )
 }
 
+const NO_SECTIONS = []
 const STAGE_ID = 'shelf3d-stage'
 const LIST_ID = 'shelf3d-list'
 const TITLE_ID = 'shelf3d-drawer-title'
@@ -152,6 +200,12 @@ function ShelfBody({
   shelf,
   matched,
   ordered,
+  roomItems,
+  plan,
+  sections,
+  target,
+  onTarget,
+  touchy,
   visible,
   numbers,
   layout,
@@ -168,6 +222,28 @@ function ShelfBody({
 }) {
   const { selectedId, select, deselect } = useShelfSelection()
   const navigate = useNavigate()
+  // The desktop rail and the stage's own clicks: a new target puts a shown
+  // case back first (it flies relative to the camera). null is the whole room.
+  const hoverLabels = useMemo(() => shelf3dHoverLabels(sections), [sections])
+  const railed = room && !touchy && !checking && !poster
+  const pickTarget = useCallback(
+    (id) => {
+      deselect()
+      onTarget(id)
+    },
+    [deselect, onTarget],
+  )
+  const playing = useMemo(
+    () => roomItems.find((item) => item.id === plan?.playingId) ?? null,
+    [roomItems, plan],
+  )
+  const cartridge = useMemo(() => cartridgeGame(roomItems) ?? null, [roomItems])
+  // Back puts the room's whole view back; the button leaves, so focus goes to
+  // the rail's Whole room entry, not the body.
+  const backToRoom = () => {
+    pickTarget(null)
+    document.querySelector('[data-rail-id="room"]')?.focus()
+  }
   const cardsTo = `${shelf3dCopy.cardsTo}${carriedSearch(shelf.search)}`
   const spinesTo = `${shelf3dCopy.cardsTo}${carriedSearch(shelf.search, { spines: true })}`
   const toGames = { load: () => import('./Games.jsx') }
@@ -222,7 +298,6 @@ function ShelfBody({
   // A phone has the drawer under the stage: after a pick on the canvas, bring
   // it into view only if it is off screen ('nearest' never recentres).
   const drawerBox = useRef(null)
-  const touchy = useMediaQuery('(pointer: coarse), (max-width: 767px)')
   useEffect(() => {
     if (!room || !selectedId || origin.current !== 'stage') return
     if (window.matchMedia?.('(min-width: 768px)').matches) return
@@ -285,7 +360,12 @@ function ShelfBody({
               {room ? (
                 <RoomScene
                   layout={layout}
-                  items={ordered}
+                  items={roomItems}
+                  target={target}
+                  onTarget={pickTarget}
+                  plan={plan}
+                  sections={sections}
+                  labels={hoverLabels}
                   numbers={numbers}
                   matched={matched}
                   quality={quality}
@@ -464,21 +544,48 @@ function ShelfBody({
       />
       {room ? (
         <div className="mt-4 flex flex-col gap-4">
-          <div className="relative min-w-0">
-            {stageBlock}
-            {room && touchy && !poster && !checking && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                {shelf3dCopy.touchHint}
-              </p>
+          <div
+            className={cn(
+              'min-w-0',
+              railed && 'md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-4',
             )}
-            {selected && (
-              <div
-                ref={drawerBox}
-                className="mt-4 md:absolute md:right-3 md:top-3 md:z-10 md:mt-0 md:w-[22rem]"
-              >
-                {drawer}
-              </div>
+          >
+            {railed && (
+              <RoomRail
+                sections={sections}
+                target={target}
+                onTarget={pickTarget}
+                playing={playing}
+                cartridge={cartridge}
+              />
             )}
+            <div className="relative min-w-0">
+              {stageBlock}
+              {railed && target != null && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  className="absolute left-3 top-3 z-10 bg-background/90"
+                  onClick={backToRoom}
+                >
+                  {shelf3dRail.back}
+                </Button>
+              )}
+              {room && touchy && !poster && !checking && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {shelf3dCopy.touchHint}
+                </p>
+              )}
+              {selected && (
+                <div
+                  ref={drawerBox}
+                  className="mt-4 md:absolute md:right-3 md:top-3 md:z-10 md:mt-0 md:w-[22rem]"
+                >
+                  {drawer}
+                </div>
+              )}
+            </div>
           </div>
           {listBlock}
         </div>
