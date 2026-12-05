@@ -51,7 +51,7 @@ vi.mock('../../lib/useThemeTokens.js', () => ({
   useThemeTokens: () => ({ theme: 'dark' }),
 }))
 
-import { Room } from './RoomScene.jsx'
+import { Room, resizeShadow } from './RoomScene.jsx'
 
 describe('Room under StrictMode', () => {
   it('disposes each build exactly once, and keeps the live one', () => {
@@ -76,5 +76,40 @@ describe('Room under StrictMode', () => {
 
     unmount()
     expect(builds.every((b) => b.disposed === 1)).toBe(true)
+  })
+})
+
+describe('resizeShadow', () => {
+  const sunScene = (size) => {
+    const sun = {
+      shadow: {
+        mapSize: {
+          x: size,
+          set(x) {
+            this.x = x
+          },
+        },
+        map: { dispose: vi.fn() },
+      },
+    }
+    return { sun, scene: { getObjectByName: () => sun } }
+  }
+
+  it('frees the old map and asks for a new one at the tier size', () => {
+    const { sun, scene } = sunScene(2048)
+    const old = sun.shadow.map
+    resizeShadow(scene, 1024)
+    expect(sun.shadow.mapSize.x).toBe(1024)
+    expect(old.dispose).toHaveBeenCalledOnce()
+    expect(sun.shadow.map).toBeNull()
+  })
+
+  it('leaves a map of the right size alone, and a scene with no sun', () => {
+    const { sun, scene } = sunScene(1024)
+    resizeShadow(scene, 1024)
+    expect(sun.shadow.map).not.toBeNull()
+    expect(() =>
+      resizeShadow({ getObjectByName: () => undefined }, 512),
+    ).not.toThrow()
   })
 })

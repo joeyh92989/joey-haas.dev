@@ -10,13 +10,18 @@ reaches the entry chunk.
 | File | What |
 |---|---|
 | `Scene.jsx` | The `<Canvas>` (`flat`, so no tone mapping): one key light plus ambient, no shadows, `--bg` behind it. Takes `layout`, `items` (all games, #718), `numbers`, `matched` (passed through `Bookcase` to `Cases`); fills its parent, which sets the canvas shape (`Shelf3D` measures it and passes `aspect` to `layoutShelf`). |
-| `RoomScene.jsx` | The cozy-room canvas (`shelf3dRoom` flag, #747), swapped in for `Scene.jsx` by `pages/Shelf3D.jsx`: shadows, ACES tone mapping, a PMREM `RoomEnvironment`, dpr up to 2, the same lost-context line and `role="img"` wrapper. Takes `items`, `numbers` and `matched` and mounts `RoomCases` and `RoomProps`; `layout` and `preset` are unused. A theme flip rebuilds the shell and lighting from `room/` and disposes the old. |
+| `RoomScene.jsx` | The cozy-room canvas (`shelf3dRoom` flag, #747), swapped in for `Scene.jsx` by `pages/Shelf3D.jsx`: shadows, ACES tone mapping, a PMREM `RoomEnvironment`, dpr up to 2, the same lost-context line and `role="img"` wrapper. Takes `items`, `numbers`, `matched`, `quality` (`parseQuality` of the page's query) and `onPoster`, and mounts `RoomCases`, `RoomProps`, `RoomMotion` and the effect chain (`RoomFx` = `usePostFx`); `layout` and `preset` are unused. The tier from `useQuality` sets the canvas's dpr cap and the sun's shadow map size. A theme flip rebuilds the shell and lighting from `room/` and disposes the old. |
 | `RoomBricks.jsx` | Takes `items`, plans the bookcase with `planBookcase` for its numbers, and adds the Hoth scene and the rug build (`room/buildHoth.js`, `room/buildRugBuild.js`, #743) to the scene and disposes them on unmount or a theme flip; renders nothing, asks for a frame after mounting. |
 | `RoomCamera.jsx` | The room's fixed camera: the mockup's desktop `room` view and portrait `hero` view (chosen by the canvas aspect), about 1.8 degrees of eased pointer parallax on fine pointers (off under reduced motion). No controls: nothing captures touch or wheel. Not used by `Scene`. |
-| `RoomCases.jsx` | The room's bookcase and every game's case (#741). Builds `room/buildBookcase.js` at once and the instanced cases (`room/caseShells.js`) after the fonts load. Hover (R3F over/out by `instanceId`, through `SelectionContext`) slides the case out 50% of its depth (N64 40%) and turns it 30 degrees (26) on a `lib/spring.js` spring (snaps under reduced motion); while it moves it is its own `MovingCase` meshes, with the cover loaded by `useCoverTexture` and a cut where it would pass through its right-hand neighbour. Select flies it to the middle of the frame, cover to camera, behind a plain dim `Veil` (the focus pull is story 5); hover pulls nothing while a case is selected. Unmatched games are dimmed, pushed back `RECESS_Z` and not pickable (a click on one deselects). The Playing game stands on the easel with its cover loaded at once. The canvas renders on demand (`frameloop="demand"`): springs, atlas draws, cover loads, search dimming and selection changes call `invalidate()`, and nothing does at rest (idle main-thread time over 4 s: about 1 ms). `createCaseHandlers` serves the instanced shells and a moving case's group (`userData.caseId`). `?hud=1` logs draw calls in dev. |
+| `RoomCases.jsx` | The room's bookcase and every game's case (#741). Builds `room/buildBookcase.js` at once and the instanced cases (`room/caseShells.js`) after the fonts load. Hover (R3F over/out by `instanceId`, through `SelectionContext`) slides the case out 50% of its depth (N64 40%) and turns it 30 degrees (26) on a `lib/spring.js` spring (snaps under reduced motion); while it moves it is its own `MovingCase` meshes, with the cover loaded by `useCoverTexture` and a cut where it would pass through its right-hand neighbour. Select flies it to the middle of the frame, cover to camera, while `FocusPull` reports its flight and distance for the post chain's focus pull (the room blurs and dims behind it; `usePostFx`); hover pulls nothing while a case is selected. Unmatched games are dimmed, pushed back `RECESS_Z` and not pickable (a click on one deselects). The Playing game stands on the easel with its cover loaded at once. The canvas renders on demand (`frameloop="demand"`): springs, atlas draws, cover loads, search dimming and selection changes call `invalidate()`, and nothing does at rest (idle main-thread time over 4 s: about 1 ms). `createCaseHandlers` serves the instanced shells and a moving case's group (`userData.caseId`). |
 | `room/` | Plain-three builders for the room (`buildShell`, `buildLighting`, and the props: `buildProps`, `buildN64`, `buildSwitchDock`); see `room/README.md`. |
 | `RoomProps.jsx` | Mounts the room's props (#742) in `RoomScene`: the builders from `room/` (built once, disposed with the component, StrictMode-safe; a theme flip only retunes the lamp glow and contact shadows), the N64 cartridge's label from the first N64 game with a cover, and `CrtScreen`. Takes `{ theme, items, numbers }`. |
-| `CrtScreen.jsx` | The CRT's screen, the only pick target among the props: a curved plane with the CRT shader (barrel bulge, scanlines, phosphor mask, fringing, rolling bar, flicker) showing the Playing game's cover (`status` `active`) on an original "now playing" layout, or colour bars when nothing is played. Click selects that game (the drawer opens), pointer cursor on hover. Flicker stops under reduced motion (`tickCrt`). A Playing game that a search hides keeps its picture but takes no click or cursor (`matched`), and while idle or hidden the screen has no pointer handlers, so a click on it still deselects. The CRT has no keyboard path on purpose: the list (`ShelfList`) already reaches every game, the Playing one included. Takes `{ items, numbers, covers }`. |
+| `CrtScreen.jsx` | The CRT's screen, the only pick target among the props: a curved plane with the CRT shader (barrel bulge, scanlines, phosphor mask, fringing, rolling bar, flicker) showing the Playing game's cover (`status` `active`) on an original "now playing" layout, or colour bars when nothing is played. Click selects that game (the drawer opens), pointer cursor on hover. Flicker stops under reduced motion (`tickCrt`); its frames come from the room's one ticker (`useRoomTicker`, via `RoomMotion`). A Playing game that a search hides keeps its picture but takes no click or cursor (`matched`), and while idle or hidden the screen has no pointer handlers, so a click on it still deselects. The CRT has no keyboard path on purpose: the list (`ShelfList`) already reaches every game, the Playing one included. Takes `{ items, numbers, covers }`. |
+| `usePostFx.js` | `usePostFx({ tier, theme, focus, reduced, onFrame })` (#744): takes over R3F's render with `useFrame(..., 1)` and draws every frame through `room/buildPostFx.js`. Rebuilds the chain (disposing the old) when the tier changes, disposes on unmount, resizes with the canvas and its dpr, retunes on a theme flip. Never asks for a frame; the grain seed (`grainSeed`) changes only when a frame draws, and is 0 under reduced motion. Reports `{ now, chained, calls, triangles, targets, pixelRatio }` after each frame. |
+| `useQuality.js` | The tiers (`TIERS`: high, medium, low, with the plan's pixel ratio, blur taps, MSAA, bloom size and shadow size), `parseQuality` (`?q=`, `?quality=`, `?hud=1`, `?poster=1`), `initialTier` (pinned, else low on a software renderer, medium on a phone, high), `createFrameMonitor` (the step-down rule) and `useQuality`. See "Quality tiers" below. |
+| `RoomMotion.jsx` | The idle motion on one clock: dust motes, the lamp and window light breath, the TV light flicker (`room/motion.js`), and the one ticker (`useRoomTicker.js`, 12 Hz) that is the room's whole idle frame rate. With `still` (reduced motion or a software renderer) there is no ticker and the clock reads 0: a still frame. |
+| `QualityHud.jsx` | The `?hud=1` overlay: fps (while frames are drawn), draw calls, triangles, render targets, tier and pixel ratio, in plain DOM with the site's tokens. Polls twice a second; no timer and no markup without the flag. |
+| `RoomPoster.jsx` | The baked still of the room (`public/shelf3d/room-dark.webp`, `room-light.webp`, 1280 wide) with the page's list beside it, for no WebGL, a canvas below the lowest tier, or `?poster=1`. Imports no three. |
 | `FitCamera.jsx` | Fits the camera to the frame (`frameOf(layout)`), eye slightly above its centre, and points the controls at it. Refits when the frame or the canvas's aspect bucket (0.1) changes, so a small resize keeps the visitor's orbit. |
 | `Bookcase.jsx` | Frame (planks, ceiling, sides, backplate) from a `layoutShelf` layout, plus `<Cases>`. Exports `frameOf(layout)`. |
 | `Cases.jsx` | Maps the layout's slots to `<Case>`, keyed by game id. Takes `matched` (`matchSet`: a Set of lit ids, or null for all) and hands each case the boolean `isMatched(matched, id)`, so a search re-renders only the cases that flip. |
@@ -33,7 +38,7 @@ reaches the entry chunk.
 | `InspectDrawer.jsx` | The selected game's card (#716), a labelled `region`, not a dialog: cover, title, number, status, rating, year and creator, "Open the game page", Previous/Next (disabled at the ends), Close. Escape or Close calls `onClose` then `returnFocus`. Props `{ item, number, prevId, nextId, onSelect, onClose, returnFocus, focusOnMount }`; `Shelf3D` wires both to the selection and turns `focusOnMount` off. |
 | `ShelfErrorBoundary.jsx` | Shows `fallback` when the scene throws. A lost context (`webglcontextlost`) is not a render error; `Scene` handles it by showing a reload line. |
 
-Related: `lib/webgl.js` (`hasWebGL()`: WebGL 2 only, releases its probe context), `lib/shelf3dTheme.js` (`readTokens`),
+Related: `lib/webgl.js` (`hasWebGL()`: WebGL 2 only, releases its probe context; `isSoftwareGL()` / `isSoftwareRenderer(context)`: a CPU rasteriser), `lib/shelf3dTheme.js` (`readTokens`),
 `lib/useThemeTokens.js`.
 
 ## Units and coordinates
@@ -67,3 +72,53 @@ a browser (`npm run dev`, then `/shelf/3d?flags=shelf3d`). Unit tests cover the
 pure parts: `readTokens`, the hook, `hasWebGL` (mock `getContext`), the toon
 helpers, `frameOf` and `layoutShelf`, the error boundary, and the page's no-WebGL
 fallback (mock `../lib/webgl.js`).
+
+## Effects, motion and quality tiers (#744)
+
+Every room frame is drawn by `usePostFx`, in linear light, into one MSAA half-float
+target with a depth texture: then depth of field (a spiral blur read from the depth
+texture, tuned per tier), bloom (the lamp, the CRT and snow glow; off on low), a grade
+pass (vignette, tint, grain) and `OutputPass`, which applies ACES tone mapping and the
+sRGB transfer exactly once. Nothing before it tone maps. No new dependency: the passes are
+`three/examples/jsm/postprocessing`. The scene pass and the depth-of-field pass are our own
+(`room/buildPostFx.js`), not `RenderPass` and `BokehPass`: `BokehPass` re-renders the whole scene for its
+depth, which would double the draw calls, and has no tap count to tier.
+
+**Show view.** Selecting a case flies it to the middle; `RoomCases`' `FocusPull` writes the
+flight (0 to 1) and the case's distance to a shared ref, and the depth-of-field pass moves its focus
+there, blurs the room and dims what is behind the case (0.45 dark, 0.6 light). The dim runs on every tier, so
+low keeps it with no blur. Under reduced motion the flight snaps, so the pull cuts straight to the end state.
+
+**The canvas still renders on demand.** One ticker (`useRoomTicker`, 12 Hz) is the whole idle
+frame rate: dust, the breath and the flicker are functions of the clock that the frames it asks for
+sample. It stops while the tab is hidden, while the canvas is offscreen, under reduced motion and on a
+software rasteriser (where one frame costs a third of a core-second), and starts no other interval. Do not add a
+continuous loop; an always-on one timed out the axe e2e. The grain's seed changes only when a frame
+draws, so an idle canvas never changes.
+
+### Quality tiers
+
+| Tier | Pixel ratio | Blur taps | MSAA | Bloom | Shadow map |
+|---|---|---|---|---|---|
+| high (desktop default) | up to 2 | 44 | 4x | full | 2048 |
+| medium (phone: coarse pointer or under 768 px) | 1.5 | 16 | 2x | half | 1024 |
+| low (software renderers) | 1 | none (dim only) | 2x | off | 1024 |
+
+`?q=high|medium|low` pins a tier and turns the step-down off. On this page `?q=` is also the shelf's search
+box, so `?quality=` is the same switch without that overlap (and wins). `?hud=1` shows the overlay,
+`?poster=1` forces the poster.
+
+**Step-down.** `createFrameMonitor` counts only the gap after a frame that asked for another (an animation
+is running), so an idle room, and the 83 ms of the ticker, are never read as a slow GPU. Those gaps add up
+across hovers and flights; after 2 s of them under 45 fps the tier drops one, after a 1.5 s warm-up (shader
+compiles) that restarts on each drop. Gaps over 0.5 s (a hidden tab, a stall) are ignored. On low, under 12 fps
+sends the page to the poster (not 45: a still image for a room that still runs at 30 fps is no gain). A pinned
+tier and a software renderer never step: every frame there is slow, and the poster would only hide the room.
+The unit test fakes the clock.
+
+### The poster
+
+`public/shelf3d/room-dark.webp` and `room-light.webp` are 1280 x 720 screenshots of the real canvas at the
+high tier, all games in place, under 250 KB each. Re-bake them when the room changes (a headless Playwright screenshot of
+`#shelf3d-stage` with `?flags=shelf3dRoom&quality=high`, converted with `sharp` installed by
+`npm i --no-save sharp`).
