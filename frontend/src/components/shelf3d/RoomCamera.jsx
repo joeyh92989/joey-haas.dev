@@ -14,7 +14,7 @@ export const CAMERA_DISTANCE = 36
  * closer, on the TV and the shelf.
  */
 export const VIEWS = {
-  room: { tx: 4.5, ty: 4.0, tz: 5.6, a: 31, pitch: 14.5, halfW: 10.7 },
+  room: { tx: 4.5, ty: 4.9, tz: 5.6, a: 31, pitch: 14.5, halfW: 11.0 },
   hero: { tx: 4.7, ty: 3.5, tz: 5.3, a: 40, pitch: 20, halfW: 7.7 },
 }
 

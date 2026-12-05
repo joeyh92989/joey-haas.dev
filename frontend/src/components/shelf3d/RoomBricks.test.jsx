@@ -2,7 +2,7 @@ import { render } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { calls } = vi.hoisted(() => ({ calls: [] }))
+const { calls, hothArgs } = vi.hoisted(() => ({ calls: [], hothArgs: [] }))
 
 vi.mock('@react-three/fiber', () => ({
   useThree: (select) =>
@@ -15,7 +15,8 @@ vi.mock('@react-three/fiber', () => ({
     }),
 }))
 vi.mock('./room/buildHoth.js', () => ({
-  buildHoth: () => {
+  buildHoth: (args) => {
+    hothArgs.push(args)
     const b = {
       group: { name: 'hoth' },
       disposed: 0,
@@ -42,6 +43,7 @@ import RoomBricks from './RoomBricks.jsx'
 
 beforeEach(() => {
   calls.length = 0
+  hothArgs.length = 0
   builds.length = 0
 })
 afterEach(() => vi.restoreAllMocks())
@@ -75,5 +77,19 @@ describe('RoomBricks', () => {
     expect(builds.slice(0, 2).every((b) => b.disposed === 1)).toBe(true)
     expect(builds.slice(2).every((b) => b.disposed === 0)).toBe(true)
     expect(calls.at(-1)).toEqual(['invalidate'])
+  })
+
+  it('sizes the Hoth scene from the bookcase plan of the games it is given', () => {
+    const games = Array.from({ length: 40 }, (_, i) => ({
+      id: `g${i}`,
+      platform: 'Switch',
+      status: i === 0 ? 'active' : 'backlog',
+    }))
+    render(<RoomBricks items={games} />)
+    const { bookcase } = hothArgs[0]
+    expect(bookcase.width).toBeGreaterThanOrEqual(7)
+    expect(bookcase.z).toBeCloseTo(2.7 + (bookcase.width + 0.48) / 2)
+    expect(bookcase.topY).toBeGreaterThan(7)
+    expect(bookcase.easelX).toBeCloseTo(bookcase.width / 2 - 1.3)
   })
 })

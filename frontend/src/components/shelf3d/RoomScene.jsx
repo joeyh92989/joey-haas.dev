@@ -73,7 +73,7 @@ export default function RoomScene({ items, numbers, matched }) {
           numbers={numbers}
           matched={matched}
         />
-        <RoomBricks theme={tokens.theme} />
+        <RoomBricks theme={tokens.theme} items={items} />
         <RoomCamera />
         {/* After the camera: a shown case reads the camera's final pose. */}
         <RoomCases items={items} numbers={numbers} matched={matched} />

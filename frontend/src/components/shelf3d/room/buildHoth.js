@@ -33,12 +33,20 @@ export const BASE = { w: 37, d: 16 }
  * bookcase's centre along the wall (the mockup's `SHELF_ZC`: 6.59 for 109
  * games), `topY` the height of its top, `width` the interior width.
  */
-export const BOOKCASE = { z: 6.59, topY: 7.296, width: 7.3 }
+export const BOOKCASE = {
+  z: 6.59,
+  topY: 7.296,
+  width: 7.3,
+  easelX: 7.3 / 2 - 1.3,
+}
 
 // Side panels of the bookcase, from the mockup.
 const SIDE = 0.24
 // Gap between the baseplate's left end and the bookcase's left outside edge.
 const LEFT_MARGIN = 0.25
+// The easel on the bookcase top: its width, and the gap kept clear of it.
+const EASEL_W = 1.25
+const EASEL_GAP = 0.05
 
 /**
  * Snow colours per theme. Dusk: a high-albedo, slightly cool white that the
@@ -230,7 +238,7 @@ export function clearStand(kit, m, h) {
  * Returns `{ group, dispose, stats }`. Named children: `bricks` (the mesh).
  * `stats` is `{ triangles, studs, pieces }`.
  *
- * @param {{ theme?: 'dark'|'light', bookcase?: { z: number, topY: number, width: number } }} [options]
+ * @param {{ theme?: 'dark'|'light', bookcase?: { z: number, topY: number, width: number, easelX: number } }} [options]
  */
 export function buildHoth({ theme = 'dark', bookcase = BOOKCASE } = {}) {
   const track = createTracker()
@@ -286,10 +294,14 @@ export function buildHoth({ theme = 'dark', bookcase = BOOKCASE } = {}) {
   // Local x -> room +z, local z -> room -x, the base's back-left corner at the
   // bookcase's left end, just in front of the back panel.
   group.rotation.y = -Math.PI / 2
+  // The base starts near the bookcase's left end, but is pulled left if the
+  // easel (1.25 wide, centred on `easelX`) would otherwise be in its way.
+  const leftEnd = bookcase.z - (bookcase.width + SIDE * 2) / 2 + LEFT_MARGIN
+  const easelLeft = bookcase.z + bookcase.easelX - EASEL_W / 2 - EASEL_GAP
   group.position.set(
     RX - 0.16 - 0.1,
     bookcase.topY,
-    bookcase.z - (bookcase.width + SIDE * 2) / 2 + LEFT_MARGIN,
+    Math.min(leftEnd, easelLeft - BASE.w * STUD),
   )
   inert(group)
   return { group, stats: kit.stats(), dispose: () => track.dispose() }

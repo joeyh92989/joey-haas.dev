@@ -107,10 +107,20 @@ describe('buildHoth', () => {
   it('follows the bookcase it is given', () => {
     const a = worldBox(buildHoth().group)
     const b = worldBox(
-      buildHoth({ bookcase: { z: 7.0, topY: 8, width: 7.3 } }).group,
+      buildHoth({ bookcase: { z: 7.0, topY: 8, width: 7.3, easelX: 2.35 } })
+        .group,
     )
     expect(b.min.z - a.min.z).toBeCloseTo(0.41)
     expect(b.min.y - a.min.y).toBeCloseTo(0.704)
+  })
+
+  it('moves left rather than touch an easel that sits further left', () => {
+    const near = worldBox(
+      buildHoth({ bookcase: { ...BOOKCASE, easelX: 0.5 } }).group,
+    )
+    const far = worldBox(buildHoth().group)
+    expect(near.max.z).toBeLessThanOrEqual(BOOKCASE.z + 0.5 - 0.625 + 1e-6)
+    expect(near.min.z).toBeLessThan(far.min.z)
   })
 
   it('has whiter snow in the dark theme than the light theme', () => {
