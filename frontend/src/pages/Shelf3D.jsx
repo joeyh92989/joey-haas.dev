@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../components/ui/button.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
@@ -100,7 +100,7 @@ export default function Shelf3D() {
     />
   )
   return (
-    <section>
+    <section data-view-page="3d">
       <PageHeader title="3D shelf" lede={shelf3dCopy.lede} />
       {!webgl && !room && !checking ? (
         fallback
@@ -167,10 +167,9 @@ function ShelfBody({
   fallback,
 }) {
   const { selectedId, select, deselect } = useShelfSelection()
-  const { search } = useLocation()
   const navigate = useNavigate()
-  const cardsTo = `${shelf3dCopy.cardsTo}${carriedSearch(search)}`
-  const spinesTo = `${shelf3dCopy.cardsTo}${carriedSearch(search, { spines: true })}`
+  const cardsTo = `${shelf3dCopy.cardsTo}${carriedSearch(shelf.search)}`
+  const spinesTo = `${shelf3dCopy.cardsTo}${carriedSearch(shelf.search, { spines: true })}`
   const toGames = { load: () => import('./Games.jsx') }
   const searchField = useRef(null)
   const games = spine.games
@@ -192,7 +191,9 @@ function ShelfBody({
   }, [dangling, deselect])
 
   // The picked game rides in the URL (`game=<slug>`): applied once on mount,
-  // then written on every change by the shelf hook, the URL's one writer.
+  // then written on every change by the shelf hook, the URL's one writer. A
+  // `game` naming a game the filters hide (or none at all) is dropped: nothing
+  // is selected and the next write clears it from the URL.
   const { game, setGame } = shelf
   const [initialGame] = useState(game)
   // True from mount until the URL's game is selected (or found missing), so
@@ -415,6 +416,17 @@ function ShelfBody({
           >
             {shelf3dCopy.spinesLink}
           </Link>
+          {/* The page's own place in the view links: the focus target after a
+              switch here, named for assistive technology only. */}
+          <span
+            className="visually-hidden"
+            data-view="3d"
+            aria-current="page"
+            tabIndex={-1}
+          >
+            {' '}
+            3D shelf, current view
+          </span>
         </p>
         <label className={`shelf-search ${SHELF_SEARCH}`}>
           <span className="visually-hidden">{games.search}</span>

@@ -72,14 +72,15 @@ export function parseShelfParams(params) {
  *
  * @param {URLSearchParams} current
  * @param {{query: string, filters: object, sort: {value: string,
- *   direction: string}, seed: number, dim: boolean, game: string|null,
+ *   direction: string}, seed: number, dim: boolean, dimPref?: boolean,
+ *   game: string|null,
  *   at: string|null}} state
  * @returns {URLSearchParams}
  */
 export function writeShelfParams(current, state) {
   const next = new URLSearchParams(current)
   for (const key of SHELF_PARAMS) next.delete(key)
-  const { query, filters, sort, seed, dim, game, at } = state
+  const { query, filters, sort, seed, dim, dimPref = false, game, at } = state
   if (query !== '') next.set('q', query)
   if (filters.status) next.set('status', filters.status)
   if (filters.platform) next.set('platform', filters.platform)
@@ -91,7 +92,9 @@ export function writeShelfParams(current, state) {
   if (sort.value !== DEFAULT_SORT.value) next.set('sort', sort.value)
   if (sort.direction === 'asc') next.set('dir', 'asc')
   if (sort.value === 'random') next.set('seed', String(seed))
-  if (dim) next.set('dim', '1')
+  // Dim finished rides in the URL only where it differs from the visitor's
+  // stored preference, so `dim=0` survives where the preference is on.
+  if (dim !== dimPref) next.set('dim', dim ? '1' : '0')
   if (game) next.set('game', game)
   if (at) next.set('at', at)
   return next

@@ -46,6 +46,7 @@ vi.mock('../lib/useGamesShelf.js', () => ({
     setSeed: () => {},
     game: shown.game,
     setGame: shown.setGame,
+    search: '',
     groups: [],
     toggles: [],
     reset: () => {},

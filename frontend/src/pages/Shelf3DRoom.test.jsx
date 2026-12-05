@@ -46,6 +46,7 @@ function mount({ session = 'out', url = '/shelf/3d' } = {}) {
     setSeed: vi.fn(),
     game: null,
     setGame: () => {},
+    search: '',
     groups: [],
     toggles: [],
     reset: vi.fn(),

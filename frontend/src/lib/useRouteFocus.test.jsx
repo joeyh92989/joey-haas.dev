@@ -6,7 +6,7 @@ import { useRouteFocus } from './useRouteFocus.js'
 
 const nav = { go: null }
 const go = (...args) => nav.go(...args)
-function Shell() {
+function Shell({ bare = false }) {
   const mainRef = useRouteFocus()
   const navigate = useNavigate()
   useEffect(() => {
@@ -15,7 +15,7 @@ function Shell() {
   return (
     <main ref={mainRef} tabIndex={-1}>
       <h1>Page</h1>
-      <section data-shelf-toolbar />
+      {!bare && <section data-shelf-toolbar />}
       <p data-view-group>
         <a href="/x" data-view="cards">
           Cards
@@ -50,6 +50,43 @@ function toolbarTopIs(top) {
 }
 
 describe('useRouteFocus', () => {
+  it('falls back to the heading when the new view never draws a toolbar', () => {
+    vi.useFakeTimers()
+    try {
+      render(
+        <MemoryRouter initialEntries={['/shelf/games']}>
+          <Shell bare />
+        </MemoryRouter>,
+      )
+      act(() =>
+        go('/shelf/3d', {
+          state: { viewSwitch: { toolbarTop: 10, view: '3d' } },
+        }),
+      )
+      expect(window.scrollTo).not.toHaveBeenCalled()
+      act(() => vi.advanceTimersByTime(2500))
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+      expect(document.activeElement).toBe(document.querySelector('h1'))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops correcting once the visitor scrolls', () => {
+    mount()
+    toolbarTopIs(300)
+    act(() => go('/shelf/3d', { state: { viewSwitch: { toolbarTop: 120 } } }))
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+    window.scrollY = 500
+    act(() => {
+      window.dispatchEvent(new Event('scroll'))
+    })
+    act(() => {
+      window.dispatchEvent(new Event('wheel'))
+    })
+    expect(window.scrollBy).toHaveBeenCalledTimes(1)
+  })
+
   it('scrolls to the top and focuses the heading on an ordinary push', () => {
     mount()
     act(() => go('/shelf/3d'))

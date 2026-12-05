@@ -131,7 +131,8 @@ export default function Games() {
     setSeed,
     dim,
     setDim,
-    game: picked,
+    search: carried,
+    game,
     groups,
     toggles,
     visible,
@@ -161,24 +162,26 @@ export default function Games() {
     return SIZES.includes(stored) ? stored : 'comfortable'
   })
   // A switch from the 3D shelf with a game picked (`game=<slug>`): that card
-  // gets a brief outline, once, and the page does not scroll to it.
-  const flashed = useRef(null)
+  // gets a brief outline, once, when the page has its games, and the page does
+  // not scroll to it. Later changes to the list or the URL do not repeat it.
+  const [arrivedWith] = useState(game)
+  const flashed = useRef(false)
   useEffect(() => {
-    if (!picked || picked === flashed.current || !itemsRead.data) return
-    const href = itemPath(picked)
+    if (flashed.current || !itemsRead.data) return
+    flashed.current = true
+    if (!arrivedWith) return
+    const href = itemPath(arrivedWith)
     const card = [...document.querySelectorAll('.poster-grid a')]
       .find((link) => link.getAttribute('href') === href)
       ?.closest('li')
-    if (!card) return
-    flashed.current = picked
-    card.animate?.(
+    card?.animate?.(
       [
         { outline: '2px solid var(--accent)', outlineOffset: '2px' },
         { outline: '2px solid transparent', outlineOffset: '2px' },
       ],
       { duration: 1600, easing: 'ease-out' },
     )
-  }, [picked, itemsRead.data, visible])
+  }, [arrivedWith, itemsRead.data])
   const narrow = useMediaQuery(NARROW)
   const [chartsOpen, setChartsOpen] = useState(false)
   const searchField = useRef(null)
@@ -238,7 +241,7 @@ export default function Games() {
   }
 
   return (
-    <section>
+    <section data-view-page="cards">
       {header}
       <LoadState
         className="mt-3"
@@ -313,6 +316,7 @@ export default function Games() {
             layout={layout}
             onLayoutChange={changeLayout}
             threeD={shelf3d === true}
+            carry={carried}
           />
 
           {visible.length === 0 ? (

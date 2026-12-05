@@ -67,6 +67,13 @@ describe('parseShelfParams', () => {
 })
 
 describe('writeShelfParams', () => {
+  it('writes dim only where it differs from the stored preference', () => {
+    expect(write({ dim: true, dimPref: true })).toBe('')
+    expect(write({ dim: false, dimPref: true })).toBe('dim=0')
+    expect(write({ dim: true, dimPref: false })).toBe('dim=1')
+    expect(parse('dim=0').dim).toBe(false)
+  })
+
   it('writes nothing for the defaults', () => {
     expect(write({})).toBe('')
   })

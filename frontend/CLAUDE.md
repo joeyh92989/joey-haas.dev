@@ -820,5 +820,11 @@ session only), `'on'` (everyone).
   A click on them goes through `lib/viewSwitch.js` (`document.startViewTransition` with
   `flushSync`, since React Router's `viewTransition` needs a data router) and passes
   `location.state.viewSwitch`, which makes `useRouteFocus` restore the toolbar's viewport
-  offset instead of scrolling to the top. The `LayoutToggle` 3D chip shows only while
-  `shelf3d` is on.
+  offset instead of scrolling to the top (and announces the view; if the toolbar never
+  draws it falls back to the ordinary push). The transition's callback waits for the target
+  page's `data-view-page` root to hold its toolbar, since React Router commits in
+  `startTransition` and both pages draw one. The hook adopts a URL it did not write (a
+  link, Back, Forward) and ignores the ones it wrote that the router delivers late. `dim`
+  is written only where it differs from the stored preference (`dim=0` survives). A `game`
+  naming a game the filters hide is dropped, not selected. The `LayoutToggle` 3D chip
+  shows only while `shelf3d` is on.

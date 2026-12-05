@@ -16,15 +16,22 @@ const copy = spine.shelf
  * @param {object} props
  * @param {'cards'|'spines'} props.layout - The current layout.
  * @param {(next: 'cards'|'spines') => void} props.onChange
+ * @param {string} [props.carry] - The query to carry (`?...`), from the shelf
+ *   hook's state; the current location's when left out.
  * @param {boolean} [props.threeD] - Add a third chip, a link to the 3D shelf
  *   (another page, so a link and not a pressed button). Only the games shelf
  *   passes it.
  */
-export default function LayoutToggle({ layout, onChange, threeD = false }) {
+export default function LayoutToggle({
+  layout,
+  onChange,
+  threeD = false,
+  carry,
+}) {
   // The whole query crosses to the 3D shelf: filters, sort, seed, search.
   const { search } = useLocation()
   const navigate = useNavigate()
-  const to = `/shelf/3d${carriedSearch(search)}`
+  const to = `/shelf/3d${carriedSearch(carry ?? search)}`
   return (
     <div
       className="chip-row"

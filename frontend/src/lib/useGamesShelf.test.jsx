@@ -105,7 +105,7 @@ describe('useGamesShelf', () => {
     expect(hook.result.current.filtered).toBe(true)
   })
 
-  it('follows ?q= while mounted, and keeps the query when q is removed', async () => {
+  it('follows ?q= while mounted, and a bare link clears it', async () => {
     vi.mocked(readSnapshot).mockImplementation(async (name) =>
       name === 'items' ? ITEMS : null,
     )
@@ -131,7 +131,7 @@ describe('useGamesShelf', () => {
     ])
 
     act(() => hook.result.current.navigate('/shelf/games'))
-    expect(hook.result.current.shelf.query).toBe('zelda')
+    expect(hook.result.current.shelf.query).toBe('')
   })
 
   it('narrows by a status filter and by a tag filter', async () => {
@@ -326,6 +326,86 @@ describe('useGamesShelf', () => {
       )
       act(() => hook.result.current.shelf.setGame(null))
       expect(hook.result.current.location.search).toBe('?view=spines')
+    })
+
+    it('follows a link to the bare page, to another filter, and Back', async () => {
+      vi.mocked(readSnapshot).mockImplementation(async (name) =>
+        name === 'items' ? ITEMS : null,
+      )
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+      const hook = renderHook(
+        () => ({ shelf: useGamesShelf(), navigate: useNavigate() }),
+        {
+          wrapper: ({ children }) => (
+            <MemoryRouter
+              initialEntries={[
+                '/shelf/games?status=finished&sort=title&dir=asc&q=z',
+              ]}
+            >
+              {children}
+            </MemoryRouter>
+          ),
+        },
+      )
+      await waitFor(() =>
+        expect(hook.result.current.shelf.itemsRead.data).toBeTruthy(),
+      )
+      const shelf = () => hook.result.current.shelf
+      expect(shelf().filters.status).toBe('finished')
+
+      act(() => hook.result.current.navigate('/shelf/games?status=active'))
+      expect(shelf().filters.status).toBe('active')
+      expect(shelf().query).toBe('')
+      expect(shelf().sort).toEqual({ value: 'added', direction: 'desc' })
+
+      act(() => hook.result.current.navigate('/shelf/games'))
+      expect(shelf().filters.status).toBeNull()
+
+      act(() => hook.result.current.navigate(-1))
+      expect(shelf().filters.status).toBe('active')
+      act(() => hook.result.current.navigate(-1))
+      expect(shelf().filters.status).toBe('finished')
+      expect(shelf().sort).toEqual({ value: 'title', direction: 'asc' })
+      expect(shelf().query).toBe('z')
+    })
+
+    it('builds the view links query from its own state', async () => {
+      const hook = await readyAt('/shelf/games?view=spines')
+      act(() =>
+        hook.result.current.shelf.setFilters((f) => ({
+          ...f,
+          status: 'active',
+        })),
+      )
+      expect(hook.result.current.shelf.search).toBe(
+        '?view=spines&status=active',
+      )
+    })
+
+    describe('Dim finished', () => {
+      afterEach(() => localStorage.clear())
+
+      it('is not written to the URL just because the preference is on', async () => {
+        localStorage.setItem('shelf.public.dim', 'true')
+        const hook = await readyAt('/shelf/games')
+        expect(hook.result.current.shelf.dim).toBe(true)
+        expect(hook.result.current.location.search).toBe('')
+      })
+
+      it('keeps an explicit dim=0 where the preference is on', async () => {
+        localStorage.setItem('shelf.public.dim', 'true')
+        const hook = await readyAt('/shelf/games?dim=0')
+        expect(hook.result.current.shelf.dim).toBe(false)
+        expect(hook.result.current.location.search).toBe('?dim=0')
+        act(() => hook.result.current.shelf.setQuery('a'))
+        expect(hook.result.current.location.search).toBe('?q=a&dim=0')
+      })
+
+      it('writes dim=1 where the preference is off', async () => {
+        const hook = await readyAt('/shelf/games?dim=1')
+        expect(hook.result.current.shelf.dim).toBe(true)
+        expect(hook.result.current.location.search).toBe('?dim=1')
+      })
     })
 
     it('writes the search as typed and keeps it while typing', async () => {

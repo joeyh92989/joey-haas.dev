@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
-import { TOOLBAR_SELECTOR } from './viewSwitch.js'
+import { TOOLBAR_SELECTOR, announceView } from './viewSwitch.js'
 
-/** How many animation frames to wait for the new view's toolbar. */
-const TOOLBAR_FRAMES = 120
-/** Frames to keep the toolbar in place after it first shows (about a second). */
-const SETTLE_FRAMES = 60
+/** How long the toolbar is kept in place once it shows, in ms. */
+const SETTLE_MS = 1000
+/** How long to wait for the toolbar before behaving as an ordinary push, in ms. */
+const TOOLBAR_MS = 2000
 const TOLERANCE = 1
 
 /**
@@ -25,7 +25,9 @@ const TOLERANCE = 1
  * not scroll to the top or move focus to the heading. It scrolls so the
  * toolbar sits at the viewport offset it had on the other view, as soon as the
  * new page has drawn one, and focuses the view link for the view that was
- * chosen (or the group of view links, where the page has no link to itself).
+ * chosen (the 3D page names itself with a hidden `aria-current` item) and
+ * announces the view. If the toolbar never comes it falls back to the
+ * ordinary push.
  *
  * @returns {import('react').RefObject<HTMLElement>} Attach to <main>.
  */
@@ -34,26 +36,20 @@ export function useRouteFocus() {
   const { pathname, hash, state } = useLocation()
   const navigationType = useNavigationType()
   const previous = useRef(pathname)
+  // The view-switch watch outlives the effect run that started it: a replace
+  // the shelf writes to the URL changes `navigationType` and must not end it.
+  const watch = useRef(null)
+  useEffect(() => () => watch.current?.(), [])
 
   useEffect(() => {
     if (pathname === previous.current) return
     previous.current = pathname
     if (navigationType !== 'PUSH' || hash) return
-    if (state?.viewSwitch) return keepPlace(state.viewSwitch)
-    window.scrollTo(0, 0)
     const main = mainRef.current
-    if (!main) return
-    // The page's own heading names it best; <main> is the fallback, as on a
-    // lazy admin page whose chunk is still loading.
-    const heading = main.querySelector('h1')
-    if (heading) {
-      if (!heading.hasAttribute('tabindex')) {
-        heading.setAttribute('tabindex', '-1')
-      }
-      heading.focus({ preventScroll: true })
-    } else {
-      main.focus({ preventScroll: true })
-    }
+    watch.current?.()
+    watch.current = null
+    if (state?.viewSwitch) watch.current = keepPlace(state.viewSwitch, main)
+    else startAtTop(main)
     // `state` is read only when the pathname changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, hash, navigationType])
@@ -61,30 +57,57 @@ export function useRouteFocus() {
   return mainRef
 }
 
+/** What an ordinary push does: the top of the page, focus in its heading. */
+function startAtTop(main) {
+  window.scrollTo(0, 0)
+  if (!main) return
+  // The page's own heading names it best; <main> is the fallback, as on a
+  // lazy admin page whose chunk is still loading.
+  const heading = main.querySelector('h1')
+  if (heading) {
+    if (!heading.hasAttribute('tabindex')) {
+      heading.setAttribute('tabindex', '-1')
+    }
+    heading.focus({ preventScroll: true })
+  } else {
+    main.focus({ preventScroll: true })
+  }
+}
+
 /**
- * Puts the new view's toolbar where the old one was and focuses the view link.
- * Waits frame by frame for the toolbar, since the page may still be loading,
- * then keeps it there for about a second while the page settles (a line above
- * it arriving moves it), and stops at once when the visitor scrolls or presses
- * a key.
+ * Puts the new view's toolbar where the old one was, focuses the current view
+ * link and announces the view. Waits for the toolbar (the page may still be
+ * loading); if it never comes, behaves as an ordinary push. Then keeps the
+ * toolbar in place for about a second while the page settles (a line above it
+ * arriving moves it), and stops at once when the visitor scrolls (the wheel, a
+ * touch, a key, a dragged scrollbar) or presses a key.
  *
  * @param {{toolbarTop: number|null, view?: string}} recorded
+ * @param {HTMLElement|null} main
  * @returns {() => void} Cancels the watch.
  */
-function keepPlace({ toolbarTop, view }) {
+function keepPlace({ toolbarTop, view }, main) {
   const INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown']
   let frame = 0
-  let waiting = TOOLBAR_FRAMES
-  let settling = SETTLE_FRAMES
+  let began = performance.now()
+  let found = false
   let focused = false
+  // Where the page was left by this hook; a scroll anywhere else is the visitor's.
+  let ours = window.scrollY
   const stop = () => {
     cancelAnimationFrame(frame)
     for (const type of INPUTS) window.removeEventListener(type, stop)
+    window.removeEventListener('scroll', onScroll)
+  }
+  function onScroll() {
+    if (Math.abs(window.scrollY - ours) > TOLERANCE) stop()
   }
   const align = (toolbar) => {
     if (typeof toolbarTop !== 'number') return
     const delta = toolbar.getBoundingClientRect().top - toolbarTop
-    if (Math.abs(delta) > TOLERANCE) window.scrollBy(0, delta)
+    if (Math.abs(delta) <= TOLERANCE) return
+    window.scrollBy(0, delta)
+    ours = window.scrollY
   }
   const focusLink = () => {
     const target =
@@ -98,22 +121,32 @@ function keepPlace({ toolbarTop, view }) {
   }
   const tick = () => {
     const toolbar = document.querySelector(TOOLBAR_SELECTOR)
+    const now = performance.now()
     if (!toolbar) {
-      if (waiting-- > 0) frame = requestAnimationFrame(tick)
-      else stop()
+      if (now - began < TOOLBAR_MS) frame = requestAnimationFrame(tick)
+      else {
+        stop()
+        startAtTop(main)
+      }
       return
+    }
+    if (!found) {
+      found = true
+      began = now
     }
     align(toolbar)
     if (!focused) {
       focused = true
       focusLink()
+      announceView(view)
     }
-    if (settling-- > 0) frame = requestAnimationFrame(tick)
+    if (now - began < SETTLE_MS) frame = requestAnimationFrame(tick)
     else stop()
   }
   for (const type of INPUTS) {
     window.addEventListener(type, stop, { passive: true })
   }
+  window.addEventListener('scroll', onScroll, { passive: true })
   tick()
   return stop
 }

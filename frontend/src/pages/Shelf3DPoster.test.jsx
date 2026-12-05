@@ -59,6 +59,7 @@ function mount({ session = 'in', search = '' } = {}) {
     setSeed: vi.fn(),
     game: null,
     setGame: () => {},
+    search: '',
     groups: [],
     toggles: [],
     reset: vi.fn(),

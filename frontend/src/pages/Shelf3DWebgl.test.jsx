@@ -39,6 +39,7 @@ const shelf = (over = {}) => ({
   setSeed: vi.fn(),
   game: null,
   setGame: vi.fn(),
+  search: '',
   groups: [],
   toggles: [],
   reset: vi.fn(),
@@ -87,8 +88,13 @@ describe('Shelf3D with WebGL', () => {
   })
 
   it('carries the whole query into the Cards and Spines links', () => {
-    vi.mocked(useGamesShelf).mockReturnValue(shelf({ itemsRead: { data: [] } }))
-    mount('/shelf/3d?q=zelda+link&status=finished&view=spines')
+    vi.mocked(useGamesShelf).mockReturnValue(
+      shelf({
+        itemsRead: { data: [] },
+        search: '?q=zelda+link&status=finished',
+      }),
+    )
+    mount()
     const group = screen.getByRole('group', {
       name: 'Other views of this shelf',
     })

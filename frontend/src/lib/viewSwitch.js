@@ -13,18 +13,58 @@ export function toolbarTop() {
   return toolbar ? toolbar.getBoundingClientRect().top : null
 }
 
-/** Resolves once the toolbar is in the page, or after `ms`. */
-function toolbarReady(ms = READY_MS) {
+/** The page root each view draws (`data-view-page`): cards and spines are one page. */
+export const pageOf = (view) => (view === '3d' ? '3d' : 'cards')
+
+/**
+ * Resolves once the target view's page root is in the document with its
+ * toolbar inside, or after `ms`. React Router wraps navigation in
+ * `startTransition`, so the old page is still on screen when `navigate`
+ * returns, and both pages draw a toolbar: the page marker tells them apart.
+ */
+export function pageReady(view, ms = READY_MS) {
+  const selector = `[data-view-page="${pageOf(view)}"] ${TOOLBAR_SELECTOR}`
   return new Promise((resolve) => {
     const start = performance.now()
     const check = () => {
-      if (document.querySelector(TOOLBAR_SELECTOR)) resolve()
+      if (document.querySelector(selector)) resolve()
       else if (performance.now() - start > ms) resolve()
       else requestAnimationFrame(check)
     }
     check()
   })
 }
+
+const NAMES = {
+  cards: 'Games shelf, cards view',
+  spines: 'Games shelf, spines view',
+  '3d': '3D shelf',
+}
+
+/**
+ * Says which view the visitor is now on, politely, through one visually hidden
+ * live region (the app has no shared announcer). The text is cleared first so
+ * the same view announced twice is read twice.
+ *
+ * @param {string} view - `cards`, `spines` or `3d`.
+ */
+export function announceView(view) {
+  let region = document.getElementById('view-announcer')
+  if (!region) {
+    region = document.createElement('div')
+    region.id = 'view-announcer'
+    region.className = 'visually-hidden'
+    region.setAttribute('role', 'status')
+    region.setAttribute('aria-live', 'polite')
+    document.body.append(region)
+  }
+  region.textContent = ''
+  const text = NAMES[view]
+  if (text) requestAnimationFrame(() => (region.textContent = text))
+}
+
+// A second switch while one runs navigates directly, with no transition.
+let running = false
 
 /**
  * The query a view link carries to the other view: everything in the current
@@ -53,8 +93,9 @@ export function carriedSearch(search, { spines = false } = {}) {
  * the API navigate directly.
  *
  * React Router's own `viewTransition` needs a data router, and this app uses
- * the declarative one, hence `flushSync` here: the transition's snapshot of
- * the new page is taken when the callback's promise settles.
+ * the declarative one, hence `flushSync` here, and since the router still commits inside
+ * `startTransition` the callback returns `pageReady`: the new page's snapshot is
+ * taken when that promise settles.
  *
  * @param {import('react-router').NavigateFunction} navigate
  * @param {string} to - The target path and query.
@@ -67,21 +108,33 @@ export async function switchView(navigate, to, { load, view } = {}) {
   const state = { viewSwitch: { toolbarTop: toolbarTop(), view } }
   const go = () => navigate(to, { state })
   const animate =
+    !running &&
     typeof document.startViewTransition === 'function' &&
     !window.matchMedia?.(REDUCED).matches
   if (!animate) {
     go()
     return
   }
+  running = true
   try {
     await load?.()
   } catch {
     // The route's own Suspense and error handling take over.
   }
-  document.startViewTransition(async () => {
-    flushSync(go)
-    await toolbarReady()
-  })
+  try {
+    const transition = document.startViewTransition(() => {
+      flushSync(go)
+      return pageReady(view)
+    })
+    // Skipped or interrupted transitions reject these; nothing waits on them.
+    transition.ready?.catch(() => {})
+    transition.updateCallbackDone?.catch(() => {})
+    transition.finished?.catch(() => {}).then(() => (running = false))
+    if (!transition.finished) running = false
+  } catch {
+    running = false
+    go()
+  }
 }
 
 /**
