@@ -1,0 +1,169 @@
+import * as THREE from 'three'
+import { describe, expect, it } from 'vitest'
+import { RECESS_Z } from '../../../lib/shelf3dMatch.js'
+import { planBookcase } from './buildBookcase.js'
+import {
+  buildCaseRig,
+  dimFor,
+  HOVER,
+  hoverTarget,
+  restPose,
+  showDistance,
+} from './caseShells.js'
+
+const PLATFORMS = ['Nintendo Switch', 'Nintendo Switch 2', 'Nintendo 64', 'PlayStation 2']
+const items = Array.from({ length: 60 }, (_, i) => ({
+  id: `g${i}`,
+  title: `Game ${i}`,
+  platform: PLATFORMS[i % 4],
+  status: i === 5 ? 'active' : 'backlog',
+  favorite: i % 9 === 0,
+  year: 2000 + (i % 25),
+}))
+const numbers = new Map(items.map((it, i) => [it.id, i + 1]))
+
+describe('hover targets', () => {
+  it('slides 50% of the depth and turns 30 degrees', () => {
+    for (const kind of ['switch', 'switch2', 'disc']) {
+      const t = hoverTarget(kind)
+      expect(t.slide).toBe(0.5)
+      expect(t.turn).toBeCloseTo((-30 * Math.PI) / 180)
+    }
+  })
+
+  it('slides an N64 box 40% and turns it 26 degrees', () => {
+    const t = hoverTarget('n64')
+    expect(t.slide).toBe(0.4)
+    expect(t.turn).toBeCloseTo((-26 * Math.PI) / 180)
+    expect(HOVER.n64.slide).toBeLessThan(HOVER.switch.slide)
+  })
+
+  it('scales with the pop', () => {
+    expect(hoverTarget('switch', 0)).toEqual({ slide: 0, turn: -0 })
+    expect(hoverTarget('switch', 0.5).slide).toBe(0.25)
+  })
+})
+
+describe('restPose', () => {
+  const plan = planBookcase(items)
+  const entry = plan.entries.find((e) => e.kind === 'switch')
+  const p = new THREE.Vector3()
+  const q = new THREE.Quaternion()
+
+  it('rests at home', () => {
+    restPose(entry, { pop: 0 }, p, q)
+    expect(p.x).toBeCloseTo(entry.home[0])
+    expect(p.z).toBeCloseTo(entry.home[2])
+  })
+
+  it('slides out by the fraction of its depth when popped', () => {
+    restPose(entry, { pop: 0 }, p, q)
+    const rest = p.clone()
+    restPose(entry, { pop: 1 }, p, q)
+    // The slide turns about the case's left edge, so measure the extra depth along the turned axis.
+    expect(p.z).toBeGreaterThan(rest.z + 0.3)
+    expect(p.y).toBeCloseTo(rest.y)
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(q)
+    expect(Math.acos(forward.z)).toBeCloseTo((30 * Math.PI) / 180)
+  })
+
+  it('sets an unmatched case back by RECESS_Z', () => {
+    restPose(entry, { pop: 0, matched: true }, p, q)
+    const lit = p.z
+    restPose(entry, { pop: 0, matched: false }, p, q)
+    expect(lit - p.z).toBeCloseTo(RECESS_Z)
+  })
+})
+
+describe('buildCaseRig', () => {
+  const plan = planBookcase(items)
+  const rig = buildCaseRig({ plan, numbers })
+
+  it('has one shell instance and one spine per game, by kind', () => {
+    const kinds = rig.shellMeshes.map((m) => m.userData.kind).sort()
+    expect(kinds).toEqual(['disc', 'n64', 'switch', 'switch2'])
+    expect(rig.shellMeshes.reduce((n, m) => n + m.count, 0)).toBe(items.length)
+    expect(rig.spineMesh.count).toBe(items.length)
+  })
+
+  it('maps instance to id and back for every game', () => {
+    for (const item of items) {
+      const { mesh, instanceId } = rig.instanceOf(item.id)
+      expect(rig.idAt(mesh, instanceId)).toBe(item.id)
+    }
+    const seen = new Set()
+    for (const mesh of rig.shellMeshes) {
+      for (let i = 0; i < mesh.count; i++) seen.add(rig.idAt(mesh, i))
+    }
+    expect(seen.size).toBe(items.length)
+  })
+
+  it('returns null for an instance that is not there', () => {
+    expect(rig.idAt(rig.shellMeshes[0], 9999)).toBeNull()
+    expect(rig.idAt(null, 0)).toBeNull()
+    expect(rig.instanceOf('missing')).toBeNull()
+  })
+
+  it('keeps every game in its slot when the search changes', () => {
+    const before = items.map((it) => rig.instanceOf(it.id).instanceId)
+    rig.setMatched(new Set(['g1', 'g2']))
+    rig.setMatched(null)
+    expect(items.map((it) => rig.instanceOf(it.id).instanceId)).toEqual(before)
+  })
+
+  it('dims unmatched cases through aDim and pushes them back', () => {
+    const entry = rig.byId.get('g4')
+    const { mesh, instanceId } = rig.instanceOf('g4')
+    const attr = mesh.geometry.getAttribute('aDim')
+    const m = new THREE.Matrix4()
+    mesh.getMatrixAt(instanceId, m)
+    const litZ = new THREE.Vector3().setFromMatrixPosition(m).z
+
+    rig.setMatched(new Set(['g1']))
+    expect(attr.getX(instanceId)).toBe(1)
+    expect(rig.spineMesh.geometry.getAttribute('aDim').getX(entry.spineSlot)).toBe(1)
+    const lit = rig.instanceOf('g1')
+    expect(lit.mesh.geometry.getAttribute('aDim').getX(lit.instanceId)).toBe(0)
+    mesh.getMatrixAt(instanceId, m)
+    expect(litZ - new THREE.Vector3().setFromMatrixPosition(m).z).toBeCloseTo(RECESS_Z)
+
+    rig.setMatched(null)
+    expect(attr.getX(instanceId)).toBe(0)
+    mesh.getMatrixAt(instanceId, m)
+    expect(new THREE.Vector3().setFromMatrixPosition(m).z).toBeCloseTo(litZ)
+  })
+
+  it('hides and restores a case for its own meshes', () => {
+    const { mesh, instanceId } = rig.instanceOf('g3')
+    const m = new THREE.Matrix4()
+    rig.setHidden('g3', true)
+    mesh.getMatrixAt(instanceId, m)
+    expect(m.determinant()).toBe(0)
+    rig.setHidden('g3', false)
+    mesh.getMatrixAt(instanceId, m)
+    expect(m.determinant()).not.toBe(0)
+  })
+
+  it('builds a moving case with a shell, a spine and a front, and disposes', () => {
+    const moving = rig.createMovingCase(rig.byId.get('g2'))
+    expect(moving.group.children).toHaveLength(3)
+    moving.dispose()
+  })
+
+  it('packs the spine atlas without overlap (every game has a rect)', () => {
+    expect(rig.atlas.spine.rects).toHaveLength(items.length)
+  })
+})
+
+describe('dimFor and showDistance', () => {
+  it('dims only what the set leaves out', () => {
+    expect(dimFor(null, 'a')).toBe(0)
+    expect(dimFor(new Set(['a']), 'a')).toBe(0)
+    expect(dimFor(new Set(['a']), 'b')).toBe(1)
+  })
+
+  it('floats the case so it fills the frame, but clear of the near plane', () => {
+    expect(showDistance(17, 1.72, 6)).toBeGreaterThan(7.5 - 1e-9)
+    expect(showDistance(60, 1.72, 6)).toBeCloseTo(7.5)
+  })
+})

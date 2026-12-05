@@ -42,6 +42,7 @@ vi.mock('./room/lighting.js', () => ({
     return b
   },
 }))
+vi.mock('./RoomCases.jsx', () => ({ default: () => null }))
 vi.mock('./SelectionContext.jsx', () => ({
   useShelfSelectionActions: () => ({ deselect() {} }),
 }))

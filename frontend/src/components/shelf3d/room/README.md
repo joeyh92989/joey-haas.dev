@@ -18,6 +18,9 @@ ported from the mockup's `shared/room.js`. Heavy: import only from the lazy
 |---|---|
 | `buildShell.js` | `buildShell(theme)`: floor, walls, skirting, outlet, rug, and the window (frame, sill, sky, blinds as one `InstancedMesh`, and `stripeBars`, an invisible instanced mesh that casts the sun's stripes). Empty `bookcase` and `tvStand` groups mark where later stories add those. Exports `RX`, `BOOKCASE_AT`, `TV_STAND_AT`. |
 | `lighting.js` | `THEMES` (dark = dusk, light = afternoon; colours, intensities, `bg`, `exposure`, `env`), `themeFor(name)` and `buildLighting(theme)`: hemisphere light, the sun (the only shadow caster), the window fill, the lamp and the TV glow. |
+| `buildBookcase.js` | `planBookcase(items)` (pure numbers: three rows, the width that fits every game, each case's place, the Playing game on the easel; the shelf width sets `bookcaseZ`) and `buildBookcase(plan)` (planks, sides, top, plinth, back, easel; the group the cases are added to). `kindOf`, `sizeOf`. The empty `bookcase` mount in `buildShell` is unused now. |
+| `caseShells.js` | `buildCaseRig({ plan, numbers })`: one `InstancedMesh` per kind (Switch clear, Switch 2 red, N64 box, disc keep case), one for all spines from a single atlas and one for the covers on exposed faces; instance to game id both ways (`idAt`, `instanceOf`); `setMatched` (per-instance `aDim`: dark, desaturated, pushed back); `createMovingCase`; `restPose`, `hoverTarget`, `showDistance`. |
+| `spineAtlas.js` | `packRects` (rows, tallest first, stable), `atlasUvs`, `buildAtlas` (Canvas2D tiles; the art is `lib/roomCaseArt.js`). |
 | `tracker.js` | `createTracker()` for the dispose bookkeeping (geometries, materials, textures, instanced meshes), `makeCanvas` (returns a null context where there is no 2D canvas, as in jsdom), seeded `noiseCanvas`. |
 
 A theme flip rebuilds the shell and the rig (the window's sky and blinds
