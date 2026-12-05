@@ -47,7 +47,15 @@ async function artFontsReady() {
 function artKey(items, numbers) {
   return items
     .map((i) =>
-      [i.id, i.platform, i.status, i.title, i.year, i.favorite, numbers.get(i.id)].join(),
+      [
+        i.id,
+        i.platform,
+        i.status,
+        i.title,
+        i.year,
+        i.favorite,
+        numbers.get(i.id),
+      ].join(),
     )
     .join('|')
 }
@@ -58,6 +66,7 @@ const _showPos = new THREE.Vector3()
 const _showQuat = new THREE.Quaternion()
 const _dir = new THREE.Vector3()
 const _up = new THREE.Vector3()
+const _right = new THREE.Vector3()
 const _parentQuat = new THREE.Quaternion()
 const _turn = new THREE.Quaternion()
 const _wobble = new THREE.Quaternion()
@@ -303,20 +312,29 @@ function MovingCase({
       const frameH = 2 * dist * Math.tan((cam.fov * Math.PI) / 360)
       cam.getWorldDirection(_dir)
       _up.setFromMatrixColumn(cam.matrixWorld, 1)
+      _right.setFromMatrixColumn(cam.matrixWorld, 0)
+      // On a wide stage the drawer covers its right edge: float left of centre.
+      const side = cam.aspect > 1.2 ? -frameH * cam.aspect * 0.13 : 0
       _showPos
         .copy(cam.position)
         .addScaledVector(_dir, dist)
+        .addScaledVector(_right, side)
         .addScaledVector(_up, frameH * 0.02)
       parent.worldToLocal(_showPos)
       // The cover (+x of the case) toward the camera, turned a little so the spine shows.
       _showQuat
         .copy(cam.quaternion)
-        .multiply(_turn.setFromEuler(_euler.set(0.05, -Math.PI / 2 + 0.38, 0, 'YXZ')))
+        .multiply(
+          _turn.setFromEuler(_euler.set(0.05, -Math.PI / 2 + 0.38, 0, 'YXZ')),
+        )
       parent.getWorldQuaternion(_parentQuat).invert()
       _showQuat.premultiply(_parentQuat)
       if (!reduced && selected) {
         _showQuat.multiply(
-          _wobble.setFromAxisAngle(Y, Math.sin(state.clock.elapsedTime * 0.7) * SHOW_WOBBLE),
+          _wobble.setFromAxisAngle(
+            Y,
+            Math.sin(state.clock.elapsedTime * 0.7) * SHOW_WOBBLE,
+          ),
         )
       }
       _pos.lerp(_showPos, m.fly)
