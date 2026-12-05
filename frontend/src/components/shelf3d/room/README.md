@@ -27,6 +27,24 @@ A theme flip rebuilds the shell and the rig (the window's sky and blinds
 depend on the theme) and disposes the old ones; `RoomScene` also resets the
 scene's environment intensity, background and tone-mapping exposure.
 
+## Props (#742)
+
+The room's decorative props, ported from the mockup's `room.js`. Each builder
+merges its geometry per material into a few meshes with vertex colours (a
+`createKit` in `buildProps.js`), so the whole set is about 30 draw calls and
+17k triangles. Every mesh has a no-op `raycast`, so none is a pick target and
+none takes focus; the CRT's screen, which is, lives in `../CrtScreen.jsx`.
+
+| File | What |
+|---|---|
+| `buildProps.js` | `buildProps(theme)`: TV stand with four loose cases on its shelf, the CRT body (the screen is `CrtScreen`'s), side table, lamp (an emissive shade and a bulb), beanbag, two framed prints with original abstract art, the outlet's plugs and the cables, and one merged mesh of contact shadows. Returns `{ group, setTheme, dispose }`; `setTheme` retunes the shade, bulb and shadows with no rebuild. Also exports `createKit` (the merge-per-material helper the other builders use), `xf`/`xfs` (transforms), `crtScreenPose()` (where the glass sits) and `STAND`. |
+| `buildN64.js` | `buildN64()`: console (rear hump, cartridge slot, power and reset sliders, expansion lid, four ports), the cartridge (11.6 x 7.5 cm, shoulders, ridges), the three-prong controller and its cable into port one. `setLabel(image)` paints a cover on the cartridge label. No logos. |
+| `buildSwitchDock.js` | `buildSwitchDock()`: the Switch in its dock, with red and blue Joy-Con. |
+
+`RoomProps.jsx` mounts all three, retunes them on a theme flip, and gives the
+cartridge the first N64 game's cover. Leave out of this story: the Hoth scene
+and the rug bricks (#743), and the plant.
+
 ## Units
 
 1 unit = 1 decimetre (10 cm), as in the mockup. The floor is y = 0, the back wall
