@@ -4,7 +4,10 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 const sceneProps = vi.hoisted(() => ({ last: null }))
-vi.mock('../lib/webgl.js', () => ({ hasWebGL: () => true }))
+vi.mock('../lib/webgl.js', () => ({
+  hasWebGL: () => true,
+  isSoftwareGL: () => false,
+}))
 vi.mock('../components/shelf3d/Scene.jsx', () => ({
   default: (props) => {
     sceneProps.last = props

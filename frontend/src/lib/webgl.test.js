@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { hasWebGL, isSoftwareGL } from './webgl.js'
+import { hasWebGL, isSoftwareGL, resetSoftwareGL } from './webgl.js'
 
 function stubContext(impl) {
   return vi
@@ -7,7 +7,10 @@ function stubContext(impl) {
     .mockImplementation(impl)
 }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  resetSoftwareGL()
+})
 
 describe('hasWebGL', () => {
   it('is false when the canvas gives no context (as in jsdom)', () => {
@@ -57,5 +60,11 @@ describe('isSoftwareGL', () => {
     vi.restoreAllMocks()
     stubContext(() => null)
     expect(isSoftwareGL()).toBe(false)
+  })
+  it('probes once and keeps the answer', () => {
+    const spy = stubContext(() => ctx('llvmpipe'))
+    expect(isSoftwareGL()).toBe(true)
+    expect(isSoftwareGL()).toBe(true)
+    expect(spy).toHaveBeenCalledTimes(1)
   })
 })

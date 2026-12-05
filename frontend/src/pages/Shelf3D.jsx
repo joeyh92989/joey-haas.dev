@@ -32,7 +32,7 @@ import { layoutShelf } from '../lib/shelf3dLayout.js'
 import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
-import { hasWebGL } from '../lib/webgl.js'
+import { hasWebGL, isSoftwareGL } from '../lib/webgl.js'
 import { withSearch } from '../lib/searchLink.js'
 
 /** The 3D shelf (#708), behind the `shelf3d` flag (on since #719). */
@@ -53,7 +53,15 @@ export default function Shelf3D() {
   const onPoster = useCallback(() => setTooSlow(true), [])
   // With the room on, the still image replaces both the canvas and the old
   // no-WebGL page, and the list stays beside it.
-  const poster = room && (!webgl || quality.poster || tooSlow)
+  // A CPU rasteriser draws the room at 0.65 to 1 core-second a frame: it gets the
+  // poster up front, with no canvas built, unless `?quality=` asks for the room.
+  const [software] = useState(isSoftwareGL)
+  const poster =
+    room &&
+    (!webgl ||
+      quality.poster ||
+      tooSlow ||
+      (software && quality.pinned === null))
   const [stage, aspect] = useElementAspect()
   const [preset, setPreset] = useState(null)
   const counts = presetCounts(ordered)
@@ -90,7 +98,7 @@ export default function Shelf3D() {
   return (
     <section>
       <PageHeader title="3D shelf" lede={shelf3dCopy.lede} />
-      {!webgl && !room ? (
+      {!webgl && !room && !checking ? (
         fallback
       ) : !itemsRead.data ? (
         <LoadState loading={!failed} failed={failed} onRetry={retry} />

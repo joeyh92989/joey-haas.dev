@@ -5,11 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FLAGS } from '../lib/flags.js'
 
 const { gl, scene } = vi.hoisted(() => ({
-  gl: { ok: true },
+  gl: { ok: true, software: false },
   scene: { props: null },
 }))
 
-vi.mock('../lib/webgl.js', () => ({ hasWebGL: () => gl.ok }))
+vi.mock('../lib/webgl.js', () => ({
+  hasWebGL: () => gl.ok,
+  isSoftwareGL: () => gl.software,
+}))
 vi.mock('../components/shelf3d/Scene.jsx', () => ({
   default: () => <p>old scene</p>,
 }))
@@ -28,6 +31,7 @@ const original = { ...FLAGS }
 afterEach(() => {
   Object.assign(FLAGS, original)
   gl.ok = true
+  gl.software = false
   scene.props = null
 })
 
@@ -120,8 +124,8 @@ describe('the room page: poster routing', () => {
     expect(screen.queryByRole('img', { name: /cozy bedroom/ })).toBeNull()
   })
 
-  it('hands the scene ?q= and ?hud=1', () => {
-    mount({ search: '?q=low&hud=1' })
+  it('hands the scene ?quality= and ?hud=1', () => {
+    mount({ search: '?quality=low&hud=1' })
     expect(scene.props.quality).toEqual({
       pinned: 2,
       hud: true,
@@ -132,5 +136,29 @@ describe('the room page: poster routing', () => {
   it('leaves the HUD off without ?hud=1', () => {
     mount()
     expect(scene.props.quality.hud).toBe(false)
+  })
+
+  it('shows the poster and the list on a software renderer, building no canvas', () => {
+    gl.software = true
+    mount()
+    expect(
+      screen.getByRole('img', { name: /cozy bedroom/ }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('room scene')).toBeNull()
+    expect(scene.props).toBeNull()
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+  })
+
+  it('lets ?quality= bring the live room back on a software renderer', () => {
+    gl.software = true
+    mount({ search: '?quality=high' })
+    expect(screen.getByText('room scene')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /cozy bedroom/ })).toBeNull()
+  })
+
+  it('does not treat ?q= (the search box) as a quality switch', () => {
+    gl.software = true
+    mount({ search: '?q=high' })
+    expect(screen.queryByText('room scene')).toBeNull()
   })
 })

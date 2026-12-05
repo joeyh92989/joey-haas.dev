@@ -32,18 +32,26 @@ export function isSoftwareRenderer(context) {
   }
 }
 
+let softwareMemo
 /**
- * Whether a fresh WebGL 2 context here is drawn by the CPU. The probe context
- * is released at once. False where WebGL is missing or cannot say.
+ * Whether a fresh WebGL 2 context here is drawn by the CPU. Probed once per
+ * page load (the answer is kept), and the probe context is released at once.
+ * False where WebGL is missing or cannot say.
  */
 export function isSoftwareGL() {
+  if (softwareMemo !== undefined) return softwareMemo
   try {
     const gl = document.createElement('canvas').getContext('webgl2')
     if (!gl) return false
-    const software = isSoftwareRenderer(gl)
+    softwareMemo = isSoftwareRenderer(gl)
     gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return software
+    return softwareMemo
   } catch {
     return false
   }
+}
+
+/** Forgets the memo; for tests. */
+export function resetSoftwareGL() {
+  softwareMemo = undefined
 }

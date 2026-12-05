@@ -3,7 +3,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../lib/webgl.js', () => ({ hasWebGL: () => true }))
+vi.mock('../lib/webgl.js', () => ({
+  hasWebGL: () => true,
+  isSoftwareGL: () => false,
+}))
 vi.mock('../components/shelf3d/Scene.jsx', () => ({
   default: ({ layout, items, preset }) => (
     <p>
