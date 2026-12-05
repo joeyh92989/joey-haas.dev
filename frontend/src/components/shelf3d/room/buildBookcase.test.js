@@ -38,7 +38,9 @@ describe('planBookcase', () => {
   it('places every game, in the order given', () => {
     expect(plan.entries).toHaveLength(109)
     expect(plan.entries.map((e) => e.id)).toEqual(items.map((i) => i.id))
-    expect(plan.entries.every((e) => e && e.home.every(Number.isFinite))).toBe(true)
+    expect(plan.entries.every((e) => e && e.home.every(Number.isFinite))).toBe(
+      true,
+    )
   })
 
   it('uses three rows and puts the Playing game on the easel', () => {
@@ -49,7 +51,9 @@ describe('planBookcase', () => {
     expect(easel.mode).toBe('face')
     expect(easel.home[1]).toBeGreaterThan(plan.shelfH)
     expect(
-      plan.entries.filter((e) => e.mode === 'stand').every((e) => e.row >= 0 && e.row < 3),
+      plan.entries
+        .filter((e) => e.mode === 'stand')
+        .every((e) => e.row >= 0 && e.row < 3),
     ).toBe(true)
   })
 
@@ -89,7 +93,10 @@ describe('buildBookcase', () => {
     // 3 planks + 2 sides + top + plinth + back + 3 easel parts
     expect(built.group.children).toHaveLength(11)
     let disposed = 0
-    built.group.children[0].geometry.addEventListener('dispose', () => disposed++)
+    built.group.children[0].geometry.addEventListener(
+      'dispose',
+      () => disposed++,
+    )
     built.dispose()
     expect(disposed).toBe(1)
   })

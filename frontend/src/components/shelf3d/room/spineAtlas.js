@@ -46,7 +46,12 @@ export function atlasUvs({ rects, width, height }) {
   const uvs = new Float32Array(rects.length * 4)
   rects.forEach((r, i) => {
     uvs.set(
-      [r.x / width, 1 - (r.y + r.height) / height, r.width / width, r.height / height],
+      [
+        r.x / width,
+        1 - (r.y + r.height) / height,
+        r.width / width,
+        r.height / height,
+      ],
       i * 4,
     )
   })

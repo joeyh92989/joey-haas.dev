@@ -4,6 +4,8 @@ import { RECESS_Z } from '../../../lib/shelf3dMatch.js'
 import { planBookcase } from './buildBookcase.js'
 import {
   buildCaseRig,
+  caseGoals,
+  stepCaseMotion,
   dimFor,
   HOVER,
   hoverTarget,
@@ -11,7 +13,12 @@ import {
   showDistance,
 } from './caseShells.js'
 
-const PLATFORMS = ['Nintendo Switch', 'Nintendo Switch 2', 'Nintendo 64', 'PlayStation 2']
+const PLATFORMS = [
+  'Nintendo Switch',
+  'Nintendo Switch 2',
+  'Nintendo 64',
+  'PlayStation 2',
+]
 const items = Array.from({ length: 60 }, (_, i) => ({
   id: `g${i}`,
   title: `Game ${i}`,
@@ -121,11 +128,15 @@ describe('buildCaseRig', () => {
 
     rig.setMatched(new Set(['g1']))
     expect(attr.getX(instanceId)).toBe(1)
-    expect(rig.spineMesh.geometry.getAttribute('aDim').getX(entry.spineSlot)).toBe(1)
+    expect(
+      rig.spineMesh.geometry.getAttribute('aDim').getX(entry.spineSlot),
+    ).toBe(1)
     const lit = rig.instanceOf('g1')
     expect(lit.mesh.geometry.getAttribute('aDim').getX(lit.instanceId)).toBe(0)
     mesh.getMatrixAt(instanceId, m)
-    expect(litZ - new THREE.Vector3().setFromMatrixPosition(m).z).toBeCloseTo(RECESS_Z)
+    expect(litZ - new THREE.Vector3().setFromMatrixPosition(m).z).toBeCloseTo(
+      RECESS_Z,
+    )
 
     rig.setMatched(null)
     expect(attr.getX(instanceId)).toBe(0)
@@ -151,7 +162,24 @@ describe('buildCaseRig', () => {
   })
 
   it('packs the spine atlas without overlap (every game has a rect)', () => {
-    expect(rig.atlas.spine.rects).toHaveLength(items.length)
+    const { rects, width, height } = rig.atlas.spine
+    expect(rects).toHaveLength(items.length)
+    for (const r of rects) {
+      expect(r.x + r.width).toBeLessThanOrEqual(width)
+      expect(r.y + r.height).toBeLessThanOrEqual(height)
+    }
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i]
+        const b = rects[j]
+        const apart =
+          a.x + a.width <= b.x ||
+          b.x + b.width <= a.x ||
+          a.y + a.height <= b.y ||
+          b.y + b.height <= a.y
+        expect(apart).toBe(true)
+      }
+    }
   })
 })
 
@@ -165,5 +193,25 @@ describe('dimFor and showDistance', () => {
   it('floats the case so it fills the frame, but clear of the near plane', () => {
     expect(showDistance(17, 1.72, 6)).toBeGreaterThan(7.5 - 1e-9)
     expect(showDistance(60, 1.72, 6)).toBeCloseTo(7.5)
+  })
+})
+
+describe('stepCaseMotion', () => {
+  it('moves toward the goals and reports rest only when it gets there', () => {
+    const m = { pop: 0, vpop: 0, fly: 0, vfly: 0 }
+    const goals = caseGoals({ active: true, selected: false })
+    expect(goals).toEqual({ pop: 1, fly: 0 })
+    expect(stepCaseMotion(m, goals, 1 / 60)).toBe(false)
+    expect(m.pop).toBeGreaterThan(0)
+    for (let i = 0; i < 600; i++) stepCaseMotion(m, goals, 1 / 60)
+    expect(stepCaseMotion(m, goals, 1 / 60)).toBe(true)
+    expect(m).toEqual({ pop: 1, vpop: 0, fly: 0, vfly: 0 })
+  })
+
+  it('snaps in one step under reduced motion', () => {
+    const m = { pop: 0, vpop: 0, fly: 0, vfly: 0 }
+    const goals = caseGoals({ active: true, selected: true })
+    expect(stepCaseMotion(m, goals, 1 / 60, true)).toBe(true)
+    expect(m.fly).toBe(1)
   })
 })

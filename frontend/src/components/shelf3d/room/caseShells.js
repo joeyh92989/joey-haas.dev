@@ -11,6 +11,7 @@ import {
 import { FRONT_Z, sizeOf } from './buildBookcase.js'
 import { buildAtlas } from './spineAtlas.js'
 import { createTracker, makeCanvas } from './tracker.js'
+import { snap, step } from '../../../lib/spring.js'
 
 const DEG = Math.PI / 180
 
@@ -28,13 +29,50 @@ export const HOVER = {
 /** The Playing game on its easel lifts out along its `out` vector by this much. */
 const FACE_LIFT = 0.22
 
-/** How far into an unmatched case's colours the dim reaches (0 to 1, in the shader). */
-export const DIM_FACTOR = 1
-
 /** How far a hovered case has slid and turned at `pop` (0 to 1). */
 export function hoverTarget(kind, pop = 1) {
   const h = HOVER[kind] ?? HOVER.disc
   return { slide: h.slide * pop, turn: -h.turn * pop }
+}
+
+/**
+ * Where a case's spring is headed: popped out while hovered or selected, flown
+ * to the middle of the frame while selected.
+ */
+export function caseGoals({ active, selected }) {
+  return { pop: active || selected ? 1 : 0, fly: selected ? 1 : 0 }
+}
+
+const REST_DISTANCE = 1e-3
+const REST_SPEED = 1e-2
+
+/**
+ * Steps a case's hover (`pop`) and flight (`fly`) springs by `dt` seconds
+ * (`lib/spring.js`; reduced motion snaps) and writes them back to `motion`
+ * (`{ pop, vpop, fly, vfly }`). Returns true once both are at rest on their
+ * goals, so a demand-driven frame loop asks for another frame only while this
+ * returns false.
+ */
+export function stepCaseMotion(motion, goals, dt, reduced = false) {
+  const move = reduced ? snap : step
+  const p = move(motion.pop, motion.vpop, goals.pop, dt)
+  const f = move(motion.fly, motion.vfly, goals.fly, dt)
+  motion.pop = p.value
+  motion.vpop = p.velocity
+  motion.fly = f.value
+  motion.vfly = f.velocity
+  const resting =
+    Math.abs(motion.pop - goals.pop) < REST_DISTANCE &&
+    Math.abs(motion.fly - goals.fly) < REST_DISTANCE &&
+    Math.abs(motion.vpop) < REST_SPEED &&
+    Math.abs(motion.vfly) < REST_SPEED
+  if (resting) {
+    motion.pop = goals.pop
+    motion.vpop = 0
+    motion.fly = goals.fly
+    motion.vfly = 0
+  }
+  return resting
 }
 
 /** Per-instance dim (0 lit, 1 dimmed) for a game under the `matched` set. */
@@ -425,10 +463,11 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
   }
 
   /* ---- the moving case: its own meshes, with a cover face ---- */
-  function createMovingCase(entry) {
+  function createMovingCase(entry, group = new THREE.Group()) {
     const own = createTracker()
-    const group = new THREE.Group()
     group.name = `case-${entry.id}`
+    // Pointer events on the moving meshes name their game here.
+    group.userData.caseId = entry.id
     const shellMat = own.material(shellMaterial(entry.kind))
     if (entry.kind === 'n64') shellMat.color.copy(cardColour(entry))
     const clips = [withClip(shellMat)]
@@ -525,7 +564,10 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
           else u.uClip.value.set(1e5, FRONT_Z, 0)
         }
       },
-      dispose: own.dispose,
+      dispose() {
+        group.remove(...group.children)
+        own.dispose()
+      },
     }
   }
 

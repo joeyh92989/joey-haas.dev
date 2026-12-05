@@ -121,7 +121,10 @@ export function planBookcase(items) {
       const x0 = -width / 2 + p.left
       const right = x0 + t
       const z =
-        FRONT_Z - d / 2 - random() * 0.05 - (hashId(item.id) % 13 === 0 ? 0.09 : 0)
+        FRONT_Z -
+        d / 2 -
+        random() * 0.05 -
+        (hashId(item.id) % 13 === 0 ? 0.09 : 0)
       const next = list[j + 1]
       byId.set(item.id, {
         id: item.id,
@@ -132,7 +135,10 @@ export function planBookcase(items) {
         row: r,
         home: [
           right - (t / 2) * Math.cos(tilt) + (h / 2) * Math.sin(tilt),
-          plankTop(r) + 0.002 + (t / 2) * Math.sin(tilt) + (h / 2) * Math.cos(tilt),
+          plankTop(r) +
+            0.002 +
+            (t / 2) * Math.sin(tilt) +
+            (h / 2) * Math.cos(tilt),
           z,
         ],
         tilt,
@@ -140,7 +146,11 @@ export function planBookcase(items) {
         out: [0, 0, 1],
         exposed: !next || next.size[1] < h - 0.05,
         clip: next
-          ? { x: x0 + t + 0.004, y: plankTop(r) + next.size[1] + 0.02 }
+          ? {
+              // A leaning case's top overhangs its right edge by h sin(tilt).
+              x: x0 + t + 0.004 + h * Math.sin(tilt),
+              y: plankTop(r) + next.size[1] + 0.02,
+            }
           : null,
       })
     })
@@ -194,10 +204,11 @@ export function planBookcase(items) {
  * Returns `{ group, dispose }`.
  *
  * @param {ReturnType<typeof planBookcase>} plan
+ * @param {THREE.Group} [group] An existing group to fill (R3F mounts it as a
+ *   `primitive` before the effect builds into it).
  */
-export function buildBookcase(plan) {
+export function buildBookcase(plan, group = new THREE.Group()) {
   const track = createTracker()
-  const group = new THREE.Group()
   group.name = 'bookcase'
   group.position.set(SHELF_X, 0, plan.shelfZ)
   group.rotation.y = -Math.PI / 2
@@ -210,7 +221,13 @@ export function buildBookcase(plan) {
   const rbox = (w, h, d, material, x, y, z, r = 0.03) => {
     const mesh = new THREE.Mesh(
       track.geometry(
-        new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01)),
+        new RoundedBoxGeometry(
+          w,
+          h,
+          d,
+          2,
+          Math.min(r, w / 2.01, h / 2.01, d / 2.01),
+        ),
       ),
       material,
     )
@@ -228,7 +245,16 @@ export function buildBookcase(plan) {
   for (const s of [-1, 1]) {
     rbox(SIDE, shelfH, DEPTH, finish, s * (W / 2 + SIDE / 2), shelfH / 2, zc)
   }
-  rbox(W + SIDE * 2 + 0.12, 0.22, DEPTH + 0.08, finish, 0, shelfH - 0.11, zc + 0.02, 0.04)
+  rbox(
+    W + SIDE * 2 + 0.12,
+    0.22,
+    DEPTH + 0.08,
+    finish,
+    0,
+    shelfH - 0.11,
+    zc + 0.02,
+    0.04,
+  )
   rbox(W, PLINTH, 0.14, finish, 0, PLINTH / 2, DEPTH - 0.25, 0.02)
   const backing = new THREE.Mesh(
     track.geometry(new THREE.BoxGeometry(W, shelfH - 0.2, 0.06)),
@@ -254,5 +280,11 @@ export function buildBookcase(plan) {
   )
   rest.rotation.x = -lean
 
-  return { group, dispose: track.dispose }
+  return {
+    group,
+    dispose() {
+      group.remove(...group.children)
+      track.dispose()
+    },
+  }
 }
