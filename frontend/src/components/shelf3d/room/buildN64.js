@@ -6,7 +6,7 @@ import { createTracker, makeCanvas } from './tracker.js'
 export const N64_AT = { x: 4.55, z: 5.9, ry: -0.5 }
 export const PAD_AT = { x: 0.25, z: 8.7, ry: -0.85 }
 
-const LABEL = { w: 172, h: 92 }
+const LABEL = { w: 184, h: 90 }
 
 const BODY = { color: 0x4b4a53, rough: 0.75 }
 const BODY2 = { color: 0x55545e, rough: 0.75 }
@@ -69,6 +69,62 @@ function padShape() {
   return s
 }
 
+/**
+ * The cartridge, to real proportions (11.6 x 7.5 x 1.8 cm, 1 unit = 10 cm; the
+ * mockup's `cart.js`): the top edge is one arc across the whole width, the
+ * front plate has a hole that is the label well, and the bottom steps in to a
+ * narrower tongue with the connector edge.
+ */
+const CART = {
+  w: 1.16,
+  h: 0.75,
+  t: 0.18,
+  shoulder: 0.66, // the top edge's height at the sides; the crown is at `h`
+  tongueW: 1.0,
+  tongueH: 0.1,
+  stepH: 0.15,
+  plate: 0.03, // the front plate's thickness = the label well's depth
+  well: { x: 0.44, y0: 0.25, inset: 0.07 },
+}
+
+/** Points along a circular arc from +x to -x (ends included). */
+function cartArc({ r, cy }, x, n) {
+  const pts = []
+  for (let i = 0; i <= n; i++) {
+    const px = x - (2 * x * i) / n
+    pts.push([px, cy + Math.sqrt(r * r - px * px)])
+  }
+  return pts
+}
+
+/** The cartridge's outline and its label well, as [x, y] points. */
+function cartOutlines() {
+  const hw = CART.w / 2
+  const tw = CART.tongueW / 2
+  const s = CART.h - CART.shoulder
+  const r = (hw * hw + s * s) / (2 * s)
+  const top = { r, cy: CART.h - r }
+  const body = [
+    [-tw, 0],
+    [tw, 0],
+    [tw, CART.tongueH],
+    [hw, CART.stepH],
+    ...cartArc(top, hw, 10),
+    [-hw, CART.stepH],
+    [-tw, CART.tongueH],
+  ]
+  const wx = CART.well.x
+  const well = [
+    [-wx, CART.well.y0],
+    [wx, CART.well.y0],
+    ...cartArc({ r: r - CART.well.inset, cy: top.cy }, wx, 6),
+  ]
+  return { body, well }
+}
+
+const shapeOf = (pts) =>
+  new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))
+
 /** Paints the plain label shown before (or without) a cover: dark blue with two original bars. */
 function paintBlankLabel(context) {
   context.fillStyle = '#20264f'
@@ -80,8 +136,10 @@ function paintBlankLabel(context) {
 }
 
 /**
- * Paints a cover onto the cartridge label: scaled to fill, top-biased (the
- * art sits near the top of a portrait cover), with a thin black border.
+ * Paints a cover onto the cartridge label. A landscape cover fills the label,
+ * top-biased. A portrait one would crop to a thin strip, so it is drawn whole
+ * and centred over a darkened, blurred copy of itself (the show view's trick:
+ * a tiny copy scaled up). A thin black border goes on last.
  *
  * @param {CanvasRenderingContext2D} context
  * @param {{ width: number, height: number } | null} image
@@ -90,14 +148,39 @@ export function paintCartLabel(context, image) {
   context.fillStyle = '#20264f'
   context.fillRect(0, 0, LABEL.w, LABEL.h)
   if (!image) return paintBlankLabel(context)
-  const sc = Math.max(LABEL.w / image.width, LABEL.h / image.height)
-  context.drawImage(
-    image,
-    (LABEL.w - image.width * sc) / 2,
-    (LABEL.h - image.height * sc) * 0.3,
-    image.width * sc,
-    image.height * sc,
-  )
+  const aspect = image.width / image.height
+  if (aspect >= 1.5) {
+    const sc = Math.max(LABEL.w / image.width, LABEL.h / image.height)
+    context.drawImage(
+      image,
+      (LABEL.w - image.width * sc) / 2,
+      (LABEL.h - image.height * sc) * 0.3,
+      image.width * sc,
+      image.height * sc,
+    )
+  } else {
+    const { canvas: tiny, context: tg } = makeCanvas(16, 8)
+    if (tg) {
+      tg.drawImage(
+        image,
+        0,
+        image.height * 0.2,
+        image.width,
+        image.height * 0.5,
+        0,
+        0,
+        16,
+        8,
+      )
+      context.imageSmoothingQuality = 'high'
+      context.drawImage(tiny, -8, -4, LABEL.w + 16, LABEL.h + 8)
+      context.fillStyle = 'rgba(16,12,40,.45)'
+      context.fillRect(0, 0, LABEL.w, LABEL.h)
+    }
+    const ch = LABEL.h - 8
+    const cw = Math.min(LABEL.w - 8, ch * aspect)
+    context.drawImage(image, (LABEL.w - cw) / 2, 4, cw, ch)
+  }
   context.strokeStyle = '#111'
   context.lineWidth = 3
   context.strokeRect(1.5, 1.5, LABEL.w - 3, LABEL.h - 3)
@@ -202,50 +285,96 @@ export function buildN64() {
     cart.position.copy(at)
     cart.rotation.y = N64_AT.ry
     const kit = createKit(track)
-    const cw = 0.58
-    const chh = 0.75
-    const cr = 0.17
-    const shape = new THREE.Shape()
-    shape.moveTo(-cw, 0)
-    shape.lineTo(cw, 0)
-    shape.lineTo(cw, chh - cr)
-    shape.quadraticCurveTo(cw, chh, cw - cr, chh)
-    shape.lineTo(-cw + cr, chh)
-    shape.quadraticCurveTo(-cw, chh, -cw, chh - cr)
-    shape.lineTo(-cw, 0)
-    const g = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.13,
+    const { body: outline, well } = cartOutlines()
+    const zBack = -CART.t / 2
+    const zFront = CART.t / 2
+    const zSeam = zFront - CART.plate
+    // back shell: a small bevel, so the seam with the front plate shows as a
+    // line round the cartridge
+    const bevel = 0.012
+    const shell = new THREE.ExtrudeGeometry(shapeOf(outline), {
+      depth: zSeam - zBack - bevel * 2,
       bevelEnabled: true,
-      bevelSize: 0.025,
-      bevelThickness: 0.025,
+      bevelSize: bevel,
+      bevelOffset: -bevel,
+      bevelThickness: bevel,
       bevelSegments: 1,
-      curveSegments: 6,
+      curveSegments: 1,
     })
-    g.translate(0, 0, -0.065)
-    kit.add(g, { color: 0x9d9fa8, rough: 0.55 })
+    shell.translate(0, 0, zBack + bevel)
+    const CART_GREY = { color: 0x9d9fa8, rough: 0.55 }
+    kit.add(shell, CART_GREY)
+    // front plate, with the label well cut through it
+    const plateShape = shapeOf(outline)
+    plateShape.holes.push(
+      new THREE.Path(well.map(([x, y]) => new THREE.Vector2(x, y))),
+    )
+    kit.add(
+      new THREE.ExtrudeGeometry(plateShape, {
+        depth: CART.plate,
+        bevelEnabled: false,
+        curveSegments: 1,
+      }).translate(0, 0, zSeam),
+      CART_GREY,
+    )
+    // grip ridges on the upper sides: beside the label on the front, wider on the back
+    const RIDGE = { color: 0x82848d, rough: 0.55 }
     for (const sx of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
-        kit.rbox(
-          0.085,
-          0.022,
-          0.02,
-          { color: 0x82848d, rough: 0.55 },
-          0,
-          xf(sx * 0.51, 0.36 + i * 0.06, 0.092),
+        const y = 0.34 + i * 0.062
+        kit.add(
+          new THREE.BoxGeometry(0.095, 0.026, 0.012),
+          RIDGE,
+          xf(sx * 0.515, y, zFront + 0.005),
         )
+        if (i % 2 === 0) {
+          kit.add(
+            new THREE.BoxGeometry(0.2, 0.026, 0.012),
+            RIDGE,
+            xf(sx * 0.45, y + 0.031, zBack - 0.005),
+          )
+        }
       }
     }
+    // the connector edge: a dark slot in the underside of the tongue, gold contacts in it
+    kit.add(
+      new THREE.BoxGeometry(CART.tongueW - 0.1, 0.03, CART.t - 0.07),
+      DEEP,
+      xf(0, 0.005, 0),
+    )
+    kit.add(
+      new THREE.PlaneGeometry(CART.tongueW - 0.22, 0.03).rotateX(Math.PI / 2),
+      { color: 0xc9a23c, rough: 0.35 },
+      xf(0, -0.011, 0),
+    )
     kit.build(cart)
+    // the label, cut to the well and lying on its floor
+    const labelGeo = track.geometry(new THREE.ShapeGeometry(shapeOf(well)))
+    const lp = labelGeo.attributes.position
+    const lu = labelGeo.attributes.uv
+    const lx = CART.well.x
+    const ly0 = CART.well.y0
+    const ly1 = Math.max(...well.map((p) => p[1]))
+    for (let i = 0; i < lp.count; i++) {
+      lu.setXY(
+        i,
+        (lp.getX(i) + lx) / (2 * lx),
+        (lp.getY(i) - ly0) / (ly1 - ly0),
+      )
+    }
     const label = inert(
       new THREE.Mesh(
-        track.geometry(new THREE.PlaneGeometry(0.86, 0.46)),
+        labelGeo,
         track.material(
-          new THREE.MeshStandardMaterial({ map: labelTexture, roughness: 0.5 }),
+          new THREE.MeshStandardMaterial({
+            map: labelTexture,
+            roughness: 0.45,
+          }),
         ),
       ),
     )
     label.name = 'label'
-    label.position.set(0, 0.46, 0.092)
+    label.position.set(0, 0, zSeam + 0.003)
     cart.add(label)
   }
 

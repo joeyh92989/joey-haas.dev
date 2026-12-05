@@ -1,4 +1,10 @@
 // Words for the 3D shelf (#708).
+// The cartridge's game until an N64 game has a play date (#755).
+export const shelf3dCartridgeFallback = {
+  slug: 'body-harvest',
+  title: 'Body Harvest',
+}
+
 export const shelf3dCopy = {
   lede: 'My games on a 3D bookshelf.',
   fallbackTitle: 'The 3D shelf needs WebGL, and this browser has none.',

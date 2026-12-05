@@ -43,11 +43,11 @@ none takes focus; the CRT's screen, which is, lives in `../CrtScreen.jsx`.
 | File | What |
 |---|---|
 | `buildProps.js` | `buildProps(theme)`: TV stand with four loose cases on its shelf, the CRT body (the screen is `CrtScreen`'s), side table, lamp (an emissive shade and a bulb), beanbag, two framed prints with original abstract art, the outlet's plugs and the cables, and one merged mesh of contact shadows. Returns `{ group, setTheme, dispose }`; `setTheme` retunes the shade, bulb and shadows with no rebuild. Also exports `createKit` (the merge-per-material helper the other builders use), `xf`/`xfs` (transforms), `crtScreenPose()` (where the glass sits) and `STAND`. |
-| `buildN64.js` | `buildN64()`: console (rear hump, cartridge slot, power and reset sliders, expansion lid, four ports), the cartridge (11.6 x 7.5 cm, shoulders, ridges), the three-prong controller and its cable into port one. `setLabel(image)` paints a cover on the cartridge label. No logos. |
+| `buildN64.js` | `buildN64()`: console (rear hump, cartridge slot, power and reset sliders, expansion lid, four ports), the cartridge (11.6 x 7.5 x 1.8 cm: one arc across the top, a recessed label well in a front plate, grip ridges on the upper sides front and back, a narrower tongue with the connector edge; under 500 triangles, a test counts them), the three-prong controller and its cable into port one. `setLabel(image)` paints a cover on the label: a portrait cover is drawn whole over a blurred, darkened copy of itself. No logos. |
 | `buildSwitchDock.js` | `buildSwitchDock()`: the Switch in its dock, with red and blue Joy-Con. |
 
 `RoomProps.jsx` mounts all three, retunes them on a theme flip, and gives the
-cartridge the first N64 game's cover. Leave out of this story: the Hoth scene
+cartridge the cover of `cartridgeGame(items)`: the N64 game with the latest `last_played_on` / `playing_since`, else Body Harvest (`shelf3dCartridgeFallback` in `content/shelf3d.js`), else Banjo-Kazooie or the first N64 game with a cover. Leave out of this story: the Hoth scene
 and the rug bricks (#743), and the plant.
 
 ## Units

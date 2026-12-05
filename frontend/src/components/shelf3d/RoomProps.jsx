@@ -1,5 +1,6 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { shelf3dCartridgeFallback } from '../../content/shelf3d.js'
 import { createCoverCache } from '../../lib/coverCache.js'
 import CrtScreen from './CrtScreen.jsx'
 import { disposeCover, loadCover } from './coverLoader.js'
@@ -8,16 +9,33 @@ import { buildProps } from './room/buildProps.js'
 import { buildSwitchDock } from './room/buildSwitchDock.js'
 import { themeFor } from './room/lighting.js'
 
+/** The day a game was last played or started: the later of the two, or ''. */
+const playedOn = (item) =>
+  [item.last_played_on, item.playing_since].filter(Boolean).sort().pop() ?? ''
+
 /**
- * The N64 game whose cover labels the cartridge: Banjo-Kazooie when it is in
- * the collection (the mockup's choice), else the first N64 game with a cover.
+ * The N64 game whose cover labels the cartridge: the one played most recently
+ * (`last_played_on` or `playing_since`, whichever is later; `finished_at` is
+ * not used, the N64 finish dates are approximate). With no play date on any,
+ * Body Harvest; with none of that, Banjo-Kazooie, else the first N64 game with
+ * a cover.
  */
 export function cartridgeGame(items) {
   const n64 = (items ?? []).filter(
     (item) => item.platform === 'Nintendo 64' && item.cover_url,
   )
+  const latest = n64
+    .filter((item) => playedOn(item))
+    .sort((a, b) => playedOn(b).localeCompare(playedOn(a)))[0]
+  if (latest) return latest
+  const { slug, title } = shelf3dCartridgeFallback
   return (
-    n64.find((item) => /^banjo-kazooie\b/i.test(item.title ?? '')) ?? n64[0]
+    n64.find((item) => item.slug === slug) ??
+    n64.find(
+      (item) => (item.title ?? '').toLowerCase() === title.toLowerCase(),
+    ) ??
+    n64.find((item) => /^banjo-kazooie\b/i.test(item.title ?? '')) ??
+    n64[0]
   )
 }
 

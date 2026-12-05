@@ -57,6 +57,72 @@ describe('cartridgeGame', () => {
     expect(cartridgeGame(items).id).toBe(3)
     expect(cartridgeGame([])).toBeUndefined()
   })
+  it('picks the N64 game played most recently, by either date', () => {
+    const items = [
+      {
+        id: 1,
+        platform: 'Nintendo 64',
+        cover_url: 'a',
+        last_played_on: '2026-03-01',
+      },
+      {
+        id: 2,
+        platform: 'Nintendo 64',
+        cover_url: 'b',
+        playing_since: '2026-05-01',
+        last_played_on: '2026-04-01',
+      },
+      {
+        id: 3,
+        platform: 'Nintendo 64',
+        cover_url: 'c',
+        finished_at: '2026-12-01',
+      },
+      {
+        id: 4,
+        platform: 'Nintendo Switch',
+        cover_url: 'd',
+        last_played_on: '2026-12-01',
+      },
+    ]
+    expect(cartridgeGame(items).id).toBe(2)
+  })
+  it('falls back to Body Harvest when no N64 game has a play date', () => {
+    const items = [
+      {
+        id: 1,
+        title: 'Banjo-Kazooie',
+        platform: 'Nintendo 64',
+        cover_url: 'x',
+      },
+      { id: 2, title: 'Body Harvest', platform: 'Nintendo 64', cover_url: 'y' },
+    ]
+    expect(cartridgeGame(items).id).toBe(2)
+    const bySlug = [
+      { id: 5, title: 'Other', platform: 'Nintendo 64', cover_url: 'x' },
+      {
+        id: 6,
+        slug: 'body-harvest',
+        title: 'BH',
+        platform: 'Nintendo 64',
+        cover_url: 'y',
+      },
+    ]
+    expect(cartridgeGame(bySlug).id).toBe(6)
+  })
+  it('keeps the old rule when there is no play date and no Body Harvest', () => {
+    const items = [
+      { id: 1, title: 'Star Fox 64', platform: 'Nintendo 64', cover_url: 'x' },
+      {
+        id: 2,
+        title: 'Banjo-Kazooie',
+        platform: 'Nintendo 64',
+        cover_url: 'y',
+      },
+    ]
+    expect(cartridgeGame(items).id).toBe(2)
+    expect(cartridgeGame(items.slice(0, 1)).id).toBe(1)
+  })
   it('prefers Banjo-Kazooie when it is in the collection', () => {
     const items = [
       { id: 1, title: 'Star Fox 64', platform: 'Nintendo 64', cover_url: 'x' },
