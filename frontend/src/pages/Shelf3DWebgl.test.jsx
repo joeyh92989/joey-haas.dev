@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../lib/webgl.js', () => ({ hasWebGL: () => true }))
@@ -49,7 +49,11 @@ const games = [
 function mount() {
   return render(
     <MemoryRouter>
-      <Shelf3D />
+      <Routes>
+        <Route element={<Outlet context={{ session: 'out' }} />}>
+          <Route path="*" element={<Shelf3D />} />
+        </Route>
+      </Routes>
     </MemoryRouter>,
   )
 }

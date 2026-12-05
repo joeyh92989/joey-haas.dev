@@ -10,6 +10,9 @@ reaches the entry chunk.
 | File | What |
 |---|---|
 | `Scene.jsx` | The `<Canvas>` (`flat`, so no tone mapping): one key light plus ambient, no shadows, `--bg` behind it. Takes `layout`, `items` (all games, #718), `numbers`, `matched` (passed through `Bookcase` to `Cases`); fills its parent, which sets the canvas shape (`Shelf3D` measures it and passes `aspect` to `layoutShelf`). |
+| `RoomScene.jsx` | The cozy-room canvas (`shelf3dRoom` flag, #747), swapped in for `Scene.jsx` by `pages/Shelf3D.jsx`: shadows, ACES tone mapping, a PMREM `RoomEnvironment`, dpr up to 2, the same lost-context line and `role="img"` wrapper. Takes `Scene`'s props and ignores them until the bookcase story. A theme flip rebuilds the shell and lighting from `room/` and disposes the old. |
+| `RoomCamera.jsx` | The room's fixed camera: the mockup's desktop `room` view and portrait `hero` view (chosen by the canvas aspect), about 1.8 degrees of eased pointer parallax on fine pointers (off under reduced motion). No controls: nothing captures touch or wheel. Not used by `Scene`. |
+| `room/` | Plain-three builders for the room (`buildShell`, `buildLighting`); see `room/README.md`. |
 | `FitCamera.jsx` | Fits the camera to the frame (`frameOf(layout)`), eye slightly above its centre, and points the controls at it. Refits when the frame or the canvas's aspect bucket (0.1) changes, so a small resize keeps the visitor's orbit. |
 | `Bookcase.jsx` | Frame (planks, ceiling, sides, backplate) from a `layoutShelf` layout, plus `<Cases>`. Exports `frameOf(layout)`. |
 | `Cases.jsx` | Maps the layout's slots to `<Case>`, keyed by game id. Takes `matched` (`matchSet`: a Set of lit ids, or null for all) and hands each case the boolean `isMatched(matched, id)`, so a search re-renders only the cases that flip. |

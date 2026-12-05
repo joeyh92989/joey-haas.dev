@@ -1,0 +1,91 @@
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useRef } from 'react'
+import * as THREE from 'three'
+import { useMediaQuery } from '../../lib/useMediaQuery.js'
+import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
+
+/** Distance from the eye to the look-at point, in the room's units (1 = 10 cm). */
+export const CAMERA_DISTANCE = 36
+
+/**
+ * The fixed views, from the mockup. `a` is the yaw and `pitch` the downward
+ * tilt in degrees, `halfW` the half-width of the frame at the look-at point.
+ * The desktop view frames the whole room; the portrait phone view ("hero") is
+ * closer, on the TV and the shelf.
+ */
+export const VIEWS = {
+  room: { tx: 4.5, ty: 4.0, tz: 5.6, a: 31, pitch: 14.5, halfW: 10.7 },
+  hero: { tx: 4.7, ty: 3.5, tz: 5.3, a: 40, pitch: 20, halfW: 7.7 },
+}
+
+/** The view for a canvas aspect (width / height): portrait gets the phone view. */
+export function viewFor(aspect) {
+  return aspect < 1 ? VIEWS.hero : VIEWS.room
+}
+
+/** Pointer parallax: the eye slides up to this far, about 1.8 degrees. */
+const PARALLAX = { x: 1.13, y: 0.63 }
+const EASE = 4
+
+const R = new THREE.Vector3()
+const U = new THREE.Vector3()
+
+/**
+ * Puts a perspective camera on a fixed view, and sets its field of view so the
+ * frame is `halfW` wide at the look-at point whatever the aspect. With a fine
+ * pointer (a mouse) and no reduced-motion setting, the eye eases a little
+ * toward the pointer. There are no controls: nothing here listens for touch or
+ * wheel, so the page still scrolls over the canvas.
+ */
+export default function RoomCamera() {
+  const size = useThree((s) => s.size)
+  const reduced = usePrefersReducedMotion()
+  const fine = useMediaQuery('(pointer: fine)')
+  const ease = useRef({ x: 0, y: 0 })
+  const parallax = fine && !reduced
+  const gl = useThree((s) => s.gl)
+  const pointer = useThree((s) => s.pointer)
+
+  // R3F keeps the last pointer position after the pointer leaves; recentre it.
+  useEffect(() => {
+    const el = gl.domElement
+    const recentre = () => pointer.set(0, 0)
+    el.addEventListener('pointerleave', recentre)
+    return () => el.removeEventListener('pointerleave', recentre)
+  }, [gl, pointer])
+
+  useFrame((state, delta) => {
+    const { camera } = state
+    const view = viewFor(size.width / size.height)
+    const a = (view.a * Math.PI) / 180
+    const p = (view.pitch * Math.PI) / 180
+    const target = new THREE.Vector3(view.tx, view.ty, view.tz)
+    const goalX = parallax ? state.pointer.x : 0
+    const goalY = parallax ? state.pointer.y : 0
+    const k = Math.min(1, delta * EASE)
+    ease.current.x += (goalX - ease.current.x) * k
+    ease.current.y += (goalY - ease.current.y) * k
+
+    camera.aspect = size.width / size.height
+    camera.fov =
+      (2 * Math.atan(view.halfW / CAMERA_DISTANCE / camera.aspect) * 180) /
+      Math.PI
+    camera.near = 6
+    camera.far = 140
+    camera.updateProjectionMatrix()
+    camera.position.set(
+      target.x - Math.cos(a) * Math.cos(p) * CAMERA_DISTANCE,
+      target.y + Math.sin(p) * CAMERA_DISTANCE,
+      target.z + Math.sin(a) * Math.cos(p) * CAMERA_DISTANCE,
+    )
+    camera.lookAt(target)
+    camera.updateMatrixWorld()
+    R.setFromMatrixColumn(camera.matrixWorld, 0)
+    U.setFromMatrixColumn(camera.matrixWorld, 1)
+    camera.position
+      .addScaledVector(R, ease.current.x * PARALLAX.x)
+      .addScaledVector(U, ease.current.y * PARALLAX.y)
+    camera.lookAt(target)
+  })
+  return null
+}
