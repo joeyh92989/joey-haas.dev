@@ -8,10 +8,16 @@ import { buildProps } from './room/buildProps.js'
 import { buildSwitchDock } from './room/buildSwitchDock.js'
 import { themeFor } from './room/lighting.js'
 
-/** The N64 game whose cover labels the cartridge: the first with a cover. */
+/**
+ * The N64 game whose cover labels the cartridge: Banjo-Kazooie when it is in
+ * the collection (the mockup's choice), else the first N64 game with a cover.
+ */
 export function cartridgeGame(items) {
-  return (items ?? []).find(
+  const n64 = (items ?? []).filter(
     (item) => item.platform === 'Nintendo 64' && item.cover_url,
+  )
+  return (
+    n64.find((item) => /^banjo-kazooie\b/i.test(item.title ?? '')) ?? n64[0]
   )
 }
 
@@ -27,8 +33,9 @@ export function cartridgeGame(items) {
  * @param {string} props.theme - The site theme name (`light` or `dark`).
  * @param {Array<object>} props.items - Every game (the Playing one is on the TV).
  * @param {Map<*, number>} [props.numbers]
+ * @param {Set<*>|null} [props.matched] - Ids the search leaves lit (null: all).
  */
-export default function RoomProps({ theme, items, numbers }) {
+export default function RoomProps({ theme, items, numbers, matched = null }) {
   const scene = useThree((s) => s.scene)
   const def = themeFor(theme)
   const built = useRef(null)
@@ -62,16 +69,28 @@ export default function RoomProps({ theme, items, numbers }) {
   const cartCover = cart?.cover_url
   useEffect(() => {
     let cancelled = false
+    // Blank first: a vanished game or a new one still loading shows no stale cover.
+    built.current?.n64.setLabel(null)
     if (cartId !== undefined) {
-      covers.get(cartId, cartCover).then((loaded) => {
-        if (!cancelled && loaded?.image)
-          built.current?.n64.setLabel(loaded.image)
-      })
+      covers
+        .get(cartId, cartCover)
+        .then((loaded) => {
+          if (!cancelled && loaded?.image)
+            built.current?.n64.setLabel(loaded.image)
+        })
+        .catch(() => {})
     }
     return () => {
       cancelled = true
     }
   }, [scene, covers, cartId, cartCover])
 
-  return <CrtScreen items={items} numbers={numbers} covers={covers} />
+  return (
+    <CrtScreen
+      items={items}
+      numbers={numbers}
+      covers={covers}
+      matched={matched}
+    />
+  )
 }

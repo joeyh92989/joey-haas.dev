@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
+import { isMatched } from '../../lib/shelf3dMatch.js'
 import { padNumber } from '../../lib/spineText.js'
 import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
 import { crtScreenPose } from './room/buildProps.js'
@@ -66,20 +67,25 @@ export function paintNowPlaying(g, item, number, image) {
     g.fillStyle = 'rgba(16,12,40,.52)'
     g.fillRect(0, 0, W, H)
   }
-  const ch = 196
-  const cw = image ? Math.round((ch * image.width) / image.height) : 122
+  const boxH = 196
+  const boxW = 150
   const cx = 22
   const cy = 22
+  const aspect = image && image.height > 0 ? image.width / image.height : 0
+  // Fit the cover inside the box by its aspect; a wide cover is clamped, not stretched.
+  const cw = aspect ? Math.min(boxW, Math.round(boxH * aspect)) : 122
+  const ch = aspect ? Math.min(boxH, Math.round(cw / aspect)) : boxH
+  const cy2 = cy + Math.round((boxH - ch) / 2)
   g.fillStyle = 'rgba(0,0,0,.45)'
-  g.fillRect(cx + 5, cy + 6, cw, ch)
-  if (image) g.drawImage(image, cx, cy, cw, ch)
+  g.fillRect(cx + 5, cy2 + 6, cw, ch)
+  if (aspect) g.drawImage(image, cx, cy2, cw, ch)
   else {
     g.fillStyle = '#5b4a8a'
     g.fillRect(cx, cy, cw, ch)
   }
   g.strokeStyle = 'rgba(255,255,255,.85)'
   g.lineWidth = 2
-  g.strokeRect(cx - 1, cy - 1, cw + 2, ch + 2)
+  g.strokeRect(cx - 1, aspect ? cy2 - 1 : cy - 1, cw + 2, ch + 2)
   const tx = cx + cw + 18
   const tw = W - tx - 14
   g.textAlign = 'left'
@@ -158,13 +164,13 @@ const FRAGMENT = `
     uv.x += 0.0016 * sin(uv.y * 90.0 + t * 7.0);
     vec3 c = vec3(texture2D(map, uv + vec2(0.0018, 0.0)).r, texture2D(map, uv).g, texture2D(map, uv - vec2(0.0018, 0.0)).b);
     float line = 0.74 + 0.26 * sin(uv.y * lines * 3.14159);
-    float mask = 1.0 - maskAmt + maskAmt * sin(uv.x * 320.0 * 3.14159 * 2.0);
-    float roll = 1.0 + 0.1 * smoothstep(0.12, 0.0, abs(fract(uv.y * 0.6 - t * 0.11) - 0.5));
+    float mask = 1.0 - maskAmt + maskAmt * sin(uv.x * 160.0 * 3.14159 * 2.0);
+    float roll = 1.0 + 0.1 * (1.0 - smoothstep(0.0, 0.12, abs(fract(uv.y * 0.6 - t * 0.11) - 0.5)));
     float flick = 1.0 + 0.025 * sin(t * 53.0) + 0.02 * (hash(floor(t * 24.0)) - 0.5);
-    float edge = smoothstep(1.02, 0.9, max(abs(q.x), abs(q.y)));
+    float edge = (1.0 - smoothstep(0.9, 1.02, max(abs(q.x), abs(q.y))));
     float vig = 1.0 - 0.3 * dot(p, p) * 0.5;
     c = (c * 1.08 + 0.035) * line * mask * roll * flick * vig * edge;
-    c += vec3(0.5, 0.55, 0.9) * 0.06 * smoothstep(0.5, -0.9, p.x + p.y * 0.8);
+    c += vec3(0.5, 0.55, 0.9) * 0.06 * (1.0 - smoothstep(-0.9, 0.5, p.x + p.y * 0.8));
     gl_FragColor = vec4(c * gain, 1.0);
     #include <colorspace_fragment>
   }`
@@ -248,9 +254,11 @@ function createScreen() {
  * @param {object} props
  * @param {Array<{ id: *, title: string, status?: string, platform?: string, cover_url?: string|null }>} props.items
  * @param {Map<*, number>} [props.numbers] - Catalogue number by id.
+ * @param {Set<*>|null} [props.matched] - Ids the search leaves lit (null: all). A Playing game
+ *   that is not matched keeps its picture but takes no click and no cursor.
  * @param {{ get: (id: *, url: string) => Promise<{ image?: * } | null> }} [props.covers]
  */
-export default function CrtScreen({ items, numbers, covers }) {
+export default function CrtScreen({ items, numbers, covers, matched = null }) {
   const { select } = useShelfSelectionActions()
   const reduced = usePrefersReducedMotion()
   const game = useMemo(() => activeGame(items), [items])
@@ -269,6 +277,7 @@ export default function CrtScreen({ items, numbers, covers }) {
   const gameId = game?.id
   const title = game?.title
   const cover = game?.cover_url
+  const platform = game?.platform
   const number = game ? numbers?.get(game.id) : undefined
   useEffect(() => {
     if (!screen.context) return undefined
@@ -278,11 +287,14 @@ export default function CrtScreen({ items, numbers, covers }) {
     }
     paint()
     if (game && covers && cover) {
-      covers.get(gameId, cover).then((loaded) => {
-        if (!loaded?.image) return
-        run.image = loaded.image
-        paint()
-      })
+      covers
+        .get(gameId, cover)
+        .then((loaded) => {
+          if (!loaded?.image) return
+          run.image = loaded.image
+          paint()
+        })
+        .catch(() => {})
     }
     document.fonts?.ready?.then(paint)
     return () => {
@@ -290,13 +302,19 @@ export default function CrtScreen({ items, numbers, covers }) {
     }
     // `game` is covered by its id, title and cover; the rest are the inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, covers, gameId, title, cover, number])
+  }, [screen, covers, gameId, title, cover, platform, number])
 
   useFrame((state) =>
     tickCrt(screen.material, state.clock.elapsedTime, reduced),
   )
 
-  const clickable = Boolean(game)
+  const clickable = Boolean(game) && isMatched(matched, gameId)
+  useEffect(() => {
+    if (clickable) return undefined
+    if (document.body.style.cursor === 'pointer')
+      document.body.style.cursor = ''
+    return undefined
+  }, [clickable])
   useEffect(
     () => () => {
       if (document.body.style.cursor === 'pointer')
@@ -305,23 +323,25 @@ export default function CrtScreen({ items, numbers, covers }) {
     [],
   )
 
-  return (
-    <primitive
-      object={screen.mesh}
-      onClick={(event) => {
-        if (!clickable || event.delta > 4) return
-        event.stopPropagation?.()
-        select(gameId)
-      }}
-      onPointerOver={(event) => {
-        if (!clickable) return
-        event.stopPropagation?.()
-        document.body.style.cursor = 'pointer'
-      }}
-      onPointerOut={() => {
-        if (document.body.style.cursor === 'pointer')
-          document.body.style.cursor = ''
-      }}
-    />
-  )
+  // No handlers when idle or hidden by a search: the screen is then not a
+  // pointer target at all, so a click on it still reaches `onPointerMissed`.
+  const handlers = clickable
+    ? {
+        onClick: (event) => {
+          if (event.delta > 4) return
+          event.stopPropagation?.()
+          select(gameId)
+        },
+        onPointerOver: (event) => {
+          event.stopPropagation?.()
+          document.body.style.cursor = 'pointer'
+        },
+        onPointerOut: () => {
+          if (document.body.style.cursor === 'pointer')
+            document.body.style.cursor = ''
+        },
+      }
+    : {}
+
+  return <primitive object={screen.mesh} {...handlers} />
 }

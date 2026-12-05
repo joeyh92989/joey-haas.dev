@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { render, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -20,7 +20,7 @@ vi.mock('@react-three/fiber', () => ({
 }))
 vi.mock('./CrtScreen.jsx', () => ({ default: () => null }))
 vi.mock('./coverLoader.js', () => ({
-  loadCover: vi.fn(),
+  loadCover: vi.fn((url) => Promise.resolve({ image: { url } })),
   disposeCover: vi.fn(),
 }))
 const make = (kind, extra = {}) => {
@@ -56,6 +56,18 @@ describe('cartridgeGame', () => {
     expect(cartridgeGame(items).id).toBe(3)
     expect(cartridgeGame([])).toBeUndefined()
   })
+  it('prefers Banjo-Kazooie when it is in the collection', () => {
+    const items = [
+      { id: 1, title: 'Star Fox 64', platform: 'Nintendo 64', cover_url: 'x' },
+      {
+        id: 2,
+        title: 'Banjo-Kazooie',
+        platform: 'Nintendo 64',
+        cover_url: 'y',
+      },
+    ]
+    expect(cartridgeGame(items).id).toBe(2)
+  })
 })
 
 describe('RoomProps', () => {
@@ -87,5 +99,44 @@ describe('RoomProps', () => {
     unmount()
     expect(builds.every((b) => b.disposed === 1)).toBe(true)
     expect(scene.added).toEqual([])
+  })
+})
+
+describe('RoomProps cartridge label', () => {
+  const n64 = (id, url) => ({
+    id,
+    title: `Game ${id}`,
+    platform: 'Nintendo 64',
+    cover_url: url,
+  })
+  const live = () =>
+    builds.filter((b) => b.kind === 'n64' && !b.disposed).at(-1)
+
+  it('wears the cover, and goes blank when that game disappears', async () => {
+    builds.length = 0
+    const { rerender } = render(
+      <RoomProps theme="dark" items={[n64(1, 'u1')]} />,
+    )
+    await waitFor(() =>
+      expect(live().setLabel).toHaveBeenLastCalledWith({ url: 'u1' }),
+    )
+    rerender(<RoomProps theme="dark" items={[]} />)
+    expect(live().setLabel).toHaveBeenLastCalledWith(null)
+  })
+
+  it('blanks the label before a different game cover arrives', async () => {
+    builds.length = 0
+    const { rerender } = render(
+      <RoomProps theme="dark" items={[n64(1, 'u1')]} />,
+    )
+    await waitFor(() =>
+      expect(live().setLabel).toHaveBeenLastCalledWith({ url: 'u1' }),
+    )
+    rerender(<RoomProps theme="dark" items={[n64(2, 'u2')]} />)
+    const calls = live().setLabel.mock.calls.map(([v]) => v)
+    expect(calls.at(-1)).toBeNull()
+    await waitFor(() =>
+      expect(live().setLabel).toHaveBeenLastCalledWith({ url: 'u2' }),
+    )
   })
 })

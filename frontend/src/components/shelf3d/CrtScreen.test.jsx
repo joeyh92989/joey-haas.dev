@@ -1,4 +1,5 @@
 import { fireEvent, render } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { frame, media, select, made } = vi.hoisted(() => ({
@@ -77,6 +78,11 @@ function fakeContext() {
   }
 }
 
+/** The props React holds for a rendered element, to see which handlers were attached. */
+function reactProps(el) {
+  return el[Object.keys(el).find((k) => k.startsWith('__reactProps'))]
+}
+
 describe('activeGame', () => {
   it('is the first game that is being played', () => {
     expect(activeGame(items).id).toBe('b')
@@ -118,6 +124,23 @@ describe('paintNowPlaying', () => {
   })
 })
 
+describe('paintNowPlaying cover fit', () => {
+  it('clamps a 16:9 cover to the box and keeps its aspect', () => {
+    const g = fakeContext()
+    paintNowPlaying(g, items[1], 1, { width: 1600, height: 900 })
+    const [, , , w, h] = g.drawImage.mock.calls.at(-1)
+    expect(w).toBeLessThanOrEqual(150)
+    expect(w / h).toBeCloseTo(16 / 9, 1)
+  })
+  it('survives a zero-height cover', () => {
+    const g = fakeContext()
+    expect(() =>
+      paintNowPlaying(g, items[1], 1, { width: 100, height: 0 }),
+    ).not.toThrow()
+    expect(g.drawImage).not.toHaveBeenCalled()
+  })
+})
+
 describe('paintIdle', () => {
   it('draws bars and no text', () => {
     const g = fakeContext()
@@ -135,12 +158,54 @@ describe('CrtScreen', () => {
     expect(select).toHaveBeenCalledWith('b')
   })
 
-  it('does nothing when no game is being played', () => {
+  it('attaches no pointer handlers when no game is being played', () => {
     const { container } = render(<CrtScreen items={[items[0]]} />)
-    fireEvent.click(container.querySelector('primitive'))
-    fireEvent.pointerOver(container.querySelector('primitive'))
+    const el = container.querySelector('primitive')
+    const props = reactProps(el)
+    expect(props.onClick).toBeUndefined()
+    expect(props.onPointerOver).toBeUndefined()
+    expect(props.onPointerOut).toBeUndefined()
+    fireEvent.click(el)
+    fireEvent.pointerOver(el)
     expect(select).not.toHaveBeenCalled()
     expect(document.body.style.cursor).toBe('')
+  })
+
+  it('takes no click or cursor while a search hides the Playing game', () => {
+    const { container, rerender } = render(
+      <CrtScreen items={items} matched={new Set(['a'])} />,
+    )
+    const el = container.querySelector('primitive')
+    expect(reactProps(el).onClick).toBeUndefined()
+    fireEvent.click(el)
+    fireEvent.pointerOver(el)
+    expect(select).not.toHaveBeenCalled()
+    expect(document.body.style.cursor).toBe('')
+    rerender(<CrtScreen items={items} matched={new Set(['b'])} />)
+    fireEvent.click(container.querySelector('primitive'))
+    expect(select).toHaveBeenCalledWith('b')
+  })
+
+  it('clears a hover cursor when the search then hides the game', () => {
+    const { container, rerender } = render(<CrtScreen items={items} />)
+    fireEvent.pointerOver(container.querySelector('primitive'))
+    expect(document.body.style.cursor).toBe('pointer')
+    rerender(<CrtScreen items={items} matched={new Set()} />)
+    expect(document.body.style.cursor).toBe('')
+  })
+
+  it('survives StrictMode and a failed cover', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      fakeContext(),
+    )
+    const covers = { get: vi.fn(() => Promise.reject(new Error('nope'))) }
+    const { container } = render(
+      <StrictMode>
+        <CrtScreen items={items} covers={covers} />
+      </StrictMode>,
+    )
+    fireEvent.click(container.querySelector('primitive'))
+    expect(select).toHaveBeenCalledWith('b')
   })
 
   it('shows the pointer cursor on hover and clears it on leave and unmount', () => {
