@@ -10,6 +10,7 @@ import {
   isTarget,
   sectionTarget,
   targetIds,
+  cameraGoal,
   targetView,
   viewFor,
 } from './targets.js'
@@ -154,5 +155,39 @@ describe('target ids', () => {
     expect(isTarget('platform-nintendo-64', sections)).toBe(true)
     expect(isTarget('board', sections)).toBe(false)
     expect(isTarget(null, sections)).toBe(false)
+  })
+})
+
+describe('cameraGoal key', () => {
+  const base = { inShelf: false, bounds: null, panZ: 0, plan, aspect: 1.6 }
+  const section = sections[0]
+  it('is the same for the same view, whatever the aspect', () => {
+    const a = cameraGoal({ ...base, target: section.id, sections })
+    const b = cameraGoal({ ...base, target: section.id, sections, aspect: 2.1 })
+    expect(b.key).toBe(a.key)
+  })
+
+  it('changes when a re-sort changes the section extent, so the camera eases', () => {
+    const a = cameraGoal({ ...base, target: section.id, sections })
+    const moved = [{ ...section, z0: section.z0 + 1, z1: section.z1 + 1 }]
+    const b = cameraGoal({ ...base, target: section.id, sections: moved })
+    expect(b.key).not.toBe(a.key)
+    const wider = [{ ...section, z1: section.z1 + 3 }]
+    expect(
+      cameraGoal({ ...base, target: section.id, sections: wider }).key,
+    ).not.toBe(a.key)
+  })
+
+  it('is the room, or the shelf, as before', () => {
+    expect(cameraGoal({ ...base, target: null, sections }).key).toBe('room')
+    expect(
+      cameraGoal({
+        ...base,
+        inShelf: true,
+        bounds: shelfBounds(plan),
+        target: 'n64',
+        sections,
+      }).key,
+    ).toBe('shelf')
   })
 })

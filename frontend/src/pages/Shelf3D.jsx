@@ -126,9 +126,19 @@ export default function Shelf3D() {
   )
   // The zoom target rides in the URL (`at=n64`). Phones keep their stages and
   // ignore it; an `at` the room does not have is no target.
+  // Below `lg` (and on a touch screen) the room has no rail, no clickable
+  // places and no zoom, and keeps the page's sort, as before #757; `at` is only
+  // carried in the URL there.
   const touchy = useMediaQuery('(pointer: coarse), (max-width: 767px)')
+  const zoomOff = useMediaQuery('(pointer: coarse), (max-width: 1023px)')
   const { at, setAt } = shelf
-  const target = room && !touchy && isTarget(at, sections) ? at : null
+  const target = room && !zoomOff && isTarget(at, sections) ? at : null
+  // An `at` that names nothing the room has (an unknown id, a section the
+  // data no longer makes) is dropped once the games are known.
+  const known = itemsRead.data != null
+  useEffect(() => {
+    if (room && !zoomOff && known && at && !isTarget(at, sections)) setAt(null)
+  }, [room, zoomOff, known, at, sections, setAt])
   const zoomOut = useCallback(() => setAt(null), [setAt])
   const fallback = (
     <EmptyState
@@ -161,6 +171,7 @@ export default function Shelf3D() {
               target={target}
               onTarget={setAt}
               touchy={touchy}
+              zoomOff={zoomOff}
               visible={visible}
               numbers={numbers}
               layout={layout}
@@ -206,6 +217,7 @@ function ShelfBody({
   target,
   onTarget,
   touchy,
+  zoomOff,
   visible,
   numbers,
   layout,
@@ -225,7 +237,7 @@ function ShelfBody({
   // The desktop rail and the stage's own clicks: a new target puts a shown
   // case back first (it flies relative to the camera). null is the whole room.
   const hoverLabels = useMemo(() => shelf3dHoverLabels(sections), [sections])
-  const railed = room && !touchy && !checking && !poster
+  const railed = room && !zoomOff && !checking && !poster
   const pickTarget = useCallback(
     (id) => {
       deselect()
@@ -360,9 +372,9 @@ function ShelfBody({
               {room ? (
                 <RoomScene
                   layout={layout}
-                  items={roomItems}
+                  items={zoomOff ? ordered : roomItems}
                   target={target}
-                  onTarget={pickTarget}
+                  onTarget={zoomOff ? undefined : pickTarget}
                   plan={plan}
                   sections={sections}
                   labels={hoverLabels}
@@ -547,7 +559,7 @@ function ShelfBody({
           <div
             className={cn(
               'min-w-0',
-              railed && 'md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:gap-4',
+              railed && 'lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-4',
             )}
           >
             {railed && (

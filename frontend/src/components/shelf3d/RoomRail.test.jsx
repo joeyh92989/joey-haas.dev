@@ -50,10 +50,10 @@ describe('RoomRail', () => {
   it('shows each section with its count', () => {
     setup()
     expect(
-      screen.getByRole('button', { name: /Nintendo 64\s*31/ }),
+      screen.getByRole('button', { name: 'Nintendo 64, 31 games' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /Nintendo Switch\s*63/ }),
+      screen.getByRole('button', { name: 'Nintendo Switch, 63 games' }),
     ).toBeInTheDocument()
   })
 

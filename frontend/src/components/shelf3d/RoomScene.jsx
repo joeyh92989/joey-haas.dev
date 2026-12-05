@@ -170,7 +170,7 @@ export default function RoomScene({
         ref={labelRef}
         aria-hidden="true"
         style={{ display: 'none' }}
-        className="pointer-events-none absolute left-0 top-0 z-10 whitespace-nowrap rounded-md border border-border bg-background/90 px-2 py-1 text-sm text-foreground shadow"
+        className="pointer-events-none absolute left-0 top-0 z-[5] whitespace-nowrap rounded-md border border-border bg-background/90 px-2 py-1 text-sm text-foreground shadow"
       />
       <RoomStageUi
         stage={stage}

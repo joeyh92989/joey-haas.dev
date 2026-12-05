@@ -131,6 +131,9 @@ export function targetView(
   return section ? sectionTarget(section, plan, aspect) : null
 }
 
+/** The aspect the goal key is computed at. */
+const HASH_ASPECT = 1.6
+
 /**
  * Where the camera should be: the phone's shelf view, else a target's view,
  * else the room. `key` names the goal; the camera starts a 0.85 s move
@@ -158,6 +161,13 @@ export function cameraGoal({
 }) {
   if (inShelf) return { key: 'shelf', view: shelfView(bounds, panZ) }
   const view = targetView(target, { plan, sections, aspect })
-  if (view) return { key: target, view }
+  if (view) {
+    // The key holds the view's rounded place and size (at a fixed aspect, so
+    // a window resize is not a new goal): a re-sort that changes a section's
+    // extent is an eased move, not a cut.
+    const ref = targetView(target, { plan, sections, aspect: HASH_ASPECT })
+    const r = (n) => Math.round(n * 100) / 100
+    return { key: `${target}@${r(ref.tx)},${r(ref.tz)},${r(ref.halfW)}`, view }
+  }
   return { key: 'room', view: viewFor(aspect) }
 }

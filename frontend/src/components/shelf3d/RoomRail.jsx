@@ -7,6 +7,9 @@ function RailButton({ id, current, onPick, label, count, note }) {
     <button
       type="button"
       data-rail-id={id}
+      aria-label={
+        count != null ? `${label}, ${shelf3dRail.count(count)}` : undefined
+      }
       aria-current={current ? 'true' : undefined}
       onClick={() => onPick(id)}
       className={cn(
@@ -19,7 +22,11 @@ function RailButton({ id, current, onPick, label, count, note }) {
     >
       <span className="flex w-full items-baseline justify-between gap-2">
         <span>{label}</span>
-        {count != null && <span className="text-xs tabular-nums">{count}</span>}
+        {count != null && (
+          <span aria-hidden="true" className="text-xs tabular-nums">
+            {count}
+          </span>
+        )}
       </span>
       {note && <span className="text-xs font-normal">{note}</span>}
     </button>

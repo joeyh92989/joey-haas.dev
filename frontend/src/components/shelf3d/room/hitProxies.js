@@ -102,6 +102,13 @@ function armOf(box) {
 /** Segments per cue: three arms at each of the eight corners. */
 export const BRACKET_SEGMENTS = 24
 
+/** Offsets (y, z) of the cue's line passes, in room units. */
+export const BRACKET_PASSES = [
+  [0, 0],
+  [0.03, 0],
+  [0, 0.03],
+]
+
 /**
  * Writes a box's corner brackets into `out` (a `Float32Array` of
  * `BRACKET_SEGMENTS * 6` numbers): at each corner, one arm along each axis.
@@ -186,12 +193,16 @@ export function buildBrackets(color = 0xffd84a) {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute(
     'position',
-    new THREE.BufferAttribute(new Float32Array(BRACKET_SEGMENTS * 6), 3),
+    new THREE.BufferAttribute(
+      new Float32Array(BRACKET_SEGMENTS * 6 * BRACKET_PASSES.length),
+      3,
+    ),
   )
+  // A GL line is one pixel wide whatever `linewidth` says, so the brackets are
+  // drawn three times, a hair apart, to read as a line about 3 px thick.
   const material = new THREE.LineBasicMaterial({
     color,
     depthTest: false,
-    transparent: true,
     toneMapped: false,
   })
   const lines = new THREE.LineSegments(geometry, material)
@@ -200,11 +211,20 @@ export function buildBrackets(color = 0xffd84a) {
   lines.frustumCulled = false
   lines.visible = false
   lines.raycast = () => {}
+  const one = new Float32Array(BRACKET_SEGMENTS * 6)
   return {
     lines,
     show(box) {
       const position = geometry.getAttribute('position')
-      bracketPositions(box, position.array)
+      bracketPositions(box, one)
+      BRACKET_PASSES.forEach(([dy, dz], pass) => {
+        const base = pass * one.length
+        for (let i = 0; i < one.length; i += 3) {
+          position.array[base + i] = one[i]
+          position.array[base + i + 1] = one[i + 1] + dy
+          position.array[base + i + 2] = one[i + 2] + dz
+        }
+      })
       position.needsUpdate = true
       lines.visible = true
     },
@@ -223,6 +243,8 @@ export function buildBrackets(color = 0xffd84a) {
 
 /** Pointer travel (px, down to up) above which a click is a drag. */
 const DRAG_PX = 4
+/** The label's gap from the pointer, px. */
+const LABEL_GAP = 14
 
 /**
  * The proxies' pointer handlers (R3F events), kept out of the component so
@@ -249,6 +271,9 @@ export function createProxyHandlers({
   onTarget,
 }) {
   let hovered = null
+  // Counts pointer moves over a proxy, so a deferred "out" can tell whether
+  // the pointer is still on one.
+  let moves = 0
   const clear = () => {
     hovered = null
     cue.hide()
@@ -263,20 +288,46 @@ export function createProxyHandlers({
       const id = proxyIdOf(e.object)
       if (id == null) return
       e.stopPropagation()
+      moves += 1
       const el = getLabel()
       if (hovered !== id) {
         hovered = id
         cue.show(boxes.get(id))
         document.body.style.cursor = 'pointer'
-        if (el) el.textContent = labels[id] ?? ''
         invalidate()
       }
       if (el) {
+        // Written whenever it differs: a count that changes under a resting
+        // pointer shows on the next move.
+        const text = labels[id] ?? ''
+        if (el.textContent !== text) el.textContent = text
         el.style.display = 'block'
-        el.style.transform = `translate(${e.nativeEvent.offsetX + 14}px, ${e.nativeEvent.offsetY + 14}px)`
+        const { offsetX, offsetY } = e.nativeEvent
+        const stage = el.parentElement
+        const w = el.offsetWidth
+        const h = el.offsetHeight
+        // Beside the pointer, or on its other side at the stage's right or
+        // bottom edge.
+        const x =
+          stage && offsetX + LABEL_GAP + w > stage.clientWidth
+            ? Math.max(0, offsetX - LABEL_GAP - w)
+            : offsetX + LABEL_GAP
+        const y =
+          stage && offsetY + LABEL_GAP + h > stage.clientHeight
+            ? Math.max(0, offsetY - LABEL_GAP - h)
+            : offsetY + LABEL_GAP
+        el.style.transform = `translate(${x}px, ${y}px)`
       }
     },
-    onPointerOut: clear,
+    // R3F sends an "out" whenever the ray's hit changes face, also while the
+    // pointer is still over the box, and the next move follows in the same
+    // event. So an "out" clears only if no move over a proxy came after it.
+    onPointerOut() {
+      const seen = moves
+      queueMicrotask(() => {
+        if (moves === seen) clear()
+      })
+    },
     onClick(e) {
       const id = proxyIdOf(e.object)
       if (id == null) return

@@ -54,9 +54,9 @@ const games = [
 // The page's sort leaves a Switch game between the N64 games.
 const sorted = [games[8], games[0], ...games.slice(9), ...games.slice(1, 8)]
 const setAt = vi.fn()
-function mount({ at = null } = {}) {
+function mount({ at = null, data = sorted } = {}) {
   vi.mocked(useGamesShelf).mockReturnValue({
-    itemsRead: { data: sorted },
+    itemsRead: { data },
     failed: false,
     liveItems: false,
     retry: vi.fn(),
@@ -174,6 +174,42 @@ describe('the room page on a desktop (#757)', () => {
   it('Escape does nothing in the whole room', () => {
     mount()
     fireEvent.keyDown(window, { key: 'Escape' })
+    expect(setAt).not.toHaveBeenCalled()
+  })
+})
+
+describe('the room page below lg and on a phone', () => {
+  it('keeps the page sort for the scene, with no clickable places', () => {
+    media.touchy = true
+    mount()
+    expect(scene.props.items.map((i) => i.id)).toEqual(sorted.map((i) => i.id))
+    expect(scene.props.onTarget).toBeUndefined()
+  })
+
+  it('does not drop an at that it is only carrying', () => {
+    media.touchy = true
+    setAt.mockClear()
+    mount({ at: 'platform-gone' })
+    expect(setAt).not.toHaveBeenCalled()
+  })
+})
+
+describe('an at= that names nothing', () => {
+  beforeEach(() => setAt.mockClear())
+  it('is removed from the URL once the games are known', () => {
+    mount({ at: 'platform-gone' })
+    expect(setAt).toHaveBeenCalledWith(null)
+  })
+
+  it('is kept while the games are still loading', () => {
+    mount({ at: 'platform-nintendo-64', data: null })
+    expect(setAt).not.toHaveBeenCalled()
+  })
+
+  it('is kept when it names a section or a prop that exists', () => {
+    mount({ at: 'platform-nintendo-64' })
+    expect(setAt).not.toHaveBeenCalled()
+    mount({ at: 'rug' })
     expect(setAt).not.toHaveBeenCalled()
   })
 })

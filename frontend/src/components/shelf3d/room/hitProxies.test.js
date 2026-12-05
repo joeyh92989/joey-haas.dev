@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import { planBookcase } from './buildBookcase.js'
 import {
+  BRACKET_PASSES,
   BRACKET_SEGMENTS,
   PROP_BOXES,
   bracketPositions,
@@ -171,7 +172,7 @@ describe('the hover cue', () => {
     cue.show([0, 0, 0, 1, 1, 1])
     expect(cue.lines.visible).toBe(true)
     expect(cue.lines.geometry.getAttribute('position').count).toBe(
-      BRACKET_SEGMENTS * 2,
+      BRACKET_SEGMENTS * 2 * BRACKET_PASSES.length,
     )
     expect(cue.lines.raycast()).toBeUndefined()
     cue.hide()
@@ -228,13 +229,77 @@ describe('createProxyHandlers', () => {
     expect(cue.show).toHaveBeenCalledTimes(1)
   })
 
-  it('the pointer leaving puts it all away', () => {
+  it('the pointer leaving puts it all away', async () => {
     const { handlers, ev, cue, label } = setup()
     handlers.onPointerMove(ev())
     handlers.onPointerOut()
+    await Promise.resolve()
     expect(cue.hide).toHaveBeenCalled()
     expect(label.style.display).toBe('none')
     expect(document.body.style.cursor).toBe('')
+  })
+
+  it('an out followed by a move over a proxy (a face change) keeps the cue', async () => {
+    const { handlers, ev, cue, label } = setup()
+    handlers.onPointerMove(ev())
+    handlers.onPointerOut()
+    handlers.onPointerMove(ev())
+    await Promise.resolve()
+    expect(cue.hide).not.toHaveBeenCalled()
+    expect(label.style.display).toBe('block')
+  })
+
+  it('rewrites the label when the text changes under the same proxy', () => {
+    const label = document.createElement('div')
+    const labels = { n64: 'N64, 7 games' }
+    const handlers = createProxyHandlers({
+      cue: { show: vi.fn(), hide: vi.fn() },
+      boxes: new Map([['n64', [0, 0, 0, 1, 1, 1]]]),
+      labels,
+      getLabel: () => label,
+      invalidate: vi.fn(),
+      onTarget: vi.fn(),
+    })
+    const e = {
+      object: { userData: { proxyId: 'n64' } },
+      stopPropagation() {},
+      nativeEvent: { offsetX: 10, offsetY: 10 },
+    }
+    handlers.onPointerMove(e)
+    expect(label.textContent).toBe('N64, 7 games')
+    labels.n64 = 'N64, 8 games'
+    handlers.onPointerMove(e)
+    expect(label.textContent).toBe('N64, 8 games')
+  })
+
+  it('flips the label to the left and above at the stage right and bottom edges', () => {
+    const stage = document.createElement('div')
+    const label = document.createElement('div')
+    stage.append(label)
+    Object.defineProperty(stage, 'clientWidth', { value: 400 })
+    Object.defineProperty(stage, 'clientHeight', { value: 300 })
+    Object.defineProperty(label, 'offsetWidth', { value: 80 })
+    Object.defineProperty(label, 'offsetHeight', { value: 24 })
+    const handlers = createProxyHandlers({
+      cue: { show: vi.fn(), hide: vi.fn() },
+      boxes: new Map([['n64', [0, 0, 0, 1, 1, 1]]]),
+      labels: { n64: 'N64' },
+      getLabel: () => label,
+      invalidate: vi.fn(),
+      onTarget: vi.fn(),
+    })
+    const at = (offsetX, offsetY) =>
+      handlers.onPointerMove({
+        object: { userData: { proxyId: 'n64' } },
+        stopPropagation() {},
+        nativeEvent: { offsetX, offsetY },
+      })
+    at(100, 100)
+    expect(label.style.transform).toBe('translate(114px, 114px)')
+    at(380, 100)
+    expect(label.style.transform).toBe('translate(286px, 114px)')
+    at(100, 290)
+    expect(label.style.transform).toBe('translate(114px, 252px)')
   })
 
   it('a click goes to the target and does not bubble to anything behind', () => {
