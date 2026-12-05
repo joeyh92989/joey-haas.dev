@@ -136,10 +136,10 @@ function paintBlankLabel(context) {
 }
 
 /**
- * Paints a cover onto the cartridge label. A landscape cover fills the label,
- * top-biased. A portrait one would crop to a thin strip, so it is drawn whole
- * and centred over a darkened, blurred copy of itself (the show view's trick:
- * a tiny copy scaled up). A thin black border goes on last.
+ * Paints a cover onto the cartridge label. The cover fills the label like a
+ * real N64 label: cropped to the label's landscape shape, with the band taken
+ * from a little above the middle of a portrait cover (where box art puts the
+ * logo) and nearer the top of a landscape one. A thin black border goes on last.
  *
  * @param {CanvasRenderingContext2D} context
  * @param {{ width: number, height: number } | null} image
@@ -149,38 +149,15 @@ export function paintCartLabel(context, image) {
   context.fillRect(0, 0, LABEL.w, LABEL.h)
   if (!image) return paintBlankLabel(context)
   const aspect = image.width / image.height
-  if (aspect >= 1.5) {
-    const sc = Math.max(LABEL.w / image.width, LABEL.h / image.height)
-    context.drawImage(
-      image,
-      (LABEL.w - image.width * sc) / 2,
-      (LABEL.h - image.height * sc) * 0.3,
-      image.width * sc,
-      image.height * sc,
-    )
-  } else {
-    const { canvas: tiny, context: tg } = makeCanvas(16, 8)
-    if (tg) {
-      tg.drawImage(
-        image,
-        0,
-        image.height * 0.2,
-        image.width,
-        image.height * 0.5,
-        0,
-        0,
-        16,
-        8,
-      )
-      context.imageSmoothingQuality = 'high'
-      context.drawImage(tiny, -8, -4, LABEL.w + 16, LABEL.h + 8)
-      context.fillStyle = 'rgba(16,12,40,.45)'
-      context.fillRect(0, 0, LABEL.w, LABEL.h)
-    }
-    const ch = LABEL.h - 8
-    const cw = Math.min(LABEL.w - 8, ch * aspect)
-    context.drawImage(image, (LABEL.w - cw) / 2, 4, cw, ch)
-  }
+  const focus = aspect >= 1.5 ? 0.3 : 0.5
+  const sc = Math.max(LABEL.w / image.width, LABEL.h / image.height)
+  context.drawImage(
+    image,
+    (LABEL.w - image.width * sc) / 2,
+    (LABEL.h - image.height * sc) * focus,
+    image.width * sc,
+    image.height * sc,
+  )
   context.strokeStyle = '#111'
   context.lineWidth = 3
   context.strokeRect(1.5, 1.5, LABEL.w - 3, LABEL.h - 3)
@@ -281,7 +258,7 @@ export function buildN64() {
   if (labelContext) paintBlankLabel(labelContext)
   {
     const cart = named('cartridge')
-    const at = new THREE.Vector3(0, 0.48, -0.46).applyMatrix4(consoleM)
+    const at = new THREE.Vector3(0, 0.56, -0.46).applyMatrix4(consoleM)
     cart.position.copy(at)
     cart.rotation.y = N64_AT.ry
     const kit = createKit(track)
