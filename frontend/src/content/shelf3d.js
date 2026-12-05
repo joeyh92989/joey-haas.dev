@@ -9,6 +9,13 @@ export const shelf3dCopy = {
   lostLine:
     'The 3D view stopped, most likely because the graphics driver reset.',
   lostAction: 'Reload the page',
+  // The cozy room's still image, shown with the list when there is no WebGL,
+  // the canvas runs too slowly, or `?poster=1` (#744).
+  posterLine: '3D is off on this device. Every game is in the list below.',
+  posterAltDark:
+    'A cozy bedroom at dusk: a bookcase full of game cases beside a window with blinds, a CRT television glowing on its stand, a lamp on a side table, an N64 on the rug and a brick-built snow scene on top of the bookcase.',
+  posterAltLight:
+    'A cozy bedroom on a sunny afternoon: a bookcase full of game cases beside a window with blinds, a CRT television on its stand, a lamp on a side table, an N64 on the rug and a brick-built snow scene on top of the bookcase.',
   viewsLabel: 'Other views of this shelf',
   cardsLink: 'Cards',
   cardsLinkName: 'Cards view of the games shelf',

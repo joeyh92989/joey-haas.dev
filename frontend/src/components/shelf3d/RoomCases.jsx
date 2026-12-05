@@ -25,6 +25,7 @@ import {
   useShelfSelectionActions,
   useShelfSelectionState,
 } from './SelectionContext.jsx'
+import { FOCUS_PRIORITY } from './room/motion.js'
 import { useCoverTexture } from './useCoverTexture.js'
 
 /** A hover asks for the cover only after this long, so a sweep requests none. */
@@ -152,8 +153,10 @@ export function createCaseHandlers({ rig, actions, getSelected }) {
  *   year?: number|null, favorite?: boolean, cover_url?: string|null }>} props.items
  * @param {Map<*, number>} [props.numbers]
  * @param {Set<*>|null} [props.matched]
+ * @param {{ current: { amount: number, dist: number } }} [props.focus] Where the
+ *   show view's focus pull is written for the post-processing pass (`FocusPull`).
  */
-function RoomCases({ items, numbers = NO_NUMBERS, matched = null }) {
+function RoomCases({ items, numbers = NO_NUMBERS, matched = null, focus }) {
   const reduced = usePrefersReducedMotion()
   const invalidate = useThree((s) => s.invalidate)
   const { hoveredId, selectedId } = useShelfSelectionState()
@@ -324,8 +327,7 @@ function RoomCases({ items, numbers = NO_NUMBERS, matched = null }) {
             />
           ))}
       </primitive>
-      <Veil show={show} />
-      <DevStats />
+      <FocusPull show={show} focus={focus} />
     </>
   )
 }
@@ -457,62 +459,39 @@ export function MovingCase({
   return <primitive object={group} {...handlers} />
 }
 
+/** Stores the pull where the post-processing pass reads it (a ref shared by the room). */
+function writeFocus(focus, amount, dist) {
+  focus.current = { amount, dist }
+}
+
 /**
- * The simple dim behind a shown case (the depth-of-field focus pull is story
- * #744): a black sheet just behind it, drawn over the room, fading in with
- * the case's flight.
+ * Reports the show view's focus pull for the post-processing pass
+ * (`usePostFx`): how far the shown case has flown (0 to 1, the biggest of any
+ * case moving) and how far it is from the camera. The pass then moves the
+ * depth-of-field focus onto the case, blurs the room and dims what is behind
+ * it. The value follows the case's flight, so it eases while the case moves
+ * (the case's own frames are already requested) and cuts straight to the end
+ * state under reduced motion, where the flight itself snaps. Draws nothing.
+ *
+ * @param {{ current: Map<*, { fly: number, dist: number }> }} props.show
+ * @param {{ current: { amount: number, dist: number } } | undefined} props.focus
  */
-function Veil({ show }) {
-  const mesh = useRef(null)
-  const material = useRef(null)
-  useFrame((state) => {
+export function FocusPull({ show, focus }) {
+  const invalidate = useThree((s) => s.invalidate)
+  useFrame(() => {
+    if (!focus) return
     let amount = 0
-    let dist = 8
+    let dist = focus.current.dist
     for (const value of show.current.values()) {
       if (value.fly >= amount) {
         amount = value.fly
         dist = value.dist
       }
     }
-    const veil = mesh.current
-    veil.visible = amount > 0.002
-    if (!veil.visible) return
-    const cam = state.camera
-    cam.getWorldDirection(_dir)
-    const d = dist + 1.2
-    veil.position.copy(cam.position).addScaledVector(_dir, d)
-    veil.quaternion.copy(cam.quaternion)
-    const h = 2 * d * Math.tan((cam.fov * Math.PI) / 360) * 1.6
-    veil.scale.set(h * cam.aspect, h, 1)
-    material.current.opacity = 0.62 * amount
-  })
-  return (
-    <mesh ref={mesh} visible={false} renderOrder={5}>
-      <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial
-        ref={material}
-        color={0x07051c}
-        transparent
-        depthWrite={false}
-        toneMapped={false}
-      />
-    </mesh>
-  )
-}
-
-/** A dev-only line in the console: draw calls and triangles, with `?hud=1`. */
-function DevStats() {
-  const gl = useThree((s) => s.gl)
-  const last = useRef(0)
-  const on =
-    import.meta.env.DEV &&
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('hud') === '1'
-  useFrame((state) => {
-    if (!on || state.clock.elapsedTime - last.current < 2) return
-    last.current = state.clock.elapsedTime
-    const { calls, triangles } = gl.info.render
-    console.info(`[room] draw calls ${calls}, triangles ${triangles}`)
-  })
+    // A snapped selection (reduced motion) ends its flight in one frame: ask
+    // for the frame that draws the pull.
+    if (focus.current.amount !== amount) invalidate()
+    writeFocus(focus, amount, dist)
+  }, FOCUS_PRIORITY)
   return null
 }

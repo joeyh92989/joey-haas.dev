@@ -4,7 +4,10 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FLAGS } from '../lib/flags.js'
 
-vi.mock('../lib/webgl.js', () => ({ hasWebGL: () => true }))
+vi.mock('../lib/webgl.js', () => ({
+  hasWebGL: () => true,
+  isSoftwareGL: () => false,
+}))
 vi.mock('../components/shelf3d/Scene.jsx', () => ({
   default: () => <p>old scene</p>,
 }))

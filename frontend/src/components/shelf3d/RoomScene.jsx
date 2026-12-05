@@ -1,16 +1,25 @@
 import { Canvas, useThree } from '@react-three/fiber'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { shelf3dCopy } from '../../content/shelf3d.js'
+import { useMediaQuery } from '../../lib/useMediaQuery.js'
+import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
 import { useThemeTokens } from '../../lib/useThemeTokens.js'
+import { isSoftwareGL } from '../../lib/webgl.js'
 import { Button } from '../ui/button.jsx'
+import RoomBricks from './RoomBricks.jsx'
 import RoomCamera from './RoomCamera.jsx'
 import RoomCases from './RoomCases.jsx'
+import RoomMotion from './RoomMotion.jsx'
 import RoomProps from './RoomProps.jsx'
 import { buildShell } from './room/buildShell.js'
+import { ROOM_FOCUS } from './room/buildPostFx.js'
 import { buildLighting, themeFor } from './room/lighting.js'
+import QualityHud from './QualityHud.jsx'
 import { useShelfSelectionActions } from './SelectionContext.jsx'
+import { usePostFx } from './usePostFx.js'
+import { parseQuality, useQuality } from './useQuality.js'
 
 /**
  * The cozy-room 3D shelf's canvas (`shelf3dRoom` flag): a fixed camera on a
@@ -21,11 +30,36 @@ import { useShelfSelectionActions } from './SelectionContext.jsx'
  * `SelectionProvider`: a click on empty space deselects. A lost WebGL context
  * replaces the canvas with a reload line. Heavy: import it only from the lazy
  * Shelf3D page. It fills its parent, which sets the canvas shape.
+ *
+ * Every frame goes through the effect chain (`usePostFx`); the quality tier
+ * (`useQuality`) sets the pixel ratio, the blur taps, the MSAA, the bloom and
+ * the shadow map, and steps down when frames run slow. `quality` is
+ * `parseQuality`'s result for the page's query (`?q=`, `?hud=1`); past the
+ * lowest tier `onPoster` is called and the page shows the poster instead.
  */
-export default function RoomScene({ items, numbers, matched }) {
+export default function RoomScene({
+  items,
+  numbers,
+  matched,
+  quality = NO_QUERY,
+  onPoster,
+}) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
   const [lost, setLost] = useState(false)
+  const reduced = usePrefersReducedMotion()
+  const phone = useMediaQuery('(pointer: coarse), (max-width: 767px)')
+  const [software] = useState(isSoftwareGL)
+  const { tier, stats, onFrame, pinned } = useQuality({
+    pinned: quality.pinned,
+    phone,
+    software,
+    onPoster,
+  })
+  // The show view's focus pull: written by RoomCases, read by the effect chain.
+  const focus = useRef({ amount: 0, dist: ROOM_FOCUS })
+  // Reduced motion or a CPU-drawn canvas: one still frame, no idle motion.
+  const still = reduced || software
   if (lost) {
     return (
       <div
@@ -46,38 +80,68 @@ export default function RoomScene({ items, numbers, matched }) {
     )
   }
   return (
-    <div
-      role="img"
-      aria-label="My games on a 3D bookshelf in a cozy room"
-      style={{ width: '100%', height: '100%' }}
-    >
-      <Canvas
-        dpr={[1, 2]}
-        frameloop="demand"
-        shadows="percentage"
-        camera={{ fov: 17, near: 6, far: 140 }}
-        gl={{ toneMapping: THREE.ACESFilmicToneMapping }}
-        onPointerMissed={deselect}
-        onCreated={({ gl }) =>
-          gl.domElement.addEventListener('webglcontextlost', (e) => {
-            e.preventDefault()
-            setLost(true)
-          })
-        }
+    <div className="relative h-full w-full">
+      <div
+        role="img"
+        aria-label="My games on a 3D bookshelf in a cozy room"
+        style={{ width: '100%', height: '100%' }}
       >
-        <Room theme={tokens.theme} />
-        <RoomProps
-          theme={tokens.theme}
-          items={items}
-          numbers={numbers}
-          matched={matched}
-        />
-        <RoomCamera />
-        {/* After the camera: a shown case reads the camera's final pose. */}
-        <RoomCases items={items} numbers={numbers} matched={matched} />
-      </Canvas>
+        <Canvas
+          dpr={[1, tier.pr]}
+          frameloop="demand"
+          shadows="percentage"
+          camera={{ fov: 17, near: 6, far: 140 }}
+          gl={{ toneMapping: THREE.ACESFilmicToneMapping }}
+          onPointerMissed={deselect}
+          onCreated={({ gl }) =>
+            gl.domElement.addEventListener('webglcontextlost', (e) => {
+              e.preventDefault()
+              setLost(true)
+            })
+          }
+        >
+          <Room theme={tokens.theme} shadowSize={tier.shadow} />
+          <RoomFx
+            tier={tier}
+            theme={tokens.theme}
+            focus={focus}
+            reduced={reduced}
+            onFrame={onFrame}
+          />
+          <RoomMotion theme={tokens.theme} still={still} focus={focus} />
+          <RoomProps
+            theme={tokens.theme}
+            items={items}
+            numbers={numbers}
+            matched={matched}
+          />
+          <RoomBricks theme={tokens.theme} items={items} />
+          <RoomCamera />
+          {/* After the camera: a shown case reads the camera's final pose. */}
+          <RoomCases
+            items={items}
+            numbers={numbers}
+            matched={matched}
+            focus={focus}
+          />
+        </Canvas>
+      </div>
+      <QualityHud
+        show={quality.hud}
+        stats={stats}
+        tier={tier.name}
+        pinned={pinned}
+      />
     </div>
   )
+}
+
+const NO_QUERY = parseQuality('')
+
+/** Runs the effect chain for the canvas: renders nothing itself. */
+function RoomFx(props) {
+  usePostFx(props)
+  return null
 }
 
 /**
@@ -85,14 +149,27 @@ export default function RoomScene({ items, numbers, matched }) {
  * theme flips (the old ones are disposed), with the scene's environment map,
  * background and exposure set to match.
  */
-export function Room({ theme }) {
+export function Room({ theme, shadowSize = 2048 }) {
   const scene = useThree((s) => s.scene)
   const gl = useThree((s) => s.gl)
   const invalidate = useThree((s) => s.invalidate)
   const def = themeFor(theme)
+  // The latest shadow map size, for a rebuild on a theme flip; a tier change
+  // resizes the live map below and never rebuilds the room.
+  const shadow = useRef(shadowSize)
+  useLayoutEffect(() => {
+    shadow.current = shadowSize
+  })
   // Built in the effect and disposed by its own cleanup, so every build gets
   // exactly one dispose, also under StrictMode's mount, cleanup, mount.
-  useEffect(() => mountRoom(scene, def, invalidate), [scene, def, invalidate])
+  useEffect(
+    () => mountRoom(scene, def, invalidate, shadow.current),
+    [scene, def, invalidate],
+  )
+  useEffect(() => {
+    resizeShadow(scene, shadowSize)
+    invalidate()
+  }, [scene, shadowSize, invalidate])
 
   // One PMREM environment for the scene's life; its intensity follows the theme.
   useEffect(
@@ -134,9 +211,9 @@ function applyTheme(renderer, scene, def, invalidate) {
 }
 
 /** Builds the shell and rig, adds them to the scene, and returns the cleanup. */
-function mountRoom(scene, def, invalidate) {
+function mountRoom(scene, def, invalidate, shadowSize) {
   const shell = buildShell(def)
-  const lighting = buildLighting(def)
+  const lighting = buildLighting(def, { shadowSize })
   scene.add(shell.group, lighting.group)
   invalidate()
   return () => {
@@ -144,4 +221,13 @@ function mountRoom(scene, def, invalidate) {
     shell.dispose()
     lighting.dispose()
   }
+}
+
+/** Gives the sun's shadow map a new size: the old map is freed and made again on the next frame. */
+export function resizeShadow(scene, size) {
+  const sun = scene.getObjectByName?.('sun')
+  if (!sun?.shadow || sun.shadow.mapSize.x === size) return
+  sun.shadow.mapSize.set(size, size)
+  sun.shadow.map?.dispose()
+  sun.shadow.map = null
 }
