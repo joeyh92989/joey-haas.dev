@@ -14,8 +14,12 @@ function recorder() {
     {},
     {
       get(_, name) {
-        if (name === 'measureText') return (t) => ({ width: String(t).length * 6 })
-        if (name === 'createLinearGradient' || name === 'createRadialGradient') {
+        if (name === 'measureText')
+          return (t) => ({ width: String(t).length * 6 })
+        if (
+          name === 'createLinearGradient' ||
+          name === 'createRadialGradient'
+        ) {
           return () => ({ addColorStop() {} })
         }
         return (...args) => log.push([name, ...args])
@@ -29,7 +33,12 @@ function recorder() {
   return { ctx, log }
 }
 
-const item = { id: 'a', title: 'A Long Game Title', year: 1998, status: 'active' }
+const item = {
+  id: 'a',
+  title: 'A Long Game Title',
+  year: 1998,
+  status: 'active',
+}
 const texts = (log) => log.filter(([n]) => n === 'fillText').map(([, t]) => t)
 
 describe('roomCaseArt', () => {
@@ -50,7 +59,14 @@ describe('roomCaseArt', () => {
   it('writes the inventory label on every kind of spine', () => {
     for (const kind of ['switch', 'switch2', 'n64', 'disc']) {
       const { ctx, log } = recorder()
-      drawCaseSpine(ctx, { kind, item, number: 7, tint: '#336', width: 50, height: 768 })
+      drawCaseSpine(ctx, {
+        kind,
+        item,
+        number: 7,
+        tint: '#336',
+        width: 50,
+        height: 768,
+      })
       const t = texts(log)
       expect(t.some((x) => String(x).includes('007'))).toBe(true)
       expect(t).toContain('1998')
@@ -60,7 +76,14 @@ describe('roomCaseArt', () => {
   it('draws the foil dot only for a favourite', () => {
     const arcs = (favorite) => {
       const { ctx, log } = recorder()
-      drawCaseSpine(ctx, { kind: 'switch', item: { ...item, favorite }, number: 7, tint: '#336', width: 50, height: 768 })
+      drawCaseSpine(ctx, {
+        kind: 'switch',
+        item: { ...item, favorite },
+        number: 7,
+        tint: '#336',
+        width: 50,
+        height: 768,
+      })
       return log.filter(([n]) => n === 'arc').length
     }
     expect(arcs(true)).toBe(1)
@@ -70,10 +93,25 @@ describe('roomCaseArt', () => {
   it('draws a front with and without a cover', () => {
     for (const kind of ['switch', 'switch2', 'n64']) {
       const plain = recorder()
-      drawCaseFront(plain.ctx, { kind, item, number: 7, tint: '#336', width: 128, height: 200 })
+      drawCaseFront(plain.ctx, {
+        kind,
+        item,
+        number: 7,
+        tint: '#336',
+        width: 128,
+        height: 200,
+      })
       expect(texts(plain.log).length).toBeGreaterThan(0)
       const covered = recorder()
-      drawCaseFront(covered.ctx, { kind, item, number: 7, tint: '#336', width: 128, height: 200, image: { width: 90, height: 120 } })
+      drawCaseFront(covered.ctx, {
+        kind,
+        item,
+        number: 7,
+        tint: '#336',
+        width: 128,
+        height: 200,
+        image: { width: 90, height: 120 },
+      })
       expect(covered.log.some(([n]) => n === 'drawImage')).toBe(true)
     }
   })
