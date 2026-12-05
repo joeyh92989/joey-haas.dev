@@ -3,7 +3,8 @@ import { spine } from '../content/spine.js'
 import { cn } from '../lib/utils.js'
 import { PRESSED_FILL } from './shelf-classes.js'
 import { Button } from './ui/button.jsx'
-import { CHIP_BASE, CHIP_TAP } from './chipClasses.js'
+import { CHIP_TAP } from './chipClasses.js'
+import { withSearch } from '../lib/searchLink.js'
 
 const copy = spine.shelf
 
@@ -26,8 +27,7 @@ export default function LayoutToggle({
   threeD = false,
   query = '',
 }) {
-  const q = query.trim()
-  const to = q ? `/shelf/3d?${new URLSearchParams({ q })}` : '/shelf/3d'
+  const to = withSearch('/shelf/3d', query)
   return (
     <div className="chip-row" role="group" aria-label={copy.layout}>
       {['cards', 'spines'].map((value) => (
@@ -43,9 +43,15 @@ export default function LayoutToggle({
         </Button>
       ))}
       {threeD && (
-        <Link className={cn('chip', CHIP_BASE, 'no-underline')} to={to}>
+        <Button
+          render={<Link to={to} />}
+          nativeButton={false}
+          variant="chip"
+          size="chip"
+          className={cn('chip', CHIP_TAP)}
+        >
           {copy.layouts.threeD}
-        </Link>
+        </Button>
       )}
     </div>
   )

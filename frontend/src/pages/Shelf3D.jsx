@@ -29,6 +29,7 @@ import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { hasWebGL } from '../lib/webgl.js'
+import { withSearch } from '../lib/searchLink.js'
 
 /** The 3D shelf (#708), behind the `shelf3d` flag (on since #719). */
 export default function Shelf3D() {
@@ -168,12 +169,17 @@ function ShelfBody({
           aria-label={shelf3dCopy.viewsLabel}
           className={`shelf-links items-center ${SHELF_LINKS}`}
         >
-          <Link to={shelf3dCopy.cardsTo} aria-label={shelf3dCopy.cardsLinkName}>
+          <Link
+            to={withSearch(shelf3dCopy.cardsTo, shelf.query)}
+            aria-label={shelf3dCopy.cardsLinkName}
+          >
             {shelf3dCopy.cardsLink}
           </Link>{' '}
           <span aria-hidden="true">·</span>{' '}
           <Link
-            to={shelf3dCopy.fallbackTo}
+            to={withSearch(shelf3dCopy.cardsTo, shelf.query, {
+              view: 'spines',
+            })}
             aria-label={shelf3dCopy.spinesLinkName}
           >
             {shelf3dCopy.spinesLink}

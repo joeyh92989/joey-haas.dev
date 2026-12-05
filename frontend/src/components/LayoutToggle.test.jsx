@@ -43,4 +43,21 @@ describe('LayoutToggle', () => {
       '/shelf/3d',
     )
   })
+
+  it('gives the 3D link the same chip look as an unpressed sibling', () => {
+    mount({ threeD: true })
+    const link = screen.getByRole('link', { name: '3D' })
+    const sibling = screen.getByRole('button', { name: 'Cards' })
+    expect(link).not.toHaveAttribute('aria-pressed')
+    for (const cls of [
+      'chip',
+      'inline-flex',
+      'border-line-card',
+      'bg-transparent',
+    ]) {
+      expect(link).toHaveClass(cls)
+      expect(sibling).toHaveClass(cls)
+    }
+    expect(link.className).toContain('min-h-11')
+  })
 })
