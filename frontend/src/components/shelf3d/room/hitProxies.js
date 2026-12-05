@@ -105,8 +105,9 @@ export const BRACKET_SEGMENTS = 24
 /** Offsets (y, z) of the cue's line passes, in room units. */
 export const BRACKET_PASSES = [
   [0, 0],
-  [0.03, 0],
-  [0, 0.03],
+  [0.05, 0],
+  [0, 0.05],
+  [0.05, 0.05],
 ]
 
 /**
@@ -199,7 +200,7 @@ export function buildBrackets(color = 0xffd84a) {
     ),
   )
   // A GL line is one pixel wide whatever `linewidth` says, so the brackets are
-  // drawn three times, a hair apart, to read as a line about 3 px thick.
+  // drawn four times, a hair apart, to read as a line about 3 px thick.
   const material = new THREE.LineBasicMaterial({
     color,
     depthTest: false,
