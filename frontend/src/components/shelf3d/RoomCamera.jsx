@@ -4,25 +4,12 @@ import * as THREE from 'three'
 import { useMediaQuery } from '../../lib/useMediaQuery.js'
 import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
 import { shelfView, startMove, stepCamera } from './room/stages.js'
+import { VIEWS, viewFor } from './room/targets.js'
 
 /** Distance from the eye to the look-at point, in the room's units (1 = 10 cm). */
 export const CAMERA_DISTANCE = 36
 
-/**
- * The fixed views, from the mockup. `a` is the yaw and `pitch` the downward
- * tilt in degrees, `halfW` the half-width of the frame at the look-at point.
- * The desktop view frames the whole room; the portrait phone view ("hero") is
- * closer, on the TV and the shelf.
- */
-export const VIEWS = {
-  room: { tx: 4.5, ty: 4.9, tz: 5.6, a: 31, pitch: 14.5, halfW: 11.0 },
-  hero: { tx: 4.7, ty: 3.5, tz: 5.3, a: 40, pitch: 20, halfW: 7.7 },
-}
-
-/** The view for a canvas aspect (width / height): portrait gets the phone view. */
-export function viewFor(aspect) {
-  return aspect < 1 ? VIEWS.hero : VIEWS.room
-}
+export { VIEWS, viewFor }
 
 /** Pointer parallax: the eye slides up to this far, about 1.8 degrees. */
 const PARALLAX = { x: 1.13, y: 0.63 }
