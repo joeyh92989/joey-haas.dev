@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { isMatched, RECESS_Z } from '../../../lib/shelf3dMatch.js'
 import {
   drawCaseFront,
+  coverTint,
   drawCaseSpine,
   spineArtSize,
   tintFor,
@@ -43,7 +44,11 @@ export function dimFor(matched, id) {
 
 /** How far a printed plane floats off its box face; with polygon offset it wins the depth test. */
 const DECAL = 0.003
-const DECAL_OFFSET = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }
+const DECAL_OFFSET = {
+  polygonOffset: true,
+  polygonOffsetFactor: -2,
+  polygonOffsetUnits: -2,
+}
 const INSET = { switch: 0.0045, switch2: 0.0045, disc: 0.006, n64: 0.003 }
 const UP = new THREE.Vector3(0, 1, 0)
 const Z = new THREE.Vector3(0, 0, 1)
@@ -74,7 +79,12 @@ const _e = new THREE.Euler()
  * @param {THREE.Vector3} position
  * @param {THREE.Quaternion} quaternion
  */
-export function restPose(entry, { pop = 0, matched = true }, position, quaternion) {
+export function restPose(
+  entry,
+  { pop = 0, matched = true },
+  position,
+  quaternion,
+) {
   const [hx, hy, hz] = entry.home
   if (entry.mode === 'stand') {
     const { slide, turn } = hoverTarget(entry.kind, pop)
@@ -104,8 +114,10 @@ export function restPose(entry, { pop = 0, matched = true }, position, quaternio
  */
 function instancedLook(material, { atlas }) {
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = `attribute float aDim;\nvarying float vDim;\n${atlas ? 'attribute vec4 aUv;\n' : ''}${shader.vertexShader
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\n\tvDim = aDim;${atlas ? '\n\tvMapUv = aUv.xy + uv * aUv.zw;' : ''}`)}`
+    shader.vertexShader = `attribute float aDim;\nvarying float vDim;\n${atlas ? 'attribute vec4 aUv;\n' : ''}${shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>\n\tvDim = aDim;${atlas ? '\n\tvMapUv = aUv.xy + uv * aUv.zw;' : ''}`,
+    )}`
     shader.fragmentShader = `varying float vDim;\n${shader.fragmentShader.replace(
       '#include <color_fragment>',
       `#include <color_fragment>
@@ -200,22 +212,26 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
 
   /* ---- atlases ---- */
   const SPINE_SCALE = 0.46
+  const spineDraw = (entry, art) => (ctx, w, h) => {
+    ctx.scale(w / art.width, h / art.height)
+    drawCaseSpine(ctx, {
+      kind: entry.kind,
+      item: entry.item,
+      number: entry.number,
+      tint: entry.tint,
+      width: art.width,
+      height: art.height,
+      image: entry.coverImage ?? null,
+      scratch: makeCanvas,
+    })
+  }
   const spineTiles = entries.map((entry) => {
     const art = spineArtSize(entry.kind, entry.faces.spineW, entry.faces.spineH)
+    entry.spineArt = art
     return {
       width: Math.round(art.width * SPINE_SCALE),
       height: Math.round(art.height * SPINE_SCALE),
-      draw: (ctx, w, h) => {
-        ctx.scale(w / art.width, h / art.height)
-        drawCaseSpine(ctx, {
-          kind: entry.kind,
-          item: entry.item,
-          number: entry.number,
-          tint: entry.tint,
-          width: art.width,
-          height: art.height,
-        })
-      },
+      draw: spineDraw(entry, art),
     }
   })
   const spineAtlas = buildAtlas(spineTiles, { width: 2048 })
@@ -245,12 +261,18 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
 
   /* ---- shells, one instanced mesh per kind ---- */
   const baseGeometry = {
-    switch: track.geometry(new RoundedBoxGeometry(...sizeOf('switch'), 1, 0.009)),
+    switch: track.geometry(
+      new RoundedBoxGeometry(...sizeOf('switch'), 1, 0.009),
+    ),
     n64: track.geometry(new THREE.BoxGeometry(0.34, 1.28, 1.85)),
     disc: track.geometry(new THREE.BoxGeometry(0.15, 1.7, 1.35)),
   }
   const geometryFor = (kind) =>
-    kind === 'n64' ? baseGeometry.n64 : kind === 'disc' ? baseGeometry.disc : baseGeometry.switch
+    kind === 'n64'
+      ? baseGeometry.n64
+      : kind === 'disc'
+        ? baseGeometry.disc
+        : baseGeometry.switch
   const shellSpec = {
     switch: { color: 0xc9ced0, rough: 0.15, coat: 0.8 },
     switch2: { color: 0xb30f1c, rough: 0.2, coat: 0.8 },
@@ -260,19 +282,30 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
   const shellMaterial = (kind) => {
     const s = shellSpec[kind]
     return s.coat
-      ? new THREE.MeshPhysicalMaterial({ color: s.color, roughness: s.rough, clearcoat: s.coat, clearcoatRoughness: 0.15 })
+      ? new THREE.MeshPhysicalMaterial({
+          color: s.color,
+          roughness: s.rough,
+          clearcoat: s.coat,
+          clearcoatRoughness: 0.15,
+        })
       : new THREE.MeshStandardMaterial({ color: s.color, roughness: s.rough })
   }
   const shellMeshes = []
   const cardColour = (entry) =>
-    new THREE.Color(entry.tint).multiplyScalar(0.6).lerp(new THREE.Color(0x101014), 0.72)
+    new THREE.Color(entry.tint)
+      .multiplyScalar(0.6)
+      .lerp(new THREE.Color(0x101014), 0.72)
   for (const kind of ['switch', 'switch2', 'n64', 'disc']) {
     const list = entries.filter((e) => e.kind === kind)
     if (!list.length) continue
     const geometry = track.geometry(geometryFor(kind).clone())
     geometry.setAttribute('aDim', instanceAttr(list.length))
     const mesh = track.instanced(
-      new THREE.InstancedMesh(geometry, track.material(instancedLook(shellMaterial(kind), { atlas: false })), list.length),
+      new THREE.InstancedMesh(
+        geometry,
+        track.material(instancedLook(shellMaterial(kind), { atlas: false })),
+        list.length,
+      ),
     )
     list.forEach((entry, i) => {
       entry.shellSlot = i
@@ -294,17 +327,32 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
   }
   const atlasMaterial = (map, rough) =>
     track.material(
-      instancedLook(new THREE.MeshStandardMaterial({ map, roughness: rough, ...DECAL_OFFSET }), { atlas: true }),
+      instancedLook(
+        new THREE.MeshStandardMaterial({
+          map,
+          roughness: rough,
+          ...DECAL_OFFSET,
+        }),
+        { atlas: true },
+      ),
     )
   const spineMesh = track.instanced(
-    new THREE.InstancedMesh(planeGeometry(entries.length, spineAtlas.uvs), atlasMaterial(spineTexture, 0.55), entries.length),
+    new THREE.InstancedMesh(
+      planeGeometry(entries.length, spineAtlas.uvs),
+      atlasMaterial(spineTexture, 0.55),
+      entries.length,
+    ),
   )
   entries.forEach((entry, i) => (entry.spineSlot = i))
   spineMesh.receiveShadow = true
 
   /* ---- covers on the exposed +x faces ---- */
   const frontMesh = track.instanced(
-    new THREE.InstancedMesh(planeGeometry(exposed.length, frontAtlas.uvs), atlasMaterial(frontTexture, 0.6), exposed.length),
+    new THREE.InstancedMesh(
+      planeGeometry(exposed.length, frontAtlas.uvs),
+      atlasMaterial(frontTexture, 0.6),
+      exposed.length,
+    ),
   )
   exposed.forEach((entry, i) => {
     entry.frontSlot = i
@@ -343,9 +391,15 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     } else {
       _m.compose(entry.position, entry.quaternion, _one)
       mesh.setMatrixAt(entry.shellSlot, _m)
-      spineMesh.setMatrixAt(entry.spineSlot, _local.multiplyMatrices(_m, entry.spineLocal))
+      spineMesh.setMatrixAt(
+        entry.spineSlot,
+        _local.multiplyMatrices(_m, entry.spineLocal),
+      )
       if (entry.frontSlot >= 0) {
-        frontMesh.setMatrixAt(entry.frontSlot, _local.multiplyMatrices(_m, entry.frontLocal))
+        frontMesh.setMatrixAt(
+          entry.frontSlot,
+          _local.multiplyMatrices(_m, entry.frontLocal),
+        )
       }
     }
     mesh.instanceMatrix.needsUpdate = true
@@ -383,13 +437,28 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     group.add(shell)
 
     // spine: a plane showing this game's rectangle of the atlas
-    const spineUv = spineAtlas.uvs.subarray(entry.spineSlot * 4, entry.spineSlot * 4 + 4)
-    const spineGeo = own.geometry(new THREE.PlaneGeometry(entry.faces.spineW, entry.faces.spineH))
+    const spineUv = spineAtlas.uvs.subarray(
+      entry.spineSlot * 4,
+      entry.spineSlot * 4 + 4,
+    )
+    const spineGeo = own.geometry(
+      new THREE.PlaneGeometry(entry.faces.spineW, entry.faces.spineH),
+    )
     const uv = spineGeo.attributes.uv
     for (let i = 0; i < uv.count; i++) {
-      uv.setXY(i, spineUv[0] + uv.getX(i) * spineUv[2], spineUv[1] + uv.getY(i) * spineUv[3])
+      uv.setXY(
+        i,
+        spineUv[0] + uv.getX(i) * spineUv[2],
+        spineUv[1] + uv.getY(i) * spineUv[3],
+      )
     }
-    const spineMat = own.material(new THREE.MeshStandardMaterial({ map: spineTexture, roughness: 0.55, ...DECAL_OFFSET }))
+    const spineMat = own.material(
+      new THREE.MeshStandardMaterial({
+        map: spineTexture,
+        roughness: 0.55,
+        ...DECAL_OFFSET,
+      }),
+    )
     clips.push(withClip(spineMat))
     const spine = new THREE.Mesh(spineGeo, spineMat)
     spine.position.set(0, 0, entry.size[2] / 2 + DECAL)
@@ -417,10 +486,16 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     paint(null)
     const frontTex = own.canvasTexture(canvas, { anisotropy: 8 })
     const frontMat = own.material(
-      new THREE.MeshStandardMaterial({ map: frontTex, roughness: entry.kind === 'n64' ? 0.78 : 0.5, ...DECAL_OFFSET }),
+      new THREE.MeshStandardMaterial({
+        map: frontTex,
+        roughness: entry.kind === 'n64' ? 0.78 : 0.5,
+        ...DECAL_OFFSET,
+      }),
     )
     clips.push(withClip(frontMat))
-    const frontGeo = own.geometry(new THREE.PlaneGeometry(entry.faces.frontW, entry.faces.frontH))
+    const frontGeo = own.geometry(
+      new THREE.PlaneGeometry(entry.faces.frontW, entry.faces.frontH),
+    )
     const front = new THREE.Mesh(frontGeo, frontMat)
     front.rotation.y = Math.PI / 2
     front.position.x = entry.size[0] / 2 + DECAL
@@ -480,7 +555,12 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
         entry.dimmedOnce = true
         setDim(entry)
         if (!entry.hidden) {
-          restPose(entry, { pop: 0, matched: lit }, entry.position, entry.quaternion)
+          restPose(
+            entry,
+            { pop: 0, matched: lit },
+            entry.position,
+            entry.quaternion,
+          )
           sync(entry)
         }
       }
@@ -494,7 +574,12 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
       if (!entry || entry.hidden === hidden) return
       entry.hidden = hidden
       if (!hidden) {
-        restPose(entry, { pop: 0, matched: entry.matched }, entry.position, entry.quaternion)
+        restPose(
+          entry,
+          { pop: 0, matched: entry.matched },
+          entry.position,
+          entry.quaternion,
+        )
       }
       sync(entry)
     },
@@ -525,6 +610,39 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
       })
       ctx.restore()
       frontTexture.needsUpdate = true
+    },
+    /**
+     * Gives a game's cover to the art that uses its colours: a Switch 2 spine
+     * carries it across, an N64 box takes its colour for the strip, the card
+     * and the front. Redraws that game's tiles and returns true if anything
+     * changed (the caller invalidates a demand-driven frame).
+     */
+    applyCover(id, image) {
+      const entry = byId.get(id)
+      if (!entry || !image?.width) return false
+      if (entry.kind !== 'switch2' && entry.kind !== 'n64') return false
+      entry.coverImage = image
+      if (entry.kind === 'n64') {
+        const tint = coverTint(image, makeCanvas)
+        if (tint) {
+          entry.tint = tint
+          entry.shellMesh.setColorAt(entry.shellSlot, cardColour(entry))
+          entry.shellMesh.instanceColor.needsUpdate = true
+        }
+      }
+      const ctx = spineAtlas.canvas.getContext?.('2d')
+      if (!ctx) return false
+      const { x, y, width, height } = spineAtlas.packed.rects[entry.spineSlot]
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x, y, width, height)
+      ctx.clip()
+      ctx.clearRect(x, y, width, height)
+      ctx.translate(x, y)
+      spineDraw(entry, entry.spineArt)(ctx, width, height)
+      ctx.restore()
+      spineTexture.needsUpdate = true
+      return true
     },
     createMovingCase,
     dispose: track.dispose,

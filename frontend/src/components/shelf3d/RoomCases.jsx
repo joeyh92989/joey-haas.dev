@@ -32,6 +32,17 @@ const REST_SPEED = 1e-2
 const SHOW_WOBBLE = 0.07
 const NO_NUMBERS = new Map()
 
+/** A cross-origin-clean image, or null if it fails (IGDB allows CORS). */
+function loadImage(url) {
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.crossOrigin = 'anonymous'
+    image.onload = () => resolve(image)
+    image.onerror = () => resolve(null)
+    image.src = url
+  })
+}
+
 /** Resolves once the document's fonts, and the art's, are loaded. */
 async function artFontsReady() {
   const set = typeof document === 'undefined' ? null : document.fonts
@@ -120,6 +131,31 @@ function RoomCases({ items, numbers = NO_NUMBERS, matched = null }) {
     // `numbers` is part of `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan])
+
+  // Switch 2 spines carry the cover and N64 boxes take its colour: load those
+  // covers a few at a time once the cases stand, and redraw each tile.
+  useEffect(() => {
+    if (!rig) return undefined
+    let cancelled = false
+    const queue = items.filter(
+      (item) =>
+        item.cover_url &&
+        ['switch2', 'n64'].includes(rig.byId.get(item.id)?.kind),
+    )
+    const next = async () => {
+      while (!cancelled && queue.length) {
+        const item = queue.shift()
+        const image = await loadImage(item.cover_url)
+        if (!cancelled && image) rig.applyCover(item.id, image)
+      }
+    }
+    Promise.all([next(), next(), next()])
+    return () => {
+      cancelled = true
+    }
+    // `items` changing rebuilds the rig through `key`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rig])
 
   useEffect(() => {
     rig?.setMatched(matched)

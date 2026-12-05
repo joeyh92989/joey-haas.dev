@@ -115,7 +115,17 @@ function drawLabel(ctx, w, h, item, number, wide, bottom) {
 }
 
 /** The title down the spine, reading bottom to top. */
-function drawSpineTitle(ctx, w, top, bottom, title, sizes, font, color, twoUpTo) {
+function drawSpineTitle(
+  ctx,
+  w,
+  top,
+  bottom,
+  title,
+  sizes,
+  font,
+  color,
+  twoUpTo,
+) {
   const length = bottom - top
   const { lines, size } = fitLines(
     ctx,
@@ -133,7 +143,11 @@ function drawSpineTitle(ctx, w, top, bottom, title, sizes, font, color, twoUpTo)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   lines.forEach((line, i) =>
-    ctx.fillText(line, 0, (i - (lines.length - 1) / 2) * size * 1.12 + size * 0.04),
+    ctx.fillText(
+      line,
+      0,
+      (i - (lines.length - 1) / 2) * size * 1.12 + size * 0.04,
+    ),
   )
   ctx.restore()
 }
@@ -155,6 +169,40 @@ function drawFoilDot(ctx, x, y, radius) {
   ctx.beginPath()
   ctx.arc(x, y, radius, 0, Math.PI * 2)
   ctx.fill()
+}
+
+/**
+ * A saturated, mid-tone CSS colour from a cover image's average, for the N64
+ * strip and card. `scratch(w, h)` makes a small canvas; null without one.
+ */
+export function coverTint(image, scratch) {
+  const small = scratch?.(4, 4)
+  if (!small?.context || !image?.width) return null
+  small.context.drawImage(image, 0, 0, 4, 4)
+  const d = small.context.getImageData(0, 0, 4, 4).data
+  let r = 0
+  let g = 0
+  let b = 0
+  for (let i = 0; i < d.length; i += 4) {
+    r += d[i]
+    g += d[i + 1]
+    b += d[i + 2]
+  }
+  const n = d.length / 4
+  const max = Math.max(r, g, b) / n / 255
+  const min = Math.min(r, g, b) / n / 255
+  const l0 = (max + min) / 2
+  const delta = max - min
+  let h = 0
+  if (delta > 0) {
+    if (max === r / n / 255) h = ((g - b) / n / 255 / delta + 6) % 6
+    else if (max === g / n / 255) h = (b - r) / n / 255 / delta + 2
+    else h = (r - g) / n / 255 / delta + 4
+  }
+  const sat0 = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l0 - 1))
+  const s = Math.min(0.75, sat0 * 1.9 + 0.12)
+  const l = Math.min(0.5, Math.max(0.3, l0))
+  return `hsl(${Math.round(h * 60)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`
 }
 
 const TITLE_SIZES = [23, 21, 19, 17, 15, 13]
@@ -194,25 +242,68 @@ export function spineArtSize(kind, spineW, spineH) {
  * @param {number} spec.width Art-space width.
  * @param {number} spec.height Art-space height.
  */
-export function drawCaseSpine(ctx, { kind, item, number, tint, width, height }) {
+export function drawCaseSpine(
+  ctx,
+  { kind, item, number, tint, width, height, image = null, scratch },
+) {
   const w = width
   const h = height
   if (kind === 'switch') {
     ctx.fillStyle = SWITCH_RED
     ctx.fillRect(0, 0, w, h)
     const top = drawLabel(ctx, w, h, item, number, false, 10)
-    drawSpineTitle(ctx, w, 40, top - 8, item.title, TITLE_SIZES, sans, '#fff', 0)
+    drawSpineTitle(
+      ctx,
+      w,
+      40,
+      top - 8,
+      item.title,
+      TITLE_SIZES,
+      sans,
+      '#fff',
+      0,
+    )
     if (item.favorite) drawFoilDot(ctx, w / 2, 21, Math.min(9, w * 0.3))
   } else if (kind === 'switch2') {
-    ctx.fillStyle = tint
+    ctx.fillStyle = '#26262b'
     ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = 'rgba(0,0,0,.42)'
+    // The art runs across the spine: the cover's left edge, stretched.
+    const strip = image ? scratch?.(4, 24) : null
+    if (strip?.context) {
+      strip.context.drawImage(
+        image,
+        0,
+        0,
+        image.width * 0.2,
+        image.height,
+        0,
+        0,
+        4,
+        24,
+      )
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(strip.canvas, 0, 0, w, h)
+    } else {
+      ctx.fillStyle = tint
+      ctx.fillRect(0, 0, w, h)
+    }
+    ctx.fillStyle = 'rgba(0,0,0,.3)'
     ctx.fillRect(0, 0, w, h)
     ctx.fillStyle = SWITCH_RED
     ctx.fillRect(0, 0, w, 34)
     ctx.fillRect(0, h - 16, w, 16)
     const top = drawLabel(ctx, w, h, item, number, false, 24)
-    drawSpineTitle(ctx, w, 46, top - 8, item.title, TITLE_SIZES, sans, '#fff', 0)
+    drawSpineTitle(
+      ctx,
+      w,
+      46,
+      top - 8,
+      item.title,
+      TITLE_SIZES,
+      sans,
+      '#fff',
+      0,
+    )
     if (item.favorite) drawFoilDot(ctx, w / 2, 17, Math.min(8, w * 0.28))
   } else if (kind === 'n64') {
     ctx.fillStyle = '#15151a'
@@ -228,13 +319,33 @@ export function drawCaseSpine(ctx, { kind, item, number, tint, width, height }) 
     ctx.fillStyle = tint
     ctx.fillRect(0, 46, w, 12)
     const top = drawLabel(ctx, w, h, item, number, true, 14)
-    drawSpineTitle(ctx, w, 66, top - 6, item.title, N64_TITLE_SIZES, sans, '#fff', 40)
+    drawSpineTitle(
+      ctx,
+      w,
+      66,
+      top - 6,
+      item.title,
+      N64_TITLE_SIZES,
+      sans,
+      '#fff',
+      40,
+    )
     if (item.favorite) drawFoilDot(ctx, w / 2, 23, 12)
   } else {
     ctx.fillStyle = '#202024'
     ctx.fillRect(0, 0, w, h)
     const top = drawLabel(ctx, w, h, item, number, false, 10)
-    drawSpineTitle(ctx, w, 30, top - 8, item.title, [26, 23, 20, 17, 15], (s) => sans(s, 600), PAPER, 26)
+    drawSpineTitle(
+      ctx,
+      w,
+      30,
+      top - 8,
+      item.title,
+      [26, 23, 20, 17, 15],
+      (s) => sans(s, 600),
+      PAPER,
+      26,
+    )
     if (item.favorite) drawFoilDot(ctx, w / 2, 15, Math.min(8, w * 0.28))
   }
 }
@@ -244,7 +355,17 @@ function coverFit(ctx, img, x, y, w, h) {
   const s = Math.max(w / img.width, h / img.height)
   const sw = w / s
   const sh = h / s
-  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h)
+  ctx.drawImage(
+    img,
+    (img.width - sw) / 2,
+    (img.height - sh) / 2,
+    sw,
+    sh,
+    x,
+    y,
+    w,
+    h,
+  )
 }
 
 /** A typeset title card for a game with no cover loaded: tint, a quiet shape, the title. */
@@ -259,14 +380,19 @@ function drawPlaceholder(ctx, item, number, tint, x, y, w, h) {
   ctx.fillStyle = PAPER
   ctx.beginPath()
   ctx.arc(
-    x + w * (0.25 + ((seed % 50) / 100)),
-    y + h * (0.68 + ((seed % 12) / 100)),
-    w * (0.22 + ((seed % 16) / 100)),
+    x + w * (0.25 + (seed % 50) / 100),
+    y + h * (0.68 + (seed % 12) / 100),
+    w * (0.22 + (seed % 16) / 100),
     0,
     Math.PI * 2,
   )
   ctx.fill()
-  ctx.fillRect(x + w * 0.08, y + h * (0.1 + ((seed % 6) / 100)), w * 0.84, Math.max(2, h * 0.006))
+  ctx.fillRect(
+    x + w * 0.08,
+    y + h * (0.1 + (seed % 6) / 100),
+    w * 0.84,
+    Math.max(2, h * 0.006),
+  )
   ctx.globalAlpha = 1
   ctx.fillStyle = PAPER
   ctx.textAlign = 'center'
@@ -286,7 +412,11 @@ function drawPlaceholder(ctx, item, number, tint, x, y, w, h) {
   lines
     .slice(0, 6)
     .forEach((l, i, all) =>
-      ctx.fillText(l, x + w / 2, y + h * 0.4 + (i - (all.length - 1) / 2) * size * 1.2),
+      ctx.fillText(
+        l,
+        x + w / 2,
+        y + h * 0.4 + (i - (all.length - 1) / 2) * size * 1.2,
+      ),
     )
   ctx.font = mono(Math.max(9, Math.round(w * 0.045)))
   ctx.fillStyle = 'rgba(244,240,230,.75)'
@@ -317,7 +447,10 @@ function drawPlaceholder(ctx, item, number, tint, x, y, w, h) {
  * @param {(w: number, h: number) => { canvas: *, context: * }} [spec.scratch]
  *   Makes a small scratch canvas for the N64 blur; absent, the fill is flat.
  */
-export function drawCaseFront(ctx, { kind, item, number, tint, width, height, image = null, scratch }) {
+export function drawCaseFront(
+  ctx,
+  { kind, item, number, tint, width, height, image = null, scratch },
+) {
   const w = width
   const h = height
   if (kind === 'n64') {
