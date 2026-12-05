@@ -287,6 +287,70 @@ test('3D shelf: search narrows the list and the count, clearing restores', async
   await expect(options).toHaveCount(games.length)
 })
 
+// #745: the phone's stages and touch. `?quality=low` builds the canvas on
+// software GL (CI would otherwise show the poster); the tap flow is browse,
+// pull, show, with the page still scrolling over the canvas.
+test.describe('3D shelf on a phone', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  test('3D shelf phone: browse, tap a case, Show, and the page scrolls', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    const items = JSON.parse(
+      readFileSync(
+        resolve(import.meta.dirname, 'fixtures/snapshot/items.json'),
+        'utf8',
+      ),
+    )
+    await page.route('**/snapshot/items.json', (route) =>
+      route.fulfill({ json: items }),
+    )
+    await page.route('**/api/public/items', (route) =>
+      route.fulfill({ json: items }),
+    )
+    await page.goto('/shelf/3d?quality=low')
+    const stage = page.locator('#shelf3d-stage')
+    await expect(stage.locator('canvas')).toBeVisible({ timeout: 30_000 })
+    await stage.scrollIntoViewIfNeeded()
+
+    await page.getByRole('button', { name: 'Browse the shelf' }).tap()
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+    // The move is drawn a frame at a time (slow on software GL) and the fixture
+    // has few games: tap down the middle of the shelf until a case answers.
+    const bar = page.getByRole('region', { name: 'Case you picked' })
+    const box = await stage.boundingBox()
+    await expect(async () => {
+      for (const y of [0.3, 0.42, 0.55, 0.68]) {
+        await page.touchscreen.tap(
+          box.x + box.width * 0.5,
+          box.y + box.height * y,
+        )
+        if (await bar.isVisible()) return
+      }
+      throw new Error('no case answered a tap')
+    }).toPass({ timeout: 20_000 })
+    await expect(bar).toContainText(/No\. \d{3}/)
+    await page.getByRole('button', { name: 'Show' }).tap()
+    await expect(
+      page.locator('[aria-labelledby="shelf3d-drawer-title"]'),
+    ).toBeVisible()
+
+    // A wheel over the canvas still scrolls the page (the canvas takes none).
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.mouse.move(box.x + 100, 300)
+    await page.mouse.wheel(0, 400)
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(100)
+  })
+})
+
 // Review shots: set E2E_SHOT_DIR to save each state at the four widths in
 // both themes.
 test('site review shots', async ({ page }) => {
