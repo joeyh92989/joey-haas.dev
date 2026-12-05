@@ -210,7 +210,7 @@ Tracking: stories under epic #708, one per task below. #722 is closed into task 
 Model: Sonnet for every task unless one says otherwise. Implementers run two at a
 time on disjoint files. Each task leaves the old scene untouched until task 7.
 
-### Task 1: Room renderer, shell and fixed camera (`shelf3dRoom` flag)
+### Task 1 (#747): Room renderer, shell and fixed camera (`shelf3dRoom` flag)
 
 - **Files:**
   - `lib/flags.js`, `pages/Shelf3D.jsx` (branch on the flag)
@@ -229,7 +229,7 @@ time on disjoint files. Each task leaves the old scene untouched until task 7.
   - Unit tests: the builders return groups with the expected children, `dispose()`
     frees their geometries, and the flag routes correctly.
 
-### Task 2: Bookcase and instanced realistic cases
+### Task 2 (#741): Bookcase and instanced realistic cases
 
 - **Files:**
   - New: `room/buildBookcase.js`, `RoomCases.jsx`, `room/caseShells.js`,
@@ -253,7 +253,7 @@ time on disjoint files. Each task leaves the old scene untouched until task 7.
   - Existing `SelectionContext`, `ShelfList` and `InspectDrawer` tests still pass.
   - New tests for the atlas packing and for instance ↔ id mapping.
 
-### Task 3: Room props (closes #722)
+### Task 3 (#742): Room props (closes #722)
 
 - **Files:** new `room/buildProps.js`, `room/buildN64.js`, `CrtScreen.jsx`
 - **What:**
@@ -269,7 +269,7 @@ time on disjoint files. Each task leaves the old scene untouched until task 7.
   - Props are not focusable or pickable, except the TV.
   - Flicker stops under reduced motion.
 
-### Task 4: The Hoth brick scene and the rug build
+### Task 4 (#743): The Hoth brick scene and the rug build
 
 - **Files:** new `room/bricks.js` (brick, plate and stud primitives, merged into one
   mesh with vertex colours), `room/buildHoth.js`, `room/buildRugBuild.js`
@@ -287,7 +287,7 @@ time on disjoint files. Each task leaves the old scene untouched until task 7.
   - About one draw call per merged scene, and the triangle budget is held (cut
     baseplate studs first if needed).
 
-### Task 5: Post-processing, motion and quality tiers
+### Task 5 (#744): Post-processing, motion and quality tiers
 
 - **Files:** new `usePostFx.js`, `useQuality.js`, `QualityHud.jsx`; poster images in
   `public/shelf3d/`
@@ -303,7 +303,7 @@ time on disjoint files. Each task leaves the old scene untouched until task 7.
   - No WebGL shows the poster and the list.
   - `three` stays out of the entry chunk.
 
-### Task 6: Phone stages and touch
+### Task 6 (#745): Phone stages and touch
 
 - **Files:** `RoomCamera.jsx` (stages), new `PickBar.jsx`, `pages/Shelf3D.jsx`
   (stage state)
@@ -321,7 +321,7 @@ time on disjoint files. Each task leaves the old scene untouched until task 7.
   - **Joey measures ≥ 45 fps on medium on his phone** in both views with `?hud=1`.
     This needs a preview URL or LAN serving; the task asks first.
 
-### Task 7: Launch
+### Task 7 (#746): Launch
 
 - **Files:**
   - `lib/flags.js` (`shelf3dRoom` on)
