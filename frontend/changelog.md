@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-04
 
+- Shelf: [My Shelf in 3D](/shelf/3d) shows my games as cases on a bookcase. Hover pulls a case forward, selecting one turns it to show its cover, and search and filters dim the cases that don't match. The games shelf has a 3D option beside Cards and Spines.
 - Shelf and projects pages: a game's More button shows only when the description is cut off, More from this shelf wraps titles in four columns, the [month journal](/shelf/journal/2026-11/) uses the shelf's cards, byline and empty state, and links on a phone are at least 44px tall. The [This site](/projects) card now has its own tagline and screenshot date.
 
 ## 2026-12-01

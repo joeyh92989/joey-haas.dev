@@ -521,6 +521,25 @@ Signed-in controls sit in the same places for every type:
 - **Signed out**, no owner control, skip or private field appears anywhere;
   `test_public_outputs.py` pins the public bodies.
 
+## The 3D shelf
+
+`/shelf/3d` draws the games as cases on a cel-shaded bookcase in a WebGL canvas. The
+scene reads its colors from the site's tokens: `--bg`, `--surface`, `--sunken`,
+`--line`, `--text`, `--text-2`, `--accent`, `--highlight` and the `--status-*` set. It
+defines no palette of its own. Outlines use `--text` in light mode and `--sunken` in
+dark. Hover is `--accent` and selection is `--highlight`. The status square on a spine
+follows `StatusMark`'s rule: filled with the status color for active, with `--text` for
+finished, and outlined otherwise.
+
+The canvas is never the only way in. The keyboard-friendly list beside it and the
+drawer that opens on selection are its twin. Anything the scene shows (a title, a
+status, a rating, the link to the game's page) is also in the list or the drawer, and
+search, filters and Previous/Next drive both. Without WebGL the page shows a link to
+the spines view.
+
+The scene reads the tokens again when the theme changes, so colors update live and a
+reload is not needed.
+
 ## Feature status
 
 Every route in `frontend/src/App.jsx`. **Live**: public and maintained.
@@ -540,6 +559,7 @@ it up).
 | `/shelf` | redirect to `/shelf/games` until the grouped Shelf page exists | — | live |
 | `/shelf/games` | Games | list | live |
 | `/shelf/comics` | Comics | list | live |
+| `/shelf/3d` | 3D shelf | tool | live (flag `shelf3d` on; #720 removes it) |
 | `/shelf/next` | What's next | list | live |
 | `/shelf/how` | Tour | prose | live |
 | `/shelf/intake` | Intake demo | tool | live |
