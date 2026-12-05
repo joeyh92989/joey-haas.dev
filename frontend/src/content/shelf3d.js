@@ -29,6 +29,15 @@ export const shelf3dCopy = {
   drawerPrevious: 'Previous',
   drawerNext: 'Next',
   drawerClose: 'Close',
+  // The phone's two stages and the pick bar (#745).
+  browseShelf: 'Browse the shelf',
+  backToRoom: 'Back to the room',
+  pickLabel: 'Case you picked',
+  pickShow: 'Show',
+  pickPrevious: 'Previous case',
+  pickNext: 'Next case',
+  touchHint:
+    'Tap the bookcase to step up to it. Tap a case to slide it out; tap it again, or Show, to open it. Drag sideways to move along the shelf.',
 }
 
 // The page's description for the head, prerender, sitemap and search (#719).

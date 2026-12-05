@@ -26,6 +26,8 @@ import {
   useShelfSelectionState,
 } from './SelectionContext.jsx'
 import { FOCUS_PRIORITY } from './room/motion.js'
+import { shelfBounds } from './room/stages.js'
+import { useCaseTouch } from './useCaseTouch.js'
 import { useCoverTexture } from './useCoverTexture.js'
 
 /** A hover asks for the cover only after this long, so a sweep requests none. */
@@ -96,13 +98,22 @@ const _euler = new THREE.Euler()
  * @param {ReturnType<typeof buildCaseRig>} options.rig
  * @param {{ hover: Function, unhover: Function, select: Function, deselect: Function }} options.actions
  * @param {() => *} options.getSelected The selected id, read at event time.
+ * @param {() => boolean} [options.isTouch] Whether the last pointer was a
+ *   finger. A finger gets no hover and no click here: `useCaseTouch` turns its
+ *   taps into pull, show and put back, and a touch "click" would select at once.
  */
-export function createCaseHandlers({ rig, actions, getSelected }) {
+export function createCaseHandlers({
+  rig,
+  actions,
+  getSelected,
+  isTouch = () => false,
+}) {
   const { hover, unhover, select, deselect } = actions
   const movingId = (e) => e.eventObject?.userData?.caseId ?? null
   const idOf = (e) => movingId(e) ?? rig.idAt(e.object, e.instanceId)
   return {
     onPointerOver: (e) => {
+      if (isTouch()) return
       const id = idOf(e)
       if (id == null) return
       const own = movingId(e) != null
@@ -113,6 +124,7 @@ export function createCaseHandlers({ rig, actions, getSelected }) {
       document.body.style.cursor = 'pointer'
     },
     onPointerOut: (e) => {
+      if (isTouch()) return
       const id = idOf(e)
       if (id == null) return
       // The instance of a case that has slid out is hidden: its "out" is not
@@ -122,6 +134,7 @@ export function createCaseHandlers({ rig, actions, getSelected }) {
       document.body.style.cursor = ''
     },
     onClick: (e) => {
+      if (isTouch()) return
       const id = idOf(e)
       const own = movingId(e) != null
       // A dimmed case is not pickable: a click on it is a click on empty space.
@@ -155,8 +168,17 @@ export function createCaseHandlers({ rig, actions, getSelected }) {
  * @param {Set<*>|null} [props.matched]
  * @param {{ current: { amount: number, dist: number } }} [props.focus] Where the
  *   show view's focus pull is written for the post-processing pass (`FocusPull`).
+ * @param {ReturnType<import('./useStage.js').createStage>} [props.stage] The
+ *   phone stages (#745): the plan and the shelf's bounds are written to it for
+ *   the camera, and touch taps on the cases go through it.
  */
-function RoomCases({ items, numbers = NO_NUMBERS, matched = null, focus }) {
+function RoomCases({
+  items,
+  numbers = NO_NUMBERS,
+  matched = null,
+  focus,
+  stage = null,
+}) {
   const reduced = usePrefersReducedMotion()
   const invalidate = useThree((s) => s.invalidate)
   const { hoveredId, selectedId } = useShelfSelectionState()
@@ -166,6 +188,13 @@ function RoomCases({ items, numbers = NO_NUMBERS, matched = null, focus }) {
   const plan = useMemo(() => planBookcase(items), [key])
 
   const [rig, setRig] = useState(null)
+
+  // Where the bookcase stands, for the camera's shelf view and its pan.
+  useEffect(() => {
+    if (!stage) return undefined
+    stage.setPlan(plan, shelfBounds(plan))
+    return () => stage.setPlan(null, null)
+  }, [stage, plan])
 
   // The furniture goes into a group that exists before the effect fills it, so
   // the cases can mount inside it; built and disposed by the effect itself
@@ -279,6 +308,16 @@ function RoomCases({ items, numbers = NO_NUMBERS, matched = null, focus }) {
   const show = useRef(new Map())
 
   const getSelected = useCallback(() => selectedRef.current, [])
+  const hoveredRef = useRef(hoveredId)
+  useEffect(() => {
+    hoveredRef.current = hoveredId
+  }, [hoveredId])
+  const getState = useCallback(
+    () => ({ hoveredId: hoveredRef.current, selectedId: selectedRef.current }),
+    [],
+  )
+  const isTouch = useCallback(() => stage?.touchRef.current === true, [stage])
+  useCaseTouch({ rig, shelf, stage, actions, getState })
   // `getSelected` reads a ref, but only when an event fires, never in render.
   const handlers = useMemo(
     () =>
@@ -288,9 +327,10 @@ function RoomCases({ items, numbers = NO_NUMBERS, matched = null, focus }) {
             rig,
             actions,
             getSelected,
+            isTouch,
           })
         : null,
-    [rig, actions, getSelected],
+    [rig, actions, getSelected, isTouch],
   )
 
   useEffect(

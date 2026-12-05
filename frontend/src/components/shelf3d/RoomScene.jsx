@@ -13,6 +13,8 @@ import RoomCamera from './RoomCamera.jsx'
 import RoomCases from './RoomCases.jsx'
 import RoomMotion from './RoomMotion.jsx'
 import RoomProps from './RoomProps.jsx'
+import RoomStageUi from './RoomStageUi.jsx'
+import { useStage } from './useStage.js'
 import { buildShell } from './room/buildShell.js'
 import { ROOM_FOCUS } from './room/buildPostFx.js'
 import { buildLighting, themeFor } from './room/lighting.js'
@@ -49,6 +51,11 @@ export default function RoomScene({
   const [lost, setLost] = useState(false)
   const reduced = usePrefersReducedMotion()
   const phone = useMediaQuery('(pointer: coarse), (max-width: 767px)')
+  // The phone's two stages (#745), and whether a finger has touched the canvas.
+  const { stage, view, touch } = useStage()
+  useEffect(() => {
+    stage.setStaged(phone)
+  }, [stage, phone])
   const [software] = useState(isSoftwareGL)
   const { tier, stats, onFrame, pinned } = useQuality({
     pinned: quality.pinned,
@@ -80,7 +87,7 @@ export default function RoomScene({
     )
   }
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full touch-pan-y">
       <div
         role="img"
         aria-label="My games on a 3D bookshelf in a cozy room"
@@ -92,7 +99,10 @@ export default function RoomScene({
           shadows="percentage"
           camera={{ fov: 17, near: 6, far: 140 }}
           gl={{ toneMapping: THREE.ACESFilmicToneMapping }}
-          onPointerMissed={deselect}
+          onPointerMissed={() => {
+            // A finger's tap is handled by `useCaseTouch`.
+            if (!stage.touchRef.current) deselect()
+          }}
           onCreated={({ gl }) =>
             gl.domElement.addEventListener('webglcontextlost', (e) => {
               e.preventDefault()
@@ -116,16 +126,26 @@ export default function RoomScene({
             matched={matched}
           />
           <RoomBricks theme={tokens.theme} items={items} />
-          <RoomCamera />
+          <RoomCamera stage={stage} />
           {/* After the camera: a shown case reads the camera's final pose. */}
           <RoomCases
             items={items}
             numbers={numbers}
             matched={matched}
             focus={focus}
+            stage={stage}
           />
         </Canvas>
       </div>
+      <RoomStageUi
+        stage={stage}
+        view={view}
+        staged={phone}
+        touch={touch}
+        items={items}
+        numbers={numbers}
+        matched={matched}
+      />
       <QualityHud
         show={quality.hud}
         stats={stats}

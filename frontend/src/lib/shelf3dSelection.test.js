@@ -55,6 +55,18 @@ describe('selectionReducer', () => {
     expect(selectionReducer(selected, { type: 'escape' }).selectedId).toBe(null)
   })
 
+  it('escape also puts back a pulled case', () => {
+    const s = run(
+      INITIAL_SELECTION,
+      { type: 'hover', id: 2 },
+      { type: 'select', id: 1 },
+      { type: 'escape' },
+    )
+    expect(s).toEqual({ hoveredId: null, selectedId: null })
+    const pulled = run(INITIAL_SELECTION, { type: 'hover', id: 2 })
+    expect(selectionReducer(pulled, { type: 'escape' }).hoveredId).toBe(null)
+  })
+
   it('deselect keeps the hover', () => {
     const s = run(
       INITIAL_SELECTION,
