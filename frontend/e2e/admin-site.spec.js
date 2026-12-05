@@ -287,6 +287,112 @@ test('3D shelf: search narrows the list and the count, clearing restores', async
   await expect(options).toHaveCount(games.length)
 })
 
+// #757: the desktop zoom rail. `?quality=low` builds the canvas on software GL
+// (CI would otherwise show the poster). The fixture has no N64 games, so the
+// test adds some (one is Body Harvest, which the cartridge rule falls back to
+// when no N64 game has a play date). CI's software GL is slow: this drives the
+// rail and Escape only, and leaves the canvas's own clicks to the unit tests.
+test.describe('3D shelf zoom rail on a desktop', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+  const cover =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  const n64 = Array.from({ length: 7 }, (_, i) => ({
+    type: 'game',
+    id: `22222222-bbbb-4bbb-8bbb-00000000000${i}`,
+    slug: i === 3 ? 'body-harvest' : `n64-fixture-${i}`,
+    title: i === 3 ? 'Body Harvest' : `N64 Fixture ${i}`,
+    platform: 'Nintendo 64',
+    platforms: ['Nintendo 64'],
+    status: 'backlog',
+    favorite: false,
+    wanted: false,
+    year: 1998,
+    genres: [],
+    cover_url: cover,
+    tags: [],
+  }))
+  async function load(page, query) {
+    const fixture = JSON.parse(
+      readFileSync(
+        resolve(import.meta.dirname, 'fixtures/snapshot/items.json'),
+        'utf8',
+      ),
+    )
+    const items = [...fixture, ...n64]
+    await page.route('**/snapshot/items.json', (route) =>
+      route.fulfill({ json: items }),
+    )
+    await page.route('**/api/public/items', (route) =>
+      route.fulfill({ json: items }),
+    )
+    await page.goto(`/shelf/3d?quality=low${query}`)
+    return page.getByRole('navigation', {
+      name: 'Zoom to a place in the room',
+    })
+  }
+
+  test('3D shelf zoom: rail to N64, the cartridge game, Escape, and at= in the URL', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    const rail = await load(page, '')
+    await expect(page.locator('#shelf3d-stage canvas')).toBeVisible({
+      timeout: 30_000,
+    })
+    const current = rail.locator('[aria-current]')
+    await expect(current).toHaveText(/Whole room/)
+    // The rail's sections come from the data: the fixture's one platform, and
+    // the N64 run of seven.
+    await expect(
+      rail.getByRole('button', { name: /Nintendo 64\s*7/ }),
+    ).toBeVisible()
+    await expect(
+      rail.getByRole('button', { name: /Fixture Console\s*31/ }),
+    ).toBeVisible()
+
+    await rail.getByRole('button', { name: /^N64/ }).click()
+    await expect(current).toHaveCount(1)
+    await expect(current).toHaveText(/N64/)
+    await expect(rail).toContainText('In the console: Body Harvest')
+    await expect(page).toHaveURL(/[?&]at=n64\b/)
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+
+    // Escape (focus is on the rail's button, not a text field) steps back.
+    await page.keyboard.press('Escape')
+    await expect(current).toHaveText(/Whole room/)
+    await expect(page).not.toHaveURL(/[?&]at=/)
+
+    // A section, then Back to the room, which leaves focus on the rail.
+    await rail.getByRole('button', { name: /Nintendo 64\s*7/ }).click()
+    await expect(page).toHaveURL(/[?&]at=platform-nintendo-64/)
+    await page.getByRole('button', { name: 'Back to the room' }).click()
+    await expect(current).toHaveText(/Whole room/)
+    await expect(rail.getByRole('button', { name: 'Whole room' })).toBeFocused()
+
+    // No sideways scroll with the rail, at both laptop widths.
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 })
+      const scroll = await page.evaluate(() => {
+        const el = document.documentElement
+        return el.scrollWidth - el.clientWidth
+      })
+      expect(scroll, `sideways scroll at ${width}px`).toBeLessThanOrEqual(0)
+    }
+  })
+
+  test('3D shelf zoom: ?at=n64 opens on the console', async ({ page }) => {
+    test.setTimeout(90_000)
+    const rail = await load(page, '&at=n64')
+    await expect(rail.locator('[aria-current]')).toHaveText(/N64/)
+    await expect(rail).toContainText('In the console: Body Harvest')
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+  })
+})
+
 // #745: the phone's stages and touch. `?quality=low` builds the canvas on
 // software GL (CI would otherwise show the poster); the tap flow is browse,
 // pull, show, with a touch swipe over the canvas still scrolling the page.
