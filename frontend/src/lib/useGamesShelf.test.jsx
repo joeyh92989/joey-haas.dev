@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { MemoryRouter, useNavigate } from 'react-router'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readSnapshot } from './snapshot.js'
 import { useGamesShelf } from './useGamesShelf.js'
@@ -256,6 +256,84 @@ describe('useGamesShelf', () => {
       expect(orderedIds(hook)).not.toEqual(first)
       act(() => hook.result.current.setSeed(1))
       expect(orderedIds(hook)).toEqual(first)
+    })
+  })
+
+  describe('the URL', () => {
+    async function readyAt(path) {
+      vi.mocked(readSnapshot).mockImplementation(async (name) =>
+        name === 'items' ? ITEMS : null,
+      )
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+      const wrapper = ({ children }) => (
+        <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
+      )
+      const hook = renderHook(
+        () => ({ shelf: useGamesShelf(), location: useLocation() }),
+        { wrapper },
+      )
+      await waitFor(() =>
+        expect(hook.result.current.shelf.itemsRead.data).toBeTruthy(),
+      )
+      return hook
+    }
+
+    it('starts from the filters, sort, seed and search in the URL', async () => {
+      const hook = await readyAt(
+        '/shelf/3d?status=finished&sort=title&dir=asc&seed=42&q=zel&dim=1&game=a-new&at=tv',
+      )
+      const shelf = hook.result.current.shelf
+      expect(shelf.filters.status).toBe('finished')
+      expect(shelf.sort).toEqual({ value: 'title', direction: 'asc' })
+      expect(shelf.seed).toBe(42)
+      expect(shelf.query).toBe('zel')
+      expect(shelf.dim).toBe(true)
+      expect(shelf.game).toBe('a-new')
+      expect(shelf.at).toBe('tv')
+      expect(shelf.visible.map((item) => item.id)).toEqual(['a-new'])
+    })
+
+    it('writes a change back with replace, and leaves defaults out', async () => {
+      const hook = await readyAt('/shelf/games?view=spines')
+      expect(hook.result.current.location.search).toBe('?view=spines')
+      act(() =>
+        hook.result.current.shelf.setFilters((f) => ({
+          ...f,
+          status: 'active',
+        })),
+      )
+      act(() =>
+        hook.result.current.shelf.setSort({
+          value: 'random',
+          direction: 'desc',
+        }),
+      )
+      act(() => hook.result.current.shelf.setGame('b-old'))
+      const params = new URLSearchParams(hook.result.current.location.search)
+      expect(Object.fromEntries(params)).toEqual({
+        view: 'spines',
+        status: 'active',
+        sort: 'random',
+        seed: String(hook.result.current.shelf.seed),
+        game: 'b-old',
+      })
+      act(() => hook.result.current.shelf.reset())
+      act(() =>
+        hook.result.current.shelf.setSort({
+          value: 'added',
+          direction: 'desc',
+        }),
+      )
+      act(() => hook.result.current.shelf.setGame(null))
+      expect(hook.result.current.location.search).toBe('?view=spines')
+    })
+
+    it('writes the search as typed and keeps it while typing', async () => {
+      const hook = await readyAt('/shelf/games')
+      act(() => hook.result.current.shelf.setQuery('ma'))
+      act(() => hook.result.current.shelf.setQuery('mar'))
+      expect(hook.result.current.location.search).toBe('?q=mar')
+      expect(hook.result.current.shelf.query).toBe('mar')
     })
   })
 })

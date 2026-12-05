@@ -4,9 +4,9 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import LayoutToggle from './LayoutToggle.jsx'
 
-function mount(props) {
+function mount(props, path = '/shelf/games') {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <LayoutToggle layout="cards" onChange={vi.fn()} {...props} />
     </MemoryRouter>,
   )
@@ -28,19 +28,14 @@ describe('LayoutToggle', () => {
     )
   })
 
-  it('carries the search into the 3D link', () => {
-    mount({ threeD: true, query: 'zelda link' })
-    expect(screen.getByRole('link', { name: '3D' })).toHaveAttribute(
-      'href',
-      '/shelf/3d?q=zelda+link',
+  it('carries the whole query into the 3D link, without view', () => {
+    mount(
+      { threeD: true },
+      '/shelf/games?q=zelda+link&status=finished&sort=title&dir=asc&view=spines&game=mario',
     )
-  })
-
-  it('leaves a blank search out of the link', () => {
-    mount({ threeD: true, query: '  ' })
     expect(screen.getByRole('link', { name: '3D' })).toHaveAttribute(
       'href',
-      '/shelf/3d',
+      '/shelf/3d?q=zelda+link&status=finished&sort=title&dir=asc&game=mario',
     )
   })
 

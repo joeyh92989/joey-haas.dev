@@ -120,3 +120,82 @@ for (const width of WIDTHS) {
     })
   })
 }
+
+// #756: switching between the cards and the 3D view keeps the filters, the
+// sort and the search in the URL and in the controls, and the toolbar stays
+// where it was in the viewport (within 4 px), both ways.
+test.describe('switching between cards and 3D', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'sizes are set here')
+    await page.setViewportSize({ width: 1280, height: 900 })
+  })
+
+  const toolbarTop = (page) =>
+    page.evaluate(
+      () =>
+        document.querySelector('[data-shelf-toolbar]').getBoundingClientRect()
+          .top,
+    )
+
+  async function expectCarried(page) {
+    const params = new URL(page.url()).searchParams
+    expect(params.get('q')).toBe('fixture')
+    expect(params.get('status')).toBe('backlog')
+    expect(params.get('sort')).toBe('title')
+    expect(params.get('dir')).toBe('asc')
+    await expect(page.locator('#shelf-search')).toHaveValue('fixture')
+    await expect(page.getByRole('combobox', { name: /sort/i })).toHaveValue(
+      'title',
+    )
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    await expect(
+      page
+        .getByRole('group', { name: 'Status' })
+        .getByRole('button', { name: /^Backlog/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  }
+
+  test('keeps the filters, sort, search and the toolbar offset both ways', async ({
+    page,
+    openRoute,
+  }) => {
+    const { errors } = await openRoute('/shelf/games')
+    await expect(page.locator('.poster-card').first()).toBeVisible()
+    await page.locator('#shelf-search').fill('fixture')
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    await page
+      .getByRole('group', { name: 'Status' })
+      .getByRole('button', { name: /^Backlog/ })
+      .click()
+    await page.getByRole('combobox', { name: /sort/i }).selectOption('title')
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    await expect(page).toHaveURL(/status=backlog/)
+
+    // Put the toolbar 150 px from the top, as if the visitor had scrolled to it
+    // (the fixture's 3D page is short, so it cannot scroll much further).
+    await page.evaluate(() => {
+      const bar = document.querySelector('[data-shelf-toolbar]')
+      window.scrollBy(0, bar.getBoundingClientRect().top - 150)
+    })
+    const before = await toolbarTop(page)
+
+    await page.getByRole('link', { name: '3D', exact: true }).click()
+    await expect(page).toHaveURL(/\/shelf\/3d/)
+    await expect(page.locator('[data-shelf-toolbar]')).toBeVisible()
+    await expect
+      .poll(async () => Math.abs((await toolbarTop(page)) - before))
+      .toBeLessThanOrEqual(4)
+    await expectCarried(page)
+    await page.getByRole('button', { name: /^Filters/ }).click()
+
+    const mid = await toolbarTop(page)
+    await page.getByRole('link', { name: /^Cards view/ }).click()
+    await expect(page).toHaveURL(/\/shelf\/games/)
+    await expect(page.locator('.poster-card').first()).toBeVisible()
+    await expect
+      .poll(async () => Math.abs((await toolbarTop(page)) - mid))
+      .toBeLessThanOrEqual(4)
+    await expectCarried(page)
+    expect(errors).toEqual([])
+  })
+})

@@ -813,3 +813,12 @@ session only), `'on'` (everyone).
   week later; until then roll back by reverting the launch PR (#740), which returns the flag
   to `'admin'` together with those entries (flipping the flag alone would leave the chip,
   sitemap, search entry and prerendered head pointing at Not found).
+- The cards and 3D views are one shelf (#756). `useGamesShelf` reads its state from the URL
+  on mount and writes it back with replace (`lib/shelfUrl.js`: `q`, `status`, `platform`,
+  `tag`, `want`, `sort`, `dir`, `seed` for Random, `dim`, plus `game` and `at` for the 3D
+  page), and it is the one writer of those params; the view links carry the whole query.
+  A click on them goes through `lib/viewSwitch.js` (`document.startViewTransition` with
+  `flushSync`, since React Router's `viewTransition` needs a data router) and passes
+  `location.state.viewSwitch`, which makes `useRouteFocus` restore the toolbar's viewport
+  offset instead of scrolling to the top. The `LayoutToggle` 3D chip shows only while
+  `shelf3d` is on.

@@ -1,10 +1,10 @@
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { spine } from '../content/spine.js'
 import { cn } from '../lib/utils.js'
 import { PRESSED_FILL } from './shelf-classes.js'
 import { Button } from './ui/button.jsx'
 import { CHIP_TAP } from './chipClasses.js'
-import { withSearch } from '../lib/searchLink.js'
+import { carriedSearch, viewLinkClick } from '../lib/viewSwitch.js'
 
 const copy = spine.shelf
 
@@ -19,17 +19,19 @@ const copy = spine.shelf
  * @param {boolean} [props.threeD] - Add a third chip, a link to the 3D shelf
  *   (another page, so a link and not a pressed button). Only the games shelf
  *   passes it.
- * @param {string} [props.query] - The search to carry to the 3D shelf as `?q=`.
  */
-export default function LayoutToggle({
-  layout,
-  onChange,
-  threeD = false,
-  query = '',
-}) {
-  const to = withSearch('/shelf/3d', query)
+export default function LayoutToggle({ layout, onChange, threeD = false }) {
+  // The whole query crosses to the 3D shelf: filters, sort, seed, search.
+  const { search } = useLocation()
+  const navigate = useNavigate()
+  const to = `/shelf/3d${carriedSearch(search)}`
   return (
-    <div className="chip-row" role="group" aria-label={copy.layout}>
+    <div
+      className="chip-row"
+      role="group"
+      aria-label={copy.layout}
+      data-view-group
+    >
       {['cards', 'spines'].map((value) => (
         <Button
           key={value}
@@ -37,6 +39,7 @@ export default function LayoutToggle({
           size="chip"
           className={cn('chip', CHIP_TAP, PRESSED_FILL)}
           aria-pressed={layout === value}
+          data-view={value}
           onClick={() => onChange(value)}
         >
           {copy.layouts[value]}
@@ -49,6 +52,11 @@ export default function LayoutToggle({
           variant="chip"
           size="chip"
           className={cn('chip', CHIP_TAP)}
+          data-view="3d"
+          onClick={viewLinkClick(navigate, to, {
+            load: () => import('../pages/Shelf3D.jsx'),
+            view: '3d',
+          })}
         >
           {copy.layouts.threeD}
         </Button>

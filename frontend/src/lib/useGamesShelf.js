@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { tagMoreLabels } from '../content/tags.js'
 import { spine } from '../content/spine.js'
@@ -8,6 +8,7 @@ import {
   filterItems,
   NO_FILTER,
   platformGroup,
+  readShelfPref,
   searchItems,
   sortItems,
   STATUS_LABEL,
@@ -20,6 +21,7 @@ import {
   noTags,
   tagChipGroups,
 } from './tags.js'
+import { parseShelfParams, writeShelfParams } from './shelfUrl.js'
 import { useSnapshotThenLive } from './useSnapshotThenLive.js'
 
 const copy = spine.shelf
@@ -34,13 +36,19 @@ const TAG_LIMITS = { play_style: 8 }
  * filter and sort state, the filter chips and the visible list.
  *
  * Call it before any early return: it computes everything unconditionally,
- * and with no items yet everything is empty. `?q=` seeds the query and
- * re-syncs while mounted, and is never written back.
+ * and with no items yet everything is empty.
+ *
+ * The state lives in the URL too (`lib/shelfUrl.js`): read on mount, written
+ * back with replace so it adds no history, so a link or a switch to the other
+ * view of the shelf keeps the filters, sort, shuffle seed and search. A new
+ * `?q=` while mounted (the site search's no-match link) replaces the query.
  *
  * @returns {object} `itemsRead`, `statsRead`, `stats`, `failed`, `liveItems`,
  *   `retry`; `items` (all games) and `numbers` (id to catalogue number, over
  *   all games); `query`/`setQuery`, `filters`/`setFilters`, `sort`/`setSort`,
- *   `seed`/`setSeed`; `groups` and `toggles` (filter chips); `visible`,
+ *   `seed`/`setSeed`, `dim`/`setDim` (Dim finished),
+ *   `game`/`setGame` (the picked game's slug) and `at`/`setAt` (the 3D zoom
+ *   target); `groups` and `toggles` (filter chips); `visible`,
  *   `ordered` (all games in the current sort order and seed, ignoring the
  *   query and filters), `filtered`, `pagingKey`; `reset()` (filters and query to defaults).
  */
@@ -56,21 +64,50 @@ export function useGamesShelf() {
     itemsRead.retry()
     if (statsRead.failed) statsRead.retry()
   }
-  const [filters, setFilters] = useState(NO_GAME_FILTER)
-  // The site search's no-match link lands here as /shelf?q=… (redirected to
-  // /shelf/games?q=…), also from the page itself, where it stays mounted: a
-  // new q replaces the query. Never written back, so typing does not rewrite
-  // the URL.
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Read once: the URL seeds the state, and the effect below writes it back.
+  const [fromUrl] = useState(() => parseShelfParams(searchParams))
+  const [filters, setFilters] = useState(() => ({
+    ...NO_GAME_FILTER,
+    ...fromUrl.filters,
+  }))
+  // A new q in the URL that is not the query already (the site search's
+  // no-match link, also from the page itself, where it stays mounted)
+  // replaces the query.
   const urlQuery = searchParams.get('q')
-  const [query, setQuery] = useState(() => urlQuery ?? '')
+  const [query, setQuery] = useState(() => fromUrl.query ?? '')
   const [seenUrlQuery, setSeenUrlQuery] = useState(urlQuery)
   if (urlQuery !== seenUrlQuery) {
     setSeenUrlQuery(urlQuery)
-    if (urlQuery !== null) setQuery(urlQuery)
+    if (urlQuery !== null && urlQuery !== query) setQuery(urlQuery)
   }
-  const [sort, setSort] = useState({ value: 'added', direction: 'desc' })
-  const [seed, setSeed] = useState(() => Date.now())
+  const [sort, setSort] = useState(fromUrl.sort)
+  const [seed, setSeed] = useState(() => fromUrl.seed ?? Date.now())
+  const [dim, setDim] = useState(
+    () => fromUrl.dim ?? readShelfPref('shelf.public.dim', false),
+  )
+
+  // The picked game's slug and the 3D zoom target: set by the 3D page,
+  // carried by the cards.
+  const [game, setGame] = useState(fromUrl.game)
+  const [at, setAt] = useState(fromUrl.at)
+
+  useEffect(() => {
+    const next = writeShelfParams(searchParams, {
+      query,
+      filters,
+      sort,
+      seed,
+      dim,
+      game,
+      at,
+    })
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true })
+    }
+    // Only the state triggers a write; the URL is read as it stands then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, filters, sort, seed, dim, game, at])
 
   const statusCounts = countBy(items, 'status')
   // Numbered over the whole shelf, so filtering never renumbers a card.
@@ -146,6 +183,12 @@ export function useGamesShelf() {
     setSort,
     seed,
     setSeed,
+    dim,
+    setDim,
+    game,
+    setGame,
+    at,
+    setAt,
     groups,
     toggles,
     visible,

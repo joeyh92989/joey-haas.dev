@@ -57,6 +57,8 @@ function mount({ session = 'in', search = '' } = {}) {
     setSort: vi.fn(),
     seed: 0,
     setSeed: vi.fn(),
+    game: null,
+    setGame: () => {},
     groups: [],
     toggles: [],
     reset: vi.fn(),

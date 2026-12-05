@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../components/ui/button.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
@@ -34,7 +34,10 @@ import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { hasWebGL, isSoftwareGL } from '../lib/webgl.js'
-import { withSearch } from '../lib/searchLink.js'
+import { cn } from '../lib/utils.js'
+import { useCanvasReady } from '../lib/useCanvasReady.js'
+import { itemKey } from '../lib/spinePaths.js'
+import { carriedSearch, viewLinkClick } from '../lib/viewSwitch.js'
 
 /** The 3D shelf (#708), behind the `shelf3d` flag (on since #719). */
 export default function Shelf3D() {
@@ -164,6 +167,11 @@ function ShelfBody({
   fallback,
 }) {
   const { selectedId, select, deselect } = useShelfSelection()
+  const { search } = useLocation()
+  const navigate = useNavigate()
+  const cardsTo = `${shelf3dCopy.cardsTo}${carriedSearch(search)}`
+  const spinesTo = `${shelf3dCopy.cardsTo}${carriedSearch(search, { spines: true })}`
+  const toGames = { load: () => import('./Games.jsx') }
   const searchField = useRef(null)
   const games = spine.games
   function clearAll() {
@@ -183,6 +191,33 @@ function ShelfBody({
     if (dangling) deselect()
   }, [dangling, deselect])
 
+  // The picked game rides in the URL (`game=<slug>`): applied once on mount,
+  // then written on every change by the shelf hook, the URL's one writer.
+  const { game, setGame } = shelf
+  const [initialGame] = useState(game)
+  // True from mount until the URL's game is selected (or found missing), so
+  // the write below does not clear `game` before the pick lands.
+  const pending = useRef(initialGame !== null)
+  useEffect(() => {
+    const wanted = initialGame
+    const item = wanted
+      ? visible.find(
+          (entry) => entry.id === wanted || itemKey(entry) === wanted,
+        )
+      : null
+    if (item) select(item.id)
+    else pending.current = false
+    // Mount only: later picks come from the page, not the URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const selectedKey = selected ? itemKey(selected) : null
+  useEffect(() => {
+    if (pending.current) {
+      if (selectedKey !== null) pending.current = false
+      return
+    }
+    setGame(selectedKey)
+  }, [selectedKey, setGame])
   // A phone has the drawer under the stage: after a pick on the canvas, bring
   // it into view only if it is off screen ('nearest' never recentres).
   const drawerBox = useRef(null)
@@ -206,6 +241,8 @@ function ShelfBody({
     document.getElementById(LIST_ID)?.focus()
   }
 
+  const canvasLayer = useRef(null)
+  const canvasReady = useCanvasReady(canvasLayer, !poster && !checking)
   // The stage is full width at 16:9 (3:4 on a phone) with the room on, and the
   // drawer overlays its right edge on a desktop; with it off the old two columns.
   const stageBlock = (
@@ -219,29 +256,51 @@ function ShelfBody({
         }}
         className={
           room
-            ? 'aspect-[3/4] w-full focus:outline-none md:aspect-video'
-            : 'aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]'
+            ? 'relative aspect-[3/4] w-full focus:outline-none md:aspect-video'
+            : 'relative aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]'
         }
       >
         {checking ? null : poster ? (
           <RoomPoster />
-        ) : room ? (
-          <RoomScene
-            layout={layout}
-            items={ordered}
-            numbers={numbers}
-            matched={matched}
-            quality={quality}
-            onPoster={onPoster}
-          />
         ) : (
-          <Scene
-            layout={layout}
-            items={ordered}
-            numbers={numbers}
-            matched={matched}
-            preset={preset}
-          />
+          <>
+            {/* In the box from the first paint, so the page does not grow
+                when the canvas arrives: the room's poster, or a plain panel
+                for the shelf scene (no poster is baked for it). */}
+            <div aria-hidden="true" className="absolute inset-0">
+              {room ? (
+                <RoomPoster />
+              ) : (
+                <div className="h-full w-full bg-muted" />
+              )}
+            </div>
+            <div
+              ref={canvasLayer}
+              className={cn(
+                'absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none',
+                canvasReady ? 'opacity-100' : 'opacity-0',
+              )}
+            >
+              {room ? (
+                <RoomScene
+                  layout={layout}
+                  items={ordered}
+                  numbers={numbers}
+                  matched={matched}
+                  quality={quality}
+                  onPoster={onPoster}
+                />
+              ) : (
+                <Scene
+                  layout={layout}
+                  items={ordered}
+                  numbers={numbers}
+                  matched={matched}
+                  preset={preset}
+                />
+              )}
+            </div>
+          </>
         )}
       </div>
     </ShelfErrorBoundary>
@@ -330,20 +389,29 @@ function ShelfBody({
         <p
           role="group"
           aria-label={shelf3dCopy.viewsLabel}
+          data-view-group
           className={`shelf-links items-center ${SHELF_LINKS}`}
         >
           <Link
-            to={withSearch(shelf3dCopy.cardsTo, shelf.query)}
+            to={cardsTo}
+            data-view="cards"
             aria-label={shelf3dCopy.cardsLinkName}
+            onClick={viewLinkClick(navigate, cardsTo, {
+              ...toGames,
+              view: 'cards',
+            })}
           >
             {shelf3dCopy.cardsLink}
           </Link>{' '}
           <span aria-hidden="true">·</span>{' '}
           <Link
-            to={withSearch(shelf3dCopy.cardsTo, shelf.query, {
+            to={spinesTo}
+            data-view="spines"
+            aria-label={shelf3dCopy.spinesLinkName}
+            onClick={viewLinkClick(navigate, spinesTo, {
+              ...toGames,
               view: 'spines',
             })}
-            aria-label={shelf3dCopy.spinesLinkName}
           >
             {shelf3dCopy.spinesLink}
           </Link>

@@ -49,11 +49,10 @@ describe('ShelfToolbar', () => {
       labelled: true,
       onLayoutChange: vi.fn(),
       threeD: true,
-      query: 'mario',
     })
     expect(screen.getByRole('link', { name: '3D' })).toHaveAttribute(
       'href',
-      '/shelf/3d?q=mario',
+      '/shelf/3d',
     )
   })
 
