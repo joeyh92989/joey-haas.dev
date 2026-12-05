@@ -22,10 +22,18 @@ import { useShelfSelectionActions } from './SelectionContext.jsx'
  * @param {object} props.layout - The `layoutShelf` output for `items`.
  * @param {Array<{ id: * }>} props.items - The games laid out.
  * @param {Map<*, number>} [props.numbers] - Catalogue number by id.
+ * @param {Set<*>|null} [props.matched] - Ids of the games the search leaves
+ *   lit (`matchSet`); null lights every case.
  * @param {{ name: string, n: number } | null} [props.preset] - A camera
  *   preset request from the page's buttons.
  */
-export default function Scene({ layout, items, numbers, preset = null }) {
+export default function Scene({
+  layout,
+  items,
+  numbers,
+  matched = null,
+  preset = null,
+}) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
   const [lost, setLost] = useState(false)
@@ -82,6 +90,7 @@ export default function Scene({ layout, items, numbers, preset = null }) {
           items={items}
           numbers={numbers}
           tokens={tokens}
+          matched={matched}
         />
       </Canvas>
     </div>

@@ -11,7 +11,9 @@ vi.mock('../lib/useGamesShelf.js', () => ({
   useGamesShelf: () => ({
     itemsRead: { data: null },
     failed: false,
+    ordered: [],
     visible: [],
+    filtered: false,
     numbers: {},
   }),
 }))

@@ -41,7 +41,8 @@ const TAG_LIMITS = { play_style: 8 }
  *   `retry`; `items` (all games) and `numbers` (id to catalogue number, over
  *   all games); `query`/`setQuery`, `filters`/`setFilters`, `sort`/`setSort`,
  *   `seed`/`setSeed`; `groups` and `toggles` (filter chips); `visible`,
- *   `filtered`, `pagingKey`; `reset()` (filters and query to defaults).
+ *   `ordered` (all games in the current sort order and seed, ignoring the
+ *   query and filters), `filtered`, `pagingKey`; `reset()` (filters and query to defaults).
  */
 export function useGamesShelf() {
   const itemsRead = useSnapshotThenLive('items')
@@ -104,6 +105,9 @@ export function useGamesShelf() {
       count: items.filter((item) => item.wanted).length,
     },
   ]
+  // Every game in the current order, no search or filter: the 3D shelf lays
+  // out all of them and dims the ones `visible` leaves out.
+  const ordered = sortItems(items, sort.value, sort.direction, seed)
   const visible = sortItems(
     filterByTags(
       filterItems(searchItems(items, query), filters),
@@ -145,6 +149,7 @@ export function useGamesShelf() {
     groups,
     toggles,
     visible,
+    ordered,
     filtered,
     pagingKey,
     reset,
