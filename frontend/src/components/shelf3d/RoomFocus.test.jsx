@@ -1,20 +1,26 @@
 import { render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const frames = vi.hoisted(() => ({ callbacks: [] }))
+const frames = vi.hoisted(() => ({
+  callbacks: [],
+  priorities: [],
+  invalidate: vi.fn(),
+}))
 
 vi.mock('@react-three/fiber', () => ({
-  useFrame: (cb) => {
+  useFrame: (cb, priority = 0) => {
     frames.callbacks.push(cb)
+    frames.priorities.push(priority)
   },
-  useThree: (select) =>
-    select({ invalidate() {}, gl: { info: { render: {} } } }),
+  useThree: (select) => select({ invalidate: frames.invalidate }),
 }))
 
 import { FocusPull } from './RoomCases.jsx'
 
 beforeEach(() => {
   frames.callbacks.length = 0
+  frames.priorities.length = 0
+  frames.invalidate.mockClear()
 })
 
 const tick = () => frames.callbacks.at(-1)({})
@@ -66,5 +72,31 @@ describe('FocusPull', () => {
   it('does nothing without a focus ref', () => {
     render(<FocusPull show={{ current: new Map() }} />)
     expect(() => tick()).not.toThrow()
+  })
+
+  it('runs between the cases (0) and the render (1), so a case that mounts late is read', () => {
+    render(<FocusPull show={{ current: new Map() }} focus={{ current: {} }} />)
+    expect(frames.priorities[0]).toBeGreaterThan(0)
+    expect(frames.priorities[0]).toBeLessThan(1)
+  })
+
+  it('reads a case that updated earlier in the same frame, and asks for the frame', () => {
+    const focus = { current: { amount: 0, dist: 36 } }
+    const show = { current: new Map() }
+    render(<FocusPull show={show} focus={focus} />)
+    const order = []
+    const caseFrame = () => {
+      order.push('case')
+      show.current.set('a', { fly: 1, dist: 10 })
+    }
+    // Priority 0 callbacks run first, then FocusPull's.
+    caseFrame()
+    tick()
+    order.push('focus')
+    expect(order).toEqual(['case', 'focus'])
+    expect(focus.current.amount).toBe(1)
+    expect(frames.invalidate).toHaveBeenCalledOnce()
+    tick()
+    expect(frames.invalidate).toHaveBeenCalledOnce()
   })
 })

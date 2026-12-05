@@ -1,6 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useState } from 'react'
-import { createLightMotion, createMotes } from './room/motion.js'
+import {
+  FOCUS_PRIORITY,
+  createLightMotion,
+  createMotes,
+} from './room/motion.js'
 import { themeFor } from './room/lighting.js'
 import { useRoomTicker } from './useRoomTicker.js'
 
@@ -48,6 +52,6 @@ export default function RoomMotion({ theme, still, focus }) {
     const t = still ? 0 : state.clock.elapsedTime
     motes.update(t)
     lights.apply(scene, def, t, focus.current.amount)
-  })
+  }, FOCUS_PRIORITY)
   return null
 }

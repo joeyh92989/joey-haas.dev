@@ -1,6 +1,13 @@
 import * as THREE from 'three'
 import { makeCanvas, rng } from './tracker.js'
 
+/**
+ * The `useFrame` priority of the focus pull and the light motion: after every
+ * case's own frame (priority 0, including cases that mount late), before the
+ * effect chain (1).
+ */
+export const FOCUS_PRIORITY = 0.5
+
 /** How many dust motes float in the room's air. */
 export const MOTES = 150
 

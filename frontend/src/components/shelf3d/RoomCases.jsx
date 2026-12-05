@@ -25,6 +25,7 @@ import {
   useShelfSelectionActions,
   useShelfSelectionState,
 } from './SelectionContext.jsx'
+import { FOCUS_PRIORITY } from './room/motion.js'
 import { useCoverTexture } from './useCoverTexture.js'
 
 /** A hover asks for the cover only after this long, so a sweep requests none. */
@@ -476,6 +477,7 @@ function writeFocus(focus, amount, dist) {
  * @param {{ current: { amount: number, dist: number } } | undefined} props.focus
  */
 export function FocusPull({ show, focus }) {
+  const invalidate = useThree((s) => s.invalidate)
   useFrame(() => {
     if (!focus) return
     let amount = 0
@@ -486,7 +488,10 @@ export function FocusPull({ show, focus }) {
         dist = value.dist
       }
     }
+    // A snapped selection (reduced motion) ends its flight in one frame: ask
+    // for the frame that draws the pull.
+    if (focus.current.amount !== amount) invalidate()
     writeFocus(focus, amount, dist)
-  })
+  }, FOCUS_PRIORITY)
   return null
 }
