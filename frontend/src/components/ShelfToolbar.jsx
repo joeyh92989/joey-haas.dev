@@ -41,6 +41,8 @@ const NARROW = '(max-width: 34rem)'
  *   `onLayoutChange` the toolbar offers Cards and Spines; the spine layout
  *   has no poster size or dimming, so those controls are left out of it.
  * @param {(next: 'cards'|'spines') => void} [props.onLayoutChange]
+ * @param {boolean} [props.threeD] - Also offer the link to the 3D shelf.
+ * @param {string} [props.query] - The search the 3D link carries.
  * @param {import('react').ReactNode} [props.search] - Labelled layout only:
  *   the search field, drawn in the controls bar.
  * @param {boolean} [props.labelled] - The public shelf's layout: a visible
@@ -65,6 +67,8 @@ export default function ShelfToolbar({
   search,
   layout = 'cards',
   onLayoutChange,
+  threeD = false,
+  query = '',
 }) {
   const narrow = useMediaQuery(NARROW)
 
@@ -102,7 +106,12 @@ export default function ShelfToolbar({
 
   const spines = layout === 'spines'
   const layouts = onLayoutChange && (
-    <LayoutToggle layout={layout} onChange={onLayoutChange} />
+    <LayoutToggle
+      layout={layout}
+      onChange={onLayoutChange}
+      threeD={threeD}
+      query={query}
+    />
   )
 
   if (labelled) {

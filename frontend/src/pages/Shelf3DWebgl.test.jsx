@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import '@testing-library/jest-dom'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -55,6 +56,26 @@ function mount() {
 
 describe('Shelf3D with WebGL', () => {
   beforeEach(() => retry.mockClear())
+
+  it('links back to Cards and Spines, and does not ask to be unindexed', () => {
+    vi.mocked(useGamesShelf).mockReturnValue(shelf({ itemsRead: { data: [] } }))
+    mount()
+    const group = screen.getByRole('group', {
+      name: 'Other views of this shelf',
+    })
+    expect(
+      within(group).getByRole('link', {
+        name: 'Cards view of the games shelf',
+      }),
+    ).toHaveAttribute('href', '/shelf/games')
+    expect(
+      within(group).getByRole('link', {
+        name: 'Spines view of the games shelf',
+      }),
+    ).toHaveAttribute('href', '/shelf/games?view=spines')
+    expect(group).toHaveTextContent('Cards · Spines')
+    expect(document.querySelector('meta[name="robots"]')).toBeNull()
+  })
 
   it('shows the loading line, not the scene, until the items arrive', () => {
     vi.mocked(useGamesShelf).mockReturnValue(shelf())

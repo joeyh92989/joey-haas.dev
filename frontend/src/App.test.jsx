@@ -172,6 +172,7 @@ const TITLES = [
   ['/daily', 'Daily game · My Shelf'],
   ['/blog', 'Blog · Joey Haas'],
   ['/shelf/games', 'Games · My Shelf'],
+  ['/shelf/3d', '3D shelf · My Shelf'],
   ['/nonsense-path', 'Not found · Joey Haas'],
   ['/blog/no-such-post', 'Not found · Joey Haas'],
   ['/til', 'TIL · Joey Haas'],
@@ -222,11 +223,9 @@ const TITLES = [
   ['/spine/year', `${new Date().getFullYear()} in review · My Shelf`],
 ]
 
-// The flagged 3D shelf (#710). It has no TITLES row: the shared beforeEach
-// mocks /api/auth/me by endsWith, but RootLayout asks /api/auth/me?quiet=1,
-// so the session would never leave 'checking'. It is listed in
-// TITLED_ELSEWHERE and tested here with its own fetch stub.
-const TITLED_ELSEWHERE = ['/shelf/3d']
+// Routes whose title test lives elsewhere (a flagged route needs its own
+// session stub). None today: the 3D shelf's flag is on (#719).
+const TITLED_ELSEWHERE = []
 
 describe('App /shelf/3d', () => {
   function answerSession(signedIn) {
@@ -244,13 +243,16 @@ describe('App /shelf/3d', () => {
     )
   }
 
-  it('is Not found when signed out', async () => {
+  it('renders for a signed-out visitor', async () => {
     answerSession(false)
     renderAt('/shelf/3d')
-    await waitFor(() => expect(document.title).toBe('Not found · Joey Haas'))
+    expect(
+      await screen.findByRole('heading', { name: '3D shelf' }),
+    ).toBeInTheDocument()
+    expect(document.title).toBe('3D shelf · My Shelf')
   })
 
-  it('shows the placeholder when signed in', async () => {
+  it('renders when signed in', async () => {
     answerSession(true)
     renderAt('/shelf/3d')
     expect(

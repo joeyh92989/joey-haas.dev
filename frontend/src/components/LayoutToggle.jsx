@@ -1,8 +1,9 @@
+import { Link } from 'react-router'
 import { spine } from '../content/spine.js'
 import { cn } from '../lib/utils.js'
 import { PRESSED_FILL } from './shelf-classes.js'
 import { Button } from './ui/button.jsx'
-import { CHIP_TAP } from './chipClasses.js'
+import { CHIP_BASE, CHIP_TAP } from './chipClasses.js'
 
 const copy = spine.shelf
 
@@ -14,8 +15,19 @@ const copy = spine.shelf
  * @param {object} props
  * @param {'cards'|'spines'} props.layout - The current layout.
  * @param {(next: 'cards'|'spines') => void} props.onChange
+ * @param {boolean} [props.threeD] - Add a third chip, a link to the 3D shelf
+ *   (another page, so a link and not a pressed button). Only the games shelf
+ *   passes it.
+ * @param {string} [props.query] - The search to carry to the 3D shelf as `?q=`.
  */
-export default function LayoutToggle({ layout, onChange }) {
+export default function LayoutToggle({
+  layout,
+  onChange,
+  threeD = false,
+  query = '',
+}) {
+  const q = query.trim()
+  const to = q ? `/shelf/3d?${new URLSearchParams({ q })}` : '/shelf/3d'
   return (
     <div className="chip-row" role="group" aria-label={copy.layout}>
       {['cards', 'spines'].map((value) => (
@@ -30,6 +42,11 @@ export default function LayoutToggle({ layout, onChange }) {
           {copy.layouts[value]}
         </Button>
       ))}
+      {threeD && (
+        <Link className={cn('chip', CHIP_BASE, 'no-underline')} to={to}>
+          {copy.layouts.threeD}
+        </Link>
+      )}
     </div>
   )
 }

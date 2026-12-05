@@ -64,6 +64,7 @@ describe('useFlag', () => {
 
   it('ignores ?flags= when not in dev', () => {
     vi.stubEnv('DEV', false)
+    FLAGS.shelf3d = 'admin'
     renderFlag('shelf3d', { session: 'out', url: '/p?flags=shelf3d' })
     expect(screen.getByText('flag: false')).toBeInTheDocument()
   })

@@ -546,7 +546,7 @@ export const spine = {
     filtersActive: (count) => `${count} on`,
     display: 'Display',
     layout: 'Layout',
-    layouts: { cards: 'Cards', spines: 'Spines' },
+    layouts: { cards: 'Cards', spines: 'Spines', threeD: '3D' },
     spineKey: {
       label: 'Key',
       aria: 'Key to the marks on spines',
