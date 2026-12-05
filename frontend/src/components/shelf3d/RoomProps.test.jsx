@@ -2,7 +2,8 @@ import { render, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-const { builds, scene } = vi.hoisted(() => ({
+const { builds, scene, invalidate } = vi.hoisted(() => ({
+  invalidate: vi.fn(),
   builds: [],
   scene: {
     added: [],
@@ -16,7 +17,7 @@ const { builds, scene } = vi.hoisted(() => ({
 }))
 
 vi.mock('@react-three/fiber', () => ({
-  useThree: (select) => select({ scene }),
+  useThree: (select) => select({ scene, invalidate }),
 }))
 vi.mock('./CrtScreen.jsx', () => ({ default: () => null }))
 vi.mock('./coverLoader.js', () => ({
@@ -120,8 +121,10 @@ describe('RoomProps cartridge label', () => {
     await waitFor(() =>
       expect(live().setLabel).toHaveBeenLastCalledWith({ url: 'u1' }),
     )
+    invalidate.mockClear()
     rerender(<RoomProps theme="dark" items={[]} />)
     expect(live().setLabel).toHaveBeenLastCalledWith(null)
+    expect(invalidate).toHaveBeenCalled()
   })
 
   it('blanks the label before a different game cover arrives', async () => {
@@ -132,11 +135,13 @@ describe('RoomProps cartridge label', () => {
     await waitFor(() =>
       expect(live().setLabel).toHaveBeenLastCalledWith({ url: 'u1' }),
     )
+    invalidate.mockClear()
     rerender(<RoomProps theme="dark" items={[n64(2, 'u2')]} />)
     const calls = live().setLabel.mock.calls.map(([v]) => v)
     expect(calls.at(-1)).toBeNull()
     await waitFor(() =>
       expect(live().setLabel).toHaveBeenLastCalledWith({ url: 'u2' }),
     )
+    expect(invalidate).toHaveBeenCalled()
   })
 })

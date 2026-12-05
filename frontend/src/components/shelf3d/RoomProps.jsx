@@ -37,6 +37,7 @@ export function cartridgeGame(items) {
  */
 export default function RoomProps({ theme, items, numbers, matched = null }) {
   const scene = useThree((s) => s.scene)
+  const invalidate = useThree((s) => s.invalidate)
   const def = themeFor(theme)
   const built = useRef(null)
   // One cache for the TV's cover and the cartridge's; cleared on unmount.
@@ -51,6 +52,7 @@ export default function RoomProps({ theme, items, numbers, matched = null }) {
     const dock = buildSwitchDock()
     built.current = { props, n64 }
     scene.add(props.group, n64.group, dock.group)
+    invalidate()
     return () => {
       built.current = null
       scene.remove(props.group, n64.group, dock.group)
@@ -61,7 +63,10 @@ export default function RoomProps({ theme, items, numbers, matched = null }) {
     // The theme only retunes the build (below); it never rebuilds it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene])
-  useEffect(() => built.current?.props.setTheme(def), [scene, def])
+  useEffect(() => {
+    built.current?.props.setTheme(def)
+    invalidate()
+  }, [scene, def, invalidate])
 
   // The cartridge wears an N64 game's cover as its label.
   const cart = useMemo(() => cartridgeGame(items), [items])
@@ -71,19 +76,21 @@ export default function RoomProps({ theme, items, numbers, matched = null }) {
     let cancelled = false
     // Blank first: a vanished game or a new one still loading shows no stale cover.
     built.current?.n64.setLabel(null)
+    invalidate()
     if (cartId !== undefined) {
       covers
         .get(cartId, cartCover)
         .then((loaded) => {
-          if (!cancelled && loaded?.image)
-            built.current?.n64.setLabel(loaded.image)
+          if (cancelled || !loaded?.image) return
+          built.current?.n64.setLabel(loaded.image)
+          invalidate()
         })
         .catch(() => {})
     }
     return () => {
       cancelled = true
     }
-  }, [scene, covers, cartId, cartCover])
+  }, [scene, covers, invalidate, cartId, cartCover])
 
   return (
     <CrtScreen

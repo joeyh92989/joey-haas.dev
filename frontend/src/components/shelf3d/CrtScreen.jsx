@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { isMatched } from '../../lib/shelf3dMatch.js'
@@ -206,10 +206,83 @@ export function tickCrt(material, elapsed, reduced) {
 }
 
 /** Paints the game (or the idle bars) onto the screen's canvas and flags the texture. */
-function paintScreen(screen, game, number, image) {
+function paintScreen(screen, game, number, image, invalidate) {
   if (game) paintNowPlaying(screen.context, game, number, image)
   else paintIdle(screen.context)
   screen.texture.needsUpdate = true
+  invalidate?.()
+}
+
+/**
+ * Whether WebGL is drawn by the CPU (SwiftShader, llvmpipe, a software
+ * rasteriser). One room frame there costs a third of a core-second, so a 12 Hz
+ * flicker would pin several cores; the screen stays still instead.
+ *
+ * @param {WebGLRenderingContext | WebGL2RenderingContext | null | undefined} context
+ */
+export function isSoftwareRenderer(context) {
+  try {
+    const info = context?.getExtension('WEBGL_debug_renderer_info')
+    if (!info) return false
+    const name = String(context.getParameter(info.UNMASKED_RENDERER_WEBGL))
+    return /swiftshader|llvmpipe|software|softpipe/i.test(name)
+  } catch {
+    return false
+  }
+}
+
+/** How often the flicker asks for a frame: the room renders on demand. */
+export const FLICKER_HZ = 12
+
+/**
+ * Drives frames for the CRT's flicker and roll in an on-demand canvas: calls
+ * `invalidate` about `FLICKER_HZ` times a second while motion is allowed, the
+ * tab is visible and the canvas is on screen. Under reduced motion there is no
+ * timer (the caller asks for one still frame). Returns nothing; everything is
+ * cleaned up on unmount.
+ *
+ * @param {HTMLElement} canvas
+ * @param {() => void} invalidate
+ * @param {boolean} reduced
+ */
+export function useCrtFlicker(canvas, invalidate, reduced) {
+  useEffect(() => {
+    if (reduced) return undefined
+    const seen = {
+      hidden: document.visibilityState === 'hidden',
+      onscreen: true,
+    }
+    let timer = null
+    const sync = () => {
+      const run = !seen.hidden && seen.onscreen
+      if (run && timer === null) {
+        timer = setInterval(invalidate, 1000 / FLICKER_HZ)
+      } else if (!run && timer !== null) {
+        clearInterval(timer)
+        timer = null
+      }
+    }
+    const onVisibility = () => {
+      seen.hidden = document.visibilityState === 'hidden'
+      sync()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    let observer = null
+    if (typeof IntersectionObserver !== 'undefined' && canvas) {
+      seen.onscreen = false
+      observer = new IntersectionObserver((entries) => {
+        seen.onscreen = entries.at(-1).isIntersecting
+        sync()
+      })
+      observer.observe(canvas)
+    }
+    sync()
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      observer?.disconnect()
+      if (timer !== null) clearInterval(timer)
+    }
+  }, [canvas, invalidate, reduced])
 }
 
 /** A slightly bulging plane for the glass. */
@@ -261,6 +334,9 @@ function createScreen() {
 export default function CrtScreen({ items, numbers, covers, matched = null }) {
   const { select } = useShelfSelectionActions()
   const reduced = usePrefersReducedMotion()
+  const invalidate = useThree((s) => s.invalidate)
+  const canvas = useThree((s) => s.gl.domElement)
+  const software = useThree((s) => isSoftwareRenderer(s.gl.getContext?.()))
   const game = useMemo(() => activeGame(items), [items])
   const [screen] = useState(createScreen)
   useEffect(
@@ -283,7 +359,8 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
     if (!screen.context) return undefined
     const run = { cancelled: false, image: null }
     const paint = () => {
-      if (!run.cancelled) paintScreen(screen, game, number, run.image)
+      if (!run.cancelled)
+        paintScreen(screen, game, number, run.image, invalidate)
     }
     paint()
     if (game && covers && cover) {
@@ -302,11 +379,17 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
     }
     // `game` is covered by its id, title and cover; the rest are the inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, covers, gameId, title, cover, platform, number])
+  }, [screen, covers, invalidate, gameId, title, cover, platform, number])
 
-  useFrame((state) =>
-    tickCrt(screen.material, state.clock.elapsedTime, reduced),
-  )
+  // Reduced motion, or a CPU-drawn canvas: one still frame, no timer.
+  const still = reduced || software
+  useFrame((state) => tickCrt(screen.material, state.clock.elapsedTime, still))
+  useCrtFlicker(canvas, invalidate, still)
+  useEffect(() => {
+    if (!still) return
+    tickCrt(screen.material, 0, true)
+    invalidate()
+  }, [screen, still, invalidate])
 
   const clickable = Boolean(game) && isMatched(matched, gameId)
   useEffect(() => {

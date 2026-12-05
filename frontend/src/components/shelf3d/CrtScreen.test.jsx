@@ -1,8 +1,9 @@
-import { fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render, renderHook } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { frame, media, select, made } = vi.hoisted(() => ({
+const { frame, media, select, made, invalidate } = vi.hoisted(() => ({
+  invalidate: vi.fn(),
   frame: { fn: null },
   media: { reduced: false },
   select: vi.fn(),
@@ -13,6 +14,8 @@ vi.mock('@react-three/fiber', () => ({
   useFrame: (fn) => {
     frame.fn = fn
   },
+  useThree: (pick) =>
+    pick({ invalidate, gl: { domElement: document.createElement('canvas') } }),
 }))
 vi.mock('three', async (importOriginal) => {
   const actual = await importOriginal()
@@ -34,9 +37,12 @@ vi.mock('./SelectionContext.jsx', () => ({
 }))
 
 import CrtScreen, {
+  FLICKER_HZ,
+  isSoftwareRenderer,
   activeGame,
   paintIdle,
   paintNowPlaying,
+  useCrtFlicker,
   platformLine,
   tickCrt,
 } from './CrtScreen.jsx'
@@ -61,6 +67,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
   select.mockClear()
+  invalidate.mockClear()
+  vi.useRealTimers()
   document.body.style.cursor = ''
 })
 
@@ -268,5 +276,121 @@ describe('tickCrt (direct)', () => {
     tickCrt(material, 8, true)
     expect(material.uniforms.time.value).toBe(0)
     expect(material.uniforms.still.value).toBe(1)
+  })
+})
+
+describe('useCrtFlicker', () => {
+  const canvas = document.createElement('canvas')
+  let observers
+  beforeEach(() => {
+    vi.useFakeTimers()
+    observers = []
+    globalThis.IntersectionObserver = class {
+      constructor(cb) {
+        this.cb = cb
+        this.disconnect = vi.fn()
+        observers.push(this)
+      }
+      observe() {}
+    }
+  })
+  afterEach(() => {
+    delete globalThis.IntersectionObserver
+  })
+  const show = (isIntersecting) =>
+    act(() => observers[0].cb([{ isIntersecting }]))
+  const hide = (hidden) => {
+    Object.defineProperty(document, 'visibilityState', {
+      value: hidden ? 'hidden' : 'visible',
+      configurable: true,
+    })
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+  }
+
+  it('asks for about 12 frames a second only while on screen', () => {
+    renderHook(() => useCrtFlicker(canvas, invalidate, false))
+    vi.advanceTimersByTime(1000)
+    expect(invalidate).not.toHaveBeenCalled()
+    show(true)
+    vi.advanceTimersByTime(1000)
+    expect(invalidate.mock.calls.length).toBeGreaterThanOrEqual(FLICKER_HZ - 1)
+    expect(invalidate.mock.calls.length).toBeLessThanOrEqual(FLICKER_HZ)
+  })
+
+  it('pauses offscreen and while the tab is hidden, then resumes', () => {
+    renderHook(() => useCrtFlicker(canvas, invalidate, false))
+    show(true)
+    show(false)
+    invalidate.mockClear()
+    vi.advanceTimersByTime(1000)
+    expect(invalidate).not.toHaveBeenCalled()
+    show(true)
+    hide(true)
+    vi.advanceTimersByTime(1000)
+    expect(invalidate).not.toHaveBeenCalled()
+    hide(false)
+    vi.advanceTimersByTime(1000)
+    expect(invalidate).toHaveBeenCalled()
+  })
+
+  it('runs no timer under reduced motion', () => {
+    renderHook(() => useCrtFlicker(canvas, invalidate, true))
+    expect(observers).toHaveLength(0)
+    vi.advanceTimersByTime(2000)
+    expect(invalidate).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('stops its timer and observer on unmount, and when motion turns off', () => {
+    const { unmount, rerender } = renderHook(
+      ({ reduced }) => useCrtFlicker(canvas, invalidate, reduced),
+      { initialProps: { reduced: false } },
+    )
+    show(true)
+    expect(vi.getTimerCount()).toBe(1)
+    rerender({ reduced: true })
+    expect(vi.getTimerCount()).toBe(0)
+    rerender({ reduced: false })
+    observers.at(-1).cb([{ isIntersecting: true }])
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+    expect(observers.at(-1).disconnect).toHaveBeenCalled()
+  })
+})
+
+describe('CrtScreen frames', () => {
+  it('asks for a frame once the cover has loaded, and a still one under reduced motion', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      fakeContext(),
+    )
+    const covers = {
+      get: vi.fn(() => Promise.resolve({ image: { width: 10, height: 15 } })),
+    }
+    render(<CrtScreen items={items} covers={covers} />)
+    invalidate.mockClear()
+    await act(async () => {})
+    expect(invalidate).toHaveBeenCalled()
+    media.reduced = true
+    invalidate.mockClear()
+    render(<CrtScreen items={items} />)
+    expect(invalidate).toHaveBeenCalled()
+  })
+})
+
+describe('isSoftwareRenderer', () => {
+  const ctx = (name) => ({
+    getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }),
+    getParameter: () => name,
+  })
+  it('spots a CPU rasteriser', () => {
+    expect(isSoftwareRenderer(ctx('ANGLE (Google, Vulkan, SwiftShader)'))).toBe(
+      true,
+    )
+    expect(isSoftwareRenderer(ctx('llvmpipe (LLVM 15)'))).toBe(true)
+  })
+  it('trusts a real GPU, and a context that cannot say', () => {
+    expect(isSoftwareRenderer(ctx('Apple M5 Pro'))).toBe(false)
+    expect(isSoftwareRenderer(null)).toBe(false)
+    expect(isSoftwareRenderer({ getExtension: () => null })).toBe(false)
   })
 })
