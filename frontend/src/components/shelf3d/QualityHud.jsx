@@ -5,8 +5,7 @@ const POLL_MS = 500
 
 /**
  * The quality overlay behind `?hud=1`: frames a second while frames are
- * being drawn (the canvas renders on demand, so an idle room shows the last
- * reading), draw calls and triangles of the last frame (every pass counted),
+ * being drawn (the canvas renders on demand: after a second with no frame it says idle), draw calls and triangles of the last frame (every pass counted),
  * render targets, the tier and the pixel ratio. Plain DOM over the canvas in
  * the site's own tokens. It polls the stats channel from `useQuality` twice a
  * second; it never touches the canvas, so it asks for no frames. Renders
@@ -20,20 +19,28 @@ const POLL_MS = 500
  */
 export default function QualityHud({ show, stats, tier, pinned }) {
   const [reading, setReading] = useState(stats.get())
+  const [now, setNow] = useState(() => performance.now())
   useEffect(() => {
     if (!show) return undefined
-    const read = () =>
+    const read = () => {
+      setNow(performance.now())
       setReading((last) => {
         const next = stats.get()
         return next === last ? last : next
       })
+    }
     read()
     const timer = setInterval(read, POLL_MS)
     return () => clearInterval(timer)
   }, [show, stats])
   if (!show) return null
   const rows = [
-    ['fps', reading.fps === null ? 'idle' : reading.fps],
+    [
+      'fps',
+      reading.fps === null || now - (reading.at ?? 0) > 1000
+        ? 'idle'
+        : reading.fps,
+    ],
     ['draw calls', reading.calls],
     ['triangles', `${Math.round(reading.triangles / 1000)}k`],
     ['render targets', reading.targets],

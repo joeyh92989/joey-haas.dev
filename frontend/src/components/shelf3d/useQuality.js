@@ -16,11 +16,10 @@ export const TIERS = [
 export const LOWEST = TIERS.length - 1
 
 /**
- * Reads the page's quality switches from its query string: `?q=high|medium|low`
- * pins a tier (no adaptive step-down), `?hud=1` shows the overlay and
- * `?poster=1` forces the poster. On this page `?q=` is also the shelf's search
- * box, so a search for the word "low" would pin a tier; `?quality=` is the same
- * switch with no such overlap, and wins when both are given.
+ * Reads the page's quality switches from its query string: `?quality=high|medium|low`
+ * pins a tier (no adaptive step-down, and the live room even on a software
+ * renderer), `?hud=1` shows the overlay and `?poster=1` forces the poster. (`?q=` is the
+ * shelf's search box and is not a quality switch.)
  *
  * @param {URLSearchParams | string} [search]
  * @returns {{ pinned: number | null, hud: boolean, poster: boolean }}
@@ -28,8 +27,7 @@ export const LOWEST = TIERS.length - 1
 export function parseQuality(search = '') {
   const params =
     typeof search === 'string' ? new URLSearchParams(search) : search
-  const asked = params.get('quality') ?? params.get('q')
-  const pinned = TIERS.findIndex((tier) => tier.name === asked)
+  const pinned = TIERS.findIndex((tier) => tier.name === params.get('quality'))
   return {
     pinned: pinned >= 0 ? pinned : null,
     hud: params.get('hud') === '1',
@@ -93,6 +91,7 @@ export function createFrameMonitor({
   let meterFrames = 0
   let meterSpan = 0
   let fps = null
+  let minGap = Infinity
   const restart = () => {
     born = null
     last = null
@@ -122,6 +121,7 @@ export function createFrameMonitor({
       if (gap > maxGapMs) return null
       frames++
       span += gap
+      minGap = Math.min(minGap, gap)
       meterFrames++
       meterSpan += gap
       if (meterSpan >= 500) {
@@ -133,6 +133,9 @@ export function createFrameMonitor({
       const average = (frames * 1000) / span
       frames = 0
       span = 0
+      // A display throttled to about 30 Hz never gives a gap under 28 ms: its
+      // rate is the display's, not the GPU's, so it is not judged.
+      if (minGap > 28 && minGap < 40) return null
       if (current < LOWEST) {
         if (average >= limitFps) return null
         current++
@@ -155,7 +158,7 @@ export function createStatsBus() {
   }
   return {
     publish(next) {
-      snapshot = next
+      snapshot = { ...next, at: next.at ?? performance.now() }
     },
     get() {
       return snapshot

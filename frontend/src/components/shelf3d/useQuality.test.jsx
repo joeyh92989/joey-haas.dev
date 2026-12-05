@@ -34,18 +34,17 @@ describe('the tier table', () => {
 })
 
 describe('parseQuality', () => {
-  it('pins a tier with ?q=', () => {
-    expect(parseQuality('?q=high').pinned).toBe(0)
-    expect(parseQuality('?q=medium').pinned).toBe(1)
-    expect(parseQuality(new URLSearchParams('q=low')).pinned).toBe(2)
+  it('pins a tier with ?quality=', () => {
+    expect(parseQuality('?quality=high').pinned).toBe(0)
+    expect(parseQuality('?quality=medium').pinned).toBe(1)
+    expect(parseQuality(new URLSearchParams('quality=low')).pinned).toBe(2)
   })
-  it('takes ?quality= too, which wins and does not collide with the search box', () => {
-    expect(parseQuality('?quality=low').pinned).toBe(2)
+  it('does not take ?q=: that is the shelf search box', () => {
+    expect(parseQuality('?q=low').pinned).toBeNull()
     expect(parseQuality('?q=high&quality=medium').pinned).toBe(1)
-    expect(parseQuality('?q=zelda').pinned).toBeNull()
   })
   it('ignores an unknown tier, and reads ?hud=1 and ?poster=1', () => {
-    expect(parseQuality('?q=ultra').pinned).toBeNull()
+    expect(parseQuality('?quality=ultra').pinned).toBeNull()
     expect(parseQuality('')).toEqual({
       pinned: null,
       hud: false,
@@ -78,11 +77,11 @@ describe('createFrameMonitor', () => {
     // 1.5 s of warm-up is never counted, however slow.
     let { end } = run(monitor, { start: 1000, ms: 1500, fps: 20 })
     expect(monitor.tier).toBe(0)
-    // Then 1.9 s of 30 fps is not enough yet...
-    let result = run(monitor, { start: end + 33, ms: 1800, fps: 30 })
+    // Then 1.9 s of 24 fps is not enough yet...
+    let result = run(monitor, { start: end + 42, ms: 1800, fps: 24 })
     expect(result.verdict).toBeNull()
     // ...and the window closing at 2 s steps down once.
-    result = run(monitor, { start: result.end + 33, ms: 400, fps: 30 })
+    result = run(monitor, { start: result.end + 42, ms: 400, fps: 24 })
     expect(result.verdict).toBe('down')
     expect(monitor.tier).toBe(1)
   })
@@ -103,6 +102,23 @@ describe('createFrameMonitor', () => {
     expect(verdict).toBeNull()
     expect(monitor.tier).toBe(0)
     expect(monitor.fps).toBeNull()
+  })
+
+  it('never gives a verdict to 12 Hz ticker frames, fast machine or slow', () => {
+    for (const rate of [83, 250]) {
+      const monitor = createFrameMonitor({ tier: 0 })
+      let verdict = null
+      for (let t = 0; t < 120000; t += rate)
+        verdict = monitor.frame(t, false) ?? verdict
+      expect(verdict).toBeNull()
+    }
+  })
+
+  it('does not judge a display throttled to about 30 Hz', () => {
+    const monitor = createFrameMonitor({ tier: 0, warmupMs: 0 })
+    const { verdict } = run(monitor, { start: 0, ms: 8000, fps: 30 })
+    expect(verdict).toBeNull()
+    expect(monitor.tier).toBe(0)
   })
 
   it('ignores the gap after a stall or a hidden tab', () => {
@@ -130,7 +146,7 @@ describe('createFrameMonitor', () => {
     // Eight half-second hovers at 30 fps, a second of rest between them.
     for (let burst = 0; burst < 8 && !verdict; burst++) {
       t += 1000
-      const r = run(monitor, { start: t, ms: 500, fps: 30 })
+      const r = run(monitor, { start: t, ms: 500, fps: 24 })
       verdict = r.verdict
       t = r.end
     }

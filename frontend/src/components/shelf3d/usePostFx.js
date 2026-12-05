@@ -86,7 +86,9 @@ export function usePostFx({ tier, theme, focus, reduced, onFrame }) {
     const { calls, triangles } = gl.info.render
     onFrame?.({
       now,
-      chained: state.internal.frames > 0,
+      // R3F drops `frames` only after the callbacks: 1 is this frame's own
+      // request (a ticker or event), 2 or more means a callback asked again.
+      chained: state.internal.frames > 1,
       calls,
       triangles,
       targets: fx.targetCount,

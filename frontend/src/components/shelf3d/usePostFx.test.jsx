@@ -115,7 +115,7 @@ describe('usePostFx', () => {
     const onFrame = vi.fn()
     mount({ onFrame })
     focus.current = { amount: 0.5, dist: 10 }
-    frame.fn({ camera: state.camera, internal: { frames: 1 } }, 0.016)
+    frame.fn({ camera: state.camera, internal: { frames: 2 } }, 0.016)
     const [delta, args] = chains[0].rendered[0]
     expect(delta).toBe(0.016)
     expect(args).toMatchObject({ amount: 0.5, dist: 10 })
@@ -128,7 +128,8 @@ describe('usePostFx', () => {
         pixelRatio: 2,
       }),
     )
-    frame.fn({ camera: state.camera, internal: { frames: 0 } }, 0.016)
+    // R3F's real values: 1 is a ticker or event frame's own request.
+    frame.fn({ camera: state.camera, internal: { frames: 1 } }, 0.016)
     expect(onFrame.mock.calls[1][0].chained).toBe(false)
     focus.current = { amount: 0, dist: 36 }
   })

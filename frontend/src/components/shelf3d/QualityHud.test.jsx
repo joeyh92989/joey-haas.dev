@@ -61,4 +61,20 @@ describe('QualityHud', () => {
     unmount()
     expect(vi.getTimerCount()).toBe(0)
   })
+
+  it('says idle when no frame has rendered for over a second', () => {
+    vi.useFakeTimers()
+    const stats = createStatsBus()
+    stats.publish({
+      fps: 58,
+      calls: 1,
+      triangles: 1,
+      targets: 3,
+      pixelRatio: 1,
+    })
+    render(<QualityHud show stats={stats} tier="high" />)
+    expect(screen.getByTestId('quality-hud')).toHaveTextContent('fps58')
+    act(() => vi.advanceTimersByTime(1600))
+    expect(screen.getByTestId('quality-hud')).toHaveTextContent('fpsidle')
+  })
 })

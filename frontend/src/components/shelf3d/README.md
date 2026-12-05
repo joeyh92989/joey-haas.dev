@@ -18,7 +18,7 @@ reaches the entry chunk.
 | `RoomProps.jsx` | Mounts the room's props (#742) in `RoomScene`: the builders from `room/` (built once, disposed with the component, StrictMode-safe; a theme flip only retunes the lamp glow and contact shadows), the N64 cartridge's label from the first N64 game with a cover, and `CrtScreen`. Takes `{ theme, items, numbers }`. |
 | `CrtScreen.jsx` | The CRT's screen, the only pick target among the props: a curved plane with the CRT shader (barrel bulge, scanlines, phosphor mask, fringing, rolling bar, flicker) showing the Playing game's cover (`status` `active`) on an original "now playing" layout, or colour bars when nothing is played. Click selects that game (the drawer opens), pointer cursor on hover. Flicker stops under reduced motion (`tickCrt`); its frames come from the room's one ticker (`useRoomTicker`, via `RoomMotion`). A Playing game that a search hides keeps its picture but takes no click or cursor (`matched`), and while idle or hidden the screen has no pointer handlers, so a click on it still deselects. The CRT has no keyboard path on purpose: the list (`ShelfList`) already reaches every game, the Playing one included. Takes `{ items, numbers, covers }`. |
 | `usePostFx.js` | `usePostFx({ tier, theme, focus, reduced, onFrame })` (#744): takes over R3F's render with `useFrame(..., 1)` and draws every frame through `room/buildPostFx.js`. Rebuilds the chain (disposing the old) when the tier changes, disposes on unmount, resizes with the canvas and its dpr, retunes on a theme flip. Never asks for a frame; the grain seed (`grainSeed`) changes only when a frame draws, and is 0 under reduced motion. Reports `{ now, chained, calls, triangles, targets, pixelRatio }` after each frame. |
-| `useQuality.js` | The tiers (`TIERS`: high, medium, low, with the plan's pixel ratio, blur taps, MSAA, bloom size and shadow size), `parseQuality` (`?q=`, `?quality=`, `?hud=1`, `?poster=1`), `initialTier` (pinned, else low on a software renderer, medium on a phone, high), `createFrameMonitor` (the step-down rule) and `useQuality`. See "Quality tiers" below. |
+| `useQuality.js` | The tiers (`TIERS`: high, medium, low, with the plan's pixel ratio, blur taps, MSAA, bloom size and shadow size), `parseQuality` (`?quality=`, `?hud=1`, `?poster=1`), `initialTier` (pinned, else low on a software renderer, medium on a phone, high), `createFrameMonitor` (the step-down rule) and `useQuality`. See "Quality tiers" below. |
 | `RoomMotion.jsx` | The idle motion on one clock: dust motes, the lamp and window light breath, the TV light flicker (`room/motion.js`), and the one ticker (`useRoomTicker.js`, 12 Hz) that is the room's whole idle frame rate. With `still` (reduced motion or a software renderer) there is no ticker and the clock reads 0: a still frame. |
 | `QualityHud.jsx` | The `?hud=1` overlay: fps (while frames are drawn), draw calls, triangles, render targets, tier and pixel ratio, in plain DOM with the site's tokens. Polls twice a second; no timer and no markup without the flag. |
 | `RoomPoster.jsx` | The baked still of the room (`public/shelf3d/room-dark.webp`, `room-light.webp`, 1280 wide) with the page's list beside it, for no WebGL, a canvas below the lowest tier, or `?poster=1`. Imports no three. |
@@ -102,10 +102,9 @@ draws, so an idle canvas never changes.
 |---|---|---|---|---|---|
 | high (desktop default) | up to 2 | 44 | 4x | full | 2048 |
 | medium (phone: coarse pointer or under 768 px) | 1.5 | 16 | 2x | half | 1024 |
-| low (software renderers) | 1 | none (dim only) | 2x | off | 1024 |
+| low (a software renderer forced with `?quality=`) | 1 | none (dim only) | 2x | off | 1024 |
 
-`?q=high|medium|low` pins a tier and turns the step-down off. On this page `?q=` is also the shelf's search
-box, so `?quality=` is the same switch without that overlap (and wins). `?hud=1` shows the overlay,
+`?quality=high|medium|low` pins a tier, turns the step-down off and brings the live room back on a software renderer. (`?q=` is the shelf's search box and is not read.) `?hud=1` shows the overlay,
 `?poster=1` forces the poster.
 
 **Step-down.** `createFrameMonitor` counts only the gap after a frame that asked for another (an animation
@@ -113,10 +112,12 @@ is running), so an idle room, and the 83 ms of the ticker, are never read as a s
 across hovers and flights; after 2 s of them under 45 fps the tier drops one, after a 1.5 s warm-up (shader
 compiles) that restarts on each drop. Gaps over 0.5 s (a hidden tab, a stall) are ignored. On low, under 12 fps
 sends the page to the poster (not 45: a still image for a room that still runs at 30 fps is no gain). A pinned
-tier and a software renderer never step: every frame there is slow, and the poster would only hide the room.
+tier never steps. A display throttled to about 30 Hz (no frame gap under 28 ms) is not judged. Chained means a callback asked for another frame (`internal.frames > 1` in R3F 9: 1 is the frame's own request).
 The unit test fakes the clock.
 
 ### The poster
+
+A software renderer (`isSoftwareGL()`, probed once per page load) gets the poster and the list up front, with no canvas built: in CI's SwiftShader a frame costs 0.65 to 1 core-second, which timed the keyboard e2e out. `?quality=` overrides it for screenshots.
 
 `public/shelf3d/room-dark.webp` and `room-light.webp` are 1280 x 720 screenshots of the real canvas at the
 high tier, all games in place, under 250 KB each. Re-bake them when the room changes (a headless Playwright screenshot of
