@@ -1,0 +1,37 @@
+# shelf3d/room
+
+The cozy room's static parts (epic #708, plan `docs/planning/2026-12-05-shelf3d-cozy-room-design.md`),
+ported from the mockup's `shared/room.js`. Heavy: import only from the lazy
+`pages/Shelf3D.jsx`, through `RoomScene.jsx`.
+
+## The split
+
+- **Plain-three builders** live here. Each is a pure function that returns
+  `{ group, dispose }`: a `THREE.Group` and a function that calls `dispose()`
+  on every geometry, material, texture and instanced mesh the builder created. `RoomScene` mounts the
+  group with `<primitive object={group} />` and calls `dispose()` on unmount
+  or when the inputs change. They need no React, so tests build them directly.
+- **Interactive parts** (cameras, cases, the TV: later stories) stay in R3F
+  components next to `RoomScene.jsx`, because they share `SelectionContext`.
+
+| File | What |
+|---|---|
+| `buildShell.js` | `buildShell(theme)`: floor, walls, skirting, outlet, rug, and the window (frame, sill, sky, blinds as one `InstancedMesh`, and `stripeBars`, an invisible instanced mesh that casts the sun's stripes). Empty `bookcase` and `tvStand` groups mark where later stories add those. Exports `RX`, `BOOKCASE_AT`, `TV_STAND_AT`. |
+| `lighting.js` | `THEMES` (dark = dusk, light = afternoon; colours, intensities, `bg`, `exposure`, `env`), `themeFor(name)` and `buildLighting(theme)`: hemisphere light, the sun (the only shadow caster), the window fill, the lamp and the TV glow. |
+| `tracker.js` | `createTracker()` for the dispose bookkeeping (geometries, materials, textures, instanced meshes), `makeCanvas` (returns a null context where there is no 2D canvas, as in jsdom), seeded `noiseCanvas`. |
+
+A theme flip rebuilds the shell and the rig (the window's sky and blinds
+depend on the theme) and disposes the old ones; `RoomScene` also resets the
+scene's environment intensity, background and tone-mapping exposure.
+
+## Units
+
+1 unit = 1 decimetre (10 cm), as in the mockup. The floor is y = 0, the back wall
+z = 0 (the window and the TV stand are on it), the right wall x = `RX` (11; the
+bookcase stands against it, facing -x). The camera looks from the -x, +z side.
+
+## Shadows
+
+The mockup's `PCFSoftShadowMap` no longer exists in three 0.187 (it falls back to
+`PCFShadowMap` with a console warning), so `RoomScene` asks for `PCFShadowMap`
+(`shadows="percentage"`); `sun.shadow.radius` softens the stripe edges.

@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../lib/webgl.js', () => ({ hasWebGL: () => false }))
@@ -24,7 +24,11 @@ describe('Shelf3D without WebGL', () => {
   it('shows the empty state and the spines link, not the scene', () => {
     render(
       <MemoryRouter>
-        <Shelf3D />
+        <Routes>
+          <Route element={<Outlet context={{ session: 'out' }} />}>
+            <Route path="*" element={<Shelf3D />} />
+          </Route>
+        </Routes>
       </MemoryRouter>,
     )
     expect(screen.getByRole('heading', { name: '3D shelf' })).toBeTruthy()

@@ -8,6 +8,7 @@ import ResultBar from '../components/ResultBar.jsx'
 import ShelfToolbar from '../components/ShelfToolbar.jsx'
 import { Input } from '../components/ui/input.jsx'
 import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
+import RoomSceneView from '../components/shelf3d/RoomScene.jsx'
 import SceneView from '../components/shelf3d/Scene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
 import { shelf3dCopy, shelf3dPage, shelf3dPresets } from '../content/shelf3d.js'
@@ -24,6 +25,7 @@ import {
 } from '../components/shelf-classes.js'
 import { presetCounts } from '../lib/shelf3dCamera.js'
 import { matchSet } from '../lib/shelf3dMatch.js'
+import { useFlag } from '../lib/flags.js'
 import { layoutShelf } from '../lib/shelf3dLayout.js'
 import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
@@ -38,6 +40,10 @@ export default function Shelf3D() {
   const shelf = useGamesShelf()
   const { itemsRead, failed, liveItems, retry, ordered, visible, numbers } =
     shelf
+  // The cozy room replaces the scene for admins (and `?flags=shelf3dRoom` in dev).
+  const roomFlag = useFlag('shelf3dRoom')
+  const room = roomFlag === true
+  const checking = roomFlag === 'checking'
   const [stage, aspect] = useElementAspect()
   const [preset, setPreset] = useState(null)
   const counts = presetCounts(ordered)
@@ -92,6 +98,8 @@ export default function Shelf3D() {
               stage={stage}
               counts={counts}
               preset={preset}
+              room={room}
+              checking={checking}
               setPreset={setPreset}
               fallback={fallback}
             />
@@ -109,6 +117,7 @@ const TITLE_ID = 'shelf3d-drawer-title'
 // Memoised: ShelfBody re-renders on every hover (it reads the selection
 // context), and the canvas tree only needs to follow its own props.
 const Scene = memo(SceneView)
+const RoomScene = memo(RoomSceneView)
 
 /**
  * The page's body, inside the selection provider: the canvas, and beside it
@@ -124,6 +133,8 @@ function ShelfBody({
   stage,
   counts,
   preset,
+  room,
+  checking,
   setPreset,
   fallback,
 }) {
@@ -221,35 +232,37 @@ function ShelfBody({
       />
       <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
         <div className="min-w-0">
-          <div
-            role="group"
-            aria-label={shelf3dCopy.presetsLabel}
-            className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1"
-          >
-            {shelf3dPresets.map(({ name, label, empty }) => {
-              const none = counts[name] === 0
-              return (
-                <span key={name} className="inline-flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={none}
-                    aria-pressed={(preset?.name ?? 'all') === name}
-                    onClick={() =>
-                      setPreset((p) => ({ name, n: (p?.n ?? 0) + 1 }))
-                    }
-                  >
-                    {label}
-                  </Button>
-                  {none && (
-                    <span className="text-sm text-muted-foreground">
-                      {empty}
-                    </span>
-                  )}
-                </span>
-              )
-            })}
-          </div>
+          {!room && !checking && (
+            <div
+              role="group"
+              aria-label={shelf3dCopy.presetsLabel}
+              className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1"
+            >
+              {shelf3dPresets.map(({ name, label, empty }) => {
+                const none = counts[name] === 0
+                return (
+                  <span key={name} className="inline-flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={none}
+                      aria-pressed={(preset?.name ?? 'all') === name}
+                      onClick={() =>
+                        setPreset((p) => ({ name, n: (p?.n ?? 0) + 1 }))
+                      }
+                    >
+                      {label}
+                    </Button>
+                    {none && (
+                      <span className="text-sm text-muted-foreground">
+                        {empty}
+                      </span>
+                    )}
+                  </span>
+                )
+              })}
+            </div>
+          )}
           <ShelfErrorBoundary fallback={fallback}>
             <div
               id={STAGE_ID}
@@ -260,13 +273,22 @@ function ShelfBody({
               }}
               className="aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]"
             >
-              <Scene
-                layout={layout}
-                items={ordered}
-                numbers={numbers}
-                matched={matched}
-                preset={preset}
-              />
+              {checking ? null : room ? (
+                <RoomScene
+                  layout={layout}
+                  items={ordered}
+                  numbers={numbers}
+                  matched={matched}
+                />
+              ) : (
+                <Scene
+                  layout={layout}
+                  items={ordered}
+                  numbers={numbers}
+                  matched={matched}
+                  preset={preset}
+                />
+              )}
             </div>
           </ShelfErrorBoundary>
         </div>
