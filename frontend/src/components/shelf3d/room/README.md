@@ -21,6 +21,9 @@ ported from the mockup's `shared/room.js`. Heavy: import only from the lazy
 | `buildBookcase.js` | `planBookcase(items)` (pure numbers: three rows, the width that fits every game, each case's place, the Playing game on the easel; the shelf width sets `bookcaseZ`) and `buildBookcase(plan)` (planks, sides, top, plinth, back, easel; the group the cases are added to). `kindOf`, `sizeOf`. The empty `bookcase` mount in `buildShell` is unused now. |
 | `caseShells.js` | `buildCaseRig({ plan, numbers })`: one `InstancedMesh` per kind (Switch clear, Switch 2 red, N64 box, disc keep case), one for all spines from a single atlas and one for the covers on exposed faces; instance to game id both ways (`idAt`, `instanceOf`); `setMatched` (per-instance `aDim`: dark, desaturated, pushed back); `createMovingCase`; `restPose`, `hoverTarget`, `showDistance`. |
 | `spineAtlas.js` | `packRects` (rows, tallest first, stable), `atlasUvs`, `buildAtlas` (Canvas2D tiles; the art is `lib/roomCaseArt.js`). |
+| `bricks.js` | The brick kit (#743): `createKit()` writes bricks, plates, tiles, slopes, studs and figures into one geometry with vertex colours; `brickMaterial(track, theme)` is the glossy ABS look (low roughness, clearcoat, and in dusk a faint emissive scaled by vertex colour so snow glows and grey bricks do not); `inert()` makes a group unpickable. Studs are plain, with no logo. |
+| `buildHoth.js` | `buildHoth({ theme, bookcase })`: the Hoth scene on the bookcase top, one merged mesh. AT-AT at 1.5x the mockup (`SCALE`), snow baseplate with stepped banks (bricks, tiles, slopes), ice, two troopers, a dish turret, a snowspeeder on a clear stand. Snow is whiter at dusk and pulled down in the light theme (`SNOW`). `bookcase = { z, topY, width }` defaults to the 109-game case (`BOOKCASE`): swap in the real numbers from `buildBookcase` when it lands. It stops short of the easel at the shelf's right end. |
+| `buildRugBuild.js` | `buildRugBuild({ theme })`: the build in progress on the rug near the N64 (a half-built hull, a finished panel, loose bricks, one figure; one merged mesh) and the instruction booklet (one mesh, painted step drawings, no text). Positions are the mockup's. |
 | `tracker.js` | `createTracker()` for the dispose bookkeeping (geometries, materials, textures, instanced meshes), `makeCanvas` (returns a null context where there is no 2D canvas, as in jsdom), seeded `noiseCanvas`. |
 
 A theme flip rebuilds the shell and the rig (the window's sky and blinds
@@ -56,3 +59,10 @@ bookcase stands against it, facing -x). The camera looks from the -x, +z side.
 The mockup's `PCFSoftShadowMap` no longer exists in three 0.187 (it falls back to
 `PCFShadowMap` with a console warning), so `RoomScene` asks for `PCFShadowMap`
 (`shadows="percentage"`); `sun.shadow.radius` softens the stripe edges.
+
+## Bricks: cost and rules
+
+About 25k triangles for Hoth and 7k for the rug build (the mockup added about 35k). Three draw
+calls: Hoth, the rug bricks, the booklet. If the budget ever needs cutting, cut the baseplate's
+studs first (`'low'` studs on the plate in `snowBase`). Nothing here is pickable (`raycast` is a
+no-op) and nothing animates. No LEGO or Star Wars logos, wordmarks or box art: keep it that way.

@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { shelf3dCopy } from '../../content/shelf3d.js'
 import { useThemeTokens } from '../../lib/useThemeTokens.js'
 import { Button } from '../ui/button.jsx'
+import RoomBricks from './RoomBricks.jsx'
 import RoomCamera from './RoomCamera.jsx'
 import RoomCases from './RoomCases.jsx'
 import RoomProps from './RoomProps.jsx'
@@ -72,6 +73,7 @@ export default function RoomScene({ items, numbers, matched }) {
           numbers={numbers}
           matched={matched}
         />
+        <RoomBricks theme={tokens.theme} />
         <RoomCamera />
         {/* After the camera: a shown case reads the camera's final pose. */}
         <RoomCases items={items} numbers={numbers} matched={matched} />
