@@ -8,6 +8,7 @@ import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
 import { useThemeTokens } from '../../lib/useThemeTokens.js'
 import { isSoftwareGL } from '../../lib/webgl.js'
 import { Button } from '../ui/button.jsx'
+import HitProxies from './HitProxies.jsx'
 import RoomBricks from './RoomBricks.jsx'
 import RoomCamera from './RoomCamera.jsx'
 import RoomCases from './RoomCases.jsx'
@@ -38,6 +39,12 @@ import { parseQuality, useQuality } from './useQuality.js'
  * the shadow map, and steps down when frames run slow. `quality` is
  * `parseQuality`'s result for the page's query (`?q=`, `?hud=1`); past the
  * lowest tier `onPoster` is called and the page shows the poster instead.
+ *
+ * Desktop zoom (#757): `target` is the camera's target id (null: the whole
+ * room; ignored on a phone), `onTarget(id)` is called by a click on a place in
+ * the room (`HitProxies`), and `plan`, `sections` and `labels` (hover text by
+ * id) describe the bookcase for the proxies. Without `onTarget` the room has
+ * no clickable places.
  */
 export default function RoomScene({
   items,
@@ -45,6 +52,11 @@ export default function RoomScene({
   matched,
   quality = NO_QUERY,
   onPoster,
+  target = null,
+  onTarget,
+  plan = null,
+  sections = NO_SECTIONS,
+  labels = NO_LABELS,
 }) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
@@ -56,6 +68,12 @@ export default function RoomScene({
   useEffect(() => {
     stage.setStaged(phone)
   }, [stage, phone])
+  // The desktop zoom target (#757): the page owns it (the URL's `at`), the
+  // camera reads it from the stage. Phones keep their two stages.
+  useEffect(() => {
+    stage.setTarget(phone ? null : target)
+  }, [stage, phone, target])
+  const labelRef = useRef(null)
   const [software] = useState(isSoftwareGL)
   const { tier, stats, onFrame, pinned } = useQuality({
     pinned: quality.pinned,
@@ -127,6 +145,15 @@ export default function RoomScene({
           />
           <RoomBricks theme={tokens.theme} items={items} />
           <RoomCamera stage={stage} />
+          <HitProxies
+            active={!phone && target == null && onTarget != null}
+            plan={plan}
+            sections={sections}
+            labels={labels}
+            onTarget={onTarget}
+            labelRef={labelRef}
+            color={tokens.accent}
+          />
           {/* After the camera: a shown case reads the camera's final pose. */}
           <RoomCases
             items={items}
@@ -137,6 +164,14 @@ export default function RoomScene({
           />
         </Canvas>
       </div>
+      {/* The hover name of a place in the room: written by the proxies as the
+          pointer moves, with no React render. The rail repeats it as text. */}
+      <div
+        ref={labelRef}
+        aria-hidden="true"
+        style={{ display: 'none' }}
+        className="pointer-events-none absolute left-0 top-0 z-10 whitespace-nowrap rounded-md border border-border bg-background/90 px-2 py-1 text-sm text-foreground shadow"
+      />
       <RoomStageUi
         stage={stage}
         view={view}
@@ -157,6 +192,8 @@ export default function RoomScene({
 }
 
 const NO_QUERY = parseQuality('')
+const NO_SECTIONS = []
+const NO_LABELS = {}
 
 /** Runs the effect chain for the canvas: renders nothing itself. */
 function RoomFx(props) {
