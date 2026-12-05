@@ -1,0 +1,692 @@
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { isMatched, RECESS_Z } from '../../../lib/shelf3dMatch.js'
+import {
+  drawCaseFront,
+  coverTint,
+  drawCaseSpine,
+  spineArtSize,
+  tintFor,
+} from '../../../lib/roomCaseArt.js'
+import { FRONT_Z, sizeOf } from './buildBookcase.js'
+import { buildAtlas } from './spineAtlas.js'
+import { createTracker, makeCanvas } from './tracker.js'
+import { snap, step } from '../../../lib/spring.js'
+
+const DEG = Math.PI / 180
+
+/**
+ * How far a hovered case slides out, as a fraction of its depth, and how far
+ * it turns (radians), by kind: 50% and 30 degrees; an N64 box is bigger, so
+ * 40% and 26 degrees.
+ */
+export const HOVER = {
+  switch: { slide: 0.5, turn: 30 * DEG },
+  switch2: { slide: 0.5, turn: 30 * DEG },
+  disc: { slide: 0.5, turn: 30 * DEG },
+  n64: { slide: 0.4, turn: 26 * DEG },
+}
+/** The Playing game on its easel lifts out along its `out` vector by this much. */
+const FACE_LIFT = 0.22
+
+/** How far a hovered case has slid and turned at `pop` (0 to 1). */
+export function hoverTarget(kind, pop = 1) {
+  const h = HOVER[kind] ?? HOVER.disc
+  return { slide: h.slide * pop, turn: -h.turn * pop }
+}
+
+/**
+ * Where a case's spring is headed: popped out while hovered or selected, flown
+ * to the middle of the frame while selected.
+ */
+export function caseGoals({ active, selected }) {
+  return { pop: active || selected ? 1 : 0, fly: selected ? 1 : 0 }
+}
+
+const REST_DISTANCE = 1e-3
+const REST_SPEED = 1e-2
+
+/**
+ * Steps a case's hover (`pop`) and flight (`fly`) springs by `dt` seconds
+ * (`lib/spring.js`; reduced motion snaps) and writes them back to `motion`
+ * (`{ pop, vpop, fly, vfly }`). Returns true once both are at rest on their
+ * goals, so a demand-driven frame loop asks for another frame only while this
+ * returns false.
+ */
+export function stepCaseMotion(motion, goals, dt, reduced = false) {
+  const move = reduced ? snap : step
+  const p = move(motion.pop, motion.vpop, goals.pop, dt)
+  const f = move(motion.fly, motion.vfly, goals.fly, dt)
+  motion.pop = p.value
+  motion.vpop = p.velocity
+  motion.fly = f.value
+  motion.vfly = f.velocity
+  const resting =
+    Math.abs(motion.pop - goals.pop) < REST_DISTANCE &&
+    Math.abs(motion.fly - goals.fly) < REST_DISTANCE &&
+    Math.abs(motion.vpop) < REST_SPEED &&
+    Math.abs(motion.vfly) < REST_SPEED
+  if (resting) {
+    motion.pop = goals.pop
+    motion.vpop = 0
+    motion.fly = goals.fly
+    motion.vfly = 0
+  }
+  return resting
+}
+
+/** Per-instance dim (0 lit, 1 dimmed) for a game under the `matched` set. */
+export function dimFor(matched, id) {
+  return isMatched(matched, id) ? 0 : 1
+}
+
+/** How far a printed plane floats off its box face; with polygon offset it wins the depth test. */
+const DECAL = 0.003
+const DECAL_OFFSET = {
+  polygonOffset: true,
+  polygonOffsetFactor: -2,
+  polygonOffsetUnits: -2,
+}
+const INSET = { switch: 0.0045, switch2: 0.0045, disc: 0.006, n64: 0.003 }
+const UP = new THREE.Vector3(0, 1, 0)
+const Z = new THREE.Vector3(0, 0, 1)
+
+/** The spine and front face rectangles of a case, inset from its box. */
+export function facesOf(kind, size) {
+  const inset = INSET[kind]
+  return {
+    spineW: size[0] - inset * 2,
+    spineH: size[1] - inset * 2,
+    frontW: size[2] - inset * 2,
+    frontH: size[1] - inset * 2,
+  }
+}
+
+const _q = new THREE.Quaternion()
+const _e = new THREE.Euler()
+
+/**
+ * A case's pose at rest or part-way through a hover, in the bookcase's frame.
+ * A stand-up case slides forward and turns about its left edge, so its right
+ * side swings out into the room; the Playing game lifts off the easel. An
+ * unmatched case sits `RECESS_Z` further back. Writes `position` and
+ * `quaternion`.
+ *
+ * @param {ReturnType<import('./buildBookcase.js').planBookcase>['entries'][number]} entry
+ * @param {{ pop?: number, matched?: boolean }} state `pop` is the hover, 0 to 1.
+ * @param {THREE.Vector3} position
+ * @param {THREE.Quaternion} quaternion
+ */
+export function restPose(
+  entry,
+  { pop = 0, matched = true },
+  position,
+  quaternion,
+) {
+  const [hx, hy, hz] = entry.home
+  if (entry.mode === 'stand') {
+    const { slide, turn } = hoverTarget(entry.kind, pop)
+    const px = entry.pivotX
+    const pz = FRONT_Z + 0.01
+    const dx = hx - px
+    const dz = hz + slide * entry.size[2] - (matched ? 0 : RECESS_Z) - pz
+    const cos = Math.cos(turn)
+    const sin = Math.sin(turn)
+    position.set(px + dx * cos + dz * sin, hy, pz - dx * sin + dz * cos)
+    quaternion
+      .setFromAxisAngle(UP, turn)
+      .multiply(_q.setFromAxisAngle(Z, -entry.tilt))
+  } else {
+    const [ox, oy, oz] = entry.out
+    const len = Math.hypot(ox, oy, oz)
+    const k = (pop * FACE_LIFT) / len
+    position.set(hx + ox * k, hy + oy * k, hz + oz * k)
+    quaternion.setFromEuler(_e.set(...entry.euler, 'XYZ'))
+  }
+}
+
+/**
+ * Adds a per-instance dim and, optionally, a per-instance atlas rectangle, to
+ * a standard material's program. `aDim` (0 lit, 1 dimmed) darkens and
+ * desaturates the colour; `aUv` (u, v, du, dv) maps a plane into the atlas.
+ */
+function instancedLook(material, { atlas }) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute float aDim;\nvarying float vDim;\n${atlas ? 'attribute vec4 aUv;\n' : ''}${shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>\n\tvDim = aDim;${atlas ? '\n\tvMapUv = aUv.xy + uv * aUv.zw;' : ''}`,
+    )}`
+    shader.fragmentShader = `varying float vDim;\n${shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+	float lum = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( lum ) * 0.3, vDim * 0.85 );`,
+    )}`
+  }
+  material.customProgramCacheKey = () => (atlas ? 'room-atlas-dim' : 'room-dim')
+  return material
+}
+
+/**
+ * Cuts away the part of a moving case that would pass through its right-hand
+ * neighbour: anything right of `uClip.x` and behind `uClip.y` (the shelf's
+ * front) and below `uClip.z` (the neighbour's top), in the bookcase's frame.
+ * `uClip.x` of 1e5 switches it off. Drives `uShelfInv` itself each frame
+ * through the returned `update(group)`.
+ */
+function withClip(material) {
+  const uniforms = {
+    uClip: { value: new THREE.Vector3(1e5, FRONT_Z, 0) },
+    uShelfInv: { value: new THREE.Matrix4() },
+  }
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = `uniform mat4 uShelfInv;\nvarying vec3 vShelf;\n${shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+	vShelf = ( uShelfInv * modelMatrix * vec4( transformed, 1.0 ) ).xyz;`,
+    )}`
+    shader.fragmentShader = `uniform vec3 uClip;\nvarying vec3 vShelf;\n${shader.fragmentShader.replace(
+      'void main() {',
+      `void main() {
+	if ( vShelf.x > uClip.x && vShelf.z < uClip.y && vShelf.y < uClip.z ) discard;`,
+    )}`
+  }
+  material.customProgramCacheKey = () => 'room-clip'
+  return uniforms
+}
+
+/**
+ * How far in front of the camera a shown case floats, so it fills about 60%
+ * of the frame's height (its tall side is `tall`), but never closer than the
+ * near plane with room to spare.
+ */
+export function showDistance(fovDegrees, tall, near, fill = 0.6) {
+  const tan = Math.tan((fovDegrees * Math.PI) / 360)
+  return Math.max(tall / fill / (2 * tan), near + 1.5)
+}
+
+const _m = new THREE.Matrix4()
+const _local = new THREE.Matrix4()
+const _s = new THREE.Vector3()
+const _one = new THREE.Vector3(1, 1, 1)
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
+
+function instanceAttr(count) {
+  return new THREE.InstancedBufferAttribute(new Float32Array(count), 1)
+}
+
+/**
+ * The instanced cases: one `InstancedMesh` per shell kind (Switch, Switch 2,
+ * N64, disc keep case, each only if a game needs it), one for every spine from
+ * a single atlas, and one for the covers that show on the +x faces. Games map
+ * to instances and back, picking by `instanceId`. Search dims through the
+ * per-instance `aDim` attribute and pushes the case back; nothing is ever
+ * moved to another slot.
+ *
+ * Plain three (no React); returns `{ group, meshes, ... }`, see below.
+ *
+ * @param {object} options
+ * @param {ReturnType<import('./buildBookcase.js').planBookcase>} options.plan
+ * @param {Map<*, number>} [options.numbers] Catalogue number by game id.
+ */
+export function buildCaseRig({ plan, numbers = new Map() }) {
+  const track = createTracker()
+  const entries = plan.entries.map((entry) => ({
+    ...entry,
+    tint: tintFor(entry.id),
+    faces: facesOf(entry.kind, entry.size),
+    number: numbers.get(entry.id),
+    // current pose and flags
+    position: new THREE.Vector3(),
+    quaternion: new THREE.Quaternion(),
+    hidden: false,
+    matched: true,
+    shellSlot: -1,
+    spineSlot: -1,
+    frontSlot: -1,
+  }))
+  const byId = new Map(entries.map((e) => [e.id, e]))
+
+  /* ---- atlases ---- */
+  const SPINE_SCALE = 0.46
+  const spineDraw = (entry, art) => (ctx, w, h) => {
+    ctx.scale(w / art.width, h / art.height)
+    drawCaseSpine(ctx, {
+      kind: entry.kind,
+      item: entry.item,
+      number: entry.number,
+      tint: entry.tint,
+      width: art.width,
+      height: art.height,
+      image: entry.coverImage ?? null,
+      scratch: makeCanvas,
+    })
+  }
+  const spineTiles = entries.map((entry) => {
+    const art = spineArtSize(entry.kind, entry.faces.spineW, entry.faces.spineH)
+    entry.spineArt = art
+    return {
+      width: Math.round(art.width * SPINE_SCALE),
+      height: Math.round(art.height * SPINE_SCALE),
+      draw: spineDraw(entry, art),
+    }
+  })
+  const spineAtlas = buildAtlas(spineTiles, { width: 2048 })
+
+  const exposed = entries.filter((e) => e.exposed)
+  const frontTiles = exposed.map((entry) => {
+    const w = entry.kind === 'n64' ? 192 : 128
+    const h = Math.round((w * entry.faces.frontH) / entry.faces.frontW)
+    return {
+      width: w,
+      height: h,
+      draw: (ctx) =>
+        drawCaseFront(ctx, {
+          kind: entry.kind,
+          item: entry.item,
+          number: entry.number,
+          tint: entry.tint,
+          width: w,
+          height: h,
+        }),
+    }
+  })
+  const frontAtlas = buildAtlas(frontTiles, { width: 1024 })
+
+  const spineTexture = track.canvasTexture(spineAtlas.canvas)
+  const frontTexture = track.canvasTexture(frontAtlas.canvas)
+
+  /* ---- shells, one instanced mesh per kind ---- */
+  const baseGeometry = {
+    switch: track.geometry(
+      new RoundedBoxGeometry(...sizeOf('switch'), 1, 0.009),
+    ),
+    n64: track.geometry(new THREE.BoxGeometry(0.34, 1.28, 1.85)),
+    disc: track.geometry(new THREE.BoxGeometry(0.15, 1.7, 1.35)),
+  }
+  const geometryFor = (kind) =>
+    kind === 'n64'
+      ? baseGeometry.n64
+      : kind === 'disc'
+        ? baseGeometry.disc
+        : baseGeometry.switch
+  const shellSpec = {
+    switch: { color: 0xc9ced0, rough: 0.15, coat: 0.8 },
+    switch2: { color: 0xb30f1c, rough: 0.2, coat: 0.8 },
+    disc: { color: 0x1b1b1e, rough: 0.25, coat: 0.6 },
+    n64: { color: 0xffffff, rough: 0.9, coat: 0 },
+  }
+  const shellMaterial = (kind) => {
+    const s = shellSpec[kind]
+    return s.coat
+      ? new THREE.MeshPhysicalMaterial({
+          color: s.color,
+          roughness: s.rough,
+          clearcoat: s.coat,
+          clearcoatRoughness: 0.15,
+        })
+      : new THREE.MeshStandardMaterial({ color: s.color, roughness: s.rough })
+  }
+  const shellMeshes = []
+  const cardColour = (entry) =>
+    new THREE.Color(entry.tint)
+      .multiplyScalar(0.6)
+      .lerp(new THREE.Color(0x101014), 0.72)
+  for (const kind of ['switch', 'switch2', 'n64', 'disc']) {
+    const list = entries.filter((e) => e.kind === kind)
+    if (!list.length) continue
+    const geometry = track.geometry(geometryFor(kind).clone())
+    geometry.setAttribute('aDim', instanceAttr(list.length))
+    const mesh = track.instanced(
+      new THREE.InstancedMesh(
+        geometry,
+        track.material(instancedLook(shellMaterial(kind), { atlas: false })),
+        list.length,
+      ),
+    )
+    list.forEach((entry, i) => {
+      entry.shellSlot = i
+      entry.shellMesh = mesh
+      if (kind === 'n64') mesh.setColorAt(i, cardColour(entry))
+    })
+    mesh.userData.ids = list.map((e) => e.id)
+    mesh.userData.kind = kind
+    mesh.castShadow = mesh.receiveShadow = true
+    shellMeshes.push(mesh)
+  }
+
+  /* ---- spines: one plane per game, rect from the atlas ---- */
+  const planeGeometry = (count, uvs) => {
+    const g = track.geometry(new THREE.PlaneGeometry(1, 1))
+    g.setAttribute('aUv', new THREE.InstancedBufferAttribute(uvs, 4))
+    g.setAttribute('aDim', instanceAttr(count))
+    return g
+  }
+  const atlasMaterial = (map, rough) =>
+    track.material(
+      instancedLook(
+        new THREE.MeshStandardMaterial({
+          map,
+          roughness: rough,
+          ...DECAL_OFFSET,
+        }),
+        { atlas: true },
+      ),
+    )
+  const spineMesh = track.instanced(
+    new THREE.InstancedMesh(
+      planeGeometry(entries.length, spineAtlas.uvs),
+      atlasMaterial(spineTexture, 0.55),
+      entries.length,
+    ),
+  )
+  entries.forEach((entry, i) => (entry.spineSlot = i))
+  spineMesh.receiveShadow = true
+
+  /* ---- covers on the exposed +x faces ---- */
+  const frontMesh = track.instanced(
+    new THREE.InstancedMesh(
+      planeGeometry(exposed.length, frontAtlas.uvs),
+      atlasMaterial(frontTexture, 0.6),
+      exposed.length,
+    ),
+  )
+  exposed.forEach((entry, i) => {
+    entry.frontSlot = i
+    entry.frontRect = frontAtlas.packed.rects[i]
+  })
+  frontMesh.receiveShadow = true
+
+  const meshes = [...shellMeshes, spineMesh, frontMesh]
+  for (const mesh of meshes) {
+    mesh.frustumCulled = false
+    // Cases fly out of the shelf; never cull one or skip its ray.
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4)
+  }
+
+  const spineLocal = (e) =>
+    new THREE.Matrix4()
+      .makeScale(e.faces.spineW, e.faces.spineH, 1)
+      .setPosition(0, 0, e.size[2] / 2 + DECAL)
+  const frontLocal = (e) =>
+    new THREE.Matrix4()
+      .makeRotationY(Math.PI / 2)
+      .scale(_s.set(e.faces.frontW, e.faces.frontH, 1))
+      .setPosition(e.size[0] / 2 + DECAL, 0, 0)
+  for (const e of entries) {
+    e.spineLocal = spineLocal(e)
+    e.frontLocal = e.frontSlot >= 0 ? frontLocal(e) : null
+  }
+
+  /** Writes one case's instances from its stored pose. */
+  function sync(entry) {
+    const mesh = entry.shellMesh
+    if (entry.hidden) {
+      mesh.setMatrixAt(entry.shellSlot, ZERO)
+      spineMesh.setMatrixAt(entry.spineSlot, ZERO)
+      if (entry.frontSlot >= 0) frontMesh.setMatrixAt(entry.frontSlot, ZERO)
+    } else {
+      _m.compose(entry.position, entry.quaternion, _one)
+      mesh.setMatrixAt(entry.shellSlot, _m)
+      spineMesh.setMatrixAt(
+        entry.spineSlot,
+        _local.multiplyMatrices(_m, entry.spineLocal),
+      )
+      if (entry.frontSlot >= 0) {
+        frontMesh.setMatrixAt(
+          entry.frontSlot,
+          _local.multiplyMatrices(_m, entry.frontLocal),
+        )
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true
+    spineMesh.instanceMatrix.needsUpdate = true
+    if (entry.frontSlot >= 0) frontMesh.instanceMatrix.needsUpdate = true
+  }
+
+  function setDim(entry) {
+    const value = entry.matched ? 0 : 1
+    const set = (mesh, slot) => {
+      const attr = mesh.geometry.getAttribute('aDim')
+      attr.setX(slot, value)
+      attr.needsUpdate = true
+    }
+    set(entry.shellMesh, entry.shellSlot)
+    set(spineMesh, entry.spineSlot)
+    if (entry.frontSlot >= 0) set(frontMesh, entry.frontSlot)
+  }
+
+  for (const entry of entries) {
+    restPose(entry, { pop: 0, matched: true }, entry.position, entry.quaternion)
+    sync(entry)
+  }
+
+  /* ---- the moving case: its own meshes, with a cover face ---- */
+  function createMovingCase(entry, group = new THREE.Group()) {
+    const own = createTracker()
+    group.name = `case-${entry.id}`
+    // Pointer events on the moving meshes name their game here.
+    group.userData.caseId = entry.id
+    const shellMat = own.material(shellMaterial(entry.kind))
+    if (entry.kind === 'n64') shellMat.color.copy(cardColour(entry))
+    const clips = [withClip(shellMat)]
+    const shell = new THREE.Mesh(geometryFor(entry.kind), shellMat)
+    shell.castShadow = shell.receiveShadow = true
+    group.add(shell)
+
+    // spine: a plane showing this game's rectangle of the atlas
+    const spineUv = spineAtlas.uvs.subarray(
+      entry.spineSlot * 4,
+      entry.spineSlot * 4 + 4,
+    )
+    const spineGeo = own.geometry(
+      new THREE.PlaneGeometry(entry.faces.spineW, entry.faces.spineH),
+    )
+    const uv = spineGeo.attributes.uv
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(
+        i,
+        spineUv[0] + uv.getX(i) * spineUv[2],
+        spineUv[1] + uv.getY(i) * spineUv[3],
+      )
+    }
+    const spineMat = own.material(
+      new THREE.MeshStandardMaterial({
+        map: spineTexture,
+        roughness: 0.55,
+        ...DECAL_OFFSET,
+      }),
+    )
+    clips.push(withClip(spineMat))
+    const spine = new THREE.Mesh(spineGeo, spineMat)
+    spine.position.set(0, 0, entry.size[2] / 2 + DECAL)
+    spine.receiveShadow = true
+    group.add(spine)
+
+    // front: a canvas texture, the title card until a cover arrives
+    const fw = entry.kind === 'n64' ? 512 : 256
+    const fh = Math.round((fw * entry.faces.frontH) / entry.faces.frontW)
+    const { canvas, context } = makeCanvas(fw, fh)
+    const paint = (image) => {
+      if (!context) return
+      context.clearRect(0, 0, fw, fh)
+      drawCaseFront(context, {
+        kind: entry.kind,
+        item: entry.item,
+        number: entry.number,
+        tint: entry.tint,
+        width: fw,
+        height: fh,
+        image,
+        scratch: (w, h) => makeCanvas(w, h),
+      })
+    }
+    paint(null)
+    const frontTex = own.canvasTexture(canvas, { anisotropy: 8 })
+    const frontMat = own.material(
+      new THREE.MeshStandardMaterial({
+        map: frontTex,
+        roughness: entry.kind === 'n64' ? 0.78 : 0.5,
+        ...DECAL_OFFSET,
+      }),
+    )
+    clips.push(withClip(frontMat))
+    const frontGeo = own.geometry(
+      new THREE.PlaneGeometry(entry.faces.frontW, entry.faces.frontH),
+    )
+    const front = new THREE.Mesh(frontGeo, frontMat)
+    front.rotation.y = Math.PI / 2
+    front.position.x = entry.size[0] / 2 + DECAL
+    front.receiveShadow = true
+    group.add(front)
+
+    // Drives the clip: where the neighbour's face is, and the bookcase's inverse.
+    const inverse = new THREE.Matrix4()
+    return {
+      group,
+      /** Redraws the front with the loaded cover (a texture whose `image` is drawable). */
+      setCover(texture) {
+        const image = texture?.image
+        if (image && image.width) {
+          paint(image)
+          frontTex.needsUpdate = true
+        }
+      },
+      /** `on` false switches the clip off (the case has left the shelf). */
+      updateClip(on) {
+        group.parent?.updateWorldMatrix(true, false)
+        if (group.parent) inverse.copy(group.parent.matrixWorld).invert()
+        const c = entry.clip
+        for (const u of clips) {
+          u.uShelfInv.value.copy(inverse)
+          if (on && c) u.uClip.value.set(c.x, FRONT_Z, c.y)
+          else u.uClip.value.set(1e5, FRONT_Z, 0)
+        }
+      },
+      dispose() {
+        group.remove(...group.children)
+        own.dispose()
+      },
+    }
+  }
+
+  return {
+    entries,
+    byId,
+    meshes,
+    shellMeshes,
+    spineMesh,
+    frontMesh,
+    atlas: { spine: spineAtlas.packed, front: frontAtlas.packed },
+    /** The game id at an instance of a shell mesh, or null. */
+    idAt(mesh, instanceId) {
+      return mesh?.userData?.ids?.[instanceId] ?? null
+    },
+    /** The `{ mesh, instanceId }` of a game's shell. */
+    instanceOf(id) {
+      const e = byId.get(id)
+      return e ? { mesh: e.shellMesh, instanceId: e.shellSlot } : null
+    },
+    /** Dims the games the search leaves out and pushes them back; `null` lights all. */
+    setMatched(matched) {
+      for (const entry of entries) {
+        const lit = isMatched(matched, entry.id)
+        if (lit === entry.matched && entry.dimmedOnce) continue
+        entry.matched = lit
+        entry.dimmedOnce = true
+        setDim(entry)
+        if (!entry.hidden) {
+          restPose(
+            entry,
+            { pop: 0, matched: lit },
+            entry.position,
+            entry.quaternion,
+          )
+          sync(entry)
+        }
+      }
+      for (const mesh of [...shellMeshes, spineMesh, frontMesh]) {
+        mesh.geometry.getAttribute('aDim').needsUpdate = true
+      }
+    },
+    /** Hides a case's instances (its own meshes are drawn instead) or shows them again. */
+    setHidden(id, hidden) {
+      const entry = byId.get(id)
+      if (!entry || entry.hidden === hidden) return
+      entry.hidden = hidden
+      if (!hidden) {
+        restPose(
+          entry,
+          { pop: 0, matched: entry.matched },
+          entry.position,
+          entry.quaternion,
+        )
+      }
+      sync(entry)
+    },
+    /**
+     * Redraws one game's tile of the covers atlas with a loaded cover (the
+     * Playing game's, on the easel, which shows without being hovered).
+     */
+    paintFront(id, image) {
+      const entry = byId.get(id)
+      const ctx = frontAtlas.canvas.getContext?.('2d')
+      if (!entry?.frontRect || !ctx || !image?.width) return
+      const { x, y, width, height } = entry.frontRect
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x, y, width, height)
+      ctx.clip()
+      ctx.clearRect(x, y, width, height)
+      ctx.translate(x, y)
+      drawCaseFront(ctx, {
+        kind: entry.kind,
+        item: entry.item,
+        number: entry.number,
+        tint: entry.tint,
+        width,
+        height,
+        image,
+        scratch: (w, h) => makeCanvas(w, h),
+      })
+      ctx.restore()
+      frontTexture.needsUpdate = true
+    },
+    /**
+     * Gives a game's cover to the art that uses its colours: a Switch 2 spine
+     * carries it across, an N64 box takes its colour for the strip, the card
+     * and the front. Redraws that game's tiles and returns true if anything
+     * changed (the caller invalidates a demand-driven frame).
+     */
+    applyCover(id, image) {
+      const entry = byId.get(id)
+      if (!entry || !image?.width) return false
+      if (entry.kind !== 'switch2' && entry.kind !== 'n64') return false
+      entry.coverImage = image
+      if (entry.kind === 'n64') {
+        const tint = coverTint(image, makeCanvas)
+        if (tint) {
+          entry.tint = tint
+          entry.shellMesh.setColorAt(entry.shellSlot, cardColour(entry))
+          entry.shellMesh.instanceColor.needsUpdate = true
+        }
+      }
+      const ctx = spineAtlas.canvas.getContext?.('2d')
+      if (!ctx) return false
+      const { x, y, width, height } = spineAtlas.packed.rects[entry.spineSlot]
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x, y, width, height)
+      ctx.clip()
+      ctx.clearRect(x, y, width, height)
+      ctx.translate(x, y)
+      spineDraw(entry, entry.spineArt)(ctx, width, height)
+      ctx.restore()
+      spineTexture.needsUpdate = true
+      return true
+    },
+    createMovingCase,
+    dispose: track.dispose,
+  }
+}

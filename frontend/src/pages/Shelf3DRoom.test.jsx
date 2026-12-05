@@ -79,6 +79,34 @@ describe('Shelf3D shelf3dRoom flag', () => {
     expect(screen.queryByRole('group', { name: /camera/i })).toBeNull()
   })
 
+  it('lays the room out as a full-width 16:9 stage with the list below it', () => {
+    mount({ session: 'in' })
+    const stage = document.getElementById('shelf3d-stage')
+    expect(stage.className).toContain('md:aspect-video')
+    expect(stage.className).toContain('aspect-[3/4]')
+    expect(stage.className).not.toContain('max-h-[75vh]')
+    const list = screen.getByRole('listbox')
+    expect(
+      stage.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // the list is not a column beside the stage
+    expect(
+      stage.closest('.md\\:grid-cols-\\[minmax\\(0\\,1fr\\)_22rem\\]'),
+    ).toBeNull()
+    expect(screen.getByRole('link', { name: /skip/i })).toHaveAttribute(
+      'href',
+      '#shelf3d-list',
+    )
+  })
+
+  it('keeps the old two columns and 4:3 stage with the flag off', () => {
+    FLAGS.shelf3dRoom = 'off'
+    mount()
+    const stage = document.getElementById('shelf3d-stage')
+    expect(stage.className).toContain('md:aspect-[4/3]')
+    expect(stage.closest('[class*="md:grid-cols"]')).not.toBeNull()
+  })
+
   it('shows neither scene, nor presets, while the admin check runs', () => {
     mount({ session: 'checking' })
     expect(screen.queryByText('old scene')).toBeNull()

@@ -158,9 +158,122 @@ function ShelfBody({
     if (dangling) deselect()
   }, [dangling, deselect])
 
+  // A phone has the drawer under the stage: after a pick on the canvas, bring
+  // it into view only if it is off screen ('nearest' never recentres).
+  const drawerBox = useRef(null)
+  useEffect(() => {
+    if (!room || !selectedId || origin.current !== 'stage') return
+    if (window.matchMedia?.('(min-width: 768px)').matches) return
+    drawerBox.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [room, selectedId])
+
   function focusList() {
     document.getElementById(LIST_ID)?.focus()
   }
+
+  // The stage is full width at 16:9 (3:4 on a phone) with the room on, and the
+  // drawer overlays its right edge on a desktop; with it off the old two columns.
+  const stageBlock = (
+    <ShelfErrorBoundary fallback={fallback}>
+      <div
+        id={STAGE_ID}
+        ref={stage}
+        tabIndex={-1}
+        onPointerDown={() => {
+          origin.current = 'stage'
+        }}
+        className={
+          room
+            ? 'aspect-[3/4] w-full focus:outline-none md:aspect-video'
+            : 'aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]'
+        }
+      >
+        {checking ? null : room ? (
+          <RoomScene
+            layout={layout}
+            items={ordered}
+            numbers={numbers}
+            matched={matched}
+          />
+        ) : (
+          <Scene
+            layout={layout}
+            items={ordered}
+            numbers={numbers}
+            matched={matched}
+            preset={preset}
+          />
+        )}
+      </div>
+    </ShelfErrorBoundary>
+  )
+  const presetBlock =
+    !room && !checking ? (
+      <div
+        role="group"
+        aria-label={shelf3dCopy.presetsLabel}
+        className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1"
+      >
+        {shelf3dPresets.map(({ name, label, empty }) => {
+          const none = counts[name] === 0
+          return (
+            <span key={name} className="inline-flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={none}
+                aria-pressed={(preset?.name ?? 'all') === name}
+                onClick={() => setPreset((p) => ({ name, n: (p?.n ?? 0) + 1 }))}
+              >
+                {label}
+              </Button>
+              {none && (
+                <span className="text-sm text-muted-foreground">{empty}</span>
+              )}
+            </span>
+          )
+        })}
+      </div>
+    ) : null
+  const drawer = selected ? (
+    <InspectDrawer
+      item={selected}
+      number={numbers.get(selected.id)}
+      prevId={index > 0 ? visible[index - 1].id : null}
+      nextId={index < visible.length - 1 ? visible[index + 1].id : null}
+      focusOnMount={false}
+      onSelect={select}
+      onClose={deselect}
+      returnFocus={() => {
+        if (origin.current === 'list') focusList()
+        else document.getElementById(STAGE_ID)?.focus()
+      }}
+    />
+  ) : null
+  const listBlock =
+    visible.length === 0 ? (
+      <EmptyState
+        title={
+          shelf.query.trim()
+            ? games.noMatchSearch(shelf.query.trim())
+            : games.noMatch
+        }
+      />
+    ) : (
+      <ShelfList
+        items={visible}
+        numbers={numbers}
+        selectedId={selectedId}
+        onSelect={(id) => {
+          origin.current = 'list'
+          select(id)
+        }}
+        onOpen={() => {
+          origin.current = 'list'
+          document.getElementById(TITLE_ID)?.focus()
+        }}
+      />
+    )
 
   return (
     <>
@@ -230,109 +343,33 @@ function ShelfBody({
         seed={shelf.seed}
         onShuffle={() => shelf.setSeed((current) => current + 1)}
       />
-      <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
-        <div className="min-w-0">
-          {!room && !checking && (
-            <div
-              role="group"
-              aria-label={shelf3dCopy.presetsLabel}
-              className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1"
-            >
-              {shelf3dPresets.map(({ name, label, empty }) => {
-                const none = counts[name] === 0
-                return (
-                  <span key={name} className="inline-flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={none}
-                      aria-pressed={(preset?.name ?? 'all') === name}
-                      onClick={() =>
-                        setPreset((p) => ({ name, n: (p?.n ?? 0) + 1 }))
-                      }
-                    >
-                      {label}
-                    </Button>
-                    {none && (
-                      <span className="text-sm text-muted-foreground">
-                        {empty}
-                      </span>
-                    )}
-                  </span>
-                )
-              })}
-            </div>
-          )}
-          <ShelfErrorBoundary fallback={fallback}>
-            <div
-              id={STAGE_ID}
-              ref={stage}
-              tabIndex={-1}
-              onPointerDown={() => {
-                origin.current = 'stage'
-              }}
-              className="aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]"
-            >
-              {checking ? null : room ? (
-                <RoomScene
-                  layout={layout}
-                  items={ordered}
-                  numbers={numbers}
-                  matched={matched}
-                />
-              ) : (
-                <Scene
-                  layout={layout}
-                  items={ordered}
-                  numbers={numbers}
-                  matched={matched}
-                  preset={preset}
-                />
-              )}
-            </div>
-          </ShelfErrorBoundary>
+      {room ? (
+        <div className="mt-4 flex flex-col gap-4">
+          <div className="relative min-w-0">
+            {stageBlock}
+            {selected && (
+              <div
+                ref={drawerBox}
+                className="mt-4 md:absolute md:right-3 md:top-3 md:z-10 md:mt-0 md:w-[22rem]"
+              >
+                {drawer}
+              </div>
+            )}
+          </div>
+          {listBlock}
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          {selected && (
-            <InspectDrawer
-              item={selected}
-              number={numbers.get(selected.id)}
-              prevId={index > 0 ? visible[index - 1].id : null}
-              nextId={index < visible.length - 1 ? visible[index + 1].id : null}
-              focusOnMount={false}
-              onSelect={select}
-              onClose={deselect}
-              returnFocus={() => {
-                if (origin.current === 'list') focusList()
-                else document.getElementById(STAGE_ID)?.focus()
-              }}
-            />
-          )}
-          {visible.length === 0 ? (
-            <EmptyState
-              title={
-                shelf.query.trim()
-                  ? games.noMatchSearch(shelf.query.trim())
-                  : games.noMatch
-              }
-            />
-          ) : (
-            <ShelfList
-              items={visible}
-              numbers={numbers}
-              selectedId={selectedId}
-              onSelect={(id) => {
-                origin.current = 'list'
-                select(id)
-              }}
-              onOpen={() => {
-                origin.current = 'list'
-                document.getElementById(TITLE_ID)?.focus()
-              }}
-            />
-          )}
+      ) : (
+        <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
+          <div className="min-w-0">
+            {presetBlock}
+            {stageBlock}
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            {selected && drawer}
+            {listBlock}
+          </div>
         </div>
-      </div>
+      )}
     </>
   )
 }

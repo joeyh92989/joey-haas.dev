@@ -6,6 +6,7 @@ import { shelf3dCopy } from '../../content/shelf3d.js'
 import { useThemeTokens } from '../../lib/useThemeTokens.js'
 import { Button } from '../ui/button.jsx'
 import RoomCamera from './RoomCamera.jsx'
+import RoomCases from './RoomCases.jsx'
 import { buildShell } from './room/buildShell.js'
 import { buildLighting, themeFor } from './room/lighting.js'
 import { useShelfSelectionActions } from './SelectionContext.jsx'
@@ -13,14 +14,14 @@ import { useShelfSelectionActions } from './SelectionContext.jsx'
 /**
  * The cozy-room 3D shelf's canvas (`shelf3dRoom` flag): a fixed camera on a
  * bedroom at dusk (dark) or in the afternoon (light), lit by a striped sun
- * through the window blinds. Takes no props of its own: the page passes it the
- * same props as `Scene` (`layout`, `items`, `numbers`, `matched`) and they are
- * ignored until the bookcase and cases land (later stories). Must sit inside a
+ * through the window blinds, with the bookcase and every game's case on it
+ * (`RoomCases`). Takes `items` (all games in order), `numbers` and `matched`
+ * from the page; the page's `layout` and `preset` props are not used. Must sit inside a
  * `SelectionProvider`: a click on empty space deselects. A lost WebGL context
  * replaces the canvas with a reload line. Heavy: import it only from the lazy
  * Shelf3D page. It fills its parent, which sets the canvas shape.
  */
-export default function RoomScene() {
+export default function RoomScene({ items, numbers, matched }) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
   const [lost, setLost] = useState(false)
@@ -65,6 +66,8 @@ export default function RoomScene() {
       >
         <Room theme={tokens.theme} />
         <RoomCamera />
+        {/* After the camera: a shown case reads the camera's final pose. */}
+        <RoomCases items={items} numbers={numbers} matched={matched} />
       </Canvas>
     </div>
   )
