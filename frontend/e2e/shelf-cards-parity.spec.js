@@ -397,3 +397,112 @@ test.describe('Lists', () => {
     }
   })
 })
+
+const SECOND = '11111111-aaaa-4aaa-8aaa-0000000000aa'
+
+// Mocks the list page and both of its games' detail reads.
+async function mockWalk(page, extra = {}) {
+  await mockLists(page)
+  await page.route('**/api/public/items/*', (route) => {
+    const id = route.request().url().split('/').pop().split('?')[0]
+    const entry = LIST_PAGE.entries.find(
+      (e) => e.item.id === id || e.item.slug === id,
+    )
+    return entry
+      ? route.fulfill({ json: { ...entry.item, ...(extra[id] ?? {}) } })
+      : route.fulfill({ status: 404, json: {} })
+  })
+}
+
+test.describe('Game page: walking a list', () => {
+  test('opened from a list page, the game page walks the list in its order', async ({
+    page,
+    openRoute,
+  }) => {
+    await mockWalk(page)
+    await openRoute('/shelf/lists/best-of-fixture/', 'light')
+    await page
+      .locator('.ranked-row')
+      .nth(0)
+      .getByRole('link', { name: 'Lantern Harbor' })
+      .click()
+    await expect(page).toHaveURL(/from=list%3Abest-of-fixture/)
+    await expect(page.getByText(/^In:/)).toContainText('Best of the fixture')
+    const nav = page.getByRole('navigation', { name: 'Games in this list' })
+    await expect(nav).toContainText('1 of 2')
+    await expect(nav.getByRole('link', { name: /Previous/ })).toHaveCount(0)
+    await nav.getByRole('link', { name: /Next/ }).click()
+    await expect(page).toHaveURL(/from=list%3Abest-of-fixture/)
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      'Second Fixture',
+    )
+    await expect(nav).toContainText('2 of 2')
+    await expect(nav.getByRole('link', { name: /Previous/ })).toBeVisible()
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Best of the fixture' })
+      .click()
+    await expect(page).toHaveURL(/\/shelf\/lists\/best-of-fixture\/?$/)
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Best of the fixture' }),
+    ).toBeVisible()
+  })
+
+  for (const theme of ['light', 'dark']) {
+    test(`a game page shows the take and the lists it is on (${theme})`, async ({
+      page,
+      openRoute,
+    }) => {
+      await mockWalk(page, {
+        [GAME]: {
+          take: 'Short, warm, and over before you want it to be.',
+          lists: [
+            {
+              slug: 'best-of-fixture',
+              title: 'Best of the fixture',
+              position: 1,
+              count: 2,
+            },
+          ],
+        },
+      })
+      await openRoute(`/shelf/${GAME}/`, theme)
+      await expect(
+        page.getByText('Short, warm, and over before you want it to be.'),
+      ).toBeVisible()
+      const panel = page.getByRole('region', { name: 'On these lists' })
+      await expect(panel).toContainText('1 of 2')
+      await expect(
+        panel.getByRole('link', { name: 'Best of the fixture' }),
+      ).toHaveAttribute('href', '/shelf/lists/best-of-fixture')
+      const results = await new AxeBuilder({ page }).analyze()
+      expect(results.violations).toEqual([])
+    })
+  }
+})
+
+test.describe('Games overview: Finished, by', () => {
+  test('a row links to the list filtered the same way', async ({
+    page,
+    openRoute,
+  }) => {
+    await mockNext(page)
+    await openRoute('/shelf/games', 'light')
+    // On a phone the charts sit behind a disclosure.
+    await expect(
+      page
+        .locator('#overview .stat-card')
+        .first()
+        .or(page.getByRole('button', { name: /Status, ratings/i })),
+    ).toBeVisible()
+    const charts = page.getByRole('button', { name: /Status, ratings/i })
+    if (await charts.isVisible()) await charts.click()
+    const card = page.locator('.stat-finished-by')
+    await expect(card).toBeVisible()
+    await expect(card.getByRole('tab', { name: 'Decade' })).toBeVisible()
+    await card.getByRole('tab', { name: 'Decade' }).click()
+    await card.getByRole('link', { name: '2020s' }).click()
+    await expect(page).toHaveURL(/\/shelf\/games\?.*decade=2020s/)
+    await expect(page.locator('.poster-card').first()).toBeVisible()
+  })
+})
