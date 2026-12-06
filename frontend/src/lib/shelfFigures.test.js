@@ -4,7 +4,8 @@ import { figuresLine, isStale, shelfFigures } from './shelfFigures.js'
 // The shape of `GET /api/public/stats?type=game`, as the cards page reads it.
 const stats = {
   owned: 109,
-  by_status: { finished: 58, active: 1, backlog: 40 },
+  by_status: { finished: 64, active: 1, backlog: 40 },
+  finished_owned: 58,
   finished_this_year: 9,
 }
 
@@ -12,11 +13,26 @@ describe('shelfFigures', () => {
   it('reads the three figures the cards page shows', () => {
     expect(shelfFigures(stats, Date.UTC(2026, 11, 5, 12))).toEqual({
       owned: 109,
-      finished: 58,
+      finished: 64,
+      finishedOwned: 58,
+      noLongerOwned: 6,
       finishedThisYear: 9,
       finishedPercent: 53,
       year: 2026,
     })
+  })
+
+  it('counts the share over owned games only, and falls back without finished_owned', () => {
+    const old = { ...stats, finished_owned: undefined }
+    expect(shelfFigures(old)).toMatchObject({
+      finished: 64,
+      finishedOwned: 64,
+      noLongerOwned: 0,
+      finishedPercent: 59,
+    })
+    expect(
+      shelfFigures({ ...stats, by_status: { finished: 40 } }),
+    ).toMatchObject({ noLongerOwned: 0 })
   })
 
   it('counts no finished games as 0 and no share without games', () => {
@@ -34,7 +50,7 @@ describe('shelfFigures', () => {
 
   it('words the board and the rail the same way', () => {
     expect(figuresLine(shelfFigures(stats))).toBe(
-      '109 owned, 58 finished, 9 this year',
+      '109 owned, 64 finished, 9 this year',
     )
   })
 })

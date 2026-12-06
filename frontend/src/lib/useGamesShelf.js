@@ -36,6 +36,10 @@ const TAG_LIMITS = { play_style: 8 }
  * snapshot-then-live read, the games, their catalogue numbers, the search,
  * filter and sort state, the filter chips and the visible list.
  *
+ * `ownedOnly` (the 3D page) leaves the sold games out of `items` too, and
+ * ignores the Owned / Want list tab: `show` stays 'owned' and never reaches the
+ * URL, since the 3D page has no Want list.
+ *
  * Call it before any early return: it computes everything unconditionally,
  * and with no items yet everything is empty.
  *
@@ -45,19 +49,30 @@ const TAG_LIMITS = { play_style: 8 }
  * `?q=` while mounted (the site search's no-match link) replaces the query.
  *
  * @returns {object} `itemsRead`, `statsRead`, `stats`, `failed`, `liveItems`,
- *   `retry`; `items` (all games) and `numbers` (id to catalogue number, over
- *   all games); `query`/`setQuery`, `filters`/`setFilters`, `sort`/`setSort`,
+ *   `retry`; `items` (the grid's games: owned, plus played games I no longer
+ *   own), `ownedItems` (only what I own, for the 3D bookcase) and
+ *   `wantedItems` (games marked wanted and unplayed: the Want list's); `show`/`setShow` (the Owned or
+ *   Want list tab, `?show=want`); `numbers` (id to catalogue number, over
+ *   every game); `query`/`setQuery`, `filters`/`setFilters`, `sort`/`setSort`,
  *   `seed`/`setSeed`, `dim`/`setDim` (Dim finished),
  *   `search` (the URL query the view links carry, built from this state), `game`/`setGame` (the picked game's slug) and `at`/`setAt` (the 3D zoom
  *   target); `groups` and `toggles` (filter chips); `visible`,
  *   `ordered` (all games in the current sort order and seed, ignoring the
  *   query and filters), `filtered`, `pagingKey`; `reset()` (filters and query to defaults).
  */
-export function useGamesShelf() {
+export function useGamesShelf({ ownedOnly = false } = {}) {
   const itemsRead = useSnapshotThenLive('items')
   const statsRead = useSnapshotThenLive('stats')
   const allItems = itemsRead.data ?? NO_ITEMS
-  const items = allItems.filter((item) => item.type === 'game')
+  const games = allItems.filter((item) => item.type === 'game')
+  // A game I no longer own (`wanted`: owned_format none) is one of two things.
+  // Played (status not backlog) it stays in the Owned grid, marked "No longer
+  // own", since it is still part of my history. Unplayed it is a want, and
+  // belongs to the Want list. The 3D bookcase holds only what I own.
+  const isWant = (item) => item.wanted && item.status === 'backlog'
+  const ownedItems = games.filter((item) => !item.wanted)
+  const items = ownedOnly ? ownedItems : games.filter((item) => !isWant(item))
+  const wantedItems = games.filter(isWant)
   const stats = statsRead.data
   const failed = itemsRead.failed
   const liveItems = itemsRead.live
@@ -84,8 +99,11 @@ export function useGamesShelf() {
   // carried by the cards.
   const [game, setGame] = useState(fromUrl.game)
   const [at, setAt] = useState(fromUrl.at)
+  // Which tab of the page: 'owned' (the default) or 'want'.
+  const [shownTab, setShow] = useState(fromUrl.show)
+  const show = ownedOnly ? 'owned' : shownTab
 
-  const state = { query, filters, sort, seed, dim, game, at }
+  const state = { query, filters, sort, seed, dim, game, at, show }
   const urlText = searchParams.toString()
   // The last URL seen, and the URLs this hook has written that the router has
   // not delivered yet. Location updates arrive in order but later than the
@@ -113,6 +131,7 @@ export function useGamesShelf() {
     setDim(read.dim ?? readShelfPref(DIM_PREF, false))
     setGame(read.game)
     setAt(read.at)
+    setShow(read.show)
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [urlText])
 
@@ -126,11 +145,12 @@ export function useGamesShelf() {
     setSearchParams(carried, { replace: true })
     // Only the state triggers a write; the URL is read as it stands then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, filters, sort, seed, dim, game, at])
+  }, [query, filters, sort, seed, dim, game, at, show])
 
   const statusCounts = countBy(items, 'status')
-  // Numbered over the whole shelf, so filtering never renumbers a card.
-  const numbers = catalogueNumbers(items)
+  // Numbered over every game, wanted ones included, so filtering never
+  // renumbers a card and the number matches the item page's `shelf_number`.
+  const numbers = catalogueNumbers(games)
   const groups = [
     {
       key: 'status',
@@ -154,13 +174,7 @@ export function useGamesShelf() {
   )
   const platforms = platformGroup(items)
   if (platforms) groups.push(platforms)
-  const toggles = [
-    {
-      key: 'wanted',
-      label: 'Want',
-      count: items.filter((item) => item.wanted).length,
-    },
-  ]
+  const toggles = []
   // Every game in the current order, no search or filter: the 3D shelf lays
   // out all of them and dims the ones `visible` leaves out.
   const ordered = sortItems(items, sort.value, sort.direction, seed)
@@ -193,6 +207,10 @@ export function useGamesShelf() {
     liveItems,
     retry,
     items,
+    ownedItems,
+    wantedItems,
+    show,
+    setShow,
     numbers,
     query,
     setQuery,

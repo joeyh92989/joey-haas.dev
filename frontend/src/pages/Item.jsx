@@ -23,6 +23,9 @@ import LoadState from '../components/LoadState.jsx'
 import { ShelfTrail } from '../components/ShelfByline.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import RecordCard from '../components/RecordCard.jsx'
+import RecordHeader from '../components/RecordHeader.jsx'
+import FactsRail, { FACTS_PANEL } from '../components/FactsRail.jsx'
+import { releaseFact } from '../lib/recordFacts.js'
 import StatusMark from '../components/StatusMark.jsx'
 import { badgeVariants } from '../components/ui/badge-variants.js'
 import { buttonVariants } from '../components/ui/button-variants.js'
@@ -210,23 +213,29 @@ function formatText(item) {
 }
 
 /**
- * The owner's copy in one line: a different kind of fact from the genre
+ * The owner's copy as a Facts row: a different kind of fact from the genre
  * chips -- this copy, not the game -- so it is kept out of them.
  *
- * @returns {string|null} "My copy: Nintendo Switch 2 · Full game on
- *   cartridge · Complete in box", "Wanted for …" / "On my want list" for the
- *   want list, or null when nothing about the copy is known.
+ * @returns {{label: string, value: string}|null} "My copy" with "Nintendo
+ *   Switch 2 · Full game on cartridge · Complete in box", "Want list" with
+ *   "Wanted for …" / "On my want list" for the want list, or null when
+ *   nothing about the copy is known.
  */
-function copyLine(item) {
+function copyFact(item) {
   if (item.wanted) {
-    return item.platform ? `Wanted for ${item.platform}` : 'On my want list'
+    return {
+      label: 'Want list',
+      value: item.platform ? `Wanted for ${item.platform}` : 'On my want list',
+    }
   }
   const parts = [
     item.platform,
     formatText(item),
     COMPLETENESS_LABEL[item.completeness],
   ].filter(Boolean)
-  return parts.length > 0 ? `My copy: ${parts.join(' · ')}` : null
+  return parts.length > 0
+    ? { label: 'My copy', value: parts.join(' · ') }
+    : null
 }
 
 /** Hours as a tile figure, or null when IGDB has none. */
@@ -944,18 +953,19 @@ function ItemView({
   onMark,
 }) {
   const isComic = item.type === 'comic'
+  // Games get the record sheet (header and Facts rail); movies, board games
+  // and comics keep the cover-and-tiles head.
+  const isGame = item.type === 'game'
   // The detail's comic block; the snapshot preview has none.
   const comic = detail && isComic ? item.comic : null
   const run = comic ? publicRun(item) : null
   // Singles show a run and what's next; a title of books only does not.
   const kind = titleKind(comic)
   const withIssues = kind === 'run' || kind === 'both'
-  const meta = isComic
-    ? ''
-    : [item.year, item.creator].filter(Boolean).join(' · ')
   const description =
     detail && item.description ? plainText(item.description) : ''
-  const copy = copyLine(item)
+  const meta = [item.year, item.creator].filter(Boolean).join(' · ')
+  const copy = copyFact(item)
   // What it is, in the type's curated groups, then where it exists: tags and
   // platforms are separate labelled rows and never mix. The copy on the shelf
   // has its own line.
@@ -975,91 +985,173 @@ function ItemView({
       ]),
     ],
   ].filter(([, , chips]) => chips.length > 0)
+  // The rail reads platforms first, then the tag groups (the record sheet's
+  // order); a comic keeps the groups-then-platforms rows above its tiles.
+  const railGroups = [
+    ...chipGroups.filter(([key]) => key === 'platforms'),
+    ...chipGroups.filter(([key]) => key !== 'platforms'),
+  ]
+  const timeToBeat = detail ? timeToBeatFigures(item.time_to_beat) : []
+  const playedText = playedLine(item)
+  const played =
+    detail && (item.times_completed > 0 || playedText)
+      ? {
+          finished:
+            item.times_completed > 0
+              ? `Finished ${item.times_completed === 1 ? 'once' : `${item.times_completed} times`}`
+              : null,
+          line: playedText,
+        }
+      : null
   const similar = detail ? (item.similar_in_collection ?? []) : []
 
   return (
     <article className={cx('item-page', PAGE_WRAP)}>
       <ShelfTrail trail={itemTrail(item.title, isComic)} />
 
-      <div className={cx('item-head', DETAIL_HEAD)}>
-        <div className={cx('item-cover', DETAIL_COVER)}>
-          <CoverImage src={item.cover_url} type={item.type} alt="" priority />
-        </div>
-        <div className={cx('item-heading', DETAIL_HEADING)}>
-          <PageHeader
-            kicker={isComic ? comicKicker(item) : null}
-            title={item.title}
-            lede={meta || null}
-            ledeClassName="muted m-0 text-muted-foreground"
-            className="[&_h1]:m-0 [&_h1]:mb-1 [&_.kicker]:mb-1"
-          />
-          <p className="item-status mt-1 mb-0" data-status={item.status}>
-            <StatusMark status={item.status} className="text-sm!">
-              {statusInWords(item)}
-            </StatusMark>
-          </p>
-          {copy && (
-            <p className="item-copy mt-1 mb-0 text-[1rem] text-muted-foreground">
-              {copy}
-            </p>
-          )}
-          {comic && (
-            <ComicSummary comic={comic} model={run} issues={withIssues} />
-          )}
-          {signedIn && (
-            <Link
-              to={adminItemPath(item)}
-              className={cx(
-                'item-edit mt-2',
-                buttonVariants({ variant: 'outline', size: 'sm' }),
-                PHONE_TARGET,
-              )}
-            >
-              Edit
-            </Link>
-          )}
-        </div>
-        {comic && withIssues && <WhatsNext model={run} />}
-      </div>
+      {isGame && (
+        <>
+          <RecordHeader item={item} statusWords={statusInWords(item)}>
+            {signedIn && (
+              <Link
+                to={adminItemPath(item)}
+                className={cx(
+                  'item-edit mt-3',
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
+                  PHONE_TARGET,
+                )}
+              >
+                Edit
+              </Link>
+            )}
+          </RecordHeader>
+          <div className="item-body mb-4 grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-4 max-[900px]:grid-cols-1">
+            {description && (
+              <section
+                className={cx('item-about', FACTS_PANEL)}
+                aria-labelledby="item-about-heading"
+              >
+                <h2 id="item-about-heading" className={PANEL_HEAD}>
+                  About
+                </h2>
+                <Description
+                  text={description}
+                  expanded={expanded}
+                  onToggle={onToggleDescription}
+                />
+              </section>
+            )}
+            <FactsRail
+              className={cx(!description && 'min-[901px]:col-start-2')}
+              release={releaseFact(item)}
+              studio={item.creator}
+              copy={copy}
+              chipGroups={railGroups}
+              community={
+                detail && item.community_score != null
+                  ? {
+                      score: item.community_score,
+                      votes: item.community_votes ?? null,
+                    }
+                  : null
+              }
+              timeToBeat={timeToBeat}
+              played={played}
+            />
+          </div>
+        </>
+      )}
 
-      {chipGroups.length > 0 && (
-        <dl className={cx('item-groups', CHIP_GROUPS)}>
-          {chipGroups.map(([key, label, chips]) => (
-            <div key={key}>
-              <dt>{label}</dt>
-              <dd>
-                <ul className="item-chips m-0 flex list-none flex-wrap gap-2 p-0">
-                  {chips.map(([chipKey, chipLabel, muted]) => (
-                    <li
-                      key={chipKey}
-                      className={cx(
-                        'item-chip',
-                        muted && 'item-chip-muted',
-                        badgeVariants({
-                          variant: muted ? 'outline' : 'default',
-                        }),
-                        CHIP_GROW,
-                      )}
-                    >
-                      {chipLabel}
-                    </li>
-                  ))}
-                </ul>
-              </dd>
+      {!isGame && (
+        <>
+          <div className={cx('item-head', DETAIL_HEAD)}>
+            <div className={cx('item-cover', DETAIL_COVER)}>
+              <CoverImage
+                src={item.cover_url}
+                type={item.type}
+                alt=""
+                priority
+              />
             </div>
-          ))}
-        </dl>
-      )}
+            <div className={cx('item-heading', DETAIL_HEADING)}>
+              <PageHeader
+                kicker={isComic ? comicKicker(item) : null}
+                title={item.title}
+                lede={isComic ? null : meta || null}
+                ledeClassName="muted m-0 text-muted-foreground"
+                className="[&_h1]:m-0 [&_h1]:mb-1 [&_.kicker]:mb-1"
+              />
+              <p className="item-status mt-1 mb-0" data-status={item.status}>
+                <StatusMark status={item.status} className="text-sm!">
+                  {statusInWords(item)}
+                </StatusMark>
+              </p>
+              {copy && (
+                <p className="item-copy mt-1 mb-0 text-[1rem] text-muted-foreground">
+                  {copy.label === 'My copy'
+                    ? `My copy: ${copy.value}`
+                    : copy.value}
+                </p>
+              )}
+              {comic && (
+                <ComicSummary comic={comic} model={run} issues={withIssues} />
+              )}
+              {signedIn && (
+                <Link
+                  to={adminItemPath(item)}
+                  className={cx(
+                    'item-edit mt-2',
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    PHONE_TARGET,
+                  )}
+                >
+                  Edit
+                </Link>
+              )}
+            </div>
+            {comic && withIssues && <WhatsNext model={run} />}
+          </div>
 
-      {description && !comic && (
-        <Description
-          text={description}
-          expanded={expanded}
-          onToggle={onToggleDescription}
-        />
-      )}
+          {chipGroups.length > 0 && (
+            <dl className={cx('item-groups', CHIP_GROUPS)}>
+              {chipGroups.map(([key, label, chips]) => (
+                <div key={key}>
+                  <dt>{label}</dt>
+                  <dd>
+                    <ul className="item-chips m-0 flex list-none flex-wrap gap-2 p-0">
+                      {chips.map(([chipKey, chipLabel, muted]) => (
+                        <li
+                          key={chipKey}
+                          className={cx(
+                            'item-chip',
+                            muted && 'item-chip-muted',
+                            badgeVariants({
+                              variant: muted ? 'outline' : 'default',
+                            }),
+                            CHIP_GROW,
+                          )}
+                        >
+                          {chipLabel}
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
 
-      <Tiles item={item} detail={detail} />
+          {description && !comic && (
+            <Description
+              text={description}
+              expanded={expanded}
+              onToggle={onToggleDescription}
+            />
+          )}
+
+          <Tiles item={item} detail={detail} />
+        </>
+      )}
 
       {runs && runs.length > 0 && (
         <section

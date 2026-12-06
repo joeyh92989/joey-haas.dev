@@ -207,6 +207,7 @@ async def test_stats_on_an_empty_collection_are_zeroes_not_an_error(
         "rating_histogram": {},
         "finishes_by_month": {},
         "owned": 0,
+        "finished_owned": 0,
         "finished_this_year": 0,
         # Null rather than 0: an empty collection has no average, and 0 would
         # render as the lowest possible score.
@@ -269,6 +270,7 @@ DETAIL_FIELDS = LIST_FIELDS | {
     "themes",
     "time_to_beat",
     "comic",
+    "shelf_number",
 }
 NEVER_PUBLIC = {
     "notes",
@@ -1276,3 +1278,92 @@ async def test_the_diary_is_public_games_only_and_never_the_note(
     assert set(body[0]) == DIARY_FIELDS
     assert "private thoughts" not in response.text
     assert bad.status_code == 422
+
+
+def _dated_game(title, created_at, **fields):
+    return Item(
+        type=ItemType.GAME,
+        title=title,
+        status=fields.pop("status", ItemStatus.BACKLOG),
+        is_public=fields.pop("is_public", True),
+        owned_format=fields.pop("owned_format", OwnedFormat.PHYSICAL),
+        created_at=created_at,
+        **fields,
+    )
+
+
+async def test_finished_owned_leaves_out_wanted_and_private_rows(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        session.add_all(
+            [
+                _dated_game("Owned done", None, status=ItemStatus.FINISHED),
+                _dated_game(
+                    "Sold done",
+                    None,
+                    status=ItemStatus.FINISHED,
+                    owned_format=OwnedFormat.NONE,
+                ),
+                _dated_game("Owned backlog", None),
+                _dated_game(
+                    "Private done", None, status=ItemStatus.FINISHED, is_public=False
+                ),
+                Item(
+                    type=ItemType.MOVIE,
+                    title="Film",
+                    status=ItemStatus.FINISHED,
+                    is_public=True,
+                    owned_format=OwnedFormat.PHYSICAL,
+                ),
+            ]
+        )
+        await session.commit()
+    async with client_for(sessionmaker_for_test) as client:
+        everything = (await client.get("/api/public/stats")).json()
+        games = (await client.get("/api/public/stats?type=game")).json()
+
+    assert games["finished_owned"] == 1
+    assert games["by_status"]["finished"] == 2
+    assert everything["finished_owned"] == 2
+
+
+async def test_shelf_number_follows_the_catalogue_rule(sessionmaker_for_test):
+    t = datetime(2026, 1, 1, tzinfo=UTC)
+    low, high = (
+        uuid.UUID("00000000-0000-4000-8000-000000000001"),
+        uuid.UUID("ffffffff-0000-4000-8000-000000000001"),
+    )
+    rows = [
+        _dated_game("Newest", t + timedelta(days=5)),
+        _dated_game("Tie high", t, id=high),
+        _dated_game("Tie low", t, id=low),
+        _dated_game("Oldest", t - timedelta(days=5)),
+        _dated_game("Hidden older", t - timedelta(days=9), is_public=False),
+        Item(
+            type=ItemType.MOVIE,
+            title="Older film",
+            status=ItemStatus.BACKLOG,
+            is_public=True,
+            created_at=t - timedelta(days=20),
+        ),
+    ]
+    async with sessionmaker_for_test() as session:
+        session.add_all(rows)
+        await session.commit()
+        ids = {row.title: row.id for row in rows}
+    async with client_for(sessionmaker_for_test) as client:
+        numbers = {}
+        for title in ("Oldest", "Tie low", "Tie high", "Newest", "Older film"):
+            body = (await client.get(f"/api/public/items/{ids[title]}")).json()
+            numbers[title] = body["shelf_number"]
+        hidden = await client.get(f"/api/public/items/{ids['Hidden older']}")
+
+    assert numbers == {
+        "Oldest": 1,
+        "Tie low": 2,
+        "Tie high": 3,
+        "Newest": 4,
+        "Older film": 1,
+    }
+    assert hidden.status_code == 404

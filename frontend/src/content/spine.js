@@ -537,6 +537,8 @@ export const spine = {
   },
   /** The Games page's labelled controls, result count, key and paging. */
   shelf: {
+    /** A played game that left the shelf: the card says so in words. */
+    noLongerOwn: 'No longer own',
     groupShow: 'Show',
     groupStatus: 'Status',
     sort: 'Sort',
@@ -560,6 +562,7 @@ export const spine = {
       finishedTwice: 'Finished twice',
       backlog: 'Backlog (no mark)',
       favorite: 'Favorite',
+      noLongerOwn: 'No longer own: sold or given away',
     },
     titles: (count, noun = 'title', plural = `${noun}s`) =>
       `${count} ${count === 1 ? noun : plural}`,
@@ -599,6 +602,24 @@ export const spine = {
       finished: 'Finished',
       finishedIn: (year) => `Finished in ${year}`,
       finishedShare: (percent) => `${percent}% of what I own`,
+      /** "58 of the 109 I own (53%)", then "· 6 I no longer own" when any. */
+      finishedOf: (finishedOwned, owned, percent, noLonger) =>
+        `${finishedOwned} of the ${owned} I own (${percent}%)${noLonger > 0 ? ` · ${noLonger} I no longer own` : ''}`,
+    },
+    tabs: { owned: 'Owned', want: 'Want list', label: 'Shelf view' },
+    want: {
+      lede: 'Games I want and do not own yet.',
+      onTheList: 'On the list',
+      onTheListNote: 'Not owned. Not counted in Owned or Finished.',
+      coming: (when) => `Coming ${when}`,
+      groups: {
+        buy_now: 'Out now',
+        preorders: 'Preorders',
+        later: 'Later',
+        not_on_cartridge: 'Not on cartridge yet',
+        marked: 'Marked on the shelf',
+      },
+      empty: 'Nothing on the want list.',
     },
     empty: 'No games on the shelf yet.',
     noMatch: 'No games match these filters.',

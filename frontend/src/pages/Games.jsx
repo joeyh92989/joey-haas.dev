@@ -15,6 +15,13 @@ import PosterGrid from '../components/PosterGrid.jsx'
 import SpineCard from '../components/SpineCard.jsx'
 import SpineKey from '../components/SpineKey.jsx'
 import { Input } from '../components/ui/input.jsx'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../components/ui/tabs.jsx'
+import WantList, { wantTotal } from '../components/WantList.jsx'
 import { SECTION_HEAD } from '../components/prose-classes.js'
 import {
   ATTRIBUTION,
@@ -47,6 +54,7 @@ import { daily } from '../content/daily.js'
 import { spine } from '../content/spine.js'
 import { dailyPool } from '../lib/daily.js'
 import { formatDate } from '../lib/formatDate.js'
+import { wantGroups } from '../lib/wantGroups.js'
 import { isStale, shelfFigures } from '../lib/shelfFigures.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { useFlag } from '../lib/flags.js'
@@ -60,10 +68,19 @@ import { SPINE_PROJECT } from '../components/dailyClasses.js'
 
 const NARROW = '(max-width: 34rem)'
 const COUNT = new Intl.NumberFormat('en')
-const copy = spine.shelf
+const copy = { ...spine.shelf, tabs: spine.games.tabs }
 const games = spine.games
 const SIZES = ['comfortable', 'compact']
 const SKELETON_CARDS = 12
+
+/** A tab's count, in the mono numerals of the page's other small figures. */
+function TabCount({ value }) {
+  return (
+    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+      {COUNT.format(value)}
+    </span>
+  )
+}
 
 /** The three figures over the grid. */
 function GamesFigures({ stats }) {
@@ -77,7 +94,12 @@ function GamesFigures({ stats }) {
         value={figures.finished}
         detail={
           figures.finishedPercent != null
-            ? fig.finishedShare(figures.finishedPercent)
+            ? fig.finishedOf(
+                figures.finishedOwned,
+                figures.owned,
+                figures.finishedPercent,
+                figures.noLongerOwned,
+              )
             : null
         }
       />
@@ -109,7 +131,8 @@ export default function Games() {
   usePageTitle(`${games.title} · ${spine.name}`)
   // Read here, once: Tonight's title for the links line, the status for the
   // line under Overview.
-  const next = useSnapshotThenLive('next').data
+  const nextRead = useSnapshotThenLive('next')
+  const next = nextRead.data
   const status = useSnapshotThenLive('status').data
   const {
     itemsRead,
@@ -118,6 +141,10 @@ export default function Games() {
     liveItems,
     retry,
     items,
+    ownedItems,
+    wantedItems,
+    show,
+    setShow,
     numbers,
     query,
     setQuery,
@@ -229,7 +256,10 @@ export default function Games() {
   const header = (
     <>
       <SpineHeader />
-      <PageHeader title={games.title} lede={games.lede} />
+      <PageHeader
+        title={games.title}
+        lede={show === 'want' ? games.want.lede : games.lede}
+      />
     </>
   )
 
@@ -255,6 +285,7 @@ export default function Games() {
     )
   }
 
+  const wants = wantGroups(next, wantedItems)
   const tonightTitle = next ? bandCounts(next).tonight : null
   const months = lastTwelveMonths()
   const hasRatings = stats && Object.keys(stats.rating_histogram).length > 0
@@ -278,177 +309,216 @@ export default function Games() {
         onRetry={retry}
       />
 
-      {items.length === 0 ? (
-        <EmptyState title={games.empty} />
-      ) : (
-        <>
-          {stats && (
-            <div className="mt-6">
-              <GamesFigures stats={stats} />
-            </div>
-          )}
-
-          <NowPlaying items={items} linkFor={(item) => itemPath(item)} />
-
-          <div className={`shelf-top ${SHELF_TOP}`}>
-            <p className={`shelf-links ${SHELF_LINKS}`}>
-              <Link to={spine.next.path}>
-                {tonightTitle
-                  ? `${spine.next.band.tonight} ${tonightTitle}`
-                  : spine.next.band.lead}
-              </Link>
-              {dailyPool(items).length > 0 && (
-                <Link to={daily.path}>{daily.entry}</Link>
-              )}
-              <a href="#overview">{copy.overview}</a>
-            </p>
-            <label className={`shelf-search ${SHELF_SEARCH}`}>
-              <span className="visually-hidden">{games.search}</span>
-              <Input
-                ref={searchField}
-                id="shelf-search"
-                name="q"
-                type="search"
-                placeholder={games.search}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-          </div>
-
-          <ResultBar
-            shown={visible.length}
-            total={items.length}
-            filtered={filtered}
-            noun={games.noun}
-            onClear={clearAll}
-          >
-            {layout === 'spines' ? <SpineKey /> : <CoverKey statuses={false} />}
-          </ResultBar>
-
-          <ShelfToolbar
-            labelled
-            groups={groups}
-            toggles={toggles}
-            filters={filters}
-            onFiltersChange={setFilters}
-            sort={sort}
-            onSortChange={setSort}
-            seed={seed}
-            onShuffle={() => setSeed((current) => current + 1)}
-            size={size}
-            onSizeChange={changeSize}
-            dim={dim}
-            onDimChange={changeDim}
-            layout={layout}
-            onLayoutChange={changeLayout}
-            threeD={shelf3d === true}
-            carry={carried}
+      <Tabs value={show} onValueChange={setShow}>
+        <TabsList aria-label={copy.tabs.label}>
+          <TabsTrigger value="owned">
+            {copy.tabs.owned}
+            <TabCount value={stats?.owned ?? ownedItems.length} />
+          </TabsTrigger>
+          <TabsTrigger value="want">
+            {copy.tabs.want}
+            {next && <TabCount value={wantTotal(wants)} />}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="want" className="text-[length:inherit]">
+          <WantList
+            groups={wants}
+            loading={!next && !nextRead.failed}
+            failed={nextRead.failed}
+            hasData={!!next}
+            onRetry={nextRead.retry}
           />
-
-          {visible.length === 0 ? (
-            <EmptyState
-              title={
-                query.trim() ? games.noMatchSearch(query.trim()) : games.noMatch
-              }
-            />
+        </TabsContent>
+        <TabsContent value="owned" className="text-[length:inherit]">
+          {items.length === 0 ? (
+            <EmptyState title={games.empty} />
           ) : (
-            <PosterGrid
-              items={visible}
-              size={size}
-              layout={layout === 'spines' ? 'spines' : 'records'}
-              paged
-              resetKey={pagingKey}
-              renderCard={(item) =>
-                layout === 'spines' ? (
-                  <SpineCard
-                    item={item}
-                    to={itemPath(item)}
-                    number={numbers.get(item.id)}
-                  />
-                ) : (
-                  <PosterCard
-                    item={item}
-                    to={itemPath(item)}
-                    number={numbers.get(item.id)}
-                    dimmed={dim && isDimmable(item)}
-                  />
-                )
-              }
-            />
-          )}
-
-          <section
-            className={`shelf-overview ${SHELF_OVERVIEW}`}
-            id="overview"
-            aria-labelledby="overview-title"
-          >
-            <h2 id="overview-title" className={SECTION_HEAD}>
-              {copy.overview}
-            </h2>
-            <FavoritesRow
-              items={items}
-              linkFor={(item) => itemPath(item)}
-              headingLevel={3}
-            />
-            {stats && stats.total > 0 && (
-              <>
-                {narrow && (
-                  <button
-                    type="button"
-                    className={`disclosure ${DISCLOSURE}`}
-                    aria-expanded={chartsOpen}
-                    aria-controls={chartsOpen ? 'shelf-charts' : undefined}
-                    onClick={() => setChartsOpen((open) => !open)}
-                  >
-                    {games.overviewCharts}
-                  </button>
-                )}
-                {(!narrow || chartsOpen) && (
-                  <div
-                    className={cx('shelf-stats', SHELF_STATS)}
-                    id="shelf-charts"
-                  >
-                    <StatusBar byStatus={stats.by_status} headingLevel={3} />
-                    {hasRatings && (
-                      <RatingHistogram
-                        histogram={stats.rating_histogram}
-                        average={stats.average_rating}
-                        headingLevel={3}
-                      />
-                    )}
-                    {hasRecentFinishes && (
-                      <FinishesStrip
-                        months={months}
-                        byMonth={stats.finishes_by_month}
-                        finishedThisYear={stats.finished_this_year}
-                        headingLevel={3}
-                      />
-                    )}
-                    <OnCartridge byFormat={stats.by_format} headingLevel={3} />
-                  </div>
-                )}
-              </>
-            )}
-            <p className={`shelf-behind ${SHELF_BEHIND}`}>
-              <span>{copy.behind}</span>{' '}
-              {status && (
-                <>
-                  {copy.behindLine(
-                    COUNT.format(status.titles),
-                    status.stores_watched,
-                    status.refreshed_at
-                      ? formatDate(status.refreshed_at)
-                      : null,
-                    isStale(status.refreshed_at, mountedAt),
-                  )}{' '}
-                </>
+            <>
+              {stats && (
+                <div className="mt-6">
+                  <GamesFigures stats={stats} />
+                </div>
               )}
-              <Link to={spine.links.post.to}>{spine.links.post.label}</Link>
-            </p>
-          </section>
-        </>
-      )}
+
+              <NowPlaying items={items} linkFor={(item) => itemPath(item)} />
+
+              <div className={`shelf-top ${SHELF_TOP}`}>
+                <p className={`shelf-links ${SHELF_LINKS}`}>
+                  <Link to={spine.next.path}>
+                    {tonightTitle
+                      ? `${spine.next.band.tonight} ${tonightTitle}`
+                      : spine.next.band.lead}
+                  </Link>
+                  {dailyPool(items).length > 0 && (
+                    <Link to={daily.path}>{daily.entry}</Link>
+                  )}
+                  <a href="#overview">{copy.overview}</a>
+                </p>
+                <label className={`shelf-search ${SHELF_SEARCH}`}>
+                  <span className="visually-hidden">{games.search}</span>
+                  <Input
+                    ref={searchField}
+                    id="shelf-search"
+                    name="q"
+                    type="search"
+                    placeholder={games.search}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                </label>
+              </div>
+
+              <ResultBar
+                shown={visible.length}
+                total={items.length}
+                filtered={filtered}
+                noun={games.noun}
+                onClear={clearAll}
+              >
+                {layout === 'spines' ? (
+                  <SpineKey />
+                ) : (
+                  <CoverKey statuses={false}>
+                    {items.some((item) => item.wanted) && (
+                      <li>{copy.key.noLongerOwn}</li>
+                    )}
+                  </CoverKey>
+                )}
+              </ResultBar>
+
+              <ShelfToolbar
+                labelled
+                groups={groups}
+                toggles={toggles}
+                filters={filters}
+                onFiltersChange={setFilters}
+                sort={sort}
+                onSortChange={setSort}
+                seed={seed}
+                onShuffle={() => setSeed((current) => current + 1)}
+                size={size}
+                onSizeChange={changeSize}
+                dim={dim}
+                onDimChange={changeDim}
+                layout={layout}
+                onLayoutChange={changeLayout}
+                threeD={shelf3d === true}
+                carry={carried}
+              />
+
+              {visible.length === 0 ? (
+                <EmptyState
+                  title={
+                    query.trim()
+                      ? games.noMatchSearch(query.trim())
+                      : games.noMatch
+                  }
+                />
+              ) : (
+                <PosterGrid
+                  items={visible}
+                  size={size}
+                  layout={layout === 'spines' ? 'spines' : 'records'}
+                  paged
+                  resetKey={pagingKey}
+                  renderCard={(item) =>
+                    layout === 'spines' ? (
+                      <SpineCard
+                        item={item}
+                        to={itemPath(item)}
+                        number={numbers.get(item.id)}
+                      />
+                    ) : (
+                      <PosterCard
+                        item={item}
+                        to={itemPath(item)}
+                        number={numbers.get(item.id)}
+                        dimmed={dim && isDimmable(item)}
+                      />
+                    )
+                  }
+                />
+              )}
+
+              <section
+                className={`shelf-overview ${SHELF_OVERVIEW}`}
+                id="overview"
+                aria-labelledby="overview-title"
+              >
+                <h2 id="overview-title" className={SECTION_HEAD}>
+                  {copy.overview}
+                </h2>
+                <FavoritesRow
+                  items={items}
+                  linkFor={(item) => itemPath(item)}
+                  headingLevel={3}
+                />
+                {stats && stats.total > 0 && (
+                  <>
+                    {narrow && (
+                      <button
+                        type="button"
+                        className={`disclosure ${DISCLOSURE}`}
+                        aria-expanded={chartsOpen}
+                        aria-controls={chartsOpen ? 'shelf-charts' : undefined}
+                        onClick={() => setChartsOpen((open) => !open)}
+                      >
+                        {games.overviewCharts}
+                      </button>
+                    )}
+                    {(!narrow || chartsOpen) && (
+                      <div
+                        className={cx('shelf-stats', SHELF_STATS)}
+                        id="shelf-charts"
+                      >
+                        <StatusBar
+                          byStatus={stats.by_status}
+                          headingLevel={3}
+                        />
+                        {hasRatings && (
+                          <RatingHistogram
+                            histogram={stats.rating_histogram}
+                            average={stats.average_rating}
+                            headingLevel={3}
+                          />
+                        )}
+                        {hasRecentFinishes && (
+                          <FinishesStrip
+                            months={months}
+                            byMonth={stats.finishes_by_month}
+                            finishedThisYear={stats.finished_this_year}
+                            headingLevel={3}
+                          />
+                        )}
+                        <OnCartridge
+                          byFormat={stats.by_format}
+                          headingLevel={3}
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+                <p className={`shelf-behind ${SHELF_BEHIND}`}>
+                  <span>{copy.behind}</span>{' '}
+                  {status && (
+                    <>
+                      {copy.behindLine(
+                        COUNT.format(status.titles),
+                        status.stores_watched,
+                        status.refreshed_at
+                          ? formatDate(status.refreshed_at)
+                          : null,
+                        isStale(status.refreshed_at, mountedAt),
+                      )}{' '}
+                    </>
+                  )}
+                  <Link to={spine.links.post.to}>{spine.links.post.label}</Link>
+                </p>
+              </section>
+            </>
+          )}
+        </TabsContent>
+      </Tabs>
 
       <footer className={`attribution ${ATTRIBUTION}`}>
         <p className={`spine-project ${SPINE_PROJECT}`}>

@@ -1489,6 +1489,7 @@ STATS_FIELDS = {
     "rating_histogram",
     "finishes_by_month",
     "owned",
+    "finished_owned",
     "finished_this_year",
     "average_rating",
     "by_platform",

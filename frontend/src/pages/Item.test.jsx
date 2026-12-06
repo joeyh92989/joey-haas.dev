@@ -233,7 +233,9 @@ describe('Item', () => {
       'src',
       DETAIL.cover_url,
     )
-    expect(screen.getByText('2020 · Supergiant Games')).toBeInTheDocument()
+    expect(
+      screen.getByText('Released 2020 · Supergiant Games'),
+    ).toBeInTheDocument()
     expect(
       screen.getByText('Finished twice · last Jun 2026'),
     ).toBeInTheDocument()
@@ -282,7 +284,7 @@ describe('Item', () => {
       /^Playing again$/,
     )
     expect(
-      within(document.querySelector('.stat-tiles-figures')).getByText(
+      within(document.querySelector('.item-facts')).getByText(
         'Playing again · last finished Jun 12, 2026',
       ),
     ).toBeInTheDocument()
@@ -300,22 +302,23 @@ describe('Item', () => {
   })
 
   function groups() {
-    return [...document.querySelectorAll('.item-groups > div')].map((group) => [
-      group.querySelector('dt').textContent,
-      [...group.querySelectorAll('li')].map((chip) => [
-        chip.textContent,
-        chip.classList.contains('item-chip-muted'),
-      ]),
-    ])
+    return [
+      ...document.querySelectorAll('.item-groups > div, .item-facts > div'),
+    ]
+      .filter((group) => group.querySelector('.item-chips'))
+      .map((group) => [
+        group.querySelector('dt').textContent,
+        [...group.querySelectorAll('li')].map((chip) => [
+          chip.textContent,
+          chip.classList.contains('item-chip-muted'),
+        ]),
+      ])
   }
 
   it('draws the tags in labelled groups and the platforms in their own row', async () => {
     stubItem()
     await renderReady()
     expect(groups()).toEqual([
-      ['Play style', [['Roguelike', false]]],
-      ['Setting', [['Fantasy', false]]],
-      ['Tone', [['Drama', false]]],
       [
         'Platforms',
         [
@@ -323,13 +326,16 @@ describe('Item', () => {
           ['Nintendo Switch', true],
         ],
       ],
+      ['Play style', [['Roguelike', false]]],
+      ['Setting', [['Fantasy', false]]],
+      ['Tone', [['Drama', false]]],
     ])
   })
 
   it('never mixes a platform into a tag group or a raw genre into the tags', async () => {
     stubItem()
     await renderReady()
-    const [style, , , platforms] = groups()
+    const [platforms, style] = groups()
     expect(style[1].map(([name]) => name)).not.toContain('PC')
     expect(platforms[1].map(([name]) => name)).not.toContain('Roguelike')
     // IGDB's own genres ("Action") are not shown.
@@ -339,7 +345,7 @@ describe('Item', () => {
   it('omits a group that would be empty', async () => {
     stubItem({ tags: [], platforms: [] })
     await renderReady()
-    expect(document.querySelector('.item-groups')).toBeNull()
+    expect(groups()).toEqual([])
   })
 
   it('shows only the tag groups when there is no platform', async () => {
@@ -438,34 +444,50 @@ describe('Item', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows the rating, community and played tiles', async () => {
+  it('shows the rating in the header, and the community and played facts in the rail', async () => {
     stubItem()
     await renderReady()
 
-    const tiles = within(document.querySelector('.stat-tiles-figures'))
-    expect(tiles.getByRole('img', { name: '9 out of 10' })).toBeInTheDocument()
-    expect(tiles.getByRole('img', { name: '9 out of 10' })).toHaveTextContent(
+    const header = within(document.querySelector('.item-record'))
+    expect(header.getByRole('img', { name: '9 out of 10' })).toHaveTextContent(
       '★9',
     )
-    expect(tiles.queryByText('9 / 10')).not.toBeInTheDocument()
     // The Rating already names "out of 10"; the visible suffix is not read twice.
-    expect(tiles.getByText(spine.item.outOfTen)).toHaveAttribute(
+    expect(header.getByText(spine.item.outOfTen)).toHaveAttribute(
       'aria-hidden',
       'true',
     )
-    expect(tiles.getByText('93 / 100')).toBeInTheDocument()
-    expect(tiles.getByText('512 votes')).toBeInTheDocument()
-    expect(tiles.getByText('Finished 2 times')).toBeInTheDocument()
-    expect(tiles.getByText('Jan 2, 2026 → Jun 12, 2026')).toBeInTheDocument()
+    // The old rating tile's "9 / 10" figure is gone with the tiles.
+    expect(screen.queryByText('9 / 10')).not.toBeInTheDocument()
+    const rail = within(document.querySelector('.item-facts'))
+    expect(rail.getByText('93 / 100 (IGDB)')).toBeInTheDocument()
+    expect(rail.getByText('512 votes')).toBeInTheDocument()
+    expect(rail.getByText('Finished 2 times')).toBeInTheDocument()
+    expect(rail.getByText('Jan 2, 2026 → Jun 12, 2026')).toBeInTheDocument()
   })
 
-  it('spans the dated finishes on the Played tile', async () => {
+  it.each(['movie', 'boardgame'])(
+    'keeps the cover-and-tiles layout for a %s',
+    async (type) => {
+      stubItem({ type, title: 'Hades' })
+      await renderReady()
+      expect(document.querySelector('.item-record')).toBeNull()
+      expect(document.querySelector('.item-facts')).toBeNull()
+      expect(document.querySelector('.item-head')).not.toBeNull()
+      expect(screen.getByText('My rating')).toBeInTheDocument()
+      // Year and creator stay under the title, and the description shows.
+      expect(screen.getByText('2020 · Supergiant Games')).toBeInTheDocument()
+      expect(screen.getByText('Defy the god of the dead.')).toBeInTheDocument()
+    },
+  )
+
+  it('spans the dated finishes in the Played fact', async () => {
     stubItem({ finishes: ['2024-03-09', '2026-06-12'] })
     await renderReady()
-    const tiles = within(document.querySelector('.stat-tiles-figures'))
-    expect(tiles.getByText('Finished 2 times')).toBeInTheDocument()
+    const rail = within(document.querySelector('.item-facts'))
+    expect(rail.getByText('Finished 2 times')).toBeInTheDocument()
     expect(
-      tiles.getByText('Last Jun 12, 2026 · first Mar 2024'),
+      rail.getByText('Last Jun 12, 2026 · first Mar 2024'),
     ).toBeInTheDocument()
   })
 
@@ -473,9 +495,7 @@ describe('Item', () => {
     stubItem({ times_completed: 1 })
     await renderReady()
     expect(
-      within(document.querySelector('.stat-tiles-figures')).getByText(
-        'Finished once',
-      ),
+      within(document.querySelector('.item-facts')).getByText('Finished once'),
     ).toBeInTheDocument()
   })
 
@@ -490,10 +510,12 @@ describe('Item', () => {
     })
     await renderReady()
 
-    const tiles = within(document.querySelector('.stat-tiles-figures'))
-    expect(tiles.getByText('Not rated')).toBeInTheDocument()
-    expect(tiles.queryByText('Community')).not.toBeInTheDocument()
-    expect(tiles.queryByText('Played')).not.toBeInTheDocument()
+    expect(
+      within(document.querySelector('.item-record')).getByText('Not rated'),
+    ).toBeInTheDocument()
+    const rail = within(document.querySelector('.item-facts'))
+    expect(rail.queryByText('Community')).not.toBeInTheDocument()
+    expect(rail.queryByText('Played')).not.toBeInTheDocument()
   })
 
   it('shows more from this shelf as linked cards', async () => {
@@ -734,18 +756,19 @@ describe('Item copy details', () => {
     await renderReady()
 
     expect(chips()).toEqual([
-      ['Roguelike', false],
-      ['Fantasy', false],
-      ['Drama', false],
       ['PC', true],
       ['Nintendo Switch', false],
       ['PlayStation 4', true],
+      ['Roguelike', false],
+      ['Fantasy', false],
+      ['Drama', false],
     ])
     expect(
       screen.getByText(
-        'My copy: Nintendo Switch · Full game on cartridge · Complete in box',
+        'Nintendo Switch · Full game on cartridge · Complete in box',
       ),
     ).toBeInTheDocument()
+    expect(screen.getByText('My copy')).toBeInTheDocument()
   })
 
   it.each([
@@ -756,7 +779,7 @@ describe('Item copy details', () => {
     stubItem({ ...COPY, physical_format: format })
     await renderReady()
     expect(
-      screen.getByText(`My copy: Nintendo Switch · ${label} · Complete in box`),
+      screen.getByText(`Nintendo Switch · ${label} · Complete in box`),
     ).toBeInTheDocument()
   })
 
@@ -765,7 +788,7 @@ describe('Item copy details', () => {
     await renderReady()
     expect(
       screen.getByText(
-        'My copy: Nintendo Switch 2 · Format not recorded · Complete in box',
+        'Nintendo Switch 2 · Format not recorded · Complete in box',
       ),
     ).toBeInTheDocument()
   })
@@ -773,7 +796,9 @@ describe('Item copy details', () => {
   it('leaves the format out of My copy for another platform with no format', async () => {
     stubItem({ ...COPY, physical_format: null, completeness: null })
     await renderReady()
-    expect(screen.getByText('My copy: Nintendo Switch')).toBeInTheDocument()
+    expect(document.querySelector('.item-copy')).toHaveTextContent(
+      /^Nintendo Switch$/,
+    )
     expect(screen.queryByText(/Format not recorded/)).toBeNull()
   })
 
@@ -790,8 +815,9 @@ describe('Item copy details', () => {
   ])('shows time to beat with named figures', async (timeToBeat, figures) => {
     stubItem({ time_to_beat: { hastily: null, count: 3, ...timeToBeat } })
     await renderReady()
-    const tiles = within(document.querySelector('.stat-tiles-figures'))
-    expect(tiles.getByText('Time to beat')).toBeInTheDocument()
+    const rail = within(document.querySelector('.item-facts'))
+    expect(rail.getByText('Time to beat')).toBeInTheDocument()
+    expect(rail.getByText('IGDB’s estimate')).toBeInTheDocument()
     const rows = [...document.querySelectorAll('.item-ttb')].map((row) => [
       row.children[0].textContent,
       row.children[1].textContent,
@@ -866,7 +892,7 @@ describe('Item snapshot preview', () => {
       '★9',
     )
     expect(
-      screen.getByText('My copy: Nintendo Switch · Full game on cartridge'),
+      screen.getByText('Nintendo Switch · Full game on cartridge'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Defy the god of the dead.')).toBeNull()
     expect(screen.queryByText('Community')).toBeNull()

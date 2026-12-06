@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-06
+
+- [Games](/shelf/games) splits into Owned and Want list, Finished says how many of my games I've finished, and each game page opens with its number, status and a facts column.
+
 ## 2026-12-05
 
 - Shelf: switching between the cards and [3D](/shelf/3d) views keeps your filters, sort, search and place on the page.
