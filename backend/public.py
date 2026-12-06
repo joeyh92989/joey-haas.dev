@@ -879,6 +879,17 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
             owned_volumes = await owned_volumes_of(session, item.id)
             holds = await load_holds(session, item.id)
             held = held_ranges(holds)
+        # Activity is a game's: other types skip the query.
+        play_days: list[date] = []
+        if item.type == ItemType.GAME:
+            play_days = list(
+                await session.scalars(
+                    select(PlaySession.played_on)
+                    .where(PlaySession.item_id == item.id)
+                    .distinct()
+                    .order_by(PlaySession.played_on)
+                )
+            )
         return _to_public_detail(
             item,
             similar_in_collection(item, public_items),
@@ -889,14 +900,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
             held=held,
             holds=holds,
             shelf_number=await _shelf_number(session, item),
-            play_days=list(
-                await session.scalars(
-                    select(PlaySession.played_on)
-                    .where(PlaySession.item_id == item.id)
-                    .distinct()
-                    .order_by(PlaySession.played_on)
-                )
-            ),
+            play_days=play_days,
         )
 
     return router

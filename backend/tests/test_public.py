@@ -1433,6 +1433,26 @@ async def test_play_days_is_empty_without_sessions(sessionmaker_for_test):
     assert body["play_days"] == []
 
 
+async def test_play_days_stay_empty_for_an_item_that_is_not_a_game(
+    sessionmaker_for_test,
+):
+    from models import PlaySession
+
+    async with sessionmaker_for_test() as session:
+        movie = Item(
+            type=ItemType.MOVIE, title="Dune", status="finished", is_public=True
+        )
+        session.add(movie)
+        await session.flush()
+        session.add(PlaySession(item_id=movie.id, played_on=date(2026, 10, 2)))
+        await session.commit()
+        movie_id = movie.id
+    async with client_for(sessionmaker_for_test) as client:
+        body = (await client.get(f"/api/public/items/{movie_id}")).json()
+
+    assert body["play_days"] == []
+
+
 async def test_a_private_item_with_sessions_still_404s(sessionmaker_for_test):
     _, _, hidden = await _seed_play_days(sessionmaker_for_test)
     async with client_for(sessionmaker_for_test) as client:
