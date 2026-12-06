@@ -65,7 +65,8 @@ and runs Playwright with `--fully-parallel`. Nothing else reads these names:
 | `e2e` | `add-1`, `add-2`, `add-3` | `admin-add.spec.js`: its 60 slow `focus rings paint` tests (desktop) cut in thirds by `--shard`; `add-1` also runs the rest of the file as a second step and `add-3` the phone `focus rings paint` tests (retune if the slow tests change) |
 | `e2e` | `rest` | every other spec, then the visual tests (`e2e:visual`) |
 | `e2e-admin` | `cd-1`, `cd-2`, `cd-3` | the Closet and Denver site specs, cut three ways by `--shard` (plus the sign-in setup test, which runs in every shard) |
-| `e2e-admin` | `rest` | every other admin spec |
+| `e2e-admin` | `3d` | the 3D shelf tests in `admin-site.spec.js` (titles with "3D shelf", plus `/shelf/3d renders`), at two workers: they draw WebGL in software, and four at once starved each other (#763) |
+| `e2e-admin` | `rest` | every other admin spec, minus the 3D shelf tests |
 
 Why files and not plain `--shard=i/N` over the suite: Playwright cuts the test
 list into equal counts, and one file (`admin-add.spec.js`, 192 slow tests) made
