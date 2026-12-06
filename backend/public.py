@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import and_, func, select
+from sqlalchemy import String, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import item_slugs
@@ -191,6 +191,10 @@ class PublicItemDetailOut(PublicItemOut):
     time_to_beat: PublicTimeToBeat | None
     # A comic's run, issues and editions; null for every other type.
     comic: PublicComicDetail | None = None
+    # 1-based place among public items of the same type, oldest first (the
+    # rule of frontend/src/lib/catalogue.js). Not named catalogue_*: smoke's
+    # PRIVATE_KEYS matches that.
+    shelf_number: int | None = None
 
 
 class PublicFormatCounts(BaseModel):
@@ -217,6 +221,9 @@ class PublicStatsOut(BaseModel):
     finishes_by_month: dict[str, int]
     # `total` includes the want list; the hero number is what is owned.
     owned: int
+    # Finished games still owned: `by_status.finished` less the ones sold or
+    # given away, so a share of `owned` stays at or under 100%.
+    finished_owned: int
     finished_this_year: int
     # Null, not 0, when nothing is rated: 0 would read as the lowest score.
     average_rating: float | None
@@ -462,6 +469,7 @@ def _to_public_detail(
     owned_volumes: Sequence[ComicVolume] = (),
     held: Sequence[dict] | None = None,
     holds: Sequence[VolumeHold] | None = None,
+    shelf_number: int | None = None,
 ) -> PublicItemDetailOut:
     """Maps a row onto the item page's publishable fields, and only those."""
     snapshot = _allowed_snapshot(item, PUBLIC_DETAIL_METADATA_FIELDS)
@@ -503,7 +511,36 @@ def _to_public_detail(
             for other in similar
         ],
         comic=comic,
+        shelf_number=shelf_number,
     )
+
+
+async def _shelf_number(session: AsyncSession, item: Item) -> int:
+    """The item's 1-based place among public items of its type: oldest
+    `created_at` first, a missing one last, ties by id as text. One count of
+    the rows that sort before it. The id comparison is byte-wise (COLLATE "C")
+    to match the string compare in lib/catalogue.js."""
+    id_text = func.cast(Item.id, String).collate("C")
+    mine = str(item.id)
+    if item.created_at is None:
+        # NULL sorts last: only dated rows, and NULL rows with a smaller id.
+        before = or_(
+            Item.created_at.is_not(None),
+            and_(Item.created_at.is_(None), id_text < mine),
+        )
+    else:
+        before = or_(
+            Item.created_at < item.created_at,
+            and_(Item.created_at == item.created_at, id_text < mine),
+        )
+    count = await session.scalar(
+        select(func.count()).where(
+            Item.is_public.is_(True),
+            Item.type == item.type,
+            before,
+        )
+    )
+    return (count or 0) + 1
 
 
 async def _resolve_key(session: AsyncSession, key: str) -> uuid.UUID | None:
@@ -643,10 +680,14 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
                 func.count().filter(
                     Item.owned_format.is_distinct_from(OwnedFormat.NONE)
                 ),
+                func.count().filter(
+                    Item.owned_format.is_distinct_from(OwnedFormat.NONE),
+                    Item.status == ItemStatus.FINISHED,
+                ),
                 func.round(func.avg(Item.rating), 1),
             ).where(public)
         )
-        owned, average = totals.one()
+        owned, finished_owned, average = totals.one()
 
         platforms = await session.execute(
             select(Item.platform, func.count())
@@ -688,6 +729,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
             rating_histogram={str(row[0]): row[1] for row in ratings},
             finishes_by_month={row[0]: row[1] for row in finishes},
             owned=owned,
+            finished_owned=finished_owned,
             finished_this_year=finished_this_year,
             average_rating=float(average) if average is not None else None,
             by_platform={row[0]: row[1] for row in platforms},
@@ -841,6 +883,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
             owned_volumes=owned_volumes,
             held=held,
             holds=holds,
+            shelf_number=await _shelf_number(session, item),
         )
 
     return router
