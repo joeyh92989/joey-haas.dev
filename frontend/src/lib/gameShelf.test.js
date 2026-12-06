@@ -4,7 +4,9 @@ import { readSnapshot } from './snapshot.js'
 import {
   gridGames,
   resetGridGames,
+  resetListWalks,
   useGridGames,
+  useListWalk,
   linkableChips,
   neighboursOf,
   pathKeepingFrom,
@@ -179,5 +181,76 @@ describe('useGridGames', () => {
     const second = renderHook(() => useGridGames())
     await waitFor(() => expect(second.result.current.items).toHaveLength(2))
     expect(second.result.current.failed).toBe(false)
+  })
+})
+
+describe('the list walk', () => {
+  const body = {
+    slug: 'best',
+    title: 'Best of 2026',
+    description: null,
+    entries: [
+      { position: 1, entry_note: null, item: game('c') },
+      { position: 2, entry_note: null, item: game('a') },
+      { position: 3, entry_note: null, item: game('b') },
+    ],
+  }
+  const answer = (value, ok = true) =>
+    vi.fn(async () => ({ ok, status: ok ? 200 : 404, json: async () => value }))
+
+  beforeEach(() => resetListWalks())
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('walks the list in its own order, not the shelf’s', () => {
+    const items = body.entries.map((entry) => entry.item)
+    const around = neighboursOf([], 'list:best', 'a', items)
+    expect(around.position).toBe(2)
+    expect(around.total).toBe(3)
+    expect(around.previous.id).toBe('c')
+    expect(around.next.id).toBe('b')
+  })
+
+  it('has nothing to walk until the list arrives, or for a game not on it', () => {
+    expect(neighboursOf([game('a')], 'list:best', 'a', null)).toBeNull()
+    expect(neighboursOf([], 'list:best', 'zzz', [game('a')])).toBeNull()
+  })
+
+  it('reads the list once per tab and hands back its title and games', async () => {
+    const fetchMock = answer(body)
+    vi.stubGlobal('fetch', fetchMock)
+    const first = renderHook(() => useListWalk('list:best'))
+    await waitFor(() => expect(first.result.current.ready).toBe(true))
+    expect(first.result.current.title).toBe('Best of 2026')
+    expect(first.result.current.items.map((row) => row.id)).toEqual([
+      'c',
+      'a',
+      'b',
+    ])
+    first.unmount()
+    const second = renderHook(() => useListWalk('list:best'))
+    expect(second.result.current.ready).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0][0])).toContain(
+      '/api/public/lists/best',
+    )
+  })
+
+  it('reads nothing for another kind of from, and is ready at once', () => {
+    const fetchMock = answer(body)
+    vi.stubGlobal('fetch', fetchMock)
+    const { result } = renderHook(() => useListWalk('sort=rating'))
+    expect(result.current).toMatchObject({ ready: true, items: null })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('fails on a 404 and retries on a later mount', async () => {
+    vi.stubGlobal('fetch', answer(null, false))
+    const first = renderHook(() => useListWalk('list:gone'))
+    await waitFor(() => expect(first.result.current.failed).toBe(true))
+    expect(first.result.current.ready).toBe(false)
+    first.unmount()
+    vi.stubGlobal('fetch', answer({ ...body, slug: 'gone' }))
+    const second = renderHook(() => useListWalk('list:gone'))
+    await waitFor(() => expect(second.result.current.ready).toBe(true))
   })
 })
