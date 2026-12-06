@@ -177,6 +177,71 @@ afterEach(() => {
   localStorage.clear()
 })
 
+describe("Games: arriving at #overview (the 3D room's link)", () => {
+  function arrive({ push }) {
+    const seen = []
+    Element.prototype.scrollIntoView = vi.fn(function scroll(options) {
+      seen.push({ id: this.id, options })
+    })
+    const routes = (
+      <Routes>
+        <Route path="/" element={<Link to="/shelf/games#overview">go</Link>} />
+        <Route path="/shelf/games" element={<Games />} />
+      </Routes>
+    )
+    render(
+      <MemoryRouter initialEntries={push ? ['/'] : ['/shelf/games#overview']}>
+        {routes}
+      </MemoryRouter>,
+    )
+    if (push) fireEvent.click(screen.getByRole('link', { name: 'go' }))
+    return seen
+  }
+  afterEach(() => {
+    delete Element.prototype.scrollIntoView
+  })
+
+  it('scrolls to the overview once, when it exists, on a PUSH arrival', async () => {
+    stubApi()
+    const seen = arrive({ push: true })
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0]).toEqual({ id: 'overview', options: { block: 'start' } })
+    // Waited for the section: the grid was there when it scrolled.
+    expect(document.querySelector('.poster-grid')).not.toBeNull()
+  })
+
+  it('does not scroll again when the data is replaced (snapshot to live)', async () => {
+    stubApi()
+    const seen = arrive({ push: true })
+    await waitFor(() => expect(seen).toHaveLength(1))
+    // Let the live read land and settle.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await waitFor(() => expect(grid().getByText('Dune')).toBeInTheDocument())
+    expect(seen).toHaveLength(1)
+  })
+
+  it('does not scroll when the visitor has already scrolled', async () => {
+    stubApi()
+    const seen = arrive({ push: true })
+    fireEvent.wheel(window)
+    await waitFor(() =>
+      expect(document.querySelector('.poster-grid')).not.toBeNull(),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(seen).toHaveLength(0)
+  })
+
+  it('leaves the browser’s scroll alone on Back and Forward (POP)', async () => {
+    stubApi()
+    const seen = arrive({ push: false })
+    await waitFor(() =>
+      expect(document.querySelector('.poster-grid')).not.toBeNull(),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(seen).toHaveLength(0)
+  })
+})
+
 describe('Games', () => {
   it('renders a poster for every public item', async () => {
     stubApi()

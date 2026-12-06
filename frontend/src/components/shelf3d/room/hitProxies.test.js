@@ -131,6 +131,10 @@ describe('the proxies are hit by a ray and never drawn', () => {
     ).toBe('hoth')
   })
 
+  it('finds the tally board on the right wall', () => {
+    expect(proxyIdOf(hit(10.9, 3.4, 12.5)[0].object)).toBe('board')
+  })
+
   it('finds the bookcase section a case stands in, in front of the case', () => {
     const entry = plan.entries.find((e) => e.id === 'n3')
     const z = plan.shelfZ + entry.home[0]

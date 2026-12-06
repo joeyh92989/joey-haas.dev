@@ -23,6 +23,8 @@ export const PROP_BOXES = {
   n64: [3.0, 0, 4.6, 6.1, 1.4, 7.3],
   dock: [-0.5, 4.5, 2.4, 1.9, 6.2, 4.0],
   rug: [-2.2, 0, 4.8, 3.0, 1.3, 8.1],
+  // The tally board (`TALLY_BOARD`'s face, a little deep): on the right wall.
+  board: [10.67, 2.45, 11.2, 10.97, 4.35, 13.8],
 }
 
 /** A section's box starts this far in front of the cases' fronts, and is this deep. */

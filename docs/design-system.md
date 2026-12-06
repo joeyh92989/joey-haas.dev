@@ -569,6 +569,11 @@ Cards view to room parity:
 | Search, filters, sort | The same toolbar; unmatched covers leave the wall |
 | Dim finished | On the 3D toolbar: finished covers dim, the hovered one lights |
 | Poster size | Dropped: the camera's distance is the size |
+| Figures (owned, finished, finished this year) | The tally board on the right wall (#759): readable from the whole room, a zoom target; the rail repeats "109 owned, 58 finished, 9 this year" as text. Same function as the cards page (`lib/shelfFigures.js`). The finished share (the tile's "53% of what I own") is not on the board |
+| Tonight, Daily, Overview links | A strip under the stage (`RoomStrip`), the cards page's copy and classes; Overview goes to `/shelf/games#overview`, and the board's "Open the overview" does too |
+| Catalogue freshness line | The same strip: "Behind the shelf: Catalog of N titles ... refreshed D" with the stale warning and the Tour link, from the same `status` read |
+| Overview charts | Not in the room: the two links above |
+| Empty state | "No games match these filters." (or the search's words) on the stage with Clear filters; the list's own empty state stays |
 
 The wall is a labelled group with one tab stop: arrows move a highlight, Page Up and
 Page Down (or the header's previous and next buttons) turn the page, Enter opens the

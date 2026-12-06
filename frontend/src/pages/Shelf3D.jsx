@@ -11,6 +11,7 @@ import { WallHeader, WallKeys } from '../components/shelf3d/CoverWallUi.jsx'
 import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
+import RoomStrip from '../components/shelf3d/RoomStrip.jsx'
 import { planBookcase } from '../components/shelf3d/room/buildBookcase.js'
 import {
   bookcaseSections,
@@ -45,6 +46,7 @@ import { writeShelfPref } from '../lib/shelf.js'
 import { presetCounts } from '../lib/shelf3dCamera.js'
 import { matchSet } from '../lib/shelf3dMatch.js'
 import { useFlag } from '../lib/flags.js'
+import { shelfFigures } from '../lib/shelfFigures.js'
 import { layoutShelf } from '../lib/shelf3dLayout.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
 import { useElementAspect } from '../lib/useElementAspect.js'
@@ -271,6 +273,9 @@ function ShelfBody({
     [roomItems, plan],
   )
   const cartridge = useMemo(() => cartridgeGame(roomItems) ?? null, [roomItems])
+  // The tally board's and the rail's numbers: the cards page's own function.
+  const { stats } = shelf
+  const figures = useMemo(() => (stats ? shelfFigures(stats) : null), [stats])
   // Back puts the room's whole view back; the button leaves, so focus goes to
   // the rail's Whole room entry, not the body.
   const backToRoom = () => {
@@ -410,6 +415,7 @@ function ShelfBody({
                   wallFocusId={cover.focusId}
                   wallRing={wallRing}
                   dimFinished={shelf.dim}
+                  figures={figures}
                   quality={quality}
                   onPoster={onPoster}
                 />
@@ -424,6 +430,26 @@ function ShelfBody({
               )}
             </div>
           </>
+        )}
+        {/* Nothing matches: say so on the stage, with the cards page's words
+            and Clear. Visual only (no live region): the list below keeps the
+            announced empty state. */}
+        {room && !checking && visible.length === 0 && (
+          <div
+            data-stage-empty
+            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
+          >
+            <div className="pointer-events-auto max-w-md">
+              <EmptyState
+                title={
+                  shelf.query.trim()
+                    ? games.noMatchSearch(shelf.query.trim())
+                    : games.noMatch
+                }
+                action={{ label: spine.shelf.clear, onClick: clearAll }}
+              />
+            </div>
+          </div>
         )}
       </div>
     </ShelfErrorBoundary>
@@ -605,6 +631,7 @@ function ShelfBody({
                 onTarget={pickTarget}
                 playing={playing}
                 cartridge={cartridge}
+                figures={figures}
               />
             )}
             <div className="relative min-w-0">
@@ -620,7 +647,18 @@ function ShelfBody({
                   >
                     {shelf3dRail.back}
                   </Button>
-                  {cover.wall && (
+                  {target === 'board' && (
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      className="bg-background/90"
+                      nativeButton={false}
+                      render={<Link to={shelf3dRail.overviewTo} />}
+                    >
+                      {shelf3dRail.openOverview}
+                    </Button>
+                  )}
+                  {cover.wall && visible.length > 0 && (
                     <WallHeader
                       name={cover.name}
                       total={cover.wall.total}
@@ -638,7 +676,7 @@ function ShelfBody({
                   items={roomItems}
                   numbers={numbers}
                   focusId={cover.focusId}
-                  disabled={selectedId != null}
+                  disabled={selectedId != null || visible.length === 0}
                   onFocus={cover.focus}
                   onRing={setWallRing}
                   onOpen={(id) => {
@@ -647,6 +685,7 @@ function ShelfBody({
                   }}
                 />
               )}
+              {!checking && <RoomStrip items={roomItems} />}
               {room && touchy && !poster && !checking && (
                 <p className="mt-2 text-sm text-muted-foreground">
                   {shelf3dCopy.touchHint}

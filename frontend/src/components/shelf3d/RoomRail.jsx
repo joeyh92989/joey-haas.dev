@@ -1,4 +1,5 @@
 import { shelf3dRail } from '../../content/shelf3d.js'
+import { figuresLine } from '../../lib/shelfFigures.js'
 import { cn } from '../../lib/utils.js'
 
 /** The rail's button: a real button, the current one marked with `aria-current`. */
@@ -47,6 +48,7 @@ function RailButton({ id, current, onPick, label, count, note }) {
  * @param {(id: string|null) => void} props.onTarget Called with an id, or null for the whole room.
  * @param {{ title: string }|null} [props.playing] The game on the TV.
  * @param {{ title: string }|null} [props.cartridge] The game in the N64.
+ * @param {object|null} [props.figures] `shelfFigures`'s result: the tally board's note.
  */
 export default function RoomRail({
   sections,
@@ -54,6 +56,7 @@ export default function RoomRail({
   onTarget,
   playing = null,
   cartridge = null,
+  figures = null,
 }) {
   const pick = (id) => onTarget(id === 'room' ? null : id)
   const props = [
@@ -70,6 +73,11 @@ export default function RoomRail({
     { id: 'dock', label: shelf3dRail.dock },
     { id: 'hoth', label: shelf3dRail.hoth },
     { id: 'rug', label: shelf3dRail.rug },
+    {
+      id: 'board',
+      label: shelf3dRail.board,
+      note: figures ? figuresLine(figures) : null,
+    },
   ]
   return (
     <nav aria-label={shelf3dRail.label} className="flex flex-col gap-4">

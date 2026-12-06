@@ -44,7 +44,7 @@ describe('RoomRail', () => {
       within(groups[1])
         .getAllByRole('button')
         .map((b) => b.getAttribute('data-rail-id')),
-    ).toEqual(['room', 'tv', 'n64', 'dock', 'hoth', 'rug'])
+    ).toEqual(['room', 'tv', 'n64', 'dock', 'hoth', 'rug', 'board'])
   })
 
   it('shows each section with its count', () => {
@@ -68,6 +68,24 @@ describe('RoomRail', () => {
     expect(screen.queryByText(/Now playing/)).toBeNull()
     expect(screen.queryByText(/In the console/)).toBeNull()
     expect(screen.getByRole('button', { name: 'TV' })).toBeInTheDocument()
+  })
+
+  it('names the tally board with its figures as text', () => {
+    setup({ figures: { owned: 109, finished: 58, finishedThisYear: 9 } })
+    expect(
+      screen.getByRole('button', { name: /^Tally board/ }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('109 owned, 58 finished, 9 this year'),
+    ).toBeInTheDocument()
+  })
+
+  it('has no note on the tally board before the figures arrive', () => {
+    setup()
+    expect(screen.queryByText(/owned,/)).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Tally board' }),
+    ).toBeInTheDocument()
   })
 
   it('marks the whole room current with no target', () => {

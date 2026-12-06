@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import {
+  Link,
+  useLocation,
+  useNavigationType,
+  useSearchParams,
+} from 'react-router'
 import CoverKey from '../components/CoverKey.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
@@ -41,8 +46,8 @@ import { cx } from '../lib/cx.js'
 import { daily } from '../content/daily.js'
 import { spine } from '../content/spine.js'
 import { dailyPool } from '../lib/daily.js'
-import { formatDate, ownerYear } from '../lib/formatDate.js'
-import { STALE_HOURS } from '../lib/nightly.js'
+import { formatDate } from '../lib/formatDate.js'
+import { isStale, shelfFigures } from '../lib/shelfFigures.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { useFlag } from '../lib/flags.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
@@ -60,32 +65,25 @@ const games = spine.games
 const SIZES = ['comfortable', 'compact']
 const SKELETON_CARDS = 12
 
-/** Whether the catalog was last refreshed over STALE_HOURS ago (or never). */
-function isStale(refreshedAt, now) {
-  return (
-    !refreshedAt || now - Date.parse(refreshedAt) > STALE_HOURS * 3600 * 1000
-  )
-}
-
 /** The three figures over the grid. */
 function GamesFigures({ stats }) {
   const fig = games.figures
-  const finished = stats.by_status.finished ?? 0
+  const figures = shelfFigures(stats)
   return (
     <StatTiles balanced>
-      <StatTile label={fig.owned} value={stats.owned} />
+      <StatTile label={fig.owned} value={figures.owned} />
       <StatTile
         label={fig.finished}
-        value={finished}
+        value={figures.finished}
         detail={
-          stats.owned > 0
-            ? fig.finishedShare(Math.round((finished / stats.owned) * 100))
+          figures.finishedPercent != null
+            ? fig.finishedShare(figures.finishedPercent)
             : null
         }
       />
       <StatTile
-        label={fig.finishedIn(ownerYear())}
-        value={stats.finished_this_year}
+        label={fig.finishedIn(figures.year)}
+        value={figures.finishedThisYear}
       />
     </StatTiles>
   )
@@ -182,6 +180,35 @@ export default function Games() {
       { duration: 1600, easing: 'ease-out' },
     )
   }, [arrivedWith, itemsRead.data])
+  // The 3D room's Overview link (`/shelf/games#overview`) arrives from another
+  // route, where the browser does not scroll to a hash. Once, on a PUSH arrival
+  // (Back/Forward keep the browser's scroll), when the section exists, and not
+  // if the visitor has already scrolled, typed or touched.
+  const { hash } = useLocation()
+  const navigationType = useNavigationType()
+  const [arrival] = useState(() => ({
+    overview: hash === '#overview' && navigationType === 'PUSH',
+  }))
+  const overviewDone = useRef(false)
+  const visitorActed = useRef(false)
+  useEffect(() => {
+    if (!arrival.overview) return undefined
+    const acted = () => {
+      visitorActed.current = true
+    }
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scroll']
+    for (const type of events) window.addEventListener(type, acted)
+    return () => {
+      for (const type of events) window.removeEventListener(type, acted)
+    }
+  }, [arrival])
+  useEffect(() => {
+    if (!arrival.overview || overviewDone.current || !itemsRead.data) return
+    const section = document.getElementById('overview')
+    if (!section) return
+    overviewDone.current = true
+    if (!visitorActed.current) section.scrollIntoView?.({ block: 'start' })
+  }, [arrival, itemsRead.data])
   const narrow = useMediaQuery(NARROW)
   const [chartsOpen, setChartsOpen] = useState(false)
   const searchField = useRef(null)

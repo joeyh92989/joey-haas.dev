@@ -13,7 +13,7 @@ import { wholeBookcase } from './sections.js'
  * The cover wall (#758) replaces the plain zoom on a games target (All games and
  * each section): `wallView` is its camera view, which `cameraGoal` takes from the
  * layout the page computed (`room/coverWall.js`), keyed by the target's id. The
- * tally board comes in #759: add its id and view to `PROP_VIEWS` then.
+ * tally board (#759) is the last prop.
  */
 
 /**
@@ -32,7 +32,7 @@ export function viewFor(aspect) {
 }
 
 /** The props the camera can go to, in the rail's order. */
-export const PROP_IDS = ['tv', 'n64', 'dock', 'hoth', 'rug']
+export const PROP_IDS = ['tv', 'n64', 'dock', 'hoth', 'rug', 'board']
 
 /** Views of the props that do not depend on the bookcase. */
 export const PROP_VIEWS = {
@@ -40,6 +40,8 @@ export const PROP_VIEWS = {
   n64: { tx: 4.5, ty: 0.62, tz: 5.95, a: 46, pitch: 17, halfW: 2.5 },
   dock: { tx: 0.7, ty: 5.25, tz: 3.2, a: 42, pitch: 12, halfW: 2.5 },
   rug: { tx: 0.7, ty: 0.3, tz: 6.7, a: 31, pitch: 24, halfW: 3.5 },
+  // The tally board on the right wall (`room/buildTallyBoard.js`, #759).
+  board: { tx: 10.97, ty: 3.4, tz: 12.5, a: 14, pitch: 4, halfW: 2.6 },
 }
 
 /** The snow scene stands on the bookcase, so its view follows the plan. */

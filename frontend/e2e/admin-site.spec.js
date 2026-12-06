@@ -477,6 +477,56 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     ).toBeVisible()
   })
 
+  // #759: the tally board is a place in the room, the strip sits under the
+  // stage, and a search that matches nothing says so on the stage.
+  test('3D shelf tally board, strip and empty state', async ({ page }) => {
+    test.setTimeout(90_000)
+    const stats = JSON.parse(
+      readFileSync(
+        resolve(import.meta.dirname, 'fixtures/snapshot/stats.json'),
+        'utf8',
+      ),
+    )
+    // The cards page's own two reads of the figures: the snapshot, then the API.
+    await page.route('**/snapshot/stats.json', (route) =>
+      route.fulfill({ json: stats }),
+    )
+    await page.route('**/api/public/stats*', (route) =>
+      route.fulfill({ json: stats }),
+    )
+    const rail = await load(page, '')
+    const line = `${stats.owned} owned, ${stats.by_status.finished} finished, ${stats.finished_this_year} this year`
+    const board = rail.getByRole('button', { name: /^Tally board/ })
+    await expect(board).toContainText(line)
+    await board.click()
+    await expect(board).toHaveAttribute('aria-current', 'true')
+    await expect(
+      page.getByRole('link', { name: 'Open the overview' }),
+    ).toHaveAttribute('href', '/shelf/games#overview')
+    await page.getByRole('button', { name: 'Back to the room' }).click()
+
+    const strip = page.locator('[data-room-strip]')
+    await expect(strip.getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'href',
+      '/shelf/games#overview',
+    )
+    await expect(
+      strip.getByRole('link', { name: /^(What’s next|Tonight’s pick:)/ }),
+    ).toHaveAttribute('href', '/shelf/next')
+    await expect(strip).toContainText('Behind the shelf:')
+
+    const stage = page.locator('#shelf3d-stage')
+    await page
+      .getByRole('searchbox', { name: 'Search games' })
+      .fill('zzzz no such game')
+    await expect(stage).toContainText('No games match')
+    await stage.getByRole('button', { name: 'Clear filters' }).click()
+    await expect(stage).not.toContainText('No games match')
+    await expect(
+      page.getByRole('searchbox', { name: 'Search games' }),
+    ).toHaveValue('')
+  })
+
   // #758: a games section lifts its cases onto ledges, a page at a time. The
   // canvas is software GL, so this asserts the DOM around it (the page
   // controls, the keyboard's one line, the drawer) and not pixels, and runs

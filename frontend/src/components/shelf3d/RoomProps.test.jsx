@@ -44,6 +44,16 @@ vi.mock('./room/buildN64.js', () => ({
 vi.mock('./room/buildSwitchDock.js', () => ({
   buildSwitchDock: () => make('dock'),
 }))
+const paints = []
+vi.mock('./room/buildTallyBoard.js', () => ({
+  buildTallyBoard: () =>
+    make('board', {
+      paint: vi.fn((figures, theme, force) => {
+        paints.push([figures, theme, force])
+        return true
+      }),
+    }),
+}))
 
 import RoomProps, { cartridgeGame } from './RoomProps.jsx'
 
@@ -146,9 +156,14 @@ describe('RoomProps', () => {
       </StrictMode>,
     )
     const live = builds.filter((b) => b.disposed === 0)
-    expect(live.map((b) => b.kind).sort()).toEqual(['dock', 'n64', 'props'])
+    expect(live.map((b) => b.kind).sort()).toEqual([
+      'board',
+      'dock',
+      'n64',
+      'props',
+    ])
     expect(builds.filter((b) => b.disposed > 1)).toEqual([])
-    expect(scene.added.length).toBe(3)
+    expect(scene.added.length).toBe(4)
 
     // a theme flip retunes the props; it does not rebuild
     const before = builds.length
@@ -166,6 +181,92 @@ describe('RoomProps', () => {
     unmount()
     expect(builds.every((b) => b.disposed === 1)).toBe(true)
     expect(scene.added).toEqual([])
+  })
+})
+
+describe('RoomProps tally board', () => {
+  const figures = { owned: 109, finished: 58, finishedThisYear: 9 }
+  const board = () => builds.filter((b) => b.kind === 'board').at(-1)
+
+  it('paints the figures, and repaints only when a number or the theme changes', () => {
+    builds.length = 0
+    paints.length = 0
+    const { rerender } = render(
+      <RoomProps theme="dark" items={[]} figures={figures} />,
+    )
+    expect(paints).toEqual([[figures, 'dark', undefined]])
+    // a new object with the same numbers is no change
+    rerender(<RoomProps theme="dark" items={[]} figures={{ ...figures }} />)
+    expect(paints).toHaveLength(1)
+    rerender(
+      <RoomProps
+        theme="dark"
+        items={[]}
+        figures={{ ...figures, finished: 59 }}
+      />,
+    )
+    expect(paints).toHaveLength(2)
+    expect(paints.at(-1)[0].finished).toBe(59)
+    rerender(
+      <RoomProps
+        theme="light"
+        items={[]}
+        figures={{ ...figures, finished: 59 }}
+      />,
+    )
+    expect(paints.at(-1)[1]).toBe('light')
+    expect(board().paint).toHaveBeenCalledTimes(3)
+  })
+
+  it('repaints once more, past the dedupe, when the fonts are ready', async () => {
+    let ready
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { ready: new Promise((resolve) => (ready = resolve)) },
+    })
+    try {
+      builds.length = 0
+      paints.length = 0
+      const { unmount } = render(
+        <RoomProps theme="dark" items={[]} figures={figures} />,
+      )
+      expect(paints).toEqual([[figures, 'dark', undefined]])
+      ready()
+      await waitFor(() => expect(paints).toHaveLength(2))
+      expect(paints[1]).toEqual([figures, 'dark', true])
+      unmount()
+    } finally {
+      delete document.fonts
+    }
+  })
+
+  it('does not repaint for fonts after it unmounted', async () => {
+    let ready
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { ready: new Promise((resolve) => (ready = resolve)) },
+    })
+    try {
+      builds.length = 0
+      paints.length = 0
+      const { unmount } = render(
+        <RoomProps theme="dark" items={[]} figures={figures} />,
+      )
+      unmount()
+      ready()
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(paints).toHaveLength(1)
+    } finally {
+      delete document.fonts
+    }
+  })
+
+  it('paints dashes before the figures arrive', () => {
+    builds.length = 0
+    paints.length = 0
+    render(<RoomProps theme="dark" items={[]} />)
+    expect(paints).toEqual([[null, 'dark', undefined]])
   })
 })
 

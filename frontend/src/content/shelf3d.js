@@ -64,9 +64,13 @@ export const shelf3dRail = {
   dock: 'Switch dock',
   hoth: 'Snow scene',
   rug: 'Rug build',
+  board: 'Tally board',
   nowPlaying: (title) => `Now playing: ${title}`,
   inConsole: (title) => `In the console: ${title}`,
   back: 'Back to the room',
+  // The tally board's action on the stage (#759): the cards page's Overview.
+  openOverview: 'Open the overview',
+  overviewTo: '/shelf/games#overview',
 }
 
 // The cover wall (#758): the page controls on the stage, the keyboard proxy's
@@ -98,6 +102,7 @@ export function shelf3dHoverLabels(sections) {
     dock: shelf3dRail.dock,
     hoth: shelf3dRail.hoth,
     rug: shelf3dRail.rug,
+    board: shelf3dRail.board,
   }
   for (const s of sections) out[s.id] = `${s.label}, ${games(s.count)}`
   return out

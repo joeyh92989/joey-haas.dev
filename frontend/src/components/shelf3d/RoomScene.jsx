@@ -53,6 +53,9 @@ import { parseQuality, useQuality } from './useQuality.js'
  * dims and blurs behind, and `CoverWall` draws the ledges, tags and stickers.
  * `wallFocusId` and `wallRing` are the keyboard's highlight and whether it is
  * in the wall; `dimFinished` is the toolbar's Dim finished.
+ *
+ * Tally board (#759): `figures` is `shelfFigures`'s result for the tally board
+ * on the right wall (null draws dashes).
  */
 export default function RoomScene({
   items,
@@ -69,6 +72,7 @@ export default function RoomScene({
   wallFocusId = null,
   wallRing = false,
   dimFinished = false,
+  figures = null,
 }) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
@@ -163,6 +167,7 @@ export default function RoomScene({
             items={items}
             numbers={numbers}
             matched={wallOn ? NOTHING : matched}
+            figures={figures}
           />
           <RoomBricks theme={tokens.theme} items={items} />
           <RoomCamera stage={stage} />

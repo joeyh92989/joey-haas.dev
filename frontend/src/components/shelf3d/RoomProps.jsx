@@ -7,6 +7,7 @@ import { disposeCover, loadCover } from './coverLoader.js'
 import { buildN64 } from './room/buildN64.js'
 import { buildProps } from './room/buildProps.js'
 import { buildSwitchDock } from './room/buildSwitchDock.js'
+import { buildTallyBoard } from './room/buildTallyBoard.js'
 import { themeFor } from './room/lighting.js'
 
 /** The day a game was last played or started: the later of the two, or ''. */
@@ -52,8 +53,16 @@ export function cartridgeGame(items) {
  * @param {Array<object>} props.items - Every game (the Playing one is on the TV).
  * @param {Map<*, number>} [props.numbers]
  * @param {Set<*>|null} [props.matched] - Ids the search leaves lit (null: all).
+ * @param {{ owned: number, finished: number, finishedThisYear: number }|null} [props.figures]
+ *   The shelf's figures for the tally board (`lib/shelfFigures.js`); null draws dashes.
  */
-export default function RoomProps({ theme, items, numbers, matched = null }) {
+export default function RoomProps({
+  theme,
+  items,
+  numbers,
+  matched = null,
+  figures = null,
+}) {
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
   const def = themeFor(theme)
@@ -68,15 +77,17 @@ export default function RoomProps({ theme, items, numbers, matched = null }) {
     const props = buildProps(def)
     const n64 = buildN64()
     const dock = buildSwitchDock()
-    built.current = { props, n64 }
-    scene.add(props.group, n64.group, dock.group)
+    const board = buildTallyBoard()
+    built.current = { props, n64, board }
+    scene.add(props.group, n64.group, dock.group, board.group)
     invalidate()
     return () => {
       built.current = null
-      scene.remove(props.group, n64.group, dock.group)
+      scene.remove(props.group, n64.group, dock.group, board.group)
       props.dispose()
       n64.dispose()
       dock.dispose()
+      board.dispose()
     }
     // The theme only retunes the build (below); it never rebuilds it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,6 +96,40 @@ export default function RoomProps({ theme, items, numbers, matched = null }) {
     built.current?.props.setTheme(def)
     invalidate()
   }, [scene, def, invalidate])
+
+  // The tally board repaints only when a figure or the theme changes (`paint`
+  // skips an unchanged call, so a rebuild's first paint is the only one).
+  const fontsDone = useRef(new WeakSet())
+  const { owned, finished, finishedThisYear } = figures ?? {}
+  const hasFigures = figures != null
+  useEffect(() => {
+    const board = built.current?.board
+    if (!board) return
+    const painted = board.paint(
+      hasFigures ? { owned, finished, finishedThisYear } : null,
+      theme,
+    )
+    if (painted) invalidate()
+    // A first paint before the site's fonts load is in a fallback face: once
+    // they are ready, paint again past the dedupe, once per board.
+    let cancelled = false
+    const ready = document.fonts?.ready
+    if (ready && !fontsDone.current.has(board)) {
+      ready.then(() => {
+        if (cancelled || built.current?.board !== board) return
+        fontsDone.current.add(board)
+        board.paint(
+          hasFigures ? { owned, finished, finishedThisYear } : null,
+          theme,
+          true,
+        )
+        invalidate()
+      })
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [scene, invalidate, theme, hasFigures, owned, finished, finishedThisYear])
 
   // The cartridge wears an N64 game's cover as its label.
   const cart = useMemo(() => cartridgeGame(items), [items])
