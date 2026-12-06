@@ -84,10 +84,26 @@ describe('targetView', () => {
       pitch: 17,
       halfW: 2.5,
     })
-    for (const id of ['tv', 'dock', 'rug']) {
+    for (const id of ['tv', 'dock', 'rug', 'board']) {
       expect(targetView(id)).toBe(PROP_VIEWS[id])
     }
     expect(targetView('room')).toBe(VIEWS.room)
+  })
+
+  it('frames the tally board on the right wall, as in the mockup', () => {
+    expect(PROP_IDS).toContain('board')
+    expect(targetView('board')).toEqual({
+      tx: 10.97,
+      ty: 3.4,
+      tz: 12.5,
+      a: 14,
+      pitch: 4,
+      halfW: 2.6,
+    })
+    expect(
+      cameraGoal({ target: 'board', plan: null, sections: [], aspect: 1.6 })
+        .key,
+    ).toMatch(/^board@/)
   })
 
   it('puts the snow scene on top of the bookcase', () => {
@@ -155,7 +171,8 @@ describe('target ids', () => {
     for (const id of PROP_IDS) expect(ids).toContain(id)
     expect(isTarget('n64', sections)).toBe(true)
     expect(isTarget('platform-nintendo-64', sections)).toBe(true)
-    expect(isTarget('board', sections)).toBe(false)
+    expect(isTarget('board', sections)).toBe(true)
+    expect(isTarget('tally', sections)).toBe(false)
     expect(isTarget(null, sections)).toBe(false)
   })
 })
