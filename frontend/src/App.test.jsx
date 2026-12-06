@@ -249,7 +249,8 @@ describe('App /shelf/3d', () => {
     expect(
       await screen.findByRole('heading', { name: '3D shelf' }),
     ).toBeInTheDocument()
-    expect(document.title).toBe('3D shelf · My Shelf')
+    // The title is set in an effect after the heading's commit.
+    await waitFor(() => expect(document.title).toBe('3D shelf · My Shelf'))
   })
 
   it('renders when signed in', async () => {
@@ -258,7 +259,8 @@ describe('App /shelf/3d', () => {
     expect(
       await screen.findByRole('heading', { name: '3D shelf' }),
     ).toBeInTheDocument()
-    expect(document.title).toBe('3D shelf · My Shelf')
+    // The title is set in an effect after the heading's commit.
+    await waitFor(() => expect(document.title).toBe('3D shelf · My Shelf'))
   })
 
   it('leaves /shelf/some-game on the item page', async () => {

@@ -468,6 +468,8 @@ test.describe('3D shelf zoom rail on a desktop', () => {
   test('3D shelf zoom: ?at=n64 opens on the console', async ({ page }) => {
     test.setTimeout(90_000)
     const rail = await load(page, '&at=n64')
+    // The 3D page loads slowly on CI (software GL): wait for the rail first.
+    await expect(rail).toBeVisible({ timeout: 30_000 })
     await expect(rail.locator('[aria-current]')).toHaveText(/N64/)
     await expect(rail).toContainText('In the console: Body Harvest')
     await expect(
