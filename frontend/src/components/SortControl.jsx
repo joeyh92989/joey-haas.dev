@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { spine } from '../content/spine.js'
+import { SHELF_SORTS } from '../lib/shelf.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
 import {
   SORT_CONTROL,
@@ -13,16 +14,6 @@ import { cn } from '../lib/utils.js'
 
 const copy = spine.shelf
 const NARROW = '(max-width: 34rem)'
-
-/** The sorts on offer, each with the direction it starts in. */
-const SORTS = [
-  { value: 'added', label: 'Recently added', direction: 'desc' },
-  { value: 'finished', label: 'Recently finished', direction: 'desc' },
-  { value: 'rating', label: 'Rating', direction: 'desc' },
-  { value: 'year', label: 'Release year', direction: 'desc' },
-  { value: 'title', label: 'Title', direction: 'asc' },
-  { value: 'random', label: 'Random', direction: 'desc' },
-]
 
 /**
  * The shelf's one sort control, in two modes.
@@ -65,7 +56,7 @@ export default function SortControl({
   seed,
   onChange,
   onShuffle,
-  sorts = SORTS,
+  sorts = SHELF_SORTS,
   directional = true,
   label = 'Sort',
   select = false,

@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axeViolations } from '../lib/axe.test-util.js'
 import { readSnapshot } from '../lib/snapshot.js'
 import Games from './Games.jsx'
+import { listFromState, readFrom } from '../lib/shelfFrom.js'
 import { daily } from '../content/daily.js'
 import { spine } from '../content/spine.js'
 import { STALE_HOURS } from '../lib/nightly.js'
@@ -304,6 +305,36 @@ describe('Games', () => {
     expect(grid().getByRole('link', { name: /Dune/ })).toHaveAttribute(
       'href',
       '/shelf/1/',
+    )
+  })
+
+  it('adds no from to a card link while the list is in its default state', async () => {
+    stubApi()
+    await renderReady()
+
+    for (const link of document.querySelectorAll('.poster-grid a')) {
+      expect(link.getAttribute('href')).not.toContain('from=')
+    }
+  })
+
+  it('carries the list state to each card link as from once it is narrowed', async () => {
+    stubApi()
+    await renderReady('/shelf/games?sort=rating&q=dune')
+
+    const href = grid().getByRole('link', { name: /Dune/ }).getAttribute('href')
+    expect(href.startsWith('/shelf/1/?from=')).toBe(true)
+    const from = new URLSearchParams(href.split('?')[1]).get('from')
+    expect(readFrom(from).query).toBe('dune')
+    expect(readFrom(from).sort.value).toBe('rating')
+  })
+
+  it('lists the grid order the way listFromState does', async () => {
+    stubApi()
+    await renderReady('/shelf/games?sort=rating')
+
+    const state = readFrom('sort=rating')
+    expect(gridTitles()).toEqual(
+      listFromState(ITEMS, state).map((item) => item.title),
     )
   })
 

@@ -156,3 +156,12 @@ describe('writeShelfParams', () => {
     expect(read.game).toBe('x')
   })
 })
+
+describe('the time-to-beat sort', () => {
+  it('is read from the URL', () => {
+    expect(parse('sort=ttb&dir=asc').sort).toEqual({
+      value: 'ttb',
+      direction: 'asc',
+    })
+  })
+})

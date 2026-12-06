@@ -62,6 +62,7 @@ import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { useSnapshotThenLive } from '../lib/useSnapshotThenLive.js'
 import { isDimmable, readShelfPref, writeShelfPref } from '../lib/shelf.js'
 import { itemPath } from '../lib/spinePaths.js'
+import { withFrom } from '../lib/shelfFrom.js'
 import { bandCounts } from '../lib/next.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
 import { SPINE_PROJECT } from '../components/dailyClasses.js'
@@ -166,6 +167,10 @@ export default function Games() {
     reset,
   } = useGamesShelf()
   const [searchParams, setSearchParams] = useSearchParams()
+  // A card's link carries the list's state as `from` once the list is
+  // narrowed or re-sorted, so the game page can walk the same list.
+  const listParams = new URLSearchParams(carried)
+  const cardPath = (item) => withFrom(itemPath(item), listParams)
   // The 3D chip shows only while the flag is on for this visitor.
   const shelf3d = useFlag('shelf3d')
   // The spine view lives only in the URL (?view=spines): never the default,
@@ -197,7 +202,7 @@ export default function Games() {
     if (!arrivedWith) return
     const href = itemPath(arrivedWith)
     const card = [...document.querySelectorAll('.poster-grid a')]
-      .find((link) => link.getAttribute('href') === href)
+      .find((link) => link.getAttribute('href')?.split('?')[0] === href)
       ?.closest('li')
     card?.animate?.(
       [
@@ -425,13 +430,13 @@ export default function Games() {
                     layout === 'spines' ? (
                       <SpineCard
                         item={item}
-                        to={itemPath(item)}
+                        to={cardPath(item)}
                         number={numbers.get(item.id)}
                       />
                     ) : (
                       <PosterCard
                         item={item}
-                        to={itemPath(item)}
+                        to={cardPath(item)}
                         number={numbers.get(item.id)}
                         dimmed={dim && isDimmable(item)}
                       />

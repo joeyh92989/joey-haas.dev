@@ -34,7 +34,7 @@ function renderWith(props = {}) {
 }
 
 describe('SortControl with select', () => {
-  it('is a labelled select of the six sorts with the current one chosen', () => {
+  it('is a labelled select of the seven sorts with the current one chosen', () => {
     renderSort()
     const select = screen.getByRole('combobox', { name: 'Sort' })
     expect(select).toHaveValue('added')
@@ -45,6 +45,7 @@ describe('SortControl with select', () => {
       'Recently finished',
       'Rating',
       'Release year',
+      'Time to beat',
       'Title',
       'Random',
     ])
@@ -134,7 +135,7 @@ describe('SortControl labels', () => {
 })
 
 describe('SortControl by default', () => {
-  it('offers the six sorts as chips with the current one pressed', () => {
+  it('offers the seven sorts as chips with the current one pressed', () => {
     renderWith()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Sort' })).toBeInTheDocument()
@@ -143,6 +144,7 @@ describe('SortControl by default', () => {
       'Recently finished',
       'Rating',
       'Release year',
+      'Time to beat',
       'Title',
       'Random',
     ]) {

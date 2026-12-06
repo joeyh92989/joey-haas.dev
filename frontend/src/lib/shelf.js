@@ -6,6 +6,7 @@
  * rather than propagate. Sorting and filtering are client-side because the
  * collection is small enough to hold in memory and the backend may be asleep.
  */
+import { tagWords } from '../content/tags.js'
 
 /** Statuses in the order every shelf control and chart lists them. */
 export const STATUS_ORDER = [
@@ -82,7 +83,23 @@ const SORT_FIELD = {
   rating: 'rating',
   year: 'year',
   title: 'title',
+  ttb: 'time_to_beat_hours',
 }
+
+/**
+ * The sorts the games shelf offers, each with the direction it starts in
+ * (`ttb` starts shortest first). `words` are the worded directions, as
+ * [descending, ascending].
+ */
+export const SHELF_SORTS = [
+  { value: 'added', label: 'Recently added', direction: 'desc' },
+  { value: 'finished', label: 'Recently finished', direction: 'desc' },
+  { value: 'rating', label: 'Rating', direction: 'desc' },
+  { value: 'year', label: 'Release year', direction: 'desc' },
+  { value: 'ttb', label: 'Time to beat', direction: 'asc' },
+  { value: 'title', label: 'Title', direction: 'asc' },
+  { value: 'random', label: 'Random', direction: 'desc' },
+]
 
 function compareValues(left, right) {
   if (typeof left === 'string' && typeof right === 'string') {
@@ -116,7 +133,7 @@ function mulberry32(seed) {
  * Fisher-Yates shuffle and ignores `direction`.
  *
  * @param {object[]} items Shelf rows.
- * @param {'added'|'finished'|'rating'|'year'|'title'|'random'} key Sort key.
+ * @param {'added'|'finished'|'rating'|'year'|'ttb'|'title'|'random'} key Sort key.
  * @param {'asc'|'desc'} direction Sort direction.
  * @param {number} seed Seed for `random`; ignored otherwise.
  * @returns {object[]} A new, sorted array.
@@ -236,9 +253,18 @@ function fold(text) {
     .toLowerCase()
 }
 
+/** The labels of a row's curated tags, as the filter chips word them. */
+function tagLabels(item) {
+  if (!Array.isArray(item.tags)) return []
+  return item.tags
+    .map((entry) => tagWords[item.type]?.[entry.group]?.tags[entry.tag])
+    .filter(Boolean)
+}
+
 /**
- * The rows whose title, creator or platform contain every word of the
- * query, ignoring case and accents. An empty query matches everything.
+ * The rows whose title, creator, platform, tag labels or release year
+ * contain every word of the query, ignoring case and accents. An empty query
+ * matches everything.
  *
  * @param {object[]} items Shelf rows.
  * @param {string} query What was typed in the shelf's search box.
@@ -249,7 +275,9 @@ export function searchItems(items, query) {
   if (words.length === 0) return items
   return items.filter((item) => {
     const haystack = fold(
-      [item.title, item.creator, item.platform].filter(Boolean).join(' '),
+      [item.title, item.creator, item.platform, item.year, ...tagLabels(item)]
+        .filter(Boolean)
+        .join(' '),
     )
     return words.every((word) => haystack.includes(word))
   })

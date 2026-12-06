@@ -2,7 +2,15 @@ import { tagGroupsOf } from '../content/tags.js'
 import { STATUS_ORDER } from './shelf.js'
 
 /** The sorts the toolbar offers, as the `sort` param spells them. */
-const SORT_VALUES = ['added', 'finished', 'rating', 'year', 'title', 'random']
+const SORT_VALUES = [
+  'added',
+  'finished',
+  'rating',
+  'year',
+  'ttb',
+  'title',
+  'random',
+]
 const DEFAULT_SORT = { value: 'added', direction: 'desc' }
 
 /**
