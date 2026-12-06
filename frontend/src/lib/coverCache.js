@@ -7,8 +7,11 @@
  * (no retry loop, no console output); the case keeps its procedural front.
  */
 
-/** How many loaded covers are kept before the least recently used goes. */
-export const COVER_CACHE_MAX = 24
+/**
+ * How many loaded covers are kept before the least recently used goes: a
+ * wall page (33) plus the selected and hovered cases (#758).
+ */
+export const COVER_CACHE_MAX = 40
 
 /**
  * @template T

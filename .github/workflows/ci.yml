@@ -444,7 +444,11 @@ jobs:
           - { name: cd-1, args: 'admin-closet admin.setup --shard=1/3', skip: '' }
           - { name: cd-2, args: 'admin-closet admin.setup --shard=2/3', skip: '' }
           - { name: cd-3, args: 'admin-closet admin.setup --shard=3/3', skip: '' }
-          - { name: rest, args: '', skip: 'admin-closet.spec.js' }
+          # The 3D shelf tests draw WebGL in software on the runner: four at
+          # once on 4 vCPUs starved each other (#763), so they get their own
+          # runner at two workers, and `rest` leaves them out.
+          - { name: 3d, args: 'admin-site admin.setup --grep "3D shelf|/shelf/3d renders|sign in as admin"', skip: '', workers: '2' }
+          - { name: rest, args: '--grep-invert "3D shelf|/shelf/3d renders"', skip: 'admin-closet.spec.js' }
     services:
       postgres:
         # Same pin as the backend job: Neon's version.
@@ -501,7 +505,7 @@ jobs:
           npm run e2e:admin -- --fully-parallel ${{ matrix.args }}
         env:
           E2E_SKIP_FILES: ${{ matrix.skip }}
-          E2E_WORKERS: '4'
+          E2E_WORKERS: ${{ matrix.workers || '4' }}
           CI: 'true'
 
       - name: Upload report

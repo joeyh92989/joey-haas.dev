@@ -531,6 +531,50 @@ dark. Hover is `--accent` and selection is `--highlight`. The status square on a
 follows `StatusMark`'s rule: filled with the status color for active, with `--text` for
 finished, and outlined otherwise.
 
+### The cover wall (#758)
+
+A games section in the room (the rail's entries, or "All games") lifts its cases onto
+three ledges, covers out, up to 33 a page, with a tag under each cover and stickers
+on its corners. Status reads by shape, never by colour alone, so the room draws all
+five statuses where the spine square drew only two:
+
+| Status | Mark | Shape |
+|---|---|---|
+| Playing (`active`) | filled dot in `--status-active` | filled |
+| Finished | solid square in `--text` | solid |
+| Backlog | outlined square | outline |
+| Paused | half-filled square | half |
+| Abandoned | struck-through square | struck |
+
+Playing is a dot, not a square, so it differs from Finished by shape as well as colour.
+Backlog is the one place the 3D tag and the cards view differ on purpose: the cards
+view draws no mark for a game still to play, but on the wall every tag shows its
+status, so Backlog is an outlined square (it must be clear what each game is).
+The hover card and the drawer carry the word as well; the tag does from 100 px.
+
+Cards view to room parity:
+
+| Cards view | In the room |
+|---|---|
+| Cover, title | Case on a ledge, cover out; the title on the tag (a title card when there is no cover) |
+| Number | On the tag (No. 014) from 100 px; hover card; drawer |
+| Status mark and word | The mark on every tag; the word from 100 px, in the hover card and drawer |
+| Rating | The number after the mark |
+| Year, creator | Hover card; drawer |
+| Favourite heart | A heart on the cover's top-right corner |
+| x N replays | On the tag after the rating |
+| Format marks | "Key" or "Code" on the tag |
+| Upcoming ribbon | A ribbon on the upper left |
+| The card is a link | Click or Enter opens the drawer and brings the case forward |
+| Search, filters, sort | The same toolbar; unmatched covers leave the wall |
+| Dim finished | On the 3D toolbar: finished covers dim, the hovered one lights |
+| Poster size | Dropped: the camera's distance is the size |
+
+The wall is a labelled group with one tab stop: arrows move a highlight, Page Up and
+Page Down (or the header's previous and next buttons) turn the page, Enter opens the
+drawer, and one polite line reads the highlighted game aloud. Escape steps back one
+layer at a time: drawer, shown case, wall, room.
+
 The canvas is never the only way in. The keyboard-friendly list beside it and the
 drawer that opens on selection are its twin. Anything the scene shows (a title, a
 status, a rating, the link to the game's page) is also in the list or the drawer, and

@@ -9,9 +9,12 @@ import {
   tintFor,
 } from '../../../lib/roomCaseArt.js'
 import { FRONT_Z, sizeOf } from './buildBookcase.js'
-import { buildAtlas } from './spineAtlas.js'
+import { atlasUvs, buildAtlas, packRects } from './spineAtlas.js'
 import { createTracker, makeCanvas } from './tracker.js'
 import { snap, step } from '../../../lib/spring.js'
+import { easeInOut } from './stages.js'
+import { WALL_PAGE_MAX, wallBasis, wallPoint } from './coverWall.js'
+import { isDimmable } from '../../../lib/shelf.js'
 
 const DEG = Math.PI / 180
 
@@ -105,12 +108,31 @@ export function facesOf(kind, size) {
 const _q = new THREE.Quaternion()
 const _e = new THREE.Euler()
 
+/** Covers a wall buffer holds: a page. */
+const WALL_SLOTS = WALL_PAGE_MAX
+
+/** A hovered cover on the wall comes this far toward the camera. */
+export const WALL_POP = 0.55
+/** Seconds a case takes between its shelf slot and its ledge slot, and the stagger across a page. */
+export const WALL_SECONDS = 0.62
+export const WALL_STAGGER = 0.2
+/** How far a dimmed (Dim finished) cover is dimmed: less than a search miss. */
+export const WALL_DIM = 0.55
+
+const _wallPos = new THREE.Vector3()
+
 /**
  * A case's pose at rest or part-way through a hover, in the bookcase's frame.
  * A stand-up case slides forward and turns about its left edge, so its right
  * side swings out into the room; the Playing game lifts off the easel. An
  * unmatched case sits `RECESS_Z` further back. Writes `position` and
  * `quaternion`.
+ *
+ * A case on the cover wall (`entry.wallMix` above 0, with `wallPos`, `wallQuat`
+ * and `wallOut` set by `rig.setWall`) is that pose blended toward its ledge
+ * slot, where a hover brings it `WALL_POP` toward the camera instead of out of
+ * the shelf. Its `home` is never touched: leaving the wall is the blend going
+ * back to 0.
  *
  * @param {ReturnType<import('./buildBookcase.js').planBookcase>['entries'][number]} entry
  * @param {{ pop?: number, matched?: boolean }} state `pop` is the hover, 0 to 1.
@@ -123,6 +145,18 @@ export function restPose(
   position,
   quaternion,
 ) {
+  const mix = entry.wallMix ?? 0
+  if (mix <= 0 || !entry.wallPos) {
+    shelfPose(entry, pop, matched, position, quaternion)
+    return
+  }
+  shelfPose(entry, pop * (1 - mix), matched, position, quaternion)
+  _wallPos.copy(entry.wallPos).addScaledVector(entry.wallOut, WALL_POP * pop)
+  position.lerp(_wallPos, mix)
+  quaternion.slerp(entry.wallQuat, mix)
+}
+
+function shelfPose(entry, pop, matched, position, quaternion) {
   const [hx, hy, hz] = entry.home
   if (entry.mode === 'stand') {
     const { slide, turn } = hoverTarget(entry.kind, pop)
@@ -150,7 +184,7 @@ export function restPose(
  * a standard material's program. `aDim` (0 lit, 1 dimmed) darkens and
  * desaturates the colour; `aUv` (u, v, du, dv) maps a plane into the atlas.
  */
-function instancedLook(material, { atlas }) {
+export function instancedLook(material, { atlas }) {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `attribute float aDim;\nvarying float vDim;\n${atlas ? 'attribute vec4 aUv;\n' : ''}${shader.vertexShader.replace(
       '#include <uv_vertex>',
@@ -242,6 +276,18 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     quaternion: new THREE.Quaternion(),
     hidden: false,
     matched: true,
+    // The cover wall (#758): the blend between the shelf slot (0) and the
+    // ledge slot (1), its goal and linear clock, and the ledge pose.
+    wallMix: 0,
+    wallT: 0,
+    wallGoal: 0,
+    wallWait: 0,
+    wallPos: null,
+    wallQuat: null,
+    wallOut: null,
+    wallBuf: -1,
+    wallSlot: -1,
+    dimFinished: false,
     shellSlot: -1,
     spineSlot: -1,
     frontSlot: -1,
@@ -398,7 +444,37 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
   })
   frontMesh.receiveShadow = true
 
-  const meshes = [...shellMeshes, spineMesh, frontMesh]
+  /* ---- the cover wall's covers: two page buffers, each its own atlas ---- */
+  const wallBuffers = [0, 1].map(() => {
+    const { canvas, context } = makeCanvas(4, 4)
+    const texture = track.canvasTexture(canvas, { anisotropy: 8 })
+    const uvs = new Float32Array(WALL_SLOTS * 4)
+    const geometry = track.geometry(new THREE.PlaneGeometry(1, 1))
+    geometry.setAttribute('aUv', new THREE.InstancedBufferAttribute(uvs, 4))
+    geometry.setAttribute('aDim', instanceAttr(WALL_SLOTS))
+    const mesh = track.instanced(
+      new THREE.InstancedMesh(
+        geometry,
+        atlasMaterial(texture, 0.6),
+        WALL_SLOTS,
+      ),
+    )
+    mesh.receiveShadow = true
+    mesh.visible = false
+    for (let i = 0; i < WALL_SLOTS; i++) mesh.setMatrixAt(i, ZERO)
+    return {
+      canvas,
+      context,
+      texture,
+      mesh,
+      uvs,
+      rects: new Map(),
+      size: [4, 4],
+    }
+  })
+  const wallMeshes = wallBuffers.map((b) => b.mesh)
+
+  const meshes = [...shellMeshes, spineMesh, frontMesh, ...wallMeshes]
   for (const mesh of meshes) {
     mesh.frustumCulled = false
     // Cases fly out of the shelf; never cull one or skip its ray.
@@ -416,16 +492,19 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
       .setPosition(e.size[0] / 2 + DECAL, 0, 0)
   for (const e of entries) {
     e.spineLocal = spineLocal(e)
-    e.frontLocal = e.frontSlot >= 0 ? frontLocal(e) : null
+    e.wallFrontLocal = frontLocal(e)
+    e.frontLocal = e.frontSlot >= 0 ? e.wallFrontLocal : null
   }
 
   /** Writes one case's instances from its stored pose. */
   function sync(entry) {
     const mesh = entry.shellMesh
+    const wall = entry.wallBuf >= 0 ? wallBuffers[entry.wallBuf] : null
     if (entry.hidden) {
       mesh.setMatrixAt(entry.shellSlot, ZERO)
       spineMesh.setMatrixAt(entry.spineSlot, ZERO)
       if (entry.frontSlot >= 0) frontMesh.setMatrixAt(entry.frontSlot, ZERO)
+      if (wall) wall.mesh.setMatrixAt(entry.wallSlot, ZERO)
     } else {
       _m.compose(entry.position, entry.quaternion, _one)
       mesh.setMatrixAt(entry.shellSlot, _m)
@@ -433,20 +512,33 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
         entry.spineSlot,
         _local.multiplyMatrices(_m, entry.spineLocal),
       )
+      // On the wall the cover is the wall's own tile (any case, from its page's
+      // atlas); the shelf's cover plane of an exposed case steps aside.
+      const onWall = wall && entry.wallMix > 0
       if (entry.frontSlot >= 0) {
         frontMesh.setMatrixAt(
           entry.frontSlot,
-          _local.multiplyMatrices(_m, entry.frontLocal),
+          onWall ? ZERO : _local.multiplyMatrices(_m, entry.frontLocal),
+        )
+      }
+      if (wall) {
+        wall.mesh.setMatrixAt(
+          entry.wallSlot,
+          onWall ? _local.multiplyMatrices(_m, entry.wallFrontLocal) : ZERO,
         )
       }
     }
     mesh.instanceMatrix.needsUpdate = true
     spineMesh.instanceMatrix.needsUpdate = true
     if (entry.frontSlot >= 0) frontMesh.instanceMatrix.needsUpdate = true
+    if (wall) wall.mesh.instanceMatrix.needsUpdate = true
   }
 
+  /** 0 lit, 1 dimmed by a search, `WALL_DIM` dimmed as a finished game on the wall. */
+  const dimOf = (entry) =>
+    !entry.matched ? 1 : entry.dimFinished ? WALL_DIM : 0
   function setDim(entry) {
-    const value = entry.matched ? 0 : 1
+    const value = dimOf(entry)
     const set = (mesh, slot) => {
       const attr = mesh.geometry.getAttribute('aDim')
       attr.setX(slot, value)
@@ -455,6 +547,7 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     set(entry.shellMesh, entry.shellSlot)
     set(spineMesh, entry.spineSlot)
     if (entry.frontSlot >= 0) set(frontMesh, entry.frontSlot)
+    if (entry.wallBuf >= 0) set(wallBuffers[entry.wallBuf].mesh, entry.wallSlot)
   }
 
   for (const entry of entries) {
@@ -571,10 +664,319 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     }
   }
 
+  /* ---- the cover wall (#758): per-instance matrices, not new meshes ---- */
+  const wallInfo = { dim: false }
+  const _basis = new THREE.Matrix4()
+  const _wv1 = new THREE.Vector3()
+  const _wv2 = new THREE.Vector3()
+  const _wv3 = new THREE.Vector3()
+  const _camQ = new THREE.Quaternion()
+  const _faceQ = new THREE.Quaternion()
+  const _turnQ = new THREE.Quaternion()
+  const _shelfQ = new THREE.Quaternion()
+
+  /** Draws one case's front into its rectangle of a wall atlas. */
+  function paintTile(ctx, entry, rect, image) {
+    const { x, y, width, height } = rect
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(x, y, width, height)
+    ctx.clip()
+    ctx.clearRect(x, y, width, height)
+    ctx.translate(x, y)
+    drawCaseFront(ctx, {
+      kind: entry.kind,
+      item: entry.item,
+      number: entry.number,
+      tint: entry.tint,
+      width,
+      height,
+      image,
+      scratch: (w, h) => makeCanvas(w, h),
+    })
+    ctx.restore()
+  }
+
+  /** Poses one case from its state and writes its instances (a hovered case draws itself). */
+  function place(entry) {
+    if (entry.hidden) return
+    restPose(
+      entry,
+      { pop: 0, matched: entry.matched },
+      entry.position,
+      entry.quaternion,
+    )
+    sync(entry)
+  }
+
+  function refreshDim() {
+    for (const entry of entries) {
+      const next =
+        wallInfo.dim && entry.wallGoal === 1 && isDimmable(entry.item)
+      if (next === entry.dimFinished) continue
+      entry.dimFinished = next
+      setDim(entry)
+    }
+  }
+
+  function refreshWallMeshes() {
+    wallBuffers.forEach((b, i) => {
+      b.mesh.visible = entries.some((e) => e.wallBuf === i)
+    })
+  }
+
+  /** Lets go of a case's tile once it is home (its wall quad is already hidden by `sync`). */
+  function releaseHome(entry) {
+    if (entry.wallBuf < 0 || entry.wallMix > 0 || entry.wallGoal === 1) return
+    entry.wallBuf = -1
+    entry.wallSlot = -1
+  }
+
+  /** The page waiting for its buffer (a fast turn can ask before the last page's cases are home). */
+  let pendingPage = null
+  /** The ids of the last two pages, whose loaded covers are kept. */
+  let keptIds = new Set()
+  let lastIds = new Set()
+
+  /**
+   * Starts the pending page if its buffer is free: nobody still flying home
+   * from the page that last used it. Returns the tiles' rects, or null while
+   * it waits (`stepWall` tries again each frame).
+   */
+  function startPendingPage() {
+    const { buffer, slots, size } = pendingPage
+    const list = slots.map((s) => byId.get(s.id)).filter(Boolean)
+    const listIds = new Set(list.map((e) => e.id))
+    for (const e of entries) {
+      if (e.wallBuf === buffer && e.wallMix > 0 && !listIds.has(e.id)) {
+        return null
+      }
+    }
+    pendingPage = null
+    const b = wallBuffers[buffer]
+    const [W, H] = size
+    // Whoever still stands on this buffer and is home loses its tile.
+    for (const e of entries) {
+      if (e.wallBuf !== buffer || listIds.has(e.id)) continue
+      b.mesh.setMatrixAt(e.wallSlot, ZERO)
+      e.wallBuf = -1
+      e.wallSlot = -1
+    }
+    // Only the last two pages keep their loaded covers.
+    keptIds = new Set([...listIds, ...lastIds])
+    lastIds = listIds
+    for (const e of entries) if (!keptIds.has(e.id)) e.wallImage = null
+    if (b.size[0] !== W || b.size[1] !== H) {
+      b.canvas.width = W
+      b.canvas.height = H
+      b.size = [W, H]
+      b.texture.dispose()
+    }
+    // The largest tile density at which the page fits the atlas.
+    let density = 64
+    for (const d of [256, 224, 192, 160, 144, 128, 112, 96, 80, 64]) {
+      const sizes = list.map((e) => ({
+        width: Math.ceil(e.faces.frontW * d),
+        height: Math.ceil(e.faces.frontH * d),
+      }))
+      density = d
+      if (packRects(sizes, { width: W }).height <= H) break
+    }
+    const sizes = list.map((e) => ({
+      width: Math.ceil(e.faces.frontW * density),
+      height: Math.ceil(e.faces.frontH * density),
+    }))
+    const packed = packRects(sizes, { width: W })
+    const ctx = b.context
+    if (ctx) ctx.clearRect(0, 0, W, H)
+    b.rects.clear()
+    list.forEach((e, i) => {
+      const r = packed.rects[i]
+      b.rects.set(e.id, r)
+      if (e.wallBuf >= 0 && e.wallBuf !== buffer) {
+        // It was on the other page's buffer: that tile goes.
+        wallBuffers[e.wallBuf].mesh.setMatrixAt(e.wallSlot, ZERO)
+      }
+      e.wallBuf = buffer
+      e.wallSlot = i
+      if (ctx) paintTile(ctx, e, r, e.wallImage ?? e.coverImage ?? null)
+    })
+    b.uvs.fill(0)
+    b.uvs.set(atlasUvs({ rects: packed.rects, width: W, height: H }))
+    b.mesh.geometry.getAttribute('aUv').needsUpdate = true
+    b.texture.needsUpdate = true
+    for (const e of list) {
+      setDim(e)
+      place(e)
+    }
+    refreshWallMeshes()
+    return b.rects
+  }
+
   return {
     entries,
     byId,
     meshes,
+    wallMeshes,
+    /** True while a wall is up: only the cases on it can be picked. */
+    wallUp: false,
+    /**
+     * Gives a wall page its cover atlas: one tile per slot, drawn with the
+     * title card (or the cover, if the case already has one), packed as large
+     * as `size` allows. Call it before `setWall` for the same page. `buffer`
+     * (0 or 1) alternates per page, so the page leaving keeps its tiles while
+     * it flies home. Returns the tile rectangles by id, or null while the buffer
+     * still has a page flying home from it (a fast turn): the page then starts
+     * by itself in `stepWall` once they have landed, and covers that load
+     * meanwhile are kept (`paintWallCover`).
+     *
+     * @param {0|1} buffer
+     * @param {Array<{ id: * }>} slots The page's slots, in `layoutWall`'s order.
+     * @param {[number, number]} size The atlas size in px (by quality tier).
+     */
+    beginWallPage(buffer, slots, size) {
+      pendingPage = { buffer, slots, size }
+      return startPendingPage()
+    },
+    /**
+     * Keeps a loaded cover for the wall (so a page visited again does not
+     * load it twice) and draws it into its tile if the game has one now.
+     * Returns true when the frame needs a redraw.
+     */
+    paintWallCover(id, image) {
+      const e = byId.get(id)
+      if (!e || !image?.width) return false
+      e.wallImage = image
+      if (e.wallBuf < 0) return false
+      const b = wallBuffers[e.wallBuf]
+      const r = b.rects.get(id)
+      if (!r || !b.context) return false
+      paintTile(b.context, e, r, image)
+      b.texture.needsUpdate = true
+      return true
+    },
+    /**
+     * Sends the wall's cases to their ledge slots and everything else home.
+     * `wall` is `layoutWall`'s result (or null: every case goes home);
+     * `toShelf` the world-to-bookcase matrix. A case flies for
+     * `WALL_SECONDS`, the page staggered by `WALL_STAGGER`; `cut` puts every
+     * case at its goal at once (reduced motion).
+     *
+     * @param {object|null} wall
+     * @param {THREE.Matrix4} toShelf
+     * @param {boolean} [cut]
+     */
+    setWall(wall, toShelf, cut = false) {
+      const slots = new Map((wall?.slots ?? []).map((s) => [s.id, s]))
+      const { dir, right, up } = wallBasis()
+      _basis.makeBasis(
+        _wv1.fromArray(right),
+        _wv2.fromArray(up),
+        _wv3.fromArray(dir).negate(),
+      )
+      _camQ.setFromRotationMatrix(_basis)
+      // Local +x (the cover) turned toward the camera, square.
+      _faceQ.copy(_camQ).multiply(_turnQ.setFromAxisAngle(UP, -Math.PI / 2))
+      _shelfQ.setFromRotationMatrix(toShelf)
+      const count = Math.max(1, slots.size - 1)
+      for (const e of entries) {
+        const slot = slots.get(e.id)
+        if (slot && e.matched) {
+          const [x, y, z] = wallPoint(slot.u, slot.v)
+          e.wallPos = (e.wallPos ?? new THREE.Vector3())
+            .set(x, y, z)
+            .applyMatrix4(toShelf)
+          e.wallQuat = (e.wallQuat ?? new THREE.Quaternion())
+            .copy(_shelfQ)
+            .multiply(_faceQ)
+          e.wallOut = (e.wallOut ?? new THREE.Vector3())
+            .fromArray(dir)
+            .negate()
+            .transformDirection(toShelf)
+          if (e.wallGoal !== 1) {
+            e.wallGoal = 1
+            e.wallWait = cut ? 0 : (slot.index / count) * WALL_STAGGER
+          }
+        } else if (e.wallGoal) {
+          e.wallGoal = 0
+          e.wallWait = cut ? 0 : Math.random() * 0.05
+        }
+        if (cut) {
+          e.wallT = e.wallGoal
+          e.wallMix = e.wallGoal
+        } else if (e.wallGoal && e.wallT >= 1) {
+          // Already on the wall and moved to another slot: it stays put,
+          // `wallPos` is the new slot (a re-flow cuts, not flies).
+          e.wallMix = 1
+        }
+        place(e)
+        releaseHome(e)
+      }
+      this.wallUp = slots.size > 0
+      refreshDim()
+      refreshWallMeshes()
+    },
+    /**
+     * Advances the cases' flights by `dt` seconds; returns true while any is
+     * still moving or waiting its turn (the caller asks for another frame).
+     */
+    stepWall(dt, reduced = false) {
+      let moving = false
+      for (const e of entries) {
+        if (e.wallT === e.wallGoal && e.wallMix === (e.wallGoal ? 1 : 0))
+          continue
+        if (reduced) e.wallT = e.wallGoal
+        else if (e.wallWait > 0) {
+          e.wallWait -= dt
+          moving = true
+          continue
+        } else {
+          const d = dt / WALL_SECONDS
+          e.wallT = e.wallGoal
+            ? Math.min(1, e.wallT + d)
+            : Math.max(0, e.wallT - d)
+          if (e.wallT !== e.wallGoal) moving = true
+        }
+        e.wallMix =
+          e.wallT === 0 || e.wallT === 1 ? e.wallT : easeInOut(e.wallT)
+        place(e)
+        releaseHome(e)
+      }
+      if (pendingPage) {
+        startPendingPage()
+        if (pendingPage) moving = true
+      }
+      refreshWallMeshes()
+      return moving
+    },
+    /**
+     * Where the wall is: `up` (any case is going to or on it), `amount` (how
+     * far the furthest has come, 0 to 1) and `landed` (every case on it has
+     * arrived), for the room's dim and for when the tags show.
+     */
+    wallState() {
+      let up = false
+      let amount = 0
+      let landed = true
+      for (const e of entries) {
+        if (e.wallGoal === 1) {
+          up = true
+          if (e.wallT < 1) landed = false
+        }
+        if (e.wallMix > amount) amount = e.wallMix
+      }
+      return { up, amount, landed: up && landed }
+    },
+    /** Dims the finished and abandoned covers on the wall (Dim finished). */
+    setWallDim(on) {
+      wallInfo.dim = Boolean(on)
+      refreshDim()
+    },
+    /** Whether a click or hover may land on a case: lit, and on the wall when one is up. */
+    pickable(id) {
+      const e = byId.get(id)
+      return Boolean(e?.matched && (!this.wallUp || e.wallGoal === 1))
+    },
     shellMeshes,
     spineMesh,
     frontMesh,
@@ -606,7 +1008,12 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
           sync(entry)
         }
       }
-      for (const mesh of [...shellMeshes, spineMesh, frontMesh]) {
+      for (const mesh of [
+        ...shellMeshes,
+        spineMesh,
+        frontMesh,
+        ...wallMeshes,
+      ]) {
         mesh.geometry.getAttribute('aDim').needsUpdate = true
       }
     },

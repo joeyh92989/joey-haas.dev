@@ -10,8 +10,10 @@ import { wholeBookcase } from './sections.js'
  * the downward tilt in degrees, and the half-width of the frame at the
  * look-at point, so the field of view follows the canvas's aspect.
  *
- * The tally board and the cover wall come in later stories (#758, #759): add
- * their ids and views to `PROP_VIEWS` and `targetView` then.
+ * The cover wall (#758) replaces the plain zoom on a games target (All games and
+ * each section): `wallView` is its camera view, which `cameraGoal` takes from the
+ * layout the page computed (`room/coverWall.js`), keyed by the target's id. The
+ * tally board comes in #759: add its id and view to `PROP_VIEWS` then.
  */
 
 /**
@@ -104,6 +106,11 @@ export function targetIds(sections = []) {
   return ['all', ...sections.map((s) => s.id), ...PROP_IDS]
 }
 
+/** Whether `id` is a games target (All games or a section), which shows the cover wall. */
+export function isWallTarget(id, sections = []) {
+  return id === 'all' || sections.some((s) => s.id === id)
+}
+
 /** Whether `id` is a target the room has. A prop is one with no plan too. */
 export function isTarget(id, sections = []) {
   return typeof id === 'string' && targetIds(sections).includes(id)
@@ -148,6 +155,8 @@ const HASH_ASPECT = 1.6
  * @param {object|null} input.plan
  * @param {Array} input.sections
  * @param {number} input.aspect
+ * @param {{ view: object }|null} [input.wall] The cover wall's layout
+ *   (`layoutWall`): on a games target its view replaces the plain zoom.
  * @returns {{ key: string, view: object }}
  */
 export function cameraGoal({
@@ -158,8 +167,14 @@ export function cameraGoal({
   plan,
   sections,
   aspect,
+  wall = null,
 }) {
   if (inShelf) return { key: 'shelf', view: shelfView(bounds, panZ) }
+  if (wall && isWallTarget(target, sections)) {
+    // The wall's frame holds its widest page, so a page turn is no new goal.
+    const r = (n) => Math.round(n * 100) / 100
+    return { key: `wall:${target}@${r(wall.view.halfW)}`, view: wall.view }
+  }
   const view = targetView(target, { plan, sections, aspect })
   if (view) {
     // The key holds the view's rounded place and size (at a fixed aspect, so

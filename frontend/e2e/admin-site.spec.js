@@ -354,14 +354,14 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     cover_url: cover,
     tags: [],
   }))
-  async function load(page, query) {
+  async function load(page, query, more = []) {
     const fixture = JSON.parse(
       readFileSync(
         resolve(import.meta.dirname, 'fixtures/snapshot/items.json'),
         'utf8',
       ),
     )
-    const items = [...fixture, ...n64]
+    const items = [...fixture, ...n64, ...more]
     await page.route('**/snapshot/items.json', (route) =>
       route.fulfill({ json: items }),
     )
@@ -468,11 +468,124 @@ test.describe('3D shelf zoom rail on a desktop', () => {
   test('3D shelf zoom: ?at=n64 opens on the console', async ({ page }) => {
     test.setTimeout(90_000)
     const rail = await load(page, '&at=n64')
+    // The 3D page loads slowly on CI (software GL): wait for the rail first.
+    await expect(rail).toBeVisible({ timeout: 30_000 })
     await expect(rail.locator('[aria-current]')).toHaveText(/N64/)
     await expect(rail).toContainText('In the console: Body Harvest')
     await expect(
       page.getByRole('button', { name: 'Back to the room' }),
     ).toBeVisible()
+  })
+
+  // #758: a games section lifts its cases onto ledges, a page at a time. The
+  // canvas is software GL, so this asserts the DOM around it (the page
+  // controls, the keyboard's one line, the drawer) and not pixels, and runs
+  // under reduced motion so the cases cut to their ledges.
+  test.describe('cover wall', () => {
+    test.use({ reducedMotion: 'reduce' })
+
+    test('3D shelf wall: a section, paging, the keyboard, the drawer and Escape', async ({
+      page,
+    }) => {
+      test.setTimeout(150_000)
+      // Six more on the fixture console make 37, which is two pages of 33.
+      const more = Array.from({ length: 6 }, (_, i) => ({
+        ...n64[0],
+        id: `33333333-cccc-4ccc-8ccc-00000000000${i}`,
+        slug: `console-extra-${i}`,
+        title: `Console Extra ${i}`,
+        platform: 'Fixture Console',
+        platforms: ['Fixture Console'],
+      }))
+      const rail = await load(page, '', more)
+      await expect(page.locator('#shelf3d-stage canvas')).toBeVisible({
+        timeout: 30_000,
+      })
+      const header = page.locator('[data-wall-header]')
+      await expect(header).toHaveCount(0)
+
+      // A small section is one page.
+      await rail.getByRole('button', { name: 'Nintendo 64, 7 games' }).click()
+      await expect(header).toContainText('Nintendo 64')
+      await expect(header).toContainText('7')
+      await expect(header).not.toContainText('Page')
+      await expect(
+        page.getByRole('button', { name: 'Next page' }),
+      ).toBeDisabled()
+
+      // A big one pages: the buttons turn it, and stop at either end.
+      await rail
+        .getByRole('button', { name: 'Fixture Console, 37 games' })
+        .click()
+      await expect(header).toContainText('Page 1 of 2')
+      await expect(
+        page.getByRole('button', { name: 'Previous page' }),
+      ).toBeDisabled()
+      await page.getByRole('button', { name: 'Next page' }).click()
+      await expect(header).toContainText('Page 2 of 2')
+      await expect(
+        page.getByRole('button', { name: 'Next page' }),
+      ).toBeDisabled()
+      await page.getByRole('button', { name: 'Previous page' }).click()
+      await expect(header).toContainText('Page 1 of 2')
+
+      // The keyboard: one tab stop, arrows move a highlight (read out as one
+      // line), Page Down turns the page and Enter opens the cover.
+      const keys = page.locator('[data-wall-keys]')
+      await expect(keys).toHaveAccessibleName(/Fixture Console: \d+ covers/)
+      await keys.focus()
+      const line = page.locator('[role="status"]').first()
+      await expect(line).toContainText('No. ')
+      const first = await line.innerText()
+      await page.keyboard.press('ArrowRight')
+      await expect(line).not.toHaveText(first)
+      await page.keyboard.press('PageDown')
+      await expect(header).toContainText('Page 2 of 2')
+      await page.keyboard.press('PageUp')
+      await expect(header).toContainText('Page 1 of 2')
+      await page.keyboard.press('Enter')
+      const drawer = page.getByRole('link', { name: 'Open the game page' })
+      await expect(drawer).toBeVisible()
+      // The list shows the same game as selected.
+      await expect(
+        page.getByRole('listbox').locator('[aria-selected="true"]'),
+      ).toHaveCount(1)
+
+      // Escape steps back: the drawer and shown case, then the wall, then the room.
+      await page.keyboard.press('Escape')
+      await expect(drawer).toHaveCount(0)
+      await expect(header).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(header).toHaveCount(0)
+      await expect(rail.locator('[aria-current]')).toHaveText(/Whole room/)
+    })
+
+    test('3D shelf wall: Escape from the keyboard group puts focus on the rail', async ({
+      page,
+    }) => {
+      test.setTimeout(90_000)
+      const rail = await load(page, '')
+      await rail.getByRole('button', { name: 'Nintendo 64, 7 games' }).click()
+      const keys = page.locator('[data-wall-keys]')
+      await keys.focus()
+      await page.keyboard.press('Escape')
+      await expect(page.locator('[data-wall-header]')).toHaveCount(0)
+      await expect(
+        rail.getByRole('button', { name: /Whole room/ }),
+      ).toBeFocused()
+    })
+
+    test('3D shelf wall: Dim finished is on the 3D toolbar', async ({
+      page,
+    }) => {
+      test.setTimeout(90_000)
+      const rail = await load(page, '')
+      await rail.getByRole('button', { name: 'Nintendo 64, 7 games' }).click()
+      const dim = page.getByRole('button', { name: 'Dim finished' })
+      await expect(dim).toHaveAttribute('aria-pressed', 'false')
+      await dim.click()
+      await expect(dim).toHaveAttribute('aria-pressed', 'true')
+    })
   })
 })
 

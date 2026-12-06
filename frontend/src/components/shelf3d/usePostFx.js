@@ -25,9 +25,10 @@ export function grainSeed(now, reduced) {
  * @param {object} options
  * @param {{ taps: number, msaa: number, bloom: number }} options.tier
  * @param {string} options.theme `'light'` or `'dark'`.
- * @param {{ current: { amount: number, dist: number } }} options.focus
+ * @param {{ current: { amount: number, dist: number, wall?: number } }} options.focus
  *   The show view's pull, written by `RoomCases`: `amount` 0 to 1 and the
- *   shown case's distance from the camera.
+ *   shown case's distance from the camera; `wall` is how far the cover wall
+ *   is up (#758), which pulls the bloom down.
  * @param {boolean} options.reduced
  * @param {(frame: object) => void} [options.onFrame]
  */
@@ -80,9 +81,14 @@ export function usePostFx({ tier, theme, focus, reduced, onFrame }) {
       gl.render(scene, state.camera)
       return
     }
-    const { amount, dist } = focus.current
+    const { amount, dist, wall = 0 } = focus.current
     const now = performance.now()
-    fx.render(delta, { amount, dist, seed: grainSeed(now, reduced) })
+    fx.render(delta, {
+      amount,
+      dist,
+      wall,
+      seed: grainSeed(now, reduced),
+    })
     const { calls, triangles } = gl.info.render
     onFrame?.({
       now,
