@@ -585,6 +585,13 @@ export const spine = {
     showAll: 'Show all',
     overview: 'Overview',
     overviewCharts: 'Status, ratings and finishes',
+    /** The Overview's "Finished, by" card. */
+    finishedBy: {
+      title: 'Finished, by',
+      tabs: 'Group the finished games by',
+      of: (finished, total) => `${finished} of ${total}`,
+      note: 'The bar is the games on the shelf; the fill is how many I have finished. A name opens that list.',
+    },
     behind: 'Behind the shelf:',
     behindLine: (titles, stores, refreshed, stale) =>
       `Catalog of ${titles} titles · ${stores} stores watched${refreshed ? ` · refreshed ${refreshed}` : ''}${stale ? ` · ${spine.shelf.behindStale}` : ''}.`,

@@ -24,6 +24,8 @@ export const SHELF_PARAMS = [
   'q',
   'status',
   'platform',
+  'decade',
+  'studio',
   'tag',
   'want',
   'show',
@@ -52,6 +54,10 @@ export function parseShelfParams(params) {
   if (STATUS_ORDER.includes(status)) filters.status = status
   const platform = params.get('platform')
   if (platform) filters.platform = platform
+  const decade = params.get('decade')
+  if (/^\d{3}0s$/.test(decade ?? '')) filters.decade = decade
+  const studio = params.get('studio')
+  if (studio) filters.studio = studio
   const groups = tagGroupsOf('game')
   for (const entry of params.getAll('tag')) {
     const [group, tag] = entry.split('/')
@@ -108,6 +114,8 @@ export function writeShelfParams(current, state) {
   if (query !== '') next.set('q', query)
   if (filters.status) next.set('status', filters.status)
   if (filters.platform) next.set('platform', filters.platform)
+  if (filters.decade) next.set('decade', filters.decade)
+  if (filters.studio) next.set('studio', filters.studio)
   for (const group of tagGroupsOf('game')) {
     if (filters[group.key])
       next.append('tag', `${group.key}/${filters[group.key]}`)

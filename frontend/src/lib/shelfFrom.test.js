@@ -192,3 +192,19 @@ describe('describeFrom', () => {
     expect(describeFrom(readFrom('sort=added'))).toBeNull()
   })
 })
+
+describe('decade and studio in from', () => {
+  it('builds, reads, filters and describes them', () => {
+    const text = buildFrom(params('decade=1990s&studio=Rare&game=x'))
+    expect(text).toBe('decade=1990s&studio=Rare')
+    const state = readFrom(text)
+    expect(state.filters).toEqual({ decade: '1990s', studio: 'Rare' })
+    const items = [
+      { id: 1, year: 1998, creator: 'Rare', title: 'A' },
+      { id: 2, year: 1998, creator: 'Nintendo', title: 'B' },
+      { id: 3, year: 2004, creator: 'Rare', title: 'C' },
+    ]
+    expect(listFromState(items, state).map((i) => i.id)).toEqual([1])
+    expect(describeFrom(state)).toEqual(['1990s', 'by Rare'])
+  })
+})

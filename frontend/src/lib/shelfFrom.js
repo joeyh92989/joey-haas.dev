@@ -128,6 +128,8 @@ export function describeFrom(state) {
     if (tag) pieces.push(tag.label)
   }
   if (filters.platform) pieces.push(filters.platform)
+  if (filters.decade) pieces.push(filters.decade)
+  if (filters.studio) pieces.push(`by ${filters.studio}`)
   if (query?.trim()) pieces.push(`“${query.trim()}”`)
   const option = SHELF_SORTS.find((entry) => entry.value === sort?.value)
   if (option && option.value !== 'added') {

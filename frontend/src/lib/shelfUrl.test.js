@@ -165,3 +165,21 @@ describe('the time-to-beat sort', () => {
     })
   })
 })
+
+describe('decade and studio filters', () => {
+  it('reads them, and drops a decade that is not one', () => {
+    expect(parse('decade=1990s&studio=Rare').filters).toEqual({
+      decade: '1990s',
+      studio: 'Rare',
+    })
+    expect(parse('decade=nineties').filters).toEqual({})
+    expect(parse('decade=&studio=').filters).toEqual({})
+  })
+
+  it('writes them and round-trips', () => {
+    const filters = { decade: '1990s', studio: 'Rare Ltd' }
+    const text = write({ filters })
+    expect(text).toBe('decade=1990s&studio=Rare+Ltd')
+    expect(parse(text).filters).toEqual(filters)
+  })
+})

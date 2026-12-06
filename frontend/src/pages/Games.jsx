@@ -6,6 +6,7 @@ import {
   useSearchParams,
 } from 'react-router'
 import CoverKey from '../components/CoverKey.jsx'
+import FinishedBy from '../components/FinishedBy.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import NowPlaying from '../components/NowPlaying.jsx'
@@ -486,6 +487,7 @@ export default function Games() {
                           byStatus={stats.by_status}
                           headingLevel={3}
                         />
+                        <FinishedBy items={items} headingLevel={3} />
                         {hasRatings && (
                           <RatingHistogram
                             histogram={stats.rating_histogram}
