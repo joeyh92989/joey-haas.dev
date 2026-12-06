@@ -50,7 +50,7 @@ const ITEMS = [
   { id: 'm1', type: 'movie', title: 'A Movie', status: 'finished' },
 ]
 
-function setup(items = ITEMS, path = '/shelf/games') {
+function setup(items = ITEMS, path = '/shelf/games', options = undefined) {
   vi.mocked(readSnapshot).mockImplementation(async (name) =>
     name === 'items' ? items : null,
   )
@@ -58,7 +58,7 @@ function setup(items = ITEMS, path = '/shelf/games') {
   const wrapper = ({ children }) => (
     <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
   )
-  return renderHook(() => useGamesShelf(), { wrapper })
+  return renderHook(() => useGamesShelf(options), { wrapper })
 }
 
 async function ready(options) {
@@ -157,7 +157,7 @@ describe('useGamesShelf', () => {
     expect(hook.result.current.filtered).toBe(true)
   })
 
-  it('keeps wanted rows out of the grid, the chips and the counts', async () => {
+  it('keeps unplayed wanted rows out of the grid, the chips and the counts', async () => {
     const hook = await ready()
     const status = hook.result.current.groups.find((g) => g.key === 'status')
     expect(status.options.find((o) => o.value === 'backlog').count).toBe(1)
@@ -172,6 +172,56 @@ describe('useGamesShelf', () => {
       'w-want',
     ])
     expect(hook.result.current.toggles).toEqual([])
+  })
+
+  describe('a game I no longer own', () => {
+    const SOLD = game('s-sold', {
+      title: 'Sold Game',
+      status: 'finished',
+      wanted: true,
+    })
+    const WITH_SOLD = [...ITEMS, SOLD]
+
+    it('stays in the grid when played, and leaves the want list', async () => {
+      const hook = await ready([WITH_SOLD])
+      expect(ids(hook)).toContain('s-sold')
+      expect(hook.result.current.items.map((i) => i.id)).toContain('s-sold')
+      expect(hook.result.current.wantedItems.map((i) => i.id)).toEqual([
+        'w-want',
+      ])
+      const status = hook.result.current.groups.find((g) => g.key === 'status')
+      expect(status.options.find((o) => o.value === 'finished').count).toBe(2)
+    })
+
+    it('is left out of the owned-only list', async () => {
+      const hook = await ready([WITH_SOLD])
+      expect(hook.result.current.ownedItems.map((i) => i.id).sort()).toEqual([
+        'a-new',
+        'b-old',
+        'c-mid',
+      ])
+    })
+
+    it('ownedOnly keeps it out of items, ordered and visible', async () => {
+      const hook = await ready([WITH_SOLD, '/shelf/games', { ownedOnly: true }])
+      const result = hook.result.current
+      for (const list of [result.items, result.ordered, result.visible]) {
+        expect(list.map((i) => i.id)).not.toContain('s-sold')
+      }
+    })
+
+    it('ownedOnly ignores show=want and never writes it', async () => {
+      const hook = await ready([
+        WITH_SOLD,
+        '/shelf/games?show=want',
+        { ownedOnly: true },
+      ])
+      expect(hook.result.current.show).toBe('owned')
+      expect(hook.result.current.search).toBe('')
+      act(() => hook.result.current.setShow('want'))
+      expect(hook.result.current.show).toBe('owned')
+      expect(hook.result.current.search).toBe('')
+    })
   })
 
   it('reads ?show=want and an older ?want=1, and settles the URL on show=want', async () => {

@@ -29,7 +29,8 @@ VITE_DAILY_SALT=ci npm run build && npm run e2e
   build when fewer than 30 games are eligible for the daily puzzle
   (`MIN_POOL` in `src/lib/daily.js`).
 - `stats.json` carries the full shape `Games.jsx` reads, not just the
-  fields the shape check requires.
+  fields the shape check requires, `finished_owned` (finished games I still
+  own, never above `owned`) included.
 - `comics.json` is the comics shelf's body (`GET /api/public/comics`), with one
   title of each kind and each row's `kind`, `volumes_owned`, `volumes_unnumbered` and
   `volume_numbers`, and its `stats` (`books_owned`, `volumes_missing`,

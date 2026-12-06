@@ -141,6 +141,7 @@ export default function Games() {
     liveItems,
     retry,
     items,
+    ownedItems,
     wantedItems,
     show,
     setShow,
@@ -312,7 +313,7 @@ export default function Games() {
         <TabsList aria-label={copy.tabs.label}>
           <TabsTrigger value="owned">
             {copy.tabs.owned}
-            <TabCount value={items.length} />
+            <TabCount value={stats?.owned ?? ownedItems.length} />
           </TabsTrigger>
           <TabsTrigger value="want">
             {copy.tabs.want}
@@ -377,7 +378,11 @@ export default function Games() {
                 {layout === 'spines' ? (
                   <SpineKey />
                 ) : (
-                  <CoverKey statuses={false} />
+                  <CoverKey statuses={false}>
+                    {items.some((item) => item.wanted) && (
+                      <li>{copy.key.noLongerOwn}</li>
+                    )}
+                  </CoverKey>
                 )}
               </ResultBar>
 

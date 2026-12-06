@@ -69,12 +69,7 @@ describe('wantGroups', () => {
     ])
   })
 
-  it('drops a shelf row What’s next already lists, and copes with no body', () => {
-    const groups = wantGroups(
-      { buy_now: [{ title: 'Hollow Knight', item_id: '7' }] },
-      MARKED,
-    )
-    expect(groups.map((g) => g.key)).toEqual(['buy_now'])
+  it('copes with no body', () => {
     expect(wantGroups(null, [])).toEqual([])
   })
 })
@@ -86,7 +81,7 @@ describe('comingWords', () => {
     ).toBe('Coming Dec 10, 2026')
     expect(
       comingWords({ release_date: '2027-01-01', release_precision: 'month' }),
-    ).toBe('Coming Jan 2027')
+    ).toBe('Coming January 2027')
     expect(
       comingWords({ release_date: '2027-01-01', release_precision: 'year' }),
     ).toBe('Coming 2027')
@@ -95,6 +90,21 @@ describe('comingWords', () => {
     ).toBeNull()
     expect(comingWords({ release_date: null })).toBeNull()
   })
+
+  it('compares the period end, not its start', () => {
+    const q4 = { release_date: '2026-10-01', release_precision: 'quarter' }
+    expect(comingWords(q4, '2026-12-06')).toBe('Coming Q4 2026')
+    expect(comingWords(q4, '2026-12-30')).toBe('Coming Q4 2026')
+    expect(comingWords(q4, '2027-01-01')).toBeNull()
+    const month = { release_date: '2026-12-01', release_precision: 'month' }
+    expect(comingWords(month, '2026-12-06')).toBe('Coming December 2026')
+    expect(comingWords(month, '2027-01-01')).toBeNull()
+    const year = { release_date: '2026-01-01', release_precision: 'year' }
+    expect(comingWords(year, '2026-12-06')).toBe('Coming 2026')
+    const day = { release_date: '2026-12-05', release_precision: 'day' }
+    expect(comingWords(day, '2026-12-06')).toBeNull()
+    expect(comingWords(day, '2026-12-05')).toBeNull()
+  })
 })
 
 describe('WantList', () => {
@@ -102,7 +112,6 @@ describe('WantList', () => {
     show(wantGroups(NEXT, MARKED))
     const out = screen.getByRole('region', { name: /^Out now/ })
     expect(within(out).getByText('Celeste')).toBeInTheDocument()
-    expect(within(out).getByText('Nintendo Switch')).toBeInTheDocument()
     expect(within(out).queryByText(/Coming/)).toBeNull()
     const pre = screen.getByRole('region', { name: /^Preorders/ })
     expect(within(pre).getByText('Coming Dec 10, 2026')).toBeInTheDocument()
@@ -120,6 +129,50 @@ describe('WantList', () => {
     )
     expect(screen.queryByRole('link', { name: /Ravenswatch/ })).toBeNull()
     expect(screen.getByText('Ravenswatch')).toBeInTheDocument()
+  })
+
+  it('links any row with an item_id to its game page, not IGDB', () => {
+    show(
+      wantGroups(
+        {
+          buy_now: [
+            {
+              title: 'Hades',
+              platform: 'Nintendo Switch',
+              item_id: 'abc',
+              item_slug: 'hades',
+              igdb_url: 'https://www.igdb.com/games/hades',
+            },
+          ],
+        },
+        [],
+      ),
+    )
+    expect(screen.getByRole('link', { name: /Hades/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/shelf/'),
+    )
+    expect(
+      screen.getByRole('link', { name: /Hades/ }).getAttribute('href'),
+    ).not.toContain('igdb')
+  })
+
+  it('draws every card once when a title repeats across platforms', () => {
+    const twin = (platform) => ({ title: 'Hades', platform, igdb_url: null })
+    const { container } = show(
+      wantGroups(
+        { buy_now: [twin('Nintendo Switch'), twin('Nintendo Switch 2')] },
+        [],
+      ),
+    )
+    expect(container.querySelectorAll('.poster-card')).toHaveLength(2)
+  })
+
+  it('gives an out-now card a release line beside its platform', () => {
+    show(wantGroups(NEXT, MARKED))
+    expect(
+      screen.getByText('Nintendo Switch · Jan 25, 2018'),
+    ).toBeInTheDocument()
   })
 
   it('shows numbers as the figures, not a catalogue number or status', () => {

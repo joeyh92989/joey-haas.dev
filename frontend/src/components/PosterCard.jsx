@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { spine } from '../content/spine.js'
 import { statusLabel } from '../lib/shelf.js'
 import { comingLabel, formatMark } from '../lib/cardMarks.js'
 import CoverImage from './CoverImage.jsx'
@@ -97,6 +98,8 @@ export default function PosterCard({
     ? (item.caught_up && statusLabels.caughtUp) || statusLabels[item.status]
     : statusLabel(item.status, item.type)
   const meta = [item.year, item.creator].filter(Boolean).join(' · ')
+  // Played and no longer owned: the page keeps the game, the card says so.
+  const noLongerOwn = item.wanted === true && item.status !== 'backlog'
   const mark = formatMark(item)
   const coming = comingLabel(item)
 
@@ -184,6 +187,11 @@ export default function PosterCard({
           {meta && (
             <p className={cx('poster-meta muted', POSTER_META)}>{meta}</p>
           )}
+          {noLongerOwn && (
+            <p className={cx('poster-meta muted', POSTER_META)}>
+              {spine.shelf.noLongerOwn}
+            </p>
+          )}
           {/* Admin rows only: a public row has no is_public at all. */}
           {item.is_public === false && (
             <p className={cx('poster-private', POSTER_PRIVATE)}>Private</p>
@@ -249,6 +257,11 @@ export default function PosterCard({
       {run}
       <Rating rating={item.rating} className="block mt-[0.15rem] w-max" />
       {meta && <p className={cx('poster-meta muted', POSTER_META)}>{meta}</p>}
+      {noLongerOwn && (
+        <p className={cx('poster-meta muted', POSTER_META)}>
+          {spine.shelf.noLongerOwn}
+        </p>
+      )}
       {/* Only an admin row says it is private; a public row has no
           is_public at all. Never hover-only: it is the state, not a control. */}
       {item.is_public === false && (

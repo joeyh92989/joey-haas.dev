@@ -537,6 +537,8 @@ export const spine = {
   },
   /** The Games page's labelled controls, result count, key and paging. */
   shelf: {
+    /** A played game that left the shelf: the card says so in words. */
+    noLongerOwn: 'No longer own',
     groupShow: 'Show',
     groupStatus: 'Status',
     sort: 'Sort',
@@ -560,6 +562,7 @@ export const spine = {
       finishedTwice: 'Finished twice',
       backlog: 'Backlog (no mark)',
       favorite: 'Favorite',
+      noLongerOwn: 'No longer own: sold or given away',
     },
     titles: (count, noun = 'title', plural = `${noun}s`) =>
       `${count} ${count === 1 ? noun : plural}`,

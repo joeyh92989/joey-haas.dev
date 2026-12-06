@@ -62,7 +62,8 @@ import { carriedSearch, viewLinkClick } from '../lib/viewSwitch.js'
 export default function Shelf3D() {
   usePageTitle(shelf3dPage.headTitle)
   const [webgl] = useState(hasWebGL)
-  const shelf = useGamesShelf()
+  // The bookcase holds what I own: no sold games, and no Want list tab.
+  const shelf = useGamesShelf({ ownedOnly: true })
   const { itemsRead, failed, liveItems, retry, ordered, visible, numbers } =
     shelf
   // The cozy room replaces the scene for admins (and `?flags=shelf3dRoom` in dev).

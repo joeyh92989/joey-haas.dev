@@ -87,7 +87,7 @@ tab shows only while the build's snapshot holds a public row of that type.
 | Catalogue number | `CatalogueNumber` | "No. 007": decorative (`aria-hidden`), mono, on a record card's strip, **collections only**, plus the one place a game's own page repeats it: the `RecordHeader` strip, from `shelf_number` (the API's number, the same rule as `lib/catalogue.js`; none on a snapshot preview, and then none is drawn). Still decorative. A want-list card has no number. It never stands in for a title or an id, and no page draws one by hand. |
 | Status mark | `StatusMark` | A small outlined square with three fills: `live` is the highlighter (`--highlight`), `active` (playing or reading) is `--status-active` green, `finished` is ink (`--text`); every other status stays outlined. **Always with its word beside it**: colour never carries the meaning alone. The word's text colour is `--text-2`, never `--accent`. It is for a record card's status; the words and colours of a thing's state on the shelf (owned, read, missing) stay with `StatePill` on the detail pages; the public Games and Comics cards are `RecordCard`s whose strip holds the number and a `StatusMark` (`active` draws green; the spine key names all three). The Closet Week's day states (projected, pinned, worn, not planned) are words first: a glyph (◇ ◆ ✓ ○) only repeats the word and is hidden from a screen reader. |
 | Record header | `RecordHeader` | The top of a game's page, drawn as its `RecordCard`: a strip with No. NNN (`shelf_number`, left) and the heart and `StatusMark` with its word (right); then the cover, the title, "Released Sep 30, 1998 · Studio" (or "Coming Dec 10, 2026") and my rating, large. The only detail page with a catalogue number. Controls (the owner's Edit link) go under the rating. |
-| Facts rail | `FactsRail` | The game page's facts as a labelled list beside About: released, studio, my copy, platforms, tags, community score and IGDB's time to beat (labelled as IGDB's). Chips stay plain text in wave A. Rows come from `lib/recordFacts.js`. |
+| Facts rail | `FactsRail` | The game page's facts as a labelled list beside About: released, studio, my copy, platforms, tags, community score and IGDB's time to beat (labelled as IGDB's). Chips stay plain text in wave A. The rows are built in `pages/Item.jsx` (copy, platforms, tags, time to beat, played); `lib/recordFacts.js` words only the release row, by the period's end (`releaseEnd` in `lib/releaseWords.js`). |
 | Account menu | `AccountMenu` | The admin's one place for who is signed in, View site and Sign out (#503). The `jh` mark at the head of the rail is its button (labelled Account) on a desktop; on a phone it is a 44px rounded-square quiet button, the mark and a caret, at the left of the segment row, with the panel below. A real `button` with `aria-expanded`, `aria-controls` and the name "Account, <email>"; the panel is a plain list, never `role="menu"`. Escape, a press outside and tabbing out close it; Sign out has no confirm, reads "Signing out…" and ignores a second press, and a failure is a `role="alert"` line in the open panel. No page adds its own sign-out or View site link, and the sidebar and phone foot are gone. Words in `adminCopy.shell`. The shell's layout (frame, rail, page list, tab bar, segments, badges, panel, gate) is utilities in `components/adminShellClasses.js` (#536); the old `index.css` is deleted, and no stylesheet has an `.admin-rail`, `.admin-tabs` or `.acct-*` rule. |
 | Dialog | `Sheet` | The one modal (CLAUDE.md), and the only `role="dialog"`: the card action sheet on touch renders through it. A non-modal panel, such as the inline add drawer, is a labelled `aside`, not a dialog. |
 | Destructive confirm | `ConfirmDelete` (`ShelfConfirm` for rows) | Asks in place, never in a browser dialog, and names the row and what goes with it, with the real counts (`lib/deleteDetail.js`, words in `content/shelfDelete.js`). A delete that cannot read the counts does not go ahead. |
@@ -166,15 +166,23 @@ public and admin lists.
 
 ## Games: Owned and Want list
 
-(#767.) The Games page has two tabs (`Tabs`, "Owned" and "Want list", each with
-its count), written to the URL as `show=want` with replace, like the other
-keys. The main grid, "N games", the chips and the figures count owned games
-only. Finished reads "58 of the 109 I own" (`finished_owned` over `owned`) and
-adds "N I no longer own" when the two counts differ. The Want list is
-`WantList`: What's next's Out now, Preorders, Later and Not on cartridge yet,
-then shelf games marked wanted, each a loose poster with cover, title,
-platform and "Coming <date>". It has no catalogue number and no status mark,
-and its figures row shows the want counts.
+(#767, D9.) The Games page has two tabs (`Tabs`, "Owned" and "Want list", each
+with its count), written to the URL as `show=want` with replace, like the other
+keys. The Owned tab's count is the owned count (`stats.owned`). The grid, its
+"N games", the chips and the sort cover the games I own plus the games I played
+and no longer own (`owned_format = none`, status not backlog): those cards say
+"No longer own" in words under the title, and the cover key gains the same
+entry. They count in Finished, not in Owned. Finished reads "58 of the 109 I
+own" (`finished_owned` over `owned`) and adds "N I no longer own" when the two
+counts differ. The Want list is `WantList`: What's next's Out now, Preorders,
+Later and Not on cartridge yet, then shelf games marked wanted and unplayed
+(status backlog), each a loose poster with cover, title, platform and either
+"Coming <date>" or, for a game already out, its date in the meta line. A row
+with an `item_id` links to its game page, the rest to IGDB. Release dates are
+compared by the period's end, so a Q4 2026 release is Coming through Dec 31. It
+has no catalogue number and no status mark, and its figures row shows the want
+counts. The 3D bookcase holds owned games only (`useGamesShelf({ ownedOnly })`)
+and never carries `show`.
 
 ## Shelf details
 

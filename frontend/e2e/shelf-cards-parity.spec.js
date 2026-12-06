@@ -76,6 +76,30 @@ test.describe('Games: Owned and Want list', () => {
     await expect(page.getByText(/^No\. \d/)).toHaveCount(0)
   })
 
+  test('a played game I no longer own stays in the grid with a word, not on the list', async ({
+    page,
+    openRoute,
+  }) => {
+    await mockNext(page)
+    const sold = {
+      ...game,
+      id: '11111111-aaaa-4aaa-8aaa-0000000000ff',
+      slug: 'sold-fixture',
+      title: 'Sold Fixture',
+      status: 'finished',
+      wanted: true,
+    }
+    await page.route('**/snapshot/items.json', (route) =>
+      route.fulfill({ json: [...items, sold] }),
+    )
+    await openRoute('/shelf/games?q=Sold+Fixture', 'light')
+    const card = page.locator('.poster-card', { hasText: 'Sold Fixture' })
+    await expect(card).toBeVisible()
+    await expect(card.getByText('No longer own')).toBeVisible()
+    await page.getByRole('tab', { name: /^Want list/ }).click()
+    await expect(page.getByText('Sold Fixture')).toHaveCount(0)
+  })
+
   test('an old ?want=1 URL lands on the Want list', async ({
     page,
     openRoute,

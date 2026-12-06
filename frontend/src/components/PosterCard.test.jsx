@@ -25,6 +25,24 @@ function renderCard(props = {}) {
 }
 
 describe('PosterCard', () => {
+  it.each([
+    ['record card', { number: 3 }],
+    ['loose poster', {}],
+  ])(
+    'says "No longer own" in words on a played game I sold (%s)',
+    (_, props) => {
+      const { unmount } = renderCard({
+        ...props,
+        item: { ...ITEM, wanted: true },
+      })
+      expect(screen.getByText('No longer own')).toBeInTheDocument()
+      unmount()
+      // Unplayed wants never reach a card; an owned game carries no mark.
+      renderCard({ ...props, item: { ...ITEM, wanted: false } })
+      expect(screen.queryByText('No longer own')).toBeNull()
+    },
+  )
+
   it('tags an admin row that is private, and never a public row', () => {
     const { unmount } = renderCard({ item: { ...ITEM, is_public: false } })
     expect(screen.getByText('Private')).toBeInTheDocument()

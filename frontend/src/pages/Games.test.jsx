@@ -1613,6 +1613,32 @@ describe('Games: owned and want list', () => {
     expect(screen.queryByRole('button', { name: /^Want\b/ })).toBeNull()
   })
 
+  it('keeps a played game I no longer own in the grid, marked, and out of Owned', async () => {
+    const sold = {
+      ...WANTED,
+      id: '10',
+      title: 'Sold Quest',
+      status: 'finished',
+    }
+    stubApi({
+      items: [...ITEMS, WANTED, sold],
+      stats: { ...STATS, owned: 2 },
+      next: NEXT,
+    })
+    await renderReady()
+
+    expect(gridTitles()).toEqual(['Sold Quest', 'Gloomhaven', 'Dune'])
+    expect(screen.getByText('3 games')).toBeInTheDocument()
+    expect(screen.getAllByText('No longer own')).toHaveLength(1)
+    expect(screen.getByRole('tab', { name: /^Owned/ })).toHaveTextContent('2')
+    expect(screen.getByText(/No longer own: sold or given away/)).toBeVisible()
+    // Only the unplayed want is on the list.
+    await userEvent.click(screen.getByRole('tab', { name: /^Want list/ }))
+    const marked = screen.getByRole('region', { name: /^Marked on the shelf/ })
+    expect(within(marked).getByText('Hollow Knight')).toBeInTheDocument()
+    expect(within(marked).queryByText('Sold Quest')).toBeNull()
+  })
+
   it('words the Finished tile over the games I own', async () => {
     stubApi({
       stats: {
@@ -1644,7 +1670,8 @@ describe('Games: owned and want list', () => {
 
     const owned = screen.getByRole('tab', { name: /^Owned/ })
     expect(owned).toHaveAttribute('aria-selected', 'true')
-    expect(owned).toHaveTextContent('2')
+    // The tab counts what I own (stats.owned), as the figures do.
+    expect(owned).toHaveTextContent('1')
     // 1 Out now + 1 preorder + 1 marked on the shelf.
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: /^Want list/ })).toHaveTextContent(

@@ -457,12 +457,29 @@ describe('Item', () => {
       'aria-hidden',
       'true',
     )
+    // The old rating tile's "9 / 10" figure is gone with the tiles.
+    expect(screen.queryByText('9 / 10')).not.toBeInTheDocument()
     const rail = within(document.querySelector('.item-facts'))
     expect(rail.getByText('93 / 100 (IGDB)')).toBeInTheDocument()
     expect(rail.getByText('512 votes')).toBeInTheDocument()
     expect(rail.getByText('Finished 2 times')).toBeInTheDocument()
     expect(rail.getByText('Jan 2, 2026 → Jun 12, 2026')).toBeInTheDocument()
   })
+
+  it.each(['movie', 'boardgame'])(
+    'keeps the cover-and-tiles layout for a %s',
+    async (type) => {
+      stubItem({ type, title: 'Hades' })
+      await renderReady()
+      expect(document.querySelector('.item-record')).toBeNull()
+      expect(document.querySelector('.item-facts')).toBeNull()
+      expect(document.querySelector('.item-head')).not.toBeNull()
+      expect(screen.getByText('My rating')).toBeInTheDocument()
+      // Year and creator stay under the title, and the description shows.
+      expect(screen.getByText('2020 · Supergiant Games')).toBeInTheDocument()
+      expect(screen.getByText('Defy the god of the dead.')).toBeInTheDocument()
+    },
+  )
 
   it('spans the dated finishes in the Played fact', async () => {
     stubItem({ finishes: ['2024-03-09', '2026-06-12'] })

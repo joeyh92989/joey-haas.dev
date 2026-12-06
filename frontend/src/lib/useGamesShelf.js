@@ -36,6 +36,10 @@ const TAG_LIMITS = { play_style: 8 }
  * snapshot-then-live read, the games, their catalogue numbers, the search,
  * filter and sort state, the filter chips and the visible list.
  *
+ * `ownedOnly` (the 3D page) leaves the sold games out of `items` too, and
+ * ignores the Owned / Want list tab: `show` stays 'owned' and never reaches the
+ * URL, since the 3D page has no Want list.
+ *
  * Call it before any early return: it computes everything unconditionally,
  * and with no items yet everything is empty.
  *
@@ -45,8 +49,9 @@ const TAG_LIMITS = { play_style: 8 }
  * `?q=` while mounted (the site search's no-match link) replaces the query.
  *
  * @returns {object} `itemsRead`, `statsRead`, `stats`, `failed`, `liveItems`,
- *   `retry`; `items` (the owned games: wanted rows are left out) and
- *   `wantedItems` (the games marked wanted); `show`/`setShow` (the Owned or
+ *   `retry`; `items` (the grid's games: owned, plus played games I no longer
+ *   own), `ownedItems` (only what I own, for the 3D bookcase) and
+ *   `wantedItems` (games marked wanted and unplayed: the Want list's); `show`/`setShow` (the Owned or
  *   Want list tab, `?show=want`); `numbers` (id to catalogue number, over
  *   every game); `query`/`setQuery`, `filters`/`setFilters`, `sort`/`setSort`,
  *   `seed`/`setSeed`, `dim`/`setDim` (Dim finished),
@@ -55,15 +60,19 @@ const TAG_LIMITS = { play_style: 8 }
  *   `ordered` (all games in the current sort order and seed, ignoring the
  *   query and filters), `filtered`, `pagingKey`; `reset()` (filters and query to defaults).
  */
-export function useGamesShelf() {
+export function useGamesShelf({ ownedOnly = false } = {}) {
   const itemsRead = useSnapshotThenLive('items')
   const statsRead = useSnapshotThenLive('stats')
   const allItems = itemsRead.data ?? NO_ITEMS
   const games = allItems.filter((item) => item.type === 'game')
-  // The want list is its own view (`WantList`): wanted rows are not owned, so
-  // they never reach the grid, the counts or the chips.
-  const items = games.filter((item) => !item.wanted)
-  const wantedItems = games.filter((item) => item.wanted)
+  // A game I no longer own (`wanted`: owned_format none) is one of two things.
+  // Played (status not backlog) it stays in the Owned grid, marked "No longer
+  // own", since it is still part of my history. Unplayed it is a want, and
+  // belongs to the Want list. The 3D bookcase holds only what I own.
+  const isWant = (item) => item.wanted && item.status === 'backlog'
+  const ownedItems = games.filter((item) => !item.wanted)
+  const items = ownedOnly ? ownedItems : games.filter((item) => !isWant(item))
+  const wantedItems = games.filter(isWant)
   const stats = statsRead.data
   const failed = itemsRead.failed
   const liveItems = itemsRead.live
@@ -91,7 +100,8 @@ export function useGamesShelf() {
   const [game, setGame] = useState(fromUrl.game)
   const [at, setAt] = useState(fromUrl.at)
   // Which tab of the page: 'owned' (the default) or 'want'.
-  const [show, setShow] = useState(fromUrl.show)
+  const [shownTab, setShow] = useState(fromUrl.show)
+  const show = ownedOnly ? 'owned' : shownTab
 
   const state = { query, filters, sort, seed, dim, game, at, show }
   const urlText = searchParams.toString()
@@ -197,6 +207,7 @@ export function useGamesShelf() {
     liveItems,
     retry,
     items,
+    ownedItems,
     wantedItems,
     show,
     setShow,

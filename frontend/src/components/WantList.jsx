@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
 import { spine } from '../content/spine.js'
 import { cx } from '../lib/cx.js'
-import { itemPath } from '../lib/spinePaths.js'
+import { itemPath, itemRowPath } from '../lib/spinePaths.js'
+import { releaseWords } from '../lib/releaseWords.js'
 import { comingWords } from '../lib/wantGroups.js'
 import CoverImage from './CoverImage.jsx'
 import EmptyState from './EmptyState.jsx'
@@ -28,13 +29,18 @@ export function wantTotal(groups) {
 }
 
 /**
- * A row of one want group as the grid wants it: a stable `id`, since What's
+ * A row of one want group as the grid wants it: a stable `finish_key` (PosterGrid's key), since What's
  * next rows carry none (and a game can be on both Switches).
  */
 function keyed(group) {
   return group.rows.map((row, index) => ({
     ...row,
-    id: row.item_id ?? row.id ?? `${group.key}-${index}`,
+    finish_key: [
+      group.key,
+      row.item_id ?? row.id ?? row.title,
+      row.platform ?? row.platforms?.[0] ?? '',
+      index,
+    ].join('|'),
     marked: group.key === 'marked',
   }))
 }
@@ -43,14 +49,21 @@ function keyed(group) {
  * One game I want: a loose poster with the cover, title, platform and, for a
  * release still ahead, "Coming <date>". No catalogue number and no status
  * mark, since it is not on the shelf. A What's next row links to its IGDB page
- * (an outside link); a game marked wanted on the shelf links to its page here;
- * a row with neither is not a link.
+ * (an outside link); a game marked wanted on the shelf, or a What's next row
+ * with an `item_id`, links to its page here; a row with neither is not a link.
  *
  * @param {{row: object}} props
  */
 function WantCard({ row }) {
   const coming = comingWords(row)
   const platform = row.platform ?? row.platforms?.[0] ?? null
+  // Out now: the date stands in for the ribbon, as What's next's meta line.
+  const meta = [
+    platform,
+    !coming && row.release_date ? releaseWords(row) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const body = (
     <>
       <span className={cx('poster-art', POSTER_ART)}>
@@ -71,6 +84,10 @@ function WantCard({ row }) {
         <Link to={itemPath(row)} className={link}>
           {body}
         </Link>
+      ) : row.item_id ? (
+        <Link to={itemRowPath(row)} className={link}>
+          {body}
+        </Link>
       ) : row.igdb_url ? (
         <a href={row.igdb_url} className={link} rel="noreferrer noopener">
           {body}
@@ -78,9 +95,7 @@ function WantCard({ row }) {
       ) : (
         <div className={link}>{body}</div>
       )}
-      {platform && (
-        <p className={cx('poster-meta muted', POSTER_META)}>{platform}</p>
-      )}
+      {meta && <p className={cx('poster-meta muted', POSTER_META)}>{meta}</p>}
     </div>
   )
 }

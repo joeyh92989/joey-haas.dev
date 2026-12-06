@@ -30,3 +30,39 @@ export function releaseWords(row) {
   if (row.release_precision === 'month') return MONTH.format(date)
   return dayWords(row.release_date)
 }
+
+/**
+ * The last day of a release's period as `YYYY-MM-DD`: a year ends Dec 31, a
+ * quarter on its last month's end, a month on its last day, a day is itself.
+ * The `release_date` of a coarse release is the START of its period, so
+ * comparing it with today calls a Q4 release "out" on Oct 1. Mirrors the
+ * backend's `physical_sources/release_rules.period_end`.
+ *
+ * @param {{release_date: string, release_precision?: string|null}} row
+ * @returns {string}
+ */
+export function releaseEnd(row) {
+  const [year, month] = row.release_date.split('-').map(Number)
+  const pad = (n) => String(n).padStart(2, '0')
+  const lastOf = (m) => new Date(Date.UTC(year, m, 0)).getUTCDate()
+  if (row.release_precision === 'year') return `${year}-12-31`
+  if (row.release_precision === 'quarter') {
+    const last = Math.ceil(month / 3) * 3
+    return `${year}-${pad(last)}-${lastOf(last)}`
+  }
+  if (row.release_precision === 'month')
+    return `${year}-${pad(month)}-${lastOf(month)}`
+  return row.release_date
+}
+
+/**
+ * Dated, and its period has not ended by `today` (`YYYY-MM-DD`): the backend's
+ * `is_upcoming`. An undated row is not upcoming.
+ *
+ * @param {{release_date?: string|null, release_precision?: string|null}} row
+ * @param {string} today
+ * @returns {boolean}
+ */
+export function isUpcoming(row, today) {
+  return Boolean(row.release_date) && releaseEnd(row) > today
+}

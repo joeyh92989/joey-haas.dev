@@ -6,7 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-06
 
-- [Games](/shelf/games) now splits into Owned and Want list. Finished says how many of the games I own I have finished, and each game page opens with its number, its status and a column of facts.
+- [Games](/shelf/games) splits into Owned and Want list, Finished says how many of my games I've finished, and each game page opens with its number, status and a facts column.
 
 ## 2026-12-05
 

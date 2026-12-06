@@ -953,6 +953,9 @@ function ItemView({
   onMark,
 }) {
   const isComic = item.type === 'comic'
+  // Games get the record sheet (header and Facts rail); movies, board games
+  // and comics keep the cover-and-tiles head.
+  const isGame = item.type === 'game'
   // The detail's comic block; the snapshot preview has none.
   const comic = detail && isComic ? item.comic : null
   const run = comic ? publicRun(item) : null
@@ -961,6 +964,7 @@ function ItemView({
   const withIssues = kind === 'run' || kind === 'both'
   const description =
     detail && item.description ? plainText(item.description) : ''
+  const meta = [item.year, item.creator].filter(Boolean).join(' · ')
   const copy = copyFact(item)
   // What it is, in the type's curated groups, then where it exists: tags and
   // platforms are separate labelled rows and never mix. The copy on the shelf
@@ -1005,7 +1009,7 @@ function ItemView({
     <article className={cx('item-page', PAGE_WRAP)}>
       <ShelfTrail trail={itemTrail(item.title, isComic)} />
 
-      {!isComic && (
+      {isGame && (
         <>
           <RecordHeader item={item} statusWords={statusInWords(item)}>
             {signedIn && (
@@ -1058,7 +1062,7 @@ function ItemView({
         </>
       )}
 
-      {isComic && (
+      {!isGame && (
         <>
           <div className={cx('item-head', DETAIL_HEAD)}>
             <div className={cx('item-cover', DETAIL_COVER)}>
@@ -1071,9 +1075,9 @@ function ItemView({
             </div>
             <div className={cx('item-heading', DETAIL_HEADING)}>
               <PageHeader
-                kicker={comicKicker(item)}
+                kicker={isComic ? comicKicker(item) : null}
                 title={item.title}
-                lede={null}
+                lede={isComic ? null : meta || null}
                 ledeClassName="muted m-0 text-muted-foreground"
                 className="[&_h1]:m-0 [&_h1]:mb-1 [&_.kicker]:mb-1"
               />
@@ -1135,6 +1139,14 @@ function ItemView({
                 </div>
               ))}
             </dl>
+          )}
+
+          {description && !comic && (
+            <Description
+              text={description}
+              expanded={expanded}
+              onToggle={onToggleDescription}
+            />
           )}
 
           <Tiles item={item} detail={detail} />

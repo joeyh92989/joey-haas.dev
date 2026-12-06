@@ -1,10 +1,11 @@
-import { releaseWords } from './releaseWords.js'
+import { isUpcoming, releaseWords } from './releaseWords.js'
 import { localToday } from './statusMoves.js'
 
 /**
  * A game's release as the record page words it.
  *
- * A date after today reads "Coming Dec 10, 2026", otherwise "Released Sep 30,
+ * A release whose period has not ended by today (a Q4 2026 release is coming
+ * through Dec 31) reads "Coming Dec 10, 2026", otherwise "Released Sep 30,
  * 1998", as precisely as it is known (year only when only a year is). With no
  * release date the item's `year` stands in; with neither, there is nothing to
  * say.
@@ -16,7 +17,7 @@ import { localToday } from './statusMoves.js'
 export function releaseFact(item, today = localToday()) {
   if (item.release_date) {
     return {
-      label: item.release_date > today ? 'Coming' : 'Released',
+      label: isUpcoming(item, today) ? 'Coming' : 'Released',
       value: releaseWords(item),
     }
   }
