@@ -114,10 +114,7 @@ def test_true_client_ip_then_the_socket():
         (f"{ITEM}/vol-12", f"{ITEM}/vol-12"),
         ("/shelf/year/2026/", "/shelf/year/2026"),
         ("/shelf/journal/2026-10/", "/shelf/journal/2026-10"),
-        ("/blog/how-my-shelf-works#top", "/blog/how-my-shelf-works"),
         ("/stats", "/stats"),
-        ("/til/", "/til"),
-        ("/til/render-rewrites-need-the-slash", "/til/render-rewrites-need-the-slash"),
         ("/shelf/comics/", "/shelf/comics"),
         ("/shelf/games/", "/shelf/games"),
         # An item named by its slug (#479), with and without a comic suffix.
@@ -146,7 +143,7 @@ def test_a_public_path_is_kept_in_one_form(path, expected):
         "/spine/next",
         "/spine/0b7c6f3e-1111-4c1c-9a50-000000000001",
         "/collection",
-        "/blog/../admin",
+        "/shelf/../admin",
         "about",
         "/" + "a" * 250,
         None,
@@ -401,7 +398,7 @@ def test_every_public_route_in_the_app_is_counted():
     """A page added to the router without an allowlist entry would be
     refused by the beacon in silence (it still answers 204)."""
     routes = _public_routes(APP_JSX.read_text())
-    assert "/stats" in routes and "/til/a-sample-slug" in routes
+    assert "/stats" in routes and "/travel/a-sample-slug" in routes
     missing = [path for path in routes if normalise_path(path) != path]
     assert missing == []
 

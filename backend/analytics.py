@@ -72,8 +72,6 @@ _EXACT_PATHS = frozenset(
         "/colophon",
         "/stats",
         "/daily",
-        "/blog",
-        "/til",
         "/travel",
         "/shelf",
         "/shelf/comics",
@@ -109,8 +107,6 @@ _PATTERNS = (
     re.compile(r"/shelf/lists/[a-z0-9]+(?:-[a-z0-9]+)*"),
     re.compile(r"/shelf/year/\d{4}"),
     re.compile(r"/shelf/journal/\d{4}-\d{2}"),
-    re.compile(r"/blog/[a-z0-9]+(?:-[a-z0-9]+)*"),
-    re.compile(r"/til/[a-z0-9]+(?:-[a-z0-9]+)*"),
     re.compile(r"/travel/[a-z0-9]+(?:-[a-z0-9]+)*"),
 )
 # Referrers the public /stats page may name: search engines and the big

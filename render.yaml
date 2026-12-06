@@ -12,9 +12,8 @@ services:
     # prerender-lib.mjs (prerender-lib.test.mjs checks). An existing file is
     # served before any rule, so /about/ and the assets are unaffected.
     # No placeholders: a rewrite to a file the build did not write (a draft,
-    # a mistyped slug) serves an empty 200, not the SPA (seen on 2026-10-19
-    # with /blog/:slug), so each published post gets its own rule. Item and
-    # year pages change between deploys and stay on the catch-all.
+    # a mistyped slug) serves an empty 200, not the SPA (seen on 2026-10-19).
+    # Item and year pages change between deploys and stay on the catch-all.
     # The three /spine rules are the tracker's pre-rename URLs: the build
     # writes their heads (legacyRoutes), so links shared before the move to
     # /shelf keep their previews, and the app redirects the visitor. Feed
@@ -66,31 +65,6 @@ services:
         source: /daily
         destination: /daily/index.html
       - type: rewrite
-        source: /blog
-        destination: /blog/index.html
-      # Pre-rename slug (#483): a visitor or shared link lands on the new post.
-      - type: redirect
-        source: /blog/how-spine-works
-        destination: /blog/how-my-shelf-works
-      - type: rewrite
-        source: /blog/how-my-shelf-works
-        destination: /blog/how-my-shelf-works/index.html
-      - type: rewrite
-        source: /til
-        destination: /til/index.html
-      - type: rewrite
-        source: /til/render-rewrites-need-the-slash
-        destination: /til/render-rewrites-need-the-slash/index.html
-      - type: rewrite
-        source: /til/profile-before-parallelizing-ci
-        destination: /til/profile-before-parallelizing-ci/index.html
-      - type: rewrite
-        source: /til/deploy-hook-2xx-is-not-a-deploy
-        destination: /til/deploy-hook-2xx-is-not-a-deploy/index.html
-      - type: rewrite
-        source: /til/guard-state-writes-on-the-server
-        destination: /til/guard-state-writes-on-the-server/index.html
-      - type: rewrite
         source: /spine
         destination: /spine/index.html
       - type: rewrite
@@ -99,6 +73,20 @@ services:
       - type: rewrite
         source: /spine/how
         destination: /spine/how/index.html
+      # The Blog and TIL sections are gone (2026-12-06); their old addresses
+      # go home. Fixed destination, so no slash loop. Ahead of the catch-all.
+      - type: redirect
+        source: /blog
+        destination: /
+      - type: redirect
+        source: /blog/*
+        destination: /
+      - type: redirect
+        source: /til
+        destination: /
+      - type: redirect
+        source: /til/*
+        destination: /
       - type: rewrite
         source: /*
         destination: /index.html

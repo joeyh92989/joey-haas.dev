@@ -64,41 +64,27 @@ check_equals "GET /about (deep link)" "$(http_status "$SITE_URL/about")" "200"
 check_equals "GET /projects (deep link)" "$(http_status "$SITE_URL/projects")" "200"
 check_equals "GET /nonsense-path (SPA 404)" "$(http_status "$SITE_URL/nonsense-path")" "200"
 
-# NOTE: a plain "GET /blog returns 200" check would be worthless here. The SPA
-# rewrite serves index.html for every unmatched path, so any URL returns 200
-# whether or not the route exists — the /nonsense-path check above already
-# proves the rewrite works. Blog routing is verified in the browser instead.
+# NOTE: a plain "GET /<route> returns 200" check would be worthless here. The
+# SPA rewrite serves index.html for every unmatched path, so any URL returns
+# 200 whether or not the route exists; the /nonsense-path check above already
+# proves the rewrite works.
 #
-# feed.xml is different: it is a real file in dist/, and Render skips rewrite
-# rules for paths where a resource exists. So its content type distinguishes a
-# genuinely served feed from the SPA fallback, and a 200 alone does not.
+# Feeds are different: a feed is a real file in dist/, and Render skips
+# rewrite rules for paths where a resource exists. So its content type
+# distinguishes a genuinely served feed from the SPA fallback.
 #
-# The same holds for the client-side /spine* and /collection redirects to
-# /shelf*: they are verified in the browser after deploy, not here.
-feed_type="$(curl -s -o /dev/null -m 90 -w '%{content_type}' "$SITE_URL/feed.xml")"
-case "$feed_type" in
-  *xml*) report_pass "feed.xml served as XML" "$feed_type" ;;
-  *) report_fail "feed.xml served as XML" "got '$feed_type' — likely the SPA fallback" ;;
-esac
+# The client-side /spine* and /collection redirects to /shelf* are verified in
+# the browser after deploy, not here.
 
-feed="$(curl -s -m 90 "$SITE_URL/feed.xml")"
-if printf '%s' "$feed" | grep -q '<channel>' && printf '%s' "$feed" | grep -q "$SITE_URL"; then
-  report_pass "feed.xml is a well-formed channel" "contains <channel> and site URL"
-else
-  report_fail "feed.xml is a well-formed channel" "missing <channel> or site URL"
-fi
-
-# TIL's feed is a real file too, written whether or not a note is published.
-til_feed_type="$(curl -s -o /dev/null -m 90 -w '%{content_type}' "$SITE_URL/til/feed.xml")"
-case "$til_feed_type" in
-  *xml*) report_pass "/til/feed.xml served as XML" "$til_feed_type" ;;
-  *) report_fail "/til/feed.xml served as XML" "got '$til_feed_type' — likely the SPA fallback" ;;
-esac
-if curl -s -m 90 "$SITE_URL/til/feed.xml" | grep -q '<channel>'; then
-  report_pass "/til/feed.xml is a channel" "contains <channel>"
-else
-  report_fail "/til/feed.xml is a channel" "missing <channel>"
-fi
+# The removed Blog and TIL sections redirect home (render.yaml). curl does not
+# follow the redirect, so the status and Location are the check.
+for gone in /blog /til; do
+  gone_resp="$(curl -s -o /dev/null -m 90 -w '%{http_code} %{redirect_url}' "$SITE_URL$gone")"
+  case "$gone_resp" in
+    "301 $SITE_URL/") report_pass "GET $gone redirects home" "$gone_resp" ;;
+    *) report_fail "GET $gone redirects home" "got '$gone_resp', want '301 $SITE_URL/'" ;;
+  esac
+done
 
 # The shelf's feed is a real file at both its URL and the pre-rename one,
 # which is in subscribers' readers; neither may fall to the SPA.
@@ -137,8 +123,6 @@ stats_title="$(curl -s -m 90 "$SITE_URL/stats" | grep -o '<title>[^<]*</title>')
 check_equals "GET /stats has its own prerendered title" "$stats_title" "<title>Stats · Joey Haas</title>"
 daily_title="$(curl -s -m 90 "$SITE_URL/daily" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /daily has its own prerendered title" "$daily_title" "<title>Daily game · My Shelf</title>"
-til_title="$(curl -s -m 90 "$SITE_URL/til" | grep -o '<title>[^<]*</title>')"
-check_equals "GET /til has its own prerendered title" "$til_title" "<title>TIL · Joey Haas</title>"
 # The pre-rename URL keeps its preview, with the canonical on /shelf.
 check_equals "GET /spine/next (legacy) has a /shelf canonical" \
   "$(curl -s -m 90 "$SITE_URL/spine/next" | grep -o '<link rel="canonical"[^>]*>')" \
