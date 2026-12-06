@@ -33,6 +33,8 @@ missing before we get to the 3D view."
 | D4 | Lists and fuller stats are in. The public diary and completion level are not. |
 | D5 | A public take is in, as a new public field written on purpose. Notes and journal stay private. |
 | D6 | Series progress is parked. A hand-made list covers it meanwhile. |
+| D7 | Direction **B (record sheet) with A's Owned / Want list tabs** (the designer's recommendation, Joey agreed). |
+| D8 | The Want list tab shows What's next's wants (buy now, preorders, later, not on cartridge yet) as cards in the shelf's language, plus any shelf game marked wanted. Found in planning: 0 of 109 shelf games are marked wanted on production; the real want list is What's next's (8 / 13 / 11 / 10 on 2026-12-06). What's next keeps Tonight's pick and the store detail. |
 
 ## Scope
 
@@ -54,7 +56,25 @@ missing before we get to the 3D view."
 
 ## Mockups
 
-`mockups/2026-12-06-shelf-cards-parity/` (gitignored). Pending: the designer builds 2–3 directions, and Joey picks one in engaged mode.
+`mockups/2026-12-06-shelf-cards-parity/` (gitignored), `index.html` links all three.
+
+- **Chosen: `b-record-sheet.html`, with the Owned / Want list `Tabs` from `a-in-place.html`.** Shots: `shots/b-{game,game-playing,game-upcoming,lists,list-page}-{1280,390}-{dark,light}.png` and `shots/a-{list,want}-{1280,390}-{dark,light}.png`.
+- **Rejected:**
+  - A on its own: the game page gets long and flat, the take is easy to miss, and previous/next is a scroll away.
+  - C (browse drawer): the largest build, with two renderings of a game to keep in step, and phones get none of it. Its drawer can follow later, built from B's blocks.
+- **Designer's calls kept:**
+  - The take never appears on a grid card.
+  - Figures are worded in the first person ("58 of the 109 I own").
+  - A wanted card carries no catalogue number.
+  - The breadcrumb's words stay; only its Games link carries the list state.
+  - Only platforms on the shelf become links.
+  - List ranks are plain numerals.
+- **Design-system changes this needs** (`docs/design-system.md`):
+  - A catalogue number on a game page's record header (today "collections only").
+  - `NeighbourStrip` on a detail page (today sub-detail only).
+  - Name and feature rows for "Want list" and "Lists".
+  - Lists page rules and their admin twin (wave C).
+  - A game-page chip for a tag the list hides (one matching over half the shelf) stays plain text, not a link (my call).
 
 ## Open questions
 
@@ -65,6 +85,46 @@ missing before we get to the 3D view."
 
 `scripts/smoke.sh` pins the public items and stats shapes, so any new public field (lists, take) is checked against its `PRIVATE_KEYS` match on keys (CLAUDE.md, "Smoke red right after a deploy").
 
-## Plan
+## Plan: wave A (#767)
 
-Written after the direction is chosen.
+Waves B (#768) and C (#769) get their plans after wave A ships, from the same mockup.
+Every task: Sonnet, tests first, lint and format clean before its commit.
+
+**T1. Backend figures and the number** (`backend/public.py`, `backend/tests/`)
+- Stats gain `finished_owned`: finished games whose `owned_format` is not `none`, public rows of the type.
+- The public item detail gains `shelf_number`: the game's place among public games of its type, oldest `created_at` first, ties by id. This is the same rule as `lib/catalogue.js`, tested against it on shared fixtures.
+- **Naming:** the key is not `catalogue_number`. Smoke's `PRIVATE_KEYS` matches `catalogue_[a-z_]*` (`scripts/smoke.sh:303`), so that name would turn smoke red with nothing leaked.
+- No migration.
+- Accept when: pytest covers a wanted finished game being left out of `finished_owned`, and the number staying stable under the type filter.
+
+**T2. Owned only in the grid; honest figures** (`lib/shelfFigures.js`, `useGamesShelf.js`, `Games.jsx`, `lib/shelfUrl.js`)
+- Wanted rows leave the grid, the counts, the chip counts and the result bar.
+- The Want toggle and the `want` URL key go. An old `?want=1` maps to `?show=want`.
+- Figures: Finished stays `by_status.finished`. Its line reads "58 of the 109 I own (53%)" from `finished_owned / owned`, plus "· N I no longer own" when the two counts differ.
+- Accept when: Vitest covers the figures with both bases, and the grid holds no wanted row.
+
+**T3. Owned / Want list tabs** (new `WantList.jsx`, `Games.jsx`, `shelfUrl.js`)
+- `Tabs` under the page header: "Owned" with its count, "Want list" with its count. URL `show=want`, written with replace like the other keys.
+- The Want list reads `/api/public/next` and groups its games: Out now (`buy_now`), Preorders, Later, Not on cartridge yet, plus shelf rows marked wanted.
+- Each card shows cover, title, platform, and a "Coming <date>" or release line. No number, no status mark. It links to the game on IGDB when `igdb_url` is set, and is not a link otherwise.
+- A cold API shows the waking line (the What's next page's pattern), and an empty group is left out.
+- The figures row swaps to the want counts.
+- Accept when: it matches `shots/a-want-*`, and the tabs work by keyboard with axe clean.
+
+**T4. Game page record header and facts rail (B's frame)** (`Item.jsx`, new `RecordHeader.jsx`, `FactsRail.jsx`)
+- **Header:** a strip with No. NNN (`shelf_number`), the status mark and its word, and the heart.
+- **Body:** title; "Released Sep 30, 1998 · Studio", or "Coming Dec 10, 2026"; then the rating, large.
+- **Below:** About as the main column, and a Facts rail of released, studio, my copy, platforms, tags, community score and IGDB's time to beat (labelled as IGDB's). Chips stay plain in this wave.
+- Kept as they are: Played, the admin edit and playthrough table, More from this shelf, and the snapshot and waking states.
+- Accept when: it matches `shots/b-game*-{1280,390}-{dark,light}` minus the wave B and C pieces (activity, lists, take, previous/next), and the existing Item tests are updated, not deleted.
+
+**T5. Docs, e2e, changelog**
+- `docs/design-system.md`: the rule changes listed under Mockups (wave A's share).
+- `frontend/changelog.md`: one bullet.
+- e2e: the Want tab, and the game page header.
+- Visual baselines regenerated. Screenshots at 1280 and 390 in both themes, compared with the chosen shots.
+
+**Ship notes**
+- No migration.
+- New public keys: `finished_owned` and `shelf_number`, both checked against `PRIVATE_KEYS`.
+- Smoke pins the shelf and item pages' titles; none change.
