@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-06
 
+- [Lists](/shelf/lists): ordered lists of games with a note on each, a "Finished, by" breakdown on Games with decade and studio filters, and a short take on game pages.
 - [Games](/shelf/games) splits into Owned and Want list, Finished says how many of my games I've finished, and each game page opens with its number, status and a facts column.
 - [Games](/shelf/games): a game page steps to the previous and next game in the list you came from, its tags and platforms link back to the shelf, and each game shows the days I played it. The shelf sorts by time to beat, and search finds tags and years.
 
