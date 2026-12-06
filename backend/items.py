@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
@@ -126,6 +126,13 @@ class TagIn(BaseModel):
 class ItemPatch(BaseModel):
     """Every field optional: most edits change exactly one thing."""
 
+    @field_validator("take", mode="before")
+    @classmethod
+    def _trim_take(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
     type: ItemType | None = None
     title: str | None = Field(default=None, min_length=1, max_length=500)
     status: ItemStatus | None = None
@@ -138,6 +145,8 @@ class ItemPatch(BaseModel):
     external_source: str | None = Field(default=None, max_length=20)
     external_id: str | None = Field(default=None, max_length=50)
     favorite: bool | None = None
+    # A one-line opinion (migration 0036): trimmed, empty clears it.
+    take: str | None = Field(default=None, max_length=200)
     started_at: date | None = None
     finished_at: date | None = None
     times_completed: int | None = Field(default=None, ge=0)
@@ -259,6 +268,7 @@ class ItemOut(BaseModel):
     external_source: str | None
     external_id: str | None
     favorite: bool
+    take: str | None = None
     started_at: date | None
     finished_at: date | None
     times_completed: int

@@ -1151,3 +1151,12 @@ only while its item is public. Admin routes stay keyed by id.
   skips the ORM's `onupdate`, and an earlier transaction can commit after a
   later one. Anything new the body reads must join the fingerprint, or the
   page serves it stale. A restored "never" shows at the next UTC midnight.
+
+## Shelf lists and the take (migration 0036)
+
+`shelf_lists` / `shelf_list_entries` (position unique per list, note <= 200) and `items.take`
+(<= 200, trimmed, empty clears). Admin: `shelf_lists.py` under `/api/lists` (CRUD; `PUT
+/{id}/entries` replaces the whole ordered set in one transaction). Public: `public_lists.py`,
+`GET /api/public/lists[/{slug}]`; only public lists and public items, positions renumbered 1..N
+over what is shown, and the entry note is published as `entry_note` (smoke's `PRIVATE_KEYS`
+matches `note`). `PublicItemOut` gains `take`; the detail gains `lists`. No server cache.
