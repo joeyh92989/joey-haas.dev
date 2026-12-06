@@ -175,3 +175,93 @@ test.describe('Game page: record header and Facts rail', () => {
     )
   })
 })
+
+// Wave B (#767): the game page walks the list it was opened from, its chips
+// link back to the shelf, and Activity counts days.
+const FROM_LIST = '/shelf/games?tag=play_style/shooter&sort=title&dir=asc'
+const PLAY_DAYS = ['2026-11-02', '2026-11-03', '2026-11-09', '2026-11-20']
+
+async function mockDetail(page, extra = {}) {
+  await page.route('**/api/public/items/*', (route) => {
+    const id = route.request().url().split('/').pop().split('?')[0]
+    const row = items.find((item) => item.id === id)
+    return row
+      ? route.fulfill({ json: { ...row, ...extra } })
+      : route.fulfill({ status: 404, json: {} })
+  })
+}
+
+test.describe('Game page: browsing the list it came from', () => {
+  test('previous / next keep the list, the crumb returns to it, a tag chip links to the shelf', async ({
+    page,
+    openRoute,
+  }) => {
+    await mockDetail(page)
+    await openRoute(FROM_LIST, 'light')
+    const cards = page.locator('.poster-card a')
+    await expect(cards.first()).toBeVisible()
+    const total = await cards.count()
+    expect(total).toBeGreaterThan(2)
+    await cards.first().click()
+    await expect(page).toHaveURL(/from=/)
+    await expect(page.getByText(/^In:/)).toContainText('Shooter')
+    const nav = page.getByRole('navigation', { name: 'Games in this list' })
+    await expect(nav).toContainText(`1 of ${total}`)
+    await expect(nav.getByRole('link', { name: /Previous/ })).toHaveCount(0)
+    await nav.getByRole('link', { name: /Next/ }).click()
+    await expect(nav).toContainText(`2 of ${total}`)
+    await expect(page).toHaveURL(/from=/)
+    await expect(nav.getByRole('link', { name: /Previous/ })).toBeVisible()
+    // A tag chip opens the shelf narrowed to it.
+    const chip = page
+      .getByRole('region', { name: 'Facts' })
+      .getByRole('link')
+      .first()
+    await chip.click()
+    await expect(page).toHaveURL(/\/shelf\/games\?.*(tag|platform)=/)
+    await page.goBack()
+    await page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Games' })
+      .click()
+    await expect(page).toHaveURL(/\/shelf\/games\?.*tag=play_style/)
+    await expect(page).toHaveURL(/sort=title/)
+  })
+
+  test('the sort offers Time to beat', async ({ page, openRoute }) => {
+    await openRoute('/shelf/games', 'light')
+    const sort = page.getByLabel('Sort')
+    await expect(
+      sort.locator('option', { hasText: 'Time to beat' }),
+    ).toHaveCount(1)
+  })
+
+  test('search finds a game by tag', async ({ page, openRoute }) => {
+    await openRoute('/shelf/games?q=sci-fi', 'light')
+    await expect(page.locator('.poster-card').first()).toBeVisible()
+  })
+
+  for (const theme of ['light', 'dark']) {
+    test(`Activity counts days, never hours or minutes, and the page is axe clean (${theme})`, async ({
+      page,
+      openRoute,
+    }) => {
+      await mockDetail(page, {
+        play_days: PLAY_DAYS,
+        last_played_on: PLAY_DAYS.at(-1),
+      })
+      await openRoute(
+        `/shelf/${GAME}/?from=${encodeURIComponent('tag=play_style/shooter')}`,
+        theme,
+      )
+      const panel = page.getByRole('region', { name: 'Activity' })
+      await expect(panel).toBeVisible()
+      await expect(panel).toContainText('Days played')
+      await expect(panel).toContainText('4')
+      await expect(panel).not.toContainText(/hour|minute/i)
+      await expect(panel.locator('.activity-day-on')).toHaveCount(4)
+      const results = await new AxeBuilder({ page }).analyze()
+      expect(results.violations).toEqual([])
+    })
+  }
+})
