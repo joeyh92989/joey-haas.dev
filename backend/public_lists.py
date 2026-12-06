@@ -42,6 +42,7 @@ class PublicItemList(BaseModel):
     title: str
     position: int
     count: int
+    entry_note: str | None = None
 
 
 async def shown_entries(
@@ -101,11 +102,15 @@ async def lists_of_item(session: AsyncSession, item: Item) -> list[PublicItemLis
     out: list[PublicItemList] = []
     for row in lists:
         entries = shown[row.id]
-        place = next((e.position for e in entries if e.item.id == item.id), None)
-        if place is not None:
+        mine = next((e for e in entries if e.item.id == item.id), None)
+        if mine is not None:
             out.append(
                 PublicItemList(
-                    slug=row.slug, title=row.title, position=place, count=len(entries)
+                    slug=row.slug,
+                    title=row.title,
+                    position=mine.position,
+                    count=len(entries),
+                    entry_note=mine.entry_note,
                 )
             )
     return out

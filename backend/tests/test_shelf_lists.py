@@ -224,7 +224,13 @@ async def test_item_detail_carries_take_and_renumbered_lists(sessionmaker_for_te
         detail = (await client.get(f"/api/public/items/{two}")).json()
         assert detail["take"] == "Perfect pacing"
         assert detail["lists"] == [
-            {"slug": "ranked", "title": "Ranked", "position": 2, "count": 2}
+            {
+                "slug": "ranked",
+                "title": "Ranked",
+                "position": 2,
+                "count": 2,
+                "entry_note": None,
+            }
         ]
         first = (await client.get(f"/api/public/items/{one}")).json()
         assert first["take"] is None
@@ -278,3 +284,95 @@ async def test_public_payloads_hold_no_smoke_private_key(sessionmaker_for_test):
             body = (await client.get(path)).text
             assert re.search(pattern, body) is None, path
         assert '"note"' not in (await client.get("/api/public/lists/best-rpgs")).text
+
+
+async def test_item_detail_lists_carry_the_entry_note(sessionmaker_for_test):
+    one, two = await _items(
+        sessionmaker_for_test, ("One", True, None), ("Two", True, None)
+    )
+    async with client_for(sessionmaker_for_test) as client:
+        await _list(client, [one, two], notes={two: "Best boss fight"})
+        detail = (await client.get(f"/api/public/items/{two}")).json()
+        assert detail["lists"][0]["entry_note"] == "Best boss fight"
+        first = (await client.get(f"/api/public/items/{one}")).json()
+        assert first["lists"][0]["entry_note"] is None
+
+
+async def _typed(factory, title, type=ItemType.GAME, status="backlog", **fields):
+    async with factory() as session:
+        item = Item(type=type, title=title, status=status, slug=title.lower(), **fields)
+        session.add(item)
+        await session.flush()
+        item_id = str(item.id)
+        await session.commit()
+    return item_id
+
+
+async def test_entries_reject_non_games_and_unplayed_wants(sessionmaker_for_test):
+    (game,) = await _items(sessionmaker_for_test, ("Game", True, None))
+    want = await _typed(sessionmaker_for_test, "Wanted", owned_format="none")
+    movie = await _typed(sessionmaker_for_test, "Film", type=ItemType.MOVIE)
+    played_want = await _typed(
+        sessionmaker_for_test,
+        "Sold",
+        owned_format="none",
+        status="finished",
+    )
+    async with client_for(sessionmaker_for_test) as client:
+        made, _ = await _list(client, [game])
+        url = f"/api/lists/{made['id']}/entries"
+        for bad in (want, movie):
+            response = await client.put(
+                url, json={"entries": [{"item_id": game}, {"item_id": bad}]}
+            )
+            assert response.status_code == 422, bad
+            kept = (await client.get(f"/api/lists/{made['id']}")).json()
+            assert [e["item_id"] for e in kept["entries"]] == [game]
+        ok = await client.put(
+            url, json={"entries": [{"item_id": played_want}, {"item_id": game}]}
+        )
+        assert ok.status_code == 200
+
+
+async def test_create_with_a_taken_explicit_slug_is_409(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        first = await client.post("/api/lists", json={"title": "A", "slug": "mine"})
+        assert first.status_code == 201
+        again = await client.post("/api/lists", json={"title": "B", "slug": "mine"})
+        assert again.status_code == 409
+        derived = await client.post("/api/lists", json={"title": "Mine"})
+        assert derived.status_code == 201
+        assert derived.json()["slug"] == "mine-2"
+
+
+async def test_patch_to_a_taken_slug_is_409(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        await client.post("/api/lists", json={"title": "A", "slug": "a"})
+        other = (
+            await client.post("/api/lists", json={"title": "B", "slug": "b"})
+        ).json()
+        clash = await client.patch(f"/api/lists/{other['id']}", json={"slug": "a"})
+        assert clash.status_code == 409
+        kept = (await client.get(f"/api/lists/{other['id']}")).json()
+        assert kept["slug"] == "b"
+
+
+async def test_description_and_entries_are_capped(sessionmaker_for_test):
+    (game,) = await _items(sessionmaker_for_test, ("Game", True, None))
+    async with client_for(sessionmaker_for_test) as client:
+        long = "x" * 1001
+        assert (
+            await client.post("/api/lists", json={"title": "A", "description": long})
+        ).status_code == 422
+        made = (await client.post("/api/lists", json={"title": "A"})).json()
+        assert (
+            await client.patch(f"/api/lists/{made['id']}", json={"description": long})
+        ).status_code == 422
+        ok = await client.patch(
+            f"/api/lists/{made['id']}", json={"description": "x" * 1000}
+        )
+        assert ok.status_code == 200
+        many = [{"item_id": game}] * 501
+        assert (
+            await client.put(f"/api/lists/{made['id']}/entries", json={"entries": many})
+        ).status_code == 422
