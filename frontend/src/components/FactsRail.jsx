@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { cx } from '../lib/cx.js'
 import { badgeVariants } from './ui/badge-variants.js'
 import { CAPTION, CHIP_GROW, PANEL_HEAD } from './detail-classes.js'
@@ -9,6 +10,14 @@ import { CAPTION, CHIP_GROW, PANEL_HEAD } from './detail-classes.js'
  */
 export const FACTS_PANEL =
   'm-0 flex flex-col overflow-hidden rounded-md border border-border bg-card p-4 text-[1rem] text-card-foreground'
+
+/**
+ * A chip that opens the Games page narrowed to it: the chip's own text,
+ * underlined in the accent as the site's links are, and a 44px target on a
+ * phone. The chip's outline stays on the `li`.
+ */
+const CHIP_LINK =
+  'text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center'
 
 /** One row of the rail: a mono label and its value, a hairline between rows. */
 function Row({ label, className, children }) {
@@ -27,7 +36,7 @@ function Row({ label, className, children }) {
 
 /**
  * The facts beside a game's About: release, studio, my copy, platforms, the
- * tag groups (plain chips in this wave), the community score and IGDB's time
+ * tag groups (a chip with a path is a link to the Games page), the community score and IGDB's time
  * to beat, labelled as IGDB's. Rows with nothing to say are left out.
  *
  * @param {object} props
@@ -35,8 +44,9 @@ function Row({ label, className, children }) {
  * @param {string|null} [props.studio]
  * @param {{label: string, value: string}|null} [props.copy] My copy, or the
  *   want-list line.
- * @param {[string, string, [string, string, boolean][]][]} [props.chipGroups]
- *   `[key, label, chips]`, chips `[key, label, muted]`; platforms first.
+ * @param {[string, string, [string, string, boolean, string?][]][]} [props.chipGroups]
+ *   `[key, label, chips]`, chips `[key, label, muted, to?]`; platforms first. A chip with `to` links
+ *   there, one without is plain text.
  * @param {{score: number, votes: number|null}|null} [props.community]
  * @param {[string, string][]} [props.timeToBeat] `[label, figure]` pairs.
  * @param {{finished: string|null, line: string|null}|null} [props.played]
@@ -70,7 +80,7 @@ export default function FactsRail({
         {chipGroups.map(([key, label, chips]) => (
           <Row key={key} label={label}>
             <ul className="item-chips m-0 flex list-none flex-wrap gap-2 p-0">
-              {chips.map(([chipKey, chipLabel, muted]) => (
+              {chips.map(([chipKey, chipLabel, muted, to]) => (
                 <li
                   key={chipKey}
                   className={cx(
@@ -80,7 +90,13 @@ export default function FactsRail({
                     CHIP_GROW,
                   )}
                 >
-                  {chipLabel}
+                  {to ? (
+                    <Link to={to} className={CHIP_LINK}>
+                      {chipLabel}
+                    </Link>
+                  ) : (
+                    chipLabel
+                  )}
                 </li>
               ))}
             </ul>

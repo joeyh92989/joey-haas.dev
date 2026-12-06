@@ -24,6 +24,7 @@ const END = 'flex-none text-[0.8125rem]'
  *   current page last. A last item with a `to`
  *   is a link, not the current page (the trail of a page still loading).
  * @param {string} [props.label] - The nav's accessible name.
+ * @param {string} [props.endClassName] - Extra classes for the end's wrapper.
  * @param {import('react').ReactNode} [props.end] - A control to the right
  *   of the trail (the owner's Edit link). It sits beside the `nav`, not in
  *   it, so the landmark stays a trail.
@@ -32,6 +33,7 @@ export default function Breadcrumb({
   trail,
   label = 'Breadcrumb',
   end = null,
+  endClassName = '',
 }) {
   const last = trail.length - 1
   const nav = (
@@ -57,7 +59,7 @@ export default function Breadcrumb({
   return (
     <div className={`crumbs-bar ${BAR}`}>
       {nav}
-      <div className={`crumbs-end ${END}`}>{end}</div>
+      <div className={`crumbs-end ${END} ${endClassName}`.trim()}>{end}</div>
     </div>
   )
 }
