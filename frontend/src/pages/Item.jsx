@@ -33,17 +33,25 @@ import RecordCard from '../components/RecordCard.jsx'
 import RecordHeader from '../components/RecordHeader.jsx'
 import FactsRail, { FACTS_PANEL } from '../components/FactsRail.jsx'
 import ActivityPanel from '../components/ActivityPanel.jsx'
+import OnTheseLists from '../components/OnTheseLists.jsx'
 import GameNeighbours, {
   NEIGHBOURS_HEIGHT,
 } from '../components/GameNeighbours.jsx'
 import {
   linkableChips,
   neighboursOf,
+  useListWalk,
   platformLink,
   tagLink,
   useGridGames,
 } from '../lib/gameShelf.js'
-import { buildFrom, describeFrom, readFrom } from '../lib/shelfFrom.js'
+import {
+  describeFrom,
+  fromCrumb,
+  isListFrom,
+  readFrom,
+  sanitizeFrom,
+} from '../lib/shelfFrom.js'
 import { releaseFact } from '../lib/recordFacts.js'
 import StatusMark from '../components/StatusMark.jsx'
 import { badgeVariants } from '../components/ui/badge-variants.js'
@@ -341,13 +349,18 @@ function Tiles({ item, detail }) {
  * @param {string|null} title - Null while nothing is known yet.
  * @param {boolean} comic
  * @param {string} [from] - A valid `from` value; the Games crumb carries it.
+ * @param {string|null} [listTitle] - The walked list's title, once loaded.
  */
-function itemTrail(title, comic, from = '') {
+function itemTrail(title, comic, from = '', listTitle = null) {
   const trail = [{ label: spine.name, to: spine.path }]
   // One pattern for every kind: My Shelf / Games or Comics / the title.
   const tab = comic ? spine.tabs.comics : spine.tabs.games
   // The Games crumb returns to the list the game was opened from.
-  trail.push({ label: tab.label, to: from ? `${tab.to}?${from}` : tab.to })
+  trail.push(
+    comic
+      ? { label: tab.label, to: from ? `${tab.to}?${from}` : tab.to }
+      : fromCrumb(from, listTitle),
+  )
   if (title) trail.push({ label: title })
   return trail
 }
@@ -934,11 +947,17 @@ function GameSheet({
   // `from` is untrusted text from the URL: it is read, then written again
   // through the shelf's own serialiser, so only list keys (never game, at,
   // view, show or dim, nor anything else) reach the crumb and the links.
-  const from = buildFrom(new URLSearchParams(searchParams.get('from') ?? ''))
+  const from = sanitizeFrom(searchParams.get('from') ?? '')
   const state = readFrom(from)
-  const where = describeFrom(state)
-  const neighbours = shelf.ready
-    ? neighboursOf(shelf.items, from, item.id)
+  const walk = useListWalk(from)
+  const where = describeFrom(state, walk.title)
+  // A list walk waits on the list's own read (and collapses if it fails);
+  // any other `from` waits on the shelf.
+  const walking = isListFrom(from)
+  const ready = walking ? walk.ready : shelf.ready
+  const gone = walking ? walk.failed : shelf.failed
+  const neighbours = ready
+    ? neighboursOf(shelf.items, from, item.id, walk.items)
     : null
   // Chip links appear when the shelf arrives: until then (or if it never
   // does) every chip is plain text, since only the shelf says which lists exist.
@@ -960,11 +979,11 @@ function GameSheet({
   return (
     <>
       <ShelfTrail
-        trail={itemTrail(item.title, false, from)}
+        trail={itemTrail(item.title, false, from, walk.title)}
         end={
           neighbours ? (
             <GameNeighbours neighbours={neighbours} from={from} />
-          ) : shelf.ready || shelf.failed ? null : (
+          ) : ready || gone ? null : (
             // Space is held only while the shelf is loading: not once it is
             // known to have failed, or that the game is not in the list.
             <div aria-hidden="true" className={NEIGHBOURS_HEIGHT} />
@@ -1009,6 +1028,7 @@ function GameSheet({
             </section>
           )}
           {detail && <ActivityPanel item={item} />}
+          {detail && <OnTheseLists lists={item.lists} />}
         </div>
         <FactsRail
           className={cx(!description && 'min-[901px]:col-start-2')}

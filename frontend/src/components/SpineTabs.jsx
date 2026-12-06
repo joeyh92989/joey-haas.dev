@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { spine } from '../content/spine.js'
-import { hasComics, hasGames } from '../lib/snapshotPresence.js'
+import { hasComics, hasGames, hasLists } from '../lib/snapshotPresence.js'
 import { SPINE_TAB, SPINE_TAB_BADGE, SPINE_TABS } from './sharedClasses.js'
 
 /**
- * Games · Comics · What's next · Year in review · Tour · Daily game,
+ * Games · Comics · Lists · What's next · Year in review · Tour · Daily game,
  * under the My Shelf name on each page (Spine Next spec, C13; Daily from the
  * daily puzzle spec, the one tab outside /shelf). Links, not ARIA tabs: each is its own
  * page with its own URL. Year in review stays current on every year's page.
@@ -19,8 +19,14 @@ import { SPINE_TAB, SPINE_TAB_BADGE, SPINE_TABS } from './sharedClasses.js'
  *   the build-time answer.
  * @param {boolean} [props.comics] Whether to show the Comics tab; defaults to
  *   the build-time answer.
+ * @param {boolean} [props.lists] Whether to show the Lists tab; defaults to
+ *   the build-time answer.
  */
-export default function SpineTabs({ games = hasGames, comics = hasComics }) {
+export default function SpineTabs({
+  games = hasGames,
+  comics = hasComics,
+  lists = hasLists,
+}) {
   const { how } = spine.tabs
   const nav = useRef(null)
   const { pathname } = useLocation()
@@ -67,6 +73,11 @@ export default function SpineTabs({ games = hasGames, comics = hasComics }) {
       {comics && (
         <NavLink className={SPINE_TAB} to={spine.tabs.comics.to}>
           {spine.tabs.comics.label}
+        </NavLink>
+      )}
+      {lists && (
+        <NavLink className={SPINE_TAB} to={spine.tabs.lists.to}>
+          {spine.tabs.lists.label}
         </NavLink>
       )}
       <NavLink className={SPINE_TAB} to={spine.tabs.next.to}>

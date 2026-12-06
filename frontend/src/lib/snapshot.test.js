@@ -150,6 +150,15 @@ describe('isValidSnapshot', () => {
     expect(isValidSnapshot('site-stats', [])).toBe(false)
   })
 
+  it('accepts a lists body: rows with a slug, title, count and covers', () => {
+    const row = { slug: 'best', title: 'Best', count: 2, covers: [] }
+    expect(isValidSnapshot('lists', [])).toBe(true)
+    expect(isValidSnapshot('lists', [row])).toBe(true)
+    expect(isValidSnapshot('lists', [{ ...row, covers: null }])).toBe(false)
+    expect(isValidSnapshot('lists', [{ ...row, count: '2' }])).toBe(false)
+    expect(isValidSnapshot('lists', { items: [] })).toBe(false)
+  })
+
   it('accepts a comics body with its series, stats and weeks', () => {
     const comics = {
       series: [],

@@ -1777,3 +1777,40 @@ describe('Games: owned and want list', () => {
     )
   })
 })
+
+describe('Games: decade and studio filters', () => {
+  const MORE = ITEMS.map((item, index) => ({
+    ...item,
+    year: index === 0 ? 1998 : 2021,
+    creator: index === 0 ? 'Rare' : 'Nintendo',
+  }))
+
+  it('reads them from the URL and Clear filters clears both', async () => {
+    stubApi({ items: MORE })
+    await renderReady('/shelf/games?decade=1990s&studio=Rare')
+    expect(document.querySelector('.resultbar')).toHaveTextContent(
+      '1 of 2 games',
+    )
+    expect(screen.getByRole('button', { name: /^1990s/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: /^Rare/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(gridTitles()).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /^Rare/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
+  it('narrows by a studio chip', async () => {
+    stubApi({ items: MORE })
+    await renderReady()
+    await userEvent.click(screen.getByRole('button', { name: /^Nintendo/ }))
+    expect(gridTitles()).toEqual(['Gloomhaven'])
+  })
+})

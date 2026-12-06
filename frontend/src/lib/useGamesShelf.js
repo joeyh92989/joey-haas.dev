@@ -5,10 +5,12 @@ import { spine } from '../content/spine.js'
 import { catalogueNumbers } from './catalogue.js'
 import {
   countBy,
+  decadeGroup,
   NO_FILTER,
   platformGroup,
   readShelfPref,
   sortItems,
+  studioGroup,
   STATUS_LABEL,
   STATUS_ORDER,
 } from './shelf.js'
@@ -167,6 +169,10 @@ export function useGamesShelf({ ownedOnly = false } = {}) {
   )
   const platforms = platformGroup(items)
   if (platforms) groups.push(platforms)
+  const decades = decadeGroup(items)
+  if (decades) groups.push(decades)
+  const studios = studioGroup(items)
+  if (studios) groups.push(studios)
   const toggles = []
   // Every game in the current order, no search or filter: the 3D shelf lays
   // out all of them and dims the ones `visible` leaves out.

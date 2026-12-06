@@ -281,6 +281,15 @@ describe('fetchSnapshot', () => {
     }
   })
 
+  it('declares lists as optional, holding the body to the index’s shape', () => {
+    const row = { slug: 'best', title: 'Best', count: 1, covers: [] }
+    expect(SNAPSHOTS.lists.path).toBe('/api/public/lists')
+    expect(SNAPSHOTS.lists.required).toBe(false)
+    expect(SNAPSHOTS.lists.valid([row])).toBe(true)
+    expect(SNAPSHOTS.lists.valid([{ ...row, covers: 'x' }])).toBe(false)
+    expect(SNAPSHOTS.lists.valid({})).toBe(false)
+  })
+
   it('declares comics as optional, holding the body to the page’s shape', () => {
     const comics = {
       series: [],

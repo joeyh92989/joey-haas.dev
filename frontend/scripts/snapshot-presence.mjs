@@ -33,11 +33,16 @@ const COUNTS = {
     file: 'comics',
     count: (body) => (Array.isArray(body?.series) ? body.series.length : null),
   },
+  // /shelf/lists shows "No lists yet." with no public list.
+  lists: {
+    file: 'lists',
+    count: (body) => (Array.isArray(body) ? body.length : null),
+  },
 }
 
 /**
  * @param {string} dir The snapshot directory (public/snapshot).
- * @returns {{games: boolean|null, comics: boolean|null}}
+ * @returns {{games: boolean|null, comics: boolean|null, lists: boolean|null}}
  */
 export function snapshotPresence(dir) {
   const presence = {}

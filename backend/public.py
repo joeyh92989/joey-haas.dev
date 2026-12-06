@@ -40,6 +40,7 @@ from models import (
     PlaySession,
     Playthrough,
     PlaythroughOutcome,
+    ShelfList,
 )
 from physical_sources import registry, registry_switch1, tracker
 from physical_sources.catalogue import status_counts
@@ -63,6 +64,13 @@ from public_issues import (
     build_volume_page,
     build_wall,
     load_comic_index,
+)
+from public_lists import (
+    PublicItemList,
+    PublicListRow,
+    list_rows,
+    lists_of_item,
+    shown_entries,
 )
 from public_next_cache import PublicNextCache
 from public_outputs import (
@@ -159,6 +167,21 @@ class PublicItemOut(BaseModel):
     # and the Continue card says "last played". Minutes and notes stay
     # on the diary and the owner's journal.
     last_played_on: date | None = None
+    # A one-line opinion, public wherever the item is (migration 0036).
+    take: str | None = None
+
+
+class PublicListEntry(BaseModel):
+    position: int
+    entry_note: str | None
+    item: PublicItemOut
+
+
+class PublicListOut(BaseModel):
+    slug: str
+    title: str
+    description: str | None
+    entries: list[PublicListEntry]
 
 
 class PublicTimeToBeat(BaseModel):
@@ -198,6 +221,9 @@ class PublicItemDetailOut(PublicItemOut):
     # The sorted, distinct days this item has play sessions: dates only, never
     # minutes or notes (the diary's rule). Feeds the Activity block.
     play_days: list[date] = []
+    # The public lists this item sits in, positions renumbered over public
+    # items (public_lists.py).
+    lists: list[PublicItemList] = []
 
 
 class PublicFormatCounts(BaseModel):
@@ -380,6 +406,7 @@ def _list_fields(
         "finishes": dates.finishes,
         "times_completed": item.times_completed,
         "last_played_on": (played or {}).get(item.id),
+        "take": item.take,
     }
 
 
@@ -474,6 +501,7 @@ def _to_public_detail(
     holds: Sequence[VolumeHold] | None = None,
     shelf_number: int | None = None,
     play_days: Sequence[date] = (),
+    lists: Sequence[PublicItemList] = (),
 ) -> PublicItemDetailOut:
     """Maps a row onto the item page's publishable fields, and only those."""
     snapshot = _allowed_snapshot(item, PUBLIC_DETAIL_METADATA_FIELDS)
@@ -517,6 +545,7 @@ def _to_public_detail(
         comic=comic,
         shelf_number=shelf_number,
         play_days=list(play_days),
+        lists=list(lists),
     )
 
 
@@ -901,6 +930,45 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
             holds=holds,
             shelf_number=await _shelf_number(session, item),
             play_days=play_days,
+            lists=await lists_of_item(session, item),
+        )
+
+    @router.get("/lists", response_model=list[PublicListRow])
+    async def get_public_lists(
+        session: AsyncSession = Depends(get_session),
+    ) -> list[PublicListRow]:
+        """Public lists with their public count and up to five covers."""
+        return await list_rows(session)
+
+    @router.get("/lists/{slug}", response_model=PublicListOut)
+    async def get_public_list(
+        slug: str, session: AsyncSession = Depends(get_session)
+    ) -> PublicListOut:
+        """One public list, entries renumbered over public items. An unknown
+        and a private list both 404."""
+        row = await session.scalar(
+            select(ShelfList).where(
+                ShelfList.slug == slug, ShelfList.is_public.is_(True)
+            )
+        )
+        if row is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        entries = (await shown_entries(session, [row.id]))[row.id]
+        where = Item.id.in_([entry.item.id for entry in entries])
+        runs = await _run_dates(session, where)
+        played = await _last_played(session, where)
+        return PublicListOut(
+            slug=row.slug,
+            title=row.title,
+            description=row.description,
+            entries=[
+                PublicListEntry(
+                    position=entry.position,
+                    entry_note=entry.entry_note,
+                    item=_to_public(entry.item, runs, played),
+                )
+                for entry in entries
+            ],
         )
 
     return router

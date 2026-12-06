@@ -305,6 +305,9 @@ class Item(Base):
     tags_edited: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # A one-line opinion shown on the item's page and as a list entry's
+    # fallback (migration 0036). Public wherever the item is; 200 characters.
+    take: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # Unusable model answers the comic tag job got for this series (migration
     # 0019); at TAG_ATTEMPT_LIMIT it stops asking. Never public.
     tag_attempts: Mapped[int] = mapped_column(
@@ -1701,3 +1704,47 @@ def _fill_item_slug(mapper, connection, target: Item) -> None:
 @event.listens_for(Session, "after_flush_postexec")
 def _forget_pending_slugs(session, flush_context) -> None:
     session.info.pop("pending_item_slugs", None)
+
+
+class ShelfList(Base):
+    """A ranked, titled list of items (migration 0036), written by
+    `shelf_lists.py`. Private until `is_public`; the public reads show only
+    its public items, renumbered."""
+
+    __tablename__ = "shelf_lists"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_public: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = _updated_column()
+
+
+class ShelfListEntry(Base):
+    """One item's place in a list. The rows go with the list or the item."""
+
+    __tablename__ = "shelf_list_entries"
+    __table_args__ = (
+        UniqueConstraint("list_id", "position", name="shelf_list_entries_position"),
+    )
+
+    list_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("shelf_lists.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("items.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(200), nullable=True)

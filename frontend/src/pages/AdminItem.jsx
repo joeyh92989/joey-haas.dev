@@ -68,6 +68,7 @@ const EDITABLE = [
   'owned_format',
   'favorite',
   'notes',
+  'take',
   'is_public',
   'platform_id',
   'physical_format',
@@ -92,6 +93,7 @@ function toForm(item) {
     owned_format: item.owned_format ?? '',
     favorite: Boolean(item.favorite),
     notes: item.notes ?? '',
+    take: item.take ?? '',
     is_public: Boolean(item.is_public),
     platform_id: item.platform_id ?? '',
     physical_format: item.physical_format ?? '',
@@ -114,6 +116,7 @@ function toPayload(form) {
     owned_format: form.owned_format === '' ? null : form.owned_format,
     favorite: form.favorite,
     notes: form.notes === '' ? null : form.notes,
+    take: form.take.trim() === '' ? null : form.take.trim(),
     is_public: form.is_public,
     platform_id: form.platform_id === '' ? null : Number(form.platform_id),
     physical_format: orNull(form.physical_format),
@@ -142,6 +145,9 @@ function changedFields(original, form) {
     ).map((key) => [key, after[key]]),
   )
 }
+
+/** The public take's cap; the API refuses anything longer. */
+const TAKE_MAX = 200
 
 const SWITCH_2 = 508
 
@@ -839,6 +845,27 @@ export default function AdminItem() {
               value={form.notes}
               onChange={set('notes')}
             />
+
+            <label htmlFor="take" className={LABEL}>
+              {adminCopy.item.take}
+            </label>
+            <div className="flex flex-col gap-1">
+              <textarea
+                className={TEXTAREA}
+                id="take"
+                rows="2"
+                maxLength={TAKE_MAX}
+                aria-describedby="take-count"
+                value={form.take}
+                onChange={set('take')}
+              />
+              <span
+                id="take-count"
+                className="font-mono text-xs text-muted-foreground"
+              >
+                {form.take.length} / {TAKE_MAX}
+              </span>
+            </div>
 
             <label htmlFor="favorite" className={LABEL}>
               {adminCopy.item.favorite}

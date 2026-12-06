@@ -14,6 +14,9 @@ import {
   STATUS_ORDER,
   topFavourites,
   writeShelfPref,
+  decadeGroup,
+  decadeOf,
+  studioGroup,
 } from './shelf.js'
 import { useMediaQuery } from './useMediaQuery.js'
 
@@ -205,6 +208,8 @@ describe('filterItems', () => {
     type: null,
     status: null,
     platform: null,
+    decade: null,
+    studio: null,
     wanted: false,
     unrated: false,
     private: false,
@@ -449,5 +454,36 @@ describe('activeFilterCount', () => {
     expect(
       activeFilterCount({ status: 'active', wanted: true, tone: null }),
     ).toBe(2)
+  })
+})
+
+describe('decade and studio', () => {
+  const rows = [
+    { year: 1998, creator: 'Rare' },
+    { year: 1999, creator: 'Rare' },
+    { year: 2021, creator: 'Nintendo' },
+    { year: null, creator: null },
+  ]
+  it('words a decade from the year', () => {
+    expect(decadeOf(1998)).toBe('1990s')
+    expect(decadeOf(2000)).toBe('2000s')
+    expect(decadeOf(null)).toBeNull()
+  })
+  it('filters on both, exactly', () => {
+    expect(filterItems(rows, { decade: '1990s' })).toHaveLength(2)
+    expect(filterItems(rows, { studio: 'Nintendo' })).toHaveLength(1)
+    expect(filterItems(rows, { studio: 'Rar' })).toHaveLength(0)
+  })
+  it('builds counted chip groups, none for a single value', () => {
+    expect(decadeGroup(rows).options).toEqual([
+      { value: '1990s', label: '1990s', count: 2 },
+      { value: '2020s', label: '2020s', count: 1 },
+    ])
+    expect(studioGroup(rows).options.map((o) => o.value)).toEqual([
+      'Rare',
+      'Nintendo',
+    ])
+    expect(studioGroup(rows).limit).toBeGreaterThan(0)
+    expect(decadeGroup(rows.slice(0, 2))).toBeNull()
   })
 })

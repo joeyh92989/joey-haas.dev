@@ -42,6 +42,7 @@ export const spine = {
   tabs: {
     games: { to: '/shelf/games', label: 'Games' },
     comics: { to: '/shelf/comics', label: 'Comics' },
+    lists: { to: '/shelf/lists', label: 'Lists' },
     next: { to: '/shelf/next', label: 'What’s next' },
     year: { to: '/shelf/year', label: 'Year in review' },
     how: { to: '/shelf/how', label: 'Tour' },
@@ -585,6 +586,13 @@ export const spine = {
     showAll: 'Show all',
     overview: 'Overview',
     overviewCharts: 'Status, ratings and finishes',
+    /** The Overview's "Finished, by" card. */
+    finishedBy: {
+      title: 'Finished, by',
+      tabs: 'Group the finished games by',
+      of: (finished, total) => `${finished} of ${total}`,
+      note: 'The bar is the games on the shelf; the fill is how many I have finished. A name opens that list.',
+    },
     behind: 'Behind the shelf:',
     behindLine: (titles, stores, refreshed, stale) =>
       `Catalog of ${titles} titles · ${stores} stores watched${refreshed ? ` · refreshed ${refreshed}` : ''}${stale ? ` · ${spine.shelf.behindStale}` : ''}.`,
@@ -643,6 +651,22 @@ export const spine = {
     outOfTen: 'out of 10',
     mainStory: 'Main story',
     toComplete: 'To complete',
+  },
+  /** /shelf/lists and /shelf/lists/<slug>: games grouped and ordered by hand. */
+  lists: {
+    path: '/shelf/lists',
+    title: 'Lists',
+    lede: 'Games grouped and put in order by hand.',
+    empty: 'No lists yet.',
+    listEmpty: 'Nothing on this list yet.',
+    notFoundTitle: 'List not found',
+    others: 'Other lists',
+    games: (count) => `${count} ${count === 1 ? 'game' : 'games'}`,
+    inOrder: (count) => `${count} ${count === 1 ? 'game' : 'games'}, in order`,
+    coversLabel: 'Covers',
+    take: 'My take',
+    /** The list a game page's walk is in: "In: Best of 2026". */
+    walkLabel: (title) => title,
   },
   /** /shelf/comics and the comic parts of the series page and What's next. */
   comics: {

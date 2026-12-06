@@ -203,14 +203,27 @@ export function topFavourites(items, limit = Infinity) {
 }
 
 /**
+ * The decade a release year falls in, as the filter words it.
+ *
+ * @param {number|null|undefined} year
+ * @returns {string|null} `1990s` for 1998; null without a usable year.
+ */
+export function decadeOf(year) {
+  return Number.isInteger(year) && year > 0
+    ? `${Math.floor(year / 10) * 10}s`
+    : null
+}
+
+/**
  * Applies the shelf's chip selection.
  *
- * `type`, `status` and `platform` are single-select with null meaning all;
+ * `type`, `status`, `platform`, `decade` (`1990s`, from the year) and
+ * `studio` (the creator, exact) are single-select with null meaning all;
  * `wanted`, `unrated` (finished and unrated, the admin nudge) and `private`
  * (admin rows only) are toggles ANDed on top.
  *
  * @param {object[]} items Shelf rows.
- * @param {{type: string|null, status: string|null, platform: string|null, wanted: boolean, unrated: boolean, private: boolean}} value
+ * @param {{type: string|null, status: string|null, platform: string|null, decade?: string|null, studio?: string|null, wanted: boolean, unrated: boolean, private: boolean}} value
  *   The current selection.
  * @returns {object[]} The rows that match every part of the selection.
  */
@@ -220,6 +233,8 @@ export function filterItems(items, value) {
       (!value.type || item.type === value.type) &&
       (!value.status || item.status === value.status) &&
       (!value.platform || item.platform === value.platform) &&
+      (!value.decade || decadeOf(item.year) === value.decade) &&
+      (!value.studio || item.creator === value.studio) &&
       (!value.wanted || item.wanted === true) &&
       (!value.unrated || (item.status === 'finished' && item.rating == null)) &&
       (!value.private || item.is_public === false),
@@ -300,6 +315,8 @@ export const NO_FILTER = {
   type: null,
   status: null,
   platform: null,
+  decade: null,
+  studio: null,
   wanted: false,
   unrated: false,
   private: false,
@@ -377,6 +394,65 @@ export function platformGroup(items) {
       value: platform,
       label: platform,
       count: counts[platform],
+    })),
+  }
+}
+
+/**
+ * The decade chip group, oldest first, or null while the games span one
+ * decade or less.
+ *
+ * @param {object[]} items - Shelf rows; those without a year are ignored.
+ * @returns {object|null} A FilterChips group.
+ */
+export function decadeGroup(items) {
+  const counts = countBy(
+    items
+      .map((item) => ({ decade: decadeOf(item.year) }))
+      .filter((r) => r.decade),
+    'decade',
+  )
+  const decades = Object.keys(counts).sort()
+  if (decades.length < 2) return null
+  return {
+    key: 'decade',
+    label: 'Decade',
+    options: decades.map((decade) => ({
+      value: decade,
+      label: decade,
+      count: counts[decade],
+    })),
+  }
+}
+
+/** Studios a row holds before the rest sit behind its More chip. */
+export const STUDIO_LIMIT = 8
+
+/**
+ * The studio chip group (the exact `creator`), the commonest first, or null
+ * while there are fewer than two studios.
+ *
+ * @param {object[]} items - Shelf rows; those without a creator are ignored.
+ * @returns {object|null} A FilterChips group.
+ */
+export function studioGroup(items) {
+  const counts = countBy(
+    items.filter((item) => item.creator),
+    'creator',
+  )
+  const studios = Object.keys(counts).sort(
+    (a, b) => counts[b] - counts[a] || a.localeCompare(b),
+  )
+  if (studios.length < 2) return null
+  return {
+    key: 'studio',
+    label: 'Studio',
+    limit: STUDIO_LIMIT,
+    moreLabel: 'More studios…',
+    options: studios.map((studio) => ({
+      value: studio,
+      label: studio,
+      count: counts[studio],
     })),
   }
 }

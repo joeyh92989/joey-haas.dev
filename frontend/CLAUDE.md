@@ -76,12 +76,15 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   reads `public/snapshot/{items,comics}.json` (Games counts the games
   in the items snapshot) through `scripts/snapshot-presence.mjs` into
   `__SNAPSHOT_PRESENCE__`, which `lib/snapshotPresence.js` turns into
-  `hasGames` and `hasComics`. Only a
+  `hasGames`, `hasComics` and `hasLists` (the optional `lists.json`
+  snapshot, which also paints `/shelf/lists` first). Only a
   written, empty snapshot hides a link; dev, tests and a failed optional
   fetch keep both. No runtime request.
 - The tracker shelf is one design system for the public Games and Comics
   pages (`/shelf/games`, `/shelf/comics`) and their admin twins
-  (`/admin/shelf/games`, `/admin/shelf/comics`). `/shelf` and the old
+  (`/admin/shelf/games`, `/admin/shelf/comics`), plus the Lists pages
+  (`/shelf/lists`, `/shelf/lists/<slug>/`, admin `/admin/lists`; rules in
+  `docs/design-system.md` → Lists). `/shelf` and the old
   `/admin/collection` list path redirect client-side (`ShelfRedirect` keeps
   the query, `AdminListRedirect` the query and the pull list's prefill state);
   a comic is on exactly one list on each side. Its tokens (`--rating`, `--status-*`, `--overlay`,

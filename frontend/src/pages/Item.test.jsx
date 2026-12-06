@@ -21,12 +21,13 @@ import singleBook from '../../e2e/fixtures/api/public-comic-single_book.json'
 import bothTitle from '../../e2e/fixtures/api/public-comic-both.json'
 import bothWall from '../../e2e/fixtures/api/public-comic-wall-both.json'
 
-import { resetGridGames } from '../lib/gameShelf.js'
+import { resetGridGames, resetListWalks } from '../lib/gameShelf.js'
 
 vi.mock('../lib/snapshot.js', () => ({ readSnapshot: vi.fn() }))
 
 beforeEach(() => {
   resetGridGames()
+  resetListWalks()
   vi.mocked(readSnapshot).mockReset()
   vi.mocked(readSnapshot).mockResolvedValue(null)
 })
@@ -99,6 +100,96 @@ afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+describe('Item take and lists', () => {
+  it('draws the take beside the rating, and the lists after Activity', async () => {
+    stubItem({
+      take: 'Still holds up.',
+      lists: [
+        { slug: 'best-of-2026', title: 'Best of 2026', position: 4, count: 5 },
+      ],
+    })
+    await renderReady()
+    expect(screen.getByText('Still holds up.')).toBeInTheDocument()
+    const panel = screen.getByRole('region', { name: 'On these lists' })
+    expect(within(panel).getByText('4 of 5')).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('link', { name: 'Best of 2026' }),
+    ).toHaveAttribute('href', '/shelf/lists/best-of-2026/')
+  })
+
+  it('draws neither without a take or lists', async () => {
+    stubItem({ take: null, lists: [] })
+    await renderReady()
+    expect(document.querySelector('blockquote')).toBeNull()
+    expect(screen.queryByText('On these lists')).toBeNull()
+  })
+})
+
+describe('Item opened from a list (from=list:<slug>)', () => {
+  const ids = ['a', 'b', ID, 'd', 'e']
+  const titles = ['Celeste', 'Tunic', 'Hades', 'Hollow Knight', 'Pizza Tower']
+  const entries = ids.map((id, at) => ({
+    position: at + 1,
+    item: { id, type: 'game', title: titles[at], cover_url: null },
+  }))
+  function stubWalk(listResponse) {
+    const fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.includes('/api/public/lists/')) return listResponse
+      if (path.includes('/api/public/items/')) {
+        return { ok: true, status: 200, json: async () => DETAIL }
+      }
+      return { ok: false, status: 404, json: async () => ({}) }
+    })
+    vi.stubGlobal('fetch', fetch)
+    return fetch
+  }
+  const FROM = '?from=list%3Abest-of-2026'
+
+  it('walks the list in its own order and keeps the from', async () => {
+    stubWalk({
+      ok: true,
+      status: 200,
+      json: async () => ({ title: 'Best of 2026', entries }),
+    })
+    await renderReady({ search: FROM })
+    expect(await screen.findByText('3 of 5')).toBeInTheDocument()
+    expect(screen.getByText(/In:\s*Best of 2026/)).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: /game/i })
+    expect(within(nav).getByRole('link', { name: /Previous/ })).toHaveAttribute(
+      'href',
+      '/shelf/b/?from=list%3Abest-of-2026',
+    )
+    expect(within(nav).getByRole('link', { name: /Next/ })).toHaveAttribute(
+      'href',
+      '/shelf/d/?from=list%3Abest-of-2026',
+    )
+    expect(screen.getByRole('link', { name: 'Best of 2026' })).toHaveAttribute(
+      'href',
+      '/shelf/lists/best-of-2026/',
+    )
+  })
+
+  it('collapses to the plain page when the list cannot be read', async () => {
+    stubWalk({ ok: false, status: 404, json: async () => ({}) })
+    await renderReady({ search: FROM })
+    await waitFor(() => expect(screen.queryByText(/ of 5/)).toBeNull())
+    expect(screen.queryByText(/^In:/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Lists' })).toHaveAttribute(
+      'href',
+      '/shelf/lists/best-of-2026/',
+    )
+  })
+
+  it('still reads a Games from as before', async () => {
+    stubItem()
+    await renderReady({ search: '?from=status%3Dfinished' })
+    expect(
+      screen.getByRole('link', { name: 'Games' }).getAttribute('href'),
+    ).toMatch(/^\/shelf\/games\?/)
+  })
 })
 
 describe('Item URLs (#479)', () => {

@@ -184,6 +184,9 @@ const TITLES = [
   ['/admin/jobs', 'Jobs · Admin · Joey Haas'],
   ['/admin/shelf/games', 'Games · Admin · Joey Haas'],
   ['/admin/shelf/comics', 'Comics · Admin · Joey Haas'],
+  ['/admin/lists', 'Lists · Admin · Joey Haas'],
+  // The editor, before its list has loaded.
+  ['/admin/lists/42', 'List · Admin · Joey Haas'],
   // `add` outranks `:id`: the Add page, not an item called "add".
   ['/admin/collection/add', 'Add · Admin · Joey Haas'],
   ['/admin/collection/add/abc', 'Batch · Admin · Joey Haas'],
@@ -212,6 +215,9 @@ const TITLES = [
   ['/shelf/42', 'My Shelf · Joey Haas'],
   ['/shelf/42/58/', 'My Shelf · Joey Haas'],
   ['/shelf/comics', 'Comics · My Shelf'],
+  ['/shelf/lists', 'Lists · My Shelf'],
+  // A list page, before the list (or the snapshot's preview) has arrived.
+  ['/shelf/lists/best', 'My Shelf · Joey Haas'],
   ['/shelf/intake', 'Try the intake · My Shelf'],
   ['/shelf/next', 'What’s next · My Shelf'],
   ['/shelf/how', 'Tour · My Shelf'],

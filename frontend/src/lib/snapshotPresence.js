@@ -18,6 +18,9 @@ export const hasGames = presence.games !== false
 /** False only when the build's comics snapshot holds no series. */
 export const hasComics = presence.comics !== false
 
+/** False only when the build's lists snapshot holds no public list. */
+export const hasLists = presence.lists !== false
+
 /**
  * The pages whose snapshot is written and empty. They stay routable, but the
  * sitemap, search and changelog links leave them out. A future page joins by
@@ -27,13 +30,14 @@ export const hasComics = presence.comics !== false
  * is a copy of the same file (`public/snapshot`), so the prerender step and
  * the app agree whichever directory is read.
  *
- * @param {{comics?: boolean|null, games?: boolean|null}} p A presence record.
+ * @param {{comics?: boolean|null, games?: boolean|null, lists?: boolean|null}} p A presence record.
  * @returns {string[]}
  */
 export function hiddenPathsFor(p) {
   return [
     ...(p.comics === false ? ['/shelf/comics'] : []),
     ...(p.games === false ? ['/shelf/games'] : []),
+    ...(p.lists === false ? ['/shelf/lists'] : []),
   ]
 }
 

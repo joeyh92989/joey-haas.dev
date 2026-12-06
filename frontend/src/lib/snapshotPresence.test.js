@@ -6,6 +6,13 @@ afterEach(() => {
 })
 
 describe('hiddenPathsFor', () => {
+  it('hides Lists only when its snapshot is written and empty', async () => {
+    const { hiddenPathsFor } = await import('./snapshotPresence.js')
+    expect(hiddenPathsFor({ lists: null })).toEqual([])
+    expect(hiddenPathsFor({ lists: true })).toEqual([])
+    expect(hiddenPathsFor({ lists: false })).toEqual(['/shelf/lists'])
+  })
+
   it('hides nothing while a snapshot is missing (null or absent)', async () => {
     const { hiddenPathsFor } = await import('./snapshotPresence.js')
     expect(hiddenPathsFor({ comics: null, games: null })).toEqual([])

@@ -218,6 +218,55 @@ to walk the same list and say where it came from.
   from IGDB's estimate; games without one sort last. Search covers a game's
   tags and its year as well as its title.
 
+## Lists, the take and "Finished, by"
+
+(#769, wave C.) Lists are ordered, public groups of games with a note on each.
+
+- **Index (`/shelf/lists`).** Each list is a card (`ShelfListCard`): title link
+  (underlined in the accent), description, "N games" and up to five covers side
+  by side, never wider than the card; on a phone the strip leads. No public list
+  reads "No lists yet." Classes are in `components/shelfListClasses.js`.
+- **List page (`/shelf/lists/<slug>/`).** One card of ranked rows. The rank is a
+  plain mono numeral (`1..N`, no "No." prefix: it is a place in this list, not a
+  shelf number), then cover, title and year, then the entry's note. An entry
+  with no note shows the game's take as a quote; with neither, nothing. Every
+  game link carries `from=list:<slug>`, so the game page walks the list's own
+  order (never re-sorted; a walked list is cached for the tab session, so it
+  stays stale until reload after an admin edit), "In: <list title>" names it and the Games crumb
+  becomes the list's title, linking back to the list. If the list cannot be
+  read the game page falls back to the plain page. A list's entries read live
+  from the API; the index and a list's title and description paint from the
+  snapshot.
+- **The Lists tab** sits in the My Shelf band after Comics. Its presence rule is
+  the Games and Comics one: decided at build time from the lists snapshot
+  (`public/snapshot/lists.json`, optional like the others). A written, empty
+  snapshot hides the tab and the route's link (`hasLists`); dev, tests and a
+  failed fetch keep it.
+- **Admin twin (`/admin/lists`, `/admin/lists/:id`).** Create and edit a list
+  (title, description, public), add games from a search over the admin items, a
+  note per entry (200 characters), and reorder with Up and Down buttons (named
+  for the game, keyboard reachable; no drag). Deleting a list
+  confirms inline with `ConfirmDelete`, never `window.confirm`.
+- **The take.** A short line of mine about a game, 200 characters at most
+  (`items.take`; the admin item page has a Take field with a live count). On the
+  game page it is a quote (`item-take`, serif italic, accent rule) beside the
+  rating in the record header. It is never drawn on a grid card; on a list page
+  it is the fallback for a missing note.
+- **On these lists.** A panel after Activity on the game page ("4 of 5", the
+  list's title as a link, and this game's note under the row, muted plain text
+  from `entry_note`). A game on no public list draws
+  no panel.
+- **Finished, by.** One card on the Games Overview (`FinishedBy`) with tabs
+  Platform, Play style, Decade and Studio. Each row reads "24 of 31" (finished of
+  the grid's games in the group) over a bar (the track is the group's size
+  against the largest, the fill the finished share), biggest groups first, at
+  most eight. A row links to the Games list filtered the same way only when the
+  list offers that filter; otherwise its name is plain text. On a phone the card
+  sits behind the Overview's "Status, ratings and finishes" disclosure.
+- **Decade and studio filters.** `decade=1990s` and `studio=<creator>` are Games
+  list filters written to the URL, shown as rows in the Filters panel and carried
+  by `from` and "In:" ("1990s", "by Supergiant Games").
+
 ## Shelf details
 
 (#533.) The item page, the comic title page, an issue, a book and the Year and

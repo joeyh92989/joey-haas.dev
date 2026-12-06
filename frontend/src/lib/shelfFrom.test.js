@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   buildFrom,
   describeFrom,
+  fromCrumb,
+  isListFrom,
+  listFrom,
   listFromState,
   readFrom,
+  sanitizeFrom,
   withFrom,
 } from './shelfFrom.js'
 
@@ -190,5 +194,66 @@ describe('describeFrom', () => {
   it('is null for no state', () => {
     expect(describeFrom(null)).toBeNull()
     expect(describeFrom(readFrom('sort=added'))).toBeNull()
+  })
+})
+
+describe('decade and studio in from', () => {
+  it('builds, reads, filters and describes them', () => {
+    const text = buildFrom(params('decade=1990s&studio=Rare&game=x'))
+    expect(text).toBe('decade=1990s&studio=Rare')
+    const state = readFrom(text)
+    expect(state.filters).toEqual({ decade: '1990s', studio: 'Rare' })
+    const items = [
+      { id: 1, year: 1998, creator: 'Rare', title: 'A' },
+      { id: 2, year: 1998, creator: 'Nintendo', title: 'B' },
+      { id: 3, year: 2004, creator: 'Rare', title: 'C' },
+    ]
+    expect(listFromState(items, state).map((i) => i.id)).toEqual([1])
+    expect(describeFrom(state)).toEqual(['1990s', 'by Rare'])
+  })
+})
+
+describe('the list walk (from=list:<slug>)', () => {
+  it('names the list a link on a list page walks', () => {
+    expect(listFrom('best-of-2026')).toBe('list:best-of-2026')
+    expect(isListFrom('list:best-of-2026')).toBe(true)
+    expect(isListFrom('list:')).toBe(false)
+    expect(isListFrom('list:Bad Slug')).toBe(false)
+    expect(isListFrom('tag=play_style/shooter')).toBe(false)
+    expect(isListFrom(null)).toBe(false)
+  })
+
+  it('reads it as a list state, not a shelf state', () => {
+    expect(readFrom('list:best-of-2026')).toEqual({ list: 'best-of-2026' })
+    expect(readFrom('list:../etc')).toBeNull()
+  })
+
+  it('keeps a list from through sanitizeFrom and cleans any other', () => {
+    expect(sanitizeFrom('list:best-of-2026')).toBe('list:best-of-2026')
+    expect(sanitizeFrom('list:<script>')).toBe('')
+    expect(sanitizeFrom('sort=rating&game=mario')).toBe('sort=rating')
+    expect(sanitizeFrom(null)).toBe('')
+  })
+
+  it('describes the walk by the list title, once it is known', () => {
+    const state = readFrom('list:best-of-2026')
+    expect(describeFrom(state, 'Best of 2026')).toEqual(['Best of 2026'])
+    expect(describeFrom(state)).toBeNull()
+  })
+
+  it('points the Games crumb at the list page', () => {
+    expect(fromCrumb('list:best-of-2026', 'Best of 2026')).toEqual({
+      label: 'Best of 2026',
+      to: '/shelf/lists/best-of-2026/',
+    })
+    expect(fromCrumb('list:best-of-2026')).toEqual({
+      label: 'Lists',
+      to: '/shelf/lists/best-of-2026/',
+    })
+    expect(fromCrumb('sort=rating')).toEqual({
+      label: 'Games',
+      to: '/shelf/games?sort=rating',
+    })
+    expect(fromCrumb('')).toEqual({ label: 'Games', to: '/shelf/games' })
   })
 })

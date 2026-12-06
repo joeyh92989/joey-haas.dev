@@ -5,6 +5,7 @@ export const gameSheet = {
   next: 'Next',
   /** "In: Shooter, by rating". */
   inLabel: 'In:',
+  lists: { heading: 'On these lists', of: 'of' },
   activity: {
     heading: 'Activity',
     lastPlayed: 'Last played',

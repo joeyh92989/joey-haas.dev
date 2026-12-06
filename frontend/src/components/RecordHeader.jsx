@@ -12,7 +12,8 @@ import { spine } from '../content/spine.js'
  * The top of a game's page, drawn as its record card: a strip with the
  * catalogue number, the favourite heart and the status mark with its word;
  * then the cover, the title with "Released Sep 30, 1998 · Studio" (or
- * "Coming Dec 10, 2026 · Studio"), and my rating large.
+ * "Coming Dec 10, 2026 · Studio"), and my rating large with my take, when
+ * there is one, as a quote beside it (under it on a phone).
  *
  * `shelf_number` is optional: a snapshot preview has none, and then no number
  * is drawn.
@@ -74,17 +75,24 @@ export default function RecordHeader({ item, statusWords, children }) {
             DETAIL_BELOW,
           )}
         >
-          <div className="flex items-baseline gap-2">
-            <span className="visually-hidden">My rating</span>
-            {item.rating ? (
-              <>
-                <Rating rating={item.rating} size="large" />
-                <span className="muted" aria-hidden="true">
-                  {spine.item.outOfTen}
-                </span>
-              </>
-            ) : (
-              <span className="muted">Not rated</span>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div className="flex items-baseline gap-2">
+              <span className="visually-hidden">My rating</span>
+              {item.rating ? (
+                <>
+                  <Rating rating={item.rating} size="large" />
+                  <span className="muted" aria-hidden="true">
+                    {spine.item.outOfTen}
+                  </span>
+                </>
+              ) : (
+                <span className="muted">Not rated</span>
+              )}
+            </div>
+            {item.take && (
+              <blockquote className="item-take m-0 min-w-0 flex-1 basis-60 border-l-2 border-l-(--accent) pl-4 font-heading text-lg leading-snug text-foreground italic [overflow-wrap:anywhere]">
+                {item.take}
+              </blockquote>
             )}
           </div>
           {children}

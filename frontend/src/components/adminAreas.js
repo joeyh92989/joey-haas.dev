@@ -42,6 +42,7 @@ export const ADMIN_AREAS = [
         also: ['/admin/collection'],
       },
       { to: '/admin/shelf/comics', label: 'Comics', group: 'Shelf' },
+      { to: '/admin/lists', label: 'Lists', group: 'Shelf' },
       {
         to: '/admin/collection/add',
         label: 'Add',
@@ -62,6 +63,7 @@ export const ADMIN_AREAS = [
       {
         label: 'More',
         sheet: [
+          '/admin/lists',
           '/admin/play-next',
           '/admin/discover',
           '/admin/radar',

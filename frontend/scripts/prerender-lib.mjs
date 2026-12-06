@@ -15,7 +15,12 @@ import { MIN_POOL, dailyPool } from '../src/lib/daily.js'
 import { finishDates, finishRows } from '../src/lib/finishes.js'
 import { clip } from '../src/lib/clip.js'
 import { isHiddenPath } from '../src/lib/snapshotPresence.js'
-import { issuePath, itemPath, volumePath } from '../src/lib/spinePaths.js'
+import {
+  issuePath,
+  itemPath,
+  listPath,
+  volumePath,
+} from '../src/lib/spinePaths.js'
 import {
   finishYears,
   ownedFinishes,
@@ -75,6 +80,7 @@ export const ADMIN_ROUTES = [
   '/admin/jobs',
   '/admin/shelf/games',
   '/admin/shelf/comics',
+  '/admin/lists',
   '/admin/collection/add',
   '/admin/play-next',
   '/admin/catalogue',
@@ -328,6 +334,9 @@ export function itemLabels(items) {
  * @param {object[]} [input.comicIssues] The comic-issues snapshot: per public
  *   series, the issues and volumes (books) that have a page. Absent or empty adds
  *   no pages.
+ * @param {object[]} [input.lists] The lists snapshot: one row per public
+ *   list. Each gets a head at `/shelf/lists/<slug>/`, on the catch-all like
+ *   an item page. Absent or empty adds no pages.
  * @param {string[]} [input.hidden] Static paths whose page has nothing on it
  *   (#183): marked `noindex`, so the head says so and the sitemap skips them.
  * @returns {{path: string, title: string, description: string,
@@ -341,6 +350,7 @@ export function publicRoutes({
   trips = [],
   items,
   comicIssues = [],
+  lists = [],
   hidden = [],
 }) {
   const page = (path, title, description) => ({
@@ -501,6 +511,26 @@ export function publicRoutes({
         legacy: true,
       })
     }
+  }
+  // One page per public list, from the lists snapshot: the slash form only,
+  // like an item page (the app renders a list newer than the build anyway).
+  for (const list of Array.isArray(lists) ? lists : []) {
+    if (typeof list?.slug !== 'string' || !list.title) continue
+    const first = list.covers?.find((url) => url?.startsWith?.('https://'))
+    routes.push({
+      ...page(
+        listPath(list.slug).slice(0, -1),
+        `${list.title} · ${spine.name}`,
+        clip(
+          list.description ||
+            `${list.title}, a list of games on ${profile.name}’s shelf, in order.`,
+        ),
+      ),
+      slash: true,
+      image: first
+        ? { url: first, alt: `Cover of the first game on ${list.title}` }
+        : DEFAULT_IMAGE,
+    })
   }
   // Issue and volume pages of public comic series (the old `ed-*` edition
   // URLs are volumes that kept their slug). Like item pages they stay

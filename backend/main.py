@@ -43,6 +43,7 @@ from public import create_public_router
 from public_cache import add_public_cache
 from recommendations_routes import create_recommendations_router
 from schema_check import verify_schema_is_current
+from shelf_lists import create_shelf_lists_router
 from sources.metron import MetronClient
 from sources.registry import build_registry, configured_sources
 from version_route import create_version_router
@@ -153,6 +154,7 @@ app.include_router(
 )
 app.include_router(create_picker_router(session_factory))
 app.include_router(create_journal_router(session_factory))
+app.include_router(create_shelf_lists_router(session_factory))
 app.include_router(create_analytics_router(session_factory, cache=summary_cache))
 
 

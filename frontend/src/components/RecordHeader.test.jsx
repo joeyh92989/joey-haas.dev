@@ -96,4 +96,26 @@ describe('RecordHeader', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument()
   })
+
+  it('draws the take as a quote beside the rating', () => {
+    draw({ take: 'Ugly and clumsy, and years ahead of its time.' })
+    const quote = screen.getByText(
+      'Ugly and clumsy, and years ahead of its time.',
+    )
+    expect(quote.closest('blockquote')).not.toBeNull()
+    expect(quote.closest('.item-rating')).not.toBeNull()
+  })
+
+  it('draws the take beside Not rated too', () => {
+    draw({ rating: null, take: 'Not for me.' })
+    expect(screen.getByText('Not rated')).toBeInTheDocument()
+    expect(screen.getByText('Not for me.')).toBeInTheDocument()
+  })
+
+  it('draws no quote without a take', () => {
+    draw({ take: null })
+    expect(document.querySelector('blockquote')).toBeNull()
+    draw()
+    expect(document.querySelector('blockquote')).toBeNull()
+  })
 })

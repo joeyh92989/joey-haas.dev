@@ -261,6 +261,7 @@ LIST_FIELDS = {
     "finishes",
     "times_completed",
     "last_played_on",
+    "take",
 }
 DETAIL_FIELDS = LIST_FIELDS | {
     "description",
@@ -272,6 +273,7 @@ DETAIL_FIELDS = LIST_FIELDS | {
     "comic",
     "shelf_number",
     "play_days",
+    "lists",
 }
 NEVER_PUBLIC = {
     "notes",

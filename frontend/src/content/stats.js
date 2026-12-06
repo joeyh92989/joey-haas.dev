@@ -47,6 +47,7 @@ export const PAGE_NAMES = {
   '/shelf': 'My Shelf',
   '/shelf/games': 'My Shelf · Games',
   '/shelf/comics': 'My Shelf · Comics',
+  '/shelf/lists': 'My Shelf · Lists',
   '/shelf/next': 'My Shelf · What’s next',
   '/shelf/how': 'How My Shelf works',
   '/shelf/intake': 'My Shelf · Intake demo',

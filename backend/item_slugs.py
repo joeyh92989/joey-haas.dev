@@ -21,7 +21,18 @@ from collections.abc import Callable, Iterable
 # among them), plus `feed-xml` (the feed's own file). An item slugged
 # `games` would be unreachable, so it gets a suffix like any other collision.
 RESERVED = frozenset(
-    {"games", "comics", "intake", "next", "how", "year", "journal", "daily", "3d"}
+    {
+        "games",
+        "comics",
+        "intake",
+        "next",
+        "how",
+        "year",
+        "journal",
+        "daily",
+        "3d",
+        "lists",
+    }
     | {"feed-xml"}
 )
 

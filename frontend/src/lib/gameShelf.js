@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { apiFetch } from './api.js'
 import { platformGroup } from './shelf.js'
 import { MAX_SHARE, tagChipGroups } from './tags.js'
-import { listFromState, readFrom } from './shelfFrom.js'
+import { isListFrom, listFromState, listSlugOf, readFrom } from './shelfFrom.js'
 import { itemPath } from './spinePaths.js'
 import { isValidSnapshot, readSnapshot } from './snapshot.js'
 import { READ_DEADLINE_MS, withDeadline } from './waits.js'
@@ -99,6 +99,81 @@ export function useGridGames() {
   }
 }
 
+// One read of each list a walk meets, per tab session, shared by every game
+// page (Item remounts per id), so Previous and Next never refetch. A failed
+// read is forgotten, so a later mount may retry.
+const listReads = new Map()
+const listBodies = new Map()
+
+/** Forgets the tab's list reads (tests; nothing in the app calls it). */
+export function resetListWalks() {
+  listReads.clear()
+  listBodies.clear()
+}
+
+function readList(slug) {
+  if (!listReads.has(slug)) {
+    const read = withDeadline(
+      async (signal) => {
+        const response = await apiFetch(
+          `/api/public/lists/${encodeURIComponent(slug)}`,
+          { signal },
+        )
+        return response.ok ? response.json() : null
+      },
+      { ms: READ_DEADLINE_MS },
+    )
+      .then((body) => (Array.isArray(body?.entries) ? body : null))
+      .catch(() => null)
+      .then((body) => {
+        if (body) listBodies.set(slug, body)
+        else if (listReads.get(slug) === read) listReads.delete(slug)
+        return body
+      })
+    listReads.set(slug, read)
+  }
+  return listReads.get(slug)
+}
+
+/**
+ * The list a game page was opened from, for `from=list:<slug>`: its title and
+ * its games in the list's own order (the public API's entries, positions
+ * renumbered over what is public). Read once per tab and shared.
+ *
+ * @param {string|null|undefined} from - A safe `from` value; any other kind
+ *   of `from` (or none) reads nothing.
+ * @returns {{items: object[]|null, title: string|null, ready: boolean,
+ *   failed: boolean}} `ready` once the list has arrived; `failed` when it
+ *   could not be read (a 404 included). `items` is null until then.
+ */
+export function useListWalk(from) {
+  const slug = listSlugOf(from)
+  const [state, setState] = useState({ slug: null, body: null, failed: false })
+  useEffect(() => {
+    if (!slug || listBodies.has(slug)) return undefined
+    let cancelled = false
+    readList(slug).then((body) => {
+      if (!cancelled) setState({ slug, body, failed: !body })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [slug])
+  const body = slug
+    ? (listBodies.get(slug) ?? (state.slug === slug ? state.body : null))
+    : null
+  const items = useMemo(
+    () => (body ? body.entries.map((entry) => entry.item) : null),
+    [body],
+  )
+  return {
+    items,
+    title: body?.title ?? null,
+    ready: !slug || items !== null,
+    failed: !!slug && !items && state.slug === slug && state.failed,
+  }
+}
+
 /**
  * Where a game stands in the list it was opened from.
  *
@@ -106,12 +181,17 @@ export function useGridGames() {
  * @param {string|null|undefined} from - The `from` value; null or unreadable
  *   walks the whole grid, recently added first.
  * @param {string} id - The current game's id.
+ * @param {object[]|null} [listItems] - For `from=list:<slug>`, the list's
+ *   games in order (`useListWalk().items`); the list's own order is walked
+ *   as it is, never re-sorted. Null while it loads reads as not in the list.
  * @returns {{position: number, total: number, previous: object|null,
  *   next: object|null, from: string}|null} Null when the game is not in the
  *   list.
  */
-export function neighboursOf(items, from, id) {
-  const list = listFromState(items, readFrom(from) ?? undefined)
+export function neighboursOf(items, from, id, listItems = null) {
+  const list = isListFrom(from)
+    ? (listItems ?? [])
+    : listFromState(items, readFrom(from) ?? undefined)
   const at = list.findIndex((row) => row.id === id)
   if (at < 0) return null
   return {

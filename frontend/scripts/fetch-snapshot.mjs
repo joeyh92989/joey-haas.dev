@@ -80,6 +80,21 @@ const isComicsBody = (body) =>
   Array.isArray(body.this_week.later)
 
 /**
+ * The lists index (/shelf/lists). Keep in step with `isListsBody` in
+ * src/lib/snapshot.js: the two predicates must be identical.
+ */
+const isListsBody = (body) =>
+  Array.isArray(body) &&
+  body.every(
+    (row) =>
+      isObject(row) &&
+      typeof row.slug === 'string' &&
+      typeof row.title === 'string' &&
+      Number.isInteger(row.count) &&
+      Array.isArray(row.covers),
+  )
+
+/**
  * The /stats page's body: both ranges with the figures the tiles show and
  * the lists the page draws. Keep in step with `isSiteStatsBody` in src/lib/snapshot.js:
  * the two predicates must be identical.
@@ -156,6 +171,14 @@ export const SNAPSHOTS = {
   comics: {
     path: '/api/public/comics',
     valid: isComicsBody,
+    required: false,
+  },
+  // Optional like next: the lists index (shelf cards parity, wave C), new in
+  // the release that ships its endpoint. The list pages read live; the
+  // prerender reads this one for their heads.
+  lists: {
+    path: '/api/public/lists',
+    valid: isListsBody,
     required: false,
   },
   // Optional like next: the /stats page (public stats spec). Not in the

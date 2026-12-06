@@ -188,3 +188,73 @@ Every task runs on Sonnet, tests first, with lint and format clean.
 **Ship notes**
 - No migration.
 - New public key: `play_days`.
+
+## Plan: wave C (#769)
+
+Shipped wave B: PR #772, `c15648bd`, live 2026-12-06 (smoke 132/0, logs clean).
+Spec:
+- `b-record-sheet.html`: the Lists index, the list page, "On these lists" on the game page, and the take as a quote.
+- `a-in-place.html`: the "Finished by" bars, drawn here as B's one tabbed card.
+- Decisions D11, D12 and D13.
+
+Every task runs on Sonnet, tests first, with lint and format clean.
+
+**C1. Backend: lists and the take** (migration `0036`, additive; models, `public.py`, an admin router, tests)
+- **Tables:**
+  - `shelf_lists`: id, slug (unique), title, description, `is_public`, created_at, updated_at.
+  - `shelf_list_entries`: list_id, item_id, position, note (at most 200 characters). Primary key (list_id, item_id), unique (list_id, position), cascades on delete.
+- `items.take` is nullable and at most 200 characters.
+- **Public API:**
+  - `GET /api/public/lists`: public lists with their count and up to 5 cover URLs.
+  - `GET /api/public/lists/{slug}`: ordered entries, each with the public item card fields, the position and the note.
+  - The item detail gains `take` and `lists: [{slug, title, position, count, entry_note}]`.
+  - Public rule: only public lists and public items, and positions renumbered over what is public.
+- **Admin API:**
+  - Create, edit and delete lists.
+  - Set the ordered entries of a list in one call.
+  - The item update accepts `take`, trimmed, with 200 characters at most.
+- Every new key is checked against smoke's `PRIVATE_KEYS`.
+- The migration upgrades, downgrades and upgrades again (`tests/test_migrations.py`).
+
+**C2. Stats and filters** (frontend only: `ShelfOverview.jsx`, `lib/shelf.js`, `lib/shelfUrl.js`, `lib/shelfFrom.js`, the filter UI)
+- One "Finished, by" card with tabs: Platform, Play style, Decade, Studio. It is computed client-side from the grid's games.
+  - Each row reads "24 of 31": finished out of the grid games in that group.
+  - Each row links to `/shelf/games?<filter>`.
+- New list filters `decade=1990s` and `studio=<creator>`, written to the URL. The Filters panel gains rows for both. `from` and `describeFrom` carry them.
+- Accept when it matches the stats in `shots/b-list-*` and `a-list-*`, the rows link to real filtered lists, and the URL round-trips.
+
+**C3. Lists pages and the admin twin** (new `pages/Lists.jsx`, `pages/ShelfList.jsx`, admin list editor, routes, shelf band tab, prerender and `render.yaml` rewrite for `/shelf/lists`)
+- **Lists index:** each list with its title, description, count and a strip of covers.
+- **List page:** ranked rows `1..N`, each with a cover, title and year, and the note. An entry with no note shows the game's take.
+  - The game links carry `from=list:<slug>`, so previous and next walk the list's order. Extend `shelfFrom` for this (D14, plus the designer's call).
+- **Admin:**
+  - Create and edit a list: title, description, public.
+  - Add games by search.
+  - Reorder with up and down buttons, keyboard reachable. No drag needed.
+  - A note per entry.
+- Snapshot first where the shelf does: lists join the build snapshot, so the pages render while the API sleeps.
+- Smoke pins `/shelf/lists`'s prerendered title (a smoke change in this PR).
+- The new rewrite can serve an empty 200 for about 5 minutes after deploy (memory note). Wait, then smoke.
+
+**C4. The take and "On these lists" on the game page** (`RecordHeader.jsx`, `Item.jsx`, the admin item edit page)
+- The take sits as a quote beside the rating (the `b-game-*` shots). It is never on a grid card.
+- An "On these lists" panel after Activity: "4 of 5 · Best of 2026" with the list's note for this game.
+- The admin item page gains a Take field with a live 200-character count.
+
+**C5. Docs, e2e, changelog**
+- Design-system rules for Lists, its admin twin, the take, the "Finished, by" card and the new filters.
+- A changelog bullet.
+- e2e: the Lists index and a list page, a list's previous and next, a stats row that links to a filtered list, and the take and "On these lists" on a game page.
+- Baselines.
+
+**Ship notes**
+- An additive migration (two tables and one column). The `neon-rehearsal` job rehearses it on the PR, and Deploy API applies it on merge.
+- The `render.yaml` rewrite for `/shelf/lists` is routine; it is not a secret or a setting.
+- New public keys: `take`, `lists`, `position`, `note` on list entries. `note` IS in `PRIVATE_KEYS`, so the entry note is published under the key `entry_note`.
+
+**Open items (wave C)**
+- Changelog bullet for Lists ships with the first public list.
+
+**Accepted (wave C review)**
+- A walked list is cached for the tab session: after an admin edit, a tab that already read the list shows the old order until reload.
+- List entries read live from the API; only the index and a list's title and description paint from the snapshot.

@@ -73,3 +73,13 @@ export function issuePath(ref, n) {
 export function volumePath(ref, slug) {
   return `${itemPath(ref)}${encodeURIComponent(slug)}/`
 }
+
+/** `/shelf/lists`, the Lists index (no slash: it is a declared static route). */
+export function listsPath() {
+  return `${spine.path}/lists`
+}
+
+/** `/shelf/lists/<slug>/`, one list's page (slash form, like an item page). */
+export function listPath(slug) {
+  return `${listsPath()}/${encodeURIComponent(slug)}/`
+}

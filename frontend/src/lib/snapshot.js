@@ -101,6 +101,22 @@ const isPickForMeBody = (body) =>
   isObject(body.combos) &&
   Object.values(body.combos).every(Array.isArray)
 
+/**
+ * The lists index (/shelf/lists): public lists with their count and up to
+ * five covers. Keep in step with `isListsBody` in scripts/fetch-snapshot.mjs:
+ * the two predicates must be identical.
+ */
+const isListsBody = (body) =>
+  Array.isArray(body) &&
+  body.every(
+    (row) =>
+      isObject(row) &&
+      typeof row.slug === 'string' &&
+      typeof row.title === 'string' &&
+      Number.isInteger(row.count) &&
+      Array.isArray(row.covers),
+  )
+
 /** Each snapshot's name and the shape its body must have to be used. */
 const SHAPES = {
   items: Array.isArray,
@@ -108,6 +124,7 @@ const SHAPES = {
   next: isNextBody,
   status: isStatusBody,
   comics: isComicsBody,
+  lists: isListsBody,
   'site-stats': isSiteStatsBody,
   'pick-for-me': isPickForMeBody,
   meta: isMetaBody,

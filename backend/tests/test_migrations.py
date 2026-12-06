@@ -101,6 +101,7 @@ def _diff_against_models(connection) -> list:
     before_feedback = version is not None and version < "0033"
     before_week_engine = version is not None and version < "0034"
     before_plan_queue = version is not None and version < "0035"
+    before_shelf_lists = version is not None and version < "0036"
     return [
         entry
         for entry in diff
@@ -115,7 +116,16 @@ def _diff_against_models(connection) -> list:
         and not (before_feedback and _is_feedback_addition(entry))
         and not (before_week_engine and _is_week_engine_addition(entry))
         and not (before_plan_queue and _is_plan_queue_addition(entry))
+        and not (before_shelf_lists and _is_shelf_lists_addition(entry))
     ]
+
+
+def _is_shelf_lists_addition(entry) -> bool:
+    """The autogenerate entries for 0036's two tables and items.take."""
+    kind, subject = entry[0], entry[1]
+    if kind == "add_table":
+        return subject.name in {"shelf_lists", "shelf_list_entries"}
+    return kind == "add_column" and entry[2] == "items" and entry[3].name == "take"
 
 
 def _is_plan_queue_addition(entry) -> bool:
@@ -2837,3 +2847,81 @@ async def test_0035_existing_rows_read_the_defaults(clean_database):
         budget = await connection.scalar(text("SELECT plan_budget FROM closet_profile"))
     assert tuple(row) == ("none", 0, None)
     assert budget == 4
+
+
+# --- Revision 0036: shelf lists and the take (C1). ---------------------------
+
+
+async def _tables_and_take(connection) -> tuple[int, int]:
+    tables = await connection.scalar(
+        text(
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_name IN ('shelf_lists', 'shelf_list_entries')"
+        )
+    )
+    take = await connection.scalar(
+        text(
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_name = 'items' AND column_name = 'take'"
+        )
+    )
+    return tables, take
+
+
+@pytest.mark.asyncio
+async def test_0036_cycle_matches_the_models_and_drops_the_tables(clean_database):
+    assert _alembic("upgrade", "0035").returncode == 0
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.connect() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        assert await _tables_and_take(connection) == (2, 1)
+    down = _alembic("downgrade", "0035")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert await _tables_and_take(connection) == (0, 0)
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+@pytest.mark.asyncio
+async def test_0036_keeps_items_and_enforces_the_entry_rules(clean_database):
+    assert _alembic("upgrade", "0035").returncode == 0
+    async with clean_database.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO items (id, type, title, status, is_public) VALUES "
+                "('00000000-0000-4000-8000-000000000001', 'game', 'A', "
+                "'backlog', false)"
+            )
+        )
+    assert _alembic("upgrade", "head").returncode == 0
+    async with clean_database.begin() as connection:
+        take = await connection.scalar(text("SELECT take FROM items"))
+        assert take is None
+        await connection.execute(
+            text(
+                "INSERT INTO shelf_lists (id, slug, title) VALUES "
+                "('00000000-0000-4000-8000-0000000000a1', 'l', 'L')"
+            )
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO shelf_list_entries (list_id, item_id, position) VALUES "
+                "('00000000-0000-4000-8000-0000000000a1', "
+                "'00000000-0000-4000-8000-000000000001', 1)"
+            )
+        )
+    with pytest.raises(IntegrityError):
+        async with clean_database.begin() as connection:
+            await connection.execute(
+                text(
+                    "INSERT INTO shelf_lists (id, slug, title) VALUES "
+                    "('00000000-0000-4000-8000-0000000000a2', 'l', 'Again')"
+                )
+            )
+    async with clean_database.begin() as connection:
+        await connection.execute(text("DELETE FROM items"))
+        left = await connection.scalar(text("SELECT count(*) FROM shelf_list_entries"))
+    assert left == 0

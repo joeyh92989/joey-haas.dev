@@ -129,6 +129,8 @@ next_title="$(curl -s -m 90 "$SITE_URL/shelf/next" | grep -o '<title>[^<]*</titl
 check_equals "GET /shelf/next has its own prerendered title" "$next_title" "<title>What’s next · My Shelf</title>"
 games_title="$(curl -s -m 90 "$SITE_URL/shelf/games" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/games has its own prerendered title" "$games_title" "<title>Games · My Shelf</title>"
+lists_title="$(curl -s -m 90 "$SITE_URL/shelf/lists" | grep -o '<title>[^<]*</title>')"
+check_equals "GET /shelf/lists has its own prerendered title" "$lists_title" "<title>Lists · My Shelf</title>"
 shelf3d_title="$(curl -s -m 90 "$SITE_URL/shelf/3d" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/3d has its own prerendered title" "$shelf3d_title" "<title>3D shelf · My Shelf</title>"
 stats_title="$(curl -s -m 90 "$SITE_URL/stats" | grep -o '<title>[^<]*</title>')"
@@ -293,6 +295,10 @@ check_equals "GET /api/public/stats unauthenticated" \
 check_equals "GET /api/public/stats?type=game unauthenticated" \
   "$(http_status "$API_URL/api/public/stats?type=game")" "200"
 
+# Lists (shelf cards parity, wave C): the index answers JSON, an array.
+lists_status="$(http_status "$API_URL/api/public/lists")"
+check_equals "GET /api/public/lists unauthenticated" "$lists_status" "200"
+
 # Asserts an absence, which is the whole reason the public router hand-writes
 # its response model instead of serializing the ORM object. A private column
 # added later would be published with no code change and nothing to notice it.
@@ -339,6 +345,18 @@ if printf '%s' "$public_body" | grep -qE "$PRIVATE_KEYS"; then
   report_fail "public items expose no private fields" "found a private key in the response"
 else
   report_pass "public items expose no private fields" "no notes/owned_format/is_public/ids/copy details"
+fi
+
+lists_body="$(curl -s -m 90 "$API_URL/api/public/lists")"
+if printf '%s' "$lists_body" | jq -e 'type == "array"' > /dev/null 2>&1; then
+  report_pass "public lists is a JSON array" "array"
+else
+  report_fail "public lists is a JSON array" "got '${lists_body:0:80}'"
+fi
+if printf '%s' "$lists_body" | grep -qE "$PRIVATE_KEYS"; then
+  report_fail "public lists expose no private fields" "found a private key in the response"
+else
+  report_pass "public lists expose no private fields" "no private key"
 fi
 
 stats_body="$(curl -s -m 90 "$API_URL/api/public/stats")"
