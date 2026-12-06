@@ -13,7 +13,7 @@ export const ID =
 
 /**
  * One path pattern per dynamic route kind, in the order `sampleRoutes`
- * returns them: shelf item, year, month, volume, issue, blog, TIL, travel.
+ * returns them: shelf item, year, month, volume, issue, travel.
  */
 export const KINDS = [
   new RegExp(`^/shelf/${ID}/$`),
@@ -21,8 +21,6 @@ export const KINDS = [
   /^\/shelf\/journal\/[^/]+\/$/,
   new RegExp(`^/shelf/${ID}/(?:ed|vol)-[^/]+/$`),
   new RegExp(`^/shelf/${ID}/\\d+/$`),
-  /^\/blog\/[^/]+\/$/,
-  /^\/til\/[^/]+\/$/,
   /^\/travel\/[^/]+\/$/,
 ]
 
