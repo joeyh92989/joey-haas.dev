@@ -511,7 +511,7 @@ test.describe('3D shelf zoom rail on a desktop', () => {
       '/shelf/games#overview',
     )
     await expect(
-      strip.getByRole('link', { name: /next|Tonight/i }),
+      strip.getByRole('link', { name: /^(What’s next|Tonight’s pick:)/ }),
     ).toHaveAttribute('href', '/shelf/next')
     await expect(strip).toContainText('Behind the shelf:')
 

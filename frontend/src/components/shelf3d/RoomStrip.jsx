@@ -30,6 +30,8 @@ const copy = spine.shelf
  * @param {Array<object>} props.items Every game (the Daily link shows when the pool is not empty).
  */
 export default function RoomStrip({ items }) {
+  // Its own `next` and `status` reads (as the cards page makes), so the strip
+  // needs nothing from the shelf hook.
   const next = useSnapshotThenLive('next').data
   const status = useSnapshotThenLive('status').data
   // Read once, so a re-render never flips the catalog line's warning.

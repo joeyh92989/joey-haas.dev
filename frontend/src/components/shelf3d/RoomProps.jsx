@@ -99,6 +99,7 @@ export default function RoomProps({
 
   // The tally board repaints only when a figure or the theme changes (`paint`
   // skips an unchanged call, so a rebuild's first paint is the only one).
+  const fontsDone = useRef(new WeakSet())
   const { owned, finished, finishedThisYear } = figures ?? {}
   const hasFigures = figures != null
   useEffect(() => {
@@ -109,6 +110,25 @@ export default function RoomProps({
       theme,
     )
     if (painted) invalidate()
+    // A first paint before the site's fonts load is in a fallback face: once
+    // they are ready, paint again past the dedupe, once per board.
+    let cancelled = false
+    const ready = document.fonts?.ready
+    if (ready && !fontsDone.current.has(board)) {
+      ready.then(() => {
+        if (cancelled || built.current?.board !== board) return
+        fontsDone.current.add(board)
+        board.paint(
+          hasFigures ? { owned, finished, finishedThisYear } : null,
+          theme,
+          true,
+        )
+        invalidate()
+      })
+    }
+    return () => {
+      cancelled = true
+    }
   }, [scene, invalidate, theme, hasFigures, owned, finished, finishedThisYear])
 
   // The cartridge wears an N64 game's cover as its label.

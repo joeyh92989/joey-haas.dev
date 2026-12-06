@@ -101,6 +101,15 @@ describe('buildTallyBoard', () => {
     expect(rec.texts().map((c) => c[1])).toContain('110')
   })
 
+  it('paints dashes for null figures, and force repaints past the dedupe', () => {
+    const board = buildTallyBoard()
+    expect(board.paint(null, 'dark')).toBe(true)
+    expect(rec.texts().filter((c) => c[1] === '–')).toHaveLength(3)
+    expect(board.paint(null, 'dark')).toBe(false)
+    expect(board.paint(null, 'dark', true)).toBe(true)
+    expect(board.paints()).toBe(2)
+  })
+
   it('marks the texture for upload on a paint', () => {
     const board = buildTallyBoard()
     const face = meshes(board.group).find((m) => m.name === 'tallyFace')

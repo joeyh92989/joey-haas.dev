@@ -66,9 +66,10 @@ export function paintTallyFace(context, figures, theme = 'dark') {
  *
  * `paint(figures, theme)` draws the face and returns true; called again with
  * the same numbers and theme it does nothing and returns false, so the room
- * repaints only when the numbers or the theme change.
+ * repaints only when the numbers or the theme change (`force` repaints anyway:
+ * the fonts arriving after a first paint in a fallback face).
  *
- * @returns {{ group: THREE.Group, paint: (figures: object|null, theme?: string) => boolean, paints: () => number, dispose: () => void }}
+ * @returns {{ group: THREE.Group, paint: (figures: object|null, theme?: string, force?: boolean) => boolean, paints: () => number, dispose: () => void }}
  */
 export function buildTallyBoard() {
   const track = createTracker()
@@ -108,9 +109,9 @@ export function buildTallyBoard() {
   let count = 0
   return {
     group,
-    paint(figures, theme = 'dark') {
+    paint(figures, theme = 'dark', force = false) {
       const next = `${theme}|${figures ? TALLY_ROWS.map(([, k]) => figures[k]).join(',') : '-'}`
-      if (next === key) return false
+      if (next === key && !force) return false
       key = next
       count += 1
       if (context) {

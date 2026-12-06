@@ -13,7 +13,7 @@ import { wholeBookcase } from './sections.js'
  * The cover wall (#758) replaces the plain zoom on a games target (All games and
  * each section): `wallView` is its camera view, which `cameraGoal` takes from the
  * layout the page computed (`room/coverWall.js`), keyed by the target's id. The
- * tally board comes in #759: add its id and view to `PROP_VIEWS` then.
+ * tally board (#759) is the last prop.
  */
 
 /**

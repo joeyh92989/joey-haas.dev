@@ -48,8 +48,8 @@ const paints = []
 vi.mock('./room/buildTallyBoard.js', () => ({
   buildTallyBoard: () =>
     make('board', {
-      paint: vi.fn((figures, theme) => {
-        paints.push([figures, theme])
+      paint: vi.fn((figures, theme, force) => {
+        paints.push([figures, theme, force])
         return true
       }),
     }),
@@ -194,7 +194,7 @@ describe('RoomProps tally board', () => {
     const { rerender } = render(
       <RoomProps theme="dark" items={[]} figures={figures} />,
     )
-    expect(paints).toEqual([[figures, 'dark']])
+    expect(paints).toEqual([[figures, 'dark', undefined]])
     // a new object with the same numbers is no change
     rerender(<RoomProps theme="dark" items={[]} figures={{ ...figures }} />)
     expect(paints).toHaveLength(1)
@@ -218,11 +218,55 @@ describe('RoomProps tally board', () => {
     expect(board().paint).toHaveBeenCalledTimes(3)
   })
 
+  it('repaints once more, past the dedupe, when the fonts are ready', async () => {
+    let ready
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { ready: new Promise((resolve) => (ready = resolve)) },
+    })
+    try {
+      builds.length = 0
+      paints.length = 0
+      const { unmount } = render(
+        <RoomProps theme="dark" items={[]} figures={figures} />,
+      )
+      expect(paints).toEqual([[figures, 'dark', undefined]])
+      ready()
+      await waitFor(() => expect(paints).toHaveLength(2))
+      expect(paints[1]).toEqual([figures, 'dark', true])
+      unmount()
+    } finally {
+      delete document.fonts
+    }
+  })
+
+  it('does not repaint for fonts after it unmounted', async () => {
+    let ready
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { ready: new Promise((resolve) => (ready = resolve)) },
+    })
+    try {
+      builds.length = 0
+      paints.length = 0
+      const { unmount } = render(
+        <RoomProps theme="dark" items={[]} figures={figures} />,
+      )
+      unmount()
+      ready()
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(paints).toHaveLength(1)
+    } finally {
+      delete document.fonts
+    }
+  })
+
   it('paints dashes before the figures arrive', () => {
     builds.length = 0
     paints.length = 0
     render(<RoomProps theme="dark" items={[]} />)
-    expect(paints).toEqual([[null, 'dark']])
+    expect(paints).toEqual([[null, 'dark', undefined]])
   })
 })
 

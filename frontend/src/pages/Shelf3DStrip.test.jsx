@@ -150,6 +150,12 @@ describe('the room page: figures, strip and empty state (#759)', () => {
     expect(reset).toHaveBeenCalledTimes(1)
   })
 
+  it('does not announce the stage overlay (the list’s empty state does)', () => {
+    mount({ visible: [] })
+    const stage = document.getElementById('shelf3d-stage')
+    expect(stage.querySelector('[role="status"]')).toBeNull()
+  })
+
   it('names the search in the stage’s empty state', () => {
     mount({ visible: [], query: 'zelda' })
     const stage = document.getElementById('shelf3d-stage')

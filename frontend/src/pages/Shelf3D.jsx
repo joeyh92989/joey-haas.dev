@@ -432,10 +432,10 @@ function ShelfBody({
           </>
         )}
         {/* Nothing matches: say so on the stage, with the cards page's words
-            and Clear. The list below keeps its own empty state. */}
+            and Clear. Visual only (no live region): the list below keeps the
+            announced empty state. */}
         {room && !checking && visible.length === 0 && (
           <div
-            role="status"
             data-stage-empty
             className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
           >
@@ -658,7 +658,7 @@ function ShelfBody({
                       {shelf3dRail.openOverview}
                     </Button>
                   )}
-                  {cover.wall && (
+                  {cover.wall && visible.length > 0 && (
                     <WallHeader
                       name={cover.name}
                       total={cover.wall.total}
@@ -676,7 +676,7 @@ function ShelfBody({
                   items={roomItems}
                   numbers={numbers}
                   focusId={cover.focusId}
-                  disabled={selectedId != null}
+                  disabled={selectedId != null || visible.length === 0}
                   onFocus={cover.focus}
                   onRing={setWallRing}
                   onOpen={(id) => {
