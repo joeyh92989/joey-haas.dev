@@ -310,3 +310,45 @@ export function tagBoxes(slot) {
     },
   }
 }
+
+/**
+ * The cover the hover card and the focus ring are on: the hovered one, else
+ * the keyboard's, and only while it is on the page and no case is shown (a
+ * shown case takes the stage, and the wall's tags step back behind it).
+ *
+ * @param {NonNullable<ReturnType<typeof layoutWall>>|null} wall
+ * @param {{ hoveredId?: *, selectedId?: *, focusId?: * }} state
+ * @returns {*} An id, or null.
+ */
+export function wallHighlight(wall, { hoveredId, selectedId, focusId }) {
+  if (!wall || selectedId != null) return null
+  if (hoveredId != null && wall.ids.includes(hoveredId)) return hoveredId
+  return focusId != null && wall.ids.includes(focusId) ? focusId : null
+}
+
+/**
+ * Where a hover card goes beside a projected cover, in px inside the stage:
+ * to the right of the cover, flipped to its left when it would run off the
+ * stage's right edge, and kept inside the top and bottom edges.
+ *
+ * @param {{ left: number, top: number, right: number, bottom: number }} rect The cover on screen.
+ * @param {{ width: number, height: number }} card The card's size.
+ * @param {{ width: number, height: number }} stage The stage's size.
+ * @param {number} [gap]
+ * @returns {{ x: number, y: number, flipped: boolean }}
+ */
+export function placeCard(rect, card, stage, gap = 10) {
+  const room = 8
+  let x = rect.right + gap
+  let flipped = false
+  if (x + card.width > stage.width - room) {
+    x = rect.left - gap - card.width
+    flipped = true
+  }
+  x = Math.max(room, Math.min(x, stage.width - card.width - room))
+  const y = Math.max(
+    room,
+    Math.min(rect.top, stage.height - card.height - room),
+  )
+  return { x, y, flipped }
+}

@@ -7,6 +7,7 @@ import PageHeader from '../components/PageHeader.jsx'
 import ResultBar from '../components/ResultBar.jsx'
 import ShelfToolbar from '../components/ShelfToolbar.jsx'
 import { Input } from '../components/ui/input.jsx'
+import { WallHeader, WallKeys } from '../components/shelf3d/CoverWallUi.jsx'
 import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
@@ -29,6 +30,7 @@ import {
 } from '../content/shelf3d.js'
 import { spine } from '../content/spine.js'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
+import { useCoverWall } from '../components/shelf3d/useCoverWall.js'
 import { parseQuality } from '../components/shelf3d/useQuality.js'
 import {
   SelectionProvider,
@@ -39,6 +41,7 @@ import {
   SHELF_SEARCH,
   SHELF_TOP,
 } from '../components/shelf-classes.js'
+import { writeShelfPref } from '../lib/shelf.js'
 import { presetCounts } from '../lib/shelf3dCamera.js'
 import { matchSet } from '../lib/shelf3dMatch.js'
 import { useFlag } from '../lib/flags.js'
@@ -172,6 +175,7 @@ export default function Shelf3D() {
               onTarget={setAt}
               touchy={touchy}
               zoomOff={zoomOff}
+              aspect={aspect}
               visible={visible}
               numbers={numbers}
               layout={layout}
@@ -218,6 +222,7 @@ function ShelfBody({
   onTarget,
   touchy,
   zoomOff,
+  aspect,
   visible,
   numbers,
   layout,
@@ -245,6 +250,16 @@ function ShelfBody({
     },
     [deselect, onTarget],
   )
+  // The cover wall (#758): a games target shows its covers on ledges, a page
+  // at a time. The page and the keyboard's highlight live here, with the stage.
+  const cover = useCoverWall({
+    items: roomItems,
+    sections,
+    target: railed ? target : null,
+    matched,
+    aspect,
+  })
+  const [wallRing, setWallRing] = useState(false)
   const playing = useMemo(
     () => roomItems.find((item) => item.id === plan?.playingId) ?? null,
     [roomItems, plan],
@@ -277,6 +292,11 @@ function ShelfBody({
   useEffect(() => {
     if (dangling) deselect()
   }, [dangling, deselect])
+  // A game picked from the list that is on another page of the wall turns to it.
+  const { showPageOf } = cover
+  useEffect(() => {
+    if (selectedId != null) showPageOf(selectedId)
+  }, [selectedId, showPageOf])
 
   // The picked game rides in the URL (`game=<slug>`): applied once on mount,
   // then written on every change by the shelf hook, the URL's one writer. A
@@ -380,6 +400,10 @@ function ShelfBody({
                   labels={hoverLabels}
                   numbers={numbers}
                   matched={matched}
+                  wall={cover.wall}
+                  wallFocusId={cover.focusId}
+                  wallRing={wallRing}
+                  dimFinished={shelf.dim}
                   quality={quality}
                   onPoster={onPoster}
                 />
@@ -553,6 +577,12 @@ function ShelfBody({
         onSortChange={shelf.setSort}
         seed={shelf.seed}
         onShuffle={() => shelf.setSeed((current) => current + 1)}
+        showDim={room}
+        dim={shelf.dim}
+        onDimChange={(next) => {
+          shelf.setDim(next)
+          writeShelfPref('shelf.public.dim', next)
+        }}
       />
       {room ? (
         <div className="mt-4 flex flex-col gap-4">
@@ -574,15 +604,42 @@ function ShelfBody({
             <div className="relative min-w-0">
               {stageBlock}
               {railed && target != null && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  className="absolute left-3 top-3 z-10 bg-background/90"
-                  onClick={backToRoom}
-                >
-                  {shelf3dRail.back}
-                </Button>
+                <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    className="bg-background/90"
+                    onClick={backToRoom}
+                  >
+                    {shelf3dRail.back}
+                  </Button>
+                  {cover.wall && (
+                    <WallHeader
+                      name={cover.name}
+                      total={cover.wall.total}
+                      page={cover.page}
+                      pages={cover.wall.pages}
+                      onPage={cover.setPage}
+                    />
+                  )}
+                </div>
+              )}
+              {railed && cover.wall && (
+                <WallKeys
+                  wall={cover.wall}
+                  name={cover.name}
+                  items={roomItems}
+                  numbers={numbers}
+                  focusId={cover.focusId}
+                  disabled={selectedId != null}
+                  onFocus={cover.focus}
+                  onRing={setWallRing}
+                  onOpen={(id) => {
+                    origin.current = 'stage'
+                    select(id)
+                  }}
+                />
               )}
               {room && touchy && !poster && !checking && (
                 <p className="mt-2 text-sm text-muted-foreground">

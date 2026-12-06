@@ -69,6 +69,21 @@ export const shelf3dRail = {
   back: 'Back to the room',
 }
 
+// The cover wall (#758): the page controls on the stage, the keyboard proxy's
+// label and the hover card's words.
+export const shelf3dWall = {
+  pagesLabel: 'Cover wall pages',
+  previous: 'Previous page',
+  next: 'Next page',
+  page: (n, total) => `Page ${n} of ${total}`,
+  covers: (n) => (n === 1 ? '1 cover' : `${n} covers`),
+  keysLabel: (name, n) =>
+    `${name}: ${n === 1 ? '1 cover' : `${n} covers`} on this page. Arrow keys move between covers, Page Up and Page Down turn the page, Enter opens one.`,
+  open: 'Click to open',
+  favourite: 'Favourite',
+  allLabel: 'All games',
+}
+
 /**
  * Hover text by zoom target id: the props, and each section as "Nintendo 64,
  * 31 games".

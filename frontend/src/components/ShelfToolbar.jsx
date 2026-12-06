@@ -41,6 +41,8 @@ const NARROW = '(max-width: 34rem)'
  *   `onLayoutChange` the toolbar offers Cards and Spines; the spine layout
  *   has no poster size or dimming, so those controls are left out of it.
  * @param {(next: 'cards'|'spines') => void} [props.onLayoutChange]
+ * @param {boolean} [props.showDim] - Keep Dim finished in the spines layout:
+ *   the 3D shelf's cover wall dims finished covers (#758).
  * @param {boolean} [props.threeD] - Also offer the link to the 3D shelf.
  * @param {string} [props.carry] - The query the 3D link carries (`?...`), as
  *   the shelf hook built it; the current location's when left out.
@@ -70,6 +72,7 @@ export default function ShelfToolbar({
   onLayoutChange,
   threeD = false,
   carry,
+  showDim = false,
 }) {
   const narrow = useMediaQuery(NARROW)
 
@@ -143,11 +146,11 @@ export default function ShelfToolbar({
         display={
           // Nothing to show in the spines layout without a layout toggle: no
           // empty "Display" label (the 3D shelf's toolbar, #718).
-          layouts || !spines ? (
+          layouts || !spines || showDim ? (
             <>
               {layouts}
               {!spines && !narrow && sizes}
-              {!spines && dimmer}
+              {(!spines || showDim) && dimmer}
             </>
           ) : null
         }

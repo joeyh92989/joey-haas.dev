@@ -184,7 +184,7 @@ function shelfPose(entry, pop, matched, position, quaternion) {
  * a standard material's program. `aDim` (0 lit, 1 dimmed) darkens and
  * desaturates the colour; `aUv` (u, v, du, dv) maps a plane into the atlas.
  */
-function instancedLook(material, { atlas }) {
+export function instancedLook(material, { atlas }) {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `attribute float aDim;\nvarying float vDim;\n${atlas ? 'attribute vec4 aUv;\n' : ''}${shader.vertexShader.replace(
       '#include <uv_vertex>',
@@ -852,8 +852,10 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
             .fromArray(dir)
             .negate()
             .transformDirection(toShelf)
-          e.wallGoal = 1
-          e.wallWait = cut ? 0 : (slot.index / count) * WALL_STAGGER
+          if (e.wallGoal !== 1) {
+            e.wallGoal = 1
+            e.wallWait = cut ? 0 : (slot.index / count) * WALL_STAGGER
+          }
         } else if (e.wallGoal) {
           e.wallGoal = 0
           e.wallWait = cut ? 0 : Math.random() * 0.05

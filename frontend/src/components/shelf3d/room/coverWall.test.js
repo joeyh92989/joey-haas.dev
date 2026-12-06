@@ -6,8 +6,10 @@ import {
   isWideCover,
   layoutWall,
   pageOf,
+  placeCard,
   stepFocus,
   tagBoxes,
+  wallHighlight,
   wallBasis,
   wallGame,
   wallPoint,
@@ -228,5 +230,66 @@ describe('tags', () => {
     expect(isWideCover(1.85, 7.75, 975)).toBe(true)
     expect(isWideCover(1.05, 7.75, 975)).toBe(false)
     expect(isWideCover(1.85, 7.75, 700)).toBe(false)
+  })
+})
+
+describe('the highlighted cover and the hover card', () => {
+  const wall = layoutWall({ games: games(10), aspect: 16 / 9 })
+
+  it('is the hovered cover, else the keyboard focus, on this page only', () => {
+    expect(wallHighlight(wall, { hoveredId: 'g2', focusId: 'g4' })).toBe('g2')
+    expect(wallHighlight(wall, { hoveredId: null, focusId: 'g4' })).toBe('g4')
+    expect(wallHighlight(wall, { hoveredId: 'zz', focusId: 'g4' })).toBe('g4')
+    expect(wallHighlight(wall, { focusId: 'zz' })).toBeNull()
+    expect(wallHighlight(null, { hoveredId: 'g2' })).toBeNull()
+  })
+
+  it('steps back while a case is shown', () => {
+    expect(
+      wallHighlight(wall, { hoveredId: 'g2', selectedId: 'g2', focusId: 'g4' }),
+    ).toBeNull()
+  })
+
+  it('puts the card to the right of the cover, and flips at the stage edge', () => {
+    const stage = { width: 975, height: 548 }
+    const card = { width: 240, height: 180 }
+    const left = placeCard(
+      { left: 100, top: 60, right: 160, bottom: 200 },
+      card,
+      stage,
+    )
+    expect(left).toEqual({ x: 170, y: 60, flipped: false })
+    const edge = placeCard(
+      { left: 880, top: 60, right: 940, bottom: 200 },
+      card,
+      stage,
+    )
+    expect(edge.flipped).toBe(true)
+    expect(edge.x).toBe(880 - 10 - 240)
+    expect(edge.x + card.width).toBeLessThanOrEqual(stage.width)
+  })
+
+  it('keeps the card inside the stage vertically', () => {
+    const stage = { width: 975, height: 548 }
+    const card = { width: 240, height: 180 }
+    const low = placeCard(
+      { left: 100, top: 500, right: 160, bottom: 540 },
+      card,
+      stage,
+    )
+    expect(low.y + card.height).toBeLessThanOrEqual(stage.height)
+    const high = placeCard(
+      { left: 100, top: -20, right: 160, bottom: 100 },
+      card,
+      stage,
+    )
+    expect(high.y).toBeGreaterThanOrEqual(0)
+    // A card wider than the room left on both sides still stays on the stage.
+    const wide = placeCard(
+      { left: 300, top: 40, right: 600, bottom: 200 },
+      { width: 900, height: 100 },
+      stage,
+    )
+    expect(wide.x).toBeGreaterThanOrEqual(0)
   })
 })

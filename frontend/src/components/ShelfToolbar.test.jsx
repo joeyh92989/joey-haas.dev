@@ -163,4 +163,17 @@ describe('ShelfToolbar', () => {
     expect(screen.queryByText('Display')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Dim finished' })).toBeNull()
   })
+
+  it('keeps Dim finished on the 3D shelf with showDim, and nothing else of Display', async () => {
+    const { onDimChange } = renderToolbar({
+      labelled: true,
+      layout: 'spines',
+      showDim: true,
+    })
+    const dim = screen.getByRole('button', { name: 'Dim finished' })
+    expect(dim).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('button', { name: 'Compact' })).toBeNull()
+    await userEvent.click(dim)
+    expect(onDimChange).toHaveBeenCalledWith(true)
+  })
 })
