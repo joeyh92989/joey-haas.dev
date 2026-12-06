@@ -185,7 +185,9 @@ export default function AdminList() {
         },
       )
       if (!put.ok) {
-        setError(`${await errorMessage(put)} ${copy.detailsNotSaved}`)
+        setError(
+          `${await errorMessage(put, { ownConflicts: true })} ${copy.detailsNotSaved}`,
+        )
         return
       }
       const patched = await apiFetch(`/api/lists/${encodeURIComponent(id)}`, {
@@ -203,7 +205,7 @@ export default function AdminList() {
         const kept = await put.json()
         setEntries(kept.entries.map(entryFrom))
         setError(
-          `${await errorMessage(patched)} ${copy.entriesSavedDetailsNot}`,
+          `${await errorMessage(patched, { ownConflicts: true })} ${copy.entriesSavedDetailsNot}`,
         )
         return
       }

@@ -311,6 +311,8 @@ describe('AdminList', () => {
     await userEvent.click(screen.getByRole('button', { name: copy.save }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(copy.entriesSavedDetailsNot)
+    expect(alert).toHaveTextContent('Slug already used')
+    expect(alert).not.toHaveTextContent('A refresh is already running')
     expect(screen.getByText(copy.unsaved)).toBeInTheDocument()
   })
 

@@ -42,7 +42,7 @@ export default function AdminLists() {
         body: JSON.stringify({ title: title.trim() }),
       })
       if (!response.ok) {
-        setError(await errorMessage(response))
+        setError(await errorMessage(response, { ownConflicts: true }))
         return
       }
       const made = await response.json()
