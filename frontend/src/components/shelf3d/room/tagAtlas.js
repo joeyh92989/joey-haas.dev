@@ -202,7 +202,7 @@ export function drawTagTile(ctx, f, w, h, wide) {
   ctx.beginPath()
   ctx.roundRect(0, 0, w, chipH, 8 * k)
   ctx.fill()
-  const mark = 26 * k
+  const mark = 30 * k
   const mid = chipH / 2
   drawStatusMark(ctx, f.shape, pad, mid - mark / 2, mark)
   let x = pad + mark + 8 * k
@@ -217,13 +217,13 @@ export function drawTagTile(ctx, f, w, h, wide) {
   // What the right edge holds is measured first, so the left side never runs into it.
   let right = w - pad
   if (f.format) {
-    ctx.font = sans(Math.round(22 * k), 600)
-    const fw = ctx.measureText(f.format).width + 12 * k
+    ctx.font = sans(Math.round(26 * k), 600)
+    const fw = ctx.measureText(f.format).width + 14 * k
     right -= fw
     ctx.strokeStyle = INK
     ctx.lineWidth = 2 * k
     ctx.beginPath()
-    ctx.roundRect(right, mid - 15 * k, fw, 30 * k, 5 * k)
+    ctx.roundRect(right, mid - 18 * k, fw, 36 * k, 6 * k)
     ctx.stroke()
     ctx.textAlign = 'center'
     ctx.fillText(f.format, right + fw / 2, mid + 1 * k)
@@ -234,18 +234,18 @@ export function drawTagTile(ctx, f, w, h, wide) {
     ctx.font = sans(Math.round(size * k))
     return x + ctx.measureText(value).width <= right
   }
-  if (wide && f.statusWord && fits(f.statusWord, 24))
-    text(f.statusWord, 24, 600)
-  if (f.rating && fits(String(f.rating), 28)) text(String(f.rating), 28)
-  if (f.replays && fits(`×${f.replays}`, 24)) text(`×${f.replays}`, 24, 600)
+  if (wide && f.statusWord && fits(f.statusWord, 28))
+    text(f.statusWord, 28, 600)
+  if (f.rating && fits(String(f.rating), 36)) text(String(f.rating), 36)
+  if (f.replays && fits(`×${f.replays}`, 28)) text(`×${f.replays}`, 28, 600)
 
   // The title row.
   const title =
     wide && f.numberText ? `${f.numberText.slice(4)} ${f.title}` : f.title
-  const size = Math.round(26 * k)
+  const size = Math.round(32 * k)
   ctx.font = sans(size, 600)
   ctx.textBaseline = 'alphabetic'
-  const y = chipH + (h - chipH) * 0.74
+  const y = chipH + (h - chipH) * 0.8
   const line = clip(ctx, title, w - 2 * k)
   ctx.lineJoin = 'round'
   ctx.lineWidth = 5 * k

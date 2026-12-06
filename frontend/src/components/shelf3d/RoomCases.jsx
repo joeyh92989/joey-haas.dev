@@ -437,6 +437,10 @@ function RoomCases({
         {rig && <primitive object={rig.spineMesh} />}
         {rig && <primitive object={rig.frontMesh} />}
         {rig &&
+          rig.wallMeshes.map((mesh) => (
+            <primitive key={mesh.uuid} object={mesh} />
+          ))}
+        {rig &&
           movingIds.map((id) => (
             <MovingCase
               key={id}
