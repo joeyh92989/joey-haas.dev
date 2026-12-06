@@ -398,8 +398,6 @@ test.describe('Lists', () => {
   })
 })
 
-const SECOND = '11111111-aaaa-4aaa-8aaa-0000000000aa'
-
 // Mocks the list page and both of its games' detail reads.
 async function mockWalk(page, extra = {}) {
   await mockLists(page)
