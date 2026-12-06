@@ -6,7 +6,7 @@ Resume/portfolio website and the home of My Shelf, a tracker for my game and com
 ## Structure
 
 ```
-frontend/   React app (Vite) — routed static site; bio, projects and blog ship in the bundle
+frontend/   React app (Vite) — routed static site; bio and projects ship in the bundle
 backend/    FastAPI app — Google sign-in, the media tracker's API, Alembic migrations
 docs/       Specs and plans, one design + plan pair per feature, under docs/planning/;
             design-system.md (design rules), voice.md (copy voice), learnings.md (lessons)
@@ -52,10 +52,6 @@ snapshot files and never call the API.
 | `/shelf/intake` | Intake demo | A replay of the signed-in photo intake, from a recording; no API call |
 | `/daily` | Daily game | The daily puzzle: guess the game on the shelf in six, built in the browser from the build-time snapshot with no API call (see [Daily puzzle](#daily-puzzle)) |
 | `/stats` | Stats | The site's own visitor figures from `/api/public/site-stats`, how they are counted, and the changelog from `frontend/changelog.md` |
-| `/blog` | Blog index | Posts compiled from `frontend/posts/` at build time |
-| `/blog/:slug` | Blog post | Slug is the markdown filename |
-| `/til` | TIL | Short notes compiled from `frontend/notes/`, each shown in full; linked from the footer and Blog index only while a note is published. Its feed is `/til/feed.xml` |
-| `/til/:slug` | TIL note | One note; slug is the markdown filename |
 | `/travel` | Travel | Trips compiled from `frontend/trips/`, newest first; in the nav, and linked from the footer, only while a trip is published |
 | `/travel/:slug` | Trip | One trip: facts, the drawn route map, place chips, the days with their photos, and a lightbox. Slug is the markdown filename |
 | `/shelf/games` | Games | Public: the games I own with three figures, labelled filters (status, play style, setting, tone, platform) and sort, a grid, then an Overview (favourites, status, ratings, finishes, on cartridge) from `/api/public/stats?type=game`; paints the build-time snapshot, then the live API. Comics are never on it |
@@ -116,7 +112,6 @@ Content lives in `frontend/src/content/`:
 - `education.js` — degrees, bootcamp, and certifications
 - `projects.js` — the project list
 - `experience.js` — work history for the About page timeline
-- `posts.js` — blog post metadata
 
 The Home page intro is inline JSX in `frontend/src/pages/Home.jsx` rather than
 a content module, because it carries markup — the file's own doc comment
@@ -129,67 +124,10 @@ changes; renaming it breaks every link already sent out.
 
 Edit, commit, push. Render redeploys automatically.
 
-## Writing a blog post
-
-Posts are markdown files in `frontend/posts/`. The filename is the URL slug —
-`dependency-injection.md` becomes `/blog/dependency-injection`.
-
-```markdown
----
-title: Why FastAPI's dependency injection clicked for me
-date: 2026-09-14
-tags: [python, fastapi]
-draft: false
----
-
-Post body here.
-```
-
-`title` and `date` are required; a missing or malformed one **fails the build**
-rather than rendering as `undefined`. `tags` and `draft` are optional.
-
-Set `draft: true` to keep a post out of production entirely. Drafts are stripped
-during the production build, so the text never reaches the shipped bundle — they
-are not merely hidden at render time. They still render locally with
-`npm run dev`, marked with a Draft badge.
-
-Code blocks are syntax-highlighted at build time by Shiki, so no highlighting
-JavaScript is sent to the browser. `frontend/posts/example.md` is a working
-template.
-
-Publishing is `git push` — Render rebuilds and redeploys, regenerating
-`/feed.xml` along the way.
-
-An optional `keywords: [...]` line adds search terms that are not in the
-title or tags (see Site search).
-
-## Writing a TIL note
-
-Notes are short markdown files in `frontend/notes/`, with the same
-frontmatter as posts (`title` and `date` required, `tags` and `draft`
-optional) and the same draft rule. `render-rewrites-need-the-slash.md`
-becomes `/til/render-rewrites-need-the-slash`. `/til` shows every note in
-full, newest first, and `/til/feed.xml` carries them. A note's own headings
-start at `###`: on `/til` its title is the `h2`.
-
-Publishing a note, or turning a draft into one, also needs its rewrite in
-`render.yaml`, ahead of the `/*` catch-all:
-
-```yaml
-- type: rewrite
-  source: /til/<slug>
-  destination: /til/<slug>/index.html
-```
-
-`prerender-lib.test.mjs` fails until the rule is there, and again if a note
-is unpublished with its rule left in (a rule for a file the build did not
-write serves an empty 200). The first published note also needs the `/til`
-rule, which is already in place.
-
 ## Travel log
 
-A trip is one markdown file in `frontend/trips/`, compiled by the same
-plugin as posts and notes: `ireland-2014.md` becomes `/travel/ireland-2014`.
+A trip is one markdown file in `frontend/trips/`, compiled at build time by
+`vite-plugin-markdown.js`: `ireland-2014.md` becomes `/travel/ireland-2014`.
 Getting the photos and the dates together for an old trip is its own job;
 `docs/travel-onboarding.md` is the flow, from asking for originals to a
 published page, with the list of trips still to recover.
@@ -267,7 +205,7 @@ Travel entry to `frontend/changelog.md`.
 ## Site search
 
 The masthead's Search button, ⌘K / Ctrl+K anywhere, or `/` outside a text
-field opens one dialog over pages, posts, TIL notes, trips, the shelf and comics. The
+field opens one dialog over pages, trips, the shelf and comics. The
 admin pages have no search.
 
 - **Pages** are bundled: `STATIC_PAGES` in `frontend/src/content/pages.js` is
@@ -275,12 +213,11 @@ admin pages have no search.
   page added there is searchable and previewed at once. An empty query shows
   Pages only.
 - **Everything else** comes from `/search-index.json`, written before
-  `vite build` by `frontend/scripts/build-search-index.mjs` from the posts,
-  the notes, the trips (title, places and day titles) and the build-time
-  snapshot. `/blog`, `/til` and `/travel` are listed only while they have a
-  published entry. It is a build output: gitignored, never
+  `vite build` by `frontend/scripts/build-search-index.mjs` from the trips
+  (title, places and day titles) and the build-time snapshot. `/travel` is
+  listed only while it has a published entry. It is a build output: gitignored, never
   committed, and fetched once, on first open. Without a snapshot it is
-  written from the posts alone; if the fetch fails, the dialog still
+  written from the trips alone; if the fetch fails, the dialog still
   searches the pages and says search is unavailable.
 - **Ranking** (`frontend/src/lib/searchIndex.js`): title prefix 3, word
   prefix 2, substring 1, secondary text 0.5; at most five rows a group.
@@ -850,8 +787,7 @@ Playwright runs the built site in Chromium, as a desktop and a phone (Pixel 5):
 The focus-ring tests (`focus rings paint…`) share one helper, `frontend/e2e/focus-ring.js`: `unringed` (script focus), `tabRings` (real Tab, geometry and pixels on every control) and `tabRingsByLook` (the same, with the pixel read once per distinct look). Each used to sleep a fixed 150 to 200 ms per read for the ring's colour transition; they now call `settle()`, which waits for finite animations to end and the scroll position to hold across two frames, capped at that old sleep so it never waits longer. Keep the test titles: CI splits the shards on the text `focus rings paint`.
 
 The route list comes from `STATIC_PAGES` in `frontend/src/content/pages.js`, so
-a new static page is covered automatically. `/blog` and `/til` are included
-locally only when the build prerendered them.
+a new static page is covered automatically.
 
 ```sh
 cd frontend
@@ -867,9 +803,9 @@ running, set `E2E_BASE_URL` instead of building:
 
 ### Visual baselines
 
-`toHaveScreenshot` compares full-page screenshots of home, about, projects, one
-post, the games shelf, one item, one comic series, the 404 and the daily game,
-each in dark and light at 393 and 1280 wide (36 PNGs in
+`toHaveScreenshot` compares full-page screenshots of home, about, projects, the
+games shelf, one item, one comic series, the 404 and the daily game,
+each in dark and light at 393 and 1280 wide (32 PNGs in
 `frontend/e2e/visual-baselines/`), built from the fixture snapshot. It is a
 separate run (`npm run e2e:visual`, `playwright.visual.config.js`), so
 `npm run e2e` stays quiet, and the `e2e` job runs it in compare mode.
@@ -963,8 +899,7 @@ still takes :8000, so only one admin run goes at a time.
 both themes and both viewports, for design reviews. It serves `dist` like the
 tests, or shoots a live site:
 `E2E_BASE_URL=https://joey-haas.dev npm run shots`. Against a live site it also
-shoots one sample of each dynamic page kind (shelf entries, blog post, TIL,
-travel) taken from `sitemap.xml`.
+shoots one sample of each dynamic page kind (shelf entries, travel) taken from `sitemap.xml`.
 
 Output is `frontend/e2e-shots/<desktop|phone>/<light|dark>/<route>.png`, plus
 `frontend/e2e-shots/errors.json` listing any page that errored, returned an
