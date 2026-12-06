@@ -48,7 +48,7 @@ function detailsOf(list) {
  * each. Games are added from a search over the admin items; Up and Down move
  * one place (a button each, so the keyboard reaches them, and a live line says
  * where the game landed). Nothing is written until Save, which sends the
- * details (PATCH) and then the whole ordered set (PUT .../entries).
+ * whole ordered set (PUT .../entries) and then the details (PATCH).
  */
 export default function AdminList() {
   const { id } = useParams()
@@ -101,6 +101,16 @@ export default function AdminList() {
     const target = focusAfter.current
     if (!target) return
     focusAfter.current = null
+    if (target.which === 'remove') {
+      const row = target.id
+        ? list_.current?.querySelector(`[data-entry="${target.id}"]`)
+        : null
+      ;(
+        row?.querySelector('[data-move="remove"]') ??
+        document.getElementById('list-search')
+      )?.focus()
+      return
+    }
     const root = list_.current
     const row = root?.querySelector(`[data-entry="${target.id}"]`)
     const wanted = row?.querySelector(`[data-move="${target.which}"]`)
@@ -137,6 +147,9 @@ export default function AdminList() {
 
   function remove(index) {
     const entry = entries[index]
+    // Focus goes to the next row's Remove, else the previous, else the search.
+    const neighbour = entries[index + 1] ?? entries[index - 1]
+    focusAfter.current = { id: neighbour?.item_id ?? null, which: 'remove' }
     change(entries.filter((_, at) => at !== index))
     setAnnounce(copy.removed(entry.title))
   }
@@ -160,6 +173,21 @@ export default function AdminList() {
     setError(null)
     setMessage(null)
     try {
+      // Entries first: if they are refused nothing else is written, and the
+      // page says so. The PATCH (where `is_public` lives) comes last, so a
+      // list is never made public ahead of its games.
+      const put = await apiFetch(
+        `/api/lists/${encodeURIComponent(id)}/entries`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entriesPayload(entries)),
+        },
+      )
+      if (!put.ok) {
+        setError(`${await errorMessage(put)} ${copy.detailsNotSaved}`)
+        return
+      }
       const patched = await apiFetch(`/api/lists/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -171,22 +199,15 @@ export default function AdminList() {
         }),
       })
       if (!patched.ok) {
-        setError(await errorMessage(patched))
+        // The entries are saved; show them as the server holds them.
+        const kept = await put.json()
+        setEntries(kept.entries.map(entryFrom))
+        setError(
+          `${await errorMessage(patched)} ${copy.entriesSavedDetailsNot}`,
+        )
         return
       }
-      const put = await apiFetch(
-        `/api/lists/${encodeURIComponent(id)}/entries`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(entriesPayload(entries)),
-        },
-      )
-      if (!put.ok) {
-        setError(await errorMessage(put))
-        return
-      }
-      const saved = await put.json()
+      const saved = await patched.json()
       setHead({
         title: saved.title,
         slug: saved.slug,
@@ -442,6 +463,7 @@ export default function AdminList() {
                         <button
                           type="button"
                           className={SMALL}
+                          data-move="remove"
                           aria-label={copy.removeName(entry.title)}
                           onClick={() => remove(index)}
                         >

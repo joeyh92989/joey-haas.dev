@@ -39,13 +39,19 @@ const LIST = {
 }
 
 const GAMES = [
-  { id: 'a', title: 'Alpha', type: 'game', status: 'finished', wanted: false },
+  {
+    id: 'a',
+    title: 'Alpha',
+    type: 'game',
+    status: 'finished',
+    owned_format: 'physical',
+  },
   {
     id: 'd',
     title: 'Delta Force',
     type: 'game',
     status: 'finished',
-    wanted: false,
+    owned_format: 'digital',
     year: 1998,
   },
   {
@@ -53,7 +59,7 @@ const GAMES = [
     title: 'Delta Want',
     type: 'game',
     status: 'backlog',
-    wanted: true,
+    owned_format: 'none',
   },
 ]
 
@@ -203,6 +209,28 @@ describe('AdminList', () => {
     expect(titlesInOrder()).toEqual(['Note for Alpha', 'Note for Charlie'])
   })
 
+  it('focuses the next Remove after removing, else the previous, else the search', async () => {
+    stubApi()
+    renderPage()
+    await screen.findByLabelText(copy.titleLabel)
+    await userEvent.click(
+      screen.getByRole('button', { name: copy.removeName('Alpha') }),
+    )
+    expect(
+      screen.getByRole('button', { name: copy.removeName('Bravo') }),
+    ).toHaveFocus()
+    await userEvent.click(
+      screen.getByRole('button', { name: copy.removeName('Charlie') }),
+    )
+    expect(
+      screen.getByRole('button', { name: copy.removeName('Bravo') }),
+    ).toHaveFocus()
+    await userEvent.click(
+      screen.getByRole('button', { name: copy.removeName('Bravo') }),
+    )
+    expect(screen.getByLabelText(copy.searchLabel)).toHaveFocus()
+  })
+
   it('saves the details and then the whole ordered set', async () => {
     const saved = {
       ...LIST,
@@ -210,8 +238,10 @@ describe('AdminList', () => {
       entries: [LIST.entries[1], LIST.entries[0], LIST.entries[2]],
     }
     const calls = stubApi({
-      'PATCH /api/lists/l1': () => json({ ...LIST, title: 'Renamed' }),
-      'PUT /api/lists/l1/entries': () => json(saved),
+      'PATCH /api/lists/l1': () =>
+        json({ ...saved, slug: 'renamed-list', is_public: false }),
+      'PUT /api/lists/l1/entries': () =>
+        json({ ...LIST, entries: saved.entries }),
     })
     renderPage()
     const title = await screen.findByLabelText(copy.titleLabel)
@@ -224,6 +254,10 @@ describe('AdminList', () => {
     expect(screen.getByText(copy.unsaved)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: copy.save }))
     expect(await screen.findByText(copy.saved)).toBeInTheDocument()
+    const order = calls
+      .map((call) => call.key)
+      .filter((k) => /^(PUT|PATCH)/.test(k))
+    expect(order).toEqual(['PUT /api/lists/l1/entries', 'PATCH /api/lists/l1'])
     const patch = calls.find((call) => call.key === 'PATCH /api/lists/l1')
     expect(patch.body).toMatchObject({
       title: 'Renamed',
@@ -244,17 +278,40 @@ describe('AdminList', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Renamed' }),
     ).toBeInTheDocument()
+    // The header follows the PATCH response: now private, so no View link.
+    expect(screen.getByLabelText(copy.slugLabel)).toHaveValue('renamed-list')
+    expect(
+      screen.queryByRole('link', { name: copy.view }),
+    ).not.toBeInTheDocument()
   })
 
-  it('writes no entries when the details are refused', async () => {
+  it('leaves the details unsaved, and says so, when the entries are refused', async () => {
     const calls = stubApi({
+      'PUT /api/lists/l1/entries': () => json({ detail: 'Unknown item' }, 422),
+    })
+    renderPage()
+    const title = await screen.findByLabelText(copy.titleLabel)
+    await userEvent.clear(title)
+    await userEvent.type(title, 'Renamed')
+    await userEvent.click(screen.getByRole('button', { name: copy.save }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Unknown item')
+    expect(alert).toHaveTextContent(copy.detailsNotSaved)
+    expect(calls.some((call) => call.key.startsWith('PATCH'))).toBe(false)
+    expect(screen.getByText(copy.unsaved)).toBeInTheDocument()
+  })
+
+  it('keeps the saved entries and says the details failed when the PATCH is refused', async () => {
+    stubApi({
+      'PUT /api/lists/l1/entries': () => json(LIST),
       'PATCH /api/lists/l1': () => json({ detail: 'Slug already used' }, 409),
     })
     renderPage()
-    await screen.findByLabelText(copy.titleLabel)
+    await userEvent.type(await screen.findByLabelText(copy.titleLabel), '!')
     await userEvent.click(screen.getByRole('button', { name: copy.save }))
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(calls.some((call) => call.key.startsWith('PUT'))).toBe(false)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(copy.entriesSavedDetailsNot)
+    expect(screen.getByText(copy.unsaved)).toBeInTheDocument()
   })
 
   it('deletes after asking in the page, and returns to the index', async () => {

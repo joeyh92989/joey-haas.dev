@@ -116,7 +116,7 @@ describe('Item take and lists', () => {
     expect(within(panel).getByText('4 of 5')).toBeInTheDocument()
     expect(
       within(panel).getByRole('link', { name: 'Best of 2026' }),
-    ).toHaveAttribute('href', '/shelf/lists/best-of-2026')
+    ).toHaveAttribute('href', '/shelf/lists/best-of-2026/')
   })
 
   it('draws neither without a take or lists', async () => {

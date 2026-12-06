@@ -31,12 +31,16 @@ export function moveEntry(entries, index, step) {
 /**
  * Whether a game may go on a list: shelf games only, owned or no longer
  * owned. An unplayed game I only want belongs on the Want list, not here
- * (the same rule as the Games grid, `gridGames`).
+ * (the rule AdminCollection uses: admin rows carry `owned_format`, never
+ * `wanted`, which only the public rows have).
  *
  * @param {object} item - An admin item row.
  */
 export function listable(item) {
-  return item.type === 'game' && !(item.wanted && item.status === 'backlog')
+  return (
+    item.type === 'game' &&
+    !(item.owned_format === 'none' && item.status === 'backlog')
+  )
 }
 
 /**

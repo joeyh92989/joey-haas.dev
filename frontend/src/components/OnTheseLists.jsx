@@ -1,16 +1,17 @@
 import { Link } from 'react-router'
 import { cx } from '../lib/cx.js'
+import { listPath } from '../lib/spinePaths.js'
 import { gameSheet } from '../content/gameSheet.js'
 import { CAPTION, PANEL_HEAD } from './detail-classes.js'
 import { FACTS_PANEL } from './FactsRail.jsx'
 
 /**
  * The lists a game is on: one row each, "4 of 5" in mono and the list's
- * title linking to it. Nothing at all when the game is on no list. The
- * entry's own note is not in the detail payload, so it is not shown here.
+ * title linking to it, and the entry's own note (when it has one) under the
+ * row. Nothing at all when the game is on no list.
  *
  * @param {object} props
- * @param {Array<{slug: string, title: string, position: number, count: number}>} [props.lists]
+ * @param {Array<{slug: string, title: string, position: number, count: number, entry_note?: string|null}>} [props.lists]
  * @param {string} [props.className]
  */
 export default function OnTheseLists({ lists, className }) {
@@ -27,12 +28,19 @@ export default function OnTheseLists({ lists, className }) {
         {lists.map((list) => (
           <li
             key={list.slug}
-            className="flex items-baseline gap-3 border-b border-line-card py-2 last:border-b-0 last:pb-0"
+            className="border-b border-line-card py-2 last:border-b-0 last:pb-0"
           >
-            <span className={cx(CAPTION, 'shrink-0 tabular-nums')}>
-              {list.position} {gameSheet.lists.of} {list.count}
-            </span>
-            <Link to={`/shelf/lists/${list.slug}`}>{list.title}</Link>
+            <div className="flex items-baseline gap-3">
+              <span className={cx(CAPTION, 'shrink-0 tabular-nums')}>
+                {list.position} {gameSheet.lists.of} {list.count}
+              </span>
+              <Link to={listPath(list.slug)}>{list.title}</Link>
+            </div>
+            {list.entry_note && (
+              <p className={cx(CAPTION, 'm-0 mt-1 [overflow-wrap:anywhere]')}>
+                {list.entry_note}
+              </p>
+            )}
           </li>
         ))}
       </ul>

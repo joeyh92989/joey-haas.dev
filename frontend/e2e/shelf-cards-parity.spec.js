@@ -472,7 +472,7 @@ test.describe('Game page: walking a list', () => {
       await expect(panel).toContainText('1 of 2')
       await expect(
         panel.getByRole('link', { name: 'Best of the fixture' }),
-      ).toHaveAttribute('href', '/shelf/lists/best-of-fixture')
+      ).toHaveAttribute('href', '/shelf/lists/best-of-fixture/')
       const results = await new AxeBuilder({ page }).analyze()
       expect(results.violations).toEqual([])
     })

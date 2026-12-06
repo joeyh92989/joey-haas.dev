@@ -855,6 +855,9 @@ export const adminCopy = {
     saved: 'Saved.',
     unsaved: 'Unsaved changes.',
     saveFailed: 'Couldn’t save the list.',
+    detailsNotSaved: 'The details were not saved either. Try Save again.',
+    entriesSavedDetailsNot:
+      'The games and notes are saved, but the details were not.',
     deleteSubject: 'this list',
     deleteDetail: (title) =>
       `${title}: its order and notes go. The games stay on the shelf.`,

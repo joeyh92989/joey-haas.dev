@@ -13,7 +13,7 @@ const item = (id, title, extra = {}) => ({
   title,
   type: 'game',
   status: 'finished',
-  wanted: false,
+  owned_format: 'physical',
   ...extra,
 })
 
@@ -35,9 +35,9 @@ describe('searchListable', () => {
   const items = [
     item('1', 'Metroid Prime'),
     item('2', 'Super Metroid'),
-    item('3', 'Metroid Dread', { status: 'backlog', wanted: true }),
+    item('3', 'Metroid Dread', { status: 'backlog', owned_format: 'none' }),
     item('4', 'Metroid Fusion', { type: 'comic' }),
-    item('5', 'Metroid II', { wanted: false, status: 'backlog' }),
+    item('5', 'Metroid II', { owned_format: 'physical', status: 'backlog' }),
   ]
   it('offers listable games whose title holds the query, prefix first', () => {
     expect(searchListable(items, 'metroid', []).map((row) => row.id)).toEqual([
