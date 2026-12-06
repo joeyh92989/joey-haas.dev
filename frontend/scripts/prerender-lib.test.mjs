@@ -133,6 +133,44 @@ describe('excerpt', () => {
 describe('publicRoutes', () => {
   const routes = publicRoutes({ posts: [POST], items: [ITEM] })
 
+  it('writes a slash-form head for each public list, on the catch-all', () => {
+    const withLists = publicRoutes({
+      posts: [],
+      items: [],
+      lists: [
+        {
+          slug: 'best-of-2026',
+          title: 'Best of 2026',
+          description: 'What I finished this year.',
+          count: 2,
+          covers: ['https://img.example/a.jpg'],
+        },
+        {
+          slug: 'plain',
+          title: 'Plain',
+          description: null,
+          count: 1,
+          covers: [],
+        },
+        { title: 'No slug' },
+      ],
+    })
+    const best = routeAt(withLists, '/shelf/lists/best-of-2026')
+    expect(best.title).toBe('Best of 2026 · My Shelf')
+    expect(best.description).toBe('What I finished this year.')
+    expect(best.slash).toBe(true)
+    expect(best.image.url).toBe('https://img.example/a.jpg')
+    expect(routeUrl(best)).toBe(
+      'https://joey-haas.dev/shelf/lists/best-of-2026/',
+    )
+    expect(routeAt(withLists, '/shelf/lists/plain').description).toContain(
+      'Plain',
+    )
+    expect(
+      withLists.filter((route) => route.path.startsWith('/shelf/lists/')),
+    ).toHaveLength(2)
+  })
+
   it('lists the static pages, the posts and the items', () => {
     expect(routes.map((route) => route.path)).toEqual([
       '/',
@@ -145,6 +183,7 @@ describe('publicRoutes', () => {
       '/shelf/how',
       '/shelf/comics',
       '/shelf/intake',
+      '/shelf/lists',
       '/now',
       '/colophon',
       '/stats',
@@ -173,6 +212,7 @@ describe('publicRoutes', () => {
     expect(routeAt(routes, '/shelf/next').title).toBe('What’s next · My Shelf')
     expect(routeAt(routes, '/shelf/how').title).toBe('Tour · My Shelf')
     expect(routeAt(routes, '/shelf/comics').title).toBe('Comics · My Shelf')
+    expect(routeAt(routes, '/shelf/lists').title).toBe('Lists · My Shelf')
     expect(routeAt(routes, '/shelf/intake').title).toBe(
       'Try the intake · My Shelf',
     )
@@ -277,7 +317,7 @@ describe('publicRoutes', () => {
   it('leaves out Blog with nothing published, and items without an id', () => {
     const bare = publicRoutes({ posts: [], items: [{ title: 'No id' }] })
     expect(bare.map((route) => route.path)).not.toContain('/blog')
-    expect(bare).toHaveLength(14)
+    expect(bare).toHaveLength(15)
   })
 })
 
@@ -691,7 +731,7 @@ describe('noindex, sitemap and robots', () => {
 
   it('lists every route, with a post’s date', () => {
     const xml = sitemap(publicRoutes({ posts: [POST], items: [ITEM] }))
-    expect(xml.match(/<url>/g)).toHaveLength(16)
+    expect(xml.match(/<url>/g)).toHaveLength(17)
     expect(xml).toContain(
       '<loc>https://joey-haas.dev/blog/how-my-shelf-works</loc><lastmod>2026-10-02</lastmod>',
     )

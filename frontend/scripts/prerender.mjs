@@ -87,6 +87,7 @@ async function write(route, html) {
 const shell = await fs.readFile(path.join(dist, 'index.html'), 'utf8')
 const items = await readList('items.json', 'item pages')
 const comicIssues = await readList('comic-issues.json', 'issue pages')
+const lists = await readList('lists.json', 'list pages')
 const trips = await readPublished(tripsDir)
 
 // No snapshot (CI, most local builds) means no pool to check: /daily then
@@ -100,6 +101,7 @@ const routes = publicRoutes({
   trips,
   items,
   comicIssues,
+  lists,
   // An empty page stays routable but is noindex and out of the sitemap.
   hidden: hiddenPathsFor(snapshotPresence(path.join(dist, 'snapshot'))),
 })

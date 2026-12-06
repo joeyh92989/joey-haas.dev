@@ -83,6 +83,12 @@ export const STATIC_PAGES = [
   ),
   row(intake.path, intake.title, intake.headTitle, intake.description),
   row(
+    spine.lists.path,
+    spine.lists.title,
+    `${spine.lists.title} · ${spine.name}`,
+    spine.lists.lede,
+  ),
+  row(
     '/now',
     'Now',
     `Now · ${profile.name}`,

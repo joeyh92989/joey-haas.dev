@@ -27,6 +27,7 @@ describe('snapshotPresence', () => {
     expect(snapshotPresence(withSnapshots({}))).toEqual({
       games: null,
       comics: null,
+      lists: null,
     })
   })
 
@@ -34,12 +35,13 @@ describe('snapshotPresence', () => {
     expect(snapshotPresence('/nonexistent/snapshot')).toEqual({
       games: null,
       comics: null,
+      lists: null,
     })
   })
 
   it('is false for a snapshot with nothing in it', () => {
     expect(snapshotPresence(withSnapshots({ comics: { series: [] } }))).toEqual(
-      { games: null, comics: false },
+      { games: null, comics: false, lists: null },
     )
   })
 
@@ -58,12 +60,20 @@ describe('snapshotPresence', () => {
   it('is true for a snapshot with a series', () => {
     expect(
       snapshotPresence(withSnapshots({ comics: { series: [{ id: 1 }] } })),
-    ).toEqual({ games: null, comics: true })
+    ).toEqual({ games: null, comics: true, lists: null })
   })
 
   it('is unknown for an unreadable or wrongly shaped file', () => {
     expect(
       snapshotPresence(withSnapshots({ comics: '<!doctype html>' })),
-    ).toEqual({ games: null, comics: null })
+    ).toEqual({ games: null, comics: null, lists: null })
+  })
+
+  it('counts the lists in the lists snapshot', () => {
+    expect(snapshotPresence(withSnapshots({ lists: [] })).lists).toBe(false)
+    expect(
+      snapshotPresence(withSnapshots({ lists: [{ slug: 'a' }] })).lists,
+    ).toBe(true)
+    expect(snapshotPresence(withSnapshots({ lists: {} })).lists).toBeNull()
   })
 })
