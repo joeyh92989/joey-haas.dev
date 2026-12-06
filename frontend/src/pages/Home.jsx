@@ -203,7 +203,11 @@ export default function Home() {
           </Link>
         </div>
         <ul
-          className="m-0 grid list-none grid-cols-1 items-start gap-5 p-0 min-[981px]:grid-cols-3"
+          className={`m-0 grid list-none grid-cols-1 items-start gap-5 p-0 ${
+            records.length >= 3
+              ? 'min-[981px]:grid-cols-3'
+              : 'min-[981px]:grid-cols-2'
+          }`}
           role="list"
         >
           {records.map((record, i) => (

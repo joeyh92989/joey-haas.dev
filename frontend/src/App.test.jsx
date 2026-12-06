@@ -284,7 +284,8 @@ describe('App page titles', () => {
     await waitFor(() => expect(document.title).toBe('Not found · Joey Haas'))
   })
 
-  // The blog and TIL were removed: their old URLs are plain 404s.
+  // The blog and TIL were removed: in the app their old URLs are 404s; on
+  // Render they 301 to / (render.yaml).
   it.each(['/blog', '/blog/how-my-shelf-works', '/til', '/til/a-note'])(
     'does not route %s',
     async (path) => {

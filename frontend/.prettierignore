@@ -1,10 +1,6 @@
 dist
 node_modules
 
-# Blog content. Prettier would rewrap prose, producing churn in files whose
-# formatting carries meaning.
-posts
-
 # Build-time snapshot: verbatim API bodies, gitignored.
 public/snapshot
 

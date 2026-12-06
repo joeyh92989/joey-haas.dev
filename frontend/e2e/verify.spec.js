@@ -20,7 +20,7 @@ function reportOnlyCsp() {
 }
 
 test.describe('prose links and code blocks (#273, #275)', () => {
-  for (const path of [PROSE, '/shelf/how']) {
+  for (const path of ['/shelf/how']) {
     test(`${path}: every scrollable pre is focusable and named at 400px`, async ({
       page,
       openRoute,
@@ -43,7 +43,7 @@ test.describe('prose links and code blocks (#273, #275)', () => {
 
   test('prose links are underlined', async ({ page, openRoute }) => {
     await openRoute(PROSE, 'dark')
-    const links = await page.$$eval('.prose a, .post-body a', (as) =>
+    const links = await page.$$eval('.prose a', (as) =>
       as.map((a) => getComputedStyle(a).textDecorationLine),
     )
     expect(links.length).toBeGreaterThan(0)

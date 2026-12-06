@@ -22,11 +22,6 @@ export const RECORD_TITLE =
 export const TITLE_LINK =
   'text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4'
 
-/** The title link of a whole-card link: its `::after` covers the card, and a
- *  keyboard ring is drawn inside it (`-outline-offset-2`), since the card
- *  clips whatever is drawn outside it. */
-export const WHOLE_CARD_LINK = `${TITLE_LINK} outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-ring`
-
 /** The card that holds a whole-card link: positioned for the `::after`, and
  *  the other three edges darken with the hover as Home's do. */
 export const WHOLE_CARD =

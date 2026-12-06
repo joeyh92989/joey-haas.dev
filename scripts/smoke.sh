@@ -77,8 +77,9 @@ check_equals "GET /nonsense-path (SPA 404)" "$(http_status "$SITE_URL/nonsense-p
 # the browser after deploy, not here.
 
 # The removed Blog and TIL sections redirect home (render.yaml). curl does not
-# follow the redirect, so the status and Location are the check.
-for gone in /blog /til; do
+# follow the redirect, so the status and Location are the check. One old deep
+# path per section too: the rules are per slug, not a prefix.
+for gone in /blog /til /blog/how-my-shelf-works /til/render-rewrites-need-the-slash; do
   gone_resp="$(curl -s -o /dev/null -m 90 -w '%{http_code} %{redirect_url}' "$SITE_URL$gone")"
   case "$gone_resp" in
     "301 $SITE_URL/") report_pass "GET $gone redirects home" "$gone_resp" ;;

@@ -149,6 +149,14 @@ describe('Home', () => {
     expect(glance.querySelector('dl.glance-facts')).not.toBeNull()
   })
 
+  it('lays two Work cards in two desktop columns, not three', () => {
+    renderHome()
+    const work = screen.getByRole('region', { name: 'Work' })
+    const list = within(work).getAllByRole('listitem')[0].parentElement
+    expect(list.className).toContain('min-[981px]:grid-cols-2')
+    expect(list.className).not.toContain('min-[981px]:grid-cols-3')
+  })
+
   it('numbers the Work records, decoratively, in order', () => {
     renderHome()
     const work = screen.getByRole('region', { name: 'Work' })

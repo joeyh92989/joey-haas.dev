@@ -204,8 +204,7 @@ async function readPhotoManifest(id) {
 /**
  * Compiles a trip file: frontmatter, then one `##` heading per day.
  *
- * Trips are a third collection beside posts and TIL notes, told apart by
- * their folder as those two are. Their body is a grammar rather than free
+ * Trips are the one markdown collection, told apart by their folder. Their body is a grammar rather than free
  * markdown — days, places and photo lines — so it goes through
  * `scripts/trip-markdown.mjs`, which is also what the build scripts and the
  * grammar's tests use. Each day's prose then takes the same GFM and
@@ -266,7 +265,7 @@ async function compileTrip({ data, content, slug, id }) {
 }
 
 /**
- * Compiles markdown posts, TIL notes and trips to JS modules at build time.
+ * Compiles markdown trips to JS modules at build time.
  *
  * A post or a note becomes a module exporting { slug, frontmatter, html, headings };
  * a trip, under frontend/trips/, exports { slug, frontmatter, days }. Parsing
@@ -346,7 +345,7 @@ export default function markdown() {
         ...(data.updated
           ? { updated: updatedString(data.updated, data.date, slug, this) }
           : {}),
-        // Optional: a line or two for the blog index and Home's card.
+        // Optional: a line or two for a card summary.
         ...(data.summary ? { summary: String(data.summary) } : {}),
       }
 

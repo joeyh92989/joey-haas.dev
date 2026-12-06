@@ -206,7 +206,6 @@ describe('shared component rules', () => {
     'components/StatusMark.jsx',
     'components/CoverStrip.jsx',
     'components/ContactLine.jsx',
-    'components/DraftBadge.jsx',
     'components/TagList.jsx',
     'components/Kicker.jsx',
     'components/Breadcrumb.jsx',

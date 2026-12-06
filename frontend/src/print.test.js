@@ -28,7 +28,7 @@ describe('print stylesheet', () => {
     for (const name of names) expect(print).toContain(`${name}:`)
   })
 
-  it('shows external link addresses in About and posts', () => {
+  it('shows external link addresses in About and trip prose', () => {
     expect(print).toContain(".about a[href^='http']::after")
     expect(print).toContain(".post-body a[href^='http']::after")
   })
