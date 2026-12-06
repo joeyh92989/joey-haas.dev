@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../lib/snapshotPresence.js', () => ({
   hasComics: false,
   hasGames: true,
+  hasLists: true,
 }))
 
 const { default: SpineTabs } = await import('./SpineTabs.jsx')
@@ -20,11 +21,21 @@ function renderTabs(props) {
 }
 
 describe('SpineTabs', () => {
+  it('leaves Lists out when the build found no public list', () => {
+    renderTabs({ lists: false })
+    expect(screen.queryByRole('link', { name: 'Lists' })).toBeNull()
+    renderTabs()
+    expect(screen.getByRole('link', { name: 'Lists' })).toHaveAttribute(
+      'href',
+      '/shelf/lists',
+    )
+  })
+
   it('leaves Comics out when the build says there are none', () => {
     renderTabs()
     expect(screen.queryByRole('link', { name: 'Comics' })).toBeNull()
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
-      ['Games', 'What’s next', 'Year in review', 'Tour', 'Daily game'],
+      ['Games', 'Lists', 'What’s next', 'Year in review', 'Tour', 'Daily game'],
     )
   })
 

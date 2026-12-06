@@ -265,3 +265,135 @@ test.describe('Game page: browsing the list it came from', () => {
     })
   }
 })
+
+// Wave C (#769): Lists. The API is mocked here; the fixture snapshot's
+// lists.json paints the index first, as the build's snapshot does.
+const LISTS = [
+  {
+    slug: 'best-of-fixture',
+    title: 'Best of the fixture',
+    description: 'An invented list for the test fixture.',
+    count: 2,
+    covers: [],
+  },
+  {
+    slug: 'comfort',
+    title: 'Comfort replays',
+    description: null,
+    count: 1,
+    covers: [],
+  },
+]
+
+const LIST_PAGE = {
+  slug: 'best-of-fixture',
+  title: 'Best of the fixture',
+  description: 'An invented list for the test fixture.',
+  entries: [
+    {
+      position: 1,
+      entry_note: 'The reason this list exists.',
+      item: { ...game, creator: 'Fixture Studio', take: null },
+    },
+    {
+      position: 2,
+      entry_note: null,
+      item: {
+        ...game,
+        id: '11111111-aaaa-4aaa-8aaa-0000000000aa',
+        slug: 'second-fixture',
+        title: 'Second Fixture',
+        take: 'Still funny, still hard.',
+      },
+    },
+  ],
+}
+
+async function mockLists(page) {
+  await page.route('**/api/public/lists', (route) =>
+    route.fulfill({ json: LISTS }),
+  )
+  await page.route('**/api/public/lists/best-of-fixture', (route) =>
+    route.fulfill({ json: LIST_PAGE }),
+  )
+  await page.route('**/api/public/lists/nope', (route) =>
+    route.fulfill({ status: 404, json: { detail: 'List not found' } }),
+  )
+}
+
+test.describe('Lists', () => {
+  for (const theme of ['light', 'dark']) {
+    test(`the index shows each list as a card, and is axe clean (${theme})`, async ({
+      page,
+      openRoute,
+    }) => {
+      await mockLists(page)
+      await openRoute('/shelf/lists', theme)
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Lists' }),
+      ).toBeVisible()
+      await expect(
+        page.getByRole('link', { name: 'Best of the fixture' }),
+      ).toHaveAttribute('href', '/shelf/lists/best-of-fixture/')
+      await expect(page.getByText('2 games')).toBeVisible()
+      await expect(page.getByText('1 game', { exact: true })).toBeVisible()
+      await expect(
+        page.getByRole('navigation', { name: 'My Shelf sections' }),
+      ).toContainText('Lists')
+      const results = await new AxeBuilder({ page }).analyze()
+      expect(results.violations).toEqual([])
+    })
+
+    test(`a list page ranks its games, with the note or the take (${theme})`, async ({
+      page,
+      openRoute,
+    }) => {
+      await mockLists(page)
+      await openRoute('/shelf/lists/best-of-fixture/', theme)
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Best of the fixture' }),
+      ).toBeVisible()
+      const rows = page.locator('.ranked-row')
+      await expect(rows).toHaveCount(2)
+      await expect(rows.nth(0)).toContainText('The reason this list exists.')
+      await expect(rows.nth(0)).toContainText('2024 · Fixture Studio')
+      await expect(rows.nth(1).locator('blockquote')).toContainText(
+        'Still funny, still hard.',
+      )
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Breadcrumb' })
+          .getByRole('link', { name: 'Lists' }),
+      ).toHaveAttribute('href', '/shelf/lists')
+      // Each game link carries the list, so the game page can walk it.
+      await expect(
+        rows.nth(0).getByRole('link', { name: 'Lantern Harbor' }),
+      ).toHaveAttribute('href', /from=list%3Abest-of-fixture/)
+      const results = await new AxeBuilder({ page }).analyze()
+      expect(results.violations).toEqual([])
+    })
+  }
+
+  test('an unknown list is the not-found page', async ({ page, openRoute }) => {
+    await mockLists(page)
+    await openRoute('/shelf/lists/nope/', 'light')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Not found' }),
+    ).toBeVisible()
+  })
+
+  test('the pages do not overflow a phone', async ({ page, openRoute }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await mockLists(page)
+    for (const path of ['/shelf/lists', '/shelf/lists/best-of-fixture/']) {
+      await openRoute(path, 'light')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      )
+      expect(overflow).toBe(false)
+    }
+  })
+})
