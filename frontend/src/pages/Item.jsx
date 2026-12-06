@@ -33,6 +33,7 @@ import RecordCard from '../components/RecordCard.jsx'
 import RecordHeader from '../components/RecordHeader.jsx'
 import FactsRail, { FACTS_PANEL } from '../components/FactsRail.jsx'
 import ActivityPanel from '../components/ActivityPanel.jsx'
+import OnTheseLists from '../components/OnTheseLists.jsx'
 import GameNeighbours, {
   NEIGHBOURS_HEIGHT,
 } from '../components/GameNeighbours.jsx'
@@ -1009,6 +1010,7 @@ function GameSheet({
             </section>
           )}
           {detail && <ActivityPanel item={item} />}
+          {detail && <OnTheseLists lists={item.lists} />}
         </div>
         <FactsRail
           className={cx(!description && 'min-[901px]:col-start-2')}

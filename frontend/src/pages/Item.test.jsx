@@ -101,6 +101,31 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe('Item take and lists', () => {
+  it('draws the take beside the rating, and the lists after Activity', async () => {
+    stubItem({
+      take: 'Still holds up.',
+      lists: [
+        { slug: 'best-of-2026', title: 'Best of 2026', position: 4, count: 5 },
+      ],
+    })
+    await renderReady()
+    expect(screen.getByText('Still holds up.')).toBeInTheDocument()
+    const panel = screen.getByRole('region', { name: 'On these lists' })
+    expect(within(panel).getByText('4 of 5')).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('link', { name: 'Best of 2026' }),
+    ).toHaveAttribute('href', '/shelf/lists/best-of-2026')
+  })
+
+  it('draws neither without a take or lists', async () => {
+    stubItem({ take: null, lists: [] })
+    await renderReady()
+    expect(document.querySelector('blockquote')).toBeNull()
+    expect(screen.queryByText('On these lists')).toBeNull()
+  })
+})
+
 describe('Item URLs (#479)', () => {
   function renderAt(path, signedIn = false) {
     return render(

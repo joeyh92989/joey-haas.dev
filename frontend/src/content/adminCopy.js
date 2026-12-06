@@ -20,6 +20,7 @@ export const adminCopy = {
     notRecorded: 'not recorded',
     notSignedIn: 'Not signed in.',
     notes: 'Notes',
+    take: 'Take',
     pinAsUpNext: 'Pin as Up next',
     platform: 'Platform',
     rating: 'Rating',

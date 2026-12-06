@@ -409,6 +409,45 @@ describe('AdminItem', () => {
   })
 })
 
+describe('AdminItem take', () => {
+  it('counts the characters live and caps the field at 200', async () => {
+    stubApi({ item: { ...ITEM, take: 'Short.' } })
+    renderPage()
+
+    const take = await screen.findByLabelText('Take')
+    expect(take).toHaveValue('Short.')
+    expect(take).toHaveAttribute('maxlength', '200')
+    expect(screen.getByText('6 / 200')).toBeInTheDocument()
+    await userEvent.type(take, ' Yes')
+    expect(screen.getByText('10 / 200')).toBeInTheDocument()
+  })
+
+  it('saves a take, and clears it to null when blanked', async () => {
+    const mock = stubApi({ item: { ...ITEM, take: 'Old.' } })
+    renderPage()
+
+    const take = await screen.findByLabelText('Take')
+    await userEvent.clear(take)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(JSON.parse(writeCalls(mock)[0][1].body)).toEqual({ take: null })
+    })
+  })
+
+  it('sends a new take trimmed', async () => {
+    const mock = stubApi()
+    renderPage()
+
+    await userEvent.type(await screen.findByLabelText('Take'), ' Great. ')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(JSON.parse(writeCalls(mock)[0][1].body)).toEqual({
+        take: 'Great.',
+      })
+    })
+  })
+})
+
 describe('AdminItem copy fields', () => {
   it('sends only the copy fields that changed, as the API expects them', async () => {
     const mock = stubApi()
