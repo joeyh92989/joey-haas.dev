@@ -406,6 +406,13 @@ def test_every_public_route_in_the_app_is_counted():
     assert missing == []
 
 
+def test_the_lists_pages_are_counted_as_their_own_paths():
+    """`lists` is a reserved slug: /shelf/lists and a list page are pages, not items."""
+    assert normalise_path("/shelf/lists") == "/shelf/lists"
+    assert normalise_path("/shelf/lists/best-of-2026") == "/shelf/lists/best-of-2026"
+    assert normalise_path("/shelf/lists/Not_A_Slug") is None
+
+
 def test_the_dark_3d_shelf_page_is_counted_as_its_own_path():
     """`3d` is a reserved slug, so /shelf/3d is a page, not an item key."""
     assert normalise_path("/shelf/3d") == "/shelf/3d"

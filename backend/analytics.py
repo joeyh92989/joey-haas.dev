@@ -83,6 +83,7 @@ _EXACT_PATHS = frozenset(
         "/shelf/intake",
         "/shelf/year",
         "/shelf/3d",
+        "/shelf/lists",
     }
 )
 # An item's key in its URL: its id, or its slug (item_slugs.py; #479). A slug
@@ -104,6 +105,8 @@ _PATTERNS = (
     # exactly what App.jsx's ShelfPart accepts, so a mistyped part, which
     # renders NotFound, is not counted.
     re.compile(rf"/shelf/{_ITEM_KEY}/{_ITEM_PART}"),
+    # A list page (/shelf/lists/<slug>, #769): `lists` is a reserved item slug.
+    re.compile(r"/shelf/lists/[a-z0-9]+(?:-[a-z0-9]+)*"),
     re.compile(r"/shelf/year/\d{4}"),
     re.compile(r"/shelf/journal/\d{4}-\d{2}"),
     re.compile(r"/blog/[a-z0-9]+(?:-[a-z0-9]+)*"),
