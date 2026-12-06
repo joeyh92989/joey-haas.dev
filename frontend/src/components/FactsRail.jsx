@@ -2,9 +2,13 @@ import { cx } from '../lib/cx.js'
 import { badgeVariants } from './ui/badge-variants.js'
 import { CAPTION, CHIP_GROW, PANEL_HEAD } from './detail-classes.js'
 
-/** PANEL (detail-classes.js) without its bottom margin: the grid spaces it. */
+/**
+ * PANEL (detail-classes.js) without its bottom margin: the grid spaces it.
+ * `m-0` also beats base.css's `section + section` top margin, which would push
+ * the rail 2rem below About's top.
+ */
 export const FACTS_PANEL =
-  'flex flex-col overflow-hidden rounded-md border border-border bg-card p-4 text-[1rem] text-card-foreground'
+  'm-0 flex flex-col overflow-hidden rounded-md border border-border bg-card p-4 text-[1rem] text-card-foreground'
 
 /** One row of the rail: a mono label and its value, a hairline between rows. */
 function Row({ label, className, children }) {

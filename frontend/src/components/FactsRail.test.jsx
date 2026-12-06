@@ -72,4 +72,11 @@ describe('FactsRail', () => {
       chips.map((chip) => chip.classList.contains('item-chip-muted')),
     ).toEqual([true, false])
   })
+
+  it('takes no margin, so the grid alone spaces it from About', () => {
+    render(<FactsRail studio="DMA Design" />)
+    expect(
+      screen.getByRole('heading', { name: 'Facts' }).closest('section'),
+    ).toHaveClass('m-0')
+  })
 })
