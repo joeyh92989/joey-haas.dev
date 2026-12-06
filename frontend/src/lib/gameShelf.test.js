@@ -1,12 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readSnapshot } from './snapshot.js'
 import {
   gridGames,
+  resetGridGames,
+  useGridGames,
   linkableChips,
   neighboursOf,
   pathKeepingFrom,
   platformLink,
   tagLink,
 } from './gameShelf.js'
+
+vi.mock('./snapshot.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  readSnapshot: vi.fn(),
+}))
 
 const game = (id, extra = {}) => ({
   id,
@@ -118,5 +127,57 @@ describe('chip links', () => {
     expect(platformLink(two, 'Nintendo 64')).toBe(
       '/shelf/games?platform=Nintendo%2064',
     )
+  })
+})
+
+describe('useGridGames', () => {
+  const live = [game('a'), game('b')]
+  const answer = (rows) =>
+    vi.fn(async () => ({ ok: true, status: 200, json: async () => rows }))
+  const itemReads = (fetchMock) =>
+    fetchMock.mock.calls.filter(([url]) =>
+      String(url).endsWith('/api/public/items'),
+    )
+
+  beforeEach(() => {
+    resetGridGames()
+    vi.mocked(readSnapshot).mockReset()
+    vi.mocked(readSnapshot).mockResolvedValue([game('s')])
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('reads the live shelf once for every page mounted in the tab', async () => {
+    const fetchMock = answer(live)
+    vi.stubGlobal('fetch', fetchMock)
+    const first = renderHook(() => useGridGames())
+    await waitFor(() => expect(first.result.current.items).toHaveLength(2))
+    first.unmount()
+    const second = renderHook(() => useGridGames())
+    // Starts from the live answer: no snapshot flash, no second download.
+    expect(second.result.current.items.map((row) => row.id)).toEqual(['a', 'b'])
+    expect(itemReads(fetchMock)).toHaveLength(1)
+  })
+
+  it('shares one in-flight read between pages mounted together', async () => {
+    const fetchMock = answer(live)
+    vi.stubGlobal('fetch', fetchMock)
+    const first = renderHook(() => useGridGames())
+    first.unmount()
+    const second = renderHook(() => useGridGames())
+    await waitFor(() => expect(second.result.current.items).toHaveLength(2))
+    expect(itemReads(fetchMock)).toHaveLength(1)
+  })
+
+  it('retries on a later mount after a failed read', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 500 }))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.mocked(readSnapshot).mockResolvedValue(null)
+    const first = renderHook(() => useGridGames())
+    await waitFor(() => expect(first.result.current.failed).toBe(true))
+    first.unmount()
+    vi.stubGlobal('fetch', answer(live))
+    const second = renderHook(() => useGridGames())
+    await waitFor(() => expect(second.result.current.items).toHaveLength(2))
+    expect(second.result.current.failed).toBe(false)
   })
 })

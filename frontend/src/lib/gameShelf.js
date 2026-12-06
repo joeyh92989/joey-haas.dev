@@ -3,12 +3,14 @@
  * the Games page reads them, snapshot first), the neighbours of one game in a
  * `from` list, and which chips of the Facts rail lead to a list that narrows.
  */
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { apiFetch } from './api.js'
 import { platformGroup } from './shelf.js'
 import { MAX_SHARE, tagChipGroups } from './tags.js'
 import { listFromState, readFrom } from './shelfFrom.js'
 import { itemPath } from './spinePaths.js'
-import { useSnapshotThenLive } from './useSnapshotThenLive.js'
+import { isValidSnapshot, readSnapshot } from './snapshot.js'
+import { READ_DEADLINE_MS, withDeadline } from './waits.js'
 
 const NONE = []
 
@@ -25,17 +27,76 @@ export function gridGames(rows) {
   )
 }
 
+// One live read of the shelf per tab session: every game page (Item remounts
+// per id) shares it, so Previous and Next never re-download /api/public/items.
+// `liveRows` holds the settled answer; `liveRead` the in-flight or settled
+// promise. A failed read clears both, so a later mount may retry.
+let liveRead = null
+let liveRows = null
+
+/** Forgets the tab's shelf read (tests; nothing in the app calls it). */
+export function resetGridGames() {
+  liveRead = null
+  liveRows = null
+}
+
+function readLive() {
+  if (!liveRead) {
+    const read = withDeadline(
+      async (signal) => {
+        const response = await apiFetch('/api/public/items', { signal })
+        return response.ok ? response.json() : null
+      },
+      { ms: READ_DEADLINE_MS },
+    )
+      .then((body) => (isValidSnapshot('items', body) ? body : null))
+      .catch(() => null)
+      .then((rows) => {
+        if (rows) liveRows = rows
+        else if (liveRead === read) liveRead = null
+        return rows
+      })
+    liveRead = read
+  }
+  return liveRead
+}
+
 /**
- * A light read of the grid's games: no URL state, nothing written back.
+ * A light read of the grid's games: no URL state, nothing written back. The
+ * snapshot paints first, then the live answer, which is read once per tab and
+ * shared by every game page; a page opened after it landed starts from it, so
+ * the list never reorders twice.
  *
- * @returns {{items: object[], ready: boolean}} `ready` once any answer
- *   (snapshot or live) has arrived.
+ * @returns {{items: object[], ready: boolean, failed: boolean}} `ready` once
+ *   any answer (snapshot or live) has arrived; `failed` when the live read
+ *   failed and no snapshot answered either.
  */
 export function useGridGames() {
-  const read = useSnapshotThenLive('items')
-  const rows = Array.isArray(read.data) ? read.data : NONE
-  const items = useMemo(() => gridGames(rows), [rows])
-  return { items, ready: Array.isArray(read.data) }
+  const [rows, setRows] = useState(liveRows)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (liveRows) return undefined
+    let cancelled = false
+    readSnapshot('items').then((body) => {
+      if (cancelled || liveRows || !Array.isArray(body)) return
+      setRows((current) => current ?? body)
+    })
+    readLive().then((live) => {
+      if (cancelled) return
+      if (live) setRows(live)
+      else setFailed(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  const list = Array.isArray(rows) ? rows : NONE
+  const items = useMemo(() => gridGames(list), [list])
+  return {
+    items,
+    ready: Array.isArray(rows),
+    failed: failed && !Array.isArray(rows),
+  }
 }
 
 /**
