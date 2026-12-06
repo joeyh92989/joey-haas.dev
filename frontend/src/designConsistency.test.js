@@ -54,8 +54,6 @@ const H1_ALLOWED = new Set([
   'pages/Projects.jsx',
   'pages/Now.jsx',
   'pages/Colophon.jsx',
-  'pages/Blog.jsx',
-  'pages/Til.jsx',
   'pages/NotFound.jsx',
   // Not yet migrated
   'pages/Next.jsx',
@@ -209,7 +207,6 @@ describe('shared component rules', () => {
     'components/CoverStrip.jsx',
     'components/ContactLine.jsx',
     'components/DraftBadge.jsx',
-    'components/PostMeta.jsx',
     'components/TagList.jsx',
     'components/Kicker.jsx',
     'components/Breadcrumb.jsx',
@@ -217,14 +214,10 @@ describe('shared component rules', () => {
     'layouts/RootLayout.jsx',
     'pages/Home.jsx',
     'pages/About.jsx',
-    'pages/Blog.jsx',
-    'pages/BlogPost.jsx',
     'pages/Colophon.jsx',
     'pages/Now.jsx',
     'pages/NotFound.jsx',
     'pages/Projects.jsx',
-    'pages/Til.jsx',
-    'pages/TilNote.jsx',
     'pages/Trip.jsx',
   ]
 

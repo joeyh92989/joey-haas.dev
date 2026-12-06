@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest'
 import PageHeader from './PageHeader.jsx'
 import { axeViolations } from '../lib/axe.test-util.js'
 
-const trail = [{ label: 'Blog', to: '/blog' }, { label: 'A post' }]
+const trail = [{ label: 'Travel', to: '/travel' }, { label: 'A trip' }]
 
 function renderHeader(props) {
   return render(
     <MemoryRouter>
-      <PageHeader trail={trail} title="A post" {...props} />
+      <PageHeader trail={trail} title="A trip" {...props} />
     </MemoryRouter>,
   )
 }
@@ -23,7 +23,7 @@ describe('PageHeader', () => {
     ).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(
-      screen.getByRole('heading', { level: 1, name: 'A post' }),
+      screen.getByRole('heading', { level: 1, name: 'A trip' }),
     ).toBeInTheDocument()
   })
 
@@ -31,7 +31,7 @@ describe('PageHeader', () => {
     renderHeader({ trail: undefined })
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(
-      screen.getByRole('heading', { level: 1, name: 'A post' }),
+      screen.getByRole('heading', { level: 1, name: 'A trip' }),
     ).toBeInTheDocument()
   })
 
@@ -43,7 +43,7 @@ describe('PageHeader', () => {
       <MemoryRouter>
         <PageHeader
           trail={trail}
-          title="A post"
+          title="A trip"
           kicker="May 2026"
           lede="Why."
         />

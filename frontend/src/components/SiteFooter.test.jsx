@@ -4,10 +4,10 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import SiteFooter from './SiteFooter.jsx'
 
-function renderFooter(signedIn, hasNotes, extra = {}) {
+function renderFooter(signedIn, extra = {}) {
   render(
     <MemoryRouter>
-      <SiteFooter signedIn={signedIn} hasNotes={hasNotes} {...extra} />
+      <SiteFooter signedIn={signedIn} {...extra} />
     </MemoryRouter>,
   )
   return within(screen.getByRole('contentinfo'))
@@ -49,29 +49,12 @@ describe('SiteFooter', () => {
     expect(footer.queryByRole('link', { name: 'Sign in' })).toBeNull()
   })
 
-  it('links TIL only while a note is published', () => {
-    expect(renderFooter(false).queryByRole('link', { name: 'TIL' })).toBeNull()
-  })
-
-  it('links TIL between Now and Colophon when notes exist', () => {
-    const footer = renderFooter(false, true)
-    expect(footer.getByRole('link', { name: 'TIL' })).toHaveAttribute(
-      'href',
-      '/til',
-    )
-    const names = footer
-      .getAllByRole('link')
-      .map((link) => link.textContent)
-      .filter((name) => ['Now', 'Daily game', 'TIL', 'Colophon'].includes(name))
-    expect(names).toEqual(['Now', 'Daily game', 'TIL', 'Colophon'])
-  })
-
   it('does not link Denver, which is gone', () => {
     renderFooter(false)
     const credit = screen
       .getByRole('contentinfo')
       .querySelector('.footer-credit')
     expect(within(credit).queryByRole('link', { name: 'Denver' })).toBeNull()
-    expect(credit.textContent).toMatch(/Daily game · Colophon · Stats · RSS$/)
+    expect(credit.textContent).toMatch(/Daily game · Colophon · Stats$/)
   })
 })

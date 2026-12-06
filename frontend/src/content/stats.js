@@ -41,8 +41,6 @@ export const PAGE_NAMES = {
   '/colophon': 'Colophon',
   '/stats': 'Stats',
   '/daily': 'Daily game',
-  '/blog': 'Blog',
-  '/til': 'TIL',
   '/travel': 'Travel',
   '/shelf': 'My Shelf',
   '/shelf/games': 'My Shelf · Games',

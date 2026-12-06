@@ -95,11 +95,11 @@ describe('search', () => {
   it('breaks ties by group order, then title', () => {
     const entries = [
       entry('shelf', 'Zelda notes'),
-      entry('posts', 'Zelda review'),
+      entry('trips', 'Zelda review'),
       entry('shelf', 'Zelda BOTW'),
     ]
     const { groups } = search(entries, 'zelda')
-    expect(groups.map((g) => g.key)).toEqual(['posts', 'shelf'])
+    expect(groups.map((g) => g.key)).toEqual(['trips', 'shelf'])
     expect(groups[1].rows.map((r) => r.title)).toEqual([
       'Zelda BOTW',
       'Zelda notes',
@@ -124,14 +124,14 @@ describe('search', () => {
     expect(groups[0].rows[0].title).toBe('Pokémon Legends: Z-A')
   })
 
-  it('finds a post by a keyword phrase', () => {
-    const post = entry(
-      'posts',
-      'My Shelf tour',
-      'shelf engineering Game-Key Card cartridge',
+  it('finds a trip by a keyword phrase', () => {
+    const trip = entry(
+      'trips',
+      'Ireland',
+      'two weeks mostly rain Burren cliffs',
     )
-    const { groups } = search([...pages, post], 'key card')
-    expect(groups[0].rows[0]).toBe(post)
+    const { groups } = search([...pages, trip], 'mostly rain')
+    expect(groups[0].rows[0]).toBe(trip)
   })
 })
 

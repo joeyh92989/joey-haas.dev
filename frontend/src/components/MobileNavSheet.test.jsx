@@ -19,14 +19,14 @@ beforeEach(() => {
   }
 })
 
-function renderSheet(path, flags) {
+function renderSheet(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <MobileNavSheet
         open
         onClose={() => {}}
         items={ITEMS}
-        more={moreItems(flags)}
+        more={moreItems()}
         returnFocusRef={{ current: null }}
       />
     </MemoryRouter>,
@@ -35,13 +35,13 @@ function renderSheet(path, flags) {
 
 describe('MobileNavSheet More group', () => {
   it('lists the More pages in a labelled group under the nav, before Resume', () => {
-    renderSheet('/', { hasNotes: true })
+    renderSheet('/')
     const group = screen.getByRole('group', { name: 'More' })
     expect(
       within(group)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Now', 'Stats', 'TIL', 'Daily game', 'Colophon'])
+    ).toEqual(['Now', 'Stats', 'Daily game', 'Colophon'])
     expect(screen.getAllByRole('navigation')).toHaveLength(1)
     const resume = screen.getByRole('link', { name: 'Resume (PDF)' })
     expect(
@@ -49,18 +49,8 @@ describe('MobileNavSheet More group', () => {
     ).toBeTruthy()
   })
 
-  it('drops TIL while absent', () => {
-    renderSheet('/', { hasNotes: false })
-    const group = screen.getByRole('group', { name: 'More' })
-    expect(
-      within(group)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['Now', 'Stats', 'Daily game', 'Colophon'])
-  })
-
   it('marks the current More page', () => {
-    renderSheet('/stats', { hasNotes: true })
+    renderSheet('/stats')
     expect(screen.getByRole('link', { name: 'Stats' })).toHaveAttribute(
       'aria-current',
       'page',

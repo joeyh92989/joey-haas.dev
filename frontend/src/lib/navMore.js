@@ -10,14 +10,10 @@ import { daily } from '../content/daily.js'
  * Daily game is a My Shelf tab (My Shelf owns /daily), so on it My Shelf
  * keeps the underline and More does not.
  *
- * TIL shows only while a note is published (`hasNotes`), the same rule as
- * the footer.
- *
- * @param {{hasNotes?: boolean}} [flags]
  * @returns {{to: string, label: string, desc: string, sheetLabel?: string,
  *   underlinesMore?: boolean}[]}
  */
-export function moreItems({ hasNotes = false } = {}) {
+export function moreItems() {
   return [
     {
       to: '/now',
@@ -29,9 +25,6 @@ export function moreItems({ hasNotes = false } = {}) {
       label: 'Stats',
       desc: 'Views and visitors, counted by the site',
     },
-    ...(hasNotes
-      ? [{ to: '/til', label: 'TIL', desc: 'Short notes on things I learned' }]
-      : []),
     {
       to: daily.path,
       label: 'Daily game',

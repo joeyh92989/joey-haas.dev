@@ -16,7 +16,7 @@ import {
 import { projects } from '../content/projects.js'
 import { DAY_YEAR } from '../lib/formatDate.js'
 
-/** A title link's phone target (#702): TITLE_LINK is shared with Til, so the
+/** A title link's phone target (#702): the
  *  44px lives here. */
 const PHONE_LINK =
   'max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center'

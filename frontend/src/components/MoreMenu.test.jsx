@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest'
 import { moreItems } from '../lib/navMore.js'
 import MoreMenu from './MoreMenu.jsx'
 
-function renderAt(path = '/', flags = { hasNotes: true }) {
+function renderAt(path = '/') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <button type="button">Elsewhere</button>
-      <MoreMenu items={moreItems(flags)} />
+      <MoreMenu items={moreItems()} />
     </MemoryRouter>,
   )
 }
@@ -31,7 +31,7 @@ describe('MoreMenu', () => {
       within(panel())
         .getAllByRole('link')
         .map((link) => link.querySelector('.t').textContent),
-    ).toEqual(['Now', 'Stats', 'TIL', 'Daily game', 'Colophon'])
+    ).toEqual(['Now', 'Stats', 'Daily game', 'Colophon'])
     fireEvent.click(button())
     expect(panel()).toHaveAttribute('hidden')
   })
@@ -90,13 +90,5 @@ describe('MoreMenu', () => {
     expect(
       within(panel()).getByRole('link', { name: /Daily game/ }),
     ).toHaveAttribute('aria-current', 'page')
-  })
-
-  it('hides TIL while it is absent', () => {
-    renderAt('/', { hasNotes: false })
-    const names = within(panel())
-      .getAllByRole('link', { hidden: true })
-      .map((link) => link.querySelector('.t').textContent)
-    expect(names).toEqual(['Now', 'Stats', 'Daily game', 'Colophon'])
   })
 })

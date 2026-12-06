@@ -3,15 +3,11 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import FlaggedRoute from './components/FlaggedRoute.jsx'
 import RootLayout from './layouts/RootLayout.jsx'
 import About from './pages/About.jsx'
-import Blog from './pages/Blog.jsx'
 import Colophon from './pages/Colophon.jsx'
-import BlogPost from './pages/BlogPost.jsx'
 import Home from './pages/Home.jsx'
 import Now from './pages/Now.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Projects from './pages/Projects.jsx'
-import Til from './pages/Til.jsx'
-import TilNote from './pages/TilNote.jsx'
 import Trip from './pages/Trip.jsx'
 import { gamesPath, itemPath, monthPath, yearPath } from './lib/spinePaths.js'
 
@@ -175,10 +171,6 @@ export default function App() {
         <Route path="colophon" element={<Colophon />} />
         <Route path="stats" element={<Stats />} />
         <Route path="daily" element={<Daily />} />
-        <Route
-          path="blog/how-spine-works"
-          element={<Navigate to="/blog/how-my-shelf-works" replace />}
-        />
         <Route path="shelf" element={<ShelfRedirect />} />
         <Route path="shelf/daily" element={<Navigate to="/daily" replace />} />
         <Route path="shelf/games" element={<Games />} />
@@ -269,10 +261,6 @@ export default function App() {
           {/* Inside the shell, so a mistyped admin URL keeps the sidebar. */}
           <Route path="*" element={<NotFound />} />
         </Route>
-        <Route path="blog" element={<Blog />} />
-        <Route path="blog/:slug" element={<BlogPost />} />
-        <Route path="til" element={<Til />} />
-        <Route path="til/:slug" element={<TilNote />} />
         <Route path="travel" element={<Travel />} />
         <Route path="travel/:slug" element={<Trip />} />
         <Route path="*" element={<NotFound />} />

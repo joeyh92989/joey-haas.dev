@@ -7,10 +7,10 @@
  * every URL on the site previews as "Joey Haas". Only the head changes; the
  * body is the same SPA shell, and the app renders the page as before.
  *
- * Render serves dist/blog/<slug>/index.html at /blog/<slug>/ only: without
+ * Render serves dist/travel/<slug>/index.html at /travel/<slug>/ only: without
  * the slash the SPA catch-all wins. render.yaml therefore rewrites each
- * prerendered path to its file ahead of the catch-all, and a new page,
- * post or note needs its rule there too (prerender-lib.test.mjs checks). Item and
+ * prerendered path to its file ahead of the catch-all, and a new page or
+ * trip needs its rule there too (prerender-lib.test.mjs checks). Item and
  * year pages are not rewritten: a rule whose file is missing serves an
  * empty page. The pre-rename /spine pages get heads too (legacyRoutes),
  * and the feed is written at both prefixes. Shelf items come from the
@@ -52,8 +52,6 @@ const dist = path.join(here, '..', 'dist')
 // which Rollup never runs; parsing it here makes a bad file fail the build
 // rather than every page of the site.
 parseChangelog(await fs.readFile(path.join(here, '..', 'changelog.md'), 'utf8'))
-const postsDir = path.join(here, '..', 'posts')
-const notesDir = path.join(here, '..', 'notes')
 const tripsDir = path.join(here, '..', 'trips')
 
 /**
@@ -96,8 +94,6 @@ if (items.length > 0) {
   console.log(`prerender: Shelfle pool ${assertDailyPool(items)} games`)
 }
 const routes = publicRoutes({
-  posts: await readPublished(postsDir),
-  notes: await readPublished(notesDir),
   trips,
   items,
   comicIssues,
@@ -120,7 +116,7 @@ for (const dir of strayTripDirs(travelDirs, trips)) {
   console.log(`prerender: left out dist/travel/${dir} (no published trip)`)
 }
 
-// A card per post, note and cover-less trip (scripts/og-card.mjs). A failed
+// A card per cover-less trip (scripts/og-card.mjs). A failed
 // drawing logs and leaves that page on the site card; it never fails the build.
 const cardRoutes = routes.filter((route) => route.ogCard)
 let faces = null

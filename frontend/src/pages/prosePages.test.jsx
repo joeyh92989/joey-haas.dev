@@ -1,17 +1,13 @@
 import '@testing-library/jest-dom'
 import { render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { certifications } from '../content/education.js'
 import { profile } from '../content/profile.js'
 import About from './About.jsx'
-import Blog from './Blog.jsx'
-import BlogPost from './BlogPost.jsx'
 import Colophon from './Colophon.jsx'
 import Now from './Now.jsx'
 import Projects from './Projects.jsx'
-import Til from './Til.jsx'
-import TilNote from './TilNote.jsx'
 
 // Prose pages on the design system (#531): record cards for collections,
 // badges for chips, serif section heads, and the whole-card link's inset
@@ -21,59 +17,6 @@ const snapshots = vi.hoisted(() => ({ items: null, next: null, meta: null }))
 vi.mock('../lib/snapshot.js', () => ({
   readSnapshot: vi.fn(async (name) => snapshots[name]),
 }))
-
-vi.mock('../content/posts.js', () => {
-  const posts = [
-    {
-      slug: 'newer',
-      frontmatter: {
-        title: 'Newer post',
-        date: '2026-10-02',
-        tags: ['react', 'css'],
-        draft: true,
-        summary: 'What it is, in a line.',
-      },
-      html: '<p>Body.</p>',
-      headings: Array.from({ length: 5 }, (_, i) => ({
-        id: `part-${i + 1}`,
-        text: `Part ${i + 1}`,
-      })),
-    },
-    {
-      slug: 'older',
-      frontmatter: { title: 'Older post', date: '2026-09-01', tags: [] },
-      html: '<p>Body.</p>',
-    },
-  ]
-  return {
-    posts,
-    findPost: (slug) => posts.find((post) => post.slug === slug),
-  }
-})
-
-vi.mock('../content/notes.js', () => {
-  const notes = [
-    {
-      slug: 'newer-note',
-      frontmatter: {
-        title: 'Newer note',
-        date: '2026-11-06',
-        tags: ['render'],
-        draft: true,
-      },
-      html: '<p>Newer body.</p>',
-    },
-    {
-      slug: 'older-note',
-      frontmatter: { title: 'Older note', date: '2026-10-01', tags: [] },
-      html: '<p>Older body.</p>',
-    },
-  ]
-  return {
-    notes,
-    findNote: (slug) => notes.find((note) => note.slug === slug),
-  }
-})
 
 const inRouter = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>)
 
@@ -285,99 +228,5 @@ describe('Now and Colophon on the design system', () => {
     ]) {
       expect(link.closest('li').className).toMatch(/\bborder-b\b/)
     }
-  })
-})
-
-describe('Blog on the design system', () => {
-  it('draws each post as a numbered record card with its date on the strip', () => {
-    inRouter(<Blog />)
-    const rows = screen.getAllByRole('listitem')
-    expect(rows).toHaveLength(2)
-    rows.forEach((row, i) => {
-      const card = row.querySelector('[data-slot="card"]')
-      expect(card).not.toBeNull()
-      expect(number(card)).toContain(`No. ${String(i + 1).padStart(3, '0')}`)
-      expect(card.querySelector('[data-strip] time')).not.toBeNull()
-    })
-  })
-
-  it('covers the whole card with the title link, ringed inside the card', () => {
-    inRouter(<Blog />)
-    const [row] = screen.getAllByRole('listitem')
-    const card = row.querySelector('[data-slot="card"]')
-    expect(card.className).toMatch(/\brelative\b/)
-    const link = within(row).getByRole('link', { name: 'Newer post' })
-    expect(link.className).toMatch(/after:absolute/)
-    expect(link.className).toMatch(/after:inset-0/)
-    // Inset, because the card clips an outward ring.
-    expect(link.className).toMatch(/focus-visible:after:-outline-offset-2/)
-    expect(link.className).toMatch(/focus-visible:after:outline-solid/)
-    expect(link.className).not.toMatch(/hover:underline/)
-  })
-
-  it('marks a draft with a badge beside the title, outside the heading text', () => {
-    inRouter(<Blog />)
-    const badge = screen.getByText('Draft')
-    expect(badge.className).toMatch(BADGE)
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Newer post' }),
-    ).toBeInTheDocument()
-  })
-})
-
-describe('Til on the design system', () => {
-  it('draws each note as a numbered record card around its article', () => {
-    inRouter(<Til />)
-    const articles = screen.getAllByRole('article')
-    expect(articles).toHaveLength(2)
-    articles.forEach((article, i) => {
-      const card = article.closest('[data-slot="card"]')
-      expect(card).not.toBeNull()
-      expect(number(card)).toContain(`No. ${String(i + 1).padStart(3, '0')}`)
-    })
-  })
-
-  it('draws a draft mark and tags as badges', () => {
-    inRouter(<Til />)
-    expect(screen.getByText('Draft').className).toMatch(BADGE)
-    expect(screen.getByText('render').className).toMatch(BADGE)
-  })
-})
-
-describe('Post and note pages on the design system', () => {
-  const post = (slug) =>
-    render(
-      <MemoryRouter initialEntries={[`/blog/${slug}`]}>
-        <Routes>
-          <Route path="/blog/:slug" element={<BlogPost />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
-  it('draws tags and the draft mark as badges', () => {
-    post('newer')
-    expect(screen.getByText('react').className).toMatch(BADGE)
-    expect(screen.getByText('Draft').className).toMatch(BADGE)
-  })
-
-  it('draws the contents list as a record card with its label on the strip', () => {
-    post('newer')
-    const nav = screen.getByRole('navigation', { name: 'On this page' })
-    const card = nav.closest('[data-slot="card"]')
-    expect(card).not.toBeNull()
-    expect(card.querySelector('[data-strip]')).toHaveTextContent('On this page')
-    // Not a collection: no catalogue number.
-    expect(card.querySelector('[data-strip] [aria-hidden="true"]')).toBeNull()
-  })
-
-  it('draws a note page with badges', () => {
-    render(
-      <MemoryRouter initialEntries={['/til/newer-note']}>
-        <Routes>
-          <Route path="/til/:slug" element={<TilNote />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-    expect(screen.getByText('render').className).toMatch(BADGE)
   })
 })

@@ -18,8 +18,6 @@ describe('projects', () => {
       expect(project.hero.captured).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       expect(project.hero.note).toBeTruthy()
     }
-    expect(projects[1].tagline).toBe(
-      'A portfolio and blog that ships by pull request',
-    )
+    expect(projects[1].tagline).toBe('A portfolio that ships by pull request')
   })
 })

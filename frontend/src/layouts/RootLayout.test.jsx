@@ -19,12 +19,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RootLayout from './RootLayout.jsx'
 import AdminLayout from './AdminLayout.jsx'
 
-// posts.js globs frontend/posts/*.md, and the Vitest config has no markdown
+// trips.js globs frontend/trips/*.md, and the Vitest config has no markdown
 // plugin, so the module is replaced. Tests push onto this array to publish.
-const content = vi.hoisted(() => ({ posts: [] }))
-vi.mock('../content/posts.js', () => content)
-const noteContent = vi.hoisted(() => ({ notes: [] }))
-vi.mock('../content/notes.js', () => noteContent)
 const tripContent = vi.hoisted(() => ({ trips: [] }))
 vi.mock('../content/trips.js', () => tripContent)
 const TRIP = {
@@ -61,8 +57,6 @@ beforeEach(() => {
 
 afterEach(() => {
   localStorage.clear()
-  content.posts.length = 0
-  noteContent.notes.length = 0
   tripContent.trips.length = 0
   vi.restoreAllMocks()
 })
@@ -158,7 +152,7 @@ describe('RootLayout page widths', () => {
 
   // Prose keeps the reading column, including pages nested under a content
   // route's path.
-  it.each(['/blog', '/blog/x', '/now', '/colophon', '/about/x'])(
+  it.each(['/now', '/colophon', '/about/x'])(
     'keeps %s to the reading column',
     (path) => {
       expect(pageClass(path)).toBe('page')
@@ -378,32 +372,13 @@ describe('RootLayout nav', () => {
       .map((link) => link.textContent)
   }
 
-  it('lists My Shelf, and no Blog while nothing is published', () => {
+  it('lists My Shelf, and no Travel while nothing is published', () => {
     renderAt('/about')
     expect(navLabels()).toEqual(['Home', 'About', 'Projects', 'My Shelf'])
   })
 
-  it('adds Blog last once a post is published', () => {
-    content.posts.push({
-      slug: 'first',
-      frontmatter: { title: 'First', date: '2026-10-01' },
-    })
-    renderAt('/about')
-    expect(navLabels()).toEqual([
-      'Home',
-      'About',
-      'Projects',
-      'My Shelf',
-      'Blog',
-    ])
-  })
-
   it('adds Travel after My Shelf once a trip is published', () => {
     tripContent.trips.push(TRIP)
-    content.posts.push({
-      slug: 'first',
-      frontmatter: { title: 'First', date: '2026-10-01' },
-    })
     renderAt('/about')
     expect(navLabels()).toEqual([
       'Home',
@@ -411,7 +386,6 @@ describe('RootLayout nav', () => {
       'Projects',
       'My Shelf',
       'Travel',
-      'Blog',
     ])
   })
 
@@ -440,27 +414,6 @@ describe('RootLayout footer', () => {
     const footer = within(screen.getByRole('contentinfo'))
     expect(footer.getByRole('link', { name: 'GitHub' })).toBeInTheDocument()
     expect(footer.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
-  })
-})
-
-describe('RootLayout footer TIL link', () => {
-  it('links TIL only once a note is published', () => {
-    const { unmount } = renderAt()
-    const empty = within(screen.getByRole('contentinfo'))
-    expect(empty.queryByRole('link', { name: 'TIL' })).toBeNull()
-    unmount()
-
-    noteContent.notes.push({
-      slug: 'a-note',
-      frontmatter: { title: 'A note', date: '2026-11-06' },
-      html: '<p>Body.</p>',
-    })
-    renderAt()
-    const footer = within(screen.getByRole('contentinfo'))
-    expect(footer.getByRole('link', { name: 'TIL' })).toHaveAttribute(
-      'href',
-      '/til',
-    )
   })
 })
 

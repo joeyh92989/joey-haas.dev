@@ -22,7 +22,7 @@ const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g
 
 /**
  * Whether an href is a page the router owns. A file on the site
- * (`/resume.pdf`, `/til/feed.xml`) is not: the router would match it to
+ * (`/resume.pdf`, `/changelog.xml`) is not: the router would match it to
  * the 404 page instead of letting the browser fetch it. Neither is a
  * protocol-relative URL (`//host/...`).
  *

@@ -1,6 +1,6 @@
 /**
  * Turns an eager `import.meta.glob` of compiled markdown into the published
- * entries, newest first. Shared by content/posts.js and content/notes.js.
+ * entries, newest first. Shared by content/trips.js.
  *
  * vite-plugin-markdown compiles each file to { slug, frontmatter, html }, and
  * a draft to null in production builds, so filtering nulls here is what keeps

@@ -1,9 +1,9 @@
 /**
  * Pure helpers for scripts/prerender.mjs and scripts/generate-rss.mjs: the
- * public routes, each route's head, the post excerpt, the sitemap and
+ * public routes, each route's head, the entry excerpt, the sitemap and
  * robots.txt. No file or network access here, so tests drive them directly.
  */
-import { staticPages, TIL_PAGE, TRAVEL_PAGE } from '../src/content/pages.js'
+import { STATIC_PAGES, TRAVEL_PAGE } from '../src/content/pages.js'
 import { profile } from '../src/content/profile.js'
 import { spine } from '../src/content/spine.js'
 import {
@@ -37,7 +37,7 @@ const DEFAULT_IMAGE = {
 }
 
 /**
- * A generated card (og-card.mjs) for a post, note or trip, written to
+ * A generated card (og-card.mjs) for a trip, written to
  * dist/og/<kind>/<slug>.png by prerender.mjs. The route keeps `ogCard` so the
  * build knows what to draw, and `useFallbackImage` puts the site card back
  * when the drawing fails, so a link preview never points at a missing file.
@@ -110,18 +110,6 @@ const SPINE_FEED = {
   title: `${spine.name}: finished games`,
 }
 
-/** The blog feed, announced on every page, as the shell always did. */
-const BLOG_FEED = {
-  href: '/feed.xml',
-  title: profile.name,
-}
-
-/** The TIL feed, announced in the head of the notes pages. */
-const TIL_FEED = {
-  href: '/til/feed.xml',
-  title: `TIL · ${profile.name}`,
-}
-
 // Re-exported: the clip rule moved to src/lib/clip.js so the static pages'
 // descriptions (src/content/pages.js) are clipped where they are written.
 export { clip }
@@ -152,11 +140,11 @@ export function escapeHtml(value) {
 }
 
 /**
- * A post's or note's first paragraph as plain text: links keep their words,
+ * A markdown entry's first paragraph as plain text: links keep their words,
  * code spans keep their contents (`/*` stays /*) and emphasis marks go. Headings, lists and code blocks are skipped, since the
  * first prose paragraph is what a reader would quote.
  *
- * @param {string} markdown The post body, frontmatter removed.
+ * @param {string} markdown The entry body, frontmatter removed.
  * @returns {string}
  */
 export function excerpt(markdown) {
@@ -217,22 +205,6 @@ function homeJsonLd() {
         author: { '@id': person },
       },
     ],
-  }
-}
-
-/** A post's structured data. */
-function postJsonLd(post, url, description) {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    headline: post.title,
-    description,
-    url,
-    mainEntityOfPage: url,
-    ...(/^\d{4}-\d{2}-\d{2}$/.test(post.date)
-      ? { datePublished: post.date }
-      : {}),
-    author: { '@type': 'Person', name: profile.name, url: SITE_URL },
   }
 }
 
@@ -324,10 +296,6 @@ export function itemLabels(items) {
  * which holds public items only, so nothing private can be prerendered.
  *
  * @param {object} input
- * @param {{slug: string, title: string, date: string, body: string}[]} input.posts
- *   Published posts.
- * @param {{slug: string, title: string, date: string, body: string}[]} [input.notes]
- *   Published TIL notes.
  * @param {{slug: string, title: string, date: string, body: string,
  *   frontmatter: object}[]} [input.trips] Published trips.
  * @param {object[]} input.items The snapshot's public items.
@@ -345,8 +313,6 @@ export function itemLabels(items) {
  *   `legacy` marks a page that also had a /spine URL; see legacyRoutes().
  */
 export function publicRoutes({
-  posts,
-  notes = [],
   trips = [],
   items,
   comicIssues = [],
@@ -374,9 +340,8 @@ export function publicRoutes({
     [spine.how.path]: { legacy: true },
     '/now': { feed: SPINE_FEED },
     '/': { jsonLd: homeJsonLd() },
-    '/blog': { feed: BLOG_FEED },
   }
-  const routes = staticPages(posts.length > 0).map((entry) => ({
+  const routes = STATIC_PAGES.map((entry) => ({
     ...page(entry.path, entry.headTitle, entry.description),
     ...flags[entry.path],
     ...(isHiddenPath(entry.path, hidden) ? { noindex: true } : {}),
@@ -384,55 +349,6 @@ export function publicRoutes({
   // The sitemap wants W3C dates; anything else is left out, not passed on.
   const lastmod = (date) =>
     /^\d{4}-\d{2}-\d{2}$/.test(date) ? { lastmod: date } : {}
-  for (const post of posts) {
-    const description = excerpt(post.body)
-    routes.push({
-      ...page(
-        `/blog/${post.slug}`,
-        `${post.title} · ${profile.name}`,
-        description,
-      ),
-      type: 'article',
-      image: ogCardImage('blog', post.slug, post.title, 'a post'),
-      ogCard: {
-        kind: 'blog',
-        slug: post.slug,
-        title: post.title,
-        date: post.date,
-      },
-      jsonLd: postJsonLd(
-        post,
-        `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`,
-        description,
-      ),
-      ...lastmod(post.date),
-    })
-  }
-  if (notes.length > 0) {
-    routes.push({
-      ...page(TIL_PAGE.path, TIL_PAGE.headTitle, TIL_PAGE.description),
-      feed: TIL_FEED,
-    })
-  }
-  for (const note of notes) {
-    routes.push({
-      ...page(
-        `/til/${note.slug}`,
-        `${note.title} · TIL · ${profile.name}`,
-        excerpt(note.body),
-      ),
-      type: 'article',
-      image: ogCardImage('til', note.slug, note.title, 'a TIL note'),
-      ogCard: {
-        kind: 'til',
-        slug: note.slug,
-        title: note.title,
-        date: note.date,
-      },
-      feed: TIL_FEED,
-      ...lastmod(note.date),
-    })
-  }
   // /travel and its trips exist only while one is published (D10). A trip's
   // description is its summary: its body starts with a day's prose.
   if (trips.length > 0) {
@@ -700,13 +616,10 @@ export function headTags(route) {
     `<meta name="twitter:description" content="${escapeHtml(route.description)}" />`,
   )
   if (route.noindex) lines.push('<meta name="robots" content="noindex" />')
-  // The blog feed rides on every page, as the shell's own tag did; a page's
-  // own feed comes after it.
-  const feeds = [BLOG_FEED]
-  if (route.feed && route.feed.href !== BLOG_FEED.href) feeds.push(route.feed)
-  for (const feed of feeds) {
+  // A page's own feed, where it has one.
+  if (route.feed) {
     lines.push(
-      `<link rel="alternate" type="application/rss+xml" title="${escapeHtml(feed.title)}" href="${escapeHtml(feed.href)}" />`,
+      `<link rel="alternate" type="application/rss+xml" title="${escapeHtml(route.feed.title)}" href="${escapeHtml(route.feed.href)}" />`,
     )
   }
   if (route.jsonLd) {

@@ -14,7 +14,6 @@ import StatusMark from '../components/StatusMark.jsx'
 import { buttonVariants } from '../components/ui/button-variants.js'
 import { homeExperience } from '../content/experience.js'
 import { CHANGELOG } from '../content/changelog.js'
-import { posts } from '../content/posts.js'
 import { profile } from '../content/profile.js'
 import { projects } from '../content/projects.js'
 import { spine } from '../content/spine.js'
@@ -60,7 +59,6 @@ function lastShipped(entry) {
  */
 export default function Home() {
   usePageTitle('Joey Haas · Senior software engineer, Denver')
-  const [latest] = posts
   const [latestTrip] = trips
   const [playing, setPlaying] = useState([])
 
@@ -92,16 +90,6 @@ export default function Home() {
       title: 'This site',
       summary: thisSite.summary,
     },
-    ...(latest
-      ? [
-          {
-            to: `/blog/${latest.slug}`,
-            label: 'Blog',
-            title: latest.frontmatter.title,
-            summary: latest.frontmatter.summary,
-          },
-        ]
-      : []),
     ...(latestTrip
       ? [
           {

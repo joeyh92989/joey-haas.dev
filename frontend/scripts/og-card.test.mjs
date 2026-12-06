@@ -69,7 +69,7 @@ describe('wrapTitle', () => {
 describe('cardSvg', () => {
   it('is 1200 by 630 and puts the escaped title in <title>', () => {
     const svg = cardSvg(
-      { title: 'Tom & Jerry <3 “quotes”', kind: 'blog', date: '2026-11-15' },
+      { title: 'Tom & Jerry <3 “quotes”', kind: 'travel', date: '2026-11-15' },
       fake,
     )
     expect(svg).toContain('width="1200" height="630"')
@@ -102,7 +102,7 @@ describe('card colors', () => {
 describe('renderCardPng', () => {
   it('draws a 1200 by 630 PNG from the self-hosted faces', async () => {
     const png = await renderCardPng(
-      { title: 'How Spine works', kind: 'blog', date: '2026-10-02' },
+      { title: 'A day in Lisbon', kind: 'travel', date: '2026-10-02' },
       await loadFaces(),
     )
     expect([...png.subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47])
@@ -112,7 +112,7 @@ describe('renderCardPng', () => {
 
   it('is deterministic', async () => {
     const faces = await loadFaces()
-    const card = { title: 'Same title', kind: 'til', date: '2026-11-15' }
+    const card = { title: 'Same title', kind: 'travel', date: '2026-11-15' }
     expect(
       (await renderCardPng(card, faces)).equals(
         await renderCardPng(card, faces),

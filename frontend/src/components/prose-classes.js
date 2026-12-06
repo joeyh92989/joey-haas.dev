@@ -1,5 +1,5 @@
-// Class strings the prose pages share (#531), so the About, Projects, Now,
-// Colophon and Blog headings are one look. Plain strings, no imports: safe in
+// Class strings the prose pages share (#531), so the About, Projects, Now
+// and Colophon headings are one look. Plain strings, no imports: safe in
 // the entry chunk.
 
 /** A prose page's `h1`: the serif, one step above the section heads. */
