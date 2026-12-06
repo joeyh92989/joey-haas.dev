@@ -207,7 +207,7 @@ Every task runs on Sonnet, tests first, with lint and format clean.
 - **Public API:**
   - `GET /api/public/lists`: public lists with their count and up to 5 cover URLs.
   - `GET /api/public/lists/{slug}`: ordered entries, each with the public item card fields, the position and the note.
-  - The item detail gains `take` and `lists: [{slug, title, position, count}]`.
+  - The item detail gains `take` and `lists: [{slug, title, position, count, entry_note}]`.
   - Public rule: only public lists and public items, and positions renumbered over what is public.
 - **Admin API:**
   - Create, edit and delete lists.
@@ -251,3 +251,10 @@ Every task runs on Sonnet, tests first, with lint and format clean.
 - An additive migration (two tables and one column). The `neon-rehearsal` job rehearses it on the PR, and Deploy API applies it on merge.
 - The `render.yaml` rewrite for `/shelf/lists` is routine; it is not a secret or a setting.
 - New public keys: `take`, `lists`, `position`, `note` on list entries. `note` IS in `PRIVATE_KEYS`, so the entry note is published under the key `entry_note`.
+
+**Open items (wave C)**
+- Changelog bullet for Lists ships with the first public list.
+
+**Accepted (wave C review)**
+- A walked list is cached for the tab session: after an admin edit, a tab that already read the list shows the old order until reload.
+- List entries read live from the API; only the index and a list's title and description paint from the snapshot.

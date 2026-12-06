@@ -231,9 +231,12 @@ to walk the same list and say where it came from.
   shelf number), then cover, title and year, then the entry's note. An entry
   with no note shows the game's take as a quote; with neither, nothing. Every
   game link carries `from=list:<slug>`, so the game page walks the list's own
-  order (never re-sorted), "In: <list title>" names it and the Games crumb
+  order (never re-sorted; a walked list is cached for the tab session, so it
+  stays stale until reload after an admin edit), "In: <list title>" names it and the Games crumb
   becomes the list's title, linking back to the list. If the list cannot be
-  read the game page falls back to the plain page.
+  read the game page falls back to the plain page. A list's entries read live
+  from the API; the index and a list's title and description paint from the
+  snapshot.
 - **The Lists tab** sits in the My Shelf band after Comics. Its presence rule is
   the Games and Comics one: decided at build time from the lists snapshot
   (`public/snapshot/lists.json`, optional like the others). A written, empty
@@ -250,7 +253,8 @@ to walk the same list and say where it came from.
   rating in the record header. It is never drawn on a grid card; on a list page
   it is the fallback for a missing note.
 - **On these lists.** A panel after Activity on the game page ("4 of 5", the
-  list's title as a link, and this game's note). A game on no public list draws
+  list's title as a link, and this game's note under the row, muted plain text
+  from `entry_note`). A game on no public list draws
   no panel.
 - **Finished, by.** One card on the Games Overview (`FinishedBy`) with tabs
   Platform, Play style, Decade and Studio. Each row reads "24 of 31" (finished of
