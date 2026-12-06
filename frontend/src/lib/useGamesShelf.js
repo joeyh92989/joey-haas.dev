@@ -5,22 +5,15 @@ import { spine } from '../content/spine.js'
 import { catalogueNumbers } from './catalogue.js'
 import {
   countBy,
-  filterItems,
   NO_FILTER,
   platformGroup,
   readShelfPref,
-  searchItems,
   sortItems,
   STATUS_LABEL,
   STATUS_ORDER,
 } from './shelf.js'
-import {
-  MAX_SHARE,
-  filterByTags,
-  hasTagFilter,
-  noTags,
-  tagChipGroups,
-} from './tags.js'
+import { MAX_SHARE, hasTagFilter, noTags, tagChipGroups } from './tags.js'
+import { listFromState } from './shelfFrom.js'
 import { parseShelfParams, writeShelfParams } from './shelfUrl.js'
 import { useSnapshotThenLive } from './useSnapshotThenLive.js'
 
@@ -178,16 +171,7 @@ export function useGamesShelf({ ownedOnly = false } = {}) {
   // Every game in the current order, no search or filter: the 3D shelf lays
   // out all of them and dims the ones `visible` leaves out.
   const ordered = sortItems(items, sort.value, sort.direction, seed)
-  const visible = sortItems(
-    filterByTags(
-      filterItems(searchItems(items, query), filters),
-      'game',
-      filters,
-    ),
-    sort.value,
-    sort.direction,
-    seed,
-  )
+  const visible = listFromState(items, { query, filters, sort, seed })
   const filtered =
     query.trim() !== '' ||
     Object.keys(NO_FILTER).some((key) => filters[key] !== NO_FILTER[key]) ||

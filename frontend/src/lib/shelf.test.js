@@ -120,6 +120,34 @@ describe('sortItems', () => {
   })
 })
 
+describe('sortItems by time to beat', () => {
+  const rows = [
+    { id: 'long', title: 'Long', time_to_beat_hours: 40 },
+    { id: 'none', title: 'None', time_to_beat_hours: null },
+    { id: 'tieB', title: 'B', time_to_beat_hours: 10 },
+    { id: 'short', title: 'Short', time_to_beat_hours: 2 },
+    { id: 'tieA', title: 'A', time_to_beat_hours: 10 },
+  ]
+  it('puts the shortest first, unknown last, ties by title', () => {
+    expect(ids(sortItems(rows, 'ttb', 'asc', 1))).toEqual([
+      'short',
+      'tieA',
+      'tieB',
+      'long',
+      'none',
+    ])
+  })
+  it('keeps unknown last when reversed', () => {
+    expect(ids(sortItems(rows, 'ttb', 'desc', 1))).toEqual([
+      'long',
+      'tieA',
+      'tieB',
+      'short',
+      'none',
+    ])
+  })
+})
+
 describe('searchItems', () => {
   const rows = [
     { id: 1, title: 'Pokémon Legends: Z-A', platform: 'Nintendo Switch 2' },
@@ -133,6 +161,37 @@ describe('searchItems', () => {
     expect(ids('VILLENEUVE')).toEqual([2])
     expect(ids('switch hades')).toEqual([3])
     expect(ids('switch')).toEqual([1, 3])
+  })
+
+  it('matches curated tag labels and the release year', () => {
+    const tagged = [
+      {
+        id: 1,
+        type: 'game',
+        title: 'Metroid Prime',
+        year: 2002,
+        tags: [{ group: 'play_style', tag: 'shooter' }],
+      },
+      {
+        id: 2,
+        type: 'game',
+        title: 'Hades',
+        year: 2020,
+        tags: [{ group: 'play_style', tag: 'roguelike' }],
+      },
+      { id: 3, type: 'game', title: 'Old row', year: 2002 },
+      { id: 4, type: 'game', title: 'Sequel', year: 12002 },
+    ]
+    const found = (query) => searchItems(tagged, query).map((row) => row.id)
+    expect(found('shooter')).toEqual([1])
+    expect(found('ROGUELIKE')).toEqual([2])
+    expect(found('2002')).toEqual([1, 3])
+    expect(found('metroid shooter 2002')).toEqual([1])
+    expect(found('metroid roguelike')).toEqual([])
+    // A year is matched whole, not as a piece of another number.
+    expect(found('2002')).not.toContain(4)
+    expect(found('200')).toEqual([])
+    expect(found('202')).toEqual([])
   })
 
   it('returns everything for an empty query and nothing for a miss', () => {

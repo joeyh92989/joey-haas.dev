@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { spine } from '../content/spine.js'
+import { BASE_SORTS } from '../lib/shelf.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
 import {
   SORT_CONTROL,
@@ -13,16 +14,6 @@ import { cn } from '../lib/utils.js'
 
 const copy = spine.shelf
 const NARROW = '(max-width: 34rem)'
-
-/** The sorts on offer, each with the direction it starts in. */
-const SORTS = [
-  { value: 'added', label: 'Recently added', direction: 'desc' },
-  { value: 'finished', label: 'Recently finished', direction: 'desc' },
-  { value: 'rating', label: 'Rating', direction: 'desc' },
-  { value: 'year', label: 'Release year', direction: 'desc' },
-  { value: 'title', label: 'Title', direction: 'asc' },
-  { value: 'random', label: 'Random', direction: 'desc' },
-]
 
 /**
  * The shelf's one sort control, in two modes.
@@ -47,7 +38,8 @@ const SORTS = [
  * @param {(next: {value: string, direction: 'asc'|'desc'}) => void} props.onChange
  * @param {() => void} props.onShuffle - Requests a new seed.
  * @param {Array<{value: string, label: string, direction: 'asc'|'desc'}>} [props.sorts]
- *   The sorts on offer; the shelf's own by default.
+ *   The sorts on offer; the six every shelf has by default (the public games
+ *   lists pass `SHELF_SORTS`, which adds time to beat).
  * @param {boolean} [props.directional] - Whether to show the direction
  *   button; false for a page whose sorts have one fixed order.
  * @param {string} [props.label] - The accessible name of the group or select
@@ -65,7 +57,7 @@ export default function SortControl({
   seed,
   onChange,
   onShuffle,
-  sorts = SORTS,
+  sorts = BASE_SORTS,
   directional = true,
   label = 'Sort',
   select = false,

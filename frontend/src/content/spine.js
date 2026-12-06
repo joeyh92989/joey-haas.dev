@@ -576,6 +576,7 @@ export const spine = {
       finished: ['Newest first', 'Oldest first'],
       rating: ['Highest first', 'Lowest first'],
       year: ['Newest first', 'Oldest first'],
+      ttb: ['Longest first', 'Shortest first'],
       title: ['Z to A', 'A to Z'],
     },
     shuffle: 'Shuffle',

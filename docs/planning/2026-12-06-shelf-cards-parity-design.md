@@ -147,3 +147,44 @@ Every task: Sonnet, tests first, lint and format clean before its commit.
 - No migration.
 - New public keys: `finished_owned` and `shelf_number`, both checked against `PRIVATE_KEYS`.
 - Smoke pins the shelf and item pages' titles; none change.
+
+## Plan: wave B (#768)
+
+Shipped wave A: PR #771, `a3170ef9`, live 2026-12-06 (smoke 132/0, logs clean).
+Spec: `b-record-sheet.html` (game page: previous / next beside the breadcrumb, the "In:" line, Activity) and D10, D14.
+Every task runs on Sonnet, tests first, with lint and format clean.
+
+**B1. Play days on the item detail** (`backend/public.py`, tests)
+- `GET /api/public/items/{id}` gains `play_days`: the sorted distinct dates of the game's public play sessions. Dates only, never minutes or notes.
+- Reads the same session table and public rule as `/api/public/diary`.
+- The key is checked against smoke's `PRIVATE_KEYS`.
+- No migration.
+
+**B2. List side: search, sort, carried state** (`lib/shelf.js`, `SortControl.jsx`, `lib/shelfUrl.js`, `PosterCard`/`SpineCard` links, `Games.jsx`)
+- Search also matches curated tag labels and the release year.
+- New sort "Time to beat", shortest first, with unknown times last.
+- A card's link to its game carries the list state as one `from` parameter. That is the shelf's own query string, minus `game` and `at`.
+- Accept when: the Vitest tests for search, sort and link building pass, and an old link without `from` still works.
+
+**B3. Game page: browse and activity** (`Item.jsx`, new `GameNeighbours.jsx`, new `ActivityPanel.jsx`, `FactsRail.jsx`)
+- Previous / next beside the breadcrumb, with "4 of 16".
+  - They walk the list given by `from`: the same filter and sort functions run on the shelf items the page already reads, snapshot first.
+  - With no `from`, they walk the whole owned shelf, recently added.
+- The "In: Shooter, by rating" line, built from the same labels as the list's chips and sort.
+- The breadcrumb's Games link carries `from`.
+- Tag and platform chips in the rail link to `/shelf/games?tag=group/slug` and `?platform=`. A tag the list hides (one matching over half the shelf) and a platform not on the shelf stay plain text.
+- Activity, after About: last played, days played, and start to finish (from `play_days` and the playthroughs).
+  - A one-square-a-day strip from the first to the last day, with filled squares for days played.
+  - Days only.
+  - Hidden when there are no play days.
+- Accept when: it matches `shots/b-game*` at 1280 and 390 in both themes, arrows and links work by keyboard, and axe is clean.
+
+**B4. Docs, e2e, changelog**
+- `docs/design-system.md`: `NeighbourStrip` (or the new component) is allowed on a game detail page, and the Activity panel rule is "days only".
+- A changelog bullet.
+- e2e: previous / next from a filtered list, chip links, and the activity strip.
+- Visual baselines on the branch.
+
+**Ship notes**
+- No migration.
+- New public key: `play_days`.

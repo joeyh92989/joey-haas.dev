@@ -551,6 +551,17 @@ async function renderShelf() {
 }
 
 describe('AdminCollection shelf', () => {
+  it('offers no Time to beat sort: admin rows carry no estimate', async () => {
+    stubApi()
+    await renderShelf()
+
+    const sort = screen.getByRole('combobox', { name: 'Sort' })
+    expect(
+      within(sort).queryByRole('option', { name: 'Time to beat' }),
+    ).toBeNull()
+    expect(within(sort).getAllByRole('option')).toHaveLength(6)
+  })
+
   it('opens on the shelf by default', async () => {
     stubApi()
     await renderShelf()

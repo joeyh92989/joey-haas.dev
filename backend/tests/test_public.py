@@ -271,6 +271,7 @@ DETAIL_FIELDS = LIST_FIELDS | {
     "time_to_beat",
     "comic",
     "shelf_number",
+    "play_days",
 }
 NEVER_PUBLIC = {
     "notes",
@@ -1367,3 +1368,94 @@ async def test_shelf_number_follows_the_catalogue_rule(sessionmaker_for_test):
         "Older film": 1,
     }
     assert hidden.status_code == 404
+
+
+# --- play_days on the item detail (shelf cards wave B1). -------------------
+
+
+async def _seed_play_days(factory):
+    from models import PlaySession
+
+    async with factory() as session:
+        shown = Item(type=ItemType.GAME, title="Shown", status="active", is_public=True)
+        other = Item(type=ItemType.GAME, title="Other", status="active", is_public=True)
+        hidden = Item(
+            type=ItemType.GAME, title="Hidden", status="active", is_public=False
+        )
+        session.add_all([shown, other, hidden])
+        await session.flush()
+        session.add_all(
+            [
+                PlaySession(
+                    item_id=shown.id,
+                    played_on=date(2026, 10, 3),
+                    minutes=45,
+                    note="private thoughts",
+                ),
+                PlaySession(item_id=shown.id, played_on=date(2026, 10, 3), minutes=20),
+                PlaySession(item_id=shown.id, played_on=date(2026, 10, 1)),
+                PlaySession(item_id=shown.id, played_on=date(2025, 12, 31)),
+                PlaySession(item_id=other.id, played_on=date(2026, 10, 2)),
+                PlaySession(item_id=hidden.id, played_on=date(2026, 10, 4)),
+            ]
+        )
+        await session.commit()
+        return shown.id, other.id, hidden.id
+
+
+async def test_play_days_are_sorted_distinct_and_this_items_only(
+    sessionmaker_for_test,
+):
+    shown, other, _ = await _seed_play_days(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.get(f"/api/public/items/{shown}")
+        other_body = (await client.get(f"/api/public/items/{other}")).json()
+
+    assert response.json()["play_days"] == ["2025-12-31", "2026-10-01", "2026-10-03"]
+    assert other_body["play_days"] == ["2026-10-02"]
+
+
+async def test_play_days_leak_no_minutes_or_notes(sessionmaker_for_test):
+    shown, _, _ = await _seed_play_days(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        text = (await client.get(f"/api/public/items/{shown}")).text
+
+    assert "private thoughts" not in text
+    assert '"minutes"' not in text
+    assert '"note"' not in text
+
+
+async def test_play_days_is_empty_without_sessions(sessionmaker_for_test):
+    ids = await _seed_shelf(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        body = (await client.get(f"/api/public/items/{ids['Hades']}")).json()
+
+    assert body["play_days"] == []
+
+
+async def test_play_days_stay_empty_for_an_item_that_is_not_a_game(
+    sessionmaker_for_test,
+):
+    from models import PlaySession
+
+    async with sessionmaker_for_test() as session:
+        movie = Item(
+            type=ItemType.MOVIE, title="Dune", status="finished", is_public=True
+        )
+        session.add(movie)
+        await session.flush()
+        session.add(PlaySession(item_id=movie.id, played_on=date(2026, 10, 2)))
+        await session.commit()
+        movie_id = movie.id
+    async with client_for(sessionmaker_for_test) as client:
+        body = (await client.get(f"/api/public/items/{movie_id}")).json()
+
+    assert body["play_days"] == []
+
+
+async def test_a_private_item_with_sessions_still_404s(sessionmaker_for_test):
+    _, _, hidden = await _seed_play_days(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.get(f"/api/public/items/{hidden}")
+
+    assert response.status_code == 404

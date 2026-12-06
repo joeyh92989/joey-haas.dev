@@ -21,9 +21,12 @@ import singleBook from '../../e2e/fixtures/api/public-comic-single_book.json'
 import bothTitle from '../../e2e/fixtures/api/public-comic-both.json'
 import bothWall from '../../e2e/fixtures/api/public-comic-wall-both.json'
 
+import { resetGridGames } from '../lib/gameShelf.js'
+
 vi.mock('../lib/snapshot.js', () => ({ readSnapshot: vi.fn() }))
 
 beforeEach(() => {
+  resetGridGames()
   vi.mocked(readSnapshot).mockReset()
   vi.mocked(readSnapshot).mockResolvedValue(null)
 })
@@ -75,9 +78,9 @@ function stubItem(overrides = {}) {
   })
 }
 
-function renderPage({ signedIn = false } = {}) {
+function renderPage({ signedIn = false, search = '' } = {}) {
   return render(
-    <MemoryRouter initialEntries={[`/shelf/${ID}`]}>
+    <MemoryRouter initialEntries={[`/shelf/${ID}${search}`]}>
       <Routes>
         <Route element={<Outlet context={{ signedIn }} />}>
           <Route path="/shelf/:id" element={<Item />} />
@@ -213,8 +216,10 @@ describe('Item', () => {
   it('fetches the public item by its id', async () => {
     const fetch = stubItem()
     await renderReady()
-    expect(fetch).toHaveBeenCalledOnce()
-    expect(String(fetch.mock.calls[0][0])).toContain(`/api/public/items/${ID}`)
+    const itemCalls = fetch.mock.calls.filter(([url]) =>
+      String(url).includes(`/api/public/items/${ID}`),
+    )
+    expect(itemCalls).toHaveLength(1)
   })
 
   it('opens with the breadcrumb, then the cover, title, year, creator, status in words', async () => {
@@ -1460,7 +1465,10 @@ describe('Item playthroughs', () => {
     const fetch = stubBoth()
     await renderReady()
 
-    expect(fetch).toHaveBeenCalledOnce()
+    // The public item, and the shelf read for previous / next; never /api/items.
+    expect(
+      fetch.mock.calls.filter(([url]) => !String(url).includes('/api/public/')),
+    ).toHaveLength(0)
     expect(screen.queryByRole('region', { name: 'Playthroughs' })).toBeNull()
   })
 })
@@ -1661,5 +1669,241 @@ describe('Item look (#533)', () => {
     const chip = document.querySelector('.item-chips li')
     expect(chip.className).toMatch(/\bfont-mono\b/)
     expect(chip.className).toMatch(/\bborder-line-card\b/)
+  })
+})
+
+describe('Item as a game page: browse, chip links and activity', () => {
+  const SHOOTER = { group: 'play_style', tag: 'shooter' }
+  const FANTASY = { group: 'setting', tag: 'fantasy' }
+  const row = (id, day, extra = {}) => ({
+    id,
+    slug: id,
+    type: 'game',
+    title: id.toUpperCase(),
+    status: 'finished',
+    created_at: `2026-01-0${day}T00:00:00Z`,
+    platform: 'PC',
+    tags: [],
+    ...extra,
+  })
+  // Newest first the shelf reads g5, g4, hades, g2, g1.
+  const SHELF = [
+    row('g1', 1, { rating: 5, tags: [SHOOTER, FANTASY] }),
+    row('g2', 2, { rating: 9, tags: [SHOOTER, FANTASY] }),
+    row(ID, 3, {
+      slug: 'hades',
+      title: 'Hades',
+      rating: 7,
+      platform: 'Nintendo Switch',
+      tags: [SHOOTER, FANTASY, { group: 'play_style', tag: 'roguelike' }],
+    }),
+    row('g4', 4, { rating: 8 }),
+    row('g5', 5, { rating: 3, wanted: true, status: 'backlog' }),
+  ]
+  const QUERY = 'tag=play_style/shooter&sort=rating'
+  const FROM = `?from=${encodeURIComponent(QUERY)}`
+
+  async function open({ search = '', detail = {}, shelf = SHELF } = {}) {
+    vi.mocked(readSnapshot).mockImplementation(async (name) =>
+      name === 'items' ? shelf : null,
+    )
+    stubItem(detail)
+    await renderReady({ search })
+  }
+  const neighbours = () =>
+    screen.queryByRole('navigation', { name: 'Games in this list' })
+
+  it('walks the list the page was opened from, keeping it on both links', async () => {
+    await open({ search: FROM })
+    const nav = await screen.findByRole('navigation', {
+      name: 'Games in this list',
+    })
+    expect(nav).toHaveTextContent('2 of 3')
+    const previous = within(nav).getByRole('link', { name: /Previous/ })
+    const next = within(nav).getByRole('link', { name: /Next/ })
+    expect(previous).toHaveAttribute('href', `/shelf/g2/${FROM}`)
+    expect(next).toHaveAttribute('href', `/shelf/g1/${FROM}`)
+  })
+
+  it('names the list in an In: line, and the Games crumb returns to it', async () => {
+    await open({ search: FROM })
+    expect(
+      await screen.findByText('In: Shooter, by rating'),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole(
+        'link',
+        { name: 'Games' },
+      ),
+    ).toHaveAttribute('href', `/shelf/games?${QUERY}`)
+  })
+
+  it('walks the whole grid, newest first, when opened with no list', async () => {
+    await open()
+    const nav = await screen.findByRole('navigation', {
+      name: 'Games in this list',
+    })
+    // The unowned, unplayed g5 is a want, not in the grid.
+    expect(nav).toHaveTextContent('2 of 4')
+    expect(within(nav).getByRole('link', { name: /Previous/ })).toHaveAttribute(
+      'href',
+      '/shelf/g4/',
+    )
+    expect(screen.queryByText(/^In:/)).toBeNull()
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole(
+        'link',
+        { name: 'Games' },
+      ),
+    ).toHaveAttribute('href', '/shelf/games')
+  })
+
+  it('shows no previous or next when the game is not in the list', async () => {
+    await open({ search: `?from=${encodeURIComponent('status=backlog')}` })
+    await screen.findByText('In: Backlog')
+    expect(neighbours()).toBeNull()
+  })
+
+  it('draws no previous or next while the shelf has not loaded', async () => {
+    vi.mocked(readSnapshot).mockResolvedValue(null)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) =>
+        String(url).endsWith('/api/public/items')
+          ? new Promise(() => {})
+          : Promise.resolve({
+              ok: true,
+              status: 200,
+              json: async () => DETAIL,
+            }),
+      ),
+    )
+    await renderReady({ search: FROM })
+    expect(neighbours()).toBeNull()
+  })
+
+  it('links a tag and a platform on the shelf, and leaves the rest as text', async () => {
+    await open({
+      detail: {
+        platform: 'PC',
+        platforms: ['PC', 'Nintendo Switch', 'Xbox 360'],
+      },
+    })
+    const rail = screen.getByRole('region', { name: 'Facts' })
+    expect(
+      await within(rail).findByRole('link', { name: 'Roguelike' }),
+    ).toHaveAttribute('href', '/shelf/games?tag=play_style/roguelike')
+    expect(within(rail).getByRole('link', { name: 'PC' })).toHaveAttribute(
+      'href',
+      '/shelf/games?platform=PC',
+    )
+    // Nintendo Switch is another platform the game is on: muted text, never a link.
+    expect(within(rail).getByText('Nintendo Switch').closest('a')).toBeNull()
+    // Fantasy matches 3 of 4 games: the list hides it, so it is text.
+    expect(within(rail).getByText('Fantasy').closest('a')).toBeNull()
+    // No game of mine is on an Xbox 360.
+    expect(within(rail).getByText('Xbox 360').closest('a')).toBeNull()
+  })
+
+  it('drops from keys that are not the list: game, at, view, show, dim', async () => {
+    await open({
+      search: `?from=${encodeURIComponent(`${QUERY}&game=zelda&at=n64&view=spines&show=1&dim=1`)}`,
+    })
+    const nav = await screen.findByRole('navigation', {
+      name: 'Games in this list',
+    })
+    expect(within(nav).getByRole('link', { name: /Previous/ })).toHaveAttribute(
+      'href',
+      `/shelf/g2/${FROM}`,
+    )
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole(
+        'link',
+        { name: 'Games' },
+      ),
+    ).toHaveAttribute('href', `/shelf/games?${QUERY}`)
+  })
+
+  it('keeps & and + inside a search through the crumb and the links', async () => {
+    const shelf = [
+      row('g1', 1, { title: 'Tom & Jerry c++' }),
+      row(ID, 3, { slug: 'hades', title: 'Hades & c++' }),
+    ]
+    const from = new URLSearchParams({ q: '& c++' }).toString()
+    await open({ search: `?${new URLSearchParams({ from })}`, shelf })
+    const nav = await screen.findByRole('navigation', {
+      name: 'Games in this list',
+    })
+    const href = within(nav)
+      .getByRole('link', { name: /Next|Previous/ })
+      .getAttribute('href')
+    expect(new URLSearchParams(href.split('?')[1]).get('from')).toBe(from)
+    const crumb = within(
+      screen.getByRole('navigation', { name: 'Breadcrumb' }),
+    ).getByRole('link', { name: 'Games' })
+    expect(
+      new URLSearchParams(crumb.getAttribute('href').split('?')[1]).get('q'),
+    ).toBe('& c++')
+  })
+
+  it('holds no neighbours space once the shelf has failed', async () => {
+    vi.mocked(readSnapshot).mockResolvedValue(null)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) =>
+        String(url).endsWith('/api/public/items')
+          ? Promise.resolve({ ok: false, status: 500 })
+          : Promise.resolve({
+              ok: true,
+              status: 200,
+              json: async () => DETAIL,
+            }),
+      ),
+    )
+    await renderReady({ search: FROM })
+    await waitFor(() =>
+      expect(document.querySelector('.min-h-9[aria-hidden="true"]')).toBeNull(),
+    )
+  })
+
+  it('shows Activity after About, in days, with a strip', async () => {
+    await open({
+      detail: {
+        play_days: ['2026-10-12', '2026-10-14', '2026-11-02'],
+        last_played_on: '2026-11-02',
+        started_at: '2026-10-12',
+        finished_at: '2026-11-02',
+        times_completed: 1,
+      },
+    })
+    const about = screen.getByRole('region', { name: 'About' })
+    const activity = screen.getByRole('region', { name: 'Activity' })
+    expect(
+      about.compareDocumentPosition(activity) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(activity).toHaveTextContent('Nov 2, 2026')
+    expect(activity).toHaveTextContent('Days played3')
+    expect(activity).toHaveTextContent('22 days')
+    expect(activity.querySelectorAll('.activity-day-on')).toHaveLength(3)
+    expect(activity.textContent).not.toMatch(/\b(hours?|minutes?)\b/i)
+  })
+
+  it('hides Activity when no play day is known', async () => {
+    await open({ detail: { play_days: [], last_played_on: null } })
+    expect(screen.queryByRole('region', { name: 'Activity' })).toBeNull()
+  })
+
+  it('draws no Activity on the snapshot preview, before the detail arrives', async () => {
+    vi.mocked(readSnapshot).mockResolvedValue([
+      { ...SHELF[2], last_played_on: '2026-11-02' },
+    ])
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    )
+    renderPage()
+    await screen.findByRole('heading', { level: 1, name: 'Hades' })
+    expect(screen.queryByRole('region', { name: 'Activity' })).toBeNull()
   })
 })

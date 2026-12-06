@@ -184,6 +184,40 @@ has no catalogue number and no status mark, and its figures row shows the want
 counts. The 3D bookcase holds owned games only (`useGamesShelf({ ownedOnly })`)
 and never carries `show`.
 
+## Game page: browsing, Activity and chip links
+
+(#768, wave B.) A card on the Games list links to its game with a `from`
+parameter: the list's own query string (search, filters, sort), left off when
+the list is in its default state (`lib/shelfFrom.js`). The game page reads it
+to walk the same list and say where it came from.
+
+- **`GameNeighbours`** is the previous / next row on a game detail page. It
+  walks the `from` list ("4 of 16", Previous, Next) and keeps `from` on both
+  links; at either end the missing link is left out. It is a `nav` of outline
+  buttons (44px on a phone) and holds its height while the shelf loads. It is
+  not `NeighbourStrip`, which stays the comic sub-detail strip of issue tiles.
+  Under it, "In: Shooter, by rating" in mono names the list, and the Games
+  crumb returns to that filtered list.
+- **`ActivityPanel`** counts **days only, never hours or minutes**: I do not
+  time play. It shows last played, days played and start to finish, over a
+  strip of one square a day (a week or a month once the span is long, so the
+  strip never outgrows its row) with played squares filled in `--chart`, the
+  first and last dates under it and a caption naming the scale. The strip is
+  decoration (`aria-hidden`); a visually hidden sentence ("Played on 9 days
+  between ...") carries it. A game with no `play_days` draws no strip.
+- **Chip links in `FactsRail`.** A chip given a path is a link to the Games
+  page narrowed to it (`/shelf/games?tag=group/tag` or `?platform=`), drawn as
+  the chip's text underlined in the accent with a 44px phone target. Only a
+  chip the Games page itself offers links (`linkableChips`): a tag the page
+  draws as a filter (one matching over half the shelf is left out there, so
+  it stays plain here) and the game's own platform when the shelf has two or
+  more of it (the other platforms it is on are muted text). Every
+  other chip, and the muted ones, stay plain text, so a link never lands on a
+  filter that does not exist.
+- **Time to beat** is a sort on the Games list (`sort=ttb`, shortest first),
+  from IGDB's estimate; games without one sort last. Search covers a game's
+  tags and its year as well as its title.
+
 ## Shelf details
 
 (#533.) The item page, the comic title page, an issue, a book and the Year and

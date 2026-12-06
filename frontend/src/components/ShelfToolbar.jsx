@@ -31,6 +31,8 @@ const NARROW = '(max-width: 34rem)'
  * @param {(next: object) => void} props.onFiltersChange
  * @param {{value: string, direction: 'asc'|'desc'}} props.sort
  * @param {(next: {value: string, direction: 'asc'|'desc'}) => void} props.onSortChange
+ * @param {Array<{value: string, label: string, direction: string}>} [props.sorts]
+ *   The sorts on offer; SortControl's six by default.
  * @param {number} props.seed - The shuffle seed.
  * @param {() => void} props.onShuffle
  * @param {'comfortable'|'compact'} props.size
@@ -60,6 +62,7 @@ export default function ShelfToolbar({
   onFiltersChange,
   sort,
   onSortChange,
+  sorts,
   seed,
   onShuffle,
   size,
@@ -138,6 +141,7 @@ export default function ShelfToolbar({
             seed={seed}
             onChange={onSortChange}
             onShuffle={onShuffle}
+            sorts={sorts}
             select
             hideLabel
           />
@@ -173,6 +177,7 @@ export default function ShelfToolbar({
           seed={seed}
           onChange={onSortChange}
           onShuffle={onShuffle}
+          sorts={sorts}
         />
         <div className={`shelf-view-controls ${SHELF_VIEW_CONTROLS}`}>
           {sizes}

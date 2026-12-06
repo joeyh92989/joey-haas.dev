@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -14,9 +15,15 @@ import {
   ITEM_TILE_FIGURE,
   ITEM_TTB,
 } from '../components/sharedClasses.js'
-import { Link, useOutletContext, useParams } from 'react-router'
+import {
+  Link,
+  useOutletContext,
+  useParams,
+  useSearchParams,
+} from 'react-router'
 import { useCanonicalKey } from '../lib/useCanonicalKey.js'
 import { spine } from '../content/spine.js'
+import { gameSheet } from '../content/gameSheet.js'
 import { platformsLabel } from '../content/tags.js'
 import { itemTagGroups } from '../lib/tags.js'
 import LoadState from '../components/LoadState.jsx'
@@ -25,6 +32,18 @@ import PageHeader from '../components/PageHeader.jsx'
 import RecordCard from '../components/RecordCard.jsx'
 import RecordHeader from '../components/RecordHeader.jsx'
 import FactsRail, { FACTS_PANEL } from '../components/FactsRail.jsx'
+import ActivityPanel from '../components/ActivityPanel.jsx'
+import GameNeighbours, {
+  NEIGHBOURS_HEIGHT,
+} from '../components/GameNeighbours.jsx'
+import {
+  linkableChips,
+  neighboursOf,
+  platformLink,
+  tagLink,
+  useGridGames,
+} from '../lib/gameShelf.js'
+import { buildFrom, describeFrom, readFrom } from '../lib/shelfFrom.js'
 import { releaseFact } from '../lib/recordFacts.js'
 import StatusMark from '../components/StatusMark.jsx'
 import { badgeVariants } from '../components/ui/badge-variants.js'
@@ -321,12 +340,14 @@ function Tiles({ item, detail }) {
  *
  * @param {string|null} title - Null while nothing is known yet.
  * @param {boolean} comic
+ * @param {string} [from] - A valid `from` value; the Games crumb carries it.
  */
-function itemTrail(title, comic) {
+function itemTrail(title, comic, from = '') {
   const trail = [{ label: spine.name, to: spine.path }]
   // One pattern for every kind: My Shelf / Games or Comics / the title.
   const tab = comic ? spine.tabs.comics : spine.tabs.games
-  trail.push({ label: tab.label, to: tab.to })
+  // The Games crumb returns to the list the game was opened from.
+  trail.push({ label: tab.label, to: from ? `${tab.to}?${from}` : tab.to })
   if (title) trail.push({ label: title })
   return trail
 }
@@ -886,6 +907,132 @@ function ItemPage({ itemKey: id }) {
 }
 
 /**
+ * A game's page above the shared tail: the byline and trail with previous and
+ * next beside it, the "In:" line, the record header, then About and Activity
+ * beside the Facts rail.
+ *
+ * The page may have been opened from a Games list (`?from=`): the trail's
+ * Games crumb returns to it, previous and next walk it, and the rail's chips
+ * open the list narrowed to them. The shelf is read here, snapshot first, with
+ * no URL state of its own. Activity needs the detail, so the snapshot preview
+ * draws none.
+ */
+function GameSheet({
+  item,
+  detail,
+  signedIn,
+  description,
+  expanded,
+  onToggleDescription,
+  chipGroups,
+  copy,
+  timeToBeat,
+  played,
+}) {
+  const [searchParams] = useSearchParams()
+  const shelf = useGridGames()
+  // `from` is untrusted text from the URL: it is read, then written again
+  // through the shelf's own serialiser, so only list keys (never game, at,
+  // view, show or dim, nor anything else) reach the crumb and the links.
+  const from = buildFrom(new URLSearchParams(searchParams.get('from') ?? ''))
+  const state = readFrom(from)
+  const where = describeFrom(state)
+  const neighbours = shelf.ready
+    ? neighboursOf(shelf.items, from, item.id)
+    : null
+  // Chip links appear when the shelf arrives: until then (or if it never
+  // does) every chip is plain text, since only the shelf says which lists exist.
+  const links = useMemo(() => linkableChips(shelf.items), [shelf.items])
+  const chips = chipGroups.map(([key, label, row]) => [
+    key,
+    label,
+    row.map(([chipKey, chipLabel, muted, target]) => [
+      chipKey,
+      chipLabel,
+      muted,
+      target?.platform
+        ? platformLink(links, target.platform)
+        : target?.tag
+          ? tagLink(links, target.group, target.tag)
+          : null,
+    ]),
+  ])
+  return (
+    <>
+      <ShelfTrail
+        trail={itemTrail(item.title, false, from)}
+        end={
+          neighbours ? (
+            <GameNeighbours neighbours={neighbours} from={from} />
+          ) : shelf.ready || shelf.failed ? null : (
+            // Space is held only while the shelf is loading: not once it is
+            // known to have failed, or that the game is not in the list.
+            <div aria-hidden="true" className={NEIGHBOURS_HEIGHT} />
+          )
+        }
+        endClassName="max-[700px]:w-full"
+      />
+      {where && (
+        <p className="item-from mt-0 mb-3 font-mono text-xs text-muted-foreground">
+          {gameSheet.inLabel} {where.join(', ')}
+        </p>
+      )}
+      <RecordHeader item={item} statusWords={statusInWords(item)}>
+        {signedIn && (
+          <Link
+            to={adminItemPath(item)}
+            className={cx(
+              'item-edit mt-3',
+              buttonVariants({ variant: 'outline', size: 'sm' }),
+              PHONE_TARGET,
+            )}
+          >
+            Edit
+          </Link>
+        )}
+      </RecordHeader>
+      <div className="item-body mb-4 grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-4 max-[900px]:grid-cols-1">
+        <div className="item-main grid min-w-0 gap-4 empty:hidden">
+          {description && (
+            <section
+              className={cx('item-about', FACTS_PANEL)}
+              aria-labelledby="item-about-heading"
+            >
+              <h2 id="item-about-heading" className={PANEL_HEAD}>
+                About
+              </h2>
+              <Description
+                text={description}
+                expanded={expanded}
+                onToggle={onToggleDescription}
+              />
+            </section>
+          )}
+          {detail && <ActivityPanel item={item} />}
+        </div>
+        <FactsRail
+          className={cx(!description && 'min-[901px]:col-start-2')}
+          release={releaseFact(item)}
+          studio={item.creator}
+          copy={copy}
+          chipGroups={chips}
+          community={
+            detail && item.community_score != null
+              ? {
+                  score: item.community_score,
+                  votes: item.community_votes ?? null,
+                }
+              : null
+          }
+          timeToBeat={timeToBeat}
+          played={played}
+        />
+      </div>
+    </>
+  )
+}
+
+/**
  * The snapshot preview's quiet wait for the rest of the item. A warm API
  * answers in a fraction of a second, so this says nothing until the wait is
  * long enough to be a sleeping server, then says so.
@@ -973,7 +1120,12 @@ function ItemView({
     ...itemTagGroups(item).map((group) => [
       group.key,
       group.label,
-      group.tags.map((tag) => [`${group.key}-${tag.key}`, tag.label, false]),
+      group.tags.map((tag) => [
+        `${group.key}-${tag.key}`,
+        tag.label,
+        false,
+        { group: group.key, tag: tag.key },
+      ]),
     ]),
     [
       'platforms',
@@ -982,6 +1134,9 @@ function ItemView({
         `platform-${platform}`,
         platform,
         platform !== item.platform,
+        // Only the game's own platform may link; the others it is on are
+        // muted text (design-system.md).
+        platform === item.platform ? { platform } : null,
       ]),
     ],
   ].filter(([, , chips]) => chips.length > 0)
@@ -1007,59 +1162,21 @@ function ItemView({
 
   return (
     <article className={cx('item-page', PAGE_WRAP)}>
-      <ShelfTrail trail={itemTrail(item.title, isComic)} />
-
-      {isGame && (
-        <>
-          <RecordHeader item={item} statusWords={statusInWords(item)}>
-            {signedIn && (
-              <Link
-                to={adminItemPath(item)}
-                className={cx(
-                  'item-edit mt-3',
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  PHONE_TARGET,
-                )}
-              >
-                Edit
-              </Link>
-            )}
-          </RecordHeader>
-          <div className="item-body mb-4 grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-4 max-[900px]:grid-cols-1">
-            {description && (
-              <section
-                className={cx('item-about', FACTS_PANEL)}
-                aria-labelledby="item-about-heading"
-              >
-                <h2 id="item-about-heading" className={PANEL_HEAD}>
-                  About
-                </h2>
-                <Description
-                  text={description}
-                  expanded={expanded}
-                  onToggle={onToggleDescription}
-                />
-              </section>
-            )}
-            <FactsRail
-              className={cx(!description && 'min-[901px]:col-start-2')}
-              release={releaseFact(item)}
-              studio={item.creator}
-              copy={copy}
-              chipGroups={railGroups}
-              community={
-                detail && item.community_score != null
-                  ? {
-                      score: item.community_score,
-                      votes: item.community_votes ?? null,
-                    }
-                  : null
-              }
-              timeToBeat={timeToBeat}
-              played={played}
-            />
-          </div>
-        </>
+      {isGame ? (
+        <GameSheet
+          item={item}
+          detail={detail}
+          signedIn={signedIn}
+          description={description}
+          expanded={expanded}
+          onToggleDescription={onToggleDescription}
+          chipGroups={railGroups}
+          copy={copy}
+          timeToBeat={timeToBeat}
+          played={played}
+        />
+      ) : (
+        <ShelfTrail trail={itemTrail(item.title, isComic)} />
       )}
 
       {!isGame && (

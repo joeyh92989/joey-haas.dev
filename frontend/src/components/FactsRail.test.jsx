@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
 import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import FactsRail from './FactsRail.jsx'
 
@@ -25,7 +26,11 @@ function rows() {
 
 describe('FactsRail', () => {
   it('lists the facts in order, with IGDB named on the community score and time to beat', () => {
-    render(<FactsRail {...FULL} />)
+    render(
+      <MemoryRouter>
+        <FactsRail {...FULL} />
+      </MemoryRouter>,
+    )
     expect(screen.getByRole('heading', { name: 'Facts' })).toBeInTheDocument()
     expect(rows()).toEqual([
       ['Released', 'Sep 30, 1998'],
@@ -71,6 +76,29 @@ describe('FactsRail', () => {
     expect(
       chips.map((chip) => chip.classList.contains('item-chip-muted')),
     ).toEqual([true, false])
+  })
+
+  it('links a chip that has a path and leaves the rest as text', () => {
+    render(
+      <MemoryRouter>
+        <FactsRail
+          chipGroups={[
+            [
+              'play_style',
+              'Play style',
+              [
+                ['a', 'Shooter', false, '/shelf/games?tag=play_style/shooter'],
+                ['b', 'Open world', false, null],
+              ],
+            ],
+          ]}
+        />
+      </MemoryRouter>,
+    )
+    const link = screen.getByRole('link', { name: 'Shooter' })
+    expect(link).toHaveAttribute('href', '/shelf/games?tag=play_style/shooter')
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.getByText('Open world').closest('a')).toBeNull()
   })
 
   it('takes no margin, so the grid alone spaces it from About', () => {
