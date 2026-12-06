@@ -195,6 +195,9 @@ class PublicItemDetailOut(PublicItemOut):
     # rule of frontend/src/lib/catalogue.js). Not named catalogue_*: smoke's
     # PRIVATE_KEYS matches that.
     shelf_number: int | None = None
+    # The sorted, distinct days this item has play sessions: dates only, never
+    # minutes or notes (the diary's rule). Feeds the Activity block.
+    play_days: list[date] = []
 
 
 class PublicFormatCounts(BaseModel):
@@ -470,6 +473,7 @@ def _to_public_detail(
     held: Sequence[dict] | None = None,
     holds: Sequence[VolumeHold] | None = None,
     shelf_number: int | None = None,
+    play_days: Sequence[date] = (),
 ) -> PublicItemDetailOut:
     """Maps a row onto the item page's publishable fields, and only those."""
     snapshot = _allowed_snapshot(item, PUBLIC_DETAIL_METADATA_FIELDS)
@@ -512,6 +516,7 @@ def _to_public_detail(
         ],
         comic=comic,
         shelf_number=shelf_number,
+        play_days=list(play_days),
     )
 
 
@@ -884,6 +889,14 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
             held=held,
             holds=holds,
             shelf_number=await _shelf_number(session, item),
+            play_days=list(
+                await session.scalars(
+                    select(PlaySession.played_on)
+                    .where(PlaySession.item_id == item.id)
+                    .distinct()
+                    .order_by(PlaySession.played_on)
+                )
+            ),
         )
 
     return router
