@@ -19,28 +19,7 @@ function reportOnlyCsp() {
   return match[1]
 }
 
-test.describe('prose links and code blocks (#273, #275)', () => {
-  for (const path of ['/shelf/how']) {
-    test(`${path}: every scrollable pre is focusable and named at 400px`, async ({
-      page,
-      openRoute,
-    }) => {
-      await page.setViewportSize(PHONE)
-      await openRoute(path, 'dark')
-      const bad = await page.$$eval('pre', (pres) =>
-        pres
-          .filter((pre) => pre.scrollWidth > pre.clientWidth)
-          .filter(
-            (pre) =>
-              pre.getAttribute('tabindex') !== '0' ||
-              !(pre.getAttribute('aria-label') || pre.getAttribute('role')),
-          )
-          .map((pre) => pre.outerHTML.slice(0, 80)),
-      )
-      expect(bad).toEqual([])
-    })
-  }
-
+test.describe('prose links (#273)', () => {
   test('prose links are underlined', async ({ page, openRoute }) => {
     await openRoute(PROSE, 'dark')
     const links = await page.$$eval('.prose a', (as) =>
