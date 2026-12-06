@@ -137,7 +137,7 @@ describe('AdminShell on a desktop', () => {
           .map((link) => link.firstChild.textContent),
       ])
     expect(groups).toEqual([
-      ['Shelf', ['Games', 'Comics', 'Add']],
+      ['Shelf', ['Games', 'Comics', 'Lists', 'Add']],
       ['Recommend', ['Play next', 'Discover', 'Radar', 'Pull list']],
       ['Data', ['Sources', 'Store list']],
     ])
@@ -412,7 +412,15 @@ describe('AdminShell on a phone', () => {
   it.each([
     [
       'More',
-      ['Play next', 'Discover', 'Radar', 'Pull list', 'Sources', 'Store list'],
+      [
+        'Lists',
+        'Play next',
+        'Discover',
+        'Radar',
+        'Pull list',
+        'Sources',
+        'Store list',
+      ],
     ],
   ])('opens %s as a sheet of its pages', (label, links) => {
     renderAt('/admin/collection')

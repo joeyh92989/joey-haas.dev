@@ -24,6 +24,8 @@ const ComicVolume = lazy(() => import('./pages/ComicVolume.jsx'))
 const ComicIssue = lazy(() => import('./pages/ComicIssue.jsx'))
 const Daily = lazy(() => import('./pages/Daily.jsx'))
 const Games = lazy(() => import('./pages/Games.jsx'))
+const Lists = lazy(() => import('./pages/Lists.jsx'))
+const ShelfList = lazy(() => import('./pages/ShelfList.jsx'))
 const IntakeDemo = lazy(() => import('./pages/IntakeDemo.jsx'))
 const HowItWorks = lazy(() => import('./pages/HowItWorks.jsx'))
 const Item = lazy(() => import('./pages/Item.jsx'))
@@ -46,6 +48,8 @@ const AdminPullList = lazy(() => import('./pages/AdminPullList.jsx'))
 const AdminStoreList = lazy(() => import('./pages/AdminStoreList.jsx'))
 const AdminCollection = lazy(() => import('./pages/AdminCollection.jsx'))
 const AdminComics = lazy(() => import('./pages/AdminComics.jsx'))
+const AdminLists = lazy(() => import('./pages/AdminLists.jsx'))
+const AdminList = lazy(() => import('./pages/AdminList.jsx'))
 const AdminAdd = lazy(() => import('./pages/AdminAdd.jsx'))
 const AdminSitting = lazy(() => import('./pages/AdminSitting.jsx'))
 const AdminNewBatch = lazy(() => import('./pages/AdminNewBatch.jsx'))
@@ -125,6 +129,12 @@ function KeyedAdminItem() {
   return <AdminItem key={id} />
 }
 
+/** The list editor, remounted per id for the same reason. */
+function KeyedAdminList() {
+  const { id } = useParams()
+  return <AdminList key={id} />
+}
+
 /** The comic edit page, remounted per id for the same reason. */
 function KeyedAdminComic() {
   const { id } = useParams()
@@ -175,6 +185,8 @@ export default function App() {
         <Route path="shelf/comics" element={<Comics />} />
         <Route path="shelf/intake" element={<IntakeDemo />} />
         <Route path="shelf/next" element={<Next />} />
+        <Route path="shelf/lists" element={<Lists />} />
+        <Route path="shelf/lists/:slug" element={<ShelfList />} />
         <Route path="shelf/how" element={<HowItWorks />} />
         <Route path="shelf/year" element={<CurrentYear />} />
         <Route path="shelf/year/:year" element={<YearInReview />} />
@@ -220,6 +232,8 @@ export default function App() {
           <Route path="jobs" element={<AdminJobs />} />
           <Route path="shelf/games" element={<AdminCollection />} />
           <Route path="shelf/comics" element={<AdminComics />} />
+          <Route path="lists" element={<AdminLists />} />
+          <Route path="lists/:id" element={<KeyedAdminList />} />
           <Route path="shelf/comics/:id" element={<KeyedAdminComic />} />
           <Route path="shelf/comics/:id/:slug" element={<KeyedAdminBook />} />
           {/* The old list path lands on Games, keeping the query and the
