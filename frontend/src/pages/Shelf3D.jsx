@@ -142,7 +142,13 @@ export default function Shelf3D() {
   useEffect(() => {
     if (room && !zoomOff && known && at && !isTarget(at, sections)) setAt(null)
   }, [room, zoomOff, known, at, sections, setAt])
-  const zoomOut = useCallback(() => setAt(null), [setAt])
+  // Escape from the wall's keyboard group unmounts it, so focus goes to the
+  // rail's Whole room entry, as the Back button does, not to the body.
+  const zoomOut = useCallback(() => {
+    const inWall = document.activeElement?.closest?.('[data-wall-keys]')
+    setAt(null)
+    if (inWall) document.querySelector('[data-rail-id="room"]')?.focus()
+  }, [setAt])
   const fallback = (
     <EmptyState
       title={shelf3dCopy.fallbackTitle}

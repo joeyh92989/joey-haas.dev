@@ -267,4 +267,69 @@ describe('the rig on the cover wall', () => {
     expect(rig.byId.get(id).wallGoal).toBe(0)
     expect(rig.pickable(id)).toBe(false)
   })
+
+  describe('page turns', () => {
+    const pageOf = (rig, ids) =>
+      layoutWall({
+        games: ids.map((id) => wallGame(id, rig.byId.get(id).size)),
+        aspect: 16 / 9,
+      })
+
+    it('does not strip the covers of a page still flying home on a fast double turn', () => {
+      const { rig, shelf } = setup()
+      const one = pageOf(rig, ['g0', 'g1', 'g2', 'g3'])
+      const two = pageOf(rig, ['g4', 'g5', 'g6', 'g7'])
+      const three = pageOf(rig, ['g8', 'g9', 'g10', 'g11'])
+      const size = [1024, 512]
+      rig.beginWallPage(0, one.slots, size)
+      rig.setWall(one, shelf.inverse, true)
+      // Turn to page two, 0.3 s in turn to page three: well inside 0.8 s.
+      rig.beginWallPage(1, two.slots, size)
+      rig.setWall(two, shelf.inverse)
+      rig.stepWall(0.3)
+      expect(rig.beginWallPage(0, three.slots, size)).toBeNull()
+      rig.setWall(three, shelf.inverse)
+      // Page one is on its way home and keeps its tiles on buffer 0.
+      for (const id of ['g0', 'g1', 'g2', 'g3']) {
+        const e = rig.byId.get(id)
+        expect(e.wallMix).toBeGreaterThan(0)
+        expect(e.wallBuf).toBe(0)
+        expect(e.wallSlot).toBeGreaterThanOrEqual(0)
+      }
+      // Once they have landed the third page takes the buffer by itself.
+      for (let t = 0; t < 40; t++) rig.stepWall(0.05)
+      for (const id of ['g8', 'g9', 'g10', 'g11']) {
+        expect(rig.byId.get(id).wallBuf).toBe(0)
+      }
+      expect(rig.byId.get('g0').wallBuf).toBe(-1)
+      expect(rig.wallMeshes[0].visible).toBe(true)
+    })
+
+    it('starts a turn at once when nobody is still flying home from its buffer', () => {
+      const { rig, shelf } = setup()
+      const one = pageOf(rig, ['g0', 'g1'])
+      const two = pageOf(rig, ['g2', 'g3'])
+      rig.beginWallPage(0, one.slots, [1024, 512])
+      rig.setWall(one, shelf.inverse, true)
+      expect(rig.beginWallPage(1, two.slots, [1024, 512])).not.toBeNull()
+    })
+
+    it('keeps a loaded cover for the current and the previous page only', () => {
+      const { rig, shelf } = setup()
+      const image = { width: 4, height: 4 }
+      const one = pageOf(rig, ['g0', 'g1'])
+      const two = pageOf(rig, ['g2', 'g3'])
+      const three = pageOf(rig, ['g4', 'g5'])
+      const size = [1024, 512]
+      rig.beginWallPage(0, one.slots, size)
+      rig.setWall(one, shelf.inverse, true)
+      rig.paintWallCover('g0', image)
+      expect(rig.byId.get('g0').wallImage).toBe(image)
+      rig.beginWallPage(1, two.slots, size)
+      rig.setWall(two, shelf.inverse, true)
+      expect(rig.byId.get('g0').wallImage).toBe(image)
+      rig.beginWallPage(0, three.slots, size)
+      expect(rig.byId.get('g0').wallImage).toBeNull()
+    })
+  })
 })

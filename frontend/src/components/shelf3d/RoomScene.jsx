@@ -212,6 +212,7 @@ export default function RoomScene({
         items={items}
         numbers={numbers}
         focusId={wallFocusId}
+        ring={wallRing}
         cardRef={cardRef}
         ringRef={ringRef}
       />

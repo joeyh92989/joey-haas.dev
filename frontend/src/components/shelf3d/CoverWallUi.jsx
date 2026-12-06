@@ -61,6 +61,7 @@ export function StatusShape({ shape, size = 12 }) {
  * @param {Array<object>} props.items
  * @param {Map<*, number>} props.numbers
  * @param {*} [props.focusId] The keyboard's highlighted cover.
+ * @param {boolean} [props.ring] The keyboard is in the wall (else its highlight is off).
  * @param {{ current: HTMLElement|null }} props.cardRef
  * @param {{ current: HTMLElement|null }} props.ringRef
  */
@@ -69,11 +70,12 @@ export function WallCard({
   items,
   numbers,
   focusId = null,
+  ring = false,
   cardRef,
   ringRef,
 }) {
   const selection = useShelfSelectionState()
-  const id = wallHighlight(wall, { ...selection, focusId })
+  const id = wallHighlight(wall, { ...selection, focusId, ring })
   const lines = useMemo(() => {
     const item = id == null ? null : items.find((entry) => entry.id === id)
     if (!item) return null

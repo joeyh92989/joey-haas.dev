@@ -65,14 +65,19 @@ export function atlasUvs({ rects, width, height }) {
  *   draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void }>} tiles
  *   `width` and `height` are the pixel size on the atlas; `draw` paints into
  *   a context already clipped and translated to the tile, in that pixel space.
- * @param {{ width?: number, pad?: number }} [options]
+ * @param {{ width?: number, pad?: number,
+ *   into?: { canvas: HTMLCanvasElement, context: CanvasRenderingContext2D|null } }} [options]
+ *   `into` draws on a canvas the caller keeps (cleared, resized to the
+ *   packing) instead of making a new one, so a page redraw leaks nothing.
  * @returns {{ canvas: HTMLCanvasElement, uvs: Float32Array,
  *   packed: ReturnType<typeof packRects> }} Where there is no 2D context
  *   (jsdom) the canvas stays blank but the packing and UVs are still real.
  */
 export function buildAtlas(tiles, options = {}) {
   const packed = packRects(tiles, options)
-  const { canvas, context } = makeCanvas(packed.width, packed.height)
+  const { canvas, context } = options.into
+    ? reuse(options.into, packed)
+    : makeCanvas(packed.width, packed.height)
   if (context) {
     tiles.forEach((tile, i) => {
       const r = packed.rects[i]
@@ -86,4 +91,14 @@ export function buildAtlas(tiles, options = {}) {
     })
   }
   return { canvas, uvs: atlasUvs(packed), packed }
+}
+
+/** Clears (or resizes, which clears) a kept canvas to the packing's size. */
+function reuse(into, packed) {
+  const { canvas, context } = into
+  if (canvas.width !== packed.width || canvas.height !== packed.height) {
+    canvas.width = packed.width
+    canvas.height = packed.height
+  } else context?.clearRect(0, 0, canvas.width, canvas.height)
+  return into
 }

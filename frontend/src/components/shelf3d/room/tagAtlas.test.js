@@ -92,12 +92,12 @@ describe('tagFields: every field of the cards view has a place on the wall', () 
     expect(lines.replays).toBeNull()
   })
 
-  it('reads Code in a box as Code, and an unrecorded Switch 2 copy as words only', () => {
+  it('reads Code in a box as Code, and an unrecorded Switch 2 copy as the cards view question mark', () => {
     expect(tagFields({ ...FULL, physical_format: 'code_in_box' }).format).toBe(
       'Code',
     )
     const unrecorded = tagFields({ ...FULL, physical_format: null })
-    expect(unrecorded.format).toBeNull()
+    expect(unrecorded.format).toBe('?')
     expect(unrecorded.formatWords).toBe('Format not recorded')
   })
 

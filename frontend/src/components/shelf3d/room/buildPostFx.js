@@ -18,6 +18,9 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
  */
 export const ROOM_FOCUS = 36
 
+/** On a tier with no blur, the dim behind the cover wall is this much of the grade's (a deeper dim). */
+export const WALL_DIM_LOW = 0.7
+
 /** The grade per theme: bloom, vignette, tint, shadow lift and the show view's dim. */
 export const GRADES = {
   dark: {
@@ -212,6 +215,7 @@ export function buildPostFx({ renderer, scene, camera, tier, theme, size }) {
 
   // The bloom's strength for the theme, before the cover wall pulls it down.
   let bloomBase = 0
+  let gradeDim = 0
   function setTheme(name) {
     const g = name === 'light' ? GRADES.light : GRADES.dark
     if (bloom) {
@@ -222,6 +226,7 @@ export function buildPostFx({ renderer, scene, camera, tier, theme, size }) {
     grade.uniforms.vig.value = g.vig
     grade.uniforms.tint.value.set(...g.tint)
     grade.uniforms.lift.value.set(...g.lift)
+    gradeDim = g.dim
     dof.uniforms.dim.value = g.dim
   }
 
@@ -238,6 +243,10 @@ export function buildPostFx({ renderer, scene, camera, tier, theme, size }) {
     { amount = 0, dist = ROOM_FOCUS, seed = 0, wall = 0 } = {},
   ) {
     if (bloom) bloom.strength = bloomBase * (1 - 0.7 * wall)
+    // With no blur taps (the low tier) the dim is all that sets the wall apart
+    // from the room behind it, so it goes a little deeper.
+    const deeper = tier.taps === 0 ? WALL_DIM_LOW : 1
+    dof.uniforms.dim.value = gradeDim * (1 - (1 - deeper) * wall)
     const u = dof.uniforms
     u.near.value = camera.near
     u.far.value = camera.far

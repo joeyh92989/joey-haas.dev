@@ -36,6 +36,8 @@ export function numberText(number) {
 const FORMAT_SHORT = {
   'Game-Key Card': 'Key',
   'Code in a box': 'Code',
+  // The cards view's "?": a Switch 2 copy whose format was never recorded.
+  'Format not recorded': '?',
 }
 
 /**
@@ -337,15 +339,17 @@ export function buildStickerAtlas() {
  * the cover and drawn from the game's fields.
  *
  * @param {Array<{ fields: ReturnType<typeof tagFields>, w: number }>} tiles
- * @param {{ wide: boolean[], width?: number }} options `wide[i]` for tile `i`.
+ * @param {{ wide: boolean[], width?: number, into?: object }} options
+ *   `wide[i]` for tile `i`; `into` a kept `{ canvas, context }` to draw on
+ *   again (see `buildAtlas`).
  * @returns {ReturnType<typeof buildAtlas>}
  */
-export function buildTagAtlas(tiles, { wide, width = 2048 }) {
+export function buildTagAtlas(tiles, { wide, width = 2048, into }) {
   return buildAtlas(
     tiles.map(({ fields, w }, i) => ({
       ...tagTileSize(w),
       draw: (ctx, tw, th) => drawTagTile(ctx, fields, tw, th, wide[i]),
     })),
-    { width },
+    { width, into },
   )
 }

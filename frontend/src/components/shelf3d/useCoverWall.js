@@ -29,6 +29,8 @@ import { shelf3dWall } from '../../content/shelf3d.js'
 export function useCoverWall({ items, sections, target, matched, aspect }) {
   const [state, setState] = useState({ target: null, page: 0, focusId: null })
   const own = state.target === target
+  // A new target starts over, and does not remember its page from last time.
+  if (!own) setState({ target, page: 0, focusId: null })
   const wanted = target != null && isWallTarget(target, sections)
   const section = wanted ? sections.find((s) => s.id === target) : null
   // The games are worked out each render (a hover re-renders the page) and the
@@ -52,6 +54,11 @@ export function useCoverWall({ items, sections, target, matched, aspect }) {
     [gamesKey, aspect, requested],
   )
   const page = wall?.page ?? 0
+  // A filter that left fewer pages clamped the page: keep the clamped one, so
+  // clearing the filter does not jump back to the page it was on before.
+  if (own && wall && state.page !== wall.page) {
+    setState((s) => ({ ...s, page: wall.page }))
+  }
   const focusId = own ? state.focusId : null
 
   const setPage = useCallback(

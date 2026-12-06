@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useShelfSelectionState } from './SelectionContext.jsx'
 import { artFontsReady } from './RoomCases.jsx'
@@ -13,6 +13,7 @@ import {
   wallBasis,
   wallHighlight,
   wallPoint,
+  wallPointInto,
 } from './room/coverWall.js'
 import {
   STICKER_TILES,
@@ -22,7 +23,7 @@ import {
   buildTagAtlas,
   tagFields,
 } from './room/tagAtlas.js'
-import { createTracker } from './room/tracker.js'
+import { createTracker, makeCanvas } from './room/tracker.js'
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
 const _m = new THREE.Matrix4()
@@ -120,49 +121,69 @@ export default function CoverWall({
   ring = false,
 }) {
   const invalidate = useThree((s) => s.invalidate)
-  const stagePx = useThree((s) => s.size.width)
+  const stageWidth = useThree((s) => s.size.width)
   const selection = useShelfSelectionState()
   const itemById = useMemo(
     () => new Map(items.map((item) => [item.id, item])),
     [items],
   )
-  const highlight = wallHighlight(wall, { ...selection, focusId })
+  const highlight = wallHighlight(wall, { ...selection, focusId, ring })
   const live = useRef({ highlight, selected: selection.selectedId, ring, wall })
   useEffect(() => {
     live.current = { highlight, selected: selection.selectedId, ring, wall }
     invalidate()
   }, [highlight, selection.selectedId, ring, wall, invalidate])
 
-  const previous = useRef(null)
-  const parts = useMemo(() => buildParts(), [])
-
+  // The meshes are built by the effect that adds them to the group and freed
+  // by its cleanup, so a re-run (StrictMode's mount, cleanup, mount) builds
+  // them again instead of finding them disposed. The effects below read
+  // `partsRef` and run after this one.
+  const [group] = useState(() => {
+    const made = new THREE.Group()
+    made.name = 'cover-wall'
+    return made
+  })
+  const partsRef = useRef(null)
   useEffect(() => {
-    const { group, track } = parts
+    const parts = buildParts()
+    group.add(parts.ledges, parts.tags, parts.stickers)
+    partsRef.current = parts
+    invalidate()
     return () => {
       group.remove(...group.children)
-      track.dispose()
+      parts.track.dispose()
+      partsRef.current = null
     }
-  }, [parts])
+  }, [group, invalidate])
 
   // The sticker atlas, once.
   useEffect(() => {
+    const parts = partsRef.current
+    if (!parts) return
     drawStickerAtlas(parts)
     invalidate()
-  }, [parts, invalidate])
+  }, [group, invalidate])
 
   // The ledges, for this page's rows.
   useEffect(() => {
+    const parts = partsRef.current
+    if (!parts) return
     writeLedges(parts.ledges, wall?.ledges ?? [])
     invalidate()
-  }, [parts, wall, invalidate])
+  }, [group, wall, invalidate])
 
   // The tags and stickers for this page. Drawn after the fonts load; whether a
-  // cover is wide enough for the word and the number depends on the canvas's width.
+  // cover is wide enough for the word and the number depends on the canvas's
+  // width (in 32 px steps, so a resize does not redo it). The atlas is drawn
+  // again only when what it says changed (`writePaper` compares a signature),
+  // so a search keystroke or an unrelated render costs nothing.
+  const stagePx = Math.round(stageWidth / 32) * 32
   useEffect(() => {
-    if (!wall) return undefined
+    const parts = partsRef.current
+    if (!parts || !wall) return undefined
     let cancelled = false
     artFontsReady().then(() => {
-      if (cancelled) return
+      if (cancelled || partsRef.current !== parts) return
       const rows = wall.slots.map((slot) => {
         const item = itemById.get(slot.id)
         return {
@@ -170,13 +191,12 @@ export default function CoverWall({
           fields: item ? tagFields(item, numbers.get(slot.id)) : null,
         }
       })
-      writePaper(parts, previous, rows, wall, stagePx)
-      invalidate()
+      if (writePaper(parts, rows, wall, stagePx)) invalidate()
     })
     return () => {
       cancelled = true
     }
-  }, [parts, wall, itemById, numbers, stagePx, invalidate])
+  }, [group, wall, itemById, numbers, stagePx, invalidate])
 
   const slotById = useMemo(
     () => new Map((wall?.slots ?? []).map((slot) => [slot.id, slot])),
@@ -188,6 +208,8 @@ export default function CoverWall({
   }, [slotById])
 
   useFrame(({ camera, size }) => {
+    const parts = partsRef.current
+    if (!parts) return
     const now = live.current
     const shown = stepWallParts(parts, status.current, now.selected)
     placeOverlay({
@@ -203,7 +225,7 @@ export default function CoverWall({
     })
   })
 
-  return <primitive object={parts.group} />
+  return <primitive object={group} />
 }
 
 /** The meshes: three ledges, the tags' and the stickers' quads, in one group. */
@@ -230,12 +252,14 @@ function buildParts() {
   const tags = atlasQuads(track, WALL_PAGE_MAX, null)
   const stickers = atlasQuads(track, WALL_PAGE_MAX * 2, null)
   tags.visible = stickers.visible = false
-  const group = new THREE.Group()
-  group.name = 'cover-wall'
-  group.add(ledges, tags, stickers)
+  const tagCanvas = makeCanvas(4, 4)
+  const tagTexture = track.canvasTexture(tagCanvas.canvas)
+  tags.material.map = tagTexture
   return {
     track,
-    group,
+    tagCanvas,
+    tagTexture,
+    paperSig: null,
     ledges,
     tags,
     stickers,
@@ -274,22 +298,38 @@ function writeLedges(ledges, rows) {
  * Draws a page's tag atlas and lays its quads: a tag and title under each
  * cover, a heart at the top right of each favourite and the ribbon at the
  * upper left of each upcoming game (sticker slot `i`, and `WALL_PAGE_MAX + i`).
- * The previous page's tag texture is freed.
+ * The one canvas and texture are drawn into again, never replaced. Returns
+ * false, drawing nothing, when the page says what it said last time (the same
+ * covers, fields, places and wide flags).
  */
-function writePaper(parts, previous, rows, wall, stagePx) {
-  const { tags, stickers, track } = parts
-  const quat = wallQuaternion()
+function writePaper(parts, rows, wall, stagePx) {
+  const { tags, stickers, tagCanvas, tagTexture } = parts
   const live = rows.filter((r) => r.fields)
+  const wide = live.map((r) => isWideCover(r.slot.w, wall.view.halfW, stagePx))
+  const sig = JSON.stringify([
+    live.map((r, i) => [
+      r.slot.id,
+      r.slot.u,
+      r.slot.v,
+      r.slot.w,
+      r.fields,
+      wide[i],
+    ]),
+    parts.stickerUvs != null,
+  ])
+  if (sig === parts.paperSig) return false
+  parts.paperSig = sig
+  const quat = wallQuaternion()
+  const before = tagCanvas.canvas.width * 65536 + tagCanvas.canvas.height
   const atlas = buildTagAtlas(
     live.map((r) => ({ fields: r.fields, w: r.slot.w })),
-    { wide: live.map((r) => isWideCover(r.slot.w, wall.view.halfW, stagePx)) },
+    { wide, into: tagCanvas },
   )
-  const texture = track.canvasTexture(atlas.canvas)
-  const first = tags.material.map == null
-  tags.material.map = texture
-  if (first) tags.material.needsUpdate = true
-  previous.current?.dispose()
-  previous.current = texture
+  // A new size is new storage on the card: let go of the old.
+  if (before !== atlas.canvas.width * 65536 + atlas.canvas.height) {
+    tagTexture.dispose()
+  }
+  tagTexture.needsUpdate = true
   const uv = tags.geometry.getAttribute('aUv')
   uv.array.fill(0)
   for (let i = 0; i < WALL_PAGE_MAX; i++) tags.setMatrixAt(i, ZERO)
@@ -349,6 +389,7 @@ function writePaper(parts, previous, rows, wall, stagePx) {
   })
   suv.needsUpdate = true
   stickers.instanceMatrix.needsUpdate = true
+  return true
 }
 
 /**
@@ -366,55 +407,90 @@ function stepWallParts(parts, status, selected) {
 }
 
 const _c = new THREE.Vector3()
+const _rect = { left: 0, top: 0, right: 0, bottom: 0 }
+const _size = { width: 0, height: 0 }
+/** What each node was last given, so a still frame writes nothing and reads no layout. */
+const written = new WeakMap()
+const measured = new WeakMap()
+
+/** The card's size, measured when its content (the game it shows) changes. */
+function cardSize(card) {
+  const key = card.dataset.wallCard ?? ''
+  let known = measured.get(card)
+  if (!known || known.key !== key) {
+    known = { key, width: card.offsetWidth, height: card.offsetHeight }
+    measured.set(card, known)
+  }
+  return known
+}
+
+/** Sets a style property only when it differs from what this node last had. */
+function setStyle(node, name, value) {
+  let known = written.get(node)
+  if (!known) written.set(node, (known = {}))
+  if (known[name] === value) return
+  known[name] = value
+  node.style[name] = value
+}
 
 /**
  * Puts the hover card beside the highlighted cover and the keyboard ring on it,
  * from the cover's corners projected through the camera (so they follow the
  * pointer parallax). Both nodes are written directly: this runs every drawn
- * frame and costs no React render.
+ * frame and costs no React render. It allocates nothing, writes a style only
+ * when it changed, and measures the card only when it shows another game.
  */
 export function placeOverlay({ card, ring, slot, ringOn, camera, size }) {
   if (!slot) {
-    if (card) card.style.visibility = 'hidden'
-    if (ring) ring.style.visibility = 'hidden'
+    if (card) setStyle(card, 'visibility', 'hidden')
+    if (ring) setStyle(ring, 'visibility', 'hidden')
     return
   }
   let left = Infinity
   let top = Infinity
   let right = -Infinity
   let bottom = -Infinity
-  for (const du of [-0.5, 0.5]) {
-    for (const dv of [-0.5, 0.5]) {
-      _c.fromArray(
-        wallPoint(slot.u + du * slot.w, slot.v + dv * slot.h, -slot.t / 2),
-      )
-      _c.project(camera)
-      const x = ((_c.x + 1) / 2) * size.width
-      const y = ((1 - _c.y) / 2) * size.height
-      left = Math.min(left, x)
-      right = Math.max(right, x)
-      top = Math.min(top, y)
-      bottom = Math.max(bottom, y)
-    }
-  }
-  const rect = { left, top, right, bottom }
-  if (card) {
-    const at = placeCard(
-      rect,
-      { width: card.offsetWidth, height: card.offsetHeight },
-      size,
+  for (let k = 0; k < 4; k++) {
+    wallPointInto(
+      _c,
+      slot.u + (k & 1 ? 0.5 : -0.5) * slot.w,
+      slot.v + (k & 2 ? 0.5 : -0.5) * slot.h,
+      -slot.t / 2,
     )
-    card.style.transform = `translate3d(${Math.round(at.x)}px, ${Math.round(at.y)}px, 0)`
-    card.style.visibility = 'visible'
+    _c.project(camera)
+    const x = ((_c.x + 1) / 2) * size.width
+    const y = ((1 - _c.y) / 2) * size.height
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, y)
+    bottom = Math.max(bottom, y)
+  }
+  _rect.left = left
+  _rect.top = top
+  _rect.right = right
+  _rect.bottom = bottom
+  if (card) {
+    const { width, height } = cardSize(card)
+    _size.width = width
+    _size.height = height
+    const at = placeCard(_rect, _size, size)
+    setStyle(
+      card,
+      'transform',
+      `translate3d(${Math.round(at.x)}px, ${Math.round(at.y)}px, 0)`,
+    )
+    setStyle(card, 'visibility', 'visible')
   }
   if (ring) {
     if (ringOn) {
-      Object.assign(ring.style, {
-        visibility: 'visible',
-        width: `${Math.round(right - left) + 8}px`,
-        height: `${Math.round(bottom - top) + 8}px`,
-        transform: `translate3d(${Math.round(left) - 4}px, ${Math.round(top) - 4}px, 0)`,
-      })
-    } else ring.style.visibility = 'hidden'
+      setStyle(ring, 'visibility', 'visible')
+      setStyle(ring, 'width', `${Math.round(right - left) + 8}px`)
+      setStyle(ring, 'height', `${Math.round(bottom - top) + 8}px`)
+      setStyle(
+        ring,
+        'transform',
+        `translate3d(${Math.round(left) - 4}px, ${Math.round(top) - 4}px, 0)`,
+      )
+    } else setStyle(ring, 'visibility', 'hidden')
   }
 }

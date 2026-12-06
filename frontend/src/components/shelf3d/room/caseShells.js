@@ -732,6 +732,87 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     entry.wallSlot = -1
   }
 
+  /** The page waiting for its buffer (a fast turn can ask before the last page's cases are home). */
+  let pendingPage = null
+  /** The ids of the last two pages, whose loaded covers are kept. */
+  let keptIds = new Set()
+  let lastIds = new Set()
+
+  /**
+   * Starts the pending page if its buffer is free: nobody still flying home
+   * from the page that last used it. Returns the tiles' rects, or null while
+   * it waits (`stepWall` tries again each frame).
+   */
+  function startPendingPage() {
+    const { buffer, slots, size } = pendingPage
+    const list = slots.map((s) => byId.get(s.id)).filter(Boolean)
+    const listIds = new Set(list.map((e) => e.id))
+    for (const e of entries) {
+      if (e.wallBuf === buffer && e.wallMix > 0 && !listIds.has(e.id)) {
+        return null
+      }
+    }
+    pendingPage = null
+    const b = wallBuffers[buffer]
+    const [W, H] = size
+    // Whoever still stands on this buffer and is home loses its tile.
+    for (const e of entries) {
+      if (e.wallBuf !== buffer || listIds.has(e.id)) continue
+      b.mesh.setMatrixAt(e.wallSlot, ZERO)
+      e.wallBuf = -1
+      e.wallSlot = -1
+    }
+    // Only the last two pages keep their loaded covers.
+    keptIds = new Set([...listIds, ...lastIds])
+    lastIds = listIds
+    for (const e of entries) if (!keptIds.has(e.id)) e.wallImage = null
+    if (b.size[0] !== W || b.size[1] !== H) {
+      b.canvas.width = W
+      b.canvas.height = H
+      b.size = [W, H]
+      b.texture.dispose()
+    }
+    // The largest tile density at which the page fits the atlas.
+    let density = 64
+    for (const d of [256, 224, 192, 160, 144, 128, 112, 96, 80, 64]) {
+      const sizes = list.map((e) => ({
+        width: Math.ceil(e.faces.frontW * d),
+        height: Math.ceil(e.faces.frontH * d),
+      }))
+      density = d
+      if (packRects(sizes, { width: W }).height <= H) break
+    }
+    const sizes = list.map((e) => ({
+      width: Math.ceil(e.faces.frontW * density),
+      height: Math.ceil(e.faces.frontH * density),
+    }))
+    const packed = packRects(sizes, { width: W })
+    const ctx = b.context
+    if (ctx) ctx.clearRect(0, 0, W, H)
+    b.rects.clear()
+    list.forEach((e, i) => {
+      const r = packed.rects[i]
+      b.rects.set(e.id, r)
+      if (e.wallBuf >= 0 && e.wallBuf !== buffer) {
+        // It was on the other page's buffer: that tile goes.
+        wallBuffers[e.wallBuf].mesh.setMatrixAt(e.wallSlot, ZERO)
+      }
+      e.wallBuf = buffer
+      e.wallSlot = i
+      if (ctx) paintTile(ctx, e, r, e.wallImage ?? e.coverImage ?? null)
+    })
+    b.uvs.fill(0)
+    b.uvs.set(atlasUvs({ rects: packed.rects, width: W, height: H }))
+    b.mesh.geometry.getAttribute('aUv').needsUpdate = true
+    b.texture.needsUpdate = true
+    for (const e of list) {
+      setDim(e)
+      place(e)
+    }
+    refreshWallMeshes()
+    return b.rects
+  }
+
   return {
     entries,
     byId,
@@ -744,69 +825,29 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
      * title card (or the cover, if the case already has one), packed as large
      * as `size` allows. Call it before `setWall` for the same page. `buffer`
      * (0 or 1) alternates per page, so the page leaving keeps its tiles while
-     * it flies home. Returns the tile rectangles by id.
+     * it flies home. Returns the tile rectangles by id, or null while the buffer
+     * still has a page flying home from it (a fast turn): the page then starts
+     * by itself in `stepWall` once they have landed, and covers that load
+     * meanwhile are kept (`paintWallCover`).
      *
      * @param {0|1} buffer
      * @param {Array<{ id: * }>} slots The page's slots, in `layoutWall`'s order.
      * @param {[number, number]} size The atlas size in px (by quality tier).
      */
     beginWallPage(buffer, slots, size) {
-      const b = wallBuffers[buffer]
-      const [W, H] = size
-      // Whoever still stands on this buffer (a page that left) loses its face.
-      for (const e of entries) {
-        if (e.wallBuf !== buffer) continue
-        b.mesh.setMatrixAt(e.wallSlot, ZERO)
-        e.wallBuf = -1
-        e.wallSlot = -1
-      }
-      if (b.size[0] !== W || b.size[1] !== H) {
-        b.canvas.width = W
-        b.canvas.height = H
-        b.size = [W, H]
-        b.texture.dispose()
-      }
-      const list = slots.map((s) => byId.get(s.id)).filter(Boolean)
-      // The largest tile density at which the page fits the atlas.
-      let density = 64
-      for (const d of [256, 224, 192, 160, 144, 128, 112, 96, 80, 64]) {
-        const sizes = list.map((e) => ({
-          width: Math.ceil(e.faces.frontW * d),
-          height: Math.ceil(e.faces.frontH * d),
-        }))
-        density = d
-        if (packRects(sizes, { width: W }).height <= H) break
-      }
-      const sizes = list.map((e) => ({
-        width: Math.ceil(e.faces.frontW * density),
-        height: Math.ceil(e.faces.frontH * density),
-      }))
-      const packed = packRects(sizes, { width: W })
-      const ctx = b.context
-      if (ctx) ctx.clearRect(0, 0, W, H)
-      b.rects.clear()
-      list.forEach((e, i) => {
-        const r = packed.rects[i]
-        b.rects.set(e.id, r)
-        e.wallBuf = buffer
-        e.wallSlot = i
-        if (ctx) paintTile(ctx, e, r, e.coverImage ?? null)
-      })
-      b.uvs.fill(0)
-      b.uvs.set(atlasUvs({ rects: packed.rects, width: W, height: H }))
-      b.mesh.geometry.getAttribute('aUv').needsUpdate = true
-      b.texture.needsUpdate = true
-      for (const e of list) setDim(e)
-      refreshWallMeshes()
-      return b.rects
+      pendingPage = { buffer, slots, size }
+      return startPendingPage()
     },
     /**
-     * Redraws one case's wall tile with its loaded cover. Returns true if the
-     * case has a tile on a page (the caller invalidates a frame).
+     * Keeps a loaded cover for the wall (so a page visited again does not
+     * load it twice) and draws it into its tile if the game has one now.
+     * Returns true when the frame needs a redraw.
      */
     paintWallCover(id, image) {
       const e = byId.get(id)
-      if (!e || e.wallBuf < 0 || !image?.width) return false
+      if (!e || !image?.width) return false
+      e.wallImage = image
+      if (e.wallBuf < 0) return false
       const b = wallBuffers[e.wallBuf]
       const r = b.rects.get(id)
       if (!r || !b.context) return false
@@ -900,6 +941,10 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
           e.wallT === 0 || e.wallT === 1 ? e.wallT : easeInOut(e.wallT)
         place(e)
         releaseHome(e)
+      }
+      if (pendingPage) {
+        startPendingPage()
+        if (pendingPage) moving = true
       }
       refreshWallMeshes()
       return moving

@@ -547,6 +547,9 @@ five statuses where the spine square drew only two:
 | Abandoned | struck-through square | struck |
 
 Playing is a dot, not a square, so it differs from Finished by shape as well as colour.
+Backlog is the one place the 3D tag and the cards view differ on purpose: the cards
+view draws no mark for a game still to play, but on the wall every tag shows its
+status, so Backlog is an outlined square (it must be clear what each game is).
 The hover card and the drawer carry the word as well; the tag does from 100 px.
 
 Cards view to room parity:

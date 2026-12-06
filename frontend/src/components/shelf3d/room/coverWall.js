@@ -77,6 +77,31 @@ export function wallPoint(u, v, depth = 0, base = WALL_BASE) {
   )
 }
 
+let basisOf = null
+
+/**
+ * `wallPoint` for the default wall, written into `out` (anything with a
+ * three-style `set`), with the basis worked out once: for the frame loop,
+ * which asks four times a frame and should not allocate.
+ *
+ * @template {{ set: (x: number, y: number, z: number) => * }} T
+ * @param {T} out
+ * @param {number} u
+ * @param {number} v
+ * @param {number} [depth]
+ * @returns {T}
+ */
+export function wallPointInto(out, u, v, depth = 0) {
+  basisOf ??= wallBasis()
+  const { dir, right, up } = basisOf
+  out.set(
+    WALL_BASE.tx + right[0] * u + up[0] * v + dir[0] * depth,
+    WALL_BASE.ty + right[1] * u + up[1] * v + dir[1] * depth,
+    WALL_BASE.tz + right[2] * u + up[2] * v + dir[2] * depth,
+  )
+  return out
+}
+
 /**
  * What a wall wants of a game: its cover's face size (`w` along the ledge, `h`
  * tall) and thickness `t`. From a case's box `[thickness, height, depth]`.
@@ -313,17 +338,21 @@ export function tagBoxes(slot) {
 
 /**
  * The cover the hover card and the focus ring are on: the hovered one, else
- * the keyboard's, and only while it is on the page and no case is shown (a
- * shown case takes the stage, and the wall's tags step back behind it).
+ * the keyboard's (only while the keyboard is in the wall: `ring`, so a blur
+ * clears it), and only while it is on the page and no case is shown (a shown
+ * case takes the stage, and the wall's tags step back behind it).
  *
  * @param {NonNullable<ReturnType<typeof layoutWall>>|null} wall
- * @param {{ hoveredId?: *, selectedId?: *, focusId?: * }} state
+ * @param {{ hoveredId?: *, selectedId?: *, focusId?: *, ring?: boolean }} state
  * @returns {*} An id, or null.
  */
-export function wallHighlight(wall, { hoveredId, selectedId, focusId }) {
+export function wallHighlight(
+  wall,
+  { hoveredId, selectedId, focusId, ring = false },
+) {
   if (!wall || selectedId != null) return null
   if (hoveredId != null && wall.ids.includes(hoveredId)) return hoveredId
-  return focusId != null && wall.ids.includes(focusId) ? focusId : null
+  return ring && focusId != null && wall.ids.includes(focusId) ? focusId : null
 }
 
 /**

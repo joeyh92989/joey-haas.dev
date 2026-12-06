@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react'
 import * as THREE from 'three'
+import { useWallPage } from './useWallPage.js'
 import { createCoverCache } from '../../lib/coverCache.js'
 import { ART_FONTS } from '../../lib/roomCaseArt.js'
 import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
@@ -300,26 +301,22 @@ function RoomCases({
   // to its goal; the covers on the page load a few at a time and are drawn
   // into the atlas as they arrive.
   const show = useRef(new Map())
-  const pageBuffer = useRef(0)
-  const pageKey = useRef(null)
   const wallSize = WALL_ATLAS[tier] ?? WALL_ATLAS.high
+  useWallPage(rig, wall, wallSize)
   useEffect(() => {
     if (!rig) return undefined
     shelf.updateMatrixWorld(true)
     const toShelf = shelf.matrixWorld.clone().invert()
-    const key = wall ? `${wall.ids.join('|')}@${wallSize.join('x')}` : null
-    if (wall && key !== pageKey.current) {
-      pageBuffer.current = pageBuffer.current === 0 ? 1 : 0
-      rig.beginWallPage(pageBuffer.current, wall.slots, wallSize)
-    }
-    pageKey.current = key
     rig.setWall(wall, toShelf, reduced)
     invalidate()
     if (!wall) return undefined
     let cancelled = false
     const queue = wall.slots
       .map((slot) => itemById.get(slot.id))
-      .filter((item) => item?.cover_url && !rig.byId.get(item.id)?.coverImage)
+      .filter((item) => {
+        const e = rig.byId.get(item.id)
+        return item?.cover_url && !e?.wallImage && !e?.coverImage
+      })
     const next = async () => {
       while (!cancelled && queue.length) {
         const item = queue.shift()

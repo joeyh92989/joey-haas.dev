@@ -237,16 +237,34 @@ describe('the highlighted cover and the hover card', () => {
   const wall = layoutWall({ games: games(10), aspect: 16 / 9 })
 
   it('is the hovered cover, else the keyboard focus, on this page only', () => {
-    expect(wallHighlight(wall, { hoveredId: 'g2', focusId: 'g4' })).toBe('g2')
-    expect(wallHighlight(wall, { hoveredId: null, focusId: 'g4' })).toBe('g4')
-    expect(wallHighlight(wall, { hoveredId: 'zz', focusId: 'g4' })).toBe('g4')
-    expect(wallHighlight(wall, { focusId: 'zz' })).toBeNull()
+    expect(
+      wallHighlight(wall, { hoveredId: 'g2', focusId: 'g4', ring: true }),
+    ).toBe('g2')
+    expect(
+      wallHighlight(wall, { hoveredId: null, focusId: 'g4', ring: true }),
+    ).toBe('g4')
+    expect(
+      wallHighlight(wall, { hoveredId: 'zz', focusId: 'g4', ring: true }),
+    ).toBe('g4')
+    expect(wallHighlight(wall, { focusId: 'zz', ring: true })).toBeNull()
+    // The keyboard left the wall (a blur): its highlight, and so its card, is gone.
+    expect(
+      wallHighlight(wall, { hoveredId: null, focusId: 'g4', ring: false }),
+    ).toBeNull()
+    expect(
+      wallHighlight(wall, { hoveredId: 'g2', focusId: 'g4', ring: false }),
+    ).toBe('g2')
     expect(wallHighlight(null, { hoveredId: 'g2' })).toBeNull()
   })
 
   it('steps back while a case is shown', () => {
     expect(
-      wallHighlight(wall, { hoveredId: 'g2', selectedId: 'g2', focusId: 'g4' }),
+      wallHighlight(wall, {
+        hoveredId: 'g2',
+        selectedId: 'g2',
+        focusId: 'g4',
+        ring: true,
+      }),
     ).toBeNull()
   })
 

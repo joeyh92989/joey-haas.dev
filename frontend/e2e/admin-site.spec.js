@@ -558,6 +558,21 @@ test.describe('3D shelf zoom rail on a desktop', () => {
       await expect(rail.locator('[aria-current]')).toHaveText(/Whole room/)
     })
 
+    test('3D shelf wall: Escape from the keyboard group puts focus on the rail', async ({
+      page,
+    }) => {
+      test.setTimeout(90_000)
+      const rail = await load(page, '')
+      await rail.getByRole('button', { name: 'Nintendo 64, 7 games' }).click()
+      const keys = page.locator('[data-wall-keys]')
+      await keys.focus()
+      await page.keyboard.press('Escape')
+      await expect(page.locator('[data-wall-header]')).toHaveCount(0)
+      await expect(
+        rail.getByRole('button', { name: /Whole room/ }),
+      ).toBeFocused()
+    })
+
     test('3D shelf wall: Dim finished is on the 3D toolbar', async ({
       page,
     }) => {

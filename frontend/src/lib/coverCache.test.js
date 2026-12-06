@@ -59,9 +59,9 @@ describe('createCoverCache', () => {
     expect(load).toHaveBeenCalledTimes(3)
   })
 
-  it('caps at 24 by default', async () => {
+  it('caps at 40 by default (a wall page plus the selected and hovered)', async () => {
     const { cache, dispose } = setup()
-    for (let i = 0; i < 25; i++) await cache.get(i, `u${i}`)
+    for (let i = 0; i < 41; i++) await cache.get(i, `u${i}`)
     expect(dispose).toHaveBeenCalledTimes(1)
   })
 
