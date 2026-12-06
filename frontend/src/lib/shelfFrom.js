@@ -4,7 +4,7 @@
  * where it came from ("In: Shooter, by rating").
  *
  * The value is the shelf's query string (`lib/shelfUrl.js`) with the default
- * state left out and `game`, `at` and `show` dropped, so a default list adds
+ * state left out and `game`, `at`, `show` and `dim` (which changes no list) dropped, so a default list adds
  * nothing and an old link without `from` keeps working.
  */
 import { spine } from '../content/spine.js'
@@ -20,7 +20,7 @@ import { filterByTags } from './tags.js'
 import { parseShelfParams, SHELF_PARAMS, writeShelfParams } from './shelfUrl.js'
 
 const KEYS = SHELF_PARAMS.filter(
-  (key) => !['game', 'at', 'want', 'show'].includes(key),
+  (key) => !['game', 'at', 'want', 'show', 'dim'].includes(key),
 )
 
 /**
@@ -43,11 +43,10 @@ export function buildFrom(searchParams) {
     filters: parsed.filters,
     sort: parsed.sort,
     seed: parsed.seed ?? 0,
-    dim: parsed.dim === true,
+    dim: false,
     game: null,
     at: null,
   })
-  if (parsed.dim === false) written.set('dim', '0')
   return written.toString().replace(/%2F/gi, '/')
 }
 

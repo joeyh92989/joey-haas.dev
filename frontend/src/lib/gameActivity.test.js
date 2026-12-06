@@ -39,16 +39,45 @@ describe('activityOf', () => {
     expect(result.span).toBeNull()
   })
 
-  it('leaves the span out when an end is unknown', () => {
+  it('spans only a finished game, from its start to its finish', () => {
+    expect(
+      activityOf({
+        play_days: ['2026-10-03'],
+        started_at: '2026-10-01',
+        finished_at: '2026-10-05',
+      }).span,
+    ).toBe(5)
+  })
+
+  it('leaves the span out for a game that is not finished', () => {
     expect(
       activityOf({ play_days: ['2026-10-01'], last_played_on: '2026-10-01' })
         .span,
-    ).toBe(1)
+    ).toBeNull()
     expect(
       activityOf({
-        play_days: [],
-        last_played_on: '2026-10-01',
+        play_days: ['2026-10-01', '2026-10-09'],
         started_at: '2026-10-01',
+      }).span,
+    ).toBeNull()
+  })
+
+  it('starts at the first play day when no start date is known', () => {
+    expect(
+      activityOf({
+        play_days: ['2026-10-02', '2026-10-04'],
+        finished_at: '2026-10-04',
+      }).span,
+    ).toBe(3)
+  })
+
+  it('does not span years from the first run of a replayed game', () => {
+    expect(
+      activityOf({
+        play_days: ['2024-01-05', '2026-10-02'],
+        started_at: '2024-01-05',
+        finished_at: '2026-10-09',
+        times_completed: 2,
       }).span,
     ).toBeNull()
   })

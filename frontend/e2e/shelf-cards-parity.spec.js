@@ -176,7 +176,7 @@ test.describe('Game page: record header and Facts rail', () => {
   })
 })
 
-// Wave B (#767): the game page walks the list it was opened from, its chips
+// Wave B (#768): the game page walks the list it was opened from, its chips
 // link back to the shelf, and Activity counts days.
 const FROM_LIST = '/shelf/games?tag=play_style/shooter&sort=title&dir=asc'
 const PLAY_DAYS = ['2026-11-02', '2026-11-03', '2026-11-09', '2026-11-20']

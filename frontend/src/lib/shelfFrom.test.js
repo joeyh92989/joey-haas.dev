@@ -31,7 +31,7 @@ describe('buildFrom', () => {
   it('round-trips through readFrom', () => {
     const text = buildFrom(
       params(
-        'q=zelda&status=finished&platform=Nintendo+64&tag=setting/fantasy&sort=ttb&dir=asc&dim=0',
+        'q=zelda&status=finished&platform=Nintendo+64&tag=setting/fantasy&sort=ttb&dir=asc',
       ),
     )
     const state = readFrom(text)
@@ -42,8 +42,26 @@ describe('buildFrom', () => {
       setting: 'fantasy',
     })
     expect(state.sort).toEqual({ value: 'ttb', direction: 'asc' })
-    expect(state.dim).toBe(false)
     expect(buildFrom(params(text))).toBe(text)
+  })
+
+  it('leaves dim out: it changes no list', () => {
+    expect(buildFrom(params('dim=1'))).toBe('')
+    expect(buildFrom(params('dim=0'))).toBe('')
+    expect(buildFrom(params('tag=play_style/shooter&dim=0'))).toBe(
+      'tag=play_style/shooter',
+    )
+  })
+
+  it('round-trips a search holding & and +', () => {
+    for (const q of ['tom & jerry', 'c++', 'a+b c', '100% =x']) {
+      const text = buildFrom(new URLSearchParams({ q, sort: 'title' }))
+      expect(readFrom(text).query).toBe(q)
+      expect(buildFrom(new URLSearchParams(text))).toBe(text)
+      // And through the link a card carries: from is one encoded value.
+      const link = new URLSearchParams({ from: text }).toString()
+      expect(new URLSearchParams(link).get('from')).toBe(text)
+    }
   })
 
   it('carries the seed for the random sort only', () => {

@@ -23,7 +23,8 @@ function dayNumber(value) {
  * @returns {null|{last: string, days: number, span: number|null,
  *   unit: 'day'|'week'|'month', cells: boolean[], first: string|null,
  *   lastDay: string|null}} Null when no day is known. `span` counts both end
- *   days ("Oct 12 to Nov 2" is 22 days); null when an end is unknown.
+ *   days ("Oct 12 to Nov 2" is 22 days); null unless the game is finished
+ *   and the start of its last run is known.
  *   `cells` is empty when there are no play days.
  */
 export function activityOf(item) {
@@ -33,9 +34,18 @@ export function activityOf(item) {
 
   const firstDay = days[0] ?? null
   const lastDay = days.at(-1) ?? null
-  const start = [firstDay, item.started_at].filter(Boolean).sort()[0] ?? null
-  const end = [lastDay, item.finished_at].filter(Boolean).sort().at(-1) ?? null
-  const length = start && end ? dayNumber(end) - dayNumber(start) + 1 : null
+  // "Start to finish" is the run that ended at `finished_at`: from its start
+  // (the public `started_at` is the first run's, so it counts only for a game
+  // finished once; else the first play day) to that finish. A replayed game's
+  // last run has no known start (run 1's would span years), and an unfinished
+  // game has no finish: both leave the figure out.
+  const finish = dayNumber(item.finished_at)
+  const replayed = (item.times_completed ?? 0) > 1
+  const begin = replayed ? null : (item.started_at ?? firstDay)
+  const length =
+    finish !== null && begin && dayNumber(begin) !== null
+      ? finish - dayNumber(begin) + 1
+      : null
 
   let unit = 'day'
   let cells = []

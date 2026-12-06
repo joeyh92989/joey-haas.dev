@@ -72,7 +72,7 @@ export default function ActivityPanel({ item, className }) {
                 className={cx(
                   'activity-day block size-3.5 rounded-[2px] border',
                   on
-                    ? 'activity-day-on border-[var(--chart)] bg-[var(--chart)]'
+                    ? 'activity-day-on bg-chart-1 border-chart-1'
                     : 'border-line-card bg-muted',
                 )}
               />

@@ -43,7 +43,7 @@ import {
   tagLink,
   useGridGames,
 } from '../lib/gameShelf.js'
-import { describeFrom, readFrom } from '../lib/shelfFrom.js'
+import { buildFrom, describeFrom, readFrom } from '../lib/shelfFrom.js'
 import { releaseFact } from '../lib/recordFacts.js'
 import StatusMark from '../components/StatusMark.jsx'
 import { badgeVariants } from '../components/ui/badge-variants.js'
@@ -931,14 +931,17 @@ function GameSheet({
 }) {
   const [searchParams] = useSearchParams()
   const shelf = useGridGames()
-  const asked = searchParams.get('from')
-  const state = readFrom(asked)
-  // A from this page cannot read is dropped, so no link carries it on.
-  const from = state ? asked : ''
+  // `from` is untrusted text from the URL: it is read, then written again
+  // through the shelf's own serialiser, so only list keys (never game, at,
+  // view, show or dim, nor anything else) reach the crumb and the links.
+  const from = buildFrom(new URLSearchParams(searchParams.get('from') ?? ''))
+  const state = readFrom(from)
   const where = describeFrom(state)
   const neighbours = shelf.ready
     ? neighboursOf(shelf.items, from, item.id)
     : null
+  // Chip links appear when the shelf arrives: until then (or if it never
+  // does) every chip is plain text, since only the shelf says which lists exist.
   const links = useMemo(() => linkableChips(shelf.items), [shelf.items])
   const chips = chipGroups.map(([key, label, row]) => [
     key,
@@ -961,7 +964,9 @@ function GameSheet({
         end={
           neighbours ? (
             <GameNeighbours neighbours={neighbours} from={from} />
-          ) : shelf.ready ? null : (
+          ) : shelf.ready || shelf.failed ? null : (
+            // Space is held only while the shelf is loading: not once it is
+            // known to have failed, or that the game is not in the list.
             <div aria-hidden="true" className={NEIGHBOURS_HEIGHT} />
           )
         }
@@ -1129,7 +1134,9 @@ function ItemView({
         `platform-${platform}`,
         platform,
         platform !== item.platform,
-        { platform },
+        // Only the game's own platform may link; the others it is on are
+        // muted text (design-system.md).
+        platform === item.platform ? { platform } : null,
       ]),
     ],
   ].filter(([, , chips]) => chips.length > 0)

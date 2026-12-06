@@ -21,9 +21,12 @@ import singleBook from '../../e2e/fixtures/api/public-comic-single_book.json'
 import bothTitle from '../../e2e/fixtures/api/public-comic-both.json'
 import bothWall from '../../e2e/fixtures/api/public-comic-wall-both.json'
 
+import { resetGridGames } from '../lib/gameShelf.js'
+
 vi.mock('../lib/snapshot.js', () => ({ readSnapshot: vi.fn() }))
 
 beforeEach(() => {
+  resetGridGames()
   vi.mocked(readSnapshot).mockReset()
   vi.mocked(readSnapshot).mockResolvedValue(null)
 })
@@ -1781,7 +1784,10 @@ describe('Item as a game page: browse, chip links and activity', () => {
 
   it('links a tag and a platform on the shelf, and leaves the rest as text', async () => {
     await open({
-      detail: { platforms: ['PC', 'Nintendo Switch', 'Xbox 360'] },
+      detail: {
+        platform: 'PC',
+        platforms: ['PC', 'Nintendo Switch', 'Xbox 360'],
+      },
     })
     const rail = screen.getByRole('region', { name: 'Facts' })
     expect(
@@ -1791,13 +1797,73 @@ describe('Item as a game page: browse, chip links and activity', () => {
       'href',
       '/shelf/games?platform=PC',
     )
-    expect(
-      within(rail).getByRole('link', { name: 'Nintendo Switch' }),
-    ).toHaveAttribute('href', '/shelf/games?platform=Nintendo%20Switch')
+    // Nintendo Switch is another platform the game is on: muted text, never a link.
+    expect(within(rail).getByText('Nintendo Switch').closest('a')).toBeNull()
     // Fantasy matches 3 of 4 games: the list hides it, so it is text.
     expect(within(rail).getByText('Fantasy').closest('a')).toBeNull()
     // No game of mine is on an Xbox 360.
     expect(within(rail).getByText('Xbox 360').closest('a')).toBeNull()
+  })
+
+  it('drops from keys that are not the list: game, at, view, show, dim', async () => {
+    await open({
+      search: `?from=${encodeURIComponent(`${QUERY}&game=zelda&at=n64&view=spines&show=1&dim=1`)}`,
+    })
+    const nav = await screen.findByRole('navigation', {
+      name: 'Games in this list',
+    })
+    expect(within(nav).getByRole('link', { name: /Previous/ })).toHaveAttribute(
+      'href',
+      `/shelf/g2/${FROM}`,
+    )
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole(
+        'link',
+        { name: 'Games' },
+      ),
+    ).toHaveAttribute('href', `/shelf/games?${QUERY}`)
+  })
+
+  it('keeps & and + inside a search through the crumb and the links', async () => {
+    const shelf = [
+      row('g1', 1, { title: 'Tom & Jerry c++' }),
+      row(ID, 3, { slug: 'hades', title: 'Hades & c++' }),
+    ]
+    const from = new URLSearchParams({ q: '& c++' }).toString()
+    await open({ search: `?${new URLSearchParams({ from })}`, shelf })
+    const nav = await screen.findByRole('navigation', {
+      name: 'Games in this list',
+    })
+    const href = within(nav)
+      .getByRole('link', { name: /Next|Previous/ })
+      .getAttribute('href')
+    expect(new URLSearchParams(href.split('?')[1]).get('from')).toBe(from)
+    const crumb = within(
+      screen.getByRole('navigation', { name: 'Breadcrumb' }),
+    ).getByRole('link', { name: 'Games' })
+    expect(
+      new URLSearchParams(crumb.getAttribute('href').split('?')[1]).get('q'),
+    ).toBe('& c++')
+  })
+
+  it('holds no neighbours space once the shelf has failed', async () => {
+    vi.mocked(readSnapshot).mockResolvedValue(null)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) =>
+        String(url).endsWith('/api/public/items')
+          ? Promise.resolve({ ok: false, status: 500 })
+          : Promise.resolve({
+              ok: true,
+              status: 200,
+              json: async () => DETAIL,
+            }),
+      ),
+    )
+    await renderReady({ search: FROM })
+    await waitFor(() =>
+      expect(document.querySelector('.min-h-9[aria-hidden="true"]')).toBeNull(),
+    )
   })
 
   it('shows Activity after About, in days, with a strip', async () => {
@@ -1807,6 +1873,7 @@ describe('Item as a game page: browse, chip links and activity', () => {
         last_played_on: '2026-11-02',
         started_at: '2026-10-12',
         finished_at: '2026-11-02',
+        times_completed: 1,
       },
     })
     const about = screen.getByRole('region', { name: 'About' })

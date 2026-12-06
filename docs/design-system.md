@@ -186,7 +186,7 @@ and never carries `show`.
 
 ## Game page: browsing, Activity and chip links
 
-(#767, wave B.) A card on the Games list links to its game with a `from`
+(#768, wave B.) A card on the Games list links to its game with a `from`
 parameter: the list's own query string (search, filters, sort), left off when
 the list is in its default state (`lib/shelfFrom.js`). The game page reads it
 to walk the same list and say where it came from.
@@ -210,7 +210,8 @@ to walk the same list and say where it came from.
   the chip's text underlined in the accent with a 44px phone target. Only a
   chip the Games page itself offers links (`linkableChips`): a tag the page
   draws as a filter (one matching over half the shelf is left out there, so
-  it stays plain here) and a platform the shelf has two or more of. Every
+  it stays plain here) and the game's own platform when the shelf has two or
+  more of it (the other platforms it is on are muted text). Every
   other chip, and the muted ones, stay plain text, so a link never lands on a
   filter that does not exist.
 - **Time to beat** is a sort on the Games list (`sort=ttb`, shortest first),
