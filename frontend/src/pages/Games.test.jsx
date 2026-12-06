@@ -89,10 +89,18 @@ const ITEMS = [
     community_score: null,
     platforms: [],
     created_at: '2026-02-01T00:00:00Z',
-    wanted: true,
+    wanted: false,
     pinned: false,
   },
 ]
+
+const WANTED = {
+  ...ITEMS[1],
+  id: '9',
+  title: 'Hollow Knight',
+  created_at: '2026-04-01T00:00:00Z',
+  wanted: true,
+}
 
 const STATS = {
   total: 2,
@@ -121,6 +129,7 @@ function stubApi({
   itemsOk = true,
   statsOk = true,
   status = null,
+  next = null,
 } = {}) {
   vi.stubGlobal(
     'fetch',
@@ -128,6 +137,9 @@ function stubApi({
       const path = String(url)
       if (status && path.includes('/api/public/status')) {
         return { ok: true, status: 200, json: async () => status }
+      }
+      if (next && path.includes('/api/public/next')) {
+        return { ok: true, status: 200, json: async () => next }
       }
       if (path.includes('/api/public/items')) {
         return {
@@ -719,7 +731,9 @@ describe('Games', () => {
     expect(screen.getByRole('button', { name: /Finished/ })).toHaveTextContent(
       '1',
     )
-    expect(screen.getByRole('button', { name: /Want/ })).toHaveTextContent('1')
+    expect(screen.getByRole('button', { name: /Backlog/ })).toHaveTextContent(
+      '1',
+    )
     // Nothing is abandoned, so there is no chip for it.
     expect(
       screen.queryByRole('button', { name: /Abandoned/ }),
@@ -803,25 +817,14 @@ describe('Games', () => {
     expect(gridTitles()).toEqual(['Gloomhaven'])
   })
 
-  it('filters to the want list', async () => {
-    stubApi()
-    await renderReady()
-
-    await userEvent.click(screen.getByRole('button', { name: /Want/ }))
-
-    expect(gridTitles()).toEqual(['Gloomhaven'])
-  })
-
   it('says so when filters match nothing, rather than looking empty', async () => {
     stubApi()
     await renderReady()
 
     await userEvent.click(screen.getByRole('button', { name: /^Finished/ }))
-    await userEvent.click(screen.getByRole('button', { name: /Want/ }))
+    await userEvent.type(screen.getByRole('searchbox'), 'Gloom')
 
-    expect(
-      screen.getByText('No games match these filters.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('No games match “Gloom”.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(gridTitles()).toHaveLength(2)
   })
@@ -1567,5 +1570,149 @@ describe('Games spine view', () => {
     stubApi()
     await renderAt('/shelf/games?view=banana')
     expect(document.querySelector('.shelf-spine')).toBeNull()
+  })
+})
+
+describe('Games: owned and want list', () => {
+  const NEXT = {
+    generated_at: '2026-12-06T00:00:00Z',
+    tonight: { picks: [], continuing: [] },
+    wanted: [],
+    buy_now: [
+      {
+        title: 'Celeste',
+        platform: 'Nintendo Switch',
+        release_date: '2018-01-25',
+        release_precision: 'day',
+        cover_url: null,
+        igdb_url: 'https://www.igdb.com/games/celeste',
+        reasons: [],
+      },
+    ],
+    preorders: [
+      {
+        title: 'Ravenswatch',
+        platform: 'Nintendo Switch 2',
+        release_date: '2999-12-10',
+        release_precision: 'day',
+        cover_url: null,
+        igdb_url: null,
+        reasons: [],
+      },
+    ],
+    later: [],
+    not_on_cartridge: [],
+  }
+
+  it('leaves wanted rows out of the grid, the count and the chips', async () => {
+    stubApi({ items: [...ITEMS, WANTED] })
+    await renderReady()
+
+    expect(gridTitles()).toEqual(['Gloomhaven', 'Dune'])
+    expect(screen.getByText('2 games')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Want\b/ })).toBeNull()
+  })
+
+  it('words the Finished tile over the games I own', async () => {
+    stubApi({
+      stats: {
+        ...STATS,
+        owned: 109,
+        by_status: { finished: 64 },
+        finished_owned: 58,
+      },
+    })
+    await renderReady()
+
+    expect(
+      screen.getByText('58 of the 109 I own (53%) · 6 I no longer own'),
+    ).toBeInTheDocument()
+  })
+
+  it('leaves out "no longer own" when the two counts agree', async () => {
+    stubApi({
+      stats: { ...STATS, owned: 10, by_status: { finished: 5 } },
+    })
+    await renderReady()
+
+    expect(screen.getByText('5 of the 10 I own (50%)')).toBeInTheDocument()
+  })
+
+  it('shows both tabs with their counts, owned selected', async () => {
+    stubApi({ items: [...ITEMS, WANTED], next: NEXT })
+    await renderReady()
+
+    const owned = screen.getByRole('tab', { name: /^Owned/ })
+    expect(owned).toHaveAttribute('aria-selected', 'true')
+    expect(owned).toHaveTextContent('2')
+    // 1 Out now + 1 preorder + 1 marked on the shelf.
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: /^Want list/ })).toHaveTextContent(
+        '3',
+      ),
+    )
+  })
+
+  it('switches to the want list, with its groups and no grid toolbar', async () => {
+    stubApi({ items: [...ITEMS, WANTED], next: NEXT })
+    await renderReady()
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: /^Want list/ })).toHaveTextContent(
+        '3',
+      ),
+    )
+    await userEvent.click(screen.getByRole('tab', { name: /^Want list/ }))
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: /^Out now/ }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 2, name: /^Preorders/ }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 2, name: /^Marked on the shelf/ }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Later/ })).toBeNull()
+    expect(screen.getByText('Games I want and do not own yet.')).toBeVisible()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.queryByText('Overview')).toBeNull()
+    expect(screen.getByText('Coming Dec 10, 2999')).toBeInTheDocument()
+    // The figures row now counts the want list, not the shelf.
+    expect(screen.getByText('On the list')).toBeInTheDocument()
+    expect(screen.queryByText('Finished')).toBeNull()
+  })
+
+  it('opens on the want list at ?show=want and an older ?want=1', async () => {
+    for (const path of ['/shelf/games?show=want', '/shelf/games?want=1']) {
+      stubApi({ next: NEXT })
+      renderPage(path)
+      expect(
+        await screen.findByRole('tab', { name: /^Want list/, selected: true }),
+      ).toBeInTheDocument()
+      cleanup()
+    }
+  })
+
+  it('reads an unknown show as owned', async () => {
+    stubApi({ next: NEXT })
+    await renderReady('/shelf/games?show=banana')
+    expect(screen.getByRole('tab', { name: /^Owned/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+
+  it('moves between the tabs by arrow key, and has no axe violations', async () => {
+    stubApi({ next: NEXT })
+    await renderReady('/shelf/games?show=want')
+    await screen.findByText('Celeste')
+
+    expect(await axeViolations(document.body.firstElementChild)).toEqual([])
+    screen.getByRole('tab', { name: /^Want list/ }).focus()
+    await userEvent.keyboard('{ArrowLeft}{Enter}')
+    expect(screen.getByRole('tab', { name: /^Owned/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
   })
 })

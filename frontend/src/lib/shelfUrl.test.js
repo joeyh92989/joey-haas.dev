@@ -27,13 +27,14 @@ describe('parseShelfParams', () => {
       dim: null,
       game: null,
       at: null,
+      show: 'owned',
     })
   })
 
   it('reads every param', () => {
     expect(
       parse(
-        'q=zelda&status=finished&platform=Nintendo+64&tag=play_style/rpg&want=1&sort=title&dir=asc&seed=7&dim=1&game=mario&at=n64',
+        'q=zelda&status=finished&platform=Nintendo+64&tag=play_style/rpg&show=want&sort=title&dir=asc&seed=7&dim=1&game=mario&at=n64',
       ),
     ).toEqual({
       query: 'zelda',
@@ -41,13 +42,13 @@ describe('parseShelfParams', () => {
         status: 'finished',
         platform: 'Nintendo 64',
         play_style: 'rpg',
-        wanted: true,
       },
       sort: { value: 'title', direction: 'asc' },
       seed: 7,
       dim: true,
       game: 'mario',
       at: 'n64',
+      show: 'want',
     })
   })
 
@@ -59,6 +60,18 @@ describe('parseShelfParams', () => {
     expect(read.sort.value).toBe('added')
     expect(read.seed).toBeNull()
     expect(read.dim).toBeNull()
+  })
+
+  it('reads show=want, and an older ?want=1 or want=true as the same tab', () => {
+    expect(parse('show=want').show).toBe('want')
+    expect(parse('want=1').show).toBe('want')
+    expect(parse('want=true').show).toBe('want')
+  })
+
+  it('reads an unknown show as owned, and no longer filters on want', () => {
+    expect(parse('show=lost').show).toBe('owned')
+    expect(parse('want=0').show).toBe('owned')
+    expect(parse('want=1').filters).toEqual({})
   })
 
   it('reads dim=0 as an explicit off', () => {
@@ -74,6 +87,11 @@ describe('writeShelfParams', () => {
     expect(parse('dim=0').dim).toBe(false)
   })
 
+  it('drops an older want key and writes show=want in its place', () => {
+    expect(write({ show: 'want' }, 'want=1')).toBe('show=want')
+    expect(write({ show: 'owned' }, 'show=want&want=1')).toBe('')
+  })
+
   it('writes nothing for the defaults', () => {
     expect(write({})).toBe('')
   })
@@ -84,9 +102,9 @@ describe('writeShelfParams', () => {
       filters: {
         status: 'finished',
         platform: 'Nintendo 64',
-        wanted: true,
         play_style: 'rpg',
       },
+      show: 'want',
       sort: { value: 'random', direction: 'desc' },
       seed: 9,
       dim: true,
@@ -98,7 +116,7 @@ describe('writeShelfParams', () => {
       status: 'finished',
       platform: 'Nintendo 64',
       tag: 'play_style/rpg',
-      want: '1',
+      show: 'want',
       sort: 'random',
       seed: '9',
       dim: '1',
@@ -122,7 +140,8 @@ describe('writeShelfParams', () => {
   it('round-trips through parse', () => {
     const state = {
       query: 'a b',
-      filters: { status: 'active', wanted: true },
+      filters: { status: 'active' },
+      show: 'want',
       sort: { value: 'rating', direction: 'asc' },
       seed: 5,
       dim: true,

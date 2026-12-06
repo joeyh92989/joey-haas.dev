@@ -40,6 +40,11 @@ const ITEMS = [
     status: 'backlog',
     rating: 7,
     year: 1985,
+  }),
+  game('w-want', {
+    title: 'Hollow Knight',
+    created_at: '2026-03-01T00:00:00Z',
+    status: 'backlog',
     wanted: true,
   }),
   { id: 'm1', type: 'movie', title: 'A Movie', status: 'finished' },
@@ -85,7 +90,9 @@ describe('useGamesShelf', () => {
 
   it('numbers every game oldest first, whatever narrows the list', async () => {
     const hook = await ready()
-    const expected = { 'b-old': 1, 'c-mid': 2, 'a-new': 3 }
+    // Wanted games count too (the item page's `shelf_number` does), so an
+    // owned card's number never shifts when a game is marked wanted.
+    const expected = { 'b-old': 1, 'c-mid': 2, 'a-new': 3, 'w-want': 4 }
     expect(Object.fromEntries(hook.result.current.numbers)).toEqual(expected)
     act(() => hook.result.current.setQuery('zelda'))
     act(() => hook.result.current.setSort({ value: 'title', direction: 'asc' }))
@@ -150,13 +157,39 @@ describe('useGamesShelf', () => {
     expect(hook.result.current.filtered).toBe(true)
   })
 
-  it('offers status chips counted over all games, and a Want toggle', async () => {
+  it('keeps wanted rows out of the grid, the chips and the counts', async () => {
     const hook = await ready()
     const status = hook.result.current.groups.find((g) => g.key === 'status')
     expect(status.options.find((o) => o.value === 'backlog').count).toBe(1)
-    expect(hook.result.current.toggles).toEqual([
-      { key: 'wanted', label: 'Want', count: 1 },
+    expect(hook.result.current.items.map((item) => item.id)).not.toContain(
+      'w-want',
+    )
+    expect(ids(hook)).not.toContain('w-want')
+    expect(hook.result.current.ordered.map((item) => item.id)).not.toContain(
+      'w-want',
+    )
+    expect(hook.result.current.wantedItems.map((item) => item.id)).toEqual([
+      'w-want',
     ])
+    expect(hook.result.current.toggles).toEqual([])
+  })
+
+  it('reads ?show=want and an older ?want=1, and settles the URL on show=want', async () => {
+    for (const path of ['/shelf/games?show=want', '/shelf/games?want=1']) {
+      const hook = await ready([ITEMS, path])
+      expect(hook.result.current.show).toBe('want')
+      hook.unmount()
+    }
+  })
+
+  it('writes show=want with replace, and adopts an outside change', async () => {
+    const hook = await ready()
+    expect(hook.result.current.show).toBe('owned')
+    act(() => hook.result.current.setShow('want'))
+    expect(hook.result.current.show).toBe('want')
+    expect(hook.result.current.search).toBe('?show=want')
+    act(() => hook.result.current.setShow('owned'))
+    expect(hook.result.current.search).toBe('')
   })
 
   it.each([

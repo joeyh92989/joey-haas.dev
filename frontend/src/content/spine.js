@@ -599,6 +599,24 @@ export const spine = {
       finished: 'Finished',
       finishedIn: (year) => `Finished in ${year}`,
       finishedShare: (percent) => `${percent}% of what I own`,
+      /** "58 of the 109 I own (53%)", then "· 6 I no longer own" when any. */
+      finishedOf: (finishedOwned, owned, percent, noLonger) =>
+        `${finishedOwned} of the ${owned} I own (${percent}%)${noLonger > 0 ? ` · ${noLonger} I no longer own` : ''}`,
+    },
+    tabs: { owned: 'Owned', want: 'Want list', label: 'Shelf view' },
+    want: {
+      lede: 'Games I want and do not own yet.',
+      onTheList: 'On the list',
+      onTheListNote: 'Not owned. Not counted in Owned or Finished.',
+      coming: (when) => `Coming ${when}`,
+      groups: {
+        buy_now: 'Out now',
+        preorders: 'Preorders',
+        later: 'Later',
+        not_on_cartridge: 'Not on cartridge yet',
+        marked: 'Marked on the shelf',
+      },
+      empty: 'Nothing on the want list.',
     },
     empty: 'No games on the shelf yet.',
     noMatch: 'No games match these filters.',
