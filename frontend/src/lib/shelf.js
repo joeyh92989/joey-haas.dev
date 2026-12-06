@@ -101,6 +101,10 @@ export const SHELF_SORTS = [
   { value: 'random', label: 'Random', direction: 'desc' },
 ]
 
+/** The six sorts every shelf has: `SHELF_SORTS` without time to beat, which
+ * only the public games lists carry the field for. */
+export const BASE_SORTS = SHELF_SORTS.filter((sort) => sort.value !== 'ttb')
+
 function compareValues(left, right) {
   if (typeof left === 'string' && typeof right === 'string') {
     return TITLE_COLLATOR.compare(left, right)
@@ -263,7 +267,8 @@ function tagLabels(item) {
 
 /**
  * The rows whose title, creator, platform, tag labels or release year
- * contain every word of the query, ignoring case and accents. An empty query
+ * contain every word of the query, ignoring case and accents. A four-digit
+ * word matches the year exactly; every other word is a substring. An empty query
  * matches everything.
  *
  * @param {object[]} items Shelf rows.
@@ -275,11 +280,18 @@ export function searchItems(items, query) {
   if (words.length === 0) return items
   return items.filter((item) => {
     const haystack = fold(
-      [item.title, item.creator, item.platform, item.year, ...tagLabels(item)]
+      [item.title, item.creator, item.platform, ...tagLabels(item)]
         .filter(Boolean)
         .join(' '),
     )
-    return words.every((word) => haystack.includes(word))
+    // A four-digit word is a year: it must equal the release year ("200" or
+    // "2002" never match 2002 by accident of a substring), though a title may
+    // still hold it ("1942").
+    return words.every(
+      (word) =>
+        haystack.includes(word) ||
+        (/^\d{4}$/.test(word) && String(item.year) === word),
+    )
   })
 }
 

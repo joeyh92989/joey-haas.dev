@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import { NO_FILTER } from '../lib/shelf.js'
+import { NO_FILTER, SHELF_SORTS } from '../lib/shelf.js'
 import ShelfToolbar from './ShelfToolbar.jsx'
 
 vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
@@ -44,6 +44,26 @@ function renderToolbar(props = {}) {
 }
 
 describe('ShelfToolbar', () => {
+  it('offers no Time to beat sort unless the page passes the extended list', () => {
+    renderToolbar({ labelled: true })
+    expect(
+      within(screen.getByRole('combobox', { name: 'Sort' })).queryByRole(
+        'option',
+        { name: 'Time to beat' },
+      ),
+    ).toBeNull()
+  })
+
+  it('offers the sorts the page passes', () => {
+    renderToolbar({ labelled: true, sorts: SHELF_SORTS })
+    expect(
+      within(screen.getByRole('combobox', { name: 'Sort' })).getByRole(
+        'option',
+        { name: 'Time to beat' },
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('offers the 3D link beside Cards and Spines only when asked', () => {
     renderToolbar({
       labelled: true,

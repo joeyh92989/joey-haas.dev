@@ -180,6 +180,7 @@ describe('searchItems', () => {
         tags: [{ group: 'play_style', tag: 'roguelike' }],
       },
       { id: 3, type: 'game', title: 'Old row', year: 2002 },
+      { id: 4, type: 'game', title: 'Sequel', year: 12002 },
     ]
     const found = (query) => searchItems(tagged, query).map((row) => row.id)
     expect(found('shooter')).toEqual([1])
@@ -187,6 +188,10 @@ describe('searchItems', () => {
     expect(found('2002')).toEqual([1, 3])
     expect(found('metroid shooter 2002')).toEqual([1])
     expect(found('metroid roguelike')).toEqual([])
+    // A year is matched whole, not as a piece of another number.
+    expect(found('2002')).not.toContain(4)
+    expect(found('200')).toEqual([])
+    expect(found('202')).toEqual([])
   })
 
   it('returns everything for an empty query and nothing for a miss', () => {

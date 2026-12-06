@@ -60,7 +60,12 @@ import { usePageTitle } from '../lib/usePageTitle.js'
 import { useFlag } from '../lib/flags.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { useSnapshotThenLive } from '../lib/useSnapshotThenLive.js'
-import { isDimmable, readShelfPref, writeShelfPref } from '../lib/shelf.js'
+import {
+  isDimmable,
+  readShelfPref,
+  SHELF_SORTS,
+  writeShelfPref,
+} from '../lib/shelf.js'
 import { itemPath } from '../lib/spinePaths.js'
 import { withFrom } from '../lib/shelfFrom.js'
 import { bandCounts } from '../lib/next.js'
@@ -399,6 +404,7 @@ export default function Games() {
                 onFiltersChange={setFilters}
                 sort={sort}
                 onSortChange={setSort}
+                sorts={SHELF_SORTS}
                 seed={seed}
                 onShuffle={() => setSeed((current) => current + 1)}
                 size={size}

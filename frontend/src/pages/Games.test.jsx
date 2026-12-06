@@ -413,6 +413,9 @@ describe('Games', () => {
 
     expect(screen.getByRole('group', { name: 'Status' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Sort' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', { name: 'Time to beat' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Display' })).toBeInTheDocument()
     expect(
       screen.getByRole('list', { name: 'Key to the marks on covers' }),

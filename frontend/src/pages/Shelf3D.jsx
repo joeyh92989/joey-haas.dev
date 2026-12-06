@@ -42,7 +42,7 @@ import {
   SHELF_SEARCH,
   SHELF_TOP,
 } from '../components/shelf-classes.js'
-import { writeShelfPref } from '../lib/shelf.js'
+import { SHELF_SORTS, writeShelfPref } from '../lib/shelf.js'
 import { presetCounts } from '../lib/shelf3dCamera.js'
 import { matchSet } from '../lib/shelf3dMatch.js'
 import { useFlag } from '../lib/flags.js'
@@ -608,6 +608,7 @@ function ShelfBody({
         onFiltersChange={shelf.setFilters}
         sort={shelf.sort}
         onSortChange={shelf.setSort}
+        sorts={SHELF_SORTS}
         seed={shelf.seed}
         onShuffle={() => shelf.setSeed((current) => current + 1)}
         showDim={room}
