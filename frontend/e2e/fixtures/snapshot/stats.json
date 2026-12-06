@@ -5,6 +5,7 @@
   "rating_histogram": { "8": 1 },
   "finishes_by_month": { "2025-03": 1 },
   "owned": 32,
+  "finished_owned": 1,
   "finished_this_year": 0,
   "average_rating": 8,
   "by_platform": {},

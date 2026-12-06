@@ -84,8 +84,10 @@ tab shows only while the build's snapshot holds a public row of that type.
 | Card | `Card` (`components/ui/card.jsx`) | A box on the card colour: 1px `--line` outline, 6px radius, no shadow. Rules inside it use `--line-card`. |
 | Panel | `Panel` | A titled section on an admin page: Card's surface (1px outline, 6px radius, the card colour) with a serif 18px title over a hairline and an optional header link (24px tall, 44px on a phone, the 2px ring). `AdminPageHeader` keeps its markup, ids, aria and heading level: only its look changed (serif title, hairline under it). Strings in `components/adminHomeClasses.js`. |
 | Record card | `RecordCard` | One record in a **numbered collection**: a mono label strip (catalogue number left, type or status right), a 3px accent left edge, the body below. A card that is not part of a collection is a `Card`. It takes Card's shell from `ui/card-classes.js` (the same string `Card` uses), with no padding of its own, and joins classes with `lib/cx.js`, so it is safe in the entry chunk. |
-| Catalogue number | `CatalogueNumber` | "No. 007": decorative (`aria-hidden`), mono, on a record card's strip, **collections only**. It never stands in for a title or an id, and no page draws one by hand. |
+| Catalogue number | `CatalogueNumber` | "No. 007": decorative (`aria-hidden`), mono, on a record card's strip, **collections only**, plus the one place a game's own page repeats it: the `RecordHeader` strip, from `shelf_number` (the API's number, the same rule as `lib/catalogue.js`; none on a snapshot preview, and then none is drawn). Still decorative. A want-list card has no number. It never stands in for a title or an id, and no page draws one by hand. |
 | Status mark | `StatusMark` | A small outlined square with three fills: `live` is the highlighter (`--highlight`), `active` (playing or reading) is `--status-active` green, `finished` is ink (`--text`); every other status stays outlined. **Always with its word beside it**: colour never carries the meaning alone. The word's text colour is `--text-2`, never `--accent`. It is for a record card's status; the words and colours of a thing's state on the shelf (owned, read, missing) stay with `StatePill` on the detail pages; the public Games and Comics cards are `RecordCard`s whose strip holds the number and a `StatusMark` (`active` draws green; the spine key names all three). The Closet Week's day states (projected, pinned, worn, not planned) are words first: a glyph (◇ ◆ ✓ ○) only repeats the word and is hidden from a screen reader. |
+| Record header | `RecordHeader` | The top of a game's page, drawn as its `RecordCard`: a strip with No. NNN (`shelf_number`, left) and the heart and `StatusMark` with its word (right); then the cover, the title, "Released Sep 30, 1998 · Studio" (or "Coming Dec 10, 2026") and my rating, large. The only detail page with a catalogue number. Controls (the owner's Edit link) go under the rating. |
+| Facts rail | `FactsRail` | The game page's facts as a labelled list beside About: released, studio, my copy, platforms, tags, community score and IGDB's time to beat (labelled as IGDB's). Chips stay plain text in wave A. Rows come from `lib/recordFacts.js`. |
 | Account menu | `AccountMenu` | The admin's one place for who is signed in, View site and Sign out (#503). The `jh` mark at the head of the rail is its button (labelled Account) on a desktop; on a phone it is a 44px rounded-square quiet button, the mark and a caret, at the left of the segment row, with the panel below. A real `button` with `aria-expanded`, `aria-controls` and the name "Account, <email>"; the panel is a plain list, never `role="menu"`. Escape, a press outside and tabbing out close it; Sign out has no confirm, reads "Signing out…" and ignores a second press, and a failure is a `role="alert"` line in the open panel. No page adds its own sign-out or View site link, and the sidebar and phone foot are gone. Words in `adminCopy.shell`. The shell's layout (frame, rail, page list, tab bar, segments, badges, panel, gate) is utilities in `components/adminShellClasses.js` (#536); the old `index.css` is deleted, and no stylesheet has an `.admin-rail`, `.admin-tabs` or `.acct-*` rule. |
 | Dialog | `Sheet` | The one modal (CLAUDE.md), and the only `role="dialog"`: the card action sheet on touch renders through it. A non-modal panel, such as the inline add drawer, is a labelled `aside`, not a dialog. |
 | Destructive confirm | `ConfirmDelete` (`ShelfConfirm` for rows) | Asks in place, never in a browser dialog, and names the row and what goes with it, with the real counts (`lib/deleteDetail.js`, words in `content/shelfDelete.js`). A delete that cannot read the counts does not go ahead. |
@@ -162,6 +164,18 @@ Comics pages only; `/shelf/next` does not draw it. `ResultBar`'s count line,
 `FilterChips labelled` and the `ShelfToolbar` chip buttons are shared by the
 public and admin lists.
 
+## Games: Owned and Want list
+
+(#767.) The Games page has two tabs (`Tabs`, "Owned" and "Want list", each with
+its count), written to the URL as `show=want` with replace, like the other
+keys. The main grid, "N games", the chips and the figures count owned games
+only. Finished reads "58 of the 109 I own" (`finished_owned` over `owned`) and
+adds "N I no longer own" when the two counts differ. The Want list is
+`WantList`: What's next's Out now, Preorders, Later and Not on cartridge yet,
+then shelf games marked wanted, each a loose poster with cover, title,
+platform and "Coming <date>". It has no catalogue number and no status mark,
+and its figures row shows the want counts.
+
 ## Shelf details
 
 (#533.) The item page, the comic title page, an issue, a book and the Year and
@@ -177,8 +191,7 @@ at 16px) with a serif 18px heading over a hairline, never upper-case: the
 wall, books and single-book panels take the same heading (`PANEL_HEAD`), so
 the comic title page reads as one set of panels (the admin comic page shares
 those three components and so takes it too). What's next is three `RecordCard`s with no number (a catalogue
-number is for collections, and a detail page has no whole shelf to place the
-title in without a new read), and tags and platforms are badge-look chips that
+number is for collections), and tags and platforms are badge-look chips that
 may wrap. A control that was a `.btn.sm` is a `buttonVariants` button
 and keeps its 44px phone target (`PHONE_TARGET`). A pressed toggle is built
 with `cn`, which merges, since `cx` would leave two `aria-pressed` fills in the
@@ -410,6 +423,7 @@ rest of the naming rules.
 | The area | My Shelf (masthead, page titles) | Shelf (area rail) | The one sanctioned difference: admin areas are plain names of what is inside (Closet, Site & jobs): Site & jobs is Analytics and Jobs. |
 | All types together | Shelf, at `/shelf`, when built | Shelf | Decided 12 Nov; not built yet. |
 | Games list | Games, `/shelf/games` | Games, `/admin/shelf/games` | Built 13 Nov. Replaced the Collection tab. |
+| Want list | Want list, a tab on the Games page (`/shelf/games?show=want`, beside Owned) | not in admin | Built 6 Dec. Fed by What's next (`/api/public/next`) plus shelf games marked wanted. Its cards carry no number and no status mark. An old `?want=1` lands here. |
 | Comics list | Comics, `/shelf/comics` | Comics, `/admin/shelf/comics` | Built 13 Nov. |
 | A comic series | the series title | the series title | |
 | A comic book | the series title and `#n` | the same | "issue" in sentences, never "book" in a heading. |
@@ -606,7 +620,7 @@ it up).
 | `/travel`, `/travel/:slug` | Travel, trip | list, detail | dark (no trip published) |
 | `/daily` | Daily game | tool | live |
 | `/shelf` | redirect to `/shelf/games` until the grouped Shelf page exists | — | live |
-| `/shelf/games` | Games | list | live |
+| `/shelf/games` | Games (Owned and Want list tabs, `?show=want`) | list | live |
 | `/shelf/comics` | Comics | list | live |
 | `/shelf/3d` | 3D shelf | tool | live (flag `shelf3d` on; #720 removes it) |
 | `/shelf/next` | What's next | list | live |
