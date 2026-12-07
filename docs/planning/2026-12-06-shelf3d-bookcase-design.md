@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: UI/UX
 mode: auto (Joey, 2026-12-06: "implement this in full auto mode while im asleep")
 ---
@@ -170,3 +170,19 @@ Every task:
 - Smoke titles are unchanged.
 - The visual baselines may need regenerating (no 3D baselines exist).
 - The room is behind the `shelf3dRoom: 'admin'` flag, so the public `/shelf/3d` is unchanged.
+
+## Review (2026-12-07)
+
+Two finish reviews ran: an Opus whole-branch review and `/code-review high`. Neither found anything critical. Six important findings were fixed in c377c21e..e8faae95:
+- the tally board was not passed `finishedOwned`;
+- the phone Want list button was translated twice;
+- the phone Show held the case through the sheet widening (the hold now waits only for a move to a new target);
+- Previous and Next walked the page sort instead of the bookcase;
+- the panel position was guessed from the aspect (now the `lg` media query);
+- the phone sheet hid the case on an unscrolled page (now `scrollIntoView`).
+
+Eight minor findings were fixed too: the KeyLight under StrictMode, one Escape per layer, the label hidden on click, the want provider no longer remounting, the counts' single source, a duplicated id, docs and copy, and an e2e test that clicks the box.
+
+Follow-ups filed under #708: #774 (targets unreachable at 768–1023 px with a fine pointer) and #775 (re-bake the room poster with the want box).
+
+Screenshots of the built room are in `mockups/2026-12-06-shelf3d-bookcase-built/` (gitignored), using fixture data.
