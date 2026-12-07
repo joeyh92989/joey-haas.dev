@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { planBookcase } from './buildBookcase.js'
 import { bookcaseSections, platformFirst } from './sections.js'
-import { shelfBounds } from './stages.js'
+import { SHEET_WIDEN, shelfBounds } from './stages.js'
 import {
   PROP_IDS,
   PROP_VIEWS,
@@ -183,6 +183,25 @@ describe('sectionTarget', () => {
     const top = sectionTarget({ z0: 3, z1: 5, row0: 0, row1: 0 }, plan, 1.6)
     const bottom = sectionTarget({ z0: 3, z1: 5, row0: 2, row1: 2 }, plan, 1.6)
     expect(top.ty).toBeGreaterThan(bottom.ty)
+  })
+})
+
+describe('cameraGoal with the phone sheet open', () => {
+  const input = {
+    inShelf: false,
+    target: null,
+    bounds: null,
+    panZ: 0,
+    plan,
+    sections,
+    aspect: 0.5,
+  }
+  it('widens the frame by SHEET_WIDEN and changes the key', () => {
+    const plain = cameraGoal(input)
+    const open = cameraGoal({ ...input, sheet: true })
+    expect(open.view.halfW).toBeCloseTo(plain.view.halfW * SHEET_WIDEN)
+    expect(open.key).not.toBe(plain.key)
+    expect(cameraGoal({ ...input, sheet: false })).toEqual(plain)
   })
 })
 

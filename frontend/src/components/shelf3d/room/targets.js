@@ -1,4 +1,4 @@
-import { shelfBounds, shelfView } from './stages.js'
+import { shelfBounds, shelfView, sheetView } from './stages.js'
 import { wholeBookcase } from './sections.js'
 
 /**
@@ -141,17 +141,10 @@ const HASH_ASPECT = 1.6
  * @param {object|null} input.plan
  * @param {Array} input.sections
  * @param {number} input.aspect
+ * @param {boolean} [input.sheet] The phone's bottom sheet is open.
  * @returns {{ key: string, view: object }}
  */
-export function cameraGoal({
-  inShelf,
-  target,
-  bounds,
-  panZ,
-  plan,
-  sections,
-  aspect,
-}) {
+function baseGoal({ inShelf, target, bounds, panZ, plan, sections, aspect }) {
   if (inShelf) return { key: 'shelf', view: shelfView(bounds, panZ) }
   const view = targetView(target, { plan, sections, aspect })
   if (view) {
@@ -163,4 +156,17 @@ export function cameraGoal({
     return { key: `${target}@${r(ref.tx)},${r(ref.tz)},${r(ref.halfW)}`, view }
   }
   return { key: 'room', view: viewFor(aspect) }
+}
+
+/**
+ * The goal, widened (`sheetView`) while the phone's bottom sheet is open so the
+ * case rests above it; the key changes with it, so the widening is an eased
+ * move (a cut under reduced motion).
+ *
+ * @param {Parameters<typeof baseGoal>[0] & { sheet?: boolean }} input
+ *   `sheet`: the phone's bottom sheet is open (`stage.sheetRef`).
+ */
+export function cameraGoal({ sheet = false, ...input }) {
+  const goal = baseGoal(input)
+  return sheet ? { key: `${goal.key}+sheet`, view: sheetView(goal.view) } : goal
 }

@@ -270,8 +270,8 @@ describe('showFrame', () => {
     expect(1.72 / f.frameH).toBeCloseTo(0.6, 1)
   })
 
-  it('centres it in the stage part left of the 320 px panel at 1280x720', () => {
-    expect(SHEET_PANEL_PX).toBe(320)
+  it('centres it in the stage part left of the 332 px sheet panel at 1280x720', () => {
+    expect(SHEET_PANEL_PX).toBe(332)
     const f = showFrame({
       fov: 17,
       width: 1280,
@@ -280,9 +280,9 @@ describe('showFrame', () => {
       near: 6,
     })
     const pxPerUnit = 720 / f.frameH
-    // The case's middle is 160 px left of the stage's middle: at x = 480.
-    expect(640 + f.right * pxPerUnit).toBeCloseTo(480)
-    // Its widest reach (the tall side) stays clear of the right 320 px.
+    // The case's middle is 166 px left of the stage's middle: at x = 474.
+    expect(640 + f.right * pxPerUnit).toBeCloseTo(474)
+    // Its widest reach (the tall side) stays clear of the right 332 px.
     expect(640 + f.right * pxPerUnit + (1.72 / 2) * pxPerUnit).toBeLessThan(
       1280 - SHEET_PANEL_PX,
     )

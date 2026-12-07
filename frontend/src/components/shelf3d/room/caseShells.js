@@ -245,8 +245,9 @@ export function showDistance(fovDegrees, tall, near, fill = 0.6) {
   return Math.max(tall / fill / (2 * tan), near + 1.5)
 }
 
-/** The width of the record sheet's panel on a wide stage (px); the case stays clear of it. */
-export const SHEET_PANEL_PX = 320
+/** The record sheet's panel on a wide stage: `w-80` (320 px) and its 12 px inset (`RoomPanel`); the case stays clear of it. */
+export const SHEET_WIDTH_PX = 320
+export const SHEET_PANEL_PX = SHEET_WIDTH_PX + 12
 /** A stage is wide enough for the side panel above this aspect. */
 const PANEL_ASPECT = 1.2
 
@@ -254,7 +255,7 @@ const PANEL_ASPECT = 1.2
  * Where a shown case floats, in camera terms: `dist` in front of the eye, so
  * its tall side fills about `fill` of the stage's height, then `right` and `up`
  * (world units at that distance). On a wide stage the case is centred in the
- * part left of the 320 px panel, so `right` is -`SHEET_PANEL_PX / 2` px in
+ * part left of the panel (`SHEET_PANEL_PX`, 332 px), so `right` is -`SHEET_PANEL_PX / 2` px in
  * world units; a narrow stage (a phone: the sheet is a bottom sheet) is centred.
  *
  * @param {object} input

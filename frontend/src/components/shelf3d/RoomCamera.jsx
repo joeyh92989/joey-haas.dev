@@ -94,6 +94,7 @@ export default function RoomCamera({ stage = null }) {
       plan: stage?.planRef.current ?? null,
       sections: stage?.sectionsRef.current ?? [],
       aspect,
+      sheet: stage?.sheetRef.current === true,
     })
     const c = cam.current
     let moving = false

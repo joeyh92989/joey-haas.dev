@@ -563,7 +563,9 @@ export function MovingCase({
     const m = motion.current
     // The camera is still on its way to this case's section: stay put until it
     // arrives, then wake the spring.
-    const hold = selected && holdFly()
+    // Only before the flight starts: a case already out stays out (the phone's
+    // sheet widens the camera with the case shown).
+    const hold = selected && holdFly() && m.fly < 1e-3
     if (held.current !== hold) {
       held.current = hold
       settled.current = false

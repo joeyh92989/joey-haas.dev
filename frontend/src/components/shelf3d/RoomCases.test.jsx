@@ -353,6 +353,20 @@ describe('MovingCase', () => {
     expect(show.current.get('g7').fly).toBeGreaterThan(0.99)
   })
 
+  it('a case already out stays out when the camera moves again', () => {
+    frames.invalidate = vi.fn()
+    let held = false
+    const { show } = mount({
+      active: true,
+      selected: true,
+      holdFly: () => held,
+    })
+    for (let i = 0; i < 90; i++) frame(1 / 60)
+    held = true
+    for (let i = 0; i < 30; i++) frame(1 / 60)
+    expect(show.current.get('g7').fly).toBeGreaterThan(0.99)
+  })
+
   it('cuts under reduced motion once released', () => {
     frames.invalidate = vi.fn()
     const { show } = mount({
