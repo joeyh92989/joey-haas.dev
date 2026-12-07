@@ -1,7 +1,16 @@
 import '@testing-library/jest-dom'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import { FLAGS } from '../lib/flags.js'
 
 vi.mock('../lib/webgl.js', () => ({
   hasWebGL: () => true,
@@ -63,6 +72,15 @@ function mount(path = '/') {
     </MemoryRouter>,
   )
 }
+
+// These suites cover the old scene, which the flag's off state still serves (#720 deletes it).
+const originalFlags = { ...FLAGS }
+beforeAll(() => {
+  FLAGS.shelf3dRoom = 'off'
+})
+afterAll(() => {
+  Object.assign(FLAGS, originalFlags)
+})
 
 describe('Shelf3D with WebGL', () => {
   beforeEach(() => retry.mockClear())

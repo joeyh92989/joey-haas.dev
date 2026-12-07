@@ -55,9 +55,14 @@ import { parseQuality, useQuality } from './useQuality.js'
  * on the right wall (null draws dashes).
  *
  * Want box (T6): `wantCounts` is the games per bay (`{ buy_now, preorders,
- * later }`, null before the list arrives) the box draws. On a phone, `onWant`
+ * later }`, null before the list arrives) the box draws. With `staged`, `onWant`
  * gives the room view a "Want list" button over the box (it opens the list,
  * with no camera move); `wantOpen` steps it aside.
+ *
+ * `staged` (#774) is the page's "no rail" flag (a coarse pointer or under
+ * 1024 px): the stage buttons, the want button and the stage controller apply
+ * whenever the rail is gone. The camera framing and the quality tiers stay on
+ * `phone` (under 768 px or coarse), so a 900 px desktop keeps the landscape room.
  */
 export default function RoomScene({
   items,
@@ -74,6 +79,7 @@ export default function RoomScene({
   wantCounts = null,
   onWant = undefined,
   wantOpen = false,
+  staged = false,
 }) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
@@ -86,16 +92,16 @@ export default function RoomScene({
   // a bottom sheet below it, whatever the pointer.
   const sidePanel = useMediaQuery('(min-width: 1024px)')
   useEffect(() => {
-    stage.setStaged(phone)
-  }, [stage, phone])
+    stage.setStaged(staged)
+  }, [stage, staged])
   useEffect(() => {
     stage.setSidePanel(sidePanel)
   }, [stage, sidePanel])
   // The desktop zoom target (#757): the page owns it (the URL's `at`), the
   // camera reads it from the stage. Phones keep their two stages.
   useEffect(() => {
-    stage.setTarget(phone ? null : target)
-  }, [stage, phone, target])
+    stage.setTarget(staged ? null : target)
+  }, [stage, staged, target])
   const labelRef = useRef(null)
   const [software] = useState(isSoftwareGL)
   const { tier, stats, onFrame, pinned } = useQuality({
@@ -168,7 +174,7 @@ export default function RoomScene({
             figures={figures}
             wantCounts={wantCounts}
           />
-          <WantTap stage={stage} active={phone && onWant != null} />
+          <WantTap stage={stage} active={staged && onWant != null} />
           <RoomBricks theme={tokens.theme} items={items} />
           <RoomCamera stage={stage} />
           <HitProxies
@@ -203,13 +209,13 @@ export default function RoomScene({
       <RoomStageUi
         stage={stage}
         view={view}
-        staged={phone}
+        staged={staged}
         sidePanel={sidePanel}
         touch={touch}
         items={items}
         numbers={numbers}
         matched={matched}
-        onWant={phone ? onWant : undefined}
+        onWant={staged ? onWant : undefined}
         wantOpen={wantOpen}
       />
       <QualityHud

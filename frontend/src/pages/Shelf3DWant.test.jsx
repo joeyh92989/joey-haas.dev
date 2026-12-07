@@ -13,7 +13,7 @@ import { FLAGS } from '../lib/flags.js'
 
 const { scene, media, next } = vi.hoisted(() => ({
   scene: { props: null },
-  media: { touchy: false },
+  media: { touchy: false, narrow: null },
   next: { data: null, failed: false },
 }))
 vi.mock('../lib/webgl.js', () => ({
@@ -21,7 +21,11 @@ vi.mock('../lib/webgl.js', () => ({
   isSoftwareGL: () => false,
 }))
 vi.mock('../lib/useMediaQuery.js', () => ({
-  useMediaQuery: () => media.touchy,
+  // `narrow` set: the rail's query (to 1023 px) answers it, the phone's `touchy`.
+  useMediaQuery: (q) =>
+    media.narrow != null && String(q).includes('1023px')
+      ? media.narrow
+      : media.touchy,
 }))
 vi.mock('../components/shelf3d/Scene.jsx', () => ({ default: () => null }))
 vi.mock('../components/shelf3d/RoomScene.jsx', () => ({
@@ -47,6 +51,7 @@ const original = { ...FLAGS }
 const setAt = vi.fn()
 beforeEach(() => {
   media.touchy = false
+  media.narrow = null
   next.data = null
   next.failed = false
   FLAGS.shelf3dRoom = 'admin'
@@ -111,15 +116,17 @@ function mount({ at = null } = {}) {
     reset: vi.fn(),
     numbers: new Map(),
   })
-  return render(
+  // A component, so `rerender(<App />)` draws the page again with new media.
+  const App = () => (
     <MemoryRouter initialEntries={['/shelf/3d']}>
       <Routes>
         <Route element={<Outlet context={{ session: 'in' }} />}>
           <Route path="/shelf/3d" element={<Shelf3D />} />
         </Route>
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+  return { ...render(<App />), App }
 }
 
 const wantRegion = () => screen.queryByRole('region', { name: 'Want list' })
@@ -206,6 +213,46 @@ describe('the want list on a desktop', () => {
     mount({ at: 'want' })
     fireEvent.click(screen.getByRole('option', { name: /n game 1/ }))
     expect(wantRegion()).toBeNull()
+  })
+})
+
+describe('the stage controls whenever the rail is gone (#774)', () => {
+  beforeEach(() => {
+    // 900 px with a fine pointer: not a phone, but the rail is gone.
+    media.touchy = false
+    media.narrow = true
+    next.data = NEXT
+  })
+
+  it('stages the scene, with a want action, and has no rail', () => {
+    mount()
+    expect(screen.queryByRole('navigation', { name: /zoom/i })).toBeNull()
+    expect(scene.props.staged).toBe(true)
+    expect(typeof scene.props.onWant).toBe('function')
+    act(() => scene.props.onWant())
+    expect(wantRegion()).toBeInTheDocument()
+    expect(scene.props.wantOpen).toBe(true)
+    fireEvent.click(within(wantRegion()).getByRole('button', { name: 'Close' }))
+    expect(wantRegion()).toBeNull()
+  })
+
+  it('widening past 1024 px and narrowing back does not reopen the list', () => {
+    const { rerender, App } = mount()
+    act(() => scene.props.onWant())
+    expect(wantRegion()).toBeInTheDocument()
+    media.narrow = false
+    rerender(<App />)
+    expect(wantRegion()).toBeNull()
+    media.narrow = true
+    rerender(<App />)
+    expect(wantRegion()).toBeNull()
+    expect(scene.props.wantOpen).toBe(false)
+  })
+
+  it('does not stage a wide desktop, which keeps the rail', () => {
+    media.narrow = false
+    mount()
+    expect(scene.props.staged).toBe(false)
   })
 })
 

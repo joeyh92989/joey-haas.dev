@@ -53,6 +53,16 @@ describe('the stage controller', () => {
     expect(stage.inShelf()).toBe(false)
   })
 
+  it('widening to the rail ends the shelf view, so narrowing back starts in the room', () => {
+    const stage = ready()
+    stage.browse(null)
+    expect(stage.viewRef.current).toBe('shelf')
+    stage.setStaged(false)
+    expect(stage.viewRef.current).toBe('room')
+    stage.setStaged(true)
+    expect(stage.inShelf()).toBe(false)
+  })
+
   it('follow slides only a far case, and only in the shelf view', () => {
     const stage = ready()
     const far = plan.entries.reduce((a, b) =>

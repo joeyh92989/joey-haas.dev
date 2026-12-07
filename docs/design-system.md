@@ -628,13 +628,26 @@ Signed-in controls sit in the same places for every type:
 
 ## The 3D shelf
 
-`/shelf/3d` draws the games as cases on a cel-shaded bookcase in a WebGL canvas. The
-scene reads its colors from the site's tokens: `--bg`, `--surface`, `--sunken`,
-`--line`, `--text`, `--text-2`, `--accent`, `--highlight` and the `--status-*` set. It
-defines no palette of its own. Outlines use `--text` in light mode and `--sunken` in
-dark. Hover is `--accent` and selection is `--highlight`. The status square on a spine
-follows `StatusMark`'s rule: filled with the status color for active, with `--text` for
-finished, and outlined otherwise.
+`/shelf/3d` is a small bedroom in a WebGL canvas: a bookcase of game cases, a CRT
+television on a stand, a lamp, an N64 on the rug, a brick-built scene on top of the
+bookcase and the want box on the floor. It is on for everyone (#746). The old
+cel-shaded scene and its camera presets remain in the code behind the flag until #720
+deletes them.
+
+- **Objects keep their real colours.** Cases, props and bricks have their own colours
+  and materials, with real lighting and shadows. They do not read the site's tokens.
+- **The room follows the theme.** Dark is dusk: a cool window, a warm lamp, a lit
+  television. Light is a sunny afternoon: warm low sun, no lamp. A theme change
+  rebuilds the walls and lighting at once, with no reload. The two moods are `THEMES`
+  in `room/lighting.js`.
+- **UI chrome uses tokens.** Everything drawn in the page and not in the canvas (the
+  rail, the record sheet, the want list, the stage buttons, the strip under the stage)
+  uses the site's tokens and the shelf's components, like any other page. The status
+  square follows `StatusMark`'s rule: filled with the status colour for active, with
+  `--text` for finished, and outlined otherwise.
+- **Quality tiers.** A phone gets a lighter tier, and a software renderer gets a baked
+  still of the room (`public/shelf3d/room-{dark,light}.webp`) with the list beside it.
+  See `components/shelf3d/README.md`.
 
 ### A bookcase you stand at (#765)
 
@@ -672,7 +685,7 @@ and is gone, with its tags, stickers and tag atlas.
 - **The want box** sits on the floor at the rug's near right corner. Clicking it, or the
   rail's entry, opens the want list in the panel, grouped Out now, Preorders, Later as
   What's next groups them. The rail entry, the panel and the box's aria-label all say
-  "Want list" (E5). On a phone a 44 px button over the box opens it in the bottom sheet.
+  "Want list" (E5). Whenever the rail is gone (a coarse pointer or under 1024 px) a 44 px button over the box opens it in the bottom sheet.
 - **Escape steps back in layers:** the sheet first, then the view (back to the whole
   room), then nothing.
 
@@ -699,11 +712,9 @@ Cards view to room parity:
 The canvas is never the only way in. The rail and the keyboard-friendly list beside it
 and the sheet that opens on selection are its twin. Anything the scene shows (a title, a
 status, a rating, the link to the game's page) is also in the list or the sheet, and
-search, filters and Previous/Next drive both. Without WebGL the page shows a link to
-the spines view.
-
-The scene reads the tokens again when the theme changes, so colors update live and a
-reload is not needed.
+search, filters and Previous/Next drive both. Without WebGL (or on a slow canvas, or a software renderer) the page shows the baked
+poster of the room with the list and the sheet beside it; only the plain shelf scene, with
+the room off, falls back to a link to the spines view.
 
 ## Feature status
 

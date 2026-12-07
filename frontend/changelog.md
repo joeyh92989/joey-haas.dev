@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-07
+
+- The [3D shelf](/shelf/3d) is now a cozy bedroom: my games sit on a bookcase beside a TV, a lamp and an N64, and you can click a case to read about the game or open the box on the floor for my want list.
+
 ## 2026-12-06
 
 - Games: a "Finished, by" breakdown on the Overview (platform, play style, decade and studio) whose rows open the list filtered the same way, with decade and studio filters. Game pages also show a short take of mine beside the rating.

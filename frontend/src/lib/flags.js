@@ -10,7 +10,7 @@ import { useOutletContext, useSearchParams } from 'react-router'
 export const FLAGS = {
   shelf3d: 'on',
   // The cozy-room 3D shelf (epic #708, plan 2026-12-05-shelf3d-cozy-room).
-  shelf3dRoom: 'admin',
+  shelf3dRoom: 'on',
 }
 
 /** The dev-only `?flags=a,b` override. A production build drops the branch. */

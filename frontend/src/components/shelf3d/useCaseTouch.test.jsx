@@ -219,6 +219,53 @@ describe('useCaseTouch: the listeners', () => {
     expect(actions.hover).not.toHaveBeenCalled()
   })
 
+  it('a mouse drag pans a staged shelf view, and its lift is no tap', () => {
+    const { fire, stage, actions } = mount()
+    fire('pointerdown', { pointerType: 'mouse', button: 0, buttons: 1 })
+    // A mostly vertical drag still pans: a mouse has no page scroll to spare.
+    fire('pointermove', {
+      pointerType: 'mouse',
+      buttons: 1,
+      clientX: 70,
+      clientY: 90,
+    })
+    expect(stage.panRef.current).toBeLessThan(15)
+    fire('pointerup', { pointerType: 'mouse', clientX: 70, clientY: 90 })
+    expect(actions.hover).not.toHaveBeenCalled()
+  })
+
+  it('a mouse click or small move does not pan, and a mouse is no tap', () => {
+    const { fire, stage, actions } = mount()
+    fire('pointerdown', { pointerType: 'mouse', button: 0, buttons: 1 })
+    fire('pointermove', {
+      pointerType: 'mouse',
+      buttons: 1,
+      clientX: 54,
+    })
+    fire('pointerup', { pointerType: 'mouse' })
+    expect(stage.panRef.current).toBe(15)
+    expect(actions.hover).not.toHaveBeenCalled()
+  })
+
+  it('a mouse does not pan when the button is up, in the room view, or unstaged', () => {
+    const a = mount()
+    fire_(a)
+    const b = mount({ view: 'room' })
+    b.fire('pointerdown', { pointerType: 'mouse', button: 0, buttons: 1 })
+    b.fire('pointermove', { pointerType: 'mouse', buttons: 1, clientX: 80 })
+    expect(b.stage.panRef.current).toBe(15)
+    const c = mount()
+    c.stage.setStaged(false)
+    c.fire('pointerdown', { pointerType: 'mouse', button: 0, buttons: 1 })
+    c.fire('pointermove', { pointerType: 'mouse', buttons: 1, clientX: 80 })
+    expect(c.stage.panRef.current).toBe(15)
+    function fire_({ fire, stage }) {
+      fire('pointerdown', { pointerType: 'mouse', button: 0, buttons: 1 })
+      fire('pointermove', { pointerType: 'mouse', buttons: 0, clientX: 80 })
+      expect(stage.panRef.current).toBe(15)
+    }
+  })
+
   it('mouse pointers are ignored, and a mouse move ends the touch state', () => {
     const { fire, stage, actions } = mount()
     fire('pointerdown', { pointerType: 'touch' })

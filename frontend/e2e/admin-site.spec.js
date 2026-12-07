@@ -516,6 +516,91 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(page).toHaveURL(/[?&]at=n64\b/)
   })
 
+  // #774: at 900 px with a fine pointer the rail is gone, so the stage's
+  // buttons (Browse the shelf, Want list) are the way to the room's places.
+  test('3D shelf zoom: at 900 px the stage controls open the Want list', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 900, height: 800 })
+    await page.route('**/api/public/next*', (route) =>
+      route.fulfill({ json: NEXT_BODY }),
+    )
+    await page.route('**/snapshot/next.json', (route) =>
+      route.fulfill({ json: NEXT_BODY }),
+    )
+    const rail = await load(page, '')
+    const stage = page.locator('#shelf3d-stage')
+    await expect(stage).toBeVisible({ timeout: 30_000 })
+    await expect(rail).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: 'Browse the shelf' }),
+    ).toBeVisible({ timeout: 20_000 })
+    const wantButton = page.getByRole('button', { name: 'Want list' })
+    await expect(wantButton).toBeVisible({ timeout: 20_000 })
+    await wantButton.click()
+    const list = page.getByRole('region', { name: /^Want list/ })
+    await expect(list).toBeVisible()
+    await list.getByRole('button', { name: 'Close' }).click()
+    await expect(list).toHaveCount(0)
+    await page.getByRole('button', { name: 'Browse the shelf' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+  })
+
+  // A mouse at 900 px has the stage controls but no touch: it must be able to
+  // move along the whole shelf (drag to pan, and Previous / Next on the bar).
+  test('3D shelf zoom: at 900 px a mouse moves along the shelf', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 900, height: 800 })
+    const rail = await load(page, '')
+    const stage = page.locator('#shelf3d-stage')
+    await expect(stage).toBeVisible({ timeout: 30_000 })
+    await expect(rail).toHaveCount(0)
+    await page
+      .getByRole('button', { name: 'Browse the shelf' })
+      .click({ timeout: 30_000 })
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+    const box = await stage.boundingBox()
+    const bar = page.getByRole('region', { name: 'Case you picked' })
+    // Sweep the mouse over the shelf until a case is pulled out.
+    const pullOne = async () => {
+      for (let i = 0; i < 80 && !(await bar.isVisible()); i++) {
+        const y = box.y + box.height * (0.3 + 0.4 * ((i % 8) / 8))
+        await page.mouse.move(box.x + box.width * (0.2 + 0.03 * (i % 24)), y, {
+          steps: 4,
+        })
+        await page.waitForTimeout(120)
+      }
+      await expect(bar).toBeVisible({ timeout: 10_000 })
+      return (await bar.textContent()) ?? ''
+    }
+    const first = await pullOne()
+    // Next moves along the shelf to another case, reachable with the mouse.
+    await bar.getByRole('button', { name: 'Next case' }).click()
+    await expect(bar).not.toHaveText(first, { timeout: 30_000 })
+    const second = (await bar.textContent()) ?? ''
+    // A drag pans the shelf; the stage stays in the shelf view and a drag is no pick.
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.5)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5, {
+      steps: 12,
+    })
+    await page.mouse.up()
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show' })).toBeVisible({
+      timeout: 30_000,
+    })
+    expect(second).not.toBe(first)
+  })
+
   test('3D shelf zoom: ?at=n64 opens on the console', async ({ page }) => {
     test.setTimeout(90_000)
     const rail = await load(page, '&at=n64')

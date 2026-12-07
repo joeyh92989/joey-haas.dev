@@ -9,11 +9,12 @@ const items = [1, 2, 3, 4].map((id) => ({ id, title: `Game ${id}` }))
 const numbers = new Map(items.map((i) => [i.id, i.id + 100]))
 
 function Probe() {
-  const { hoveredId, selectedId, hover } = useShelfSelection()
+  const { hoveredId, selectedId, hover, unhover } = useShelfSelection()
   return (
     <>
       <p data-testid="s">{`${hoveredId}/${selectedId}`}</p>
       <button onClick={() => hover(1)}>pull1</button>
+      <button onClick={() => unhover(hoveredId)}>unpull</button>
     </>
   )
 }
@@ -78,7 +79,10 @@ describe('RoomStageUi', () => {
 
   it('draws nothing on a desktop', () => {
     setup({ staged: false })
-    expect(screen.queryByRole('button')).toBe(screen.getByText('pull1'))
+    expect(screen.queryAllByRole('button').map((b) => b.textContent)).toEqual([
+      'pull1',
+      'unpull',
+    ])
   })
 
   it('names the pulled case in a labelled region', () => {
@@ -93,6 +97,30 @@ describe('RoomStageUi', () => {
   it('has no bar for a mouse hover', () => {
     setup({ touch: false })
     fireEvent.click(screen.getByText('pull1'))
+    expect(screen.queryByRole('region')).toBeNull()
+  })
+
+  it('a mouse in the shelf view keeps a bar after the pull ends, and steps from it', () => {
+    const a = setup({ touch: false, view: 'shelf' })
+    fireEvent.click(screen.getByText('pull1'))
+    expect(screen.getByRole('region')).toHaveTextContent('Game 1')
+    // The mouse moved onto the bar: the case is no longer hovered.
+    fireEvent.click(screen.getByText('unpull'))
+    expect(a.state()).toBe('null/null')
+    expect(screen.getByRole('region')).toHaveTextContent('Game 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Next case' }))
+    expect(a.state()).toBe('2/null')
+    expect(a.follow).toHaveBeenCalledWith(2)
+    expect(screen.getByRole('region')).toHaveTextContent('Game 2')
+  })
+
+  it('a mouse bar goes with the shelf view', () => {
+    setup({ touch: false, view: 'shelf' })
+    fireEvent.click(screen.getByText('pull1'))
+    fireEvent.click(screen.getByText('unpull'))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the room' }))
+    cleanup()
+    setup({ touch: false, view: 'room' })
     expect(screen.queryByRole('region')).toBeNull()
   })
 

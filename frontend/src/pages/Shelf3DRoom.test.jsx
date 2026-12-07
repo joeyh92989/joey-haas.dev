@@ -72,7 +72,14 @@ describe('Shelf3D shelf3dRoom flag', () => {
     expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
   })
 
-  it('stays on the old scene for a signed-out visitor (admin flag)', () => {
+  it('renders the room for a signed-out visitor (flag on)', () => {
+    mount({ session: 'out' })
+    expect(screen.getByText('room scene')).toBeInTheDocument()
+    expect(screen.queryByText('old scene')).toBeNull()
+  })
+
+  it('stays on the old scene for a signed-out visitor with the flag on admin', () => {
+    FLAGS.shelf3dRoom = 'admin'
     mount({ session: 'out' })
     expect(screen.getByText('old scene')).toBeInTheDocument()
   })
@@ -113,7 +120,8 @@ describe('Shelf3D shelf3dRoom flag', () => {
     expect(stage.closest('[class*="md:grid-cols"]')).not.toBeNull()
   })
 
-  it('shows neither scene, nor presets, while the admin check runs', () => {
+  it('shows neither scene, nor presets, while the admin check runs (admin flag)', () => {
+    FLAGS.shelf3dRoom = 'admin'
     mount({ session: 'checking' })
     expect(screen.queryByText('old scene')).toBeNull()
     expect(screen.queryByText('room scene')).toBeNull()

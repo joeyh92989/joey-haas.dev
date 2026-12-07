@@ -49,9 +49,11 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
       stage.stagedRef.current &&
       stage.viewRef.current === 'shelf' &&
       stage.boundsRef.current != null,
-    /** Whether the two stages apply (a coarse pointer or a narrow stage). */
+    /** Whether the two stages apply (the rail is gone: a coarse pointer or under 1024 px). */
     setStaged(next) {
       stage.stagedRef.current = next
+      // Widening to the rail ends the shelf view, so narrowing back starts in the room.
+      if (!next && stage.viewRef.current !== 'room') stage.setView('room')
       stage.invalidateRef.current?.()
     },
     /**
