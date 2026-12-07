@@ -17,6 +17,8 @@ import {
   stepCamera,
   stepId,
   tapAction,
+  WANT_TAP,
+  wantTapPlace,
 } from './stages.js'
 
 const items = Array.from({ length: 60 }, (_, i) => ({
@@ -249,5 +251,21 @@ describe('sheetView', () => {
     expect(wide).toEqual({ ...view, halfW: 2.5 * SHEET_WIDEN })
     expect(SHEET_WIDEN).toBeGreaterThan(1)
     expect(SHEET_WIDEN).toBeLessThan(1.3)
+  })
+})
+
+describe('wantTapPlace', () => {
+  const size = { width: 390, height: 520 }
+  it('hangs the button just above the box, centred on it', () => {
+    expect(wantTapPlace({ x: 150, y: 300 }, size)).toEqual({ x: 150, y: 294 })
+  })
+  it('keeps it inside the stage and under the stage button', () => {
+    const { w, margin, clearTop, h } = WANT_TAP
+    expect(wantTapPlace({ x: -50, y: 300 }, size).x).toBe(w / 2 + margin)
+    expect(wantTapPlace({ x: 900, y: 300 }, size).x).toBe(
+      size.width - w / 2 - margin,
+    )
+    expect(wantTapPlace({ x: 150, y: 10 }, size).y).toBe(clearTop + h)
+    expect(wantTapPlace({ x: 150, y: 9000 }, size).y).toBe(size.height - margin)
   })
 })

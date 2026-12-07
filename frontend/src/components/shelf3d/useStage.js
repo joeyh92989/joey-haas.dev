@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { bookcaseSections } from './room/sections.js'
-import { caseZ, clampPan, needsFollow } from './room/stages.js'
+import { caseZ, clampPan, needsFollow, wantTapPlace } from './room/stages.js'
 
 /**
  * The phone stage's controller, made once per canvas: which stage the camera
@@ -40,6 +40,8 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     touchRef: { current: false },
     /** The phone's bottom sheet is open: the camera widens (`sheetView`). */
     sheetRef: { current: false },
+    /** The phone's Want list button: its element, and where it was last placed (`placeWantTap`). */
+    wantTapRef: { current: { el: null, place: null } },
     /** Whether the shelf view is on (a staged canvas on its shelf stage). */
     inShelf: () =>
       stage.stagedRef.current &&
@@ -49,6 +51,30 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     setStaged(next) {
       stage.stagedRef.current = next
       stage.invalidateRef.current?.()
+    },
+    /**
+     * The Want list button's element (or null when it is gone). It takes the
+     * last place it was given at once, so a button that mounts after the last
+     * frame is where the box is.
+     */
+    setWantTapEl(el) {
+      const tap = stage.wantTapRef.current
+      tap.el = el
+      if (el && tap.place) {
+        el.style.left = `${tap.place.x}px`
+        el.style.top = `${tap.place.y}px`
+        el.style.transform = 'translate(-50%, -100%)'
+      }
+    },
+    /**
+     * Puts the Want list button over the box. Written straight to the element
+     * (no React render), from the frame that projected the box's top to the
+     * stage's pixels.
+     */
+    placeWantTap(point, size) {
+      const tap = stage.wantTapRef.current
+      tap.place = wantTapPlace(point, size)
+      stage.setWantTapEl(tap.el)
     },
     /** The bookcase's plan and bounds, or null when it is gone. */
     setPlan(plan, bounds) {

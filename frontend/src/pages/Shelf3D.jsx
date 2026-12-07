@@ -8,6 +8,11 @@ import ResultBar from '../components/ResultBar.jsx'
 import ShelfToolbar from '../components/ShelfToolbar.jsx'
 import { Input } from '../components/ui/input.jsx'
 import RoomSheet from '../components/shelf3d/RoomSheet.jsx'
+import RoomWantList from '../components/shelf3d/RoomWantList.jsx'
+import {
+  RoomWantProvider,
+  useRoomWant,
+} from '../components/shelf3d/RoomWantData.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
 import RoomStrip from '../components/shelf3d/RoomStrip.jsx'
@@ -15,6 +20,7 @@ import { planBookcase } from '../components/shelf3d/room/buildBookcase.js'
 import {
   bookcaseSections,
   platformFirst,
+  sectionForSelect,
 } from '../components/shelf3d/room/sections.js'
 import { isTarget } from '../components/shelf3d/room/targets.js'
 import { cartridgeGame } from '../components/shelf3d/RoomProps.jsx'
@@ -144,6 +150,23 @@ export default function Shelf3D() {
     if (room && !zoomOff && known && at && !isTarget(at, sections)) setAt(null)
   }, [room, zoomOff, known, at, sections, setAt])
   const zoomOut = useCallback(() => setAt(null), [setAt])
+  // The want list on a phone: a bottom sheet opened by the button over the
+  // want box, with no camera move (a desktop opens it with the `want` target).
+  const [wantOpen, setWantOpen] = useState(false)
+  // A pick that starts outside its case's section (the list, Previous and
+  // Next, the TV, the console) first takes the camera to the section. It is
+  // set in the same event as the selection, so one render holds both and the
+  // case stays in its slot until the camera arrives (`holdFly`). A phone keeps
+  // its own stages.
+  const onSelect = useCallback(
+    (id) => {
+      setWantOpen(false)
+      if (!room || zoomOff) return
+      const to = sectionForSelect({ id, plan, sections, target })
+      if (to) setAt(to.id)
+    },
+    [room, zoomOff, plan, sections, target, setAt],
+  )
   const fallback = (
     <EmptyState
       title={shelf3dCopy.fallbackTitle}
@@ -164,40 +187,54 @@ export default function Shelf3D() {
       ) : (
         <>
           <LoadState failed={failed} stale live={liveItems} onRetry={retry} />
-          <SelectionProvider zoomed={target != null} onZoomOut={zoomOut}>
-            <ShelfBody
-              shelf={shelf}
-              matched={matched}
-              ordered={ordered}
-              roomItems={roomItems}
-              plan={plan}
-              sections={sections}
-              target={target}
-              onTarget={setAt}
-              touchy={touchy}
-              zoomOff={zoomOff}
-              visible={visible}
-              numbers={numbers}
-              layout={layout}
-              stage={stage}
-              counts={counts}
-              preset={preset}
-              room={room}
-              poster={poster}
-              quality={quality}
-              onPoster={onPoster}
-              checking={checking}
-              setPreset={setPreset}
-              fallback={fallback}
-            />
-          </SelectionProvider>
+          <WantSource room={room}>
+            <SelectionProvider
+              zoomed={target != null}
+              onZoomOut={zoomOut}
+              onSelect={onSelect}
+            >
+              <ShelfBody
+                shelf={shelf}
+                matched={matched}
+                ordered={ordered}
+                roomItems={roomItems}
+                plan={plan}
+                sections={sections}
+                target={target}
+                onTarget={setAt}
+                touchy={touchy}
+                zoomOff={zoomOff}
+                visible={visible}
+                numbers={numbers}
+                layout={layout}
+                stage={stage}
+                counts={counts}
+                preset={preset}
+                room={room}
+                poster={poster}
+                quality={quality}
+                onPoster={onPoster}
+                checking={checking}
+                setPreset={setPreset}
+                fallback={fallback}
+                wantOpen={wantOpen}
+                setWantOpen={setWantOpen}
+              />
+            </SelectionProvider>
+          </WantSource>
         </>
       )}
     </section>
   )
 }
 
+/** The want list's data, read only while the room is on. */
+function WantSource({ room, children }) {
+  return room ? <RoomWantProvider>{children}</RoomWantProvider> : children
+}
+
 const NO_SECTIONS = []
+const NO_ENTRIES = []
 const STAGE_ID = 'shelf3d-stage'
 const LIST_ID = 'shelf3d-list'
 const TITLE_ID = 'shelf3d-drawer-title'
@@ -235,6 +272,8 @@ function ShelfBody({
   checking,
   setPreset,
   fallback,
+  wantOpen,
+  setWantOpen,
 }) {
   const { selectedId, select, deselect } = useShelfSelection()
   const navigate = useNavigate()
@@ -249,6 +288,26 @@ function ShelfBody({
     },
     [deselect, onTarget],
   )
+  // The want list: the rail's last Room entry (with its count as a note), the
+  // box's counts, and the phone's button over the box.
+  const want = useRoomWant()
+  const wantEntries = useMemo(
+    () =>
+      want
+        ? [
+            {
+              id: 'want',
+              label: shelf3dRail.want,
+              note: want.hasData ? shelf3dRail.wantNote(want.total) : null,
+            },
+          ]
+        : NO_ENTRIES,
+    [want],
+  )
+  const openWant = useCallback(() => {
+    deselect()
+    setWantOpen(true)
+  }, [deselect, setWantOpen])
   const playing = useMemo(
     () => roomItems.find((item) => item.id === plan?.playingId) ?? null,
     [roomItems, plan],
@@ -327,6 +386,35 @@ function ShelfBody({
     document.getElementById(LIST_ID)?.focus()
   }
 
+  // The want list shows over the stage, where the sheet would: on a desktop
+  // when the camera is on the box, on a phone when its button opened it. A
+  // picked game's sheet takes the place (Escape puts the list back).
+  const wantShown =
+    room &&
+    want != null &&
+    !poster &&
+    !checking &&
+    selected == null &&
+    ((railed && target === 'want') || (touchy && wantOpen))
+  const wantFocus = useRef(null)
+  useEffect(() => {
+    if (wantShown || !wantFocus.current) return
+    document.querySelector(wantFocus.current)?.focus()
+    wantFocus.current = null
+  })
+  function closeWant() {
+    wantFocus.current = touchy ? '[data-want-tap]' : '[data-rail-id="want"]'
+    setWantOpen(false)
+    if (target === 'want') onTarget(null)
+  }
+  const wantPanel = wantShown ? (
+    <RoomWantList
+      want={want}
+      focusOnMount={touchy}
+      placement="stage"
+      onClose={closeWant}
+    />
+  ) : null
   const canvasLayer = useRef(null)
   const canvasReady = useCanvasReady(canvasLayer, !poster && !checking)
   // The stage is full width at 16:9 (3:4 on a phone) with the room on, and the
@@ -380,6 +468,9 @@ function ShelfBody({
                   matched={matched}
                   dimFinished={shelf.dim}
                   figures={figures}
+                  wantCounts={want?.counts ?? null}
+                  onWant={openWant}
+                  wantOpen={wantShown}
                   quality={quality}
                   onPoster={onPoster}
                 />
@@ -598,6 +689,7 @@ function ShelfBody({
                 playing={playing}
                 cartridge={cartridge}
                 figures={figures}
+                extraRoomEntries={wantEntries}
               />
             )}
             <div className="relative min-w-0">
@@ -633,6 +725,7 @@ function ShelfBody({
                 </p>
               )}
               {drawer}
+              {wantPanel}
             </div>
           </div>
           {listBlock}

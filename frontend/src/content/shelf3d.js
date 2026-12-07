@@ -62,6 +62,8 @@ export const shelf3dRail = {
   tv: 'TV',
   n64: 'N64',
   board: 'Tally board',
+  want: 'Want list',
+  wantNote: games,
   nowPlaying: (title) => `Now playing: ${title}`,
   inConsole: (title) => `In the console: ${title}`,
   back: 'Back to the room',
@@ -70,13 +72,35 @@ export const shelf3dRail = {
   overviewTo: '/shelf/games#overview',
 }
 
+// The want box and its panel (T6): the room's Want list, as What's next's
+// Out now, Preorders and Later groups (`lib/wantGroups.js` names them).
+export const shelf3dWant = {
+  title: 'Want list',
+  // The phone's button over the box, and the strip's right side.
+  button: 'Want list',
+  total: games,
+  empty: 'Nothing on the want list.',
+  more: (n) =>
+    n === 1
+      ? '1 more is not on cartridge yet.'
+      : `${n} more are not on cartridge yet.`,
+  open: 'Open the want list',
+  openTo: '/shelf/games?show=want',
+  close: 'Close',
+}
+
 /**
  * Hover text by zoom target id: the props that are clickable places (the TV,
- * the console and the tally board). The Switch dock, the snow scene and the rug
+ * the console, the tally board and the want box). The Switch dock, the snow scene and the rug
  * are scenery.
  */
 export function shelf3dHoverLabels() {
-  return { tv: shelf3dRail.tv, n64: shelf3dRail.n64, board: shelf3dRail.board }
+  return {
+    tv: shelf3dRail.tv,
+    n64: shelf3dRail.n64,
+    board: shelf3dRail.board,
+    want: shelf3dRail.want,
+  }
 }
 
 /**

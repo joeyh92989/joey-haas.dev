@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { shelf3dCopy } from '../../content/shelf3d.js'
+import { shelf3dCopy, shelf3dWant } from '../../content/shelf3d.js'
 import { Button } from '../ui/button.jsx'
 import PickBar from './PickBar.jsx'
 import { stepId } from './room/stages.js'
@@ -24,6 +24,11 @@ import {
  * @param {Array<{ id: *, title: string }>} props.items Every game, in shelf order.
  * @param {Map<*, number>} props.numbers
  * @param {Set<*>|null} props.matched
+ * @param {() => void} [props.onWant] Opens the want list (the page's bottom
+ *   sheet). With it, the room view has a 44 px "Want list" button over the
+ *   want box (`useStage`'s `placeWantTap`, from the box's projected place). It
+ *   moves no camera.
+ * @param {boolean} [props.wantOpen] The want list is open: the button steps aside.
  */
 export default function RoomStageUi({
   stage,
@@ -33,6 +38,8 @@ export default function RoomStageUi({
   items,
   numbers,
   matched,
+  onWant = undefined,
+  wantOpen = false,
 }) {
   const { hoveredId, selectedId } = useShelfSelectionState()
   const actions = useShelfSelectionActions()
@@ -76,6 +83,19 @@ export default function RoomStageUi({
       >
         {shelf ? shelf3dCopy.backToRoom : shelf3dCopy.browseShelf}
       </Button>
+      {onWant && !shelf && selectedId == null && !wantOpen && (
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          data-want-tap
+          ref={(el) => stage.setWantTapEl(el)}
+          className="absolute left-1/2 top-[calc(100%-0.75rem)] z-10 min-h-11 min-w-[120px] -translate-x-1/2 -translate-y-full bg-background/90"
+          onClick={onWant}
+        >
+          {shelf3dWant.button}
+        </Button>
+      )}
       {touch && pulled && selectedId == null && (
         <PickBar
           title={pulled.title}

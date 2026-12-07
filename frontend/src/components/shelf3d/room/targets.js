@@ -10,7 +10,7 @@ import { wholeBookcase } from './sections.js'
  * the downward tilt in degrees, and the half-width of the frame at the
  * look-at point, so the field of view follows the canvas's aspect.
  *
- * The tally board (#759) is the last prop.
+ * The tally board (#759) and the want box (T6) are the last props.
  */
 
 /**
@@ -28,8 +28,16 @@ export function viewFor(aspect) {
   return aspect < 1 ? VIEWS.hero : VIEWS.room
 }
 
+/**
+ * Where the want box stands (room units, 1 = 10 cm) and its turn about y, in
+ * radians: on the floor at the rug's near right corner, a place the whole-room
+ * view and the phone's portrait view both hold, clear of the bookcase's
+ * bottom shelf, the console and the beanbag.
+ */
+export const WANT_AT = { x: 5.2, z: 10.4, yaw: 0.54 }
+
 /** The props the camera can go to, in the rail's order. */
-export const PROP_IDS = ['tv', 'n64', 'board']
+export const PROP_IDS = ['tv', 'n64', 'board', 'want']
 
 /** Views of the props that do not depend on the bookcase. */
 export const PROP_VIEWS = {
@@ -37,6 +45,16 @@ export const PROP_VIEWS = {
   n64: { tx: 4.5, ty: 0.62, tz: 5.95, a: 46, pitch: 17, halfW: 2.5 },
   // The tally board on the right wall (`room/buildTallyBoard.js`, #759).
   board: { tx: 10.97, ty: 3.4, tz: 12.5, a: 14, pitch: 4, halfW: 2.6 },
+  // The want box on the floor at the rug's near right corner
+  // (`room/buildWantBox.js`, T6): the mockup's framing, a little above it.
+  want: {
+    tx: WANT_AT.x + 0.46,
+    ty: 1.25,
+    tz: WANT_AT.z + 0.77,
+    a: 31,
+    pitch: 24,
+    halfW: 3.3,
+  },
 }
 
 /**

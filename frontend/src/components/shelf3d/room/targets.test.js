@@ -5,6 +5,7 @@ import { bookcaseSections, platformFirst } from './sections.js'
 import { SHEET_WIDEN, shelfBounds } from './stages.js'
 import {
   PROP_IDS,
+  WANT_AT,
   PROP_VIEWS,
   SECTION_VIEW,
   VIEWS,
@@ -103,6 +104,21 @@ describe('targetView', () => {
       cameraGoal({ target: 'board', plan: null, sections: [], aspect: 1.6 })
         .key,
     ).toMatch(/^board@/)
+  })
+
+  it('frames the want box on the floor, and `at=want` is a target', () => {
+    expect(PROP_IDS).toEqual(['tv', 'n64', 'board', 'want'])
+    expect(isTarget('want', sections)).toBe(true)
+    expect(isTarget('want', [])).toBe(true)
+    const view = targetView('want')
+    expect(view).toBe(PROP_VIEWS.want)
+    // Looks at the box, a little above the floor, tilted down.
+    expect(Math.abs(view.tx - WANT_AT.x)).toBeLessThan(1)
+    expect(Math.abs(view.tz - WANT_AT.z)).toBeLessThan(1.5)
+    expect(view.ty).toBeLessThan(2)
+    expect(
+      cameraGoal({ target: 'want', plan: null, sections: [], aspect: 1.6 }).key,
+    ).toMatch(/^want@/)
   })
 
   it('has no target for the Switch dock, the snow scene or the rug', () => {

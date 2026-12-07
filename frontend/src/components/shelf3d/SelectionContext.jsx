@@ -42,22 +42,29 @@ function inTextField(target) {
  * @param {import('react').ReactNode} props.children
  * @param {boolean} [props.zoomed] The camera is on a zoom target (#757).
  * @param {() => void} [props.onZoomOut] Leaves the zoom target.
+ * @param {(id: *) => void} [props.onSelect] Called in the same event as every
+ *   `select(id)`, so the page's own state (the camera's target) changes in
+ *   the same React batch as the selection, never a frame after it.
  */
 export function SelectionProvider({
   children,
   zoomed = false,
   onZoomOut = undefined,
+  onSelect = undefined,
 }) {
   const [state, dispatch] = useReducer(selectionReducer, INITIAL_SELECTION)
   // Read when the key is pressed, so the listener is added once.
-  const latest = useRef({ state, zoomed, onZoomOut })
+  const latest = useRef({ state, zoomed, onZoomOut, onSelect })
   useEffect(() => {
-    latest.current = { state, zoomed, onZoomOut }
+    latest.current = { state, zoomed, onZoomOut, onSelect }
   })
 
   const hover = useCallback((id) => dispatch({ type: 'hover', id }), [])
   const unhover = useCallback((id) => dispatch({ type: 'unhover', id }), [])
-  const select = useCallback((id) => dispatch({ type: 'select', id }), [])
+  const select = useCallback((id) => {
+    dispatch({ type: 'select', id })
+    latest.current.onSelect?.(id)
+  }, [])
   const deselect = useCallback(() => dispatch({ type: 'deselect' }), [])
   const actions = useMemo(
     () => ({ hover, unhover, select, deselect }),

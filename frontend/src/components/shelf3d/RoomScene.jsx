@@ -1,4 +1,4 @@
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -17,6 +17,7 @@ import RoomProps from './RoomProps.jsx'
 import RoomStageUi from './RoomStageUi.jsx'
 import { useStage } from './useStage.js'
 import { buildShell } from './room/buildShell.js'
+import { wantAnchor } from './room/buildWantBox.js'
 import { ROOM_FOCUS } from './room/buildPostFx.js'
 import { buildLighting, themeFor } from './room/lighting.js'
 import QualityHud from './QualityHud.jsx'
@@ -52,6 +53,11 @@ import { parseQuality, useQuality } from './useQuality.js'
  *
  * Tally board (#759): `figures` is `shelfFigures`'s result for the tally board
  * on the right wall (null draws dashes).
+ *
+ * Want box (T6): `wantCounts` is the games per bay (`{ buy_now, preorders,
+ * later }`, null before the list arrives) the box draws. On a phone, `onWant`
+ * gives the room view a "Want list" button over the box (it opens the list,
+ * with no camera move); `wantOpen` steps it aside.
  */
 export default function RoomScene({
   items,
@@ -65,6 +71,9 @@ export default function RoomScene({
   labels = NO_LABELS,
   dimFinished = false,
   figures = null,
+  wantCounts = null,
+  onWant = undefined,
+  wantOpen = false,
 }) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
@@ -151,7 +160,9 @@ export default function RoomScene({
             numbers={numbers}
             matched={matched}
             figures={figures}
+            wantCounts={wantCounts}
           />
+          <WantTap stage={stage} active={phone && onWant != null} />
           <RoomBricks theme={tokens.theme} items={items} />
           <RoomCamera stage={stage} />
           <HitProxies
@@ -191,6 +202,8 @@ export default function RoomScene({
         items={items}
         numbers={numbers}
         matched={matched}
+        onWant={phone ? onWant : undefined}
+        wantOpen={wantOpen}
       />
       <QualityHud
         show={quality.hud}
@@ -205,6 +218,34 @@ export default function RoomScene({
 const NO_QUERY = parseQuality('')
 const NO_SECTIONS = []
 const NO_LABELS = {}
+
+const TAP_POINT = new THREE.Vector3()
+
+/**
+ * Keeps the phone's "Want list" button over the want box: each frame drawn,
+ * the box's top is projected to the stage's pixels and the button's element is
+ * moved there (`stage.placeWantTap`), with no React render. The camera moves
+ * only while a frame is drawn, so the button follows it.
+ */
+function WantTap({ stage, active }) {
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    if (active) invalidate()
+  }, [active, invalidate])
+  useFrame(({ camera, size }) => {
+    if (!active) return
+    const [x, y, z] = wantAnchor()
+    TAP_POINT.set(x, y, z).project(camera)
+    stage.placeWantTap(
+      {
+        x: (TAP_POINT.x * 0.5 + 0.5) * size.width,
+        y: (-TAP_POINT.y * 0.5 + 0.5) * size.height,
+      },
+      size,
+    )
+  })
+  return null
+}
 
 /** Runs the effect chain for the canvas: renders nothing itself. */
 function RoomFx(props) {

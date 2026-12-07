@@ -214,3 +214,29 @@ export function stepId(order, matched, fromId, dir, plan = null) {
 export function needsFollow(panZ, z) {
   return Math.abs(z - panZ) > SHELF_VIEW.halfW * 0.62
 }
+
+/** The phone's "Want list" button: its width, its height (a 44 px target), and the room kept clear above it for the stage button. */
+export const WANT_TAP = { w: 120, h: 44, margin: 8, clearTop: 60 }
+
+/**
+ * Where the phone's Want list button goes, from the want box's projected
+ * place: centred over the top of the box, its bottom edge a few pixels above
+ * it, and kept inside the stage (clear of its top-right "Browse the shelf"
+ * button). Pixels in the stage's own frame; `x` is the button's centre and
+ * `y` its bottom edge.
+ *
+ * @param {{ x: number, y: number }} point The box's top, projected to the stage's pixels.
+ * @param {{ width: number, height: number }} size The stage's size.
+ */
+export function wantTapPlace(point, size) {
+  const { w, h, margin, clearTop } = WANT_TAP
+  const x = Math.min(
+    Math.max(point.x, w / 2 + margin),
+    Math.max(w / 2 + margin, size.width - w / 2 - margin),
+  )
+  const y = Math.min(
+    Math.max(point.y - 6, clearTop + h),
+    Math.max(clearTop + h, size.height - margin),
+  )
+  return { x, y }
+}

@@ -18,7 +18,14 @@ function Probe() {
   )
 }
 
-function setup({ view = 'room', staged = true, touch = true, matched = null }) {
+function setup({
+  view = 'room',
+  staged = true,
+  touch = true,
+  matched = null,
+  onWant = undefined,
+  wantOpen = false,
+}) {
   const stage = createStage()
   stage.setStaged(staged)
   const setView = vi.spyOn(stage, 'setView')
@@ -34,6 +41,8 @@ function setup({ view = 'room', staged = true, touch = true, matched = null }) {
         items={items}
         numbers={numbers}
         matched={matched}
+        onWant={onWant}
+        wantOpen={wantOpen}
       />
     </SelectionProvider>,
   )
@@ -137,5 +146,64 @@ describe('RoomStageUi', () => {
     const b = setup({ staged: false })
     fireEvent.click(screen.getByText('pull1'))
     expect(b.stage.sheetRef.current).toBe(false)
+  })
+})
+
+describe("the phone's Want list button", () => {
+  it('is a 44 px button in the room view that opens the list and moves no camera', () => {
+    const onWant = vi.fn()
+    const a = setup({ onWant })
+    const button = screen.getByRole('button', { name: 'Want list' })
+    expect(button.className).toMatch(/min-h-11/)
+    expect(button).toHaveAttribute('data-want-tap')
+    fireEvent.click(button)
+    expect(onWant).toHaveBeenCalledTimes(1)
+    expect(a.setView).not.toHaveBeenCalled()
+    expect(a.stage.targetRef.current).toBeNull()
+    expect(a.stage.sheetRef.current).toBe(false)
+  })
+
+  it('goes with no handler, on a desktop, in the shelf view, with a case shown or the list open', () => {
+    setup({ staged: false, onWant: vi.fn() })
+    expect(screen.queryByRole('button', { name: 'Want list' })).toBeNull()
+    cleanup()
+    setup({})
+    expect(screen.queryByRole('button', { name: 'Want list' })).toBeNull()
+    cleanup()
+    setup({ view: 'shelf', onWant: vi.fn() })
+    expect(screen.queryByRole('button', { name: 'Want list' })).toBeNull()
+    cleanup()
+    setup({ onWant: vi.fn(), wantOpen: true })
+    expect(screen.queryByRole('button', { name: 'Want list' })).toBeNull()
+    cleanup()
+    setup({ onWant: vi.fn() })
+    fireEvent.click(screen.getByText('pull1'))
+    act(() => screen.getByRole('button', { name: 'Show' }).click())
+    expect(screen.queryByRole('button', { name: 'Want list' })).toBeNull()
+  })
+
+  it('sits where the stage last placed it, also when it mounts after the frame', () => {
+    const stage = createStage()
+    stage.placeWantTap({ x: 150, y: 220 }, { width: 390, height: 520 })
+    stage.setStaged(true)
+    render(
+      <SelectionProvider>
+        <RoomStageUi
+          stage={stage}
+          view="room"
+          staged
+          touch
+          items={items}
+          numbers={numbers}
+          matched={null}
+          onWant={() => {}}
+        />
+      </SelectionProvider>,
+    )
+    const button = screen.getByRole('button', { name: 'Want list' })
+    expect(button.style.left).toBe('150px')
+    expect(button.style.top).toBe('214px')
+    stage.placeWantTap({ x: 200, y: 300 }, { width: 390, height: 520 })
+    expect(button.style.left).toBe('200px')
   })
 })

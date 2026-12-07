@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { wantBounds } from './buildWantBox.js'
 
 /**
  * The invisible boxes the pointer hits in the whole-room view (#757): one per
@@ -26,6 +27,8 @@ export const PROP_BOXES = {
   n64: [3.0, 0, 4.6, 6.1, 1.4, 7.3],
   // The tally board (`TALLY_BOARD`'s face, a little deep): on the right wall.
   board: [10.67, 2.45, 11.2, 10.97, 4.35, 13.8],
+  // The want box on the floor (`buildWantBox.js`): its turned footprint squared off.
+  want: wantBounds(),
 }
 
 /**

@@ -9,13 +9,13 @@ import {
   proxyEntries,
   proxyIdOf,
 } from './hitProxies.js'
-import { VIEWS } from './targets.js'
+import { VIEWS, WANT_AT } from './targets.js'
 
 const entries = proxyEntries()
 
 describe('proxyEntries', () => {
-  it('has a proxy for the TV, the console and the tally board only', () => {
-    expect(entries.map((e) => e.id)).toEqual(['tv', 'n64', 'board'])
+  it('has a proxy for the TV, the console, the tally board and the want box only', () => {
+    expect(entries.map((e) => e.id)).toEqual(['tv', 'n64', 'board', 'want'])
     expect(entries.map((e) => e.id)).toEqual(Object.keys(PROP_BOXES))
   })
 
@@ -92,8 +92,12 @@ describe('the proxies are hit by a ray and never drawn', () => {
     expect(proxyIdOf(hit(10.9, 3.4, 12.5)[0].object)).toBe('board')
   })
 
+  it('finds the want box on the floor, from above and from the camera side', () => {
+    expect(proxyIdOf(hit(WANT_AT.x, 1.0, WANT_AT.z)[0].object)).toBe('want')
+  })
+
   it('misses the empty floor', () => {
-    expect(hit(7, 0.2, 11.5)).toEqual([])
+    expect(hit(8.2, 0.2, 13.5)).toEqual([])
   })
 
   it('dispose takes the proxies out of the group', () => {
