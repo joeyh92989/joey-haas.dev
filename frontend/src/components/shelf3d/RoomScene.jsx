@@ -82,9 +82,15 @@ export default function RoomScene({
   const phone = useMediaQuery('(pointer: coarse), (max-width: 767px)')
   // The phone's two stages (#745), and whether a finger has touched the canvas.
   const { stage, view, touch } = useStage()
+  // One source for the record sheet's place: a side panel from `lg` (1024 px),
+  // a bottom sheet below it, whatever the pointer.
+  const sidePanel = useMediaQuery('(min-width: 1024px)')
   useEffect(() => {
     stage.setStaged(phone)
   }, [stage, phone])
+  useEffect(() => {
+    stage.setSidePanel(sidePanel)
+  }, [stage, sidePanel])
   // The desktop zoom target (#757): the page owns it (the URL's `at`), the
   // camera reads it from the stage. Phones keep their two stages.
   useEffect(() => {
@@ -198,6 +204,7 @@ export default function RoomScene({
         stage={stage}
         view={view}
         staged={phone}
+        sidePanel={sidePanel}
         touch={touch}
         items={items}
         numbers={numbers}

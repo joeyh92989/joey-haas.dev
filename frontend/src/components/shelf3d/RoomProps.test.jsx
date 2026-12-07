@@ -247,6 +247,23 @@ describe('RoomProps tally board', () => {
     expect(board().paint).toHaveBeenCalledTimes(3)
   })
 
+  it('hands finishedOwned to the board, so its "N of M owned" line can draw', () => {
+    paints.length = 0
+    const withOwned = { ...figures, finishedOwned: 41 }
+    const { rerender } = render(
+      <RoomProps theme="dark" items={[]} figures={withOwned} />,
+    )
+    expect(paints.at(-1)[0].finishedOwned).toBe(41)
+    rerender(
+      <RoomProps
+        theme="dark"
+        items={[]}
+        figures={{ ...withOwned, finishedOwned: 42 }}
+      />,
+    )
+    expect(paints.at(-1)[0].finishedOwned).toBe(42)
+  })
+
   it('repaints once more, past the dedupe, when the fonts are ready', async () => {
     let ready
     Object.defineProperty(document, 'fonts', {

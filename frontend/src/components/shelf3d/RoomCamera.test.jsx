@@ -213,6 +213,25 @@ describe('RoomCamera zoom targets', () => {
     expect(stage.cameraRef.current.moving).toBe(false)
   })
 
+  it('reports a move to a new target as one a pick holds for, and the sheet widening as one it does not', () => {
+    const stage = mount()
+    delta = 0.016
+    step()
+    stage.setSheet(true)
+    step()
+    expect(stage.cameraRef.current.moving).toBe(true)
+    expect(stage.cameraRef.current.toNew).toBe(false)
+    for (let i = 0; i < 60; i++) step()
+    stage.setTarget('tv')
+    step()
+    expect(stage.cameraRef.current.toNew).toBe(true)
+    stage.setSheet(false)
+    step()
+    expect(stage.cameraRef.current.toNew).toBe(true)
+    for (let i = 0; i < 80; i++) step()
+    expect(stage.cameraRef.current.toNew).toBe(false)
+  })
+
   it('never reports a move under reduced motion (the camera cuts)', () => {
     const stage = mount(true)
     delta = 0.016

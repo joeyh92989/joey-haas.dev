@@ -58,7 +58,14 @@ export default function RoomCamera({ stage = null }) {
   const pointer = useThree((s) => s.pointer)
   const invalidate = useThree((s) => s.invalidate)
   // The camera's pose: where it is, where the current move began, how far along.
-  const cam = useRef({ cur: null, from: {}, t: 1, key: null })
+  const cam = useRef({
+    cur: null,
+    from: {},
+    t: 1,
+    key: null,
+    base: null,
+    toNew: false,
+  })
 
   useEffect(() => {
     if (!stage) return undefined
@@ -86,7 +93,7 @@ export default function RoomCamera({ stage = null }) {
     const { camera } = state
     const aspect = size.width / Math.max(1, size.height)
     const inShelf = !!stage?.inShelf()
-    const { key, view: goal } = cameraGoal({
+    const { key, base, view: goal } = cameraGoal({
       inShelf,
       target: stage?.activeTarget() ?? null,
       bounds: stage?.boundsRef.current ?? null,
@@ -101,16 +108,23 @@ export default function RoomCamera({ stage = null }) {
     if (!c.cur) {
       c.cur = { ...goal }
       c.key = key
+      c.base = base
     }
     // A new goal (a stage, a zoom target, back to the room) is an eased move.
     if (c.key !== key) {
       c.key = key
+      // Only a different target or section holds a pick; the phone sheet
+      // widening the same goal does not.
+      if (c.base !== base) c.toNew = true
+      c.base = base
       startMove(c)
     }
     if (inShelf || c.t < 1) moving = stepCamera(c, goal, delta, reduced)
     else Object.assign(c.cur, goal)
-    // A pick waits for the move to its section (`MovingCase`).
-    stage?.setCameraMoving(c.t < 1)
+    if (c.t >= 1) c.toNew = false
+    // A pick waits for the move to its section (`MovingCase`), not for the
+    // sheet's widening.
+    stage?.setCameraMoving(c.t < 1, c.toNew)
     const view = c.cur
     const a = (view.a * Math.PI) / 180
     const p = (view.pitch * Math.PI) / 180

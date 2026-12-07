@@ -206,6 +206,7 @@ export function createCaseHandlers({
         onSection(section.id)
         return
       }
+      label?.hide()
       select(id)
     },
   }
@@ -388,10 +389,14 @@ function RoomCases({
   const show = useRef(new Map())
   // A pick waits while the camera moves to its section (`RoomCamera`).
   const holdFly = useCallback(
-    () => stage?.cameraRef.current.moving === true,
+    () => stage?.cameraRef.current.toNew === true,
     [stage],
   )
 
+  const sidePanel = useCallback(
+    () => stage?.sidePanelRef.current === true,
+    [stage],
+  )
   const getSelected = useCallback(() => selectedRef.current, [])
   const hoveredRef = useRef(hoveredId)
   useEffect(() => {
@@ -475,6 +480,7 @@ function RoomCases({
               covers={covers}
               show={show}
               holdFly={holdFly}
+              sidePanel={sidePanel}
               onRest={onRest}
               handlers={handlers}
             />
@@ -510,6 +516,7 @@ export function MovingCase({
   covers,
   show,
   holdFly = () => false,
+  sidePanel = () => false,
   onRest,
   handlers,
 }) {
@@ -592,6 +599,7 @@ export function MovingCase({
         height: state.size.height,
         tall,
         near: cam.near,
+        sidePanel: sidePanel(),
       })
       const { dist } = frame
       cam.getWorldDirection(_dir)
@@ -654,15 +662,22 @@ export function MovingCase({
  */
 export function KeyLight({ show, theme = 'dark' }) {
   const scene = useThree((s) => s.scene)
-  const [key] = useState(() => buildKeyLight())
+  // Built and disposed in one effect, so StrictMode's second mount gets a
+  // live light rather than a disposed one.
+  const keyRef = useRef(null)
   useEffect(() => {
+    const key = buildKeyLight()
+    keyRef.current = key
     scene.add(key.group)
     return () => {
       scene.remove(key.group)
       key.dispose()
+      keyRef.current = null
     }
-  }, [scene, key])
+  }, [scene])
   useFrame((state) => {
+    const key = keyRef.current
+    if (!key) return
     let amount = 0
     let at = null
     for (const value of show.current.values()) {

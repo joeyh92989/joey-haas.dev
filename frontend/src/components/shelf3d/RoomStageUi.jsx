@@ -20,6 +20,7 @@ import {
  * @param {ReturnType<import('./useStage.js').createStage>} props.stage
  * @param {'room'|'shelf'} props.view
  * @param {boolean} props.staged
+ * @param {boolean} [props.sidePanel] The record sheet is a side panel (from `lg`), so the camera does not widen.
  * @param {boolean} props.touch True once a finger has touched the canvas.
  * @param {Array<{ id: *, title: string }>} props.items Every game, in shelf order.
  * @param {Map<*, number>} props.numbers
@@ -34,6 +35,7 @@ export default function RoomStageUi({
   stage,
   view,
   staged,
+  sidePanel = false,
   touch,
   items,
   numbers,
@@ -53,8 +55,9 @@ export default function RoomStageUi({
       dimmed ? null : (items.find((item) => item.id === hoveredId) ?? null),
     [items, hoveredId, dimmed],
   )
-  // The bottom sheet (a staged canvas is the phone's) widens the camera.
-  const sheet = staged && selectedId != null
+  // The bottom sheet widens the camera. A staged canvas on a wide screen (an
+  // iPad in landscape) has the side panel instead, which does not.
+  const sheet = staged && !sidePanel && selectedId != null
   useEffect(() => {
     stage.setSheet(sheet)
     return () => stage.setSheet(false)
@@ -90,7 +93,7 @@ export default function RoomStageUi({
           size="lg"
           data-want-tap
           ref={(el) => stage.setWantTapEl(el)}
-          className="absolute left-1/2 top-[calc(100%-0.75rem)] z-10 min-h-11 min-w-[120px] -translate-x-1/2 -translate-y-full bg-background/90"
+          className="absolute left-1/2 top-[calc(100%-0.75rem)] z-10 min-h-11 min-w-[120px] bg-background/90"
           onClick={onWant}
         >
           {shelf3dWant.button}

@@ -266,6 +266,7 @@ describe('showFrame', () => {
       height: 720,
       tall: 1.72,
       near: 6,
+      sidePanel: true,
     })
     expect(1.72 / f.frameH).toBeCloseTo(0.6, 1)
   })
@@ -278,6 +279,7 @@ describe('showFrame', () => {
       height: 720,
       tall: 1.72,
       near: 6,
+      sidePanel: true,
     })
     const pxPerUnit = 720 / f.frameH
     // The case's middle is 166 px left of the stage's middle: at x = 474.
@@ -288,7 +290,18 @@ describe('showFrame', () => {
     )
   })
 
-  it('centres it on a narrow stage, where the sheet is a bottom sheet', () => {
+  it('does not guess a side panel from the aspect: a wide stage with no side panel is a bottom sheet', () => {
+    const f = showFrame({
+      fov: 17,
+      width: 1000,
+      height: 600,
+      tall: 1.72,
+      near: 6,
+    })
+    expect(f.right).toBe(0)
+  })
+
+  it('holds the case above a bottom sheet of 64% of the height, centred and smaller', () => {
     const f = showFrame({
       fov: 40,
       width: 390,
@@ -297,6 +310,11 @@ describe('showFrame', () => {
       near: 6,
     })
     expect(f.right).toBe(0)
+    // Measured up from the stage's bottom edge, as a share of its height.
+    const bottom = 0.5 + f.up / f.frameH - 1.72 / f.frameH / 2
+    const top = 0.5 + f.up / f.frameH + 1.72 / f.frameH / 2
+    expect(bottom).toBeGreaterThan(0.64)
+    expect(top).toBeLessThanOrEqual(1)
   })
 })
 

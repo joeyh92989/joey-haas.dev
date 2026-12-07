@@ -186,5 +186,9 @@ function baseGoal({ inShelf, target, bounds, panZ, plan, sections, aspect }) {
  */
 export function cameraGoal({ sheet = false, ...input }) {
   const goal = baseGoal(input)
-  return sheet ? { key: `${goal.key}+sheet`, view: sheetView(goal.view) } : goal
+  // `base` is the goal's name without the sheet: a move to a different `base`
+  // is a move to a new target or section, a change of `+sheet` alone is not.
+  return sheet
+    ? { key: `${goal.key}+sheet`, view: sheetView(goal.view), base: goal.key }
+    : { ...goal, base: goal.key }
 }

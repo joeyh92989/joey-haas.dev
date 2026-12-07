@@ -25,6 +25,7 @@ function setup({
   matched = null,
   onWant = undefined,
   wantOpen = false,
+  sidePanel = false,
 }) {
   const stage = createStage()
   stage.setStaged(staged)
@@ -37,6 +38,7 @@ function setup({
         stage={stage}
         view={view}
         staged={staged}
+        sidePanel={sidePanel}
         touch={touch}
         items={items}
         numbers={numbers}
@@ -147,6 +149,14 @@ describe('RoomStageUi', () => {
     fireEvent.click(screen.getByText('pull1'))
     expect(b.stage.sheetRef.current).toBe(false)
   })
+
+  it('does not widen on a staged canvas that has the side panel (an iPad in landscape)', () => {
+    const a = setup({ sidePanel: true })
+    fireEvent.click(screen.getByText('pull1'))
+    act(() => screen.getByRole('button', { name: 'Show' }).click())
+    expect(a.state()).toBe('1/1')
+    expect(a.stage.sheetRef.current).toBe(false)
+  })
 })
 
 describe("the phone's Want list button", () => {
@@ -161,6 +171,16 @@ describe("the phone's Want list button", () => {
     expect(a.setView).not.toHaveBeenCalled()
     expect(a.stage.targetRef.current).toBeNull()
     expect(a.stage.sheetRef.current).toBe(false)
+  })
+
+  it('is centred once, by the inline transform alone, and keeps that after a placement', () => {
+    const a = setup({ onWant: vi.fn() })
+    const button = screen.getByRole('button', { name: 'Want list' })
+    expect(button.className).not.toMatch(/translate/)
+    expect(button.style.transform).toBe('translate(-50%, -100%)')
+    a.stage.placeWantTap({ x: 200, y: 300 }, { width: 390, height: 600 })
+    expect(button.style.transform).toBe('translate(-50%, -100%)')
+    expect(button.style.left).toBe('200px')
   })
 
   it('goes with no handler, on a desktop, in the shelf view, with a case shown or the list open', () => {

@@ -36,7 +36,9 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     stagedRef: { current: false },
     invalidateRef: { current: null },
     /** `RoomCamera` writes whether a camera move is under way (a pick waits for it). */
-    cameraRef: { current: { moving: false } },
+    cameraRef: { current: { moving: false, toNew: false } },
+    /** The record sheet is a side panel (from `lg`), not a bottom sheet (`RoomScene`). */
+    sidePanelRef: { current: false },
     touchRef: { current: false },
     /** The phone's bottom sheet is open: the camera widens (`sheetView`). */
     sheetRef: { current: false },
@@ -60,10 +62,12 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     setWantTapEl(el) {
       const tap = stage.wantTapRef.current
       tap.el = el
-      if (el && tap.place) {
+      if (!el) return
+      // The one centring: the button's bottom middle sits on the place.
+      el.style.transform = 'translate(-50%, -100%)'
+      if (tap.place) {
         el.style.left = `${tap.place.x}px`
         el.style.top = `${tap.place.y}px`
-        el.style.transform = 'translate(-50%, -100%)'
       }
     },
     /**
@@ -88,8 +92,14 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
       stage.invalidateRef.current = fn
     },
     /** `RoomCamera` reports each frame whether a move is under way. */
-    setCameraMoving(moving) {
+    setCameraMoving(moving, toNew = moving) {
       stage.cameraRef.current.moving = moving
+      stage.cameraRef.current.toNew = moving && toNew
+    },
+    setSidePanel(next) {
+      if (stage.sidePanelRef.current === next) return
+      stage.sidePanelRef.current = next
+      stage.invalidateRef.current?.()
     },
     /**
      * The desktop zoom target's id (`room/targets.js`), or null for the whole

@@ -106,13 +106,13 @@ export default function RoomProps({
   // The tally board repaints only when a figure or the theme changes (`paint`
   // skips an unchanged call, so a rebuild's first paint is the only one).
   const fontsDone = useRef(new WeakSet())
-  const { owned, finished, finishedThisYear } = figures ?? {}
+  const { owned, finished, finishedThisYear, finishedOwned } = figures ?? {}
   const hasFigures = figures != null
   useEffect(() => {
     const board = built.current?.board
     if (!board) return
     const painted = board.paint(
-      hasFigures ? { owned, finished, finishedThisYear } : null,
+      hasFigures ? { owned, finished, finishedThisYear, finishedOwned } : null,
       theme,
     )
     if (painted) invalidate()
@@ -125,7 +125,7 @@ export default function RoomProps({
         if (cancelled || built.current?.board !== board) return
         fontsDone.current.add(board)
         board.paint(
-          hasFigures ? { owned, finished, finishedThisYear } : null,
+          hasFigures ? { owned, finished, finishedThisYear, finishedOwned } : null,
           theme,
           true,
         )
@@ -135,7 +135,16 @@ export default function RoomProps({
     return () => {
       cancelled = true
     }
-  }, [scene, invalidate, theme, hasFigures, owned, finished, finishedThisYear])
+  }, [
+    scene,
+    invalidate,
+    theme,
+    hasFigures,
+    owned,
+    finished,
+    finishedThisYear,
+    finishedOwned,
+  ])
 
   // The want box restacks its cases and repaints its tabs when a count changes.
   const { buy_now: outNow, preorders, later } = wantCounts ?? {}

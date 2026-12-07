@@ -1,8 +1,13 @@
+import { StrictMode } from 'react'
 import { act, render } from '@testing-library/react'
 import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const frames = vi.hoisted(() => ({ callbacks: [], invalidate: null }))
+const frames = vi.hoisted(() => ({
+  callbacks: [],
+  invalidate: null,
+  scene: null,
+}))
 
 vi.mock('@react-three/fiber', () => ({
   useFrame: (cb) => {
@@ -11,6 +16,7 @@ vi.mock('@react-three/fiber', () => ({
   useThree: (select) =>
     select({
       invalidate: frames.invalidate,
+      scene: frames.scene,
       gl: { info: { render: { calls: 0, triangles: 0 } } },
     }),
 }))
@@ -18,6 +24,7 @@ vi.mock('./useCoverTexture.js', () => ({ useCoverTexture: () => null }))
 
 import { SelectionProvider, useShelfSelection } from './SelectionContext.jsx'
 import {
+  KeyLight,
   MovingCase,
   createCaseHandlers,
   sectionForClick,
@@ -258,6 +265,21 @@ describe('a click in the whole room', () => {
     expect(label.hide).toHaveBeenCalled()
   })
 
+  it('hides the hover label when a click selects a case', () => {
+    const label = { show: vi.fn(), hide: vi.fn() }
+    const actions = actionsSpy()
+    const h = createCaseHandlers({
+      rig,
+      actions,
+      getSelected: () => null,
+      sectionFor: () => null,
+      label,
+    })
+    h.onClick(event(onInstance('g3')))
+    expect(label.hide).toHaveBeenCalled()
+    expect(actions.select).toHaveBeenCalledWith('g3')
+  })
+
   it('shows no label while a case is selected', () => {
     const label = { show: vi.fn(), hide: vi.fn() }
     const h = createCaseHandlers({
@@ -400,5 +422,19 @@ describe('disposal', () => {
     expect(moving.group.children).toHaveLength(0)
     own.dispose()
     expect(freed).toHaveBeenCalled()
+  })
+})
+
+describe('KeyLight', () => {
+  it('leaves a live light in the scene after StrictMode mounts it twice', () => {
+    frames.scene = new THREE.Scene()
+    const { unmount } = render(
+      <StrictMode>
+        <KeyLight show={{ current: new Map() }} />
+      </StrictMode>,
+    )
+    expect(frames.scene.children).toHaveLength(1)
+    unmount()
+    expect(frames.scene.children).toHaveLength(0)
   })
 })

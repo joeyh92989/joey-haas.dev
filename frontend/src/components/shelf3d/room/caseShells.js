@@ -248,15 +248,20 @@ export function showDistance(fovDegrees, tall, near, fill = 0.6) {
 /** The record sheet's panel on a wide stage: `w-80` (320 px) and its 12 px inset (`RoomPanel`); the case stays clear of it. */
 export const SHEET_WIDTH_PX = 320
 export const SHEET_PANEL_PX = SHEET_WIDTH_PX + 12
-/** A stage is wide enough for the side panel above this aspect. */
-const PANEL_ASPECT = 1.2
+/**
+ * Below `lg` the sheet is a bottom sheet of up to 64% of the viewport: the
+ * case floats in the free top part, this share of the frame's height, with its
+ * middle at the middle of that part.
+ */
+const SHEET_FREE = 0.34
 
 /**
  * Where a shown case floats, in camera terms: `dist` in front of the eye, so
  * its tall side fills about `fill` of the stage's height, then `right` and `up`
  * (world units at that distance). On a wide stage the case is centred in the
  * part left of the panel (`SHEET_PANEL_PX`, 332 px), so `right` is -`SHEET_PANEL_PX / 2` px in
- * world units; a narrow stage (a phone: the sheet is a bottom sheet) is centred.
+ * world units; without a side panel (below `lg`: the sheet is a bottom sheet) the case
+ * is smaller and held up, in the part of the stage above the sheet.
  *
  * @param {object} input
  * @param {number} input.fov The camera's vertical field of view, degrees.
@@ -265,21 +270,32 @@ const PANEL_ASPECT = 1.2
  * @param {number} input.tall The case's tall side.
  * @param {number} input.near The camera's near plane.
  * @param {number} [input.fill] Fraction of the stage's height.
+ * @param {boolean} [input.sidePanel] The sheet is a side panel (from `lg`); otherwise a bottom sheet.
  * @returns {{ dist: number, frameH: number, right: number, up: number }}
  */
-export function showFrame({ fov, width, height, tall, near, fill = 0.6 }) {
+export function showFrame({
+  fov,
+  width,
+  height,
+  tall,
+  near,
+  fill = 0.6,
+  sidePanel = false,
+}) {
   const aspect = width / Math.max(1, height)
-  const dist = showDistance(fov, tall, near, fill)
+  // Not a side panel: a bottom sheet, so the case is smaller and held up.
+  const used = sidePanel ? fill : Math.min(fill, SHEET_FREE * 0.8)
+  const dist = showDistance(fov, tall, near, used)
   const frameH = 2 * dist * Math.tan((fov * Math.PI) / 360)
   // The frame is `frameH * aspect` wide and `width` px across: the panel's
   // half width, as a share of it, is how far the middle of the free part sits
   // left of the frame's middle.
-  const panel = aspect > PANEL_ASPECT ? SHEET_PANEL_PX / 2 / width : 0
+  const panel = sidePanel ? SHEET_PANEL_PX / 2 / width : 0
   return {
     dist,
     frameH,
     right: panel ? -frameH * aspect * panel : 0,
-    up: frameH * 0.02,
+    up: sidePanel ? frameH * 0.02 : frameH * (0.5 - SHEET_FREE / 2),
   }
 }
 
