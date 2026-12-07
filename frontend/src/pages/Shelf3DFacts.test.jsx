@@ -7,8 +7,9 @@ import { FLAGS } from '../lib/flags.js'
 const { media } = vi.hoisted(() => ({
   media: { touchy: false, narrow: false },
 }))
+const { gl } = vi.hoisted(() => ({ gl: { ok: true } }))
 vi.mock('../lib/webgl.js', () => ({
-  hasWebGL: () => true,
+  hasWebGL: () => gl.ok,
   isSoftwareGL: () => false,
 }))
 vi.mock('../lib/useMediaQuery.js', () => ({
@@ -33,6 +34,7 @@ beforeEach(() => {
   FLAGS.shelf3dRoom = 'on'
   media.touchy = false
   media.narrow = false
+  gl.ok = true
 })
 afterEach(() => {
   cleanup()
@@ -95,7 +97,7 @@ const facts = () => screen.queryByRole('region', { name: 'In the room' })
 const line = '109 owned, 58 of them finished, 9 this year'
 
 describe('the room text without the rail (#778)', () => {
-  it('shows at 900 px, under the stage and before the strip', () => {
+  it('shows at 900 px, under the stage and after the strip', () => {
     media.narrow = true
     mount()
     const block = facts()
@@ -108,7 +110,7 @@ describe('the room text without the rail (#778)', () => {
       stage.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
-      block.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING,
+      strip.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 
@@ -125,5 +127,25 @@ describe('the room text without the rail (#778)', () => {
       screen.getByRole('navigation', { name: 'Zoom to a place in the room' }),
     ).toBeInTheDocument()
     expect(facts()).toBeNull()
+  })
+
+  it('shows beside the poster when there is no WebGL, at 1024 px and up too', () => {
+    gl.ok = false
+    mount()
+    expect(
+      screen.getByRole('img', { name: /cozy bedroom at dusk/ }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('navigation', { name: 'Zoom to a place in the room' }),
+    ).toBeNull()
+    expect(facts()).toHaveTextContent(line)
+  })
+
+  it('is not rendered when the room flag is off (the old scene)', () => {
+    FLAGS.shelf3dRoom = 'off'
+    media.narrow = true
+    mount()
+    expect(facts()).toBeNull()
+    expect(document.querySelector('[data-room-facts]')).toBeNull()
   })
 })

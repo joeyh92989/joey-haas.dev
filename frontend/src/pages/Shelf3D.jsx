@@ -765,14 +765,14 @@ function ShelfBody({
                   )}
                 </div>
               )}
-              {room && !poster && !checking && !railed && (
+              {!checking && <RoomStrip items={roomItems} />}
+              {room && !checking && !railed && (
                 <RoomFacts
                   playing={playing}
                   cartridge={cartridge}
                   figures={figures}
                 />
               )}
-              {!checking && <RoomStrip items={roomItems} />}
               {room && touchy && !poster && !checking && (
                 <p className="mt-2 text-sm text-muted-foreground">
                   {shelf3dCopy.touchHint}

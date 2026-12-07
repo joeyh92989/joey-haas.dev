@@ -4,7 +4,7 @@ import { figuresLine } from '../../lib/shelfFigures.js'
 /**
  * The room's text without the rail (#778): what the TV, the console and the
  * tally board say, for a coarse pointer or a viewport under 1024 px, where
- * those objects cannot be opened. The rail's notes, as labelled rows. A row
+ * those objects cannot be opened, and beside the poster. The rail's notes, as labelled rows. A row
  * without a value is left out; with none, nothing renders.
  *
  * @param {object} props
@@ -25,12 +25,12 @@ export default function RoomFacts({
   if (rows.length === 0) return null
   return (
     <section aria-labelledby="shelf3d-facts" data-room-facts className="mt-3">
-      <h2
+      <p
         id="shelf3d-facts"
         className="mb-1 font-sans text-xs font-semibold uppercase tracking-wide text-muted-foreground"
       >
         {shelf3dRail.factsHeading}
-      </h2>
+      </p>
       <dl className="m-0 flex flex-col gap-1 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="flex flex-col sm:flex-row sm:gap-2">
