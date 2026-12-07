@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import RoomStageUi from './RoomStageUi.jsx'
 import { SelectionProvider, useShelfSelection } from './SelectionContext.jsx'
@@ -124,5 +124,18 @@ describe('RoomStageUi', () => {
         /min-h-11|h-11/,
       )
     }
+  })
+
+  it('widens the camera while the bottom sheet is open, and only when staged', () => {
+    const a = setup({})
+    expect(a.stage.sheetRef.current).toBe(false)
+    fireEvent.click(screen.getByText('pull1'))
+    act(() => screen.getByRole('button', { name: 'Show' }).click())
+    expect(a.stage.sheetRef.current).toBe(true)
+    cleanup()
+    expect(a.stage.sheetRef.current).toBe(false)
+    const b = setup({ staged: false })
+    fireEvent.click(screen.getByText('pull1'))
+    expect(b.stage.sheetRef.current).toBe(false)
   })
 })

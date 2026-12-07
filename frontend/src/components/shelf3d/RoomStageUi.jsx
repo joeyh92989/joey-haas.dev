@@ -46,6 +46,12 @@ export default function RoomStageUi({
       dimmed ? null : (items.find((item) => item.id === hoveredId) ?? null),
     [items, hoveredId, dimmed],
   )
+  // The bottom sheet (a staged canvas is the phone's) widens the camera.
+  const sheet = staged && selectedId != null
+  useEffect(() => {
+    stage.setSheet(sheet)
+    return () => stage.setSheet(false)
+  }, [stage, sheet])
   if (!staged) return null
   const shelf = view === 'shelf'
   const step = (dir) => {

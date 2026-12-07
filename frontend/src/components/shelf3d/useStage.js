@@ -35,7 +35,11 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     targetRef: { current: null },
     stagedRef: { current: false },
     invalidateRef: { current: null },
+    /** `RoomCamera` writes whether a camera move is under way (a pick waits for it). */
+    cameraRef: { current: { moving: false } },
     touchRef: { current: false },
+    /** The phone's bottom sheet is open: the camera widens (`sheetView`). */
+    sheetRef: { current: false },
     /** Whether the shelf view is on (a staged canvas on its shelf stage). */
     inShelf: () =>
       stage.stagedRef.current &&
@@ -57,6 +61,10 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     setInvalidate(fn) {
       stage.invalidateRef.current = fn
     },
+    /** `RoomCamera` reports each frame whether a move is under way. */
+    setCameraMoving(moving) {
+      stage.cameraRef.current.moving = moving
+    },
     /**
      * The desktop zoom target's id (`room/targets.js`), or null for the whole
      * room. The page owns it (the URL's `at`); this hands it to the camera.
@@ -75,6 +83,11 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
       if (stage.viewRef.current === next) return
       stage.viewRef.current = next
       setViewState(next)
+      stage.invalidateRef.current?.()
+    },
+    setSheet(next) {
+      if (stage.sheetRef.current === next) return
+      stage.sheetRef.current = next
       stage.invalidateRef.current?.()
     },
     setTouch(next) {

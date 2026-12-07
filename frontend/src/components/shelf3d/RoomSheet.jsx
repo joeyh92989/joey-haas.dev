@@ -2,38 +2,45 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { shelf3dCopy } from '../../content/shelf3d.js'
 import { cx } from '../../lib/cx.js'
+import { releaseFact } from '../../lib/recordFacts.js'
 import { statusLabel } from '../../lib/shelf.js'
 import { itemPath } from '../../lib/spinePaths.js'
-import CoverImage from '../CoverImage.jsx'
+import { CAPTION } from '../detail-classes.js'
 import Rating from '../Rating.jsx'
-import RecordCard from '../RecordCard.jsx'
 import StatusMark from '../StatusMark.jsx'
+import RoomPanel from './RoomPanel.jsx'
+import { sheetFacts, verdictWords } from './room/sheetFacts.js'
 
 const BTN =
-  'inline-flex min-h-11 items-center justify-center border border-line-card bg-surface px-4 py-2 text-sm text-foreground hover:bg-(--accent-soft) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) disabled:cursor-not-allowed disabled:border-dashed disabled:text-muted-foreground disabled:hover:bg-surface md:min-h-9'
+  'inline-flex min-h-11 items-center justify-center border border-line-card bg-surface px-4 py-2 text-sm text-foreground hover:bg-(--accent-soft) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) disabled:cursor-not-allowed disabled:border-dashed disabled:text-muted-foreground disabled:hover:bg-surface lg:min-h-9'
 const PRIMARY =
-  'inline-flex min-h-11 items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground no-underline hover:opacity-90 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) md:min-h-9'
+  'inline-flex min-h-11 flex-[1_1_100%] items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground no-underline hover:opacity-90 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) lg:min-h-9'
+
+export const SHEET_TITLE_ID = 'shelf3d-drawer-title'
 
 /**
- * The selected game's card beside the 3D scene: a labelled region, not a
- * dialog, so the scene stays usable and nothing traps focus. Focus moves to
- * the heading when the drawer mounts (not on Previous/Next, so a reader can
- * keep pressing Next); Escape or Close calls `onClose`, then `returnFocus`.
+ * The picked game's mini record sheet: the game page's record, cut down to
+ * what a drawer holds. A labelled region, not a dialog, so the scene stays
+ * usable and nothing traps focus. Over the stage it is a 320 px panel on the
+ * right (lg and up) or a bottom sheet (below lg). Escape or Close calls
+ * `onClose`, then `returnFocus`. Focus moves to the heading on mount unless
+ * `focusOnMount` is off, and never on Previous/Next, so a reader can keep
+ * pressing Next.
  *
  * @param {object} props
- * @param {object} props.item The game (`id`, `slug`, `title`, `status`,
- *   `cover_url`, and optionally `rating`, `year`, `creator`).
+ * @param {object} props.item The game: `title`, `status`, `type`, `platform`,
+ *   `creator`, `rating`, `take`, `favorite`, the release and play dates, `tags`.
  * @param {number} props.number Its catalogue number.
  * @param {string|null} [props.prevId] Previous visible game; null disables.
  * @param {string|null} [props.nextId] Next visible game; null disables.
  * @param {(id: string) => void} props.onSelect Previous/Next.
  * @param {() => void} props.onClose
- * @param {() => void} [props.returnFocus] Called after `onClose`: puts focus
- *   back where it came from (the list option or the canvas wrapper).
- * @param {boolean} [props.focusOnMount] Focus the heading on mount (default
- *   true); the page turns it off so arrowing the list never loses focus.
+ * @param {() => void} [props.returnFocus] Called after `onClose`.
+ * @param {boolean} [props.focusOnMount] Default true; the page turns it off so
+ *   arrowing the list never loses focus.
+ * @param {'stage'|'inline'} [props.placement] See `RoomPanel`.
  */
-export default function InspectDrawer({
+export default function RoomSheet({
   item,
   number,
   prevId = null,
@@ -42,6 +49,7 @@ export default function InspectDrawer({
   onClose,
   returnFocus,
   focusOnMount = true,
+  placement = 'stage',
 }) {
   const headingRef = useRef(null)
   const prevRef = useRef(null)
@@ -66,56 +74,98 @@ export default function InspectDrawer({
     returnFocus?.()
   }
 
-  const meta = [item.year, item.creator].filter(Boolean).join(' · ')
+  const release = releaseFact(item)
+  const line = [release && `${release.label} ${release.value}`, item.creator]
+    .filter(Boolean)
+    .join(' · ')
+  const none = verdictWords(item)
 
   return (
-    <RecordCard
+    <RoomPanel
+      labelledBy={SHEET_TITLE_ID}
       number={number}
-      label={
-        <StatusMark status={item.status}>
-          {statusLabel(item.status, item.type)}
-        </StatusMark>
+      placement={placement}
+      strip={
+        <span className="flex items-center gap-3">
+          <StatusMark status={item.status}>
+            {statusLabel(item.status, item.type)}
+          </StatusMark>
+          {item.favorite && (
+            <span
+              className="leading-none text-(--rating)"
+              role="img"
+              aria-label="Favorite"
+            >
+              ♥
+            </span>
+          )}
+        </span>
       }
-      role="region"
-      aria-labelledby="shelf3d-drawer-title"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
-          // Handled here: keeps the window's Escape (deselect) from also
-          // firing, and the focus return from racing it.
+          // Handled here: keeps the window's Escape (the next layer, the
+          // zoom) from also firing, and the focus return from racing it.
           event.stopPropagation()
           event.preventDefault()
           close()
         }
       }}
     >
-      <div className="flex flex-col gap-4 p-4">
-        <div className="flex gap-4">
-          <div className="w-24 shrink-0">
-            <CoverImage src={item.cover_url} type="game" alt="" />
-          </div>
-          <div className="flex min-w-0 flex-col gap-2">
-            <h2
-              id="shelf3d-drawer-title"
-              ref={headingRef}
-              tabIndex={-1}
-              className="m-0 text-xl focus:outline-none"
-            >
-              {item.title}
-            </h2>
-            {meta && (
-              <p className="m-0 text-sm text-muted-foreground">{meta}</p>
-            )}
-            <Rating rating={item.rating} />
-          </div>
+      <div className="flex flex-col gap-3 p-4">
+        <div className="min-w-0">
+          <h2
+            id={SHEET_TITLE_ID}
+            ref={headingRef}
+            tabIndex={-1}
+            className="m-0 text-2xl [overflow-wrap:anywhere] focus:outline-none max-lg:text-xl"
+          >
+            {item.title}
+          </h2>
+          {line && (
+            <p className="m-0 mt-1 text-[0.8125rem] text-muted-foreground">
+              {line}
+            </p>
+          )}
         </div>
-        <Link to={itemPath(item)} className={PRIMARY}>
-          {shelf3dCopy.drawerOpen}
-        </Link>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 border-t border-line-card pt-3">
+          {none ? (
+            <p className="m-0 text-sm text-muted-foreground">{none}</p>
+          ) : (
+            <p className="m-0 flex items-baseline gap-1.5">
+              <Rating rating={item.rating} size="large" />
+              <span
+                aria-hidden="true"
+                className="text-xs text-muted-foreground"
+              >
+                out of 10
+              </span>
+            </p>
+          )}
+          {item.take && (
+            <blockquote className="m-0 min-w-0 border-l-[3px] border-l-(--accent) pl-3 font-heading text-base leading-snug text-foreground italic [overflow-wrap:anywhere]">
+              {item.take}
+            </blockquote>
+          )}
+        </div>
+        <dl className="m-0">
+          {sheetFacts(item).map(([label, value]) => (
+            <div
+              key={label}
+              className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 border-t border-line-card py-1.5"
+            >
+              <dt className={cx(CAPTION, 'leading-relaxed')}>{label}</dt>
+              <dd className="m-0 text-sm text-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={itemPath(item)} className={PRIMARY}>
+            {shelf3dCopy.drawerOpen}
+          </Link>
           <button
             type="button"
             ref={prevRef}
-            className={cx(BTN)}
+            className={BTN}
             disabled={!prevId}
             onClick={() => onSelect(prevId)}
           >
@@ -124,7 +174,7 @@ export default function InspectDrawer({
           <button
             type="button"
             ref={nextRef}
-            className={cx(BTN)}
+            className={BTN}
             disabled={!nextId}
             onClick={() => onSelect(nextId)}
           >
@@ -135,6 +185,6 @@ export default function InspectDrawer({
           </button>
         </div>
       </div>
-    </RecordCard>
+    </RoomPanel>
   )
 }

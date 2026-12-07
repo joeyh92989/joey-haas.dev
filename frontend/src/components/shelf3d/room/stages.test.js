@@ -11,6 +11,8 @@ import {
   panAfterDrag,
   shelfBounds,
   shelfView,
+  sheetView,
+  SHEET_WIDEN,
   startMove,
   stepCamera,
   stepId,
@@ -237,5 +239,15 @@ describe('stepCamera', () => {
     expect(easeInOut(0)).toBe(0)
     expect(easeInOut(1)).toBe(1)
     expect(easeInOut(0.5)).toBeCloseTo(0.5)
+  })
+})
+
+describe('sheetView', () => {
+  it('widens the frame a little and keeps everything else', () => {
+    const view = { tx: 1, ty: 2, tz: 3, a: 14, pitch: 6, halfW: 2.5 }
+    const wide = sheetView(view)
+    expect(wide).toEqual({ ...view, halfW: 2.5 * SHEET_WIDEN })
+    expect(SHEET_WIDEN).toBeGreaterThan(1)
+    expect(SHEET_WIDEN).toBeLessThan(1.3)
   })
 })

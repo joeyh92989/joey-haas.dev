@@ -7,7 +7,7 @@ import PageHeader from '../components/PageHeader.jsx'
 import ResultBar from '../components/ResultBar.jsx'
 import ShelfToolbar from '../components/ShelfToolbar.jsx'
 import { Input } from '../components/ui/input.jsx'
-import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
+import RoomSheet from '../components/shelf3d/RoomSheet.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
 import RoomStrip from '../components/shelf3d/RoomStrip.jsx'
@@ -314,15 +314,6 @@ function ShelfBody({
     }
     setGame(selectedKey)
   }, [selectedKey, setGame])
-  // A phone has the drawer under the stage: after a pick on the canvas, bring
-  // it into view only if it is off screen ('nearest' never recentres).
-  const drawerBox = useRef(null)
-  useEffect(() => {
-    if (!room || !selectedId || origin.current !== 'stage') return
-    if (window.matchMedia?.('(min-width: 768px)').matches) return
-    drawerBox.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [room, selectedId])
-
   // Show on the pick bar removes the button that had focus: put it on the
   // drawer's title, not the body. A pick from the list or a key keeps its focus.
   useEffect(() => {
@@ -339,7 +330,8 @@ function ShelfBody({
   const canvasLayer = useRef(null)
   const canvasReady = useCanvasReady(canvasLayer, !poster && !checking)
   // The stage is full width at 16:9 (3:4 on a phone) with the room on, and the
-  // drawer overlays its right edge on a desktop; with it off the old two columns.
+  // sheet overlays its right edge from lg up (a bottom sheet below); with the
+  // room off the old two columns.
   const stageBlock = (
     <ShelfErrorBoundary fallback={fallback}>
       <div
@@ -455,12 +447,13 @@ function ShelfBody({
       </div>
     ) : null
   const drawer = selected ? (
-    <InspectDrawer
+    <RoomSheet
       item={selected}
       number={numbers.get(selected.id)}
       prevId={index > 0 ? visible[index - 1].id : null}
       nextId={index < visible.length - 1 ? visible[index + 1].id : null}
       focusOnMount={false}
+      placement={room ? 'stage' : 'inline'}
       onSelect={select}
       onClose={deselect}
       returnFocus={() => {
@@ -639,14 +632,7 @@ function ShelfBody({
                   {shelf3dCopy.touchHint}
                 </p>
               )}
-              {selected && (
-                <div
-                  ref={drawerBox}
-                  className="mt-4 md:absolute md:right-3 md:top-3 md:z-10 md:mt-0 md:w-[22rem]"
-                >
-                  {drawer}
-                </div>
-              )}
+              {drawer}
             </div>
           </div>
           {listBlock}

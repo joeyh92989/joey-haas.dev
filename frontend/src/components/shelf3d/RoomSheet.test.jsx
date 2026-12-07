@@ -1,9 +1,16 @@
 import '@testing-library/jest-dom'
-import { fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { axeViolations } from '../../lib/axe.test-util.js'
-import InspectDrawer from './InspectDrawer.jsx'
+import RoomSheet from './RoomSheet.jsx'
+import { SelectionProvider } from './SelectionContext.jsx'
 
 const item = {
   id: 'abc',
@@ -25,7 +32,7 @@ function setup(props = {}) {
   }
   const view = render(
     <MemoryRouter>
-      <InspectDrawer
+      <RoomSheet
         item={item}
         number={7}
         prevId="p"
@@ -38,22 +45,88 @@ function setup(props = {}) {
   return { ...handlers, ...view }
 }
 
-describe('InspectDrawer', () => {
-  it('is a region labelled by the title and shows every field', () => {
-    setup()
+describe('RoomSheet', () => {
+  it('is a region labelled by the title with the strip, line and verdict', () => {
+    setup({ item: { ...item, favorite: true, release_date: '2020-09-17' } })
     const region = screen.getByRole('region', { name: 'Hades' })
-    expect(region).toHaveTextContent('No. 007')
-    expect(region).toHaveTextContent('Finished')
-    expect(region).toHaveTextContent('2020')
-    expect(region).toHaveTextContent('Supergiant Games')
+    const strip = region.querySelector('[data-strip]')
+    expect(strip).toHaveTextContent('No. 007')
+    expect(strip).toHaveTextContent('Finished')
+    expect(within(strip).getByRole('img', { name: 'Favorite' })).toBeVisible()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Hades' }),
+    ).toBeInTheDocument()
+    expect(region).toHaveTextContent('Released Sep 17, 2020 · Supergiant Games')
     expect(screen.getByRole('img', { name: '9 out of 10' })).toBeInTheDocument()
+    expect(region.querySelector('img:not([role])')).toBeNull()
   })
 
-  it('leaves out rating, year and creator when absent', () => {
-    setup({ item: { ...item, rating: null, year: null, creator: null } })
+  it('reads the year alone, "Coming" for a future date, and omits the heart', () => {
+    setup({ item: { ...item, release_date: null } })
+    expect(screen.getByRole('region')).toHaveTextContent('Released 2020')
+    expect(screen.queryByRole('img', { name: 'Favorite' })).toBeNull()
+    cleanup()
+    setup({
+      item: { ...item, release_date: '2099-03-01', release_precision: 'month' },
+    })
+    expect(screen.getByRole('region')).toHaveTextContent('Coming March 2099')
+  })
+
+  it('shows the take as a quote beside the rating, and hides it when unset', () => {
+    setup({ item: { ...item, take: 'Dying is the point.' } })
+    expect(screen.getByRole('blockquote')).toHaveTextContent(
+      'Dying is the point.',
+    )
+    cleanup()
+    setup()
+    expect(screen.queryByRole('blockquote')).toBeNull()
+  })
+
+  it('says why there is no rating', () => {
+    setup({ item: { ...item, rating: null, status: 'backlog' } })
+    expect(screen.getByText('Not played yet')).toBeVisible()
     expect(screen.queryByRole('img', { name: /out of 10/ })).toBeNull()
-    expect(screen.getByRole('region')).not.toHaveTextContent('2020')
-    expect(screen.getByRole('region')).not.toHaveTextContent('Supergiant')
+    cleanup()
+    setup({ item: { ...item, rating: null } })
+    expect(screen.getByText('Not rated yet')).toBeVisible()
+  })
+
+  it('lists at most three facts', () => {
+    setup({
+      item: {
+        ...item,
+        platform: 'Nintendo Switch',
+        physical_format: 'game_card',
+        finished_at: '2026-06-12',
+        times_completed: 2,
+        last_played_on: '2026-07-01',
+        tags: [{ group: 'play_style', tag: 'roguelike' }],
+      },
+    })
+    const terms = screen.getAllByRole('term').map((t) => t.textContent)
+    expect(terms).toEqual(['My copy', 'Play style', 'Finished'])
+    expect(screen.getByRole('region')).toHaveTextContent(
+      'Nintendo Switch, game card',
+    )
+    expect(screen.getByRole('region')).toHaveTextContent(
+      'Jun 12, 2026, 2 times',
+    )
+  })
+
+  it('is a bottom sheet below lg and a panel from lg, never a dialog', () => {
+    setup()
+    const region = screen.getByRole('region')
+    expect(region).toHaveClass('max-h-[64dvh]', 'fixed', 'lg:w-80')
+    expect(region).toHaveClass('pb-[env(safe-area-inset-bottom)]')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    cleanup()
+    setup({ placement: 'inline' })
+    expect(screen.getByRole('region')).not.toHaveClass('fixed')
+  })
+
+  it('has no cover image', () => {
+    setup({ item: { ...item, cover_url: 'https://x/y.jpg' } })
+    expect(document.querySelector('img')).toBeNull()
   })
 
   it('links to the game page', () => {
@@ -71,7 +144,7 @@ describe('InspectDrawer', () => {
     expect(onSelect).toHaveBeenLastCalledWith('n')
     rerender(
       <MemoryRouter>
-        <InspectDrawer
+        <RoomSheet
           item={item}
           number={7}
           prevId={null}
@@ -102,7 +175,7 @@ describe('InspectDrawer', () => {
     next.focus()
     rerender(
       <MemoryRouter>
-        <InspectDrawer
+        <RoomSheet
           item={{ ...item, id: 'z', slug: 'z', title: 'Zed' }}
           number={8}
           prevId="p"
@@ -131,7 +204,7 @@ describe('InspectDrawer', () => {
     screen.getByRole('button', { name: 'Next' }).focus()
     rerender(
       <MemoryRouter>
-        <InspectDrawer
+        <RoomSheet
           item={item}
           number={7}
           prevId="p"
@@ -149,7 +222,7 @@ describe('InspectDrawer', () => {
     screen.getByRole('button', { name: 'Previous' }).focus()
     rerender(
       <MemoryRouter>
-        <InspectDrawer
+        <RoomSheet
           item={item}
           number={7}
           prevId={null}
@@ -167,7 +240,7 @@ describe('InspectDrawer', () => {
     screen.getByRole('button', { name: 'Previous' }).focus()
     rerender(
       <MemoryRouter>
-        <InspectDrawer
+        <RoomSheet
           item={item}
           number={7}
           prevId={null}
@@ -178,5 +251,27 @@ describe('InspectDrawer', () => {
       </MemoryRouter>,
     )
     expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus()
+  })
+
+  it('Escape closes the sheet and the same press does not zoom out', () => {
+    const onZoomOut = vi.fn()
+    const onClose = vi.fn()
+    render(
+      <MemoryRouter>
+        <SelectionProvider zoomed onZoomOut={onZoomOut}>
+          <RoomSheet
+            item={item}
+            number={7}
+            onSelect={() => {}}
+            onClose={onClose}
+          />
+        </SelectionProvider>
+      </MemoryRouter>,
+    )
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Close' }), {
+      key: 'Escape',
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onZoomOut).not.toHaveBeenCalled()
   })
 })

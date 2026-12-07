@@ -44,6 +44,19 @@ export function caseZ(plan, id) {
   return entry && entry.row >= 0 ? plan.shelfZ + entry.home[0] : null
 }
 
+/** How much wider the phone's frame gets while the bottom sheet is open. */
+export const SHEET_WIDEN = 1.18
+
+/**
+ * The phone's view with the bottom sheet open: a little wider, so the picked
+ * case rests in the part of the stage above the sheet.
+ *
+ * @param {{ halfW: number }} view A view (`tx ty tz a pitch halfW`).
+ */
+export function sheetView(view) {
+  return { ...view, halfW: view.halfW * SHEET_WIDEN }
+}
+
 /** Clamps a pan (world z) to the bookcase, so the frame stays on it. */
 export function clampPan(bounds, z) {
   if (!bounds) return z
