@@ -92,7 +92,10 @@ export default function RoomWantList({
   }, [focusOnMount])
 
   // Escape closes the panel, unless another layer took the key or a text
-  // field has focus. Kept in a ref so the listener is added once.
+  // field has focus. It takes the key (`preventDefault`, and in the capture
+  // phase so it runs first however the listeners were added), so the selection's
+  // own Escape handler leaves it alone: one press steps back one layer. Kept in
+  // a ref so the listener is added once.
   const close = useRef(onClose)
   useEffect(() => {
     close.current = onClose
@@ -101,10 +104,11 @@ export default function RoomWantList({
     function onKeyDown(event) {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (inTextField(event.target)) return
+      event.preventDefault()
       close.current()
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [])
 
   return (

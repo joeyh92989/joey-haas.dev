@@ -20,24 +20,32 @@ const WantContext = createContext(null)
  * null until a body has arrived; `notOnCartridge` the games the panel names
  * but does not list.
  *
- * @param {{ children: import('react').ReactNode }} props
+ * Always rendered by the page, so the tree under it keeps its place when the
+ * room's flag resolves: `enabled` false makes no read and gives `useRoomWant`
+ * null.
+ *
+ * @param {{ enabled?: boolean, children: import('react').ReactNode }} props
  */
-export function RoomWantProvider({ children }) {
-  const read = useSnapshotThenLive('next')
+export function RoomWantProvider({ enabled = true, children }) {
+  const read = useSnapshotThenLive('next', { enabled })
   const { data, failed, retry } = read
   const value = useMemo(() => {
+    if (!enabled) return null
     const groups = wantGroups(data, []).filter((group) =>
       ROOM_KEYS.includes(group.key),
     )
     const size = (key) => (Array.isArray(data?.[key]) ? data[key].length : 0)
+    // The box counts what the panel lists, from the same groups.
+    const inGroup = (key) =>
+      groups.find((group) => group.key === key)?.rows.length ?? 0
     return {
       groups,
       total: groups.reduce((sum, group) => sum + group.rows.length, 0),
       counts: data
         ? {
-            buy_now: size('buy_now'),
-            preorders: size('preorders'),
-            later: size('later'),
+            buy_now: inGroup('buy_now'),
+            preorders: inGroup('preorders'),
+            later: inGroup('later'),
           }
         : null,
       notOnCartridge: size('not_on_cartridge'),
@@ -46,7 +54,7 @@ export function RoomWantProvider({ children }) {
       hasData: data != null,
       retry,
     }
-  }, [data, failed, retry])
+  }, [enabled, data, failed, retry])
   return <WantContext.Provider value={value}>{children}</WantContext.Provider>
 }
 

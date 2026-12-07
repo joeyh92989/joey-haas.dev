@@ -93,7 +93,11 @@ export default function RoomCamera({ stage = null }) {
     const { camera } = state
     const aspect = size.width / Math.max(1, size.height)
     const inShelf = !!stage?.inShelf()
-    const { key, base, view: goal } = cameraGoal({
+    const {
+      key,
+      base,
+      view: goal,
+    } = cameraGoal({
       inShelf,
       target: stage?.activeTarget() ?? null,
       bounds: stage?.boundsRef.current ?? null,

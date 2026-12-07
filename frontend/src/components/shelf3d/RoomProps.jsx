@@ -125,7 +125,9 @@ export default function RoomProps({
         if (cancelled || built.current?.board !== board) return
         fontsDone.current.add(board)
         board.paint(
-          hasFigures ? { owned, finished, finishedThisYear, finishedOwned } : null,
+          hasFigures
+            ? { owned, finished, finishedThisYear, finishedOwned }
+            : null,
           theme,
           true,
         )

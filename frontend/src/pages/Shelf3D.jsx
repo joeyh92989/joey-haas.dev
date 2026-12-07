@@ -7,7 +7,7 @@ import PageHeader from '../components/PageHeader.jsx'
 import ResultBar from '../components/ResultBar.jsx'
 import ShelfToolbar from '../components/ShelfToolbar.jsx'
 import { Input } from '../components/ui/input.jsx'
-import RoomSheet from '../components/shelf3d/RoomSheet.jsx'
+import RoomSheet, { SHEET_TITLE_ID } from '../components/shelf3d/RoomSheet.jsx'
 import RoomWantList from '../components/shelf3d/RoomWantList.jsx'
 import {
   RoomWantProvider,
@@ -53,6 +53,7 @@ import { useFlag } from '../lib/flags.js'
 import { shelfFigures } from '../lib/shelfFigures.js'
 import { layoutShelf } from '../lib/shelf3dLayout.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
+import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion.js'
 import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
@@ -228,16 +229,18 @@ export default function Shelf3D() {
   )
 }
 
-/** The want list's data, read only while the room is on. */
+/**
+ * The want list's data, read only while the room is on. The provider is always
+ * there, so the tree under it keeps its place when the room's flag resolves.
+ */
 function WantSource({ room, children }) {
-  return room ? <RoomWantProvider>{children}</RoomWantProvider> : children
+  return <RoomWantProvider enabled={room}>{children}</RoomWantProvider>
 }
 
 const NO_SECTIONS = []
 const NO_ENTRIES = []
 const STAGE_ID = 'shelf3d-stage'
 const LIST_ID = 'shelf3d-list'
-const TITLE_ID = 'shelf3d-drawer-title'
 
 // Memoised: ShelfBody re-renders on every hover (it reads the selection
 // context), and the canvas tree only needs to follow its own props.
@@ -337,6 +340,15 @@ function ShelfBody({
   const origin = useRef('stage')
   const index = visible.findIndex((item) => item.id === selectedId)
   const selected = index >= 0 ? visible[index] : null
+  // Previous and Next walk the shelf the viewer is looking at: in the room,
+  // the bookcase's own order (the games the room stands, as `RoomScene` gets
+  // them); on the cards and the plain scene, the page's sort.
+  const walk = useMemo(() => {
+    if (!room) return visible
+    const shown = new Set(visible.map((item) => item.id))
+    return (zoomOff ? ordered : roomItems).filter((item) => shown.has(item.id))
+  }, [room, zoomOff, ordered, roomItems, visible])
+  const walkIndex = walk.findIndex((item) => item.id === selectedId)
   // A selection whose game left the visible list would reopen its drawer if
   // the game came back; clear it.
   const dangling = selectedId !== null && index < 0
@@ -379,7 +391,7 @@ function ShelfBody({
     if (!selectedId) return
     const active = document.activeElement
     if (active && active !== document.body) return
-    document.getElementById(TITLE_ID)?.focus({ preventScroll: true })
+    document.getElementById(SHEET_TITLE_ID)?.focus({ preventScroll: true })
   }, [selectedId])
 
   function focusList() {
@@ -388,7 +400,9 @@ function ShelfBody({
 
   // The want list shows over the stage, where the sheet would: on a desktop
   // when the camera is on the box, on a phone when its button opened it. A
-  // picked game's sheet takes the place (Escape puts the list back).
+  // picked game's sheet takes the place, and a pick ends the list (it clears
+  // the phone's flag; a desktop pick takes the camera to its section), so
+  // closing the sheet does not bring the list back.
   const wantShown =
     room &&
     want != null &&
@@ -407,6 +421,30 @@ function ShelfBody({
     setWantOpen(false)
     if (target === 'want') onTarget(null)
   }
+  // Below lg the sheet (and the phone's want list) is fixed over the bottom of
+  // the viewport, up to 64% of it. On an unscrolled phone the stage starts
+  // well down the page, so the case would sit under the sheet: when one opens,
+  // the stage's top goes to the top of the viewport. A pick made from the list
+  // is the reader's own scroll, left alone; Previous and Next do not scroll
+  // again (the sheet stays open).
+  const sidePanel = useMediaQuery('(min-width: 1024px)')
+  const reduced = usePrefersReducedMotion()
+  const sheetOpen =
+    room &&
+    !poster &&
+    !checking &&
+    !sidePanel &&
+    (selected != null || wantShown)
+  useEffect(() => {
+    if (!sheetOpen) return
+    if (selected != null && origin.current === 'list') return
+    document.getElementById(STAGE_ID)?.scrollIntoView?.({
+      block: 'start',
+      behavior: reduced ? 'auto' : 'smooth',
+    })
+    // Once per opening: only the sheet's opening and closing matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheetOpen])
   const wantPanel = wantShown ? (
     <RoomWantList
       want={want}
@@ -541,8 +579,12 @@ function ShelfBody({
     <RoomSheet
       item={selected}
       number={numbers.get(selected.id)}
-      prevId={index > 0 ? visible[index - 1].id : null}
-      nextId={index < visible.length - 1 ? visible[index + 1].id : null}
+      prevId={walkIndex > 0 ? walk[walkIndex - 1].id : null}
+      nextId={
+        walkIndex >= 0 && walkIndex < walk.length - 1
+          ? walk[walkIndex + 1].id
+          : null
+      }
       focusOnMount={false}
       placement={room ? 'stage' : 'inline'}
       onSelect={select}
@@ -573,7 +615,7 @@ function ShelfBody({
         }}
         onOpen={() => {
           origin.current = 'list'
-          document.getElementById(TITLE_ID)?.focus()
+          document.getElementById(SHEET_TITLE_ID)?.focus()
         }}
       />
     )

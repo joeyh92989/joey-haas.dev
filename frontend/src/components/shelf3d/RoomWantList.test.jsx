@@ -6,6 +6,8 @@ import { WAKING } from '../../content/status.js'
 import { axeViolations } from '../../lib/axe.test-util.js'
 import { wantGroups } from '../../lib/wantGroups.js'
 import RoomWantList from './RoomWantList.jsx'
+import { SelectionProvider, useShelfSelection } from './SelectionContext.jsx'
+import { useState } from 'react'
 
 const NEXT = {
   buy_now: [
@@ -185,5 +187,36 @@ describe('RoomWantList', () => {
   it('has no axe violations', async () => {
     const { container } = setup()
     expect(await axeViolations(container)).toEqual([])
+  })
+})
+
+describe('Escape with a pulled case', () => {
+  it('closes the panel and leaves the pulled case: one press, one layer', () => {
+    const onClose = vi.fn()
+    function Probe() {
+      const { hoveredId, hover } = useShelfSelection()
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <p data-testid="h">{String(hoveredId)}</p>
+          <button onClick={() => hover('g1')}>pull</button>
+          <button onClick={() => setOpen(true)}>open</button>
+          {open && <RoomWantList want={wantFrom(NEXT)} onClose={onClose} />}
+        </>
+      )
+    }
+    render(
+      <MemoryRouter>
+        <SelectionProvider>
+          <Probe />
+        </SelectionProvider>
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByText('pull'))
+    // The panel mounts after the provider's listener, the worse order.
+    fireEvent.click(screen.getByText('open'))
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('h').textContent).toBe('g1')
   })
 })
