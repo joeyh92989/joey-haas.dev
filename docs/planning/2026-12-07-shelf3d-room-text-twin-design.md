@@ -28,8 +28,8 @@ section).
 
 ## Spec
 
-- **Where it shows.** Only when the rail is not mounted (`railed` false in `pages/Shelf3D.jsx`),
-  and the room is on and not the poster.
+- **Where it shows.** Only when the rail is not mounted (`railed` false in `pages/Shelf3D.jsx`)
+  and the room is on, the poster included (review finding, my call).
 - **Where it sits.** Under the stage, after the strip (`RoomStrip`), so the strip stays where the
   stage's own box puts it ("the canvas arriving never moves it"). It shows whenever the room is
   on and the rail is not: a coarse pointer, under 1024 px, and beside the poster (no WebGL,
