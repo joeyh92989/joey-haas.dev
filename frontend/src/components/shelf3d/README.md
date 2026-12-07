@@ -5,6 +5,11 @@ is heavy (three.js, react-three-fiber) and must be imported only from the lazy
 `pages/Shelf3D.jsx`; `scripts/check-entry-chunk.mjs` fails the build if three
 reaches the entry chunk.
 
+**Launch (#746).** The `shelf3dRoom` flag (`lib/flags.js`) is `'on'`: every visitor gets the
+cozy room, not only signed-in admins. `Scene.jsx`, the camera presets and the other old-scene
+files below stay in the code, served only when the flag is `'off'` or `'admin'` for a signed-out
+visitor, until #720 deletes them. Rollback is one line: set the flag back to `'admin'`.
+
 ## Files
 
 | File | What |

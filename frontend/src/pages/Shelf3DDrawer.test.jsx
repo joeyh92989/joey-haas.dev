@@ -7,7 +7,8 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FLAGS } from '../lib/flags.js'
 
 const sceneProps = vi.hoisted(() => ({ last: null }))
 vi.mock('../lib/webgl.js', () => ({
@@ -79,6 +80,15 @@ function setup() {
   rerenderPage = render(page()).rerender
   return screen.getByRole('listbox')
 }
+
+// These suites cover the old scene, which the flag's off state still serves (#720 deletes it).
+const originalFlags = { ...FLAGS }
+beforeAll(() => {
+  FLAGS.shelf3dRoom = 'off'
+})
+afterAll(() => {
+  Object.assign(FLAGS, originalFlags)
+})
 
 describe('Shelf3D list and drawer', () => {
   it('opens the game named by game= in the URL on mount', () => {

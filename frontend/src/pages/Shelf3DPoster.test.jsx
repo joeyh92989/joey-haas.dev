@@ -95,6 +95,7 @@ describe('the room page: poster routing', () => {
   })
 
   it('keeps the old no-WebGL page when the room flag is off', () => {
+    FLAGS.shelf3dRoom = 'off'
     gl.ok = false
     mount({ session: 'out' })
     expect(screen.getByText(/needs WebGL/)).toBeInTheDocument()
@@ -122,6 +123,7 @@ describe('the room page: poster routing', () => {
   })
 
   it('does not show the poster to a visitor without the room flag', () => {
+    FLAGS.shelf3dRoom = 'admin'
     mount({ session: 'out', search: '?poster=1' })
     expect(screen.getByText('old scene')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /cozy bedroom/ })).toBeNull()
