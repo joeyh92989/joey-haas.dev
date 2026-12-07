@@ -27,7 +27,7 @@ export default function RoomFacts({
     <section aria-labelledby="shelf3d-facts" data-room-facts className="mt-3">
       <h2
         id="shelf3d-facts"
-        className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+        className="mb-1 font-sans text-xs font-semibold uppercase tracking-wide text-muted-foreground"
       >
         {shelf3dRail.factsHeading}
       </h2>
