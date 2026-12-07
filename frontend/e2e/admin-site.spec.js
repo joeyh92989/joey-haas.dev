@@ -330,6 +330,54 @@ function textContrast(locator) {
   })
 }
 
+// The want list's read, mocked (the suite's database has no What's next body).
+const NEXT_BODY = {
+  tonight: { up_next: null, picks: [] },
+  wanted: [],
+  buy_now: [
+    {
+      item_id: null,
+      title: 'Fixture Quest',
+      platform: 'Fixture Console',
+      cover_url: null,
+      release_date: '2020-01-01',
+      igdb_url: null,
+    },
+  ],
+  preorders: [
+    {
+      item_id: null,
+      title: 'Fixture Sequel',
+      platform: 'Fixture Console',
+      cover_url: null,
+      release_date: '2099-12-10',
+      release_precision: 'day',
+      igdb_url: null,
+    },
+  ],
+  later: [],
+  not_on_cartridge: [],
+}
+
+/**
+ * Click down the stage until `done()` is true: the canvas draws a frame at a
+ * time on software GL and the fixture has few cases, so a click on a spot may
+ * hit empty shelf. Clicks the left two thirds (the sheet takes the right).
+ */
+async function clickUntil(page, stage, done, { ys, xs }) {
+  const box = await stage.boundingBox()
+  await expect(async () => {
+    for (const y of ys) {
+      for (const x of xs) {
+        await page.mouse.move(box.x + box.width * x, box.y + box.height * y)
+        await page.mouse.click(box.x + box.width * x, box.y + box.height * y)
+        if (await done()) return
+      }
+    }
+    throw new Error('no click reached what it should')
+  }).toPass({ timeout: 40_000 })
+}
+
 // #757: the desktop zoom rail. `?quality=low` builds the canvas on software GL
 // (CI would otherwise show the poster). The fixture has no N64 games, so the
 // test adds some (one is Body Harvest, which the cartridge rule falls back to
@@ -537,6 +585,95 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await dim.click()
     await expect(dim).toHaveAttribute('aria-pressed', 'true')
   })
+  // #765: a case in a section opens the sheet; Next moves it; Escape steps back
+  // one layer at a time (the sheet, then the view). The click is on the
+  // canvas, at screen positions down the section (the cases' own positions are
+  // not exposed to the page).
+  test('3D shelf bookcase: a click on a case opens the sheet, Next, Escape layers', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const rail = await load(page, '')
+    await rail.getByRole('button', { name: 'Nintendo 64, 7 games' }).click()
+    await expect(page).toHaveURL(/[?&]at=platform-nintendo-64/)
+    const stage = page.locator('#shelf3d-stage')
+    const sheet = page.locator('[aria-labelledby="shelf3d-drawer-title"]')
+    await clickUntil(page, stage, () => sheet.isVisible(), {
+      ys: [0.35, 0.45, 0.55, 0.65, 0.3, 0.5, 0.6],
+      xs: [0.3, 0.4, 0.2, 0.5],
+    })
+    await expect(sheet).toBeVisible()
+    // The region is labelled by the game's title.
+    const title = (await sheet.getByRole('heading').textContent()).trim()
+    await expect(page.getByRole('region', { name: title })).toBeVisible()
+    await expect(
+      sheet.getByRole('link', { name: 'Open the game page' }),
+    ).toBeVisible()
+
+    await sheet.getByRole('button', { name: 'Next' }).click()
+    await expect(sheet.getByRole('heading')).not.toHaveText(title)
+
+    // Escape closes the sheet first, and the view stays.
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    await expect(page).toHaveURL(/[?&]at=platform-/)
+    // A second Escape zooms out.
+    await page.keyboard.press('Escape')
+    await expect(page).not.toHaveURL(/[?&]at=/)
+    await expect(rail.locator('[aria-current]')).toHaveText(/Whole room/)
+  })
+
+  // #765: in the whole room a click on the bookcase goes to that section, not
+  // to a game. Canvas clicks at positions over the bookcase (the room's left
+  // half); a click that hits another prop is stepped back with Escape.
+  test('3D shelf bookcase: a click on the bookcase in the whole room goes to its section', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    const rail = await load(page, '')
+    await expect(page.locator('#shelf3d-stage canvas')).toBeVisible({
+      timeout: 30_000,
+    })
+    const stage = page.locator('#shelf3d-stage')
+    const sheet = page.locator('[aria-labelledby="shelf3d-drawer-title"]')
+    await clickUntil(page, stage, () => /[?&]at=platform-/.test(page.url()), {
+      ys: [0.27, 0.32, 0.37, 0.42, 0.47],
+      xs: [0.55, 0.6, 0.65, 0.7, 0.75],
+    })
+    await expect(page).toHaveURL(/[?&]at=platform-/)
+    await expect(sheet).toHaveCount(0)
+    await expect(rail.locator('[aria-current]')).not.toHaveText(/Whole room/)
+  })
+
+  // #765: the want box. `?at=want` opens the panel; the rail's entry does too.
+  test('3D shelf want list: ?at=want and the rail entry open the Want list', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await page.route('**/api/public/next*', (route) =>
+      route.fulfill({ json: NEXT_BODY }),
+    )
+    await page.route('**/snapshot/next.json', (route) =>
+      route.fulfill({ json: NEXT_BODY }),
+    )
+    const rail = await load(page, '&at=want')
+    await expect(rail).toBeVisible({ timeout: 30_000 })
+    const panel = page.getByRole('region', { name: /^Want list/ })
+    await expect(panel).toBeVisible()
+    await expect(panel.getByRole('heading', { name: /^Out now/ })).toBeVisible()
+    await expect(panel.getByText('Fixture Quest')).toBeVisible()
+    await expect(page).toHaveURL(/[?&]at=want\b/)
+
+    // Escape closes the panel and the view.
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await expect(page).not.toHaveURL(/[?&]at=/)
+
+    // The rail's entry opens it again.
+    await rail.getByRole('button', { name: /^Want list/ }).click()
+    await expect(panel).toBeVisible()
+    await expect(page).toHaveURL(/[?&]at=want\b/)
+  })
 })
 
 // #745: the phone's stages and touch. `?quality=low` builds the canvas on
@@ -594,9 +731,12 @@ test.describe('3D shelf on a phone', () => {
     }).toPass({ timeout: 25_000 })
     await expect(bar).toContainText(/No\. \d{3}/)
     await page.getByRole('button', { name: 'Show' }).tap()
-    await expect(
-      page.locator('[aria-labelledby="shelf3d-drawer-title"]'),
-    ).toBeVisible()
+    const shown = page.locator('[aria-labelledby="shelf3d-drawer-title"]')
+    await expect(shown).toBeVisible()
+    // The sheet is a fixed bottom sheet over the page: close it, so the swipe
+    // below lands on the canvas and not on the sheet.
+    await shown.getByRole('button', { name: 'Close' }).tap()
+    await expect(shown).toHaveCount(0)
 
     // The canvas leaves vertical swipes and pinch to the browser.
     expect(
@@ -658,6 +798,78 @@ test.describe('3D shelf on a phone', () => {
         timeout: 15_000,
       })
       .toBeGreaterThan(100)
+  })
+  // #765: on a phone Show opens the sheet as a bottom sheet (a labelled region,
+  // at most 64% of the screen), and the Want list button opens the list.
+  test('3D shelf phone: Show opens a bottom sheet, and the Want list button opens the list', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    const items = JSON.parse(
+      readFileSync(
+        resolve(import.meta.dirname, 'fixtures/snapshot/items.json'),
+        'utf8',
+      ),
+    )
+    await page.route('**/snapshot/items.json', (route) =>
+      route.fulfill({ json: items }),
+    )
+    await page.route('**/api/public/items', (route) =>
+      route.fulfill({ json: items }),
+    )
+    await page.route('**/api/public/next*', (route) =>
+      route.fulfill({ json: NEXT_BODY }),
+    )
+    await page.route('**/snapshot/next.json', (route) =>
+      route.fulfill({ json: NEXT_BODY }),
+    )
+    await page.goto('/shelf/3d?quality=low')
+    const stage = page.locator('#shelf3d-stage')
+    await expect(stage.locator('canvas')).toBeVisible({ timeout: 30_000 })
+    await stage.scrollIntoViewIfNeeded()
+
+    // The Want list button, over the box in the room view.
+    const wantButton = page.getByRole('button', { name: 'Want list' })
+    await expect(wantButton).toBeVisible({ timeout: 20_000 })
+    await wantButton.tap()
+    const list = page.getByRole('region', { name: /^Want list/ })
+    await expect(list).toBeVisible()
+    await expect(list.getByRole('heading', { name: /^Out now/ })).toBeVisible()
+    const view = page.viewportSize().height
+    expect((await list.boundingBox()).height).toBeLessThanOrEqual(
+      view * 0.64 + 2,
+    )
+    await list.getByRole('button', { name: 'Close' }).tap()
+    await expect(list).toHaveCount(0)
+
+    // Browse, tap a case, Show: the sheet is a bottom sheet.
+    await page.getByRole('button', { name: 'Browse the shelf' }).tap()
+    const bar = page.getByRole('region', { name: 'Case you picked' })
+    const box = await stage.boundingBox()
+    await expect(async () => {
+      for (const y of [0.3, 0.42, 0.55, 0.68]) {
+        await page.touchscreen.tap(
+          box.x + box.width * 0.5,
+          box.y + box.height * y,
+        )
+        try {
+          await expect(bar).toBeVisible({ timeout: 1500 })
+          return
+        } catch {
+          // Empty shelf: try the next spot.
+        }
+      }
+      throw new Error('no case answered a tap')
+    }).toPass({ timeout: 25_000 })
+    await page.getByRole('button', { name: 'Show' }).tap()
+    const sheet = page.locator('[aria-labelledby="shelf3d-drawer-title"]')
+    await expect(sheet).toBeVisible()
+    const sheetBox = await sheet.boundingBox()
+    expect(sheetBox.height).toBeLessThanOrEqual(view * 0.64 + 2)
+    expect(sheetBox.y + sheetBox.height).toBeGreaterThan(view - 40)
+    await expect(
+      sheet.getByRole('link', { name: 'Open the game page' }),
+    ).toBeVisible()
   })
 })
 
