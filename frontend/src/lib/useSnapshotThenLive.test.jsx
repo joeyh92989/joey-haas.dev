@@ -46,6 +46,25 @@ afterEach(() => {
 })
 
 describe('useSnapshotThenLive', () => {
+  it('makes no read at all while disabled, and reads once enabled', async () => {
+    vi.mocked(readSnapshot).mockResolvedValue(BODY)
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => BODY })
+    vi.stubGlobal('fetch', fetchMock)
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useSnapshotThenLive('next', { enabled }),
+      { initialProps: { enabled: false } },
+    )
+    await act(async () => {})
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(readSnapshot).not.toHaveBeenCalled()
+    expect(result.current.data).toBeNull()
+    rerender({ enabled: true })
+    await waitFor(() => expect(result.current.live).toBe(true))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('paints the snapshot, then live data replaces it', async () => {
     vi.mocked(readSnapshot).mockResolvedValue({
       ...BODY,

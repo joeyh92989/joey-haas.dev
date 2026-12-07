@@ -48,6 +48,16 @@ describe('SelectionProvider', () => {
     expect(state()).toBe('null/null')
   })
 
+  it('calls onSelect with the id for each select, and for nothing else', () => {
+    const onSelect = vi.fn()
+    const { click } = setup({ onSelect })
+    click('hover')
+    click('deselect')
+    expect(onSelect).not.toHaveBeenCalled()
+    click('select')
+    expect(onSelect).toHaveBeenCalledWith(2)
+  })
+
   it('Escape deselects', () => {
     const { state, click } = setup()
     click('select')

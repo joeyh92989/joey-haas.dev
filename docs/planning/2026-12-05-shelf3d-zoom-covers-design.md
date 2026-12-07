@@ -1,10 +1,12 @@
 ---
-status: planned
+status: superseded
 kind: UI/UX
 mode: auto
 ---
 
 # 3D shelf: zoom, covers out, and parity with the cards view
+
+> Superseded by `2026-12-06-shelf3d-bookcase-design.md`: the cover wall is gone; the bookcase slide, pick and sheet replace it.
 
 Epic #708. A follow-up to the cozy room (`2026-12-05-shelf3d-cozy-room-design.md`),
 before its launch story (#746).

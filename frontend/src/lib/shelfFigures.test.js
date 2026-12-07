@@ -48,10 +48,13 @@ describe('shelfFigures', () => {
     expect(shelfFigures(stats, Date.UTC(2027, 0, 1, 8)).year).toBe(2027)
   })
 
-  it('words the board and the rail the same way', () => {
+  it("words the rail's note on the board's bases: owned games finished", () => {
     expect(figuresLine(shelfFigures(stats))).toBe(
-      '109 owned, 64 finished, 9 this year',
+      '109 owned, 58 of them finished, 9 this year',
     )
+    expect(
+      figuresLine(shelfFigures({ ...stats, finished_owned: undefined })),
+    ).toBe('109 owned, 64 of them finished, 9 this year')
   })
 })
 

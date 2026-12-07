@@ -44,7 +44,21 @@ describe('RoomRail', () => {
       within(groups[1])
         .getAllByRole('button')
         .map((b) => b.getAttribute('data-rail-id')),
-    ).toEqual(['room', 'tv', 'n64', 'dock', 'hoth', 'rug', 'board'])
+    ).toEqual(['room', 'tv', 'n64', 'board'])
+  })
+
+  it('is 168 px wide, with no dock, snow scene or rug entry', () => {
+    setup()
+    expect(screen.getByRole('navigation')).toHaveClass('w-[168px]')
+    expect(screen.queryByText(/Switch dock|Snow scene|Rug build/)).toBeNull()
+  })
+
+  it('adds extra room entries after the tally board', () => {
+    setup({ extraRoomEntries: [{ id: 'want', label: 'Want list' }] })
+    const ids = [...document.querySelectorAll('[data-rail-id]')].map((b) =>
+      b.getAttribute('data-rail-id'),
+    )
+    expect(ids.slice(-2)).toEqual(['board', 'want'])
   })
 
   it('shows each section with its count', () => {
@@ -71,12 +85,19 @@ describe('RoomRail', () => {
   })
 
   it('names the tally board with its figures as text', () => {
-    setup({ figures: { owned: 109, finished: 58, finishedThisYear: 9 } })
+    setup({
+      figures: {
+        owned: 109,
+        finished: 64,
+        finishedOwned: 58,
+        finishedThisYear: 9,
+      },
+    })
     expect(
       screen.getByRole('button', { name: /^Tally board/ }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('109 owned, 58 finished, 9 this year'),
+      screen.getByText('109 owned, 58 of them finished, 9 this year'),
     ).toBeInTheDocument()
   })
 
@@ -110,7 +131,7 @@ describe('RoomRail', () => {
 
   it('calls onTarget with the id, and null for the whole room', () => {
     const { onTarget } = setup({ target: 'tv' })
-    fireEvent.click(screen.getByRole('button', { name: /^N64/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Console/ }))
     expect(onTarget).toHaveBeenLastCalledWith('n64')
     fireEvent.click(screen.getByRole('button', { name: 'Whole room' }))
     expect(onTarget).toHaveBeenLastCalledWith(null)

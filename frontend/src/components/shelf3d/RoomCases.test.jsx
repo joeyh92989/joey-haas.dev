@@ -1,8 +1,13 @@
+import { StrictMode } from 'react'
 import { act, render } from '@testing-library/react'
 import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const frames = vi.hoisted(() => ({ callbacks: [], invalidate: null }))
+const frames = vi.hoisted(() => ({
+  callbacks: [],
+  invalidate: null,
+  scene: null,
+}))
 
 vi.mock('@react-three/fiber', () => ({
   useFrame: (cb) => {
@@ -11,13 +16,19 @@ vi.mock('@react-three/fiber', () => ({
   useThree: (select) =>
     select({
       invalidate: frames.invalidate,
+      scene: frames.scene,
       gl: { info: { render: { calls: 0, triangles: 0 } } },
     }),
 }))
 vi.mock('./useCoverTexture.js', () => ({ useCoverTexture: () => null }))
 
 import { SelectionProvider, useShelfSelection } from './SelectionContext.jsx'
-import { MovingCase, createCaseHandlers } from './RoomCases.jsx'
+import {
+  KeyLight,
+  MovingCase,
+  createCaseHandlers,
+  sectionForClick,
+} from './RoomCases.jsx'
 import { buildCaseRig } from './room/caseShells.js'
 import { planBookcase } from './room/buildBookcase.js'
 import { restPose } from './room/caseShells.js'
@@ -165,8 +176,129 @@ describe('selection through the provider', () => {
   })
 })
 
+describe('a click in the whole room', () => {
+  const section = {
+    id: 'platform-nintendo-64',
+    label: 'Nintendo 64',
+    count: 31,
+  }
+  const stand = rig.byId.get('g3')
+  const easel = [...rig.byId.values()].find((e) => e.mode === 'face')
+
+  it("goes to the case's section, not to select", () => {
+    const actions = actionsSpy()
+    const onSection = vi.fn()
+    const h = createCaseHandlers({
+      rig,
+      actions,
+      getSelected: () => null,
+      sectionFor: () => section,
+      onSection,
+    })
+    const e = event(onInstance('g3'))
+    h.onClick(e)
+    expect(onSection).toHaveBeenCalledWith('platform-nintendo-64')
+    expect(actions.select).not.toHaveBeenCalled()
+    expect(actions.unhover).toHaveBeenCalledWith('g3')
+    expect(e.stopPropagation).toHaveBeenCalled()
+  })
+
+  it('still selects a case that has no section to go to', () => {
+    const actions = actionsSpy()
+    const onSection = vi.fn()
+    const h = createCaseHandlers({
+      rig,
+      actions,
+      getSelected: () => null,
+      sectionFor: () => null,
+      onSection,
+    })
+    h.onClick(event(onInstance('g3')))
+    expect(actions.select).toHaveBeenCalledWith('g3')
+    expect(onSection).not.toHaveBeenCalled()
+  })
+
+  it('routes only a bookcase case, in the room, on a desktop with zoom', () => {
+    const sections = [{ ...section, ids: ['g3'] }]
+    const base = {
+      entry: stand,
+      sections,
+      target: null,
+      staged: false,
+      zoom: true,
+    }
+    expect(sectionForClick(base)).toBe(sections[0])
+    expect(sectionForClick({ ...base, target: 'tv' })).toBe(sections[0])
+    // Inside a section, or the whole bookcase: the click selects.
+    expect(sectionForClick({ ...base, target: section.id })).toBeNull()
+    expect(sectionForClick({ ...base, target: 'all' })).toBeNull()
+    expect(sectionForClick({ ...base, staged: true })).toBeNull()
+    expect(sectionForClick({ ...base, zoom: false })).toBeNull()
+    // The easel's case selects directly.
+    expect(easel).toBeDefined()
+    expect(sectionForClick({ ...base, entry: easel })).toBeNull()
+  })
+
+  it('names the section above the pointer, and the game inside a section', () => {
+    const el = document.createElement('div')
+    const label = {
+      show: vi.fn((text) => {
+        el.textContent = text
+      }),
+      hide: vi.fn(),
+    }
+    const actions = actionsSpy()
+    let route = section
+    const h = createCaseHandlers({
+      rig,
+      actions,
+      getSelected: () => null,
+      sectionFor: () => route,
+      label,
+    })
+    h.onPointerOver(event(onInstance('g3')))
+    expect(label.show.mock.calls[0][0]).toBe('Nintendo 64 · 31')
+    route = null
+    h.onPointerMove(event(onInstance('g3')))
+    expect(label.show.mock.calls[1][0]).toBe('Game 3')
+    h.onPointerOut(event(onInstance('g3')))
+    expect(label.hide).toHaveBeenCalled()
+  })
+
+  it('hides the hover label when a click selects a case', () => {
+    const label = { show: vi.fn(), hide: vi.fn() }
+    const actions = actionsSpy()
+    const h = createCaseHandlers({
+      rig,
+      actions,
+      getSelected: () => null,
+      sectionFor: () => null,
+      label,
+    })
+    h.onClick(event(onInstance('g3')))
+    expect(label.hide).toHaveBeenCalled()
+    expect(actions.select).toHaveBeenCalledWith('g3')
+  })
+
+  it('shows no label while a case is selected', () => {
+    const label = { show: vi.fn(), hide: vi.fn() }
+    const h = createCaseHandlers({
+      rig,
+      actions: actionsSpy(),
+      getSelected: () => 'g2',
+      label,
+    })
+    h.onPointerOver(event(onInstance('g3')))
+    h.onPointerMove(event(onInstance('g3')))
+    expect(label.show).not.toHaveBeenCalled()
+  })
+})
+
 describe('MovingCase', () => {
-  const state = { camera: new THREE.PerspectiveCamera(17, 16 / 9, 6, 140) }
+  const state = {
+    camera: new THREE.PerspectiveCamera(17, 16 / 9, 6, 140),
+    size: { width: 1280, height: 720 },
+  }
   function mount(props) {
     const show = { current: new Map() }
     const onRest = vi.fn()
@@ -228,6 +360,47 @@ describe('MovingCase', () => {
     expect(onRest).toHaveBeenCalledTimes(1)
   })
 
+  it('waits for the camera: fly stays 0 while held, then the case comes out', () => {
+    frames.invalidate = vi.fn()
+    let held = true
+    const { show } = mount({
+      active: true,
+      selected: true,
+      holdFly: () => held,
+    })
+    for (let i = 0; i < 60; i++) frame(1 / 60)
+    expect(show.current.size).toBe(0)
+    held = false
+    for (let i = 0; i < 90; i++) frame(1 / 60)
+    expect(show.current.get('g7').fly).toBeGreaterThan(0.99)
+  })
+
+  it('a case already out stays out when the camera moves again', () => {
+    frames.invalidate = vi.fn()
+    let held = false
+    const { show } = mount({
+      active: true,
+      selected: true,
+      holdFly: () => held,
+    })
+    for (let i = 0; i < 90; i++) frame(1 / 60)
+    held = true
+    for (let i = 0; i < 30; i++) frame(1 / 60)
+    expect(show.current.get('g7').fly).toBeGreaterThan(0.99)
+  })
+
+  it('cuts under reduced motion once released', () => {
+    frames.invalidate = vi.fn()
+    const { show } = mount({
+      active: true,
+      selected: true,
+      reduced: true,
+      holdFly: () => false,
+    })
+    frame(1 / 60)
+    expect(show.current.get('g7').fly).toBe(1)
+  })
+
   it('hides the instance while mounted, and restores and frees it on unmount', () => {
     frames.invalidate = vi.fn()
     const { unmount } = mount()
@@ -249,5 +422,19 @@ describe('disposal', () => {
     expect(moving.group.children).toHaveLength(0)
     own.dispose()
     expect(freed).toHaveBeenCalled()
+  })
+})
+
+describe('KeyLight', () => {
+  it('leaves a live light in the scene after StrictMode mounts it twice', () => {
+    frames.scene = new THREE.Scene()
+    const { unmount } = render(
+      <StrictMode>
+        <KeyLight show={{ current: new Map() }} />
+      </StrictMode>,
+    )
+    expect(frames.scene.children).toHaveLength(1)
+    unmount()
+    expect(frames.scene.children).toHaveLength(0)
   })
 })

@@ -102,7 +102,7 @@ describe('the room page: figures, strip and empty state (#759)', () => {
       finishedThisYear: 9,
     })
     expect(
-      screen.getByText('109 owned, 58 finished, 9 this year'),
+      screen.getByText('109 owned, 58 of them finished, 9 this year'),
     ).toBeInTheDocument()
   })
 

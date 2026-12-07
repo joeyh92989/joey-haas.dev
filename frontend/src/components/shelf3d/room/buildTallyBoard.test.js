@@ -4,6 +4,7 @@ import {
   TALLY_BOARD,
   TALLY_ROWS,
   buildTallyBoard,
+  finishedOwnedLine,
   paintTallyFace,
 } from './buildTallyBoard.js'
 
@@ -26,23 +27,58 @@ function recorder() {
   return { context, log, texts: () => log.filter((c) => c[0] === 'fillText') }
 }
 
-const figures = { owned: 109, finished: 58, finishedThisYear: 9 }
+const figures = {
+  owned: 109,
+  finished: 58,
+  finishedOwned: 58,
+  finishedThisYear: 9,
+}
 
 describe('paintTallyFace', () => {
   it('writes each label and each figure', () => {
     const { context, texts } = recorder()
     paintTallyFace(context, figures, 'dark')
     const words = texts().map((c) => c[1])
-    expect(words).toEqual(['OWNED', '109', 'FINISHED', '58', 'THIS YEAR', '9'])
-    expect(TALLY_ROWS.map(([word]) => word.toUpperCase())).toEqual(
-      words.filter((_, i) => i % 2 === 0),
-    )
+    expect(words).toEqual([
+      'OWNED',
+      '109',
+      'FINISHED',
+      '58',
+      '58 of 109 owned',
+      'THIS YEAR',
+      '9',
+    ])
+    expect(TALLY_ROWS.map(([word]) => word.toUpperCase())).toEqual([
+      'OWNED',
+      'FINISHED',
+      'THIS YEAR',
+    ])
+  })
+
+  it('draws the sub-line on the owned base, apart from the all-time figure', () => {
+    const { context, texts } = recorder()
+    paintTallyFace(context, { ...figures, finished: 64 }, 'dark')
+    const words = texts().map((c) => c[1])
+    expect(words).toContain('64')
+    expect(words).toContain('58 of 109 owned')
+  })
+
+  it('leaves the sub-line off, and dashes a missing number', () => {
+    for (const bad of [{ finishedOwned: null }, { owned: null }]) {
+      const { context, texts } = recorder()
+      paintTallyFace(context, { ...figures, ...bad }, 'dark')
+      expect(texts().some((c) => /of .* owned/.test(c[1]))).toBe(false)
+      if ('owned' in bad) expect(texts()[1][1]).toBe('–')
+    }
+    expect(finishedOwnedLine(null)).toBeNull()
+    expect(finishedOwnedLine(figures)).toBe('58 of 109 owned')
   })
 
   it('draws dashes before the figures arrive', () => {
     const { context, texts } = recorder()
     paintTallyFace(context, null, 'dark')
     expect(texts().filter((c) => c[1] === '–')).toHaveLength(3)
+    expect(texts()).toHaveLength(6)
   })
 })
 
@@ -95,9 +131,10 @@ describe('buildTallyBoard', () => {
     const drawn = rec.texts().length
     expect(board.paint({ ...figures }, 'dark')).toBe(false)
     expect(rec.texts()).toHaveLength(drawn)
+    expect(board.paint({ ...figures, finishedOwned: 57 }, 'dark')).toBe(true)
     expect(board.paint({ ...figures, owned: 110 }, 'dark')).toBe(true)
     expect(board.paint({ ...figures, owned: 110 }, 'light')).toBe(true)
-    expect(board.paints()).toBe(3)
+    expect(board.paints()).toBe(4)
     expect(rec.texts().map((c) => c[1])).toContain('110')
   })
 

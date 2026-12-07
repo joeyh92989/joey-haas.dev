@@ -38,7 +38,7 @@ describe('FocusPull', () => {
     const show = { current: new Map([['a', { fly: 0.4, dist: 11 }]]) }
     render(<FocusPull show={show} focus={focus} />)
     tick()
-    expect(focus.current).toEqual({ amount: 0.4, dist: 11, wall: 0 })
+    expect(focus.current).toEqual({ amount: 0.4, dist: 11 })
     // The flight eases (`fly` moves frame by frame), and the pull follows it.
     show.current.set('a', { fly: 1, dist: 11 })
     tick()
@@ -55,35 +55,7 @@ describe('FocusPull', () => {
     }
     render(<FocusPull show={show} focus={focus} />)
     tick()
-    expect(focus.current).toEqual({ amount: 0.8, dist: 10, wall: 0 })
-  })
-
-  it('pulls the room back for the cover wall, focused on the wall', () => {
-    const focus = { current: { amount: 0, dist: 36 } }
-    const show = { current: new Map([['wall', { fly: 0.5, dist: 36 }]]) }
-    render(<FocusPull show={show} focus={focus} />)
-    tick()
-    expect(focus.current).toEqual({ amount: 0.5, dist: 36, wall: 0.5 })
-  })
-
-  it('slides the focus from the wall to a case shown in front of it, with no jump', () => {
-    const focus = { current: { amount: 0, dist: 36 } }
-    const show = {
-      current: new Map([
-        ['wall', { fly: 1, dist: 36 }],
-        ['a', { fly: 0.5, dist: 12 }],
-      ]),
-    }
-    render(<FocusPull show={show} focus={focus} />)
-    tick()
-    // Halfway between the wall (36) and the case (12), at full dim.
-    expect(focus.current).toEqual({ amount: 1, dist: 24, wall: 1 })
-    show.current.set('a', { fly: 1, dist: 12 })
-    tick()
-    expect(focus.current).toEqual({ amount: 1, dist: 12, wall: 1 })
-    show.current.delete('a')
-    tick()
-    expect(focus.current.dist).toBe(36)
+    expect(focus.current).toEqual({ amount: 0.8, dist: 10 })
   })
 
   it('cuts straight to the end state when the flight snaps (reduced motion)', () => {

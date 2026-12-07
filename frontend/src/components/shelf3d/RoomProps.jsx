@@ -8,6 +8,7 @@ import { buildN64 } from './room/buildN64.js'
 import { buildProps } from './room/buildProps.js'
 import { buildSwitchDock } from './room/buildSwitchDock.js'
 import { buildTallyBoard } from './room/buildTallyBoard.js'
+import { buildWantBox } from './room/buildWantBox.js'
 import { themeFor } from './room/lighting.js'
 
 /** The day a game was last played or started: the later of the two, or ''. */
@@ -42,8 +43,8 @@ export function cartridgeGame(items) {
 
 /**
  * The room's props: the TV stand and CRT, side table and lamp, beanbag,
- * prints, the N64 with its cartridge and controller, and the Switch in its
- * dock, plus the CRT's clickable screen. Built once, added to the scene and
+ * prints, the N64 with its cartridge and controller, the Switch in its
+ * dock and the want box on the floor, plus the CRT's clickable screen. Built once, added to the scene and
  * disposed with the component (StrictMode-safe: the build and its dispose
  * share one effect); a theme flip only changes the lamp's glow and the
  * contact shadows. Mount inside the `Canvas` and a `SelectionProvider`.
@@ -55,6 +56,8 @@ export function cartridgeGame(items) {
  * @param {Set<*>|null} [props.matched] - Ids the search leaves lit (null: all).
  * @param {{ owned: number, finished: number, finishedThisYear: number }|null} [props.figures]
  *   The shelf's figures for the tally board (`lib/shelfFigures.js`); null draws dashes.
+ * @param {{ buy_now: number, preorders: number, later: number }|null} [props.wantCounts]
+ *   The want box's games per bay (`room/buildWantBox.js`); null draws a few cases a bay and dashes.
  */
 export default function RoomProps({
   theme,
@@ -62,6 +65,7 @@ export default function RoomProps({
   numbers,
   matched = null,
   figures = null,
+  wantCounts = null,
 }) {
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
@@ -78,16 +82,18 @@ export default function RoomProps({
     const n64 = buildN64()
     const dock = buildSwitchDock()
     const board = buildTallyBoard()
-    built.current = { props, n64, board }
-    scene.add(props.group, n64.group, dock.group, board.group)
+    const want = buildWantBox()
+    built.current = { props, n64, board, want }
+    scene.add(props.group, n64.group, dock.group, board.group, want.group)
     invalidate()
     return () => {
       built.current = null
-      scene.remove(props.group, n64.group, dock.group, board.group)
+      scene.remove(props.group, n64.group, dock.group, board.group, want.group)
       props.dispose()
       n64.dispose()
       dock.dispose()
       board.dispose()
+      want.dispose()
     }
     // The theme only retunes the build (below); it never rebuilds it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,13 +106,13 @@ export default function RoomProps({
   // The tally board repaints only when a figure or the theme changes (`paint`
   // skips an unchanged call, so a rebuild's first paint is the only one).
   const fontsDone = useRef(new WeakSet())
-  const { owned, finished, finishedThisYear } = figures ?? {}
+  const { owned, finished, finishedThisYear, finishedOwned } = figures ?? {}
   const hasFigures = figures != null
   useEffect(() => {
     const board = built.current?.board
     if (!board) return
     const painted = board.paint(
-      hasFigures ? { owned, finished, finishedThisYear } : null,
+      hasFigures ? { owned, finished, finishedThisYear, finishedOwned } : null,
       theme,
     )
     if (painted) invalidate()
@@ -119,7 +125,9 @@ export default function RoomProps({
         if (cancelled || built.current?.board !== board) return
         fontsDone.current.add(board)
         board.paint(
-          hasFigures ? { owned, finished, finishedThisYear } : null,
+          hasFigures
+            ? { owned, finished, finishedThisYear, finishedOwned }
+            : null,
           theme,
           true,
         )
@@ -129,7 +137,28 @@ export default function RoomProps({
     return () => {
       cancelled = true
     }
-  }, [scene, invalidate, theme, hasFigures, owned, finished, finishedThisYear])
+  }, [
+    scene,
+    invalidate,
+    theme,
+    hasFigures,
+    owned,
+    finished,
+    finishedThisYear,
+    finishedOwned,
+  ])
+
+  // The want box restacks its cases and repaints its tabs when a count changes.
+  const { buy_now: outNow, preorders, later } = wantCounts ?? {}
+  const hasCounts = wantCounts != null
+  useEffect(() => {
+    const want = built.current?.want
+    if (!want) return
+    if (
+      want.setCounts(hasCounts ? { buy_now: outNow, preorders, later } : null)
+    )
+      invalidate()
+  }, [scene, invalidate, hasCounts, outNow, preorders, later])
 
   // The cartridge wears an N64 game's cover as its label.
   const cart = useMemo(() => cartridgeGame(items), [items])

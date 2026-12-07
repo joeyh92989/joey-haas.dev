@@ -25,8 +25,22 @@ export const TALLY_ROWS = [
 ]
 
 /**
+ * The smaller chalk line under FINISHED: "58 of 109 owned", the owned games
+ * that are finished over the owned count. Null when either number is missing,
+ * so the line is left off.
+ */
+export function finishedOwnedLine(figures) {
+  if (!figures) return null
+  const { finishedOwned, owned } = figures
+  if (finishedOwned == null || owned == null) return null
+  return `${finishedOwned} of ${owned} owned`
+}
+
+/**
  * Paints the face: a wood frame, a chalkboard, and three rows of label (left,
- * mono caps) and figure (right, big). `figures` null draws dashes.
+ * mono caps) and figure (right, big), with a smaller "58 of 109 owned" line
+ * under FINISHED. `figures` null draws dashes (and no sub-line); a missing
+ * number draws a dash.
  */
 export function paintTallyFace(context, figures, theme = 'dark') {
   const look = LOOK[theme] ?? LOOK.dark
@@ -53,7 +67,19 @@ export function paintTallyFace(context, figures, theme = 'dark') {
     g.fillText(word.toUpperCase(), 56 * s, y)
     g.font = `700 ${84 * s}px Inter, system-ui, sans-serif`
     g.textAlign = 'right'
-    g.fillText(figures ? String(figures[key]) : '–', 526 * s, y + 8 * s)
+    g.fillText(
+      figures?.[key] != null ? String(figures[key]) : '–',
+      526 * s,
+      y + 8 * s,
+    )
+    if (key === 'finished') {
+      const sub = finishedOwnedLine(figures)
+      if (sub) {
+        g.font = `500 ${28 * s}px "JetBrains Mono", ui-monospace, monospace`
+        g.textAlign = 'left'
+        g.fillText(sub, 56 * s, y + 40 * s)
+      }
+    }
   })
 }
 
@@ -110,7 +136,7 @@ export function buildTallyBoard() {
   return {
     group,
     paint(figures, theme = 'dark', force = false) {
-      const next = `${theme}|${figures ? TALLY_ROWS.map(([, k]) => figures[k]).join(',') : '-'}`
+      const next = `${theme}|${figures ? [...TALLY_ROWS.map(([, k]) => figures[k]), figures.finishedOwned].join(',') : '-'}`
       if (next === key && !force) return false
       key = next
       count += 1

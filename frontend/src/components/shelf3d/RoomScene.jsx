@@ -1,4 +1,4 @@
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -8,8 +8,6 @@ import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
 import { useThemeTokens } from '../../lib/useThemeTokens.js'
 import { isSoftwareGL } from '../../lib/webgl.js'
 import { Button } from '../ui/button.jsx'
-import CoverWall from './CoverWall.jsx'
-import { WallCard } from './CoverWallUi.jsx'
 import HitProxies from './HitProxies.jsx'
 import RoomBricks from './RoomBricks.jsx'
 import RoomCamera from './RoomCamera.jsx'
@@ -19,6 +17,7 @@ import RoomProps from './RoomProps.jsx'
 import RoomStageUi from './RoomStageUi.jsx'
 import { useStage } from './useStage.js'
 import { buildShell } from './room/buildShell.js'
+import { wantAnchor } from './room/buildWantBox.js'
 import { ROOM_FOCUS } from './room/buildPostFx.js'
 import { buildLighting, themeFor } from './room/lighting.js'
 import QualityHud from './QualityHud.jsx'
@@ -44,18 +43,21 @@ import { parseQuality, useQuality } from './useQuality.js'
  *
  * Desktop zoom (#757): `target` is the camera's target id (null: the whole
  * room; ignored on a phone), `onTarget(id)` is called by a click on a place in
- * the room (`HitProxies`), and `plan`, `sections` and `labels` (hover text by
- * id) describe the bookcase for the proxies. Without `onTarget` the room has
- * no clickable places.
+ * the room (`HitProxies`: the TV, the console, the tally board; `labels` is
+ * their hover text by id), and `sections` names the bookcase's sections for
+ * `RoomCases`, where a click on a bookcase case in the whole room goes to that
+ * case's section. Without `onTarget` the room has no clickable places and a
+ * case click selects.
  *
- * Cover wall (#758): `wall` is `layoutWall`'s result on a games target (null
- * elsewhere). The cases fly onto its ledges, the camera frames it, the room
- * dims and blurs behind, and `CoverWall` draws the ledges, tags and stickers.
- * `wallFocusId` and `wallRing` are the keyboard's highlight and whether it is
- * in the wall; `dimFinished` is the toolbar's Dim finished.
+ * `dimFinished` is the toolbar's Dim finished: finished cases dim on the shelf.
  *
  * Tally board (#759): `figures` is `shelfFigures`'s result for the tally board
  * on the right wall (null draws dashes).
+ *
+ * Want box (T6): `wantCounts` is the games per bay (`{ buy_now, preorders,
+ * later }`, null before the list arrives) the box draws. On a phone, `onWant`
+ * gives the room view a "Want list" button over the box (it opens the list,
+ * with no camera move); `wantOpen` steps it aside.
  */
 export default function RoomScene({
   items,
@@ -65,14 +67,13 @@ export default function RoomScene({
   onPoster,
   target = null,
   onTarget,
-  plan = null,
   sections = NO_SECTIONS,
   labels = NO_LABELS,
-  wall = null,
-  wallFocusId = null,
-  wallRing = false,
   dimFinished = false,
   figures = null,
+  wantCounts = null,
+  onWant = undefined,
+  wantOpen = false,
 }) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
@@ -81,22 +82,20 @@ export default function RoomScene({
   const phone = useMediaQuery('(pointer: coarse), (max-width: 767px)')
   // The phone's two stages (#745), and whether a finger has touched the canvas.
   const { stage, view, touch } = useStage()
+  // One source for the record sheet's place: a side panel from `lg` (1024 px),
+  // a bottom sheet below it, whatever the pointer.
+  const sidePanel = useMediaQuery('(min-width: 1024px)')
   useEffect(() => {
     stage.setStaged(phone)
   }, [stage, phone])
+  useEffect(() => {
+    stage.setSidePanel(sidePanel)
+  }, [stage, sidePanel])
   // The desktop zoom target (#757): the page owns it (the URL's `at`), the
   // camera reads it from the stage. Phones keep their two stages.
   useEffect(() => {
     stage.setTarget(phone ? null : target)
   }, [stage, phone, target])
-  // The cover wall: the camera frames it, and the cases and tags read it.
-  const wallOn = !phone ? wall : null
-  useEffect(() => {
-    stage.setWall(wallOn)
-  }, [stage, wallOn])
-  const wallStatus = useRef({ up: false, amount: 0, landed: false })
-  const cardRef = useRef(null)
-  const ringRef = useRef(null)
   const labelRef = useRef(null)
   const [software] = useState(isSoftwareGL)
   const { tier, stats, onFrame, pinned } = useQuality({
@@ -161,24 +160,22 @@ export default function RoomScene({
             onFrame={onFrame}
           />
           <RoomMotion theme={tokens.theme} still={still} focus={focus} />
-          {/* The room behind the wall is not a target: the CRT takes no click. */}
           <RoomProps
             theme={tokens.theme}
             items={items}
             numbers={numbers}
-            matched={wallOn ? NOTHING : matched}
+            matched={matched}
             figures={figures}
+            wantCounts={wantCounts}
           />
+          <WantTap stage={stage} active={phone && onWant != null} />
           <RoomBricks theme={tokens.theme} items={items} />
           <RoomCamera stage={stage} />
           <HitProxies
             active={!phone && target == null && onTarget != null}
-            plan={plan}
-            sections={sections}
             labels={labels}
             onTarget={onTarget}
             labelRef={labelRef}
-            color={tokens.accent}
           />
           {/* After the camera: a shown case reads the camera's final pose. */}
           <RoomCases
@@ -187,48 +184,33 @@ export default function RoomScene({
             matched={matched}
             focus={focus}
             stage={stage}
-            wall={wallOn}
-            wallStatus={wallStatus}
             dimFinished={dimFinished}
-            tier={tier.name}
-          />
-          <CoverWall
-            wall={wallOn}
-            items={items}
-            numbers={numbers}
-            status={wallStatus}
-            cardRef={cardRef}
-            ringRef={ringRef}
-            focusId={wallFocusId}
-            ring={wallRing}
+            theme={tokens.theme}
+            sections={sections}
+            onSection={onTarget}
+            labelRef={labelRef}
           />
         </Canvas>
       </div>
-      {/* The hover name of a place in the room: written by the proxies as the
-          pointer moves, with no React render. The rail repeats it as text. */}
+      {/* The hover name of a place or a case: written as the pointer moves,
+          with no React render. The rail repeats the places as text. */}
       <div
         ref={labelRef}
         aria-hidden="true"
         style={{ display: 'none' }}
-        className="pointer-events-none absolute left-0 top-0 z-[5] whitespace-nowrap rounded-md border border-border bg-background/90 px-2 py-1 text-sm text-foreground shadow"
-      />
-      <WallCard
-        wall={wallOn}
-        items={items}
-        numbers={numbers}
-        focusId={wallFocusId}
-        ring={wallRing}
-        cardRef={cardRef}
-        ringRef={ringRef}
+        className="pointer-events-none absolute left-0 top-0 z-[5] max-w-[70%] overflow-hidden text-ellipsis whitespace-nowrap rounded-sm border border-border bg-background/90 px-2 py-0.5 font-sans [font-size:var(--fs-13)] text-foreground"
       />
       <RoomStageUi
         stage={stage}
         view={view}
         staged={phone}
+        sidePanel={sidePanel}
         touch={touch}
         items={items}
         numbers={numbers}
         matched={matched}
+        onWant={phone ? onWant : undefined}
+        wantOpen={wantOpen}
       />
       <QualityHud
         show={quality.hud}
@@ -240,10 +222,37 @@ export default function RoomScene({
   )
 }
 
-const NOTHING = new Set()
 const NO_QUERY = parseQuality('')
 const NO_SECTIONS = []
 const NO_LABELS = {}
+
+const TAP_POINT = new THREE.Vector3()
+
+/**
+ * Keeps the phone's "Want list" button over the want box: each frame drawn,
+ * the box's top is projected to the stage's pixels and the button's element is
+ * moved there (`stage.placeWantTap`), with no React render. The camera moves
+ * only while a frame is drawn, so the button follows it.
+ */
+function WantTap({ stage, active }) {
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    if (active) invalidate()
+  }, [active, invalidate])
+  useFrame(({ camera, size }) => {
+    if (!active) return
+    const [x, y, z] = wantAnchor()
+    TAP_POINT.set(x, y, z).project(camera)
+    stage.placeWantTap(
+      {
+        x: (TAP_POINT.x * 0.5 + 0.5) * size.width,
+        y: (-TAP_POINT.y * 0.5 + 0.5) * size.height,
+      },
+      size,
+    )
+  })
+  return null
+}
 
 /** Runs the effect chain for the canvas: renders nothing itself. */
 function RoomFx(props) {

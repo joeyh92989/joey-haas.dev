@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { bookcaseSections } from './room/sections.js'
-import { caseZ, clampPan, needsFollow } from './room/stages.js'
+import { caseZ, clampPan, needsFollow, wantTapPlace } from './room/stages.js'
 
 /**
  * The phone stage's controller, made once per canvas: which stage the camera
@@ -33,10 +33,17 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     planRef: { current: null },
     sectionsRef: { current: [] },
     targetRef: { current: null },
-    wallRef: { current: null },
     stagedRef: { current: false },
     invalidateRef: { current: null },
+    /** `RoomCamera` writes whether a camera move is under way (a pick waits for it). */
+    cameraRef: { current: { moving: false, toNew: false } },
+    /** The record sheet is a side panel (from `lg`), not a bottom sheet (`RoomScene`). */
+    sidePanelRef: { current: false },
     touchRef: { current: false },
+    /** The phone's bottom sheet is open: the camera widens (`sheetView`). */
+    sheetRef: { current: false },
+    /** The phone's Want list button: its element, and where it was last placed (`placeWantTap`). */
+    wantTapRef: { current: { el: null, place: null } },
     /** Whether the shelf view is on (a staged canvas on its shelf stage). */
     inShelf: () =>
       stage.stagedRef.current &&
@@ -46,6 +53,32 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     setStaged(next) {
       stage.stagedRef.current = next
       stage.invalidateRef.current?.()
+    },
+    /**
+     * The Want list button's element (or null when it is gone). It takes the
+     * last place it was given at once, so a button that mounts after the last
+     * frame is where the box is.
+     */
+    setWantTapEl(el) {
+      const tap = stage.wantTapRef.current
+      tap.el = el
+      if (!el) return
+      // The one centring: the button's bottom middle sits on the place.
+      el.style.transform = 'translate(-50%, -100%)'
+      if (tap.place) {
+        el.style.left = `${tap.place.x}px`
+        el.style.top = `${tap.place.y}px`
+      }
+    },
+    /**
+     * Puts the Want list button over the box. Written straight to the element
+     * (no React render), from the frame that projected the box's top to the
+     * stage's pixels.
+     */
+    placeWantTap(point, size) {
+      const tap = stage.wantTapRef.current
+      tap.place = wantTapPlace(point, size)
+      stage.setWantTapEl(tap.el)
     },
     /** The bookcase's plan and bounds, or null when it is gone. */
     setPlan(plan, bounds) {
@@ -58,6 +91,16 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     setInvalidate(fn) {
       stage.invalidateRef.current = fn
     },
+    /** `RoomCamera` reports each frame whether a move is under way. */
+    setCameraMoving(moving, toNew = moving) {
+      stage.cameraRef.current.moving = moving
+      stage.cameraRef.current.toNew = moving && toNew
+    },
+    setSidePanel(next) {
+      if (stage.sidePanelRef.current === next) return
+      stage.sidePanelRef.current = next
+      stage.invalidateRef.current?.()
+    },
     /**
      * The desktop zoom target's id (`room/targets.js`), or null for the whole
      * room. The page owns it (the URL's `at`); this hands it to the camera.
@@ -69,16 +112,6 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
       stage.targetRef.current = id
       stage.invalidateRef.current?.()
     },
-    /**
-     * The cover wall's layout (`room/coverWall.js`), or null: on a games
-     * target the camera frames it instead of the plain section zoom (#758).
-     */
-    setWall(next) {
-      const wall = next ?? null
-      if (stage.wallRef.current === wall) return
-      stage.wallRef.current = wall
-      stage.invalidateRef.current?.()
-    },
     /** The target the camera goes to: none while staged. */
     activeTarget: () =>
       stage.stagedRef.current ? null : stage.targetRef.current,
@@ -86,6 +119,11 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
       if (stage.viewRef.current === next) return
       stage.viewRef.current = next
       setViewState(next)
+      stage.invalidateRef.current?.()
+    },
+    setSheet(next) {
+      if (stage.sheetRef.current === next) return
+      stage.sheetRef.current = next
       stage.invalidateRef.current?.()
     },
     setTouch(next) {

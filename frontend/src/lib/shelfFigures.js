@@ -35,9 +35,14 @@ export function shelfFigures(stats, now = Date.now()) {
   }
 }
 
-/** The tally board's and the rail's line: "109 owned, 58 finished, 9 this year". */
+/**
+ * The rail's note for the tally board: "109 owned, 58 of them finished, 8 this
+ * year". The finished count is the board's sub-line ("58 of 109 owned"), the
+ * owned games that are finished, so it never passes the owned count.
+ */
 export function figuresLine(figures) {
-  return `${figures.owned} owned, ${figures.finished} finished, ${figures.finishedThisYear} this year`
+  const finished = figures.finishedOwned ?? figures.finished
+  return `${figures.owned} owned, ${finished} of them finished, ${figures.finishedThisYear} this year`
 }
 
 /** Whether the catalog was last refreshed over STALE_HOURS ago (or never). */

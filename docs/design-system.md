@@ -636,58 +636,69 @@ dark. Hover is `--accent` and selection is `--highlight`. The status square on a
 follows `StatusMark`'s rule: filled with the status color for active, with `--text` for
 finished, and outlined otherwise.
 
-### The cover wall (#758)
+### A bookcase you stand at (#765)
 
-A games section in the room (the rail's entries, or "All games") lifts its cases onto
-three ledges, covers out, up to 33 a page, with a tag under each cover and stickers
-on its corners. Status reads by shape, never by colour alone, so the room draws all
-five statuses where the spine square drew only two:
+The room's games are on one real bookcase, and the camera goes to it instead of the
+cases coming off it. The earlier cover wall (#758) copied the cards page into the room
+and is gone, with its tags, stickers and tag atlas.
 
-| Status | Mark | Shape |
-|---|---|---|
-| Playing (`active`) | filled dot in `--status-active` | filled |
-| Finished | solid square in `--text` | solid |
-| Backlog | outlined square | outline |
-| Paused | half-filled square | half |
-| Abandoned | struck-through square | struck |
-
-Playing is a dot, not a square, so it differs from Finished by shape as well as colour.
-Backlog is the one place the 3D tag and the cards view differ on purpose: the cards
-view draws no mark for a game still to play, but on the wall every tag shows its
-status, so Backlog is an outlined square (it must be clear what each game is).
-The hover card and the drawer carry the word as well; the tag does from 100 px.
+- **Owned games only.** The bookcase holds what is owned; games no longer owned stay on
+  the cards page. A section (the rail's entries) is a square-on camera view of the
+  bookcase, 13 degrees off straight, with the whole section in frame.
+- **Hover slides, a click picks.** Hovering a case slides it out 4.5 cm with no turn, in
+  every view. In the whole room a click on the bookcase goes to that section, not to a
+  game; in a section a click picks the case. The easel's face-out case (the Playing
+  game) still opens its game directly.
+- **The pick comes out, then turns.** The case clears its slot first, then turns its
+  cover to the camera while the shelf blurs behind it. Reduced motion cuts the moves.
+- **The mini record sheet.** A picked case opens a 320 px panel on the stage's right: No.,
+  the status mark and word, the heart, the title, "Released ... · studio", the rating
+  and the take, at most three facts, and Open the game page, Previous, Next and Close.
+  It is a `RoomPanel` labelled region, not a dialog (E4): no focus trap, and Close and
+  Escape put the case back. On a phone it is a bottom sheet, at most 64% of the screen
+  height, with the case resting above it.
+- **Status uses `StatusMark`'s squares** (E3), the same marks as the game page, with
+  `statusLabel` for the word. The room's five-shape rule (Playing as a dot) is dropped
+  with the tags.
+- **The hover cue** is the pointer cursor and one small name above the thing. No
+  brackets, no boxes. The dock, the snow scene and the rug are no longer zoom targets.
+- **Focus-twin exception (E12).** The hover name has no focus twin inside the canvas.
+  The rail and the list are the keyboard's names for the same things, so everything the
+  canvas shows is reachable from them.
+- **The tally board** reads OWNED, FINISHED with "N of M owned" under it, and THIS YEAR.
+  It is a zoom target (#759) readable from the whole room, from the same function as the
+  cards page (`lib/shelfFigures.js`), and the rail's note uses the same bases. The
+  finished share (the tile's "53% of what I own") is not on the board.
+- **The want box** sits on the floor at the rug's near right corner. Clicking it, or the
+  rail's entry, opens the want list in the panel, grouped Out now, Preorders, Later as
+  What's next groups them. The rail entry, the panel and the box's aria-label all say
+  "Want list" (E5). On a phone a 44 px button over the box opens it in the bottom sheet.
+- **Escape steps back in layers:** the sheet first, then the view (back to the whole
+  room), then nothing.
 
 Cards view to room parity:
 
 | Cards view | In the room |
 |---|---|
-| Cover, title | Case on a ledge, cover out; the title on the tag (a title card when there is no cover) |
-| Number | On the tag (No. 014) from 100 px; hover card; drawer |
-| Status mark and word | The mark on every tag; the word from 100 px, in the hover card and drawer |
-| Rating | The number after the mark |
-| Year, creator | Hover card; drawer |
-| Favourite heart | A heart on the cover's top-right corner |
-| x N replays | On the tag after the rating |
-| Format marks | "Key" or "Code" on the tag |
-| Upcoming ribbon | A ribbon on the upper left |
-| The card is a link | Click or Enter opens the drawer and brings the case forward |
-| Search, filters, sort | The same toolbar; unmatched covers leave the wall |
-| Dim finished | On the 3D toolbar: finished covers dim, the hovered one lights |
+| Cover, title | The case on the bookcase; the sheet and the hover name carry the title |
+| Number | The sheet's strip (No. 014), from `lib/catalogue.js` |
+| Status mark and word | `StatusMark` and `statusLabel` in the sheet |
+| Rating, take | The sheet: the large score with the take beside it |
+| Year, creator | The sheet: "Released ... · studio" |
+| Favourite heart | The heart in the sheet's strip |
+| Search, filters, sort | The same toolbar; cases the filters leave out step back into the shelf |
+| Dim finished | On the 3D toolbar: finished cases on the bookcase dim |
 | Poster size | Dropped: the camera's distance is the size |
-| Figures (owned, finished, finished this year) | The tally board on the right wall (#759): readable from the whole room, a zoom target; the rail repeats "109 owned, 58 finished, 9 this year" as text. Same function as the cards page (`lib/shelfFigures.js`). The finished share (the tile's "53% of what I own") is not on the board |
+| Figures (owned, finished, finished this year) | The tally board (#759); the rail repeats them as text |
+| Want list | The want box, and the rail's "Want list" |
 | Tonight, Daily, Overview links | A strip under the stage (`RoomStrip`), the cards page's copy and classes; Overview goes to `/shelf/games#overview`, and the board's "Open the overview" does too |
 | Catalogue freshness line | The same strip: "Behind the shelf: Catalog of N titles ... refreshed D" with the stale warning and the Tour link, from the same `status` read |
 | Overview charts | Not in the room: the two links above |
 | Empty state | "No games match these filters." (or the search's words) on the stage with Clear filters; the list's own empty state stays |
 
-The wall is a labelled group with one tab stop: arrows move a highlight, Page Up and
-Page Down (or the header's previous and next buttons) turn the page, Enter opens the
-drawer, and one polite line reads the highlighted game aloud. Escape steps back one
-layer at a time: drawer, shown case, wall, room.
-
-The canvas is never the only way in. The keyboard-friendly list beside it and the
-drawer that opens on selection are its twin. Anything the scene shows (a title, a
-status, a rating, the link to the game's page) is also in the list or the drawer, and
+The canvas is never the only way in. The rail and the keyboard-friendly list beside it
+and the sheet that opens on selection are its twin. Anything the scene shows (a title, a
+status, a rating, the link to the game's page) is also in the list or the sheet, and
 search, filters and Previous/Next drive both. Without WebGL the page shows a link to
 the spines view.
 

@@ -1,4 +1,4 @@
-import { shelfBounds, shelfView, SHELF_VIEW } from './stages.js'
+import { shelfBounds, shelfView, sheetView } from './stages.js'
 import { wholeBookcase } from './sections.js'
 
 /**
@@ -10,10 +10,7 @@ import { wholeBookcase } from './sections.js'
  * the downward tilt in degrees, and the half-width of the frame at the
  * look-at point, so the field of view follows the canvas's aspect.
  *
- * The cover wall (#758) replaces the plain zoom on a games target (All games and
- * each section): `wallView` is its camera view, which `cameraGoal` takes from the
- * layout the page computed (`room/coverWall.js`), keyed by the target's id. The
- * tally board (#759) is the last prop.
+ * The tally board (#759) and the want box (T6) are the last props.
  */
 
 /**
@@ -31,31 +28,42 @@ export function viewFor(aspect) {
   return aspect < 1 ? VIEWS.hero : VIEWS.room
 }
 
+/**
+ * Where the want box stands (room units, 1 = 10 cm) and its turn about y, in
+ * radians: on the floor at the rug's near right corner, a place the whole-room
+ * view and the phone's portrait view both hold, clear of the bookcase's
+ * bottom shelf, the console and the beanbag.
+ */
+export const WANT_AT = { x: 5.2, z: 10.4, yaw: 0.54 }
+
 /** The props the camera can go to, in the rail's order. */
-export const PROP_IDS = ['tv', 'n64', 'dock', 'hoth', 'rug', 'board']
+export const PROP_IDS = ['tv', 'n64', 'board', 'want']
 
 /** Views of the props that do not depend on the bookcase. */
 export const PROP_VIEWS = {
   tv: { tx: 3.7, ty: 6.7, tz: 2.6, a: 34, pitch: 9, halfW: 4.6 },
   n64: { tx: 4.5, ty: 0.62, tz: 5.95, a: 46, pitch: 17, halfW: 2.5 },
-  dock: { tx: 0.7, ty: 5.25, tz: 3.2, a: 42, pitch: 12, halfW: 2.5 },
-  rug: { tx: 0.7, ty: 0.3, tz: 6.7, a: 31, pitch: 24, halfW: 3.5 },
   // The tally board on the right wall (`room/buildTallyBoard.js`, #759).
   board: { tx: 10.97, ty: 3.4, tz: 12.5, a: 14, pitch: 4, halfW: 2.6 },
+  // The want box on the floor at the rug's near right corner
+  // (`room/buildWantBox.js`, T6): the mockup's framing, a little above it.
+  want: {
+    tx: WANT_AT.x + 0.46,
+    ty: 1.25,
+    tz: WANT_AT.z + 0.77,
+    a: 31,
+    pitch: 24,
+    halfW: 3.3,
+  },
 }
 
-/** The snow scene stands on the bookcase, so its view follows the plan. */
-export function hothView(plan) {
-  const { frontX } = shelfBounds(plan)
-  return {
-    tx: frontX + 1.0,
-    ty: plan.shelfH + 0.85,
-    tz: plan.shelfZ - 0.35,
-    a: 31,
-    pitch: 11,
-    halfW: 3.3,
-  }
-}
+/**
+ * The section view squares up to the bookcase's front at this yaw (degrees off
+ * straight) and tilt, the mockup's A frame. At 6 degrees the TV stand and the
+ * side table block the bookcase's left end. The phone's shelf view
+ * (`stages.js`) is its own, closer view and does not use these.
+ */
+export const SECTION_VIEW = { a: 13, pitch: 5 }
 
 /** A section's frame is never closer than this half-width. */
 const MIN_HALF_W = 2.5
@@ -78,7 +86,7 @@ const CASE_H = 1.8
  */
 export function sectionTarget(section, plan, aspect) {
   const { frontX } = shelfBounds(plan)
-  const { a, pitch } = SHELF_VIEW
+  const { a, pitch } = SECTION_VIEW
   const lo = plan.plankTop[section.row1]
   const hi = plan.plankTop[section.row0] + CASE_H
   const wide = ((section.z1 - section.z0) / 2) * Math.cos((a * Math.PI) / 180)
@@ -99,18 +107,13 @@ export function sectionTarget(section, plan, aspect) {
 
 /**
  * Every id the camera can go to, for a bookcase's sections: `all` (the whole
- * bookcase, until the cover wall replaces it), each section, and the props.
+ * bookcase), each section, and the props.
  *
  * @param {Array<{ id: string }>} sections
  * @returns {string[]}
  */
 export function targetIds(sections = []) {
   return ['all', ...sections.map((s) => s.id), ...PROP_IDS]
-}
-
-/** Whether `id` is a games target (All games or a section), which shows the cover wall. */
-export function isWallTarget(id, sections = []) {
-  return id === 'all' || sections.some((s) => s.id === id)
 }
 
 /** Whether `id` is a target the room has. A prop is one with no plan too. */
@@ -134,7 +137,6 @@ export function targetView(
   if (id === 'room') return VIEWS.room
   if (PROP_VIEWS[id]) return PROP_VIEWS[id]
   if (!plan) return null
-  if (id === 'hoth') return hothView(plan)
   if (id === 'all') return sectionTarget(wholeBookcase(plan), plan, aspect)
   const section = sections.find((s) => s.id === id)
   return section ? sectionTarget(section, plan, aspect) : null
@@ -157,26 +159,11 @@ const HASH_ASPECT = 1.6
  * @param {object|null} input.plan
  * @param {Array} input.sections
  * @param {number} input.aspect
- * @param {{ view: object }|null} [input.wall] The cover wall's layout
- *   (`layoutWall`): on a games target its view replaces the plain zoom.
+ * @param {boolean} [input.sheet] The phone's bottom sheet is open.
  * @returns {{ key: string, view: object }}
  */
-export function cameraGoal({
-  inShelf,
-  target,
-  bounds,
-  panZ,
-  plan,
-  sections,
-  aspect,
-  wall = null,
-}) {
+function baseGoal({ inShelf, target, bounds, panZ, plan, sections, aspect }) {
   if (inShelf) return { key: 'shelf', view: shelfView(bounds, panZ) }
-  if (wall && isWallTarget(target, sections)) {
-    // The wall's frame holds its widest page, so a page turn is no new goal.
-    const r = (n) => Math.round(n * 100) / 100
-    return { key: `wall:${target}@${r(wall.view.halfW)}`, view: wall.view }
-  }
   const view = targetView(target, { plan, sections, aspect })
   if (view) {
     // The key holds the view's rounded place and size (at a fixed aspect, so
@@ -187,4 +174,21 @@ export function cameraGoal({
     return { key: `${target}@${r(ref.tx)},${r(ref.tz)},${r(ref.halfW)}`, view }
   }
   return { key: 'room', view: viewFor(aspect) }
+}
+
+/**
+ * The goal, widened (`sheetView`) while the phone's bottom sheet is open so the
+ * case rests above it; the key changes with it, so the widening is an eased
+ * move (a cut under reduced motion).
+ *
+ * @param {Parameters<typeof baseGoal>[0] & { sheet?: boolean }} input
+ *   `sheet`: the phone's bottom sheet is open (`stage.sheetRef`).
+ */
+export function cameraGoal({ sheet = false, ...input }) {
+  const goal = baseGoal(input)
+  // `base` is the goal's name without the sheet: a move to a different `base`
+  // is a move to a new target or section, a change of `+sheet` alone is not.
+  return sheet
+    ? { key: `${goal.key}+sheet`, view: sheetView(goal.view), base: goal.key }
+    : { ...goal, base: goal.key }
 }

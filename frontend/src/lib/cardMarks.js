@@ -5,9 +5,8 @@ const SWITCH_2_ID = 508
 const SWITCH_2_NAME = 'Nintendo Switch 2'
 
 /**
- * The format mark's accessible name, or null for no mark. Shared by the cards
- * view (`PosterCard`) and the 3D shelf's cover wall, so a game reads the same
- * in both.
+ * The format mark's accessible name, or null for no mark. Used by the cards
+ * view (`PosterCard`).
  *
  * Only copies that do not hold the whole game are marked, plus a Switch 2
  * copy whose format was never recorded: that one may be a Game-Key Card, and

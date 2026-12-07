@@ -60,11 +60,10 @@ export const shelf3dRail = {
   count: games,
   // The bookcase's own sections are named from the data (`bookcaseSections`).
   tv: 'TV',
-  n64: 'N64',
-  dock: 'Switch dock',
-  hoth: 'Snow scene',
-  rug: 'Rug build',
+  n64: 'Console',
   board: 'Tally board',
+  want: 'Want list',
+  wantNote: games,
   nowPlaying: (title) => `Now playing: ${title}`,
   inConsole: (title) => `In the console: ${title}`,
   back: 'Back to the room',
@@ -73,40 +72,45 @@ export const shelf3dRail = {
   overviewTo: '/shelf/games#overview',
 }
 
-// The cover wall (#758): the page controls on the stage, the keyboard proxy's
-// label and the hover card's words.
-export const shelf3dWall = {
-  pagesLabel: 'Cover wall pages',
-  previous: 'Previous page',
-  next: 'Next page',
-  page: (n, total) => `Page ${n} of ${total}`,
-  covers: (n) => (n === 1 ? '1 cover' : `${n} covers`),
-  keysLabel: (name, n) =>
-    `${name}: ${n === 1 ? '1 cover' : `${n} covers`} on this page. Arrow keys move between covers, Page Up and Page Down turn the page, Enter opens one.`,
-  open: 'Click to open',
-  favourite: 'Favourite',
-  allLabel: 'All games',
+// The want box and its panel (T6): the room's Want list, as What's next's
+// Out now, Preorders and Later groups (`lib/wantGroups.js` names them).
+export const shelf3dWant = {
+  title: 'Want list',
+  // The phone's button over the box, and the strip's right side.
+  button: 'Want list',
+  total: games,
+  empty: 'Nothing on the want list.',
+  more: (n) =>
+    n === 1
+      ? '1 more is not on cartridge yet.'
+      : `${n} more are not on cartridge yet.`,
+  open: 'Open the want list',
+  openTo: '/shelf/games?show=want',
+  close: 'Close',
 }
 
 /**
- * Hover text by zoom target id: the props, and each section as "Nintendo 64,
- * 31 games".
- *
- * @param {Array<{ id: string, label: string, count: number }>} sections
- * @returns {Record<string, string>}
+ * Hover text by zoom target id: the props that are clickable places (the TV,
+ * the console, the tally board and the want box). The Switch dock, the snow scene and the rug
+ * are scenery.
  */
-export function shelf3dHoverLabels(sections) {
-  const out = {
+export function shelf3dHoverLabels() {
+  return {
     tv: shelf3dRail.tv,
     n64: shelf3dRail.n64,
-    dock: shelf3dRail.dock,
-    hoth: shelf3dRail.hoth,
-    rug: shelf3dRail.rug,
     board: shelf3dRail.board,
+    want: shelf3dRail.want,
   }
-  for (const s of sections) out[s.id] = `${s.label}, ${games(s.count)}`
-  return out
 }
+
+/**
+ * The hover name of a bookcase case in the whole room: its section, as
+ * "Nintendo 64 · 31" (platform name, case count).
+ *
+ * @param {{ label: string, count: number }} section
+ */
+export const shelf3dSectionLabel = (section) =>
+  `${section.label} · ${section.count}`
 
 // The page's description for the head, prerender, sitemap and search (#719).
 export const shelf3dPage = {

@@ -37,7 +37,8 @@ function RailButton({ id, current, onPick, label, count, note }) {
 /**
  * The desktop zoom rail (#757), beside the stage: "Games" (All games and one
  * entry per section of the bookcase, with its count) and "The room" (the whole
- * room and each prop). Every entry is a real button; the one the camera is on
+ * room, TV, Console and Tally board; the dock, snow scene and rug are no
+ * longer zoom targets). Every entry is a real button; the one the camera is on
  * has `aria-current`. It repeats in text what the scene shows as pictures: the
  * game now on the TV and the game in the console's cartridge. It is the
  * keyboard route to every target.
@@ -49,6 +50,7 @@ function RailButton({ id, current, onPick, label, count, note }) {
  * @param {{ title: string }|null} [props.playing] The game on the TV.
  * @param {{ title: string }|null} [props.cartridge] The game in the N64.
  * @param {object|null} [props.figures] `shelfFigures`'s result: the tally board's note.
+ * @param {Array<{ id: string, label: string, count?: number, note?: string|null }>} [props.extraRoomEntries] More Room entries, after the Tally board (the Want list).
  */
 export default function RoomRail({
   sections,
@@ -57,6 +59,7 @@ export default function RoomRail({
   playing = null,
   cartridge = null,
   figures = null,
+  extraRoomEntries = [],
 }) {
   const pick = (id) => onTarget(id === 'room' ? null : id)
   const props = [
@@ -70,17 +73,19 @@ export default function RoomRail({
       label: shelf3dRail.n64,
       note: cartridge ? shelf3dRail.inConsole(cartridge.title) : null,
     },
-    { id: 'dock', label: shelf3dRail.dock },
-    { id: 'hoth', label: shelf3dRail.hoth },
-    { id: 'rug', label: shelf3dRail.rug },
     {
       id: 'board',
       label: shelf3dRail.board,
       note: figures ? figuresLine(figures) : null,
     },
+    // A later task adds the "Want list" entry here (via `extraRoomEntries`).
+    ...extraRoomEntries,
   ]
   return (
-    <nav aria-label={shelf3dRail.label} className="flex flex-col gap-4">
+    <nav
+      aria-label={shelf3dRail.label}
+      className="flex w-[168px] flex-col gap-4"
+    >
       <div role="group" aria-labelledby="shelf3d-rail-games">
         <p
           id="shelf3d-rail-games"

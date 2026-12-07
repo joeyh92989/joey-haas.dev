@@ -201,14 +201,55 @@ describe('RoomCamera zoom targets', () => {
     expect(state.invalidate).not.toHaveBeenCalled()
   })
 
+  it('reports a move on stage.cameraRef, so a pick waits for it', () => {
+    const stage = mount()
+    delta = 0.016
+    step()
+    expect(stage.cameraRef.current.moving).toBe(false)
+    stage.setTarget('tv')
+    step()
+    expect(stage.cameraRef.current.moving).toBe(true)
+    for (let i = 0; i < 60; i++) step()
+    expect(stage.cameraRef.current.moving).toBe(false)
+  })
+
+  it('reports a move to a new target as one a pick holds for, and the sheet widening as one it does not', () => {
+    const stage = mount()
+    delta = 0.016
+    step()
+    stage.setSheet(true)
+    step()
+    expect(stage.cameraRef.current.moving).toBe(true)
+    expect(stage.cameraRef.current.toNew).toBe(false)
+    for (let i = 0; i < 60; i++) step()
+    stage.setTarget('tv')
+    step()
+    expect(stage.cameraRef.current.toNew).toBe(true)
+    stage.setSheet(false)
+    step()
+    expect(stage.cameraRef.current.toNew).toBe(true)
+    for (let i = 0; i < 80; i++) step()
+    expect(stage.cameraRef.current.toNew).toBe(false)
+  })
+
+  it('never reports a move under reduced motion (the camera cuts)', () => {
+    const stage = mount(true)
+    delta = 0.016
+    step()
+    stage.setTarget('tv')
+    step()
+    expect(stage.cameraRef.current.moving).toBe(false)
+    media.reduced = false
+  })
+
   it('cuts to the target under reduced motion', () => {
     const stage = mount(true)
     delta = 0.016
     step()
-    stage.setTarget('dock')
+    stage.setTarget('tv')
     step()
     expect(state.camera.fov).toBeCloseTo(
-      (2 * Math.atan(PROP_VIEWS.dock.halfW / 36 / 1.6) * 180) / Math.PI,
+      (2 * Math.atan(PROP_VIEWS.tv.halfW / 36 / 1.6) * 180) / Math.PI,
       3,
     )
     media.reduced = false
@@ -218,7 +259,7 @@ describe('RoomCamera zoom targets', () => {
     const stage = mount()
     delta = 0.016
     step()
-    stage.setTarget('rug')
+    stage.setTarget('board')
     step()
     for (let i = 0; i < 60; i++) step()
     const at = look().clone()

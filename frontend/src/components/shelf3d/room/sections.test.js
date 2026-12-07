@@ -4,6 +4,7 @@ import {
   MIN_RUN,
   bookcaseSections,
   platformFirst,
+  sectionForSelect,
   wholeBookcase,
 } from './sections.js'
 
@@ -151,5 +152,45 @@ describe('wholeBookcase', () => {
     expect(whole.row0).toBe(0)
     expect(whole.row1).toBe(plan.rows - 1)
     expect(whole.z1 - whole.z0).toBeCloseTo(plan.width + 0.48)
+  })
+})
+
+describe('sectionForSelect', () => {
+  const items = platformFirst([
+    ...many('Nintendo 64', 8),
+    ...many('Nintendo Switch', 8),
+    game('Nintendo 64', { status: 'active' }),
+  ])
+  const plan = planBookcase(items)
+  const sections = bookcaseSections(plan)
+  const n64 = sections.find((s) => s.platform === 'Nintendo 64')
+  const sw = sections.find((s) => s.platform === 'Nintendo Switch')
+  const standing = (section) =>
+    plan.entries.find(
+      (e) => e && e.mode === 'stand' && section.ids.includes(e.id),
+    )
+  const pick = (id, target) => sectionForSelect({ id, plan, sections, target })
+
+  it('names the case section from the whole room, a prop or another section', () => {
+    const id = standing(n64).id
+    expect(pick(id, null)).toBe(n64)
+    expect(pick(id, 'tv')).toBe(n64)
+    expect(pick(id, sw.id)).toBe(n64)
+  })
+
+  it('leaves the camera in its own section and on the whole bookcase', () => {
+    const id = standing(n64).id
+    expect(pick(id, n64.id)).toBeNull()
+    expect(pick(id, 'all')).toBeNull()
+  })
+
+  it('leaves it for the easel and for an unknown game', () => {
+    const easel = plan.entries.find((e) => e && e.mode === 'face')
+    expect(easel).toBeTruthy()
+    expect(pick(easel.id, null)).toBeNull()
+    expect(pick('nope', null)).toBeNull()
+    expect(
+      sectionForSelect({ id: 'x', plan: null, sections, target: null }),
+    ).toBeNull()
   })
 })

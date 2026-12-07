@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { planBookcase } from './buildBookcase.js'
-import { layoutWall, wallGame } from './coverWall.js'
 import { bookcaseSections, platformFirst } from './sections.js'
-import { shelfBounds } from './stages.js'
+import { SHEET_WIDEN, shelfBounds } from './stages.js'
 import {
   PROP_IDS,
+  WANT_AT,
   PROP_VIEWS,
+  SECTION_VIEW,
   VIEWS,
   isTarget,
-  isWallTarget,
   sectionTarget,
   targetIds,
   cameraGoal,
@@ -84,7 +84,7 @@ describe('targetView', () => {
       pitch: 17,
       halfW: 2.5,
     })
-    for (const id of ['tv', 'dock', 'rug', 'board']) {
+    for (const id of ['tv', 'board']) {
       expect(targetView(id)).toBe(PROP_VIEWS[id])
     }
     expect(targetView('room')).toBe(VIEWS.room)
@@ -106,15 +106,31 @@ describe('targetView', () => {
     ).toMatch(/^board@/)
   })
 
-  it('puts the snow scene on top of the bookcase', () => {
-    const view = targetView('hoth', { plan })
-    expect(view.tx).toBeCloseTo(shelfBounds(plan).frontX + 1.0)
-    expect(view.ty).toBeGreaterThan(plan.shelfH)
-    expect(view.tz).toBeCloseTo(plan.shelfZ - 0.35)
+  it('frames the want box on the floor, and `at=want` is a target', () => {
+    expect(PROP_IDS).toEqual(['tv', 'n64', 'board', 'want'])
+    expect(isTarget('want', sections)).toBe(true)
+    expect(isTarget('want', [])).toBe(true)
+    const view = targetView('want')
+    expect(view).toBe(PROP_VIEWS.want)
+    // Looks at the box, a little above the floor, tilted down.
+    expect(Math.abs(view.tx - WANT_AT.x)).toBeLessThan(1)
+    expect(Math.abs(view.tz - WANT_AT.z)).toBeLessThan(1.5)
+    expect(view.ty).toBeLessThan(2)
+    expect(
+      cameraGoal({ target: 'want', plan: null, sections: [], aspect: 1.6 }).key,
+    ).toMatch(/^want@/)
+  })
+
+  it('has no target for the Switch dock, the snow scene or the rug', () => {
+    for (const id of ['dock', 'hoth', 'rug']) {
+      expect(PROP_IDS).not.toContain(id)
+      expect(PROP_VIEWS[id]).toBeUndefined()
+      expect(isTarget(id, sections)).toBe(false)
+      expect(targetView(id, { plan, sections })).toBeNull()
+    }
   })
 
   it('waits for the plan on the targets that need the bookcase', () => {
-    expect(targetView('hoth')).toBeNull()
     expect(targetView('all')).toBeNull()
     expect(targetView(sections[0].id, { sections })).toBeNull()
   })
@@ -149,6 +165,29 @@ describe('sectionTarget', () => {
     }
   })
 
+  it('squares up to the bookcase front at 13 degrees, the same for all', () => {
+    expect(SECTION_VIEW.a).toBe(13)
+    const small = sectionTarget(sections[0], plan, 16 / 9)
+    expect(small.a).toBe(13)
+    expect(targetView('all', { plan, sections, aspect: 16 / 9 }).a).toBe(13)
+  })
+
+  it('fits a narrow and a wide section in a 16:9 frame with a margin', () => {
+    const aspect = 16 / 9
+    const narrow = { z0: 6, z1: 6.6, row0: 1, row1: 1 }
+    const wide = { z0: 3, z1: 10.5, row0: 0, row1: 2 }
+    for (const s of [narrow, wide]) {
+      const view = sectionTarget(s, plan, aspect)
+      const cos = Math.cos((view.a * Math.PI) / 180)
+      // The width the section takes, foreshortened by the yaw, plus a margin.
+      expect(view.halfW).toBeGreaterThan(((s.z1 - s.z0) / 2) * cos + 0.3)
+      // The height: the frame's half height holds every shelf with a margin.
+      const tall =
+        (plan.plankTop[s.row0] + 1.8 - plan.plankTop[s.row1]) / 2 + 0.2
+      expect(view.halfW / aspect).toBeGreaterThanOrEqual(tall)
+    }
+  })
+
   it('is wider for a longer section, and never closer than the minimum', () => {
     const small = sectionTarget({ z0: 6, z1: 6.5, row0: 1, row1: 1 }, plan, 1.6)
     const whole = sectionTarget({ z0: 3, z1: 10, row0: 0, row1: 2 }, plan, 1.6)
@@ -160,6 +199,25 @@ describe('sectionTarget', () => {
     const top = sectionTarget({ z0: 3, z1: 5, row0: 0, row1: 0 }, plan, 1.6)
     const bottom = sectionTarget({ z0: 3, z1: 5, row0: 2, row1: 2 }, plan, 1.6)
     expect(top.ty).toBeGreaterThan(bottom.ty)
+  })
+})
+
+describe('cameraGoal with the phone sheet open', () => {
+  const input = {
+    inShelf: false,
+    target: null,
+    bounds: null,
+    panZ: 0,
+    plan,
+    sections,
+    aspect: 0.5,
+  }
+  it('widens the frame by SHEET_WIDEN and changes the key', () => {
+    const plain = cameraGoal(input)
+    const open = cameraGoal({ ...input, sheet: true })
+    expect(open.view.halfW).toBeCloseTo(plain.view.halfW * SHEET_WIDEN)
+    expect(open.key).not.toBe(plain.key)
+    expect(cameraGoal({ ...input, sheet: false })).toEqual(plain)
   })
 })
 
@@ -208,61 +266,5 @@ describe('cameraGoal key', () => {
         sections,
       }).key,
     ).toBe('shelf')
-  })
-})
-
-describe('the cover wall as a goal', () => {
-  const base = { inShelf: false, bounds: null, panZ: 0, plan, aspect: 1.6 }
-  const wall = layoutWall({
-    games: Array.from({ length: 40 }, (_, i) =>
-      wallGame(`s${i}`, [0.11, 1.72, 1.05]),
-    ),
-    aspect: 1.6,
-  })
-
-  it('knows the games targets: All games and each section, not a prop', () => {
-    expect(isWallTarget('all', sections)).toBe(true)
-    expect(isWallTarget(sections[0].id, sections)).toBe(true)
-    expect(isWallTarget('tv', sections)).toBe(false)
-    expect(isWallTarget(null, sections)).toBe(false)
-  })
-
-  it("uses the wall's view on a games target, keyed by the target", () => {
-    const goal = cameraGoal({ ...base, target: 'all', sections, wall })
-    expect(goal.view).toBe(wall.view)
-    expect(goal.key.startsWith('wall:all@')).toBe(true)
-    const other = cameraGoal({
-      ...base,
-      target: sections[0].id,
-      sections,
-      wall,
-    })
-    expect(other.key).not.toBe(goal.key)
-  })
-
-  it('does not move the camera when the page turns, and moves when the frame changes', () => {
-    const second = layoutWall({
-      games: Array.from({ length: 40 }, (_, i) =>
-        wallGame(`s${i}`, [0.11, 1.72, 1.05]),
-      ),
-      aspect: 1.6,
-      page: 1,
-    })
-    const a = cameraGoal({ ...base, target: 'all', sections, wall })
-    const b = cameraGoal({ ...base, target: 'all', sections, wall: second })
-    expect(b.key).toBe(a.key)
-    const wide = { view: { ...wall.view, halfW: wall.view.halfW + 2 } }
-    expect(
-      cameraGoal({ ...base, target: 'all', sections, wall: wide }).key,
-    ).not.toBe(a.key)
-  })
-
-  it('leaves props, the room and the plain zoom (no wall yet) as they were', () => {
-    expect(cameraGoal({ ...base, target: 'tv', sections, wall }).key).toMatch(
-      /^tv@/,
-    )
-    expect(cameraGoal({ ...base, target: 'all', sections }).key).toMatch(
-      /^all@/,
-    )
   })
 })

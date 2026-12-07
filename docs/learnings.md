@@ -1,5 +1,25 @@
 # Learnings
 
+### 2026-12-07 · lesson · A baseline bot's commit starts no CI, so push an empty commit after it
+`update-visual-baselines.yml` pushes with `GITHUB_TOKEN`, and GitHub starts no workflow for that push, so the PR shows the old run. After the bot commits, push an empty commit (see the 2026-12-01 entry on opening the PNGs first).
+PR #773 · docs/planning/2026-12-06-shelf3d-bookcase-design.md
+
+### 2026-12-07 · lesson · Smoke's PRIVATE_KEYS matches key names, so a new public field avoids them
+`scripts/smoke.sh` flags any public JSON key containing a private word such as `note` or a `catalogue_*` name. Name new public fields to miss them (`shelf_number`, `entry_note`, not `note` or `catalogue_number`); check the regex before the field ships.
+PR #773 · docs/planning/2026-12-06-shelf3d-bookcase-design.md
+
+### 2026-12-07 · lesson · A new public route needs a reserved slug as well as analytics counting
+Add the path to `_EXACT_PATHS` or `_PATTERNS` in `backend/analytics.py` and the word to `RESERVED` in `item_slugs.py`, or an item's slug can shadow the route. Same checklist as the 2026-11-12 entry, with the slug line added.
+PR #773
+
+### 2026-12-07 · lesson · Run /security-review as a subagent on the worktree diff
+The skill reads the session's cwd (the 2026-11-25 entry), not the worktree. Dispatch an Opus subagent with `git -C <worktree> diff origin/main...HEAD` instead of running the skill.
+PR #773
+
+### 2026-12-07 · lesson · Parallel agents in one worktree stage by path and commit before pulling
+Two agents on one branch: `git add -A` swept the other's half-done files into a commit, and `pull --rebase` refused with a dirty tree. Stage files by path, commit, then `pull --rebase`, and give each agent disjoint files.
+docs/planning/2026-12-06-shelf3d-bookcase-design.md
+
 ### 2026-12-04 · lesson · Verify a push, don't report it
 #736's review fixes were reported pushed but the branch-guard hook had blocked a chained `cd … && git push origin HEAD`, so CI ran the old code and lint went red. Push with `git -C <worktree> push origin HEAD:<branch>` and confirm with `git rev-parse origin/<branch>` before saying so.
 PR #736

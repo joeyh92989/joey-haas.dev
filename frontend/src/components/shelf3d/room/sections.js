@@ -225,3 +225,25 @@ export function wholeBookcase(plan) {
     z1: plan.shelfZ + half,
   }
 }
+
+/**
+ * The section a pick should move the camera to, or null to leave it where it
+ * is. A game standing on the bookcase (not the easel's face-out case) is in one section; the camera goes there unless it is on that
+ * section already or on the whole bookcase (`all`), which holds every case.
+ * From the whole room, a prop or another section, the pick first brings the
+ * camera to the case's section.
+ *
+ * @param {object} options
+ * @param {*} options.id The picked game's id.
+ * @param {{ entries: Array }|null} options.plan `planBookcase`'s result.
+ * @param {Section[]} options.sections
+ * @param {string|null} options.target The camera's zoom target (null: the whole room).
+ * @returns {Section|null}
+ */
+export function sectionForSelect({ id, plan, sections, target }) {
+  if (target === 'all') return null
+  const entry = plan?.entries.find((e) => e?.id === id)
+  if (!entry || entry.mode !== 'stand') return null
+  const section = sections.find((s) => s.ids.includes(id))
+  return section && section.id !== target ? section : null
+}

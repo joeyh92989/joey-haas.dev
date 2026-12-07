@@ -23,6 +23,9 @@ const EMPTY = { data: null, live: false, failed: false }
  * previous name's answer at once.
  *
  * @param {string} name A snapshot name; the live path is /api/public/{name}.
+ * @param {{ enabled?: boolean }} [options] `enabled: false` makes no read at
+ * all (no snapshot, no live call) and returns an empty answer; the hook's
+ * place in the tree stays the same whether it is on or off.
  * The live read stops at `READ_DEADLINE_MS` (it then counts as failed).
  * `retry()` re-runs the live read, clears `failed` and keeps any painted data.
  * It returns a promise that resolves, never rejects, once the re-read has
@@ -30,7 +33,7 @@ const EMPTY = { data: null, live: false, failed: false }
  *
  * @returns {{data: any|null, live: boolean, failed: boolean, retry: () => Promise<{failed: boolean}>}}
  */
-export function useSnapshotThenLive(name) {
+export function useSnapshotThenLive(name, { enabled = true } = {}) {
   // The name travels with the answer, so an answer for another name is never
   // returned, and no state is reset inside the effect.
   const [state, setState] = useState({ name, ...EMPTY })
@@ -49,6 +52,7 @@ export function useSnapshotThenLive(name) {
 
   // The snapshot paints once per name; a retry does not re-read it.
   useEffect(() => {
+    if (!enabled) return undefined
     let cancelled = false
     // readSnapshot never rejects (it resolves null on any failure), so it
     // needs no catch.
@@ -63,9 +67,10 @@ export function useSnapshotThenLive(name) {
     return () => {
       cancelled = true
     }
-  }, [name])
+  }, [name, enabled])
 
   useEffect(() => {
+    if (!enabled) return undefined
     const controller = new AbortController()
     const settle = (failed) => {
       const list = waiting.current
@@ -100,7 +105,7 @@ export function useSnapshotThenLive(name) {
         settle(true)
       })
     return () => controller.abort()
-  }, [name, attempt, update])
+  }, [name, attempt, update, enabled])
 
   // Nothing is left waiting on a read that will never land.
   useEffect(
@@ -118,5 +123,5 @@ export function useSnapshotThenLive(name) {
     return new Promise((resolve) => waiting.current.push(resolve))
   }, [name])
 
-  return { ...(state.name === name ? state : EMPTY), retry }
+  return { ...(enabled && state.name === name ? state : EMPTY), retry }
 }

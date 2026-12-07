@@ -55,6 +55,17 @@ vi.mock('./room/buildTallyBoard.js', () => ({
     }),
 }))
 
+const counts = []
+vi.mock('./room/buildWantBox.js', () => ({
+  buildWantBox: () =>
+    make('want', {
+      setCounts: vi.fn((next) => {
+        counts.push(next)
+        return true
+      }),
+    }),
+}))
+
 import RoomProps, { cartridgeGame } from './RoomProps.jsx'
 
 describe('cartridgeGame', () => {
@@ -161,9 +172,10 @@ describe('RoomProps', () => {
       'dock',
       'n64',
       'props',
+      'want',
     ])
     expect(builds.filter((b) => b.disposed > 1)).toEqual([])
-    expect(scene.added.length).toBe(4)
+    expect(scene.added.length).toBe(5)
 
     // a theme flip retunes the props; it does not rebuild
     const before = builds.length
@@ -181,6 +193,23 @@ describe('RoomProps', () => {
     unmount()
     expect(builds.every((b) => b.disposed === 1)).toBe(true)
     expect(scene.added).toEqual([])
+  })
+})
+
+describe('RoomProps want box', () => {
+  it('restacks only when a count changes, and draws the defaults with none', () => {
+    counts.length = 0
+    const { rerender } = render(
+      <RoomProps theme="dark" items={[]} wantCounts={null} />,
+    )
+    expect(counts).toEqual([null])
+    const next = { buy_now: 8, preorders: 13, later: 11 }
+    rerender(<RoomProps theme="dark" items={[]} wantCounts={next} />)
+    expect(counts.at(-1)).toEqual(next)
+    const before = counts.length
+    rerender(<RoomProps theme="dark" items={[]} wantCounts={{ ...next }} />)
+    rerender(<RoomProps theme="light" items={[]} wantCounts={{ ...next }} />)
+    expect(counts).toHaveLength(before)
   })
 })
 
@@ -216,6 +245,23 @@ describe('RoomProps tally board', () => {
     )
     expect(paints.at(-1)[1]).toBe('light')
     expect(board().paint).toHaveBeenCalledTimes(3)
+  })
+
+  it('hands finishedOwned to the board, so its "N of M owned" line can draw', () => {
+    paints.length = 0
+    const withOwned = { ...figures, finishedOwned: 41 }
+    const { rerender } = render(
+      <RoomProps theme="dark" items={[]} figures={withOwned} />,
+    )
+    expect(paints.at(-1)[0].finishedOwned).toBe(41)
+    rerender(
+      <RoomProps
+        theme="dark"
+        items={[]}
+        figures={{ ...withOwned, finishedOwned: 42 }}
+      />,
+    )
+    expect(paints.at(-1)[0].finishedOwned).toBe(42)
   })
 
   it('repaints once more, past the dedupe, when the fonts are ready', async () => {
