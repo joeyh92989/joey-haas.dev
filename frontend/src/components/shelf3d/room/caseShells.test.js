@@ -301,7 +301,7 @@ describe('showFrame', () => {
     expect(f.right).toBe(0)
   })
 
-  it('holds the case above a bottom sheet of 64% of the height, centred and smaller', () => {
+  it('holds the case in the part of the stage above the tallest bottom sheet, centred and smaller', () => {
     const f = showFrame({
       fov: 40,
       width: 390,
@@ -313,7 +313,7 @@ describe('showFrame', () => {
     // Measured up from the stage's bottom edge, as a share of its height.
     const bottom = 0.5 + f.up / f.frameH - 1.72 / f.frameH / 2
     const top = 0.5 + f.up / f.frameH + 1.72 / f.frameH / 2
-    expect(bottom).toBeGreaterThan(0.64)
+    expect(bottom).toBeGreaterThan(0.45)
     expect(top).toBeLessThanOrEqual(1)
   })
 })

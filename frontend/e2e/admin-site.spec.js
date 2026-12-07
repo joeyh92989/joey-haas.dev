@@ -674,6 +674,35 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(panel).toBeVisible()
     await expect(page).toHaveURL(/[?&]at=want\b/)
   })
+
+  // The box itself: a click on it in the whole room goes there and opens the
+  // list, like the rail's entry. Canvas clicks over the box's corner of the
+  // room (the lower right); a click that hits another prop is stepped back.
+  test('3D shelf want list: a click on the want box in the whole room opens the Want list', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await page.route('**/api/public/next*', (route) =>
+      route.fulfill({ json: NEXT_BODY }),
+    )
+    await page.route('**/snapshot/next.json', (route) =>
+      route.fulfill({ json: NEXT_BODY }),
+    )
+    const rail = await load(page, '')
+    await expect(page.locator('#shelf3d-stage canvas')).toBeVisible({
+      timeout: 30_000,
+    })
+    const stage = page.locator('#shelf3d-stage')
+    const panel = page.getByRole('region', { name: /^Want list/ })
+    await clickUntil(page, stage, () => panel.isVisible(), {
+      ys: [0.86, 0.82, 0.9, 0.78, 0.94],
+      xs: [0.72, 0.66, 0.78, 0.69, 0.75, 0.82],
+    })
+    await expect(panel).toBeVisible()
+    await expect(page).toHaveURL(/[?&]at=want\b/)
+    await expect(rail.locator('[aria-current]')).toHaveText(/^Want list/)
+    await expect(panel.getByText('Fixture Quest')).toBeVisible()
+  })
 })
 
 // #745: the phone's stages and touch. `?quality=low` builds the canvas on

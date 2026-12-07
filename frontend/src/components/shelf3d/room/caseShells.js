@@ -249,11 +249,12 @@ export function showDistance(fovDegrees, tall, near, fill = 0.6) {
 export const SHEET_WIDTH_PX = 320
 export const SHEET_PANEL_PX = SHEET_WIDTH_PX + 12
 /**
- * Below `lg` the sheet is a bottom sheet of up to 64% of the viewport: the
- * case floats in the free top part, this share of the frame's height, with its
- * middle at the middle of that part.
+ * Below `lg` the sheet is a bottom sheet of up to 64% of the viewport, over a
+ * stage that is 3:4 on a phone (about 62% of the viewport): at the sheet's
+ * tallest, this share of the stage's height stays above it. The case floats
+ * in that part, with its middle at the middle of it.
  */
-const SHEET_FREE = 0.34
+const SHEET_FREE = 0.55
 
 /**
  * Where a shown case floats, in camera terms: `dist` in front of the eye, so
