@@ -14,6 +14,7 @@ import {
   useRoomWant,
 } from '../components/shelf3d/RoomWantData.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
+import RoomFacts from '../components/shelf3d/RoomFacts.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
 import RoomStrip from '../components/shelf3d/RoomStrip.jsx'
 import { planBookcase } from '../components/shelf3d/room/buildBookcase.js'
@@ -763,6 +764,13 @@ function ShelfBody({
                     </Button>
                   )}
                 </div>
+              )}
+              {room && !poster && !checking && !railed && (
+                <RoomFacts
+                  playing={playing}
+                  cartridge={cartridge}
+                  figures={figures}
+                />
               )}
               {!checking && <RoomStrip items={roomItems} />}
               {room && touchy && !poster && !checking && (
