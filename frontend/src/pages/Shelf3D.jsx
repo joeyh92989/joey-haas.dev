@@ -409,7 +409,7 @@ function ShelfBody({
     !poster &&
     !checking &&
     selected == null &&
-    ((railed && target === 'want') || (touchy && wantOpen))
+    ((railed && target === 'want') || (zoomOff && wantOpen))
   const wantFocus = useRef(null)
   useEffect(() => {
     if (wantShown || !wantFocus.current) return
@@ -417,7 +417,7 @@ function ShelfBody({
     wantFocus.current = null
   })
   function closeWant() {
-    wantFocus.current = touchy ? '[data-want-tap]' : '[data-rail-id="want"]'
+    wantFocus.current = zoomOff ? '[data-want-tap]' : '[data-rail-id="want"]'
     setWantOpen(false)
     if (target === 'want') onTarget(null)
   }
@@ -448,7 +448,7 @@ function ShelfBody({
   const wantPanel = wantShown ? (
     <RoomWantList
       want={want}
-      focusOnMount={touchy}
+      focusOnMount={zoomOff}
       placement="stage"
       onClose={closeWant}
     />
@@ -509,6 +509,7 @@ function ShelfBody({
                   wantCounts={want?.counts ?? null}
                   onWant={openWant}
                   wantOpen={wantShown}
+                  staged={zoomOff}
                   quality={quality}
                   onPoster={onPoster}
                 />

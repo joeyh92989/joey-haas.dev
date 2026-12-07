@@ -516,6 +516,39 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(page).toHaveURL(/[?&]at=n64\b/)
   })
 
+  // #774: at 900 px with a fine pointer the rail is gone, so the stage's
+  // buttons (Browse the shelf, Want list) are the way to the room's places.
+  test('3D shelf zoom: at 900 px the stage controls open the Want list', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 900, height: 800 })
+    await page.route('**/api/public/next*', (route) =>
+      route.fulfill({ json: NEXT_BODY }),
+    )
+    await page.route('**/snapshot/next.json', (route) =>
+      route.fulfill({ json: NEXT_BODY }),
+    )
+    const rail = await load(page, '')
+    const stage = page.locator('#shelf3d-stage')
+    await expect(stage).toBeVisible({ timeout: 30_000 })
+    await expect(rail).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: 'Browse the shelf' }),
+    ).toBeVisible({ timeout: 20_000 })
+    const wantButton = page.getByRole('button', { name: 'Want list' })
+    await expect(wantButton).toBeVisible({ timeout: 20_000 })
+    await wantButton.click()
+    const list = page.getByRole('region', { name: /^Want list/ })
+    await expect(list).toBeVisible()
+    await list.getByRole('button', { name: 'Close' }).click()
+    await expect(list).toHaveCount(0)
+    await page.getByRole('button', { name: 'Browse the shelf' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+  })
+
   test('3D shelf zoom: ?at=n64 opens on the console', async ({ page }) => {
     test.setTimeout(90_000)
     const rail = await load(page, '&at=n64')
