@@ -30,16 +30,20 @@ section).
 
 - **Where it shows.** Only when the rail is not mounted (`railed` false in `pages/Shelf3D.jsx`),
   and the room is on and not the poster.
-- **Where it sits.** Under the stage, before the strip (`RoomStrip`).
-- **Markup.** A `section` labelled by a small heading "In the room" (the rail's group-heading
-  style), holding a `dl` or a list of three rows. Each row has a muted label and the value.
+- **Where it sits.** Under the stage, after the strip (`RoomStrip`), so the strip stays where the
+  stage's own box puts it ("the canvas arriving never moves it"). It shows whenever the room is
+  on and the rail is not: a coarse pointer, under 1024 px, and beside the poster (no WebGL,
+  software GL, a slow canvas, `?poster=1`), which has no live text of its own.
+- **Markup.** A `section` named by a small `p` "In the room" through `aria-labelledby` (the rail's
+  group-heading style, and like the rail not a heading), holding a `dl` or a list of three rows. Each row has a muted label and the value.
   - A row whose value is missing is left out (no game playing, no cartridge, figures not loaded).
   - If all three are missing, the block is not rendered.
 - **Words.** Reuse `shelf3dRail` (`content/shelf3d.js`): `nowPlaying`, `inConsole` and
   `figuresLine`. A new key is needed only for the heading.
 - **Data.** The same `playing`, `cartridge` and `figures` values the page passes to `RoomRail`,
   with no second source.
-- **Tokens only.** Text sizes match the rail's notes. It works in both themes.
+- **Tokens only.** Values use `text-sm`, not the rail's `text-xs`, for readability on a phone (the
+  rail's notes sit in a 168 px column). It works in both themes.
 
 ## Tasks
 

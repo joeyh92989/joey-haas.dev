@@ -709,14 +709,7 @@ Cards view to room parity:
 | Overview charts | Not in the room: the two links above |
 | Empty state | "No games match these filters." (or the search's words) on the stage with Clear filters; the list's own empty state stays |
 
-The canvas is never the only way in. The rail and the keyboard-friendly list beside it
-and the sheet that opens on selection are its twin. Without the rail (a coarse pointer or
-under 1024 px) the "In the room" block under the stage (`RoomFacts`) is the twin of the TV,
-the console and the tally board: Now playing, In the console and the figures line. Anything the scene shows (a title, a
-status, a rating, the link to the game's page) is also in the list or the sheet, and
-search, filters and Previous/Next drive both. Without WebGL (or on a slow canvas, or a software renderer) the page shows the baked
-poster of the room with the list and the sheet beside it; only the plain shelf scene, with
-the room off, falls back to a link to the spines view.
+The canvas is never the only way in. The rail and the keyboard-friendly list beside it and the sheet that opens on selection are its twin. Whenever there is no rail (a coarse pointer, under 1024 px, or beside the poster), the "In the room" block under the stage and its strip (`RoomFacts`) is the twin of the TV, the console and the tally board: Now playing, In the console and the figures line. Anything the scene shows (a title, a status, a rating, the link to the game's page) is also in the list or the sheet, and search, filters and Previous/Next drive both. Without WebGL (or on a slow canvas, or a software renderer) the page shows the baked poster of the room with the list and the sheet beside it; only the plain shelf scene, with the room off, falls back to a link to the spines view.
 
 ## Feature status
 
