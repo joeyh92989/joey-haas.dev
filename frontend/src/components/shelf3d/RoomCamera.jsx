@@ -14,6 +14,8 @@ export { VIEWS, viewFor }
 /** Pointer parallax: the eye slides up to this far, about 1.8 degrees. */
 const PARALLAX = { x: 1.13, y: 0.63 }
 const EASE = 4
+/** Runs before the cases, so they read this frame's camera and move state. */
+const CAMERA_PRIORITY = -1
 const SETTLED = 0.001
 
 const R = new THREE.Vector3()
@@ -106,6 +108,8 @@ export default function RoomCamera({ stage = null }) {
     }
     if (inShelf || c.t < 1) moving = stepCamera(c, goal, delta, reduced)
     else Object.assign(c.cur, goal)
+    // A pick waits for the move to its section (`MovingCase`).
+    stage?.setCameraMoving(c.t < 1)
     const view = c.cur
     const a = (view.a * Math.PI) / 180
     const p = (view.pitch * Math.PI) / 180
@@ -145,6 +149,8 @@ export default function RoomCamera({ stage = null }) {
       Math.abs(goalY - ease.current.y) > SETTLED
     )
       state.invalidate()
-  })
+    // Before the cases' frames (priority 0): a goal that changed this frame has
+    // started its move, so a pick made with it holds.
+  }, CAMERA_PRIORITY)
   return null
 }

@@ -76,10 +76,14 @@ export function flightFor(mode, fly) {
 
 /**
  * Where a case's spring is headed: popped out while hovered or selected, flown
- * to the middle of the frame while selected.
+ * to the show pose while selected. `held` keeps the flight at 0: the camera is
+ * still moving to the case's section, and the case comes out only after it.
  */
-export function caseGoals({ active, selected }) {
-  return { pop: active || selected ? 1 : 0, fly: selected ? 1 : 0 }
+export function caseGoals({ active, selected, held = false }) {
+  return {
+    pop: active || selected ? 1 : 0,
+    fly: selected && !held ? 1 : 0,
+  }
 }
 
 const REST_DISTANCE = 1e-3
@@ -239,6 +243,43 @@ function withClip(material) {
 export function showDistance(fovDegrees, tall, near, fill = 0.6) {
   const tan = Math.tan((fovDegrees * Math.PI) / 360)
   return Math.max(tall / fill / (2 * tan), near + 1.5)
+}
+
+/** The width of the record sheet's panel on a wide stage (px); the case stays clear of it. */
+export const SHEET_PANEL_PX = 320
+/** A stage is wide enough for the side panel above this aspect. */
+const PANEL_ASPECT = 1.2
+
+/**
+ * Where a shown case floats, in camera terms: `dist` in front of the eye, so
+ * its tall side fills about `fill` of the stage's height, then `right` and `up`
+ * (world units at that distance). On a wide stage the case is centred in the
+ * part left of the 320 px panel, so `right` is -`SHEET_PANEL_PX / 2` px in
+ * world units; a narrow stage (a phone: the sheet is a bottom sheet) is centred.
+ *
+ * @param {object} input
+ * @param {number} input.fov The camera's vertical field of view, degrees.
+ * @param {number} input.width The stage's width, px.
+ * @param {number} input.height The stage's height, px.
+ * @param {number} input.tall The case's tall side.
+ * @param {number} input.near The camera's near plane.
+ * @param {number} [input.fill] Fraction of the stage's height.
+ * @returns {{ dist: number, frameH: number, right: number, up: number }}
+ */
+export function showFrame({ fov, width, height, tall, near, fill = 0.6 }) {
+  const aspect = width / Math.max(1, height)
+  const dist = showDistance(fov, tall, near, fill)
+  const frameH = 2 * dist * Math.tan((fov * Math.PI) / 360)
+  // The frame is `frameH * aspect` wide and `width` px across: the panel's
+  // half width, as a share of it, is how far the middle of the free part sits
+  // left of the frame's middle.
+  const panel = aspect > PANEL_ASPECT ? SHEET_PANEL_PX / 2 / width : 0
+  return {
+    dist,
+    frameH,
+    right: panel ? -frameH * aspect * panel : 0,
+    up: frameH * 0.02,
+  }
 }
 
 const _m = new THREE.Matrix4()

@@ -6,6 +6,7 @@ import { shelfBounds } from './stages.js'
 import {
   PROP_IDS,
   PROP_VIEWS,
+  SECTION_VIEW,
   VIEWS,
   isTarget,
   sectionTarget,
@@ -145,6 +146,29 @@ describe('sectionTarget', () => {
           expect(Math.abs(p.y)).toBeLessThan(1)
         }
       }
+    }
+  })
+
+  it('squares up to the bookcase front at 13 degrees, the same for all', () => {
+    expect(SECTION_VIEW.a).toBe(13)
+    const small = sectionTarget(sections[0], plan, 16 / 9)
+    expect(small.a).toBe(13)
+    expect(targetView('all', { plan, sections, aspect: 16 / 9 }).a).toBe(13)
+  })
+
+  it('fits a narrow and a wide section in a 16:9 frame with a margin', () => {
+    const aspect = 16 / 9
+    const narrow = { z0: 6, z1: 6.6, row0: 1, row1: 1 }
+    const wide = { z0: 3, z1: 10.5, row0: 0, row1: 2 }
+    for (const s of [narrow, wide]) {
+      const view = sectionTarget(s, plan, aspect)
+      const cos = Math.cos((view.a * Math.PI) / 180)
+      // The width the section takes, foreshortened by the yaw, plus a margin.
+      expect(view.halfW).toBeGreaterThan(((s.z1 - s.z0) / 2) * cos + 0.3)
+      // The height: the frame's half height holds every shelf with a margin.
+      const tall =
+        (plan.plankTop[s.row0] + 1.8 - plan.plankTop[s.row1]) / 2 + 0.2
+      expect(view.halfW / aspect).toBeGreaterThanOrEqual(tall)
     }
   })
 

@@ -201,6 +201,28 @@ describe('RoomCamera zoom targets', () => {
     expect(state.invalidate).not.toHaveBeenCalled()
   })
 
+  it('reports a move on stage.cameraRef, so a pick waits for it', () => {
+    const stage = mount()
+    delta = 0.016
+    step()
+    expect(stage.cameraRef.current.moving).toBe(false)
+    stage.setTarget('tv')
+    step()
+    expect(stage.cameraRef.current.moving).toBe(true)
+    for (let i = 0; i < 60; i++) step()
+    expect(stage.cameraRef.current.moving).toBe(false)
+  })
+
+  it('never reports a move under reduced motion (the camera cuts)', () => {
+    const stage = mount(true)
+    delta = 0.016
+    step()
+    stage.setTarget('tv')
+    step()
+    expect(stage.cameraRef.current.moving).toBe(false)
+    media.reduced = false
+  })
+
   it('cuts to the target under reduced motion', () => {
     const stage = mount(true)
     delta = 0.016

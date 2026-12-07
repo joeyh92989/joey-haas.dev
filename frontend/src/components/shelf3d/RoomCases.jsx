@@ -21,18 +21,21 @@ import {
   caseGoals,
   flightFor,
   restPose,
-  showDistance,
+  showFrame,
   stepCaseMotion,
 } from './room/caseShells.js'
 import {
   useShelfSelectionActions,
   useShelfSelectionState,
 } from './SelectionContext.jsx'
+import { buildKeyLight } from './room/lighting.js'
 import { FOCUS_PRIORITY } from './room/motion.js'
 import { shelfBounds } from './room/stages.js'
 import { useCaseTouch } from './useCaseTouch.js'
 import { useCoverTexture } from './useCoverTexture.js'
 
+/** After the cases' frames (they write the show poses), before the focus pull. */
+const KEY_PRIORITY = 0.25
 /** A hover asks for the cover only after this long, so a sweep requests none. */
 const HOVER_COVER_MS = 150
 /** Pointer travel (px, down to up) above which a click is a drag. */
@@ -90,6 +93,7 @@ const _right = new THREE.Vector3()
 const _parentQuat = new THREE.Quaternion()
 const _turn = new THREE.Quaternion()
 const _euler = new THREE.Euler()
+const NO_PARENT = new THREE.Object3D()
 
 /**
  * The section a click on a bookcase case should go to, or null when it selects
@@ -224,6 +228,7 @@ export function createCaseHandlers({
  * @param {Map<*, number>} [props.numbers]
  * @param {Set<*>|null} [props.matched]
  * @param {boolean} [props.dimFinished] Dim finished: finished cases dim.
+ * @param {'dark'|'light'} [props.theme] The site theme (the key light's strength).
  * @param {{ current: { amount: number, dist: number } }} [props.focus] Where the
  *   show view's focus pull is written for the post-processing pass (`FocusPull`).
  * @param {ReturnType<import('./useStage.js').createStage>} [props.stage] The
@@ -241,6 +246,7 @@ function RoomCases({
   numbers = NO_NUMBERS,
   matched = null,
   dimFinished = false,
+  theme = 'dark',
   focus,
   stage = null,
   sections = NO_SECTIONS,
@@ -380,6 +386,11 @@ function RoomCases({
     setTrack((t) => ({ ...t, ids: t.ids.filter((x) => x !== id) }))
   }
   const show = useRef(new Map())
+  // A pick waits while the camera moves to its section (`RoomCamera`).
+  const holdFly = useCallback(
+    () => stage?.cameraRef.current.moving === true,
+    [stage],
+  )
 
   const getSelected = useCallback(() => selectedRef.current, [])
   const hoveredRef = useRef(hoveredId)
@@ -463,11 +474,13 @@ function RoomCases({
               reduced={reduced}
               covers={covers}
               show={show}
+              holdFly={holdFly}
               onRest={onRest}
               handlers={handlers}
             />
           ))}
       </primitive>
+      <KeyLight show={show} theme={theme} />
       <FocusPull show={show} focus={focus} />
     </>
   )
@@ -481,6 +494,11 @@ export default memo(RoomCases)
  * cover to the camera. Its instances are hidden for as long as it lives, and
  * it asks `onRest` (once) to be dropped when it is back home and nothing is
  * hovered. Asks for another frame only while a spring is moving.
+ *
+ * A selection waits for the camera: while `holdFly()` is true (the camera is
+ * moving to the case's section) the flight stays at 0, and the case comes out
+ * and flies once it is false. In the whole room the camera does not move, so
+ * the case flies from where the camera is.
  */
 export function MovingCase({
   rig,
@@ -491,6 +509,7 @@ export function MovingCase({
   reduced,
   covers,
   show,
+  holdFly = () => false,
   onRest,
   handlers,
 }) {
@@ -501,6 +520,9 @@ export function MovingCase({
   const clipOn = useRef(null)
   const settled = useRef(false)
   const reported = useRef(false)
+  const held = useRef(false)
+  // What this case shows `FocusPull` and `KeyLight`, reused every frame.
+  const shown = useRef({ fly: 0, dist: 0, at: new THREE.Vector3() })
   const cover = useCoverTexture(item, {
     active: active || selected,
     delayMs: selected ? 0 : HOVER_COVER_MS,
@@ -539,7 +561,15 @@ export function MovingCase({
     const own = moving.current
     if (!own) return
     const m = motion.current
-    const goals = caseGoals({ active, selected })
+    // The camera is still on its way to this case's section: stay put until it
+    // arrives, then wake the spring.
+    const hold = selected && holdFly()
+    if (held.current !== hold) {
+      held.current = hold
+      settled.current = false
+      reported.current = false
+    }
+    const goals = caseGoals({ active, selected, held: hold })
     // At rest at home: nothing to do (and no frame requested). A shown case
     // still follows the camera (its parallax), but only moves when rendered.
     if (settled.current && goals.fly === 0) return
@@ -548,23 +578,29 @@ export function MovingCase({
     const { out, move } = flightFor(entry.mode, m.fly)
     restPose(entry, { pop: m.pop, out, matched: entry.matched }, _pos, _quat)
     if (m.fly > 1e-4) {
-      const parent = group.parent
+      // Parentless only in a test that mounts the case alone.
+      const parent = group.parent ?? NO_PARENT
       parent.updateWorldMatrix(true, false)
       const cam = state.camera
       cam.updateMatrixWorld()
       const tall = Math.max(entry.size[1], entry.size[2] * 0.8)
-      const dist = showDistance(cam.fov, tall, cam.near)
-      const frameH = 2 * dist * Math.tan((cam.fov * Math.PI) / 360)
+      const frame = showFrame({
+        fov: cam.fov,
+        width: state.size.width,
+        height: state.size.height,
+        tall,
+        near: cam.near,
+      })
+      const { dist } = frame
       cam.getWorldDirection(_dir)
       _up.setFromMatrixColumn(cam.matrixWorld, 1)
       _right.setFromMatrixColumn(cam.matrixWorld, 0)
-      // On a wide stage the drawer covers its right edge: float left of centre.
-      const side = cam.aspect > 1.2 ? -frameH * cam.aspect * 0.13 : 0
+      // Centred in the stage's part left of the sheet's panel.
       _showPos
         .copy(cam.position)
         .addScaledVector(_dir, dist)
-        .addScaledVector(_right, side)
-        .addScaledVector(_up, frameH * 0.02)
+        .addScaledVector(_right, frame.right)
+        .addScaledVector(_up, frame.up)
       parent.worldToLocal(_showPos)
       // The cover (+x of the case) toward the camera, turned a little so the spine shows.
       _showQuat
@@ -576,7 +612,10 @@ export function MovingCase({
       _showQuat.premultiply(_parentQuat)
       _pos.lerp(_showPos, move)
       _quat.slerp(_showQuat, move)
-      show.current.set(entry.id, { fly: move, dist })
+      shown.current.fly = move
+      shown.current.dist = dist
+      shown.current.at.copy(_showPos).applyMatrix4(parent.matrixWorld)
+      show.current.set(entry.id, shown.current)
     }
     group.position.copy(_pos)
     group.quaternion.copy(_quat)
@@ -600,6 +639,39 @@ export function MovingCase({
   })
 
   return <primitive object={group} {...handlers} />
+}
+
+/**
+ * E10: the key light on the shown case. One unshadowed spot light, always in
+ * the scene at intensity 0 (so a pick never changes the light count and no
+ * material recompiles), raised with the shown case's flight and aimed at it.
+ * Frames are asked for by the case's own moves; this only follows them.
+ *
+ * @param {{ current: Map<*, { fly: number, at: THREE.Vector3 }> }} props.show
+ * @param {'dark'|'light'} props.theme
+ */
+export function KeyLight({ show, theme = 'dark' }) {
+  const scene = useThree((s) => s.scene)
+  const [key] = useState(() => buildKeyLight())
+  useEffect(() => {
+    scene.add(key.group)
+    return () => {
+      scene.remove(key.group)
+      key.dispose()
+    }
+  }, [scene, key])
+  useFrame((state) => {
+    let amount = 0
+    let at = null
+    for (const value of show.current.values()) {
+      if (value.fly >= amount) {
+        amount = value.fly
+        at = value.at ?? null
+      }
+    }
+    key.set(amount, at, state.camera, theme)
+  }, KEY_PRIORITY)
+  return null
 }
 
 /** Stores the pull where the post-processing pass reads it (a ref shared by the room). */

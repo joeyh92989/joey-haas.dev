@@ -1,4 +1,4 @@
-import { shelfBounds, shelfView, SHELF_VIEW } from './stages.js'
+import { shelfBounds, shelfView } from './stages.js'
 import { wholeBookcase } from './sections.js'
 
 /**
@@ -39,6 +39,14 @@ export const PROP_VIEWS = {
   board: { tx: 10.97, ty: 3.4, tz: 12.5, a: 14, pitch: 4, halfW: 2.6 },
 }
 
+/**
+ * The section view squares up to the bookcase's front at this yaw (degrees off
+ * straight) and tilt, the mockup's A frame. At 6 degrees the TV stand and the
+ * side table block the bookcase's left end. The phone's shelf view
+ * (`stages.js`) is its own, closer view and does not use these.
+ */
+export const SECTION_VIEW = { a: 13, pitch: 5 }
+
 /** A section's frame is never closer than this half-width. */
 const MIN_HALF_W = 2.5
 /** Room kept past a section's edge, sideways and above and below. */
@@ -60,7 +68,7 @@ const CASE_H = 1.8
  */
 export function sectionTarget(section, plan, aspect) {
   const { frontX } = shelfBounds(plan)
-  const { a, pitch } = SHELF_VIEW
+  const { a, pitch } = SECTION_VIEW
   const lo = plan.plankTop[section.row1]
   const hi = plan.plankTop[section.row0] + CASE_H
   const wide = ((section.z1 - section.z0) / 2) * Math.cos((a * Math.PI) / 180)

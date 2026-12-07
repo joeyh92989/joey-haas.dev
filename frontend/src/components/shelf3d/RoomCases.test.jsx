@@ -273,7 +273,10 @@ describe('a click in the whole room', () => {
 })
 
 describe('MovingCase', () => {
-  const state = { camera: new THREE.PerspectiveCamera(17, 16 / 9, 6, 140) }
+  const state = {
+    camera: new THREE.PerspectiveCamera(17, 16 / 9, 6, 140),
+    size: { width: 1280, height: 720 },
+  }
   function mount(props) {
     const show = { current: new Map() }
     const onRest = vi.fn()
@@ -333,6 +336,33 @@ describe('MovingCase', () => {
     frame(1 / 60)
     frame(1 / 60)
     expect(onRest).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits for the camera: fly stays 0 while held, then the case comes out', () => {
+    frames.invalidate = vi.fn()
+    let held = true
+    const { show } = mount({
+      active: true,
+      selected: true,
+      holdFly: () => held,
+    })
+    for (let i = 0; i < 60; i++) frame(1 / 60)
+    expect(show.current.size).toBe(0)
+    held = false
+    for (let i = 0; i < 90; i++) frame(1 / 60)
+    expect(show.current.get('g7').fly).toBeGreaterThan(0.99)
+  })
+
+  it('cuts under reduced motion once released', () => {
+    frames.invalidate = vi.fn()
+    const { show } = mount({
+      active: true,
+      selected: true,
+      reduced: true,
+      holdFly: () => false,
+    })
+    frame(1 / 60)
+    expect(show.current.get('g7').fly).toBe(1)
   })
 
   it('hides the instance while mounted, and restores and frees it on unmount', () => {

@@ -168,6 +168,7 @@ export default function RoomScene({
             focus={focus}
             stage={stage}
             dimFinished={dimFinished}
+            theme={tokens.theme}
             sections={sections}
             onSection={onTarget}
             labelRef={labelRef}

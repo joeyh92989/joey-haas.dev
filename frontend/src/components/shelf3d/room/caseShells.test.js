@@ -16,6 +16,8 @@ import {
   hoverTarget,
   restPose,
   showDistance,
+  showFrame,
+  SHEET_PANEL_PX,
 } from './caseShells.js'
 
 const PLATFORMS = [
@@ -253,6 +255,61 @@ describe('dimFor and showDistance', () => {
   it('floats the case so it fills the frame, but clear of the near plane', () => {
     expect(showDistance(17, 1.72, 6)).toBeGreaterThan(7.5 - 1e-9)
     expect(showDistance(60, 1.72, 6)).toBeCloseTo(7.5)
+  })
+})
+
+describe('showFrame', () => {
+  it('floats the case at about 60% of the stage height', () => {
+    const f = showFrame({
+      fov: 17,
+      width: 1280,
+      height: 720,
+      tall: 1.72,
+      near: 6,
+    })
+    expect(1.72 / f.frameH).toBeCloseTo(0.6, 1)
+  })
+
+  it('centres it in the stage part left of the 320 px panel at 1280x720', () => {
+    expect(SHEET_PANEL_PX).toBe(320)
+    const f = showFrame({
+      fov: 17,
+      width: 1280,
+      height: 720,
+      tall: 1.72,
+      near: 6,
+    })
+    const pxPerUnit = 720 / f.frameH
+    // The case's middle is 160 px left of the stage's middle: at x = 480.
+    expect(640 + f.right * pxPerUnit).toBeCloseTo(480)
+    // Its widest reach (the tall side) stays clear of the right 320 px.
+    expect(640 + f.right * pxPerUnit + (1.72 / 2) * pxPerUnit).toBeLessThan(
+      1280 - SHEET_PANEL_PX,
+    )
+  })
+
+  it('centres it on a narrow stage, where the sheet is a bottom sheet', () => {
+    const f = showFrame({
+      fov: 40,
+      width: 390,
+      height: 844,
+      tall: 1.72,
+      near: 6,
+    })
+    expect(f.right).toBe(0)
+  })
+})
+
+describe('a held pick', () => {
+  it('keeps the flight at 0 while held and goes when released', () => {
+    expect(caseGoals({ active: true, selected: true, held: true })).toEqual({
+      pop: 1,
+      fly: 0,
+    })
+    expect(caseGoals({ active: true, selected: true, held: false }).fly).toBe(1)
+    expect(caseGoals({ active: true, selected: false, held: false }).fly).toBe(
+      0,
+    )
   })
 })
 

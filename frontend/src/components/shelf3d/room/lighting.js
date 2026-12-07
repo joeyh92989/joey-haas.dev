@@ -129,3 +129,43 @@ export function buildLighting(theme, { shadowSize = 2048 } = {}) {
     },
   }
 }
+
+/** The key light's intensity at full strength, by theme name (the mockup's). */
+export const KEY_INTENSITY = { dark: 11, light: 7 }
+
+const _toCam = new THREE.Vector3()
+
+/**
+ * The key light on the shown case (E10): one unshadowed spot light that is in
+ * the scene from the start at intensity 0, so raising it while a case is shown
+ * never changes the light count and never recompiles a material. `set` aims it:
+ * `amount` is the flight's progress (0 to 1), `at` the case's world position,
+ * and `camera` the eye, above and to the left of which the light sits.
+ *
+ * @returns {{ group: THREE.Group, light: THREE.SpotLight, set: Function, dispose: Function }}
+ */
+export function buildKeyLight() {
+  const group = new THREE.Group()
+  group.name = 'key-light'
+  const light = new THREE.SpotLight(0xfff2e6, 0, 16, 0.5, 0.8, 0.6)
+  light.name = 'key'
+  light.castShadow = false
+  group.add(light, light.target)
+  return {
+    group,
+    light,
+    set(amount, at, camera, theme = 'dark') {
+      light.intensity = (KEY_INTENSITY[theme] ?? KEY_INTENSITY.dark) * amount
+      if (amount <= 0 || !at || !camera) return
+      camera.updateMatrixWorld()
+      _toCam.setFromMatrixColumn(camera.matrixWorld, 1)
+      light.position.copy(camera.position).addScaledVector(_toCam, 3)
+      _toCam.setFromMatrixColumn(camera.matrixWorld, 0)
+      light.position.addScaledVector(_toCam, -2)
+      light.target.position.copy(at)
+    },
+    dispose() {
+      light.dispose?.()
+    },
+  }
+}
