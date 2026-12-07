@@ -441,9 +441,9 @@ test.describe('3D shelf zoom rail on a desktop', () => {
       rail.getByRole('button', { name: 'Fixture Console, 31 games' }),
     ).toBeVisible()
 
-    await rail.getByRole('button', { name: /^N64/ }).click()
+    await rail.getByRole('button', { name: /^Console/ }).click()
     await expect(current).toHaveCount(1)
-    await expect(current).toHaveText(/N64/)
+    await expect(current).toHaveText(/Console/)
     await expect(rail).toContainText('In the console: Body Harvest')
     await expect(page).toHaveURL(/[?&]at=n64\b/)
     await expect(
@@ -470,7 +470,7 @@ test.describe('3D shelf zoom rail on a desktop', () => {
         theme,
       )
       await page.waitForTimeout(400)
-      for (const name of ['Whole room', 'N64']) {
+      for (const name of ['Whole room', 'Console']) {
         await rail.getByRole('button', { name: new RegExp(`^${name}`) }).click()
         const note = rail.locator('[aria-current] span').last()
         expect(
@@ -518,7 +518,7 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     const rail = await load(page, '&at=n64')
     // The 3D page loads slowly on CI (software GL): wait for the rail first.
     await expect(rail).toBeVisible({ timeout: 30_000 })
-    await expect(rail.locator('[aria-current]')).toHaveText(/N64/)
+    await expect(rail.locator('[aria-current]')).toHaveText(/Console/)
     await expect(rail).toContainText('In the console: Body Harvest')
     await expect(
       page.getByRole('button', { name: 'Back to the room' }),

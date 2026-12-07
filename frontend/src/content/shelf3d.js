@@ -60,7 +60,7 @@ export const shelf3dRail = {
   count: games,
   // The bookcase's own sections are named from the data (`bookcaseSections`).
   tv: 'TV',
-  n64: 'N64',
+  n64: 'Console',
   board: 'Tally board',
   want: 'Want list',
   wantNote: games,

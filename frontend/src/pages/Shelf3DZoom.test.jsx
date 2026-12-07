@@ -107,7 +107,7 @@ describe('the room page on a desktop (#757)', () => {
       'platform-nintendo-64',
       'platform-nintendo-switch',
     ])
-    expect(scene.props.labels.n64).toBe('N64')
+    expect(scene.props.labels.n64).toBe('Console')
     expect(scene.props.labels.dock).toBeUndefined()
     expect(scene.props.labels.hoth).toBeUndefined()
     expect(scene.props.labels.rug).toBeUndefined()
@@ -152,7 +152,7 @@ describe('the room page on a desktop (#757)', () => {
 
   it('a rail click writes the target to the URL state', () => {
     mount()
-    fireEvent.click(screen.getByRole('button', { name: /^N64/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Console/ }))
     expect(setAt).toHaveBeenLastCalledWith('n64')
   })
 

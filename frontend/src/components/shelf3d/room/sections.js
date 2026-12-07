@@ -228,8 +228,7 @@ export function wholeBookcase(plan) {
 
 /**
  * The section a pick should move the camera to, or null to leave it where it
- * is. A game standing on the bookcase (not the easel's, not a loose case on
- * the TV stand) is in one section; the camera goes there unless it is on that
+ * is. A game standing on the bookcase (not the easel's face-out case) is in one section; the camera goes there unless it is on that
  * section already or on the whole bookcase (`all`), which holds every case.
  * From the whole room, a prop or another section, the pick first brings the
  * camera to the case's section.

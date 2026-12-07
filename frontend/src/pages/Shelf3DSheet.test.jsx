@@ -165,7 +165,7 @@ describe('the phone sheet and the stage', () => {
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
 
-  it('does not scroll again for Next while the sheet stays open', () => {
+  it('leaves a pick made from the list where the reader scrolled', () => {
     media.coarse = true
     media.wide = false
     mount()

@@ -98,8 +98,8 @@ const NO_PARENT = new THREE.Object3D()
 /**
  * The section a click on a bookcase case should go to, or null when it selects
  * the game: only a stand-up case on the bookcase, while the camera is on the
- * whole room (or a prop) on a desktop that has zoom targets. The easel's case
- * and any loose case select directly, and so does a case in a section.
+ * whole room (or a prop) on a desktop that has zoom targets. The easel's face-out case
+ * selects directly, and so does a case in a section.
  *
  * @param {object} options
  * @param {{ mode: string, id: * }} options.entry

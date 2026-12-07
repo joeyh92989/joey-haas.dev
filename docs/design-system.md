@@ -647,8 +647,8 @@ and is gone, with its tags, stickers and tag atlas.
   bookcase, 13 degrees off straight, with the whole section in frame.
 - **Hover slides, a click picks.** Hovering a case slides it out 4.5 cm with no turn, in
   every view. In the whole room a click on the bookcase goes to that section, not to a
-  game; in a section a click picks the case. The easel and the loose cases on the TV
-  stand still open a game directly.
+  game; in a section a click picks the case. The easel's face-out case (the Playing
+  game) still opens its game directly.
 - **The pick comes out, then turns.** The case clears its slot first, then turns its
   cover to the camera while the shelf blurs behind it. Reduced motion cuts the moves.
 - **The mini record sheet.** A picked case opens a 320 px panel on the stage's right: No.,

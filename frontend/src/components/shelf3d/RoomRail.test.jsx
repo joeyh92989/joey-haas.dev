@@ -131,7 +131,7 @@ describe('RoomRail', () => {
 
   it('calls onTarget with the id, and null for the whole room', () => {
     const { onTarget } = setup({ target: 'tv' })
-    fireEvent.click(screen.getByRole('button', { name: /^N64/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Console/ }))
     expect(onTarget).toHaveBeenLastCalledWith('n64')
     fireEvent.click(screen.getByRole('button', { name: 'Whole room' }))
     expect(onTarget).toHaveBeenLastCalledWith(null)
