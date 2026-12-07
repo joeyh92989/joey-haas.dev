@@ -613,6 +613,34 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     ).toBeVisible()
   })
 
+  // #778: without the rail (a phone), the room's text is a block under the stage.
+  test('3D shelf: on a phone the In the room block shows the figures line', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 390, height: 844 })
+    const stats = JSON.parse(
+      readFileSync(
+        resolve(import.meta.dirname, 'fixtures/snapshot/stats.json'),
+        'utf8',
+      ),
+    )
+    await page.route('**/snapshot/stats.json', (route) =>
+      route.fulfill({ json: stats }),
+    )
+    await page.route('**/api/public/stats*', (route) =>
+      route.fulfill({ json: stats }),
+    )
+    const rail = await load(page, '')
+    await expect(page.locator('#shelf3d-stage')).toBeVisible({
+      timeout: 30_000,
+    })
+    await expect(rail).toHaveCount(0)
+    const line = `${stats.owned} owned, ${stats.finished_owned ?? stats.by_status.finished} of them finished, ${stats.finished_this_year} this year`
+    const facts = page.getByRole('region', { name: 'In the room' })
+    await expect(facts).toContainText(line, { timeout: 15_000 })
+  })
+
   // #759: the tally board is a place in the room, the strip sits under the
   // stage, and a search that matches nothing says so on the stage.
   test('3D shelf tally board, strip and empty state', async ({ page }) => {

@@ -14,6 +14,7 @@ import {
   useRoomWant,
 } from '../components/shelf3d/RoomWantData.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
+import RoomFacts from '../components/shelf3d/RoomFacts.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
 import RoomStrip from '../components/shelf3d/RoomStrip.jsx'
 import { planBookcase } from '../components/shelf3d/room/buildBookcase.js'
@@ -765,6 +766,13 @@ function ShelfBody({
                 </div>
               )}
               {!checking && <RoomStrip items={roomItems} />}
+              {room && !checking && !railed && (
+                <RoomFacts
+                  playing={playing}
+                  cartridge={cartridge}
+                  figures={figures}
+                />
+              )}
               {room && touchy && !poster && !checking && (
                 <p className="mt-2 text-sm text-muted-foreground">
                   {shelf3dCopy.touchHint}

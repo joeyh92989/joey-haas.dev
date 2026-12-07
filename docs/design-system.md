@@ -702,19 +702,14 @@ Cards view to room parity:
 | Search, filters, sort | The same toolbar; cases the filters leave out step back into the shelf |
 | Dim finished | On the 3D toolbar: finished cases on the bookcase dim |
 | Poster size | Dropped: the camera's distance is the size |
-| Figures (owned, finished, finished this year) | The tally board (#759); the rail repeats them as text |
+| Figures (owned, finished, finished this year) | The tally board (#759); the rail repeats them as text, and the "In the room" block when the rail is gone |
 | Want list | The want box, and the rail's "Want list" |
 | Tonight, Daily, Overview links | A strip under the stage (`RoomStrip`), the cards page's copy and classes; Overview goes to `/shelf/games#overview`, and the board's "Open the overview" does too |
 | Catalogue freshness line | The same strip: "Behind the shelf: Catalog of N titles ... refreshed D" with the stale warning and the Tour link, from the same `status` read |
 | Overview charts | Not in the room: the two links above |
 | Empty state | "No games match these filters." (or the search's words) on the stage with Clear filters; the list's own empty state stays |
 
-The canvas is never the only way in. The rail and the keyboard-friendly list beside it
-and the sheet that opens on selection are its twin. Anything the scene shows (a title, a
-status, a rating, the link to the game's page) is also in the list or the sheet, and
-search, filters and Previous/Next drive both. Without WebGL (or on a slow canvas, or a software renderer) the page shows the baked
-poster of the room with the list and the sheet beside it; only the plain shelf scene, with
-the room off, falls back to a link to the spines view.
+The canvas is never the only way in. The rail and the keyboard-friendly list beside it and the sheet that opens on selection are its twin. Whenever there is no rail (a coarse pointer, under 1024 px, or beside the poster), the "In the room" block under the stage and its strip (`RoomFacts`) is the twin of the TV, the console and the tally board: Now playing, In the console and the figures line. Anything the scene shows (a title, a status, a rating, the link to the game's page) is also in the list or the sheet, and search, filters and Previous/Next drive both. Without WebGL (or on a slow canvas, or a software renderer) the page shows the baked poster of the room with the list and the sheet beside it; only the plain shelf scene, with the room off, falls back to a link to the spines view.
 
 ## Feature status
 

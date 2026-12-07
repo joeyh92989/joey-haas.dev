@@ -64,8 +64,13 @@ export const shelf3dRail = {
   board: 'Tally board',
   want: 'Want list',
   wantNote: games,
-  nowPlaying: (title) => `Now playing: ${title}`,
-  inConsole: (title) => `In the console: ${title}`,
+  // The labels are shared by the rail's notes and the text block without the rail.
+  nowPlayingLabel: 'Now playing',
+  inConsoleLabel: 'In the console',
+  nowPlaying: (title) => `${shelf3dRail.nowPlayingLabel}: ${title}`,
+  inConsole: (title) => `${shelf3dRail.inConsoleLabel}: ${title}`,
+  // The heading of the text block that stands in for the rail (#778).
+  factsHeading: 'In the room',
   back: 'Back to the room',
   // The tally board's action on the stage (#759): the cards page's Overview.
   openOverview: 'Open the overview',
