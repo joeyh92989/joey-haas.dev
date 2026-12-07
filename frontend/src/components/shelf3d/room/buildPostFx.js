@@ -18,9 +18,6 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
  */
 export const ROOM_FOCUS = 36
 
-/** On a tier with no blur, the dim behind the cover wall is this much of the grade's (a deeper dim). */
-export const WALL_DIM_LOW = 0.7
-
 /** The grade per theme: bloom, vignette, tint, shadow lift and the show view's dim. */
 export const GRADES = {
   dark: {
@@ -213,40 +210,24 @@ export function buildPostFx({ renderer, scene, camera, tier, theme, size }) {
     grade.uniforms.res.value.set(px.x, px.y)
   }
 
-  // The bloom's strength for the theme, before the cover wall pulls it down.
-  let bloomBase = 0
-  let gradeDim = 0
   function setTheme(name) {
     const g = name === 'light' ? GRADES.light : GRADES.dark
     if (bloom) {
-      bloomBase = g.bloom
       bloom.strength = g.bloom
       bloom.threshold = g.threshold
     }
     grade.uniforms.vig.value = g.vig
     grade.uniforms.tint.value.set(...g.tint)
     grade.uniforms.lift.value.set(...g.lift)
-    gradeDim = g.dim
     dof.uniforms.dim.value = g.dim
   }
 
   /**
    * Draws one frame. `amount` is 0 to 1 for how far the show view's pull is
    * and `dist` the shown case's distance from the camera. `seed` changes the
-   * grain; pass the same number to keep it still. `wall` (0 to 1) is how far
-   * the cover wall is up: its covers are lit and bright, so the bloom, which
-   * is for the lamp and the screen, is pulled down to 30% so it does not wash
-   * over them.
+   * grain; pass the same number to keep it still.
    */
-  function render(
-    delta,
-    { amount = 0, dist = ROOM_FOCUS, seed = 0, wall = 0 } = {},
-  ) {
-    if (bloom) bloom.strength = bloomBase * (1 - 0.7 * wall)
-    // With no blur taps (the low tier) the dim is all that sets the wall apart
-    // from the room behind it, so it goes a little deeper.
-    const deeper = tier.taps === 0 ? WALL_DIM_LOW : 1
-    dof.uniforms.dim.value = gradeDim * (1 - (1 - deeper) * wall)
+  function render(delta, { amount = 0, dist = ROOM_FOCUS, seed = 0 } = {}) {
     const u = dof.uniforms
     u.near.value = camera.near
     u.far.value = camera.far

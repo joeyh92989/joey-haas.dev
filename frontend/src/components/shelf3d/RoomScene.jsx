@@ -8,8 +8,6 @@ import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
 import { useThemeTokens } from '../../lib/useThemeTokens.js'
 import { isSoftwareGL } from '../../lib/webgl.js'
 import { Button } from '../ui/button.jsx'
-import CoverWall from './CoverWall.jsx'
-import { WallCard } from './CoverWallUi.jsx'
 import HitProxies from './HitProxies.jsx'
 import RoomBricks from './RoomBricks.jsx'
 import RoomCamera from './RoomCamera.jsx'
@@ -48,11 +46,7 @@ import { parseQuality, useQuality } from './useQuality.js'
  * id) describe the bookcase for the proxies. Without `onTarget` the room has
  * no clickable places.
  *
- * Cover wall (#758): `wall` is `layoutWall`'s result on a games target (null
- * elsewhere). The cases fly onto its ledges, the camera frames it, the room
- * dims and blurs behind, and `CoverWall` draws the ledges, tags and stickers.
- * `wallFocusId` and `wallRing` are the keyboard's highlight and whether it is
- * in the wall; `dimFinished` is the toolbar's Dim finished.
+ * `dimFinished` is the toolbar's Dim finished: finished cases dim on the shelf.
  *
  * Tally board (#759): `figures` is `shelfFigures`'s result for the tally board
  * on the right wall (null draws dashes).
@@ -68,9 +62,6 @@ export default function RoomScene({
   plan = null,
   sections = NO_SECTIONS,
   labels = NO_LABELS,
-  wall = null,
-  wallFocusId = null,
-  wallRing = false,
   dimFinished = false,
   figures = null,
 }) {
@@ -89,14 +80,6 @@ export default function RoomScene({
   useEffect(() => {
     stage.setTarget(phone ? null : target)
   }, [stage, phone, target])
-  // The cover wall: the camera frames it, and the cases and tags read it.
-  const wallOn = !phone ? wall : null
-  useEffect(() => {
-    stage.setWall(wallOn)
-  }, [stage, wallOn])
-  const wallStatus = useRef({ up: false, amount: 0, landed: false })
-  const cardRef = useRef(null)
-  const ringRef = useRef(null)
   const labelRef = useRef(null)
   const [software] = useState(isSoftwareGL)
   const { tier, stats, onFrame, pinned } = useQuality({
@@ -161,12 +144,11 @@ export default function RoomScene({
             onFrame={onFrame}
           />
           <RoomMotion theme={tokens.theme} still={still} focus={focus} />
-          {/* The room behind the wall is not a target: the CRT takes no click. */}
           <RoomProps
             theme={tokens.theme}
             items={items}
             numbers={numbers}
-            matched={wallOn ? NOTHING : matched}
+            matched={matched}
             figures={figures}
           />
           <RoomBricks theme={tokens.theme} items={items} />
@@ -187,20 +169,7 @@ export default function RoomScene({
             matched={matched}
             focus={focus}
             stage={stage}
-            wall={wallOn}
-            wallStatus={wallStatus}
             dimFinished={dimFinished}
-            tier={tier.name}
-          />
-          <CoverWall
-            wall={wallOn}
-            items={items}
-            numbers={numbers}
-            status={wallStatus}
-            cardRef={cardRef}
-            ringRef={ringRef}
-            focusId={wallFocusId}
-            ring={wallRing}
           />
         </Canvas>
       </div>
@@ -211,15 +180,6 @@ export default function RoomScene({
         aria-hidden="true"
         style={{ display: 'none' }}
         className="pointer-events-none absolute left-0 top-0 z-[5] whitespace-nowrap rounded-md border border-border bg-background/90 px-2 py-1 text-sm text-foreground shadow"
-      />
-      <WallCard
-        wall={wallOn}
-        items={items}
-        numbers={numbers}
-        focusId={wallFocusId}
-        ring={wallRing}
-        cardRef={cardRef}
-        ringRef={ringRef}
       />
       <RoomStageUi
         stage={stage}
@@ -240,7 +200,6 @@ export default function RoomScene({
   )
 }
 
-const NOTHING = new Set()
 const NO_QUERY = parseQuality('')
 const NO_SECTIONS = []
 const NO_LABELS = {}

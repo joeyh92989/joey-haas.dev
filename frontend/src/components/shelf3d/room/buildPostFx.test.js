@@ -135,30 +135,6 @@ describe('buildPostFx', () => {
       expect(fx.dof.uniforms.show.value).toBe(0.5)
     })
 
-    it('pulls the bloom down while the cover wall is up, and back after', () => {
-      const fx = build(0)
-      fx.render(0.016, { amount: 1, dist: 36, wall: 1 })
-      expect(fx.bloom.strength).toBeCloseTo(GRADES.dark.bloom * 0.3)
-      fx.render(0.016, { amount: 0.5, dist: 36, wall: 0.5 })
-      expect(fx.bloom.strength).toBeCloseTo(GRADES.dark.bloom * 0.65)
-      fx.render(0.016, { amount: 0, dist: 36 })
-      expect(fx.bloom.strength).toBe(GRADES.dark.bloom)
-      fx.setTheme('light')
-      fx.render(0.016, { amount: 1, dist: 36, wall: 1 })
-      expect(fx.bloom.strength).toBeCloseTo(GRADES.light.bloom * 0.3)
-    })
-
-    it('dims the room behind the wall deeper where there is no blur', () => {
-      const low = build(2)
-      low.render(0.016, { amount: 1, dist: 36, wall: 1 })
-      expect(low.dof.uniforms.dim.value).toBeCloseTo(GRADES.dark.dim * 0.7)
-      low.render(0.016, { amount: 0, dist: 36, wall: 0 })
-      expect(low.dof.uniforms.dim.value).toBe(GRADES.dark.dim)
-      const high = build(0)
-      high.render(0.016, { amount: 1, dist: 36, wall: 1 })
-      expect(high.dof.uniforms.dim.value).toBe(GRADES.dark.dim)
-    })
-
     it('still dims on the low tier, which has no blur taps', () => {
       const fx = build(2)
       fx.render(0.016, { amount: 1, dist: 10 })

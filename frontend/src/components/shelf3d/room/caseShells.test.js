@@ -7,6 +7,7 @@ import {
   caseGoals,
   stepCaseMotion,
   dimFor,
+  FINISHED_DIM,
   HOVER,
   hoverTarget,
   restPose,
@@ -142,6 +143,28 @@ describe('buildCaseRig', () => {
     expect(attr.getX(instanceId)).toBe(0)
     mesh.getMatrixAt(instanceId, m)
     expect(new THREE.Vector3().setFromMatrixPosition(m).z).toBeCloseTo(litZ)
+  })
+
+  it('dims finished cases with Dim finished, and keeps a search miss at full dim', () => {
+    const entry = rig.byId.get('g3')
+    const done = rig.byId.get('g4')
+    const was = [entry.item.status, done.item.status]
+    entry.item.status = 'finished'
+    done.item.status = 'finished'
+    const dim = (id) => {
+      const { mesh, instanceId } = rig.instanceOf(id)
+      return mesh.geometry.getAttribute('aDim').getX(instanceId)
+    }
+    rig.setDimFinished(true)
+    expect(dim('g3')).toBeCloseTo(FINISHED_DIM)
+    expect(dim('g6')).toBe(0)
+    rig.setMatched(new Set(['g3']))
+    expect(dim('g3')).toBeCloseTo(FINISHED_DIM)
+    expect(dim('g4')).toBe(1)
+    rig.setDimFinished(false)
+    expect(dim('g3')).toBe(0)
+    rig.setMatched(null)
+    ;[entry.item.status, done.item.status] = was
   })
 
   it('hides and restores a case for its own meshes', () => {

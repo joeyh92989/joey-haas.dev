@@ -9,7 +9,6 @@ import {
   useState,
 } from 'react'
 import * as THREE from 'three'
-import { useWallPage } from './useWallPage.js'
 import { createCoverCache } from '../../lib/coverCache.js'
 import { ART_FONTS } from '../../lib/roomCaseArt.js'
 import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
@@ -26,7 +25,6 @@ import {
   useShelfSelectionActions,
   useShelfSelectionState,
 } from './SelectionContext.jsx'
-import { ROOM_FOCUS } from './room/buildPostFx.js'
 import { FOCUS_PRIORITY } from './room/motion.js'
 import { shelfBounds } from './room/stages.js'
 import { useCaseTouch } from './useCaseTouch.js'
@@ -37,12 +35,6 @@ const HOVER_COVER_MS = 150
 /** Pointer travel (px, down to up) above which a click is a drag. */
 const DRAG_PX = 4
 const NO_NUMBERS = new Map()
-/** The cover atlas's size in px by quality tier: a page of 33 covers (#758). */
-export const WALL_ATLAS = {
-  high: [2048, 1024],
-  medium: [1536, 768],
-  low: [1024, 512],
-}
 
 /** A cross-origin-clean image, or null if it fails (IGDB allows CORS). */
 function loadImage(url) {
@@ -56,7 +48,7 @@ function loadImage(url) {
 }
 
 /** Resolves once the document's fonts, and the art's, are loaded. */
-export async function artFontsReady() {
+async function artFontsReady() {
   const set = typeof document === 'undefined' ? null : document.fonts
   if (!set) return
   try {
@@ -119,18 +111,13 @@ export function createCaseHandlers({
   const { hover, unhover, select, deselect } = actions
   const movingId = (e) => e.eventObject?.userData?.caseId ?? null
   const idOf = (e) => movingId(e) ?? rig.idAt(e.object, e.instanceId)
-  // Lit, and on the cover wall when one is up (the room behind it is not a target).
-  const pickable = (id) => {
-    const entry = rig.byId.get(id)
-    return entry.matched && (!rig.wallUp || entry.wallGoal === 1)
-  }
   return {
     onPointerOver: (e) => {
       if (isTouch()) return
       const id = idOf(e)
       if (id == null) return
       const own = movingId(e) != null
-      if (!own && !pickable(id)) return
+      if (!own && !rig.byId.get(id).matched) return
       e.stopPropagation()
       if (getSelected() != null) return
       hover(id)
@@ -151,7 +138,7 @@ export function createCaseHandlers({
       const id = idOf(e)
       const own = movingId(e) != null
       // A dimmed case is not pickable: a click on it is a click on empty space.
-      if (id == null || (!own && !pickable(id))) {
+      if (id == null || (!own && !rig.byId.get(id).matched)) {
         deselect()
         return
       }
@@ -179,29 +166,20 @@ export function createCaseHandlers({
  *   year?: number|null, favorite?: boolean, cover_url?: string|null }>} props.items
  * @param {Map<*, number>} [props.numbers]
  * @param {Set<*>|null} [props.matched]
+ * @param {boolean} [props.dimFinished] Dim finished: finished cases dim.
  * @param {{ current: { amount: number, dist: number } }} [props.focus] Where the
  *   show view's focus pull is written for the post-processing pass (`FocusPull`).
  * @param {ReturnType<import('./useStage.js').createStage>} [props.stage] The
  *   phone stages (#745): the plan and the shelf's bounds are written to it for
  *   the camera, and touch taps on the cases go through it.
- * @param {ReturnType<import('./room/coverWall.js').layoutWall>|null} [props.wall]
- *   The cover wall (#758): the page's covers fly from their shelf slots to its
- *   ledge slots (and back) through the instances' own matrices.
- * @param {{ current: object }} [props.wallStatus] Where the wall's
- *   `{ up, amount, landed }` is written each frame, for its tags and ledges.
- * @param {boolean} [props.dimFinished] Dim finished: finished covers on the wall dim.
- * @param {string} [props.tier] The quality tier's name, for the cover atlas's size.
  */
 function RoomCases({
   items,
   numbers = NO_NUMBERS,
   matched = null,
+  dimFinished = false,
   focus,
   stage = null,
-  wall = null,
-  wallStatus = null,
-  dimFinished = false,
-  tier = 'high',
 }) {
   const reduced = usePrefersReducedMotion()
   const invalidate = useThree((s) => s.invalidate)
@@ -265,10 +243,7 @@ function RoomCases({
       while (!cancelled && queue.length) {
         const item = queue.shift()
         const image = await loadImage(item.cover_url)
-        if (!cancelled && image && rig.applyCover(item.id, image)) {
-          rig.paintWallCover(item.id, image)
-          invalidate()
-        }
+        if (!cancelled && image && rig.applyCover(item.id, image)) invalidate()
       }
     }
     Promise.all([next(), next(), next()])
@@ -285,6 +260,12 @@ function RoomCases({
     invalidate()
   }, [rig, matched, invalidate])
 
+  useEffect(() => {
+    if (!rig) return
+    rig.setDimFinished(dimFinished)
+    invalidate()
+  }, [rig, dimFinished, invalidate])
+
   // One cache per scene: its covers are disposed when the scene unmounts.
   const [covers] = useState(() =>
     createCoverCache({ load: loadCover, dispose: disposeCover }),
@@ -295,64 +276,6 @@ function RoomCases({
     () => new Map(items.map((item) => [item.id, item])),
     [items],
   )
-
-  // The cover wall (#758). A new page gets its atlas (the other buffer, so the
-  // page leaving keeps its covers while it flies home), then every case is sent
-  // to its goal; the covers on the page load a few at a time and are drawn
-  // into the atlas as they arrive.
-  const show = useRef(new Map())
-  const wallSize = WALL_ATLAS[tier] ?? WALL_ATLAS.high
-  useWallPage(rig, wall, wallSize)
-  useEffect(() => {
-    if (!rig) return undefined
-    shelf.updateMatrixWorld(true)
-    const toShelf = shelf.matrixWorld.clone().invert()
-    rig.setWall(wall, toShelf, reduced)
-    invalidate()
-    if (!wall) return undefined
-    let cancelled = false
-    const queue = wall.slots
-      .map((slot) => itemById.get(slot.id))
-      .filter((item) => {
-        const e = rig.byId.get(item.id)
-        return item?.cover_url && !e?.wallImage && !e?.coverImage
-      })
-    const next = async () => {
-      while (!cancelled && queue.length) {
-        const item = queue.shift()
-        const texture = await covers.get(item.id, item.cover_url)
-        if (
-          !cancelled &&
-          texture?.image &&
-          rig.paintWallCover(item.id, texture.image)
-        ) {
-          invalidate()
-        }
-      }
-    }
-    Promise.all([next(), next(), next()])
-    return () => {
-      cancelled = true
-    }
-  }, [rig, wall, wallSize, reduced, shelf, itemById, covers, invalidate])
-  useEffect(() => {
-    if (!rig) return
-    rig.setWallDim(dimFinished)
-    invalidate()
-  }, [rig, dimFinished, invalidate])
-  // The flights, one frame at a time while a case is on its way. The wall's
-  // pull goes to the focus pass with the shown case's: the room dims and
-  // blurs behind it.
-  useFrame((state, dt) => {
-    if (!rig) return
-    const moving = rig.stepWall(dt, reduced)
-    const status = rig.wallState()
-    writeWall(wallStatus, status)
-    if (status.amount > 0) {
-      show.current.set('wall', { fly: status.amount, dist: ROOM_FOCUS })
-    } else show.current.delete('wall')
-    if (moving) invalidate()
-  })
 
   // The Playing game stands face-out on the easel, so its cover loads at once.
   const playingCover = useCoverTexture(itemById.get(plan.playingId), {
@@ -390,6 +313,8 @@ function RoomCases({
     if (activeRef.current === id) return
     setTrack((t) => ({ ...t, ids: t.ids.filter((x) => x !== id) }))
   }
+  const show = useRef(new Map())
+
   const getSelected = useCallback(() => selectedRef.current, [])
   const hoveredRef = useRef(hoveredId)
   useEffect(() => {
@@ -433,10 +358,6 @@ function RoomCases({
           ))}
         {rig && <primitive object={rig.spineMesh} />}
         {rig && <primitive object={rig.frontMesh} />}
-        {rig &&
-          rig.wallMeshes.map((mesh) => (
-            <primitive key={mesh.uuid} object={mesh} />
-          ))}
         {rig &&
           movingIds.map((id) => (
             <MovingCase
@@ -485,7 +406,6 @@ export function MovingCase({
   const moving = useRef(null)
   const motion = useRef({ pop: 0, vpop: 0, fly: 0, vfly: 0 })
   const clipOn = useRef(null)
-  const wallMix = useRef(entry.wallMix)
   const settled = useRef(false)
   const reported = useRef(false)
   const cover = useCoverTexture(item, {
@@ -529,10 +449,7 @@ export function MovingCase({
     const goals = caseGoals({ active, selected })
     // At rest at home: nothing to do (and no frame requested). A shown case
     // still follows the camera (its parallax), but only moves when rendered.
-    // A case riding the wall's flight is never at rest.
-    const flying = wallMix.current !== entry.wallMix
-    wallMix.current = entry.wallMix
-    if (settled.current && goals.fly === 0 && !flying) return
+    if (settled.current && goals.fly === 0) return
     const resting = stepCaseMotion(m, goals, dt, reduced)
     restPose(entry, { pop: m.pop, matched: entry.matched }, _pos, _quat)
     if (m.fly > 1e-4) {
@@ -568,7 +485,7 @@ export function MovingCase({
     }
     group.position.copy(_pos)
     group.quaternion.copy(_quat)
-    const clip = m.fly < 0.2 && !(entry.wallMix > 0)
+    const clip = m.fly < 0.2
     if (clipOn.current !== clip) {
       clipOn.current = clip
       own.updateClip(clip)
@@ -590,14 +507,9 @@ export function MovingCase({
   return <primitive object={group} {...handlers} />
 }
 
-/** Stores the wall's flight where the cover wall's tags read it. */
-function writeWall(ref, status) {
-  if (ref) ref.current = status
-}
-
 /** Stores the pull where the post-processing pass reads it (a ref shared by the room). */
-function writeFocus(focus, amount, dist, wall) {
-  focus.current = { amount, dist, wall }
+function writeFocus(focus, amount, dist) {
+  focus.current = { amount, dist }
 }
 
 /**
@@ -607,44 +519,27 @@ function writeFocus(focus, amount, dist, wall) {
  * depth-of-field focus onto the case, blurs the room and dims what is behind
  * it. The value follows the case's flight, so it eases while the case moves
  * (the case's own frames are already requested) and cuts straight to the end
- * state under reduced motion, where the flight itself snaps.
- *
- * The cover wall is one more pull, under the key `'wall'` (`RoomCases` writes
- * it): the same blur and dim, focused on the wall; a shown case in front of
- * it takes the focus. `wall` is the wall's own amount, for the bloom. Draws
- * nothing.
+ * state under reduced motion, where the flight itself snaps. Draws nothing.
  *
  * @param {{ current: Map<*, { fly: number, dist: number }> }} props.show
- * @param {{ current: { amount: number, dist: number, wall: number } } | undefined} props.focus
+ * @param {{ current: { amount: number, dist: number } } | undefined} props.focus
  */
 export function FocusPull({ show, focus }) {
   const invalidate = useThree((s) => s.invalidate)
   useFrame(() => {
     if (!focus) return
-    let fly = 0
-    let far = focus.current.dist
-    let wall = 0
-    for (const [key, value] of show.current) {
-      if (key === 'wall') {
-        wall = value.fly
-        continue
-      }
-      if (value.fly >= fly) {
-        fly = value.fly
-        far = value.dist
+    let amount = 0
+    let dist = focus.current.dist
+    for (const value of show.current.values()) {
+      if (value.fly >= amount) {
+        amount = value.fly
+        dist = value.dist
       }
     }
-    // The wall and a case shown in front of it: the focus slides from the
-    // wall to the case as the case flies, with no jump when it arrives.
-    const amount = Math.max(fly, wall)
-    const dist =
-      amount > 0 ? ROOM_FOCUS + ((far - ROOM_FOCUS) * fly) / amount : far
     // A snapped selection (reduced motion) ends its flight in one frame: ask
     // for the frame that draws the pull.
-    if (focus.current.amount !== amount || focus.current.wall !== wall) {
-      invalidate()
-    }
-    writeFocus(focus, amount, dist, wall)
+    if (focus.current.amount !== amount) invalidate()
+    writeFocus(focus, amount, dist)
   }, FOCUS_PRIORITY)
   return null
 }

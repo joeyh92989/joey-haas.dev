@@ -44,7 +44,7 @@ const NARROW = '(max-width: 34rem)'
  *   has no poster size or dimming, so those controls are left out of it.
  * @param {(next: 'cards'|'spines') => void} [props.onLayoutChange]
  * @param {boolean} [props.showDim] - Keep Dim finished in the spines layout:
- *   the 3D shelf's cover wall dims finished covers (#758).
+ *   the 3D shelf dims finished cases on the bookcase.
  * @param {boolean} [props.threeD] - Also offer the link to the 3D shelf.
  * @param {string} [props.carry] - The query the 3D link carries (`?...`), as
  *   the shelf hook built it; the current location's when left out.

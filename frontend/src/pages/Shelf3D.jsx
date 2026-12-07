@@ -7,7 +7,6 @@ import PageHeader from '../components/PageHeader.jsx'
 import ResultBar from '../components/ResultBar.jsx'
 import ShelfToolbar from '../components/ShelfToolbar.jsx'
 import { Input } from '../components/ui/input.jsx'
-import { WallHeader, WallKeys } from '../components/shelf3d/CoverWallUi.jsx'
 import InspectDrawer from '../components/shelf3d/InspectDrawer.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
@@ -31,7 +30,6 @@ import {
 } from '../content/shelf3d.js'
 import { spine } from '../content/spine.js'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
-import { useCoverWall } from '../components/shelf3d/useCoverWall.js'
 import { parseQuality } from '../components/shelf3d/useQuality.js'
 import {
   SelectionProvider,
@@ -145,13 +143,7 @@ export default function Shelf3D() {
   useEffect(() => {
     if (room && !zoomOff && known && at && !isTarget(at, sections)) setAt(null)
   }, [room, zoomOff, known, at, sections, setAt])
-  // Escape from the wall's keyboard group unmounts it, so focus goes to the
-  // rail's Whole room entry, as the Back button does, not to the body.
-  const zoomOut = useCallback(() => {
-    const inWall = document.activeElement?.closest?.('[data-wall-keys]')
-    setAt(null)
-    if (inWall) document.querySelector('[data-rail-id="room"]')?.focus()
-  }, [setAt])
+  const zoomOut = useCallback(() => setAt(null), [setAt])
   const fallback = (
     <EmptyState
       title={shelf3dCopy.fallbackTitle}
@@ -184,7 +176,6 @@ export default function Shelf3D() {
               onTarget={setAt}
               touchy={touchy}
               zoomOff={zoomOff}
-              aspect={aspect}
               visible={visible}
               numbers={numbers}
               layout={layout}
@@ -231,7 +222,6 @@ function ShelfBody({
   onTarget,
   touchy,
   zoomOff,
-  aspect,
   visible,
   numbers,
   layout,
@@ -259,16 +249,6 @@ function ShelfBody({
     },
     [deselect, onTarget],
   )
-  // The cover wall (#758): a games target shows its covers on ledges, a page
-  // at a time. The page and the keyboard's highlight live here, with the stage.
-  const cover = useCoverWall({
-    items: roomItems,
-    sections,
-    target: railed ? target : null,
-    matched,
-    aspect,
-  })
-  const [wallRing, setWallRing] = useState(false)
   const playing = useMemo(
     () => roomItems.find((item) => item.id === plan?.playingId) ?? null,
     [roomItems, plan],
@@ -304,11 +284,6 @@ function ShelfBody({
   useEffect(() => {
     if (dangling) deselect()
   }, [dangling, deselect])
-  // A game picked from the list that is on another page of the wall turns to it.
-  const { showPageOf } = cover
-  useEffect(() => {
-    if (selectedId != null) showPageOf(selectedId)
-  }, [selectedId, showPageOf])
 
   // The picked game rides in the URL (`game=<slug>`): applied once on mount,
   // then written on every change by the shelf hook, the URL's one writer. A
@@ -412,9 +387,6 @@ function ShelfBody({
                   labels={hoverLabels}
                   numbers={numbers}
                   matched={matched}
-                  wall={cover.wall}
-                  wallFocusId={cover.focusId}
-                  wallRing={wallRing}
                   dimFinished={shelf.dim}
                   figures={figures}
                   quality={quality}
@@ -660,32 +632,7 @@ function ShelfBody({
                       {shelf3dRail.openOverview}
                     </Button>
                   )}
-                  {cover.wall && visible.length > 0 && (
-                    <WallHeader
-                      name={cover.name}
-                      total={cover.wall.total}
-                      page={cover.page}
-                      pages={cover.wall.pages}
-                      onPage={cover.setPage}
-                    />
-                  )}
                 </div>
-              )}
-              {railed && cover.wall && (
-                <WallKeys
-                  wall={cover.wall}
-                  name={cover.name}
-                  items={roomItems}
-                  numbers={numbers}
-                  focusId={cover.focusId}
-                  disabled={selectedId != null || visible.length === 0}
-                  onFocus={cover.focus}
-                  onRing={setWallRing}
-                  onOpen={(id) => {
-                    origin.current = 'stage'
-                    select(id)
-                  }}
-                />
               )}
               {!checking && <RoomStrip items={roomItems} />}
               {room && touchy && !poster && !checking && (

@@ -10,10 +10,7 @@ import { wholeBookcase } from './sections.js'
  * the downward tilt in degrees, and the half-width of the frame at the
  * look-at point, so the field of view follows the canvas's aspect.
  *
- * The cover wall (#758) replaces the plain zoom on a games target (All games and
- * each section): `wallView` is its camera view, which `cameraGoal` takes from the
- * layout the page computed (`room/coverWall.js`), keyed by the target's id. The
- * tally board (#759) is the last prop.
+ * The tally board (#759) is the last prop.
  */
 
 /**
@@ -99,18 +96,13 @@ export function sectionTarget(section, plan, aspect) {
 
 /**
  * Every id the camera can go to, for a bookcase's sections: `all` (the whole
- * bookcase, until the cover wall replaces it), each section, and the props.
+ * bookcase), each section, and the props.
  *
  * @param {Array<{ id: string }>} sections
  * @returns {string[]}
  */
 export function targetIds(sections = []) {
   return ['all', ...sections.map((s) => s.id), ...PROP_IDS]
-}
-
-/** Whether `id` is a games target (All games or a section), which shows the cover wall. */
-export function isWallTarget(id, sections = []) {
-  return id === 'all' || sections.some((s) => s.id === id)
 }
 
 /** Whether `id` is a target the room has. A prop is one with no plan too. */
@@ -157,8 +149,6 @@ const HASH_ASPECT = 1.6
  * @param {object|null} input.plan
  * @param {Array} input.sections
  * @param {number} input.aspect
- * @param {{ view: object }|null} [input.wall] The cover wall's layout
- *   (`layoutWall`): on a games target its view replaces the plain zoom.
  * @returns {{ key: string, view: object }}
  */
 export function cameraGoal({
@@ -169,14 +159,8 @@ export function cameraGoal({
   plan,
   sections,
   aspect,
-  wall = null,
 }) {
   if (inShelf) return { key: 'shelf', view: shelfView(bounds, panZ) }
-  if (wall && isWallTarget(target, sections)) {
-    // The wall's frame holds its widest page, so a page turn is no new goal.
-    const r = (n) => Math.round(n * 100) / 100
-    return { key: `wall:${target}@${r(wall.view.halfW)}`, view: wall.view }
-  }
   const view = targetView(target, { plan, sections, aspect })
   if (view) {
     // The key holds the view's rounded place and size (at a fixed aspect, so

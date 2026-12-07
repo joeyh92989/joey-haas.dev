@@ -33,7 +33,6 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
     planRef: { current: null },
     sectionsRef: { current: [] },
     targetRef: { current: null },
-    wallRef: { current: null },
     stagedRef: { current: false },
     invalidateRef: { current: null },
     touchRef: { current: false },
@@ -67,16 +66,6 @@ export function createStage(setViewState = () => {}, setTouchState = () => {}) {
       const id = next ?? null
       if (stage.targetRef.current === id) return
       stage.targetRef.current = id
-      stage.invalidateRef.current?.()
-    },
-    /**
-     * The cover wall's layout (`room/coverWall.js`), or null: on a games
-     * target the camera frames it instead of the plain section zoom (#758).
-     */
-    setWall(next) {
-      const wall = next ?? null
-      if (stage.wallRef.current === wall) return
-      stage.wallRef.current = wall
       stage.invalidateRef.current?.()
     },
     /** The target the camera goes to: none while staged. */
