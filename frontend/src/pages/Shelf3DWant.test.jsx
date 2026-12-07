@@ -116,15 +116,17 @@ function mount({ at = null } = {}) {
     reset: vi.fn(),
     numbers: new Map(),
   })
-  return render(
+  // A component, so `rerender(<App />)` draws the page again with new media.
+  const App = () => (
     <MemoryRouter initialEntries={['/shelf/3d']}>
       <Routes>
         <Route element={<Outlet context={{ session: 'in' }} />}>
           <Route path="/shelf/3d" element={<Shelf3D />} />
         </Route>
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+  return { ...render(<App />), App }
 }
 
 const wantRegion = () => screen.queryByRole('region', { name: 'Want list' })
@@ -232,6 +234,19 @@ describe('the stage controls whenever the rail is gone (#774)', () => {
     expect(scene.props.wantOpen).toBe(true)
     fireEvent.click(within(wantRegion()).getByRole('button', { name: 'Close' }))
     expect(wantRegion()).toBeNull()
+  })
+
+  it('widening past 1024 px and narrowing back does not reopen the list', () => {
+    const { rerender, App } = mount()
+    act(() => scene.props.onWant())
+    expect(wantRegion()).toBeInTheDocument()
+    media.narrow = false
+    rerender(<App />)
+    expect(wantRegion()).toBeNull()
+    media.narrow = true
+    rerender(<App />)
+    expect(wantRegion()).toBeNull()
+    expect(scene.props.wantOpen).toBe(false)
   })
 
   it('does not stage a wide desktop, which keeps the rail', () => {

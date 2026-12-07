@@ -68,8 +68,10 @@ export function pickAtPoint({ rig, shelf, camera, rect, x, y }) {
  * Touch for the cases (#745), on the canvas element: a tap pulls a case out,
  * a second tap on it shows it, a tap elsewhere puts it back, and in the shelf
  * view a sideways drag pans along the shelf. A pull is the hover state, so the
- * scene needs nothing new. Only touch and pen pointers are handled (a mouse
- * keeps R3F's hover and click, see `createCaseHandlers`). It never calls
+ * scene needs nothing new. Taps are for touch and pen pointers only (a mouse
+ * keeps R3F's hover and click, see `createCaseHandlers`); a mouse in a staged
+ * shelf view (a fine pointer under 1024 px) may still drag to pan, and a
+ * click that follows a drag stays no pick (R3F's `delta`). It never calls
  * `preventDefault` and never reads a vertical move: the canvas has
  * `touch-action: pan-y`, so an up or down swipe scrolls the page and arrives
  * here as `pointercancel`.
@@ -101,16 +103,21 @@ export function useCaseTouch({ rig, shelf, stage, actions, getState }) {
       }
       const touch = e.pointerType !== 'mouse'
       stage.setTouch(touch)
-      down = touch
-        ? {
-            id: e.pointerId,
-            x: e.clientX,
-            y: e.clientY,
-            t: performance.now(),
-            pan0: stage.panRef.current,
-            panning: false,
-          }
-        : null
+      // A mouse only ever pans, and only with its main button in a staged view.
+      const mousePan =
+        !touch && e.button === 0 && stage.stagedRef.current === true
+      down =
+        touch || mousePan
+          ? {
+              id: e.pointerId,
+              x: e.clientX,
+              y: e.clientY,
+              t: performance.now(),
+              pan0: stage.panRef.current,
+              panning: false,
+              mouse: !touch,
+            }
+          : null
     }
     // A mouse moving over the canvas (a hybrid laptop) ends the touch state.
     const onMouseMove = (e) => {
@@ -118,6 +125,11 @@ export function useCaseTouch({ rig, shelf, stage, actions, getState }) {
     }
     const onMove = (e) => {
       if (!down || e.pointerId !== down.id) return
+      // The button was let go off the canvas: the drag is over.
+      if (down.mouse && e.buttons === 0) {
+        down = null
+        return
+      }
       const dx = e.clientX - down.x
       const dy = e.clientY - down.y
       const { selectedId } = getState()
@@ -128,7 +140,9 @@ export function useCaseTouch({ rig, shelf, stage, actions, getState }) {
         stage.inShelf() &&
         selectedId == null &&
         (down.panning ||
-          (Math.abs(dx) > PAN_START_PX && Math.abs(dx) > Math.abs(dy) * 1.2))
+          (Math.abs(dx) > PAN_START_PX &&
+            // A mouse has no page scroll to leave alone.
+            (down.mouse || Math.abs(dx) > Math.abs(dy) * 1.2)))
       ) {
         down.panning = true
         stage.setPan(
@@ -144,7 +158,7 @@ export function useCaseTouch({ rig, shelf, stage, actions, getState }) {
     const onUp = (e) => {
       const d = down
       down = null
-      if (!d || e.pointerId !== d.id || d.panning) return
+      if (!d || e.pointerId !== d.id || d.panning || d.mouse) return
       if (
         Math.hypot(e.clientX - d.x, e.clientY - d.y) >= TAP_PX ||
         performance.now() - d.t >= TAP_MS

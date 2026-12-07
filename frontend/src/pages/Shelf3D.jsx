@@ -71,7 +71,7 @@ export default function Shelf3D() {
   const shelf = useGamesShelf({ ownedOnly: true })
   const { itemsRead, failed, liveItems, retry, ordered, visible, numbers } =
     shelf
-  // The cozy room replaces the scene for admins (and `?flags=shelf3dRoom` in dev).
+  // The cozy room is the scene for everyone (the `shelf3dRoom` flag, `?flags=shelf3dRoom` in dev).
   const roomFlag = useFlag('shelf3dRoom')
   const room = roomFlag === true
   const checking = roomFlag === 'checking'
@@ -151,9 +151,12 @@ export default function Shelf3D() {
     if (room && !zoomOff && known && at && !isTarget(at, sections)) setAt(null)
   }, [room, zoomOff, known, at, sections, setAt])
   const zoomOut = useCallback(() => setAt(null), [setAt])
-  // The want list on a phone: a bottom sheet opened by the button over the
-  // want box, with no camera move (a desktop opens it with the `want` target).
+  // The want list without the rail (a phone, or under 1024 px): a bottom sheet
+  // opened by the button over the want box, with no camera move (the rail opens
+  // it with the `want` target). It does not outlive the width: widening past
+  // 1024 px and narrowing back leaves it shut.
   const [wantOpen, setWantOpen] = useState(false)
+  if (!zoomOff && wantOpen) setWantOpen(false)
   // A pick that starts outside its case's section (the list, Previous and
   // Next, the TV, the console) first takes the camera to the section. It is
   // set in the same event as the selection, so one render holds both and the
@@ -292,7 +295,7 @@ function ShelfBody({
     [deselect, onTarget],
   )
   // The want list: the rail's last Room entry (with its count as a note), the
-  // box's counts, and the phone's button over the box.
+  // box's counts, and the button over the box when the rail is gone.
   const want = useRoomWant()
   const wantEntries = useMemo(
     () =>
@@ -399,9 +402,9 @@ function ShelfBody({
   }
 
   // The want list shows over the stage, where the sheet would: on a desktop
-  // when the camera is on the box, on a phone when its button opened it. A
+  // when the camera is on the box, with no rail when its button opened it. A
   // picked game's sheet takes the place, and a pick ends the list (it clears
-  // the phone's flag; a desktop pick takes the camera to its section), so
+  // the button's flag; a pick with the rail takes the camera to its section), so
   // closing the sheet does not bring the list back.
   const wantShown =
     room &&
@@ -421,7 +424,7 @@ function ShelfBody({
     setWantOpen(false)
     if (target === 'want') onTarget(null)
   }
-  // Below lg the sheet (and the phone's want list) is fixed over the bottom of
+  // Below lg the sheet (and the want list without the rail) is fixed over the bottom of
   // the viewport, up to 64% of it. On an unscrolled phone the stage starts
   // well down the page, so the case would sit under the sheet: when one opens,
   // the stage's top goes to the top of the viewport. A pick made from the list
