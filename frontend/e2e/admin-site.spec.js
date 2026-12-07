@@ -495,7 +495,7 @@ test.describe('3D shelf zoom rail on a desktop', () => {
       route.fulfill({ json: stats }),
     )
     const rail = await load(page, '')
-    const line = `${stats.owned} owned, ${stats.by_status.finished} finished, ${stats.finished_this_year} this year`
+    const line = `${stats.owned} owned, ${stats.finished_owned ?? stats.by_status.finished} of them finished, ${stats.finished_this_year} this year`
     const board = rail.getByRole('button', { name: /^Tally board/ })
     await expect(board).toContainText(line)
     await board.click()

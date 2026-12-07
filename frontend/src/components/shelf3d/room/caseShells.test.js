@@ -8,7 +8,11 @@ import {
   stepCaseMotion,
   dimFor,
   FINISHED_DIM,
-  HOVER,
+  FLY_SPRING,
+  HOVER_SLIDE,
+  HOVER_SPRING,
+  OUT_PART,
+  flightPhases,
   hoverTarget,
   restPose,
   showDistance,
@@ -31,24 +35,48 @@ const items = Array.from({ length: 60 }, (_, i) => ({
 const numbers = new Map(items.map((it, i) => [it.id, i + 1]))
 
 describe('hover targets', () => {
-  it('slides 50% of the depth and turns 30 degrees', () => {
-    for (const kind of ['switch', 'switch2', 'disc']) {
-      const t = hoverTarget(kind)
-      expect(t.slide).toBe(0.5)
-      expect(t.turn).toBeCloseTo((-30 * Math.PI) / 180)
-    }
-  })
-
-  it('slides an N64 box 40% and turns it 26 degrees', () => {
-    const t = hoverTarget('n64')
-    expect(t.slide).toBe(0.4)
-    expect(t.turn).toBeCloseTo((-26 * Math.PI) / 180)
-    expect(HOVER.n64.slide).toBeLessThan(HOVER.switch.slide)
+  it('slides 0.45 units (4.5 cm) straight out and does not turn', () => {
+    expect(HOVER_SLIDE).toBe(0.45)
+    const t = hoverTarget()
+    expect(t.slide).toBe(0.45)
+    expect(t.turn).toBe(0)
   })
 
   it('scales with the pop', () => {
-    expect(hoverTarget('switch', 0)).toEqual({ slide: 0, turn: -0 })
-    expect(hoverTarget('switch', 0.5).slide).toBe(0.25)
+    expect(hoverTarget(0)).toEqual({ slide: 0, turn: 0 })
+    expect(hoverTarget(0.5).slide).toBeCloseTo(0.225)
+  })
+
+  it('springs in about 0.2 s, and a pick takes about 0.7 s', () => {
+    const settleTime = (spring) => {
+      const m = { pop: 0, vpop: 0, fly: 0, vfly: 0 }
+      let t = 0
+      const goals =
+        spring === HOVER_SPRING ? { pop: 1, fly: 0 } : { pop: 0, fly: 1 }
+      while (!stepCaseMotion(m, goals, 1 / 120) && t < 3) t += 1 / 120
+      return t
+    }
+    expect(settleTime(HOVER_SPRING)).toBeGreaterThan(0.1)
+    expect(settleTime(HOVER_SPRING)).toBeLessThan(0.45)
+    expect(FLY_SPRING.stiffness).toBeLessThan(HOVER_SPRING.stiffness)
+    expect(settleTime(FLY_SPRING)).toBeGreaterThan(0.5)
+    expect(settleTime(FLY_SPRING)).toBeLessThan(1.4)
+  })
+})
+
+describe('flightPhases', () => {
+  it('comes out over the first 42% and only then turns and flies', () => {
+    expect(OUT_PART).toBe(0.42)
+    const early = flightPhases(0.3)
+    expect(early.out).toBeGreaterThan(0.3)
+    expect(early.out).toBeLessThan(1)
+    expect(early.move).toBe(0)
+    expect(flightPhases(0.42)).toEqual({ out: 1, move: 0 })
+    const after = flightPhases(0.5)
+    expect(after.out).toBe(1)
+    expect(after.move).toBeGreaterThan(0)
+    expect(flightPhases(1)).toEqual({ out: 1, move: 1 })
+    expect(flightPhases(0)).toEqual({ out: 0, move: 0 })
   })
 })
 
@@ -64,15 +92,24 @@ describe('restPose', () => {
     expect(p.z).toBeCloseTo(entry.home[2])
   })
 
-  it('slides out by the fraction of its depth when popped', () => {
+  it('slides straight out 0.45 units when hovered, spine square', () => {
     restPose(entry, { pop: 0 }, p, q)
     const rest = p.clone()
+    const restQ = q.clone()
     restPose(entry, { pop: 1 }, p, q)
-    // The slide turns about the case's left edge, so measure the extra depth along the turned axis.
-    expect(p.z).toBeGreaterThan(rest.z + 0.3)
+    expect(p.z - rest.z).toBeCloseTo(0.45)
+    expect(p.x).toBeCloseTo(rest.x)
     expect(p.y).toBeCloseTo(rest.y)
-    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(q)
-    expect(Math.acos(forward.z)).toBeCloseTo((30 * Math.PI) / 180)
+    expect(q.angleTo(restQ)).toBeCloseTo(0)
+  })
+
+  it('a pick brings the case all the way out of its slot, still unturned', () => {
+    restPose(entry, { pop: 1, out: 0 }, p, q)
+    const hov = p.z
+    restPose(entry, { pop: 1, out: 1 }, p, q)
+    expect(p.z).toBeCloseTo(entry.home[2] + entry.size[2] * 1.04)
+    expect(p.z).toBeGreaterThan(hov)
+    expect(p.x).toBeCloseTo(entry.home[0])
   })
 
   it('sets an unmatched case back by RECESS_Z', () => {

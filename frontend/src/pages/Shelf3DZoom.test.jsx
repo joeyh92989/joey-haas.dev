@@ -107,10 +107,10 @@ describe('the room page on a desktop (#757)', () => {
       'platform-nintendo-64',
       'platform-nintendo-switch',
     ])
-    expect(scene.props.labels['platform-nintendo-64']).toBe(
-      'Nintendo 64, 8 games',
-    )
     expect(scene.props.labels.n64).toBe('N64')
+    expect(scene.props.labels.dock).toBeUndefined()
+    expect(scene.props.labels.hoth).toBeUndefined()
+    expect(scene.props.labels.rug).toBeUndefined()
   })
 
   it('draws the rail beside the stage, with the cartridge game in text', () => {
@@ -158,8 +158,8 @@ describe('the room page on a desktop (#757)', () => {
 
   it('a click in the room (a proxy) writes it too', () => {
     mount()
-    act(() => scene.props.onTarget('rug'))
-    expect(setAt).toHaveBeenLastCalledWith('rug')
+    act(() => scene.props.onTarget('board'))
+    expect(setAt).toHaveBeenLastCalledWith('board')
   })
 
   it('Back to the room and Escape both clear the target', () => {
@@ -209,8 +209,16 @@ describe('an at= that names nothing', () => {
   it('is kept when it names a section or a prop that exists', () => {
     mount({ at: 'platform-nintendo-64' })
     expect(setAt).not.toHaveBeenCalled()
-    mount({ at: 'rug' })
+    mount({ at: 'board' })
     expect(setAt).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the room for the removed dock, snow scene and rug', () => {
+    for (const at of ['dock', 'hoth', 'rug']) {
+      setAt.mockClear()
+      mount({ at })
+      expect(setAt).toHaveBeenCalledWith(null)
+    }
   })
 })
 

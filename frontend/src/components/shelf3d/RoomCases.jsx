@@ -11,12 +11,15 @@ import {
 import * as THREE from 'three'
 import { createCoverCache } from '../../lib/coverCache.js'
 import { ART_FONTS } from '../../lib/roomCaseArt.js'
+import { shelf3dSectionLabel } from '../../content/shelf3d.js'
 import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
 import { disposeCover, loadCover } from './coverLoader.js'
 import { buildBookcase, planBookcase } from './room/buildBookcase.js'
+import { createLabel } from './room/hitProxies.js'
 import {
   buildCaseRig,
   caseGoals,
+  flightFor,
   restPose,
   showDistance,
   stepCaseMotion,
@@ -35,6 +38,7 @@ const HOVER_COVER_MS = 150
 /** Pointer travel (px, down to up) above which a click is a drag. */
 const DRAG_PX = 4
 const NO_NUMBERS = new Map()
+const NO_SECTIONS = []
 
 /** A cross-origin-clean image, or null if it fails (IGDB allows CORS). */
 function loadImage(url) {
@@ -88,6 +92,25 @@ const _turn = new THREE.Quaternion()
 const _euler = new THREE.Euler()
 
 /**
+ * The section a click on a bookcase case should go to, or null when it selects
+ * the game: only a stand-up case on the bookcase, while the camera is on the
+ * whole room (or a prop) on a desktop that has zoom targets. The easel's case
+ * and any loose case select directly, and so does a case in a section.
+ *
+ * @param {object} options
+ * @param {{ mode: string, id: * }} options.entry
+ * @param {Array<{ id: string, ids: Array }>} options.sections
+ * @param {string|null} options.target The camera's zoom target (null: the room).
+ * @param {boolean} options.staged Whether the phone's stages apply.
+ * @param {boolean} options.zoom Whether the room has zoom targets (`onTarget`).
+ */
+export function sectionForClick({ entry, sections, target, staged, zoom }) {
+  if (!zoom || staged || entry.mode !== 'stand') return null
+  if (target === 'all' || sections.some((s) => s.id === target)) return null
+  return sections.find((s) => s.ids.includes(entry.id)) ?? null
+}
+
+/**
  * The pointer handlers for the cases: over and out hover, a click picks. They
  * serve the instanced shells (the game is found by `instanceId`) and a moving
  * case's group (`userData.caseId`), so a case that has slid out keeps its
@@ -101,16 +124,31 @@ const _euler = new THREE.Euler()
  * @param {() => boolean} [options.isTouch] Whether the last pointer was a
  *   finger. A finger gets no hover and no click here: `useCaseTouch` turns its
  *   taps into pull, show and put back, and a touch "click" would select at once.
+ * @param {(entry: object) => ({ id: string, label: string, count: number }|null)} [options.sectionFor]
+ *   The section a click on this case goes to, or null to select the game.
+ *   Read at event time.
+ * @param {(id: string) => void} [options.onSection] Called, instead of
+ *   selecting, with the section's id.
+ * @param {ReturnType<typeof createLabel>} [options.label] The hover name: the
+ *   game's title, or the section ("Nintendo 64 · 31") where a click goes to one.
  */
 export function createCaseHandlers({
   rig,
   actions,
   getSelected,
   isTouch = () => false,
+  sectionFor = () => null,
+  onSection = () => {},
+  label = null,
 }) {
   const { hover, unhover, select, deselect } = actions
   const movingId = (e) => e.eventObject?.userData?.caseId ?? null
   const idOf = (e) => movingId(e) ?? rig.idAt(e.object, e.instanceId)
+  const name = (id) => {
+    const entry = rig.byId.get(id)
+    const section = sectionFor(entry)
+    return section ? shelf3dSectionLabel(section) : entry.item.title
+  }
   return {
     onPointerOver: (e) => {
       if (isTouch()) return
@@ -122,6 +160,14 @@ export function createCaseHandlers({
       if (getSelected() != null) return
       hover(id)
       document.body.style.cursor = 'pointer'
+      label?.show(name(id), e)
+    },
+    onPointerMove: (e) => {
+      if (isTouch() || !label || getSelected() != null) return
+      const id = idOf(e)
+      if (id == null) return
+      if (movingId(e) == null && !rig.byId.get(id).matched) return
+      label.show(name(id), e)
     },
     onPointerOut: (e) => {
       if (isTouch()) return
@@ -132,6 +178,7 @@ export function createCaseHandlers({
       if (movingId(e) == null && rig.byId.get(id).hidden) return
       unhover(id)
       document.body.style.cursor = ''
+      label?.hide()
     },
     onClick: (e) => {
       if (isTouch()) return
@@ -145,6 +192,16 @@ export function createCaseHandlers({
       e.stopPropagation()
       // R3F fires click wherever the pointer went; a drag is not a pick.
       if (e.delta > DRAG_PX) return
+      const section =
+        getSelected() == null ? sectionFor(rig.byId.get(id)) : null
+      if (section) {
+        // In the whole room a bookcase case is a place: go to its section.
+        unhover(id)
+        document.body.style.cursor = ''
+        label?.hide()
+        onSection(section.id)
+        return
+      }
       select(id)
     },
   }
@@ -172,6 +229,12 @@ export function createCaseHandlers({
  * @param {ReturnType<import('./useStage.js').createStage>} [props.stage] The
  *   phone stages (#745): the plan and the shelf's bounds are written to it for
  *   the camera, and touch taps on the cases go through it.
+ * @param {Array<{ id: string, label: string, count: number, ids: Array }>} [props.sections]
+ *   The bookcase's sections. With `onSection`, a click on a bookcase case in the
+ *   whole room goes to that case's section instead of selecting it.
+ * @param {(id: string) => void} [props.onSection]
+ * @param {{ current: HTMLElement|null }} [props.labelRef] The stage's hover
+ *   label: a case's name (its section in the whole room) shows above the pointer.
  */
 function RoomCases({
   items,
@@ -180,6 +243,9 @@ function RoomCases({
   dimFinished = false,
   focus,
   stage = null,
+  sections = NO_SECTIONS,
+  onSection,
+  labelRef,
 }) {
   const reduced = usePrefersReducedMotion()
   const invalidate = useThree((s) => s.invalidate)
@@ -326,6 +392,30 @@ function RoomCases({
   )
   const isTouch = useCallback(() => stage?.touchRef.current === true, [stage])
   useCaseTouch({ rig, shelf, stage, actions, getState })
+  // The latest sections and zoom, read when an event fires.
+  const route = useRef({ sections, zoom: onSection != null })
+  useEffect(() => {
+    route.current = { sections, zoom: onSection != null }
+  }, [sections, onSection])
+  const sectionFor = useCallback(
+    (entry) =>
+      sectionForClick({
+        entry,
+        ...route.current,
+        target: stage?.targetRef.current ?? null,
+        staged: stage?.stagedRef.current === true,
+      }),
+    [stage],
+  )
+  // `getLabel` reads the ref when an event fires, never in render.
+  const label = useMemo(
+    // eslint-disable-next-line react-hooks/refs
+    () => createLabel(() => labelRef?.current ?? null),
+    [labelRef],
+  )
+  // Nothing is hovered when the room goes: hide its name.
+  useEffect(() => label.hide, [label])
+  const goToSection = useCallback((id) => onSection?.(id), [onSection])
   // `getSelected` reads a ref, but only when an event fires, never in render.
   const handlers = useMemo(
     () =>
@@ -336,9 +426,12 @@ function RoomCases({
             actions,
             getSelected,
             isTouch,
+            sectionFor,
+            onSection: goToSection,
+            label,
           })
         : null,
-    [rig, actions, getSelected, isTouch],
+    [rig, actions, getSelected, isTouch, sectionFor, goToSection, label],
   )
 
   useEffect(
@@ -451,7 +544,9 @@ export function MovingCase({
     // still follows the camera (its parallax), but only moves when rendered.
     if (settled.current && goals.fly === 0) return
     const resting = stepCaseMotion(m, goals, dt, reduced)
-    restPose(entry, { pop: m.pop, matched: entry.matched }, _pos, _quat)
+    // A pick comes all the way out of its slot first, then turns and flies.
+    const { out, move } = flightFor(entry.mode, m.fly)
+    restPose(entry, { pop: m.pop, out, matched: entry.matched }, _pos, _quat)
     if (m.fly > 1e-4) {
       const parent = group.parent
       parent.updateWorldMatrix(true, false)
@@ -479,9 +574,9 @@ export function MovingCase({
         )
       parent.getWorldQuaternion(_parentQuat).invert()
       _showQuat.premultiply(_parentQuat)
-      _pos.lerp(_showPos, m.fly)
-      _quat.slerp(_showQuat, m.fly)
-      show.current.set(entry.id, { fly: m.fly, dist })
+      _pos.lerp(_showPos, move)
+      _quat.slerp(_showQuat, move)
+      show.current.set(entry.id, { fly: move, dist })
     }
     group.position.copy(_pos)
     group.quaternion.copy(_quat)

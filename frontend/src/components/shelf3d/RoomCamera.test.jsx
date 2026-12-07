@@ -205,10 +205,10 @@ describe('RoomCamera zoom targets', () => {
     const stage = mount(true)
     delta = 0.016
     step()
-    stage.setTarget('dock')
+    stage.setTarget('tv')
     step()
     expect(state.camera.fov).toBeCloseTo(
-      (2 * Math.atan(PROP_VIEWS.dock.halfW / 36 / 1.6) * 180) / Math.PI,
+      (2 * Math.atan(PROP_VIEWS.tv.halfW / 36 / 1.6) * 180) / Math.PI,
       3,
     )
     media.reduced = false
@@ -218,7 +218,7 @@ describe('RoomCamera zoom targets', () => {
     const stage = mount()
     delta = 0.016
     step()
-    stage.setTarget('rug')
+    stage.setTarget('board')
     step()
     for (let i = 0; i < 60; i++) step()
     const at = look().clone()

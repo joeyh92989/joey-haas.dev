@@ -1,70 +1,28 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
-import { planBookcase } from './buildBookcase.js'
+import * as proxies from './hitProxies.js'
 import {
-  BRACKET_PASSES,
-  BRACKET_SEGMENTS,
   PROP_BOXES,
-  bracketPositions,
-  buildBrackets,
   buildHitProxies,
+  createLabel,
   createProxyHandlers,
   proxyEntries,
   proxyIdOf,
-  unionBox,
 } from './hitProxies.js'
-import { bookcaseSections, platformFirst } from './sections.js'
-import { shelfBounds } from './stages.js'
 import { VIEWS } from './targets.js'
 
-const items = platformFirst([
-  ...Array.from({ length: 40 }, (_, i) => ({
-    id: `s${i}`,
-    platform: 'Nintendo Switch',
-  })),
-  ...Array.from({ length: 20 }, (_, i) => ({
-    id: `n${i}`,
-    platform: 'Nintendo 64',
-  })),
-])
-const plan = planBookcase(items)
-const sections = bookcaseSections(plan)
-const entries = proxyEntries(plan, sections)
+const entries = proxyEntries()
 
 describe('proxyEntries', () => {
-  it('has a proxy for every prop and every section', () => {
+  it('has a proxy for the TV, the console and the tally board only', () => {
+    expect(entries.map((e) => e.id)).toEqual(['tv', 'n64', 'board'])
+    expect(entries.map((e) => e.id)).toEqual(Object.keys(PROP_BOXES))
+  })
+
+  it('has none for the Switch dock, the snow scene, the rug or the bookcase', () => {
     const ids = entries.map((e) => e.id)
-    for (const id of [...Object.keys(PROP_BOXES), 'hoth']) {
-      expect(ids).toContain(id)
-    }
-    for (const s of sections) expect(ids).toContain(s.id)
-  })
-
-  it('has one box per shelf a section stands on, in front of the cases', () => {
-    const { frontX } = shelfBounds(plan)
-    for (const s of sections) {
-      const entry = entries.find((e) => e.id === s.id)
-      expect(entry.boxes).toHaveLength(s.spans.length)
-      for (const b of entry.boxes) expect(b[0]).toBeLessThan(frontX)
-    }
-  })
-
-  it('has only the props before the bookcase is planned', () => {
-    expect(proxyEntries(null, []).map((e) => e.id)).toEqual(
-      Object.keys(PROP_BOXES),
-    )
-  })
-
-  it('stops the snow scene short of the Playing game on the easel', () => {
-    const withPlaying = planBookcase([
-      ...items,
-      { id: 'p', platform: 'Nintendo Switch', status: 'active' },
-    ])
-    const hoth = proxyEntries(withPlaying, []).find((e) => e.id === 'hoth')
-    const z1 = shelfBounds(withPlaying).z1
-    expect(hoth.boxes[0][5]).toBeLessThan(z1 - 0.5)
-    const none = proxyEntries(plan, []).find((e) => e.id === 'hoth')
-    expect(none.boxes[0][5]).toBeCloseTo(shelfBounds(plan).z1)
+    for (const id of ['dock', 'hoth', 'rug']) expect(ids).not.toContain(id)
+    expect(ids.some((id) => id.startsWith('platform-'))).toBe(false)
   })
 })
 
@@ -119,28 +77,19 @@ describe('the proxies are hit by a ray and never drawn', () => {
     expect(proxyIdOf(first.object)).toBe('n64')
   })
 
-  it('finds the TV, the dock, the rug and the snow scene', () => {
-    const b = shelfBounds(plan)
+  it('finds the TV, and leaves the dock, the rug and the snow scene unhit', () => {
     expect(proxyIdOf(hit(4.0, 6.0, 2.0)[0].object)).toBe('tv')
-    expect(proxyIdOf(hit(0.7, 5.2, 3.2)[0].object)).toBe('dock')
-    expect(proxyIdOf(hit(0.6, 0.3, 6.5)[0].object)).toBe('rug')
-    expect(
-      proxyIdOf(
-        hit(b.frontX + 1.2, plan.shelfH + 1.2, plan.shelfZ - 1)[0].object,
-      ),
-    ).toBe('hoth')
+    for (const point of [
+      [0.7, 5.2, 3.2],
+      [0.6, 0.3, 6.5],
+    ]) {
+      const ids = hit(...point).map((h) => proxyIdOf(h.object))
+      for (const id of ['dock', 'hoth', 'rug']) expect(ids).not.toContain(id)
+    }
   })
 
   it('finds the tally board on the right wall', () => {
     expect(proxyIdOf(hit(10.9, 3.4, 12.5)[0].object)).toBe('board')
-  })
-
-  it('finds the bookcase section a case stands in, in front of the case', () => {
-    const entry = plan.entries.find((e) => e.id === 'n3')
-    const z = plan.shelfZ + entry.home[0]
-    const y = plan.plankTop[entry.row] + 0.8
-    const first = hit(shelfBounds(plan).frontX + 0.05, y, z)[0]
-    expect(proxyIdOf(first.object)).toBe('platform-nintendo-64')
   })
 
   it('misses the empty floor', () => {
@@ -157,56 +106,24 @@ describe('the proxies are hit by a ray and never drawn', () => {
 })
 
 describe('the hover cue', () => {
-  it('draws corner brackets: three arms at each of the eight corners', () => {
-    const box = [0, 0, 0, 2, 1, 3]
-    const out = bracketPositions(box)
-    expect(out).toHaveLength(BRACKET_SEGMENTS * 6)
-    // Every arm starts at a corner of the box.
-    for (let i = 0; i < BRACKET_SEGMENTS; i++) {
-      const [x, y, z] = out.slice(i * 6, i * 6 + 3)
-      expect([0, 2]).toContain(x)
-      expect([0, 1]).toContain(y)
-      expect([0, 3]).toContain(z)
-    }
-  })
-
-  it('is one line mesh, hidden until shown, and not a pick target', () => {
-    const cue = buildBrackets()
-    expect(cue.lines.visible).toBe(false)
-    cue.show([0, 0, 0, 1, 1, 1])
-    expect(cue.lines.visible).toBe(true)
-    expect(cue.lines.geometry.getAttribute('position').count).toBe(
-      BRACKET_SEGMENTS * 2 * BRACKET_PASSES.length,
-    )
-    expect(cue.lines.raycast()).toBeUndefined()
-    cue.hide()
-    expect(cue.lines.visible).toBe(false)
-    cue.dispose()
-  })
-
-  it('unionBox holds every box', () => {
-    expect(
-      unionBox([
-        [0, 0, 0, 1, 1, 1],
-        [2, -1, 3, 4, 0, 5],
-      ]),
-    ).toEqual([0, -1, 0, 4, 1, 5])
+  it('has no corner brackets: no bracket mesh is built', () => {
+    expect(proxies.buildBrackets).toBeUndefined()
+    expect(proxies.bracketPositions).toBeUndefined()
+    const group = new THREE.Group()
+    const built = buildHitProxies(entries, group)
+    expect(group.children.every((m) => m.isMesh)).toBe(true)
+    expect(group.getObjectByName('hit-cue')).toBeUndefined()
+    built.dispose()
   })
 })
 
 describe('createProxyHandlers', () => {
   function setup() {
     const label = document.createElement('div')
-    const cue = { show: vi.fn(), hide: vi.fn() }
     const onTarget = vi.fn()
-    const invalidate = vi.fn()
-    const boxes = new Map([['n64', [0, 0, 0, 1, 1, 1]]])
     const handlers = createProxyHandlers({
-      cue,
-      boxes,
       labels: { n64: 'N64' },
       getLabel: () => label,
-      invalidate,
       onTarget,
     })
     const ev = (extra = {}) => ({
@@ -216,40 +133,36 @@ describe('createProxyHandlers', () => {
       delta: 0,
       ...extra,
     })
-    return { label, cue, onTarget, invalidate, handlers, ev }
+    return { label, onTarget, handlers, ev }
   }
 
-  it('a hover takes the event, shows the cue and the label, and sets the cursor', () => {
-    const { handlers, ev, cue, label } = setup()
+  it('a hover takes the event, shows the label above the pointer, and sets the cursor', () => {
+    const { handlers, ev, label } = setup()
     const e = ev()
     handlers.onPointerMove(e)
     expect(e.stopPropagation).toHaveBeenCalled()
-    expect(cue.show).toHaveBeenCalledWith([0, 0, 0, 1, 1, 1])
     expect(label.textContent).toBe('N64')
     expect(label.style.display).toBe('block')
-    expect(label.style.transform).toBe('translate(24px, 34px)')
+    // No stage and no size: centred on the pointer, 14 px above it.
+    expect(label.style.transform).toBe('translate(10px, 6px)')
     expect(document.body.style.cursor).toBe('pointer')
-    handlers.onPointerMove(ev())
-    expect(cue.show).toHaveBeenCalledTimes(1)
   })
 
   it('the pointer leaving puts it all away', async () => {
-    const { handlers, ev, cue, label } = setup()
+    const { handlers, ev, label } = setup()
     handlers.onPointerMove(ev())
     handlers.onPointerOut()
     await Promise.resolve()
-    expect(cue.hide).toHaveBeenCalled()
     expect(label.style.display).toBe('none')
     expect(document.body.style.cursor).toBe('')
   })
 
-  it('an out followed by a move over a proxy (a face change) keeps the cue', async () => {
-    const { handlers, ev, cue, label } = setup()
+  it('an out followed by a move over a proxy (a face change) keeps the label', async () => {
+    const { handlers, ev, label } = setup()
     handlers.onPointerMove(ev())
     handlers.onPointerOut()
     handlers.onPointerMove(ev())
     await Promise.resolve()
-    expect(cue.hide).not.toHaveBeenCalled()
     expect(label.style.display).toBe('block')
   })
 
@@ -257,11 +170,8 @@ describe('createProxyHandlers', () => {
     const label = document.createElement('div')
     const labels = { n64: 'N64, 7 games' }
     const handlers = createProxyHandlers({
-      cue: { show: vi.fn(), hide: vi.fn() },
-      boxes: new Map([['n64', [0, 0, 0, 1, 1, 1]]]),
       labels,
       getLabel: () => label,
-      invalidate: vi.fn(),
       onTarget: vi.fn(),
     })
     const e = {
@@ -276,7 +186,7 @@ describe('createProxyHandlers', () => {
     expect(label.textContent).toBe('N64, 8 games')
   })
 
-  it('flips the label to the left and above at the stage right and bottom edges', () => {
+  it('centres the label above the pointer, clamped to the stage, and flips below at the top', () => {
     const stage = document.createElement('div')
     const label = document.createElement('div')
     stage.append(label)
@@ -285,11 +195,8 @@ describe('createProxyHandlers', () => {
     Object.defineProperty(label, 'offsetWidth', { value: 80 })
     Object.defineProperty(label, 'offsetHeight', { value: 24 })
     const handlers = createProxyHandlers({
-      cue: { show: vi.fn(), hide: vi.fn() },
-      boxes: new Map([['n64', [0, 0, 0, 1, 1, 1]]]),
       labels: { n64: 'N64' },
       getLabel: () => label,
-      invalidate: vi.fn(),
       onTarget: vi.fn(),
     })
     const at = (offsetX, offsetY) =>
@@ -299,11 +206,13 @@ describe('createProxyHandlers', () => {
         nativeEvent: { offsetX, offsetY },
       })
     at(100, 100)
-    expect(label.style.transform).toBe('translate(114px, 114px)')
-    at(380, 100)
-    expect(label.style.transform).toBe('translate(286px, 114px)')
-    at(100, 290)
-    expect(label.style.transform).toBe('translate(114px, 252px)')
+    expect(label.style.transform).toBe('translate(60px, 62px)')
+    at(395, 100)
+    expect(label.style.transform).toBe('translate(320px, 62px)')
+    at(5, 100)
+    expect(label.style.transform).toBe('translate(0px, 62px)')
+    at(100, 20)
+    expect(label.style.transform).toBe('translate(60px, 34px)')
   })
 
   it('a click goes to the target and does not bubble to anything behind', () => {
@@ -327,5 +236,15 @@ describe('createProxyHandlers', () => {
     handlers.onPointerMove(e)
     expect(e.stopPropagation).not.toHaveBeenCalled()
     expect(onTarget).not.toHaveBeenCalled()
+  })
+})
+
+describe('createLabel', () => {
+  it('does nothing without an element', () => {
+    const label = createLabel(() => null)
+    expect(() => {
+      label.show('x', { nativeEvent: { offsetX: 1, offsetY: 1 } })
+      label.hide()
+    }).not.toThrow()
   })
 })

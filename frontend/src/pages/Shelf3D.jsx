@@ -240,7 +240,7 @@ function ShelfBody({
   const navigate = useNavigate()
   // The desktop rail and the stage's own clicks: a new target puts a shown
   // case back first (it flies relative to the camera). null is the whole room.
-  const hoverLabels = useMemo(() => shelf3dHoverLabels(sections), [sections])
+  const hoverLabels = useMemo(() => shelf3dHoverLabels(), [])
   const railed = room && !zoomOff && !checking && !poster
   const pickTarget = useCallback(
     (id) => {
@@ -382,7 +382,6 @@ function ShelfBody({
                   items={zoomOff ? ordered : roomItems}
                   target={target}
                   onTarget={zoomOff ? undefined : pickTarget}
-                  plan={plan}
                   sections={sections}
                   labels={hoverLabels}
                   numbers={numbers}
@@ -595,7 +594,7 @@ function ShelfBody({
           <div
             className={cn(
               'min-w-0',
-              railed && 'lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-4',
+              railed && 'lg:grid lg:grid-cols-[10.5rem_minmax(0,1fr)] lg:gap-4',
             )}
           >
             {railed && (

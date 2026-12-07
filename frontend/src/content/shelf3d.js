@@ -61,9 +61,6 @@ export const shelf3dRail = {
   // The bookcase's own sections are named from the data (`bookcaseSections`).
   tv: 'TV',
   n64: 'N64',
-  dock: 'Switch dock',
-  hoth: 'Snow scene',
-  rug: 'Rug build',
   board: 'Tally board',
   nowPlaying: (title) => `Now playing: ${title}`,
   inConsole: (title) => `In the console: ${title}`,
@@ -74,24 +71,22 @@ export const shelf3dRail = {
 }
 
 /**
- * Hover text by zoom target id: the props, and each section as "Nintendo 64,
- * 31 games".
- *
- * @param {Array<{ id: string, label: string, count: number }>} sections
- * @returns {Record<string, string>}
+ * Hover text by zoom target id: the props that are clickable places (the TV,
+ * the console and the tally board). The Switch dock, the snow scene and the rug
+ * are scenery.
  */
-export function shelf3dHoverLabels(sections) {
-  const out = {
-    tv: shelf3dRail.tv,
-    n64: shelf3dRail.n64,
-    dock: shelf3dRail.dock,
-    hoth: shelf3dRail.hoth,
-    rug: shelf3dRail.rug,
-    board: shelf3dRail.board,
-  }
-  for (const s of sections) out[s.id] = `${s.label}, ${games(s.count)}`
-  return out
+export function shelf3dHoverLabels() {
+  return { tv: shelf3dRail.tv, n64: shelf3dRail.n64, board: shelf3dRail.board }
 }
+
+/**
+ * The hover name of a bookcase case in the whole room: its section, as
+ * "Nintendo 64 · 31" (platform name, case count).
+ *
+ * @param {{ label: string, count: number }} section
+ */
+export const shelf3dSectionLabel = (section) =>
+  `${section.label} · ${section.count}`
 
 // The page's description for the head, prerender, sitemap and search (#719).
 export const shelf3dPage = {

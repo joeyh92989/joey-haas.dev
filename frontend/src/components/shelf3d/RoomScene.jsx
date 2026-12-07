@@ -42,9 +42,11 @@ import { parseQuality, useQuality } from './useQuality.js'
  *
  * Desktop zoom (#757): `target` is the camera's target id (null: the whole
  * room; ignored on a phone), `onTarget(id)` is called by a click on a place in
- * the room (`HitProxies`), and `plan`, `sections` and `labels` (hover text by
- * id) describe the bookcase for the proxies. Without `onTarget` the room has
- * no clickable places.
+ * the room (`HitProxies`: the TV, the console, the tally board; `labels` is
+ * their hover text by id), and `sections` names the bookcase's sections for
+ * `RoomCases`, where a click on a bookcase case in the whole room goes to that
+ * case's section. Without `onTarget` the room has no clickable places and a
+ * case click selects.
  *
  * `dimFinished` is the toolbar's Dim finished: finished cases dim on the shelf.
  *
@@ -59,7 +61,6 @@ export default function RoomScene({
   onPoster,
   target = null,
   onTarget,
-  plan = null,
   sections = NO_SECTIONS,
   labels = NO_LABELS,
   dimFinished = false,
@@ -155,12 +156,9 @@ export default function RoomScene({
           <RoomCamera stage={stage} />
           <HitProxies
             active={!phone && target == null && onTarget != null}
-            plan={plan}
-            sections={sections}
             labels={labels}
             onTarget={onTarget}
             labelRef={labelRef}
-            color={tokens.accent}
           />
           {/* After the camera: a shown case reads the camera's final pose. */}
           <RoomCases
@@ -170,16 +168,19 @@ export default function RoomScene({
             focus={focus}
             stage={stage}
             dimFinished={dimFinished}
+            sections={sections}
+            onSection={onTarget}
+            labelRef={labelRef}
           />
         </Canvas>
       </div>
-      {/* The hover name of a place in the room: written by the proxies as the
-          pointer moves, with no React render. The rail repeats it as text. */}
+      {/* The hover name of a place or a case: written as the pointer moves,
+          with no React render. The rail repeats the places as text. */}
       <div
         ref={labelRef}
         aria-hidden="true"
         style={{ display: 'none' }}
-        className="pointer-events-none absolute left-0 top-0 z-[5] whitespace-nowrap rounded-md border border-border bg-background/90 px-2 py-1 text-sm text-foreground shadow"
+        className="pointer-events-none absolute left-0 top-0 z-[5] max-w-[70%] overflow-hidden text-ellipsis whitespace-nowrap rounded-sm border border-border bg-background/90 px-2 py-0.5 font-sans [font-size:var(--fs-13)] text-foreground"
       />
       <RoomStageUi
         stage={stage}

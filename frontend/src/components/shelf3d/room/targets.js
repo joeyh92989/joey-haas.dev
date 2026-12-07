@@ -29,29 +29,14 @@ export function viewFor(aspect) {
 }
 
 /** The props the camera can go to, in the rail's order. */
-export const PROP_IDS = ['tv', 'n64', 'dock', 'hoth', 'rug', 'board']
+export const PROP_IDS = ['tv', 'n64', 'board']
 
 /** Views of the props that do not depend on the bookcase. */
 export const PROP_VIEWS = {
   tv: { tx: 3.7, ty: 6.7, tz: 2.6, a: 34, pitch: 9, halfW: 4.6 },
   n64: { tx: 4.5, ty: 0.62, tz: 5.95, a: 46, pitch: 17, halfW: 2.5 },
-  dock: { tx: 0.7, ty: 5.25, tz: 3.2, a: 42, pitch: 12, halfW: 2.5 },
-  rug: { tx: 0.7, ty: 0.3, tz: 6.7, a: 31, pitch: 24, halfW: 3.5 },
   // The tally board on the right wall (`room/buildTallyBoard.js`, #759).
   board: { tx: 10.97, ty: 3.4, tz: 12.5, a: 14, pitch: 4, halfW: 2.6 },
-}
-
-/** The snow scene stands on the bookcase, so its view follows the plan. */
-export function hothView(plan) {
-  const { frontX } = shelfBounds(plan)
-  return {
-    tx: frontX + 1.0,
-    ty: plan.shelfH + 0.85,
-    tz: plan.shelfZ - 0.35,
-    a: 31,
-    pitch: 11,
-    halfW: 3.3,
-  }
 }
 
 /** A section's frame is never closer than this half-width. */
@@ -126,7 +111,6 @@ export function targetView(
   if (id === 'room') return VIEWS.room
   if (PROP_VIEWS[id]) return PROP_VIEWS[id]
   if (!plan) return null
-  if (id === 'hoth') return hothView(plan)
   if (id === 'all') return sectionTarget(wholeBookcase(plan), plan, aspect)
   const section = sections.find((s) => s.id === id)
   return section ? sectionTarget(section, plan, aspect) : null

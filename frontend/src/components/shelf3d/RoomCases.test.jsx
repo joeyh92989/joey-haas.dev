@@ -17,7 +17,11 @@ vi.mock('@react-three/fiber', () => ({
 vi.mock('./useCoverTexture.js', () => ({ useCoverTexture: () => null }))
 
 import { SelectionProvider, useShelfSelection } from './SelectionContext.jsx'
-import { MovingCase, createCaseHandlers } from './RoomCases.jsx'
+import {
+  MovingCase,
+  createCaseHandlers,
+  sectionForClick,
+} from './RoomCases.jsx'
 import { buildCaseRig } from './room/caseShells.js'
 import { planBookcase } from './room/buildBookcase.js'
 import { restPose } from './room/caseShells.js'
@@ -162,6 +166,109 @@ describe('selection through the provider', () => {
     )
     expect(p.distanceTo(before)).toBeLessThan(1e-9)
     rig.setMatched(null)
+  })
+})
+
+describe('a click in the whole room', () => {
+  const section = {
+    id: 'platform-nintendo-64',
+    label: 'Nintendo 64',
+    count: 31,
+  }
+  const stand = rig.byId.get('g3')
+  const easel = [...rig.byId.values()].find((e) => e.mode === 'face')
+
+  it("goes to the case's section, not to select", () => {
+    const actions = actionsSpy()
+    const onSection = vi.fn()
+    const h = createCaseHandlers({
+      rig,
+      actions,
+      getSelected: () => null,
+      sectionFor: () => section,
+      onSection,
+    })
+    const e = event(onInstance('g3'))
+    h.onClick(e)
+    expect(onSection).toHaveBeenCalledWith('platform-nintendo-64')
+    expect(actions.select).not.toHaveBeenCalled()
+    expect(actions.unhover).toHaveBeenCalledWith('g3')
+    expect(e.stopPropagation).toHaveBeenCalled()
+  })
+
+  it('still selects a case that has no section to go to', () => {
+    const actions = actionsSpy()
+    const onSection = vi.fn()
+    const h = createCaseHandlers({
+      rig,
+      actions,
+      getSelected: () => null,
+      sectionFor: () => null,
+      onSection,
+    })
+    h.onClick(event(onInstance('g3')))
+    expect(actions.select).toHaveBeenCalledWith('g3')
+    expect(onSection).not.toHaveBeenCalled()
+  })
+
+  it('routes only a bookcase case, in the room, on a desktop with zoom', () => {
+    const sections = [{ ...section, ids: ['g3'] }]
+    const base = {
+      entry: stand,
+      sections,
+      target: null,
+      staged: false,
+      zoom: true,
+    }
+    expect(sectionForClick(base)).toBe(sections[0])
+    expect(sectionForClick({ ...base, target: 'tv' })).toBe(sections[0])
+    // Inside a section, or the whole bookcase: the click selects.
+    expect(sectionForClick({ ...base, target: section.id })).toBeNull()
+    expect(sectionForClick({ ...base, target: 'all' })).toBeNull()
+    expect(sectionForClick({ ...base, staged: true })).toBeNull()
+    expect(sectionForClick({ ...base, zoom: false })).toBeNull()
+    // The easel's case selects directly.
+    expect(easel).toBeDefined()
+    expect(sectionForClick({ ...base, entry: easel })).toBeNull()
+  })
+
+  it('names the section above the pointer, and the game inside a section', () => {
+    const el = document.createElement('div')
+    const label = {
+      show: vi.fn((text) => {
+        el.textContent = text
+      }),
+      hide: vi.fn(),
+    }
+    const actions = actionsSpy()
+    let route = section
+    const h = createCaseHandlers({
+      rig,
+      actions,
+      getSelected: () => null,
+      sectionFor: () => route,
+      label,
+    })
+    h.onPointerOver(event(onInstance('g3')))
+    expect(label.show.mock.calls[0][0]).toBe('Nintendo 64 · 31')
+    route = null
+    h.onPointerMove(event(onInstance('g3')))
+    expect(label.show.mock.calls[1][0]).toBe('Game 3')
+    h.onPointerOut(event(onInstance('g3')))
+    expect(label.hide).toHaveBeenCalled()
+  })
+
+  it('shows no label while a case is selected', () => {
+    const label = { show: vi.fn(), hide: vi.fn() }
+    const h = createCaseHandlers({
+      rig,
+      actions: actionsSpy(),
+      getSelected: () => 'g2',
+      label,
+    })
+    h.onPointerOver(event(onInstance('g3')))
+    h.onPointerMove(event(onInstance('g3')))
+    expect(label.show).not.toHaveBeenCalled()
   })
 })
 

@@ -82,7 +82,7 @@ describe('targetView', () => {
       pitch: 17,
       halfW: 2.5,
     })
-    for (const id of ['tv', 'dock', 'rug', 'board']) {
+    for (const id of ['tv', 'board']) {
       expect(targetView(id)).toBe(PROP_VIEWS[id])
     }
     expect(targetView('room')).toBe(VIEWS.room)
@@ -104,15 +104,16 @@ describe('targetView', () => {
     ).toMatch(/^board@/)
   })
 
-  it('puts the snow scene on top of the bookcase', () => {
-    const view = targetView('hoth', { plan })
-    expect(view.tx).toBeCloseTo(shelfBounds(plan).frontX + 1.0)
-    expect(view.ty).toBeGreaterThan(plan.shelfH)
-    expect(view.tz).toBeCloseTo(plan.shelfZ - 0.35)
+  it('has no target for the Switch dock, the snow scene or the rug', () => {
+    for (const id of ['dock', 'hoth', 'rug']) {
+      expect(PROP_IDS).not.toContain(id)
+      expect(PROP_VIEWS[id]).toBeUndefined()
+      expect(isTarget(id, sections)).toBe(false)
+      expect(targetView(id, { plan, sections })).toBeNull()
+    }
   })
 
   it('waits for the plan on the targets that need the bookcase', () => {
-    expect(targetView('hoth')).toBeNull()
     expect(targetView('all')).toBeNull()
     expect(targetView(sections[0].id, { sections })).toBeNull()
   })

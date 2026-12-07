@@ -14,26 +14,64 @@ import { createTracker, makeCanvas } from './tracker.js'
 import { snap, step } from '../../../lib/spring.js'
 import { isDimmable } from '../../../lib/shelf.js'
 
-const DEG = Math.PI / 180
-
 /**
- * How far a hovered case slides out, as a fraction of its depth, and how far
- * it turns (radians), by kind: 50% and 30 degrees; an N64 box is bigger, so
- * 40% and 26 degrees.
+ * How far a hovered case slides straight out of its slot, in room units
+ * (1 = 10 cm): 4.5 cm, spine still square to the viewer, with no turn.
  */
-export const HOVER = {
-  switch: { slide: 0.5, turn: 30 * DEG },
-  switch2: { slide: 0.5, turn: 30 * DEG },
-  disc: { slide: 0.5, turn: 30 * DEG },
-  n64: { slide: 0.4, turn: 26 * DEG },
-}
+export const HOVER_SLIDE = 0.45
+/** The share of a pick's flight spent coming all the way out of the slot. */
+export const OUT_PART = 0.42
+/** A pick's flight takes about this long, seconds. */
+export const FLY_SECONDS = 0.7
 /** The Playing game on its easel lifts out along its `out` vector by this much. */
 const FACE_LIFT = 0.22
+/** A stand-up case, fully out, clears the shelf's front by its depth times this. */
+const FULL_OUT = 1.04
 
-/** How far a hovered case has slid and turned at `pop` (0 to 1). */
-export function hoverTarget(kind, pop = 1) {
-  const h = HOVER[kind] ?? HOVER.disc
-  return { slide: h.slide * pop, turn: -h.turn * pop }
+// Critically damped springs (`lib/spring.js`): omega = sqrt(stiffness), and a
+// critically damped spring is within 1% after about 4.6 / omega seconds.
+const settle = (seconds) => {
+  const stiffness = (4.6 / seconds) ** 2
+  return { stiffness, damping: 2 * Math.sqrt(stiffness) }
+}
+/** The hover slide takes about 0.2 s. */
+export const HOVER_SPRING = settle(0.2)
+/** A pick's flight takes about `FLY_SECONDS`. */
+export const FLY_SPRING = settle(FLY_SECONDS)
+
+const smooth = (t) => {
+  const k = Math.min(1, Math.max(0, t))
+  return k * k * (3 - 2 * k)
+}
+
+/**
+ * How far a hovered case has slid and turned at `pop` (0 to 1). Every kind
+ * slides the same 4.5 cm and none turns.
+ */
+export function hoverTarget(pop = 1) {
+  return { slide: HOVER_SLIDE * pop, turn: 0 }
+}
+
+/**
+ * The two parts of a pick's flight at `fly` (0 to 1): `out`, the case coming
+ * all the way out of its slot over the first `OUT_PART` of the flight
+ * (smoothstep), and `move`, the turn to the camera and the flight to the show
+ * pose over the rest (smoothstep). While `out` is under 1, `move` is 0.
+ */
+export function flightPhases(fly) {
+  return {
+    out: smooth(fly / OUT_PART),
+    move: smooth((fly - OUT_PART) / (1 - OUT_PART)),
+  }
+}
+
+/**
+ * The flight's parts for a case of `mode`: a stand-up case comes out first
+ * (`flightPhases`); the Playing game on its easel has nothing to come out of,
+ * so it flies over the whole flight.
+ */
+export function flightFor(mode, fly) {
+  return mode === 'stand' ? flightPhases(fly) : { out: 0, move: smooth(fly) }
 }
 
 /**
@@ -56,8 +94,8 @@ const REST_SPEED = 1e-2
  */
 export function stepCaseMotion(motion, goals, dt, reduced = false) {
   const move = reduced ? snap : step
-  const p = move(motion.pop, motion.vpop, goals.pop, dt)
-  const f = move(motion.fly, motion.vfly, goals.fly, dt)
+  const p = move(motion.pop, motion.vpop, goals.pop, dt, HOVER_SPRING)
+  const f = move(motion.fly, motion.vfly, goals.fly, dt, FLY_SPRING)
   motion.pop = p.value
   motion.vpop = p.velocity
   motion.fly = f.value
@@ -92,7 +130,6 @@ const DECAL_OFFSET = {
   polygonOffsetUnits: -2,
 }
 const INSET = { switch: 0.0045, switch2: 0.0045, disc: 0.006, n64: 0.003 }
-const UP = new THREE.Vector3(0, 1, 0)
 const Z = new THREE.Vector3(0, 0, 1)
 
 /** The spine and front face rectangles of a case, inset from its box. */
@@ -106,40 +143,34 @@ export function facesOf(kind, size) {
   }
 }
 
-const _q = new THREE.Quaternion()
 const _e = new THREE.Euler()
 
 /**
- * A case's pose at rest or part-way through a hover, in the bookcase's frame.
- * A stand-up case slides forward and turns about its left edge, so its right
- * side swings out into the room; the Playing game lifts off the easel. An
- * unmatched case sits `RECESS_Z` further back. Writes `position` and
- * `quaternion`.
+ * A case's pose at rest or part-way through a hover or a pick, in the
+ * bookcase's frame. A stand-up case slides straight out of its slot (the hover
+ * is `HOVER_SLIDE`, no turn; a pick, `out` 0 to 1, takes it the rest of the way
+ * out); the Playing game lifts off the easel. An unmatched case sits
+ * `RECESS_Z` further back. Writes `position` and `quaternion`.
  *
  * @param {ReturnType<import('./buildBookcase.js').planBookcase>['entries'][number]} entry
- * @param {{ pop?: number, matched?: boolean }} state `pop` is the hover, 0 to 1.
+ * @param {{ pop?: number, out?: number, matched?: boolean }} state `pop` is
+ *   the hover, 0 to 1; `out` is how far a pick has brought it out of the slot.
  * @param {THREE.Vector3} position
  * @param {THREE.Quaternion} quaternion
  */
 export function restPose(
   entry,
-  { pop = 0, matched = true },
+  { pop = 0, out = 0, matched = true },
   position,
   quaternion,
 ) {
   const [hx, hy, hz] = entry.home
   if (entry.mode === 'stand') {
-    const { slide, turn } = hoverTarget(entry.kind, pop)
-    const px = entry.pivotX
-    const pz = FRONT_Z + 0.01
-    const dx = hx - px
-    const dz = hz + slide * entry.size[2] - (matched ? 0 : RECESS_Z) - pz
-    const cos = Math.cos(turn)
-    const sin = Math.sin(turn)
-    position.set(px + dx * cos + dz * sin, hy, pz - dx * sin + dz * cos)
-    quaternion
-      .setFromAxisAngle(UP, turn)
-      .multiply(_q.setFromAxisAngle(Z, -entry.tilt))
+    const { slide } = hoverTarget(pop)
+    const full = entry.size[2] * FULL_OUT
+    const z = hz + slide + (full - slide) * out - (matched ? 0 : RECESS_Z)
+    position.set(hx, hy, z)
+    quaternion.setFromAxisAngle(Z, -entry.tilt)
   } else {
     const [ox, oy, oz] = entry.out
     const len = Math.hypot(ox, oy, oz)
