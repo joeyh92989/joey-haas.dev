@@ -508,7 +508,10 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     test.setTimeout(60_000)
     await page.setViewportSize({ width: 900, height: 800 })
     const rail = await load(page, '&at=n64')
-    await expect(page.locator('#shelf3d-stage')).toBeVisible()
+    // The 3D page loads slowly on CI (software GL): wait for the stage first.
+    await expect(page.locator('#shelf3d-stage')).toBeVisible({
+      timeout: 30_000,
+    })
     await expect(rail).toHaveCount(0)
     await expect(page).toHaveURL(/[?&]at=n64\b/)
   })
@@ -545,7 +548,10 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     const rail = await load(page, '')
     const line = `${stats.owned} owned, ${stats.finished_owned ?? stats.by_status.finished} of them finished, ${stats.finished_this_year} this year`
     const board = rail.getByRole('button', { name: /^Tally board/ })
-    await expect(board).toContainText(line)
+    // The 3D page loads slowly on CI (software GL): wait for the rail, then
+    // for the figures, which arrive after the room's own chunk.
+    await expect(rail).toBeVisible({ timeout: 30_000 })
+    await expect(board).toContainText(line, { timeout: 15_000 })
     await board.click()
     await expect(board).toHaveAttribute('aria-current', 'true')
     await expect(
