@@ -238,3 +238,7 @@ PR #562 · docs/planning/2026-11-29-closet-week-page-read-design.md
 ### 2026-11-29 · decision · A redo keeps the plan on screen: the row is re-queued in place, not replaced by rule picks
 `POST /week/plan` with `mode: "redo"` keeps a valid projected day's plan (only its repeat notes are refreshed) and sets its queue row to `waiting` (strikes reset). A redo that replaced the plan with rule picks first would show worse picks while the model was out of quota, and a refused redo would have destroyed the plan the owner liked. The cost: a model-ranked body can be `waiting`, so every writer of the row must agree on what that means (the plan, `store()`, the drain, the follow-on check, swap, pin and override each touch `queue_state`), and a page must say "waiting" over a plan that is still the model's. Only an explicit redo, or a fill that plans a stale failed day again, moves a `failed` row back to `waiting`.
 PR #563 · docs/planning/2026-11-30-closet-week-page-edit-design.md
+
+### 2026-12-07 · lesson · A changelog bullet moves the Home visual baselines
+Home shows the newest changelog date, so PR #777's bullet failed four Home baselines (17 px). A plan that adds a changelog bullet includes the CI-runner baseline update (update-visual-baselines.yml) before ship.
+PR #777 · docs/planning/2026-12-07-shelf3d-launch-design.md
