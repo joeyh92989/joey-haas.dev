@@ -38,6 +38,7 @@ vi.mock('../lib/useSnapshotThenLive.js', () => ({
 }))
 
 import { useGamesShelf } from '../lib/useGamesShelf.js'
+import { withFrom } from '../lib/shelfFrom.js'
 import Shelf3D from './Shelf3D.jsx'
 
 const original = { ...FLAGS }
@@ -70,7 +71,7 @@ const sorted = [
   game('n1', 'Nintendo 64'),
 ]
 
-function mount() {
+function mount(search = '') {
   vi.mocked(useGamesShelf).mockReturnValue({
     itemsRead: { data: sorted },
     failed: false,
@@ -92,7 +93,7 @@ function mount() {
     setGame: () => {},
     at: null,
     setAt: vi.fn(),
-    search: '',
+    search,
     groups: [],
     toggles: [],
     reset: vi.fn(),
@@ -174,5 +175,27 @@ describe('the phone sheet and the stage', () => {
     pick('Game s0')
     pick('Game s1')
     expect(scrollIntoView).toHaveBeenCalledTimes(0)
+  })
+})
+
+describe("the drawer's game link", () => {
+  it('carries the shelf as from=, like the cards page does', () => {
+    mount('sort=rating&dir=desc')
+    pick('Game s0')
+    const link = screen.getByRole('link', { name: 'Open the game page' })
+    expect(link.getAttribute('href')).toBe(
+      withFrom('/shelf/s0/', new URLSearchParams('sort=rating&dir=desc')),
+    )
+    expect(link.getAttribute('href')).toMatch(/\?from=/)
+  })
+
+  it('is the bare game path when the shelf is in its default state', () => {
+    mount('')
+    pick('Game s0')
+    expect(
+      screen
+        .getByRole('link', { name: 'Open the game page' })
+        .getAttribute('href'),
+    ).toBe('/shelf/s0/')
   })
 })

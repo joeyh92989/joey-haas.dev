@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import RoomStageUi from './RoomStageUi.jsx'
+import RoomStageUi, { BrowseContext } from './RoomStageUi.jsx'
 import { SelectionProvider, useShelfSelection } from './SelectionContext.jsx'
 import { createStage } from './useStage.js'
 
@@ -253,5 +253,37 @@ describe("the phone's Want list button", () => {
     expect(button.style.top).toBe('214px')
     stage.placeWantTap({ x: 200, y: 300 }, { width: 390, height: 520 })
     expect(button.style.left).toBe('200px')
+  })
+})
+
+describe('entering the shelf view tells the page', () => {
+  it('calls the page hook when the view becomes shelf, by any route, once', () => {
+    const onBrowse = vi.fn()
+    const stage = createStage()
+    stage.setStaged(true)
+    const ui = (view) => (
+      <BrowseContext.Provider value={onBrowse}>
+        <SelectionProvider>
+          <RoomStageUi
+            stage={stage}
+            view={view}
+            staged
+            touch
+            items={items}
+            numbers={numbers}
+            matched={null}
+          />
+        </SelectionProvider>
+      </BrowseContext.Provider>
+    )
+    const { rerender } = render(ui('room'))
+    expect(onBrowse).not.toHaveBeenCalled()
+    // A tap on the bookcase changes the view with no press on the button.
+    rerender(ui('shelf'))
+    expect(onBrowse).toHaveBeenCalledTimes(1)
+    rerender(ui('shelf'))
+    expect(onBrowse).toHaveBeenCalledTimes(1)
+    rerender(ui('room'))
+    expect(onBrowse).toHaveBeenCalledTimes(1)
   })
 })

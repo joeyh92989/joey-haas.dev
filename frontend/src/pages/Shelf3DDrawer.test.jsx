@@ -32,7 +32,7 @@ vi.mock('../lib/useGamesShelf.js', () => ({
   useGamesShelf: () => ({
     itemsRead: { data: games },
     failed: false,
-    liveItems: null,
+    liveItems: true,
     items: games,
     ordered: games,
     visible: shown.ids ? games.filter((g) => shown.ids.includes(g.id)) : games,

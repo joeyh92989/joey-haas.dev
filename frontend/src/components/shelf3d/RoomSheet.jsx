@@ -39,6 +39,8 @@ export const SHEET_TITLE_ID = 'shelf3d-drawer-title'
  * @param {boolean} [props.focusOnMount] Default true; the page turns it off so
  *   arrowing the list never loses focus.
  * @param {'stage'|'inline'} [props.placement] See `RoomPanel`.
+ * @param {string} [props.to] The game page's link; the page adds the shelf's
+ *   `from` so the game page walks the same list. Default: the bare game path.
  */
 export default function RoomSheet({
   item,
@@ -50,6 +52,7 @@ export default function RoomSheet({
   returnFocus,
   focusOnMount = true,
   placement = 'stage',
+  to = undefined,
 }) {
   const headingRef = useRef(null)
   const prevRef = useRef(null)
@@ -159,7 +162,7 @@ export default function RoomSheet({
           ))}
         </dl>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to={itemPath(item)} className={PRIMARY}>
+          <Link to={to ?? itemPath(item)} className={PRIMARY}>
             {shelf3dCopy.drawerOpen}
           </Link>
           <button

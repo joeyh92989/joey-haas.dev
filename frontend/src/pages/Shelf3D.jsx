@@ -13,6 +13,7 @@ import {
   RoomWantProvider,
   useRoomWant,
 } from '../components/shelf3d/RoomWantData.jsx'
+import { BrowseContext } from '../components/shelf3d/RoomStageUi.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
 import RoomFacts from '../components/shelf3d/RoomFacts.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
@@ -61,7 +62,8 @@ import { usePageTitle } from '../lib/usePageTitle.js'
 import { hasWebGL, isSoftwareGL } from '../lib/webgl.js'
 import { cn } from '../lib/utils.js'
 import { useCanvasReady } from '../lib/useCanvasReady.js'
-import { itemKey } from '../lib/spinePaths.js'
+import { itemKey, itemPath } from '../lib/spinePaths.js'
+import { withFrom } from '../lib/shelfFrom.js'
 import { carriedSearch, viewLinkClick } from '../lib/viewSwitch.js'
 
 /** The 3D shelf (#708), behind the `shelf3d` flag (on since #719). */
@@ -369,25 +371,43 @@ function ShelfBody({
   // True from mount until the URL's game is selected (or found missing), so
   // the write below does not clear `game` before the pick lands.
   const pending = useRef(initialGame !== null)
+  // A game newer than the build snapshot is not in the first answer: keep
+  // waiting while only the snapshot shows, and drop the param once the live
+  // items have settled (landed or failed) without it.
+  const { liveItems, failed } = shelf
+  const settled = liveItems === true || failed === true
+  const resolved = useRef(initialGame === null)
   useEffect(() => {
-    const wanted = initialGame
-    const item = wanted
-      ? visible.find(
-          (entry) => entry.id === wanted || itemKey(entry) === wanted,
-        )
-      : null
-    if (item) select(item.id)
-    else pending.current = false
-    // Mount only: later picks come from the page, not the URL.
+    if (resolved.current) return
+    const item = visible.find(
+      (entry) => entry.id === initialGame || itemKey(entry) === initialGame,
+    )
+    if (item) {
+      resolved.current = true
+      select(item.id)
+    } else if (settled) {
+      resolved.current = true
+      pending.current = false
+      setGame(null)
+    }
+    // Later picks come from the page, not the URL.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [visible, settled])
   const selectedKey = selected ? itemKey(selected) : null
   useEffect(() => {
     if (pending.current) {
-      if (selectedKey !== null) pending.current = false
-      return
+      // Still waiting for the URL's game, nothing picked yet.
+      if (selectedKey === null) return
+      pending.current = false
+      // The URL's game landing is not written back (the URL has it).
+      if (selected.id === initialGame || selectedKey === initialGame) return
+      // The visitor picked first: that pick settles the URL's game for good,
+      // so the live items arriving later neither drop nor replace it.
+      resolved.current = true
     }
     setGame(selectedKey)
+    // `selected` and `initialGame` matter only through `selectedKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey, setGame])
   // Show on the pick bar removes the button that had focus: put it on the
   // drawer's title, not the body. A pick from the list or a key keeps its focus.
@@ -417,9 +437,16 @@ function ShelfBody({
   const wantFocus = useRef(null)
   useEffect(() => {
     if (wantShown || !wantFocus.current) return
-    document.querySelector(wantFocus.current)?.focus()
+    // The want button is gone while the shelf view shows: the stage takes it.
+    const to =
+      document.querySelector(wantFocus.current) ??
+      document.getElementById(STAGE_ID)
+    to?.focus()
     wantFocus.current = null
   })
+  // Browsing the shelf takes the view away from the room: the want sheet would
+  // sit over the bookcase and the pick bar, so it closes (as a pick closes it).
+  const closeWantSheet = useCallback(() => setWantOpen(false), [setWantOpen])
   function closeWant() {
     wantFocus.current = zoomOff ? '[data-want-tap]' : '[data-rail-id="want"]'
     setWantOpen(false)
@@ -463,94 +490,94 @@ function ShelfBody({
   // sheet overlays its right edge from lg up (a bottom sheet below); with the
   // room off the old two columns.
   const stageBlock = (
-    <ShelfErrorBoundary fallback={fallback}>
-      <div
-        id={STAGE_ID}
-        ref={stage}
-        tabIndex={-1}
-        onPointerDown={() => {
-          origin.current = 'stage'
-        }}
-        className={
-          room
-            ? 'relative aspect-[3/4] w-full focus:outline-none md:aspect-video'
-            : 'relative aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]'
-        }
-      >
-        {checking ? null : poster ? (
-          <RoomPoster />
-        ) : (
-          <>
-            {/* In the box from the first paint, so the page does not grow
-                when the canvas arrives: the room's poster, or a plain panel
-                for the shelf scene (no poster is baked for it). */}
-            <div aria-hidden="true" className="absolute inset-0">
-              {room ? (
-                <RoomPoster />
-              ) : (
+    <BrowseContext.Provider value={closeWantSheet}>
+      <ShelfErrorBoundary fallback={fallback}>
+        <div
+          id={STAGE_ID}
+          ref={stage}
+          tabIndex={-1}
+          onPointerDown={() => {
+            origin.current = 'stage'
+          }}
+          className={
+            room
+              ? 'relative aspect-[3/4] w-full focus:outline-none md:aspect-video'
+              : 'relative aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]'
+          }
+        >
+          {checking ? null : poster ? (
+            <RoomPoster />
+          ) : (
+            <>
+              {/* In the box from the first paint, so the page does not grow
+                when the canvas arrives: a plain panel. The poster is only for
+                a device that will not run the canvas; here it would download
+                the fallback image and say "3D is off" under a canvas that is
+                about to fade in. */}
+              <div aria-hidden="true" className="absolute inset-0">
                 <div className="h-full w-full bg-muted" />
-              )}
-            </div>
-            <div
-              ref={canvasLayer}
-              className={cn(
-                'absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none',
-                canvasReady ? 'opacity-100' : 'opacity-0',
-              )}
-            >
-              {room ? (
-                <RoomScene
-                  layout={layout}
-                  items={zoomOff ? ordered : roomItems}
-                  target={target}
-                  onTarget={zoomOff ? undefined : pickTarget}
-                  sections={sections}
-                  labels={hoverLabels}
-                  numbers={numbers}
-                  matched={matched}
-                  dimFinished={shelf.dim}
-                  figures={figures}
-                  wantCounts={want?.counts ?? null}
-                  onWant={openWant}
-                  wantOpen={wantShown}
-                  staged={zoomOff}
-                  quality={quality}
-                  onPoster={onPoster}
-                />
-              ) : (
-                <Scene
-                  layout={layout}
-                  items={ordered}
-                  numbers={numbers}
-                  matched={matched}
-                  preset={preset}
-                />
-              )}
-            </div>
-          </>
-        )}
-        {/* Nothing matches: say so on the stage, with the cards page's words
+              </div>
+              <div
+                ref={canvasLayer}
+                className={cn(
+                  'absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none',
+                  canvasReady ? 'opacity-100' : 'opacity-0',
+                )}
+              >
+                {room ? (
+                  <RoomScene
+                    layout={layout}
+                    items={zoomOff ? ordered : roomItems}
+                    target={target}
+                    onTarget={zoomOff ? undefined : pickTarget}
+                    sections={sections}
+                    labels={hoverLabels}
+                    numbers={numbers}
+                    matched={matched}
+                    dimFinished={shelf.dim}
+                    figures={figures}
+                    wantCounts={want?.counts ?? null}
+                    onWant={openWant}
+                    wantOpen={wantShown}
+                    staged={zoomOff}
+                    quality={quality}
+                    onPoster={onPoster}
+                  />
+                ) : (
+                  <Scene
+                    layout={layout}
+                    items={ordered}
+                    numbers={numbers}
+                    matched={matched}
+                    preset={preset}
+                  />
+                )}
+              </div>
+            </>
+          )}
+          {/* Nothing matches: say so on the stage, with the cards page's words
             and Clear. Visual only (no live region): the list below keeps the
             announced empty state. */}
-        {room && !checking && visible.length === 0 && (
-          <div
-            data-stage-empty
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
-          >
-            <div className="pointer-events-auto max-w-md">
-              <EmptyState
-                title={
-                  shelf.query.trim()
-                    ? games.noMatchSearch(shelf.query.trim())
-                    : games.noMatch
-                }
-                action={{ label: spine.shelf.clear, onClick: clearAll }}
-              />
+          {room && !checking && visible.length === 0 && (
+            <div
+              data-stage-empty
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
+            >
+              <div className="pointer-events-auto max-w-md">
+                <EmptyState
+                  title={
+                    shelf.query.trim()
+                      ? games.noMatchSearch(shelf.query.trim())
+                      : games.noMatch
+                  }
+                  action={{ label: spine.shelf.clear, onClick: clearAll }}
+                />
+              </div>
             </div>
-          </div>
-        )}
-      </div>
-    </ShelfErrorBoundary>
+          )}
+        </div>
+      </ShelfErrorBoundary>
+    </BrowseContext.Provider>
   )
   const presetBlock =
     !room && !checking ? (
@@ -590,6 +617,7 @@ function ShelfBody({
           ? walk[walkIndex + 1].id
           : null
       }
+      to={withFrom(itemPath(selected), new URLSearchParams(shelf.search))}
       focusOnMount={false}
       placement={room ? 'stage' : 'inline'}
       onSelect={select}
@@ -642,7 +670,7 @@ function ShelfBody({
           role="group"
           aria-label={shelf3dCopy.viewsLabel}
           data-view-group
-          className={`shelf-links items-center ${SHELF_LINKS}`}
+          className={`shelf-links items-center max-[700px]:[&_a]:min-w-11 max-[700px]:[&_a]:justify-center ${SHELF_LINKS}`}
         >
           <Link
             to={cardsTo}
@@ -687,6 +715,7 @@ function ShelfBody({
             name="q"
             type="search"
             placeholder={games.search}
+            className="max-[700px]:min-h-11"
             value={shelf.query}
             onChange={(event) => shelf.setQuery(event.target.value)}
           />
@@ -739,32 +768,39 @@ function ShelfBody({
                 extraRoomEntries={wantEntries}
               />
             )}
-            <div className="relative min-w-0">
-              {stageBlock}
-              {railed && target != null && (
-                <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="lg"
-                    className="bg-background/90"
-                    onClick={backToRoom}
-                  >
-                    {shelf3dRail.back}
-                  </Button>
-                  {target === 'board' && (
+            <div className="min-w-0">
+              {/* The stage, its overlays and the panels in one positioned box,
+                  so a panel's lg height bound is the stage's, not the column's
+                  (which also holds the strip and the facts). */}
+              <div data-stage-box className="relative">
+                {stageBlock}
+                {railed && target != null && (
+                  <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
                     <Button
+                      type="button"
                       variant="outline"
                       size="lg"
                       className="bg-background/90"
-                      nativeButton={false}
-                      render={<Link to={shelf3dRail.overviewTo} />}
+                      onClick={backToRoom}
                     >
-                      {shelf3dRail.openOverview}
+                      {shelf3dRail.back}
                     </Button>
-                  )}
-                </div>
-              )}
+                    {target === 'board' && (
+                      <Button
+                        variant="outline"
+                        size="lg"
+                        className="bg-background/90"
+                        nativeButton={false}
+                        render={<Link to={shelf3dRail.overviewTo} />}
+                      >
+                        {shelf3dRail.openOverview}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {drawer}
+                {wantPanel}
+              </div>
               {!checking && <RoomStrip items={roomItems} />}
               {room && !checking && !railed && (
                 <RoomFacts
@@ -778,8 +814,6 @@ function ShelfBody({
                   {shelf3dCopy.touchHint}
                 </p>
               )}
-              {drawer}
-              {wantPanel}
             </div>
           </div>
           {listBlock}
