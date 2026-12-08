@@ -1,5 +1,6 @@
 import { render, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
+import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 
 const { builds, scene, invalidate } = vi.hoisted(() => ({
@@ -16,8 +17,12 @@ const { builds, scene, invalidate } = vi.hoisted(() => ({
   },
 }))
 
+const frame = vi.hoisted(() => ({ fn: null }))
 vi.mock('@react-three/fiber', () => ({
   useThree: (select) => select({ scene, invalidate }),
+  useFrame: (fn) => {
+    frame.fn = fn
+  },
 }))
 vi.mock('./CrtScreen.jsx', () => ({ default: () => null }))
 vi.mock('./coverLoader.js', () => ({
@@ -59,6 +64,7 @@ const counts = []
 vi.mock('./room/buildWantBox.js', () => ({
   buildWantBox: () =>
     make('want', {
+      group: { kind: 'want', visible: true },
       setCounts: vi.fn((next) => {
         counts.push(next)
         return true
@@ -67,6 +73,7 @@ vi.mock('./room/buildWantBox.js', () => ({
 }))
 
 import RoomProps, { cartridgeGame } from './RoomProps.jsx'
+import { BOOKCASE_FRONT_X, VIEWS } from './room/targets.js'
 
 describe('cartridgeGame', () => {
   it('is the first N64 game with a cover', () => {
@@ -356,5 +363,29 @@ describe('RoomProps cartridge label', () => {
       expect(live().setLabel).toHaveBeenLastCalledWith({ url: 'u2' }),
     )
     expect(invalidate).toHaveBeenCalled()
+  })
+})
+
+describe('RoomProps want box and the camera (#780)', () => {
+  const lookingAt = (tx) => {
+    const camera = new THREE.PerspectiveCamera(17, 1.6, 6, 140)
+    camera.position.set(tx - 30, 8, 12)
+    camera.lookAt(tx, 6, 8)
+    // Put the look-at point exactly CAMERA_DISTANCE along the view axis.
+    const dir = new THREE.Vector3(tx, 6, 8).sub(camera.position).normalize()
+    camera.position.set(tx, 6, 8).addScaledVector(dir, -36)
+    camera.lookAt(tx, 6, 8)
+    camera.updateMatrixWorld()
+    return { camera }
+  }
+
+  it('hides the box while the camera looks at the bookcase front, and shows it again', () => {
+    builds.length = 0
+    render(<RoomProps theme="dark" items={[]} />)
+    const want = builds.find((b) => b.kind === 'want')
+    frame.fn(lookingAt(BOOKCASE_FRONT_X))
+    expect(want.group.visible).toBe(false)
+    frame.fn(lookingAt(VIEWS.room.tx))
+    expect(want.group.visible).toBe(true)
   })
 })

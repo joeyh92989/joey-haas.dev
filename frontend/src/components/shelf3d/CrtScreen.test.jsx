@@ -1,5 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react'
 import { StrictMode } from 'react'
+import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { frame, media, select, made, invalidate } = vi.hoisted(() => ({
@@ -252,6 +253,29 @@ describe('CrtScreen', () => {
     frame.fn({ clock: { elapsedTime: 9 } })
     expect(material.uniforms.time.value).toBe(0)
     expect(material.uniforms.still.value).toBe(1)
+  })
+
+  it('under StrictMode, the screen that stays mounted is never disposed', () => {
+    const disposed = new Set()
+    const orig = THREE.ShaderMaterial.prototype.dispose
+    const spy = vi
+      .spyOn(THREE.ShaderMaterial.prototype, 'dispose')
+      .mockImplementation(function () {
+        disposed.add(this)
+        return orig.call(this)
+      })
+    const { container } = render(
+      <StrictMode>
+        <CrtScreen items={items} />
+      </StrictMode>,
+    )
+    const mesh = container.querySelector('primitive')
+    expect(mesh).toBeTruthy()
+    const live = made[made.length - 1]
+    expect(made.length).toBeGreaterThan(1)
+    expect(disposed.has(live)).toBe(false)
+    expect(disposed.size).toBe(made.length - 1)
+    spy.mockRestore()
   })
 
   it('frees its geometry, material and texture on unmount', () => {
