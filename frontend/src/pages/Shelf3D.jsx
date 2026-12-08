@@ -13,6 +13,7 @@ import {
   RoomWantProvider,
   useRoomWant,
 } from '../components/shelf3d/RoomWantData.jsx'
+import { BrowseContext } from '../components/shelf3d/RoomStageUi.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
 import RoomFacts from '../components/shelf3d/RoomFacts.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
@@ -427,9 +428,16 @@ function ShelfBody({
   const wantFocus = useRef(null)
   useEffect(() => {
     if (wantShown || !wantFocus.current) return
-    document.querySelector(wantFocus.current)?.focus()
+    // The want button is gone while the shelf view shows: the stage takes it.
+    const to =
+      document.querySelector(wantFocus.current) ??
+      document.getElementById(STAGE_ID)
+    to?.focus()
     wantFocus.current = null
   })
+  // Browsing the shelf takes the view away from the room: the want sheet would
+  // sit over the bookcase and the pick bar, so it closes (as a pick closes it).
+  const closeWantSheet = useCallback(() => setWantOpen(false), [setWantOpen])
   function closeWant() {
     wantFocus.current = zoomOff ? '[data-want-tap]' : '[data-rail-id="want"]'
     setWantOpen(false)
@@ -473,94 +481,96 @@ function ShelfBody({
   // sheet overlays its right edge from lg up (a bottom sheet below); with the
   // room off the old two columns.
   const stageBlock = (
-    <ShelfErrorBoundary fallback={fallback}>
-      <div
-        id={STAGE_ID}
-        ref={stage}
-        tabIndex={-1}
-        onPointerDown={() => {
-          origin.current = 'stage'
-        }}
-        className={
-          room
-            ? 'relative aspect-[3/4] w-full focus:outline-none md:aspect-video'
-            : 'relative aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]'
-        }
-      >
-        {checking ? null : poster ? (
-          <RoomPoster />
-        ) : (
-          <>
-            {/* In the box from the first paint, so the page does not grow
+    <BrowseContext.Provider value={closeWantSheet}>
+      <ShelfErrorBoundary fallback={fallback}>
+        <div
+          id={STAGE_ID}
+          ref={stage}
+          tabIndex={-1}
+          onPointerDown={() => {
+            origin.current = 'stage'
+          }}
+          className={
+            room
+              ? 'relative aspect-[3/4] w-full focus:outline-none md:aspect-video'
+              : 'relative aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]'
+          }
+        >
+          {checking ? null : poster ? (
+            <RoomPoster />
+          ) : (
+            <>
+              {/* In the box from the first paint, so the page does not grow
                 when the canvas arrives: the room's poster, or a plain panel
                 for the shelf scene (no poster is baked for it). */}
-            <div aria-hidden="true" className="absolute inset-0">
-              {room ? (
-                <RoomPoster />
-              ) : (
-                <div className="h-full w-full bg-muted" />
-              )}
-            </div>
-            <div
-              ref={canvasLayer}
-              className={cn(
-                'absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none',
-                canvasReady ? 'opacity-100' : 'opacity-0',
-              )}
-            >
-              {room ? (
-                <RoomScene
-                  layout={layout}
-                  items={zoomOff ? ordered : roomItems}
-                  target={target}
-                  onTarget={zoomOff ? undefined : pickTarget}
-                  sections={sections}
-                  labels={hoverLabels}
-                  numbers={numbers}
-                  matched={matched}
-                  dimFinished={shelf.dim}
-                  figures={figures}
-                  wantCounts={want?.counts ?? null}
-                  onWant={openWant}
-                  wantOpen={wantShown}
-                  staged={zoomOff}
-                  quality={quality}
-                  onPoster={onPoster}
-                />
-              ) : (
-                <Scene
-                  layout={layout}
-                  items={ordered}
-                  numbers={numbers}
-                  matched={matched}
-                  preset={preset}
-                />
-              )}
-            </div>
-          </>
-        )}
-        {/* Nothing matches: say so on the stage, with the cards page's words
+              <div aria-hidden="true" className="absolute inset-0">
+                {room ? (
+                  <RoomPoster />
+                ) : (
+                  <div className="h-full w-full bg-muted" />
+                )}
+              </div>
+              <div
+                ref={canvasLayer}
+                className={cn(
+                  'absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none',
+                  canvasReady ? 'opacity-100' : 'opacity-0',
+                )}
+              >
+                {room ? (
+                  <RoomScene
+                    layout={layout}
+                    items={zoomOff ? ordered : roomItems}
+                    target={target}
+                    onTarget={zoomOff ? undefined : pickTarget}
+                    sections={sections}
+                    labels={hoverLabels}
+                    numbers={numbers}
+                    matched={matched}
+                    dimFinished={shelf.dim}
+                    figures={figures}
+                    wantCounts={want?.counts ?? null}
+                    onWant={openWant}
+                    wantOpen={wantShown}
+                    staged={zoomOff}
+                    quality={quality}
+                    onPoster={onPoster}
+                  />
+                ) : (
+                  <Scene
+                    layout={layout}
+                    items={ordered}
+                    numbers={numbers}
+                    matched={matched}
+                    preset={preset}
+                  />
+                )}
+              </div>
+            </>
+          )}
+          {/* Nothing matches: say so on the stage, with the cards page's words
             and Clear. Visual only (no live region): the list below keeps the
             announced empty state. */}
-        {room && !checking && visible.length === 0 && (
-          <div
-            data-stage-empty
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
-          >
-            <div className="pointer-events-auto max-w-md">
-              <EmptyState
-                title={
-                  shelf.query.trim()
-                    ? games.noMatchSearch(shelf.query.trim())
-                    : games.noMatch
-                }
-                action={{ label: spine.shelf.clear, onClick: clearAll }}
-              />
+          {room && !checking && visible.length === 0 && (
+            <div
+              data-stage-empty
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
+            >
+              <div className="pointer-events-auto max-w-md">
+                <EmptyState
+                  title={
+                    shelf.query.trim()
+                      ? games.noMatchSearch(shelf.query.trim())
+                      : games.noMatch
+                  }
+                  action={{ label: spine.shelf.clear, onClick: clearAll }}
+                />
+              </div>
             </div>
-          </div>
-        )}
-      </div>
-    </ShelfErrorBoundary>
+          )}
+        </div>
+      </ShelfErrorBoundary>
+    </BrowseContext.Provider>
   )
   const presetBlock =
     !room && !checking ? (

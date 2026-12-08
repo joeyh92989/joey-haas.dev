@@ -28,12 +28,19 @@ vi.mock('../lib/useMediaQuery.js', () => ({
       : media.touchy,
 }))
 vi.mock('../components/shelf3d/Scene.jsx', () => ({ default: () => null }))
-vi.mock('../components/shelf3d/RoomScene.jsx', () => ({
-  default: (props) => {
-    scene.props = props
-    return <p>room scene</p>
-  },
-}))
+vi.mock('../components/shelf3d/RoomScene.jsx', async () => {
+  const { useContext } = await import('react')
+  const { BrowseContext } =
+    await import('../components/shelf3d/RoomStageUi.jsx')
+  return {
+    default: function MockScene(props) {
+      scene.props = props
+      // Stands in for RoomStageUi's "Browse the shelf" button.
+      const onBrowse = useContext(BrowseContext)
+      return <button onClick={() => onBrowse?.()}>mock browse</button>
+    },
+  }
+})
 vi.mock('../lib/useGamesShelf.js', () => ({ useGamesShelf: vi.fn() }))
 vi.mock('../lib/useSnapshotThenLive.js', () => ({
   useSnapshotThenLive: () => ({
@@ -283,6 +290,19 @@ describe('the want list on a phone', () => {
     fireEvent.click(within(region).getByRole('button', { name: 'Close' }))
     expect(wantRegion()).toBeNull()
     expect(setAt).not.toHaveBeenCalled()
+    // No want button is mounted (the scene is mocked): focus falls to the stage.
+    expect(document.activeElement).toBe(
+      document.getElementById('shelf3d-stage'),
+    )
+  })
+
+  it('Browse the shelf puts the sheet away, so it never sits over the bookcase', () => {
+    mount()
+    act(() => scene.props.onWant())
+    expect(wantRegion()).toBeInTheDocument()
+    fireEvent.click(screen.getByText('mock browse'))
+    expect(wantRegion()).toBeNull()
+    expect(scene.props.wantOpen).toBe(false)
   })
 
   it('Escape closes the sheet', () => {

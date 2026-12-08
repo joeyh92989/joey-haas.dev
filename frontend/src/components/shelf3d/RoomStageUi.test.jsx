@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import RoomStageUi from './RoomStageUi.jsx'
+import RoomStageUi, { BrowseContext } from './RoomStageUi.jsx'
 import { SelectionProvider, useShelfSelection } from './SelectionContext.jsx'
 import { createStage } from './useStage.js'
 
@@ -253,5 +253,35 @@ describe("the phone's Want list button", () => {
     expect(button.style.top).toBe('214px')
     stage.placeWantTap({ x: 200, y: 300 }, { width: 390, height: 520 })
     expect(button.style.left).toBe('200px')
+  })
+})
+
+describe('Browse the shelf tells the page', () => {
+  it('calls the page hook on Browse, not on Back to the room', () => {
+    const onBrowse = vi.fn()
+    const stage = createStage()
+    stage.setStaged(true)
+    stage.boundsRef.current = { z0: 0, z1: 20, frontX: 1 }
+    const ui = (view) => (
+      <BrowseContext.Provider value={onBrowse}>
+        <SelectionProvider>
+          <RoomStageUi
+            stage={stage}
+            view={view}
+            staged
+            touch
+            items={items}
+            numbers={numbers}
+            matched={null}
+          />
+        </SelectionProvider>
+      </BrowseContext.Provider>
+    )
+    const { rerender } = render(ui('room'))
+    fireEvent.click(screen.getByRole('button', { name: 'Browse the shelf' }))
+    expect(onBrowse).toHaveBeenCalledTimes(1)
+    rerender(ui('shelf'))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the room' }))
+    expect(onBrowse).toHaveBeenCalledTimes(1)
   })
 })
