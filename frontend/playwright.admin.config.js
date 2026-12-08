@@ -43,7 +43,7 @@ export default defineConfig({
     ['list'],
     ['html', { open: 'never', outputFolder: 'playwright-report-admin' }],
   ],
-  use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
+  use: { baseURL: `http://localhost:${PORT}`, trace: 'on-first-retry' },
   projects: [
     { name: 'setup', testMatch: 'admin.setup.js' },
     {
