@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { STAT_CARD } from './shelf-classes.js'
-import { STAT_HEAD } from './overview-classes.js'
+import { BAR_FILL, BAR_TRACK, STAT_HEAD } from './overview-classes.js'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs.jsx'
 import { spine } from '../content/spine.js'
 import { linkableChips, platformLink, tagLink } from '../lib/gameShelf.js'
@@ -76,7 +76,7 @@ export default function FinishedBy({ items, headingLevel = 3 }) {
                       {to ? (
                         <Link
                           to={to}
-                          className="truncate underline decoration-primary underline-offset-[3px]"
+                          className="truncate underline decoration-primary underline-offset-[3px] max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center"
                         >
                           {row.label}
                         </Link>
@@ -87,12 +87,12 @@ export default function FinishedBy({ items, headingLevel = 3 }) {
                         {copy.of(row.finished, row.total)}
                       </span>
                       <span
-                        className="col-span-2 block h-1.5 rounded-sm bg-border"
+                        className={`col-span-2 ${BAR_TRACK}`}
                         style={{ width: `${(row.total / most) * 100}%` }}
                         aria-hidden="true"
                       >
                         <span
-                          className="block h-full rounded-sm bg-chart-1"
+                          className={BAR_FILL}
                           style={{
                             width: `${(row.finished / row.total) * 100}%`,
                           }}
