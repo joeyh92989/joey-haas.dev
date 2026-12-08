@@ -20,7 +20,7 @@ export const LIST_LINK =
 
 export const LIST_CARD_TEXT = 'min-w-0'
 
-export const LIST_DESC = 'm-0 mt-1 text-[0.9375rem] text-muted-foreground'
+export const LIST_DESC = 'm-0 mt-1 text-sm text-muted-foreground'
 
 export const LIST_COUNT =
   'm-0 mt-1 font-mono text-xs text-muted-foreground tabular-nums'
@@ -52,11 +52,11 @@ export const RANKED_TITLE =
 export const RANKED_META = 'm-0 mt-0.5 text-[0.8125rem] text-muted-foreground'
 
 /** The entry's note, in the page's body voice. */
-export const RANKED_NOTE = 'm-0 mt-1.5 text-[0.9375rem] text-foreground'
+export const RANKED_NOTE = 'm-0 mt-1.5 text-sm text-foreground'
 
 /** The game's take, when the entry has no note: a quote. */
 export const RANKED_TAKE =
-  'm-0 mt-1.5 border-l-2 border-primary pl-3 text-[0.9375rem] text-foreground'
+  'm-0 mt-1.5 border-l-2 border-primary pl-3 text-sm text-foreground'
 
 export const RANKED_TAKE_LABEL =
   'mr-2 font-mono text-xs not-italic text-muted-foreground'

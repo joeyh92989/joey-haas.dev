@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import ConfirmDelete from '../components/ConfirmDelete.jsx'
 import CoverImage from '../components/CoverImage.jsx'
+import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import {
   ARMED,
@@ -341,7 +342,7 @@ export default function AdminList() {
         </div>
 
         <section aria-labelledby="list-add-heading" className="grid gap-2">
-          <h2 id="list-add-heading" className="m-0 text-base font-semibold">
+          <h2 id="list-add-heading" className="m-0 text-base font-medium">
             {copy.addHeading}
           </h2>
           <label htmlFor="list-search" className={LABEL}>
@@ -395,11 +396,11 @@ export default function AdminList() {
         </section>
 
         <section aria-labelledby="list-entries-heading" className="grid gap-2">
-          <h2 id="list-entries-heading" className="m-0 text-base font-semibold">
+          <h2 id="list-entries-heading" className="m-0 text-base font-medium">
             {copy.entriesHeading}
           </h2>
           {entries.length === 0 ? (
-            <p className={`${MUTED} m-0 text-sm`}>{copy.entriesEmpty}</p>
+            <EmptyState title={copy.entriesEmpty} />
           ) : (
             <ol ref={list_} className="m-0 grid list-none gap-2 p-0">
               {entries.map((entry, index) => {
@@ -503,7 +504,7 @@ export default function AdminList() {
           )}
         </div>
         {error && (
-          <p role="alert" className="m-0 text-sm">
+          <p role="alert" className="admin-error m-0 text-sm">
             {error}
           </p>
         )}

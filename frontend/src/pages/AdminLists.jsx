@@ -83,7 +83,7 @@ export default function AdminLists() {
           </button>
         </div>
         {error && (
-          <p role="alert" className="m-0 text-sm">
+          <p role="alert" className="admin-error m-0 text-sm">
             {error}
           </p>
         )}
