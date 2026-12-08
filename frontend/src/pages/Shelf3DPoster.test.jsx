@@ -83,6 +83,13 @@ describe('the room page: poster routing', () => {
     expect(screen.queryByRole('img', { name: /cozy bedroom/ })).toBeNull()
   })
 
+  it('draws no poster image or "3D is off" line while the live canvas starts (#788)', () => {
+    const { container } = mount()
+    expect(screen.queryByText(/3D is off on this device/)).toBeNull()
+    expect(container.querySelector('img[src*="room-"]')).toBeNull()
+    expect(container.querySelector('figure')).toBeNull()
+  })
+
   it('shows the poster and the list when there is no WebGL', () => {
     gl.ok = false
     mount()

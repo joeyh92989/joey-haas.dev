@@ -502,14 +502,12 @@ function ShelfBody({
           ) : (
             <>
               {/* In the box from the first paint, so the page does not grow
-                when the canvas arrives: the room's poster, or a plain panel
-                for the shelf scene (no poster is baked for it). */}
+                when the canvas arrives: a plain panel. The poster is only for
+                a device that will not run the canvas; here it would download
+                the fallback image and say "3D is off" under a canvas that is
+                about to fade in. */}
               <div aria-hidden="true" className="absolute inset-0">
-                {room ? (
-                  <RoomPoster />
-                ) : (
-                  <div className="h-full w-full bg-muted" />
-                )}
+                <div className="h-full w-full bg-muted" />
               </div>
               <div
                 ref={canvasLayer}
