@@ -369,18 +369,28 @@ function ShelfBody({
   // True from mount until the URL's game is selected (or found missing), so
   // the write below does not clear `game` before the pick lands.
   const pending = useRef(initialGame !== null)
+  // A game newer than the build snapshot is not in the first answer: keep
+  // waiting while only the snapshot shows, and drop the param once the live
+  // items have settled (landed or failed) without it.
+  const { liveItems, failed } = shelf
+  const settled = liveItems === true || failed === true
+  const resolved = useRef(initialGame === null)
   useEffect(() => {
-    const wanted = initialGame
-    const item = wanted
-      ? visible.find(
-          (entry) => entry.id === wanted || itemKey(entry) === wanted,
-        )
-      : null
-    if (item) select(item.id)
-    else pending.current = false
-    // Mount only: later picks come from the page, not the URL.
+    if (resolved.current) return
+    const item = visible.find(
+      (entry) => entry.id === initialGame || itemKey(entry) === initialGame,
+    )
+    if (item) {
+      resolved.current = true
+      select(item.id)
+    } else if (settled) {
+      resolved.current = true
+      pending.current = false
+      setGame(null)
+    }
+    // Later picks come from the page, not the URL.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [visible, settled])
   const selectedKey = selected ? itemKey(selected) : null
   useEffect(() => {
     if (pending.current) {
