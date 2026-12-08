@@ -41,7 +41,7 @@ function inTextField(target) {
 export function otherLayerOpen(doc = document) {
   return Boolean(
     doc.querySelector(
-      'dialog[open], [role="dialog"], [aria-modal="true"], header [aria-expanded="true"]',
+      'dialog[open], [role~=dialog], [aria-modal="true"], header [aria-expanded="true"]',
     ),
   )
 }
