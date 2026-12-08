@@ -64,6 +64,8 @@ function WantCard({ row }) {
   ]
     .filter(Boolean)
     .join(' · ')
+  const igdb = !row.marked && !row.item_id && row.igdb_url
+  const linked = Boolean(row.marked || row.item_id || row.igdb_url)
   const body = (
     <>
       <span className={cx('poster-art', POSTER_ART)}>
@@ -74,12 +76,20 @@ function WantCard({ row }) {
           </span>
         )}
       </span>
-      <span className={cx('poster-title', POSTER_TITLE)}>{row.title}</span>
+      <span className={cx('poster-title', POSTER_TITLE)}>
+        {row.title}
+        {igdb && (
+          <>
+            <span className="visually-hidden">, opens IGDB</span>{' '}
+            <span aria-hidden="true">↗</span>
+          </>
+        )}
+      </span>
     </>
   )
   const link = cx('poster-link', POSTER_LINK)
   return (
-    <div className={cx('poster-card', POSTER_CARD, POSTER_LIFT)}>
+    <div className={cx('poster-card', POSTER_CARD, linked && POSTER_LIFT)}>
       {row.marked ? (
         <Link to={itemPath(row)} className={link}>
           {body}
@@ -93,7 +103,7 @@ function WantCard({ row }) {
           {body}
         </a>
       ) : (
-        <div className={link}>{body}</div>
+        <div className="block">{body}</div>
       )}
       {meta && <p className={cx('poster-meta muted', POSTER_META)}>{meta}</p>}
     </div>

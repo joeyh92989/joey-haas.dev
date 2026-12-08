@@ -979,7 +979,12 @@ function GameSheet({
   return (
     <>
       <ShelfTrail
-        trail={itemTrail(item.title, false, from, walk.title)}
+        trail={itemTrail(
+          item.title,
+          false,
+          walk.failed ? '' : from,
+          walk.title,
+        )}
         end={
           neighbours ? (
             <GameNeighbours neighbours={neighbours} from={from} />

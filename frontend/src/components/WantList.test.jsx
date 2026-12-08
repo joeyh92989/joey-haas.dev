@@ -131,6 +131,20 @@ describe('WantList', () => {
     expect(screen.getByText('Ravenswatch')).toBeInTheDocument()
   })
 
+  it('lifts only the cards that link, and marks the IGDB link as outside (#792)', () => {
+    const { container } = show(wantGroups(NEXT, MARKED))
+    const card = (name) => screen.getByText(name).closest('.poster-card')
+    expect(card('Ravenswatch').className).not.toContain('translateY')
+    expect(card('Celeste').className).toContain('translateY')
+    const igdb = screen.getByRole('link', { name: /Celeste/ })
+    expect(igdb).toHaveTextContent('↗')
+    expect(igdb).toHaveTextContent('opens IGDB')
+    expect(
+      screen.getByRole('link', { name: /Hollow Knight/ }),
+    ).not.toHaveTextContent('↗')
+    expect(container.querySelectorAll('.poster-card').length).toBeGreaterThan(2)
+  })
+
   it('links any row with an item_id to its game page, not IGDB', () => {
     show(
       wantGroups(
