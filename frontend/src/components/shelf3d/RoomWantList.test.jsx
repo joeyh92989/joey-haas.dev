@@ -223,9 +223,21 @@ describe('Escape under another layer', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it('ignores an expanded control in a header that is not the site masthead', () => {
+    const { onClose } = setup()
+    const header = document.createElement('header')
+    const button = document.createElement('button')
+    button.setAttribute('aria-expanded', 'true')
+    header.append(button)
+    document.body.append(header)
+    fireEvent.keyDown(button, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('leaves it open while the masthead More menu is expanded', () => {
     const { onClose } = setup()
     const header = document.createElement('header')
+    header.className = 'mast'
     const button = document.createElement('button')
     button.setAttribute('aria-expanded', 'true')
     header.append(button)
