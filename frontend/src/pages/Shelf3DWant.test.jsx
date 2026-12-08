@@ -199,6 +199,20 @@ describe('the want list on a desktop', () => {
     expect(within(wantRegion()).getByText('Loading…')).toBeInTheDocument()
   })
 
+  it("sits in the stage's own box, with its body as the scroller (#781)", () => {
+    mount({ at: 'want' })
+    const region = wantRegion()
+    const box = region.closest('[data-stage-box]')
+    expect(box).toContainElement(document.getElementById('shelf3d-stage'))
+    // The strip and facts under the stage are outside the box the panel measures.
+    expect(box.contains(document.querySelector('[data-room-strip]'))).toBe(
+      false,
+    )
+    const body = region.querySelector('[data-room-panel-body]')
+    expect(body.className).toMatch(/overflow-y-auto/)
+    expect(region.className).not.toMatch(/overflow-y-auto/)
+  })
+
   it('has no panel off the want target', () => {
     next.data = NEXT
     mount({ at: 'n64' })

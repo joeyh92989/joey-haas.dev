@@ -761,32 +761,39 @@ function ShelfBody({
                 extraRoomEntries={wantEntries}
               />
             )}
-            <div className="relative min-w-0">
-              {stageBlock}
-              {railed && target != null && (
-                <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="lg"
-                    className="bg-background/90"
-                    onClick={backToRoom}
-                  >
-                    {shelf3dRail.back}
-                  </Button>
-                  {target === 'board' && (
+            <div className="min-w-0">
+              {/* The stage, its overlays and the panels in one positioned box,
+                  so a panel's lg height bound is the stage's, not the column's
+                  (which also holds the strip and the facts). */}
+              <div data-stage-box className="relative">
+                {stageBlock}
+                {railed && target != null && (
+                  <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
                     <Button
+                      type="button"
                       variant="outline"
                       size="lg"
                       className="bg-background/90"
-                      nativeButton={false}
-                      render={<Link to={shelf3dRail.overviewTo} />}
+                      onClick={backToRoom}
                     >
-                      {shelf3dRail.openOverview}
+                      {shelf3dRail.back}
                     </Button>
-                  )}
-                </div>
-              )}
+                    {target === 'board' && (
+                      <Button
+                        variant="outline"
+                        size="lg"
+                        className="bg-background/90"
+                        nativeButton={false}
+                        render={<Link to={shelf3dRail.overviewTo} />}
+                      >
+                        {shelf3dRail.openOverview}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {drawer}
+                {wantPanel}
+              </div>
               {!checking && <RoomStrip items={roomItems} />}
               {room && !checking && !railed && (
                 <RoomFacts
@@ -800,8 +807,6 @@ function ShelfBody({
                   {shelf3dCopy.touchHint}
                 </p>
               )}
-              {drawer}
-              {wantPanel}
             </div>
           </div>
           {listBlock}
