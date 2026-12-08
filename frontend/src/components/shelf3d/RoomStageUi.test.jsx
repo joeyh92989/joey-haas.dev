@@ -256,12 +256,11 @@ describe("the phone's Want list button", () => {
   })
 })
 
-describe('Browse the shelf tells the page', () => {
-  it('calls the page hook on Browse, not on Back to the room', () => {
+describe('entering the shelf view tells the page', () => {
+  it('calls the page hook when the view becomes shelf, by any route, once', () => {
     const onBrowse = vi.fn()
     const stage = createStage()
     stage.setStaged(true)
-    stage.boundsRef.current = { z0: 0, z1: 20, frontX: 1 }
     const ui = (view) => (
       <BrowseContext.Provider value={onBrowse}>
         <SelectionProvider>
@@ -278,10 +277,13 @@ describe('Browse the shelf tells the page', () => {
       </BrowseContext.Provider>
     )
     const { rerender } = render(ui('room'))
-    fireEvent.click(screen.getByRole('button', { name: 'Browse the shelf' }))
+    expect(onBrowse).not.toHaveBeenCalled()
+    // A tap on the bookcase changes the view with no press on the button.
+    rerender(ui('shelf'))
     expect(onBrowse).toHaveBeenCalledTimes(1)
     rerender(ui('shelf'))
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the room' }))
+    expect(onBrowse).toHaveBeenCalledTimes(1)
+    rerender(ui('room'))
     expect(onBrowse).toHaveBeenCalledTimes(1)
   })
 })

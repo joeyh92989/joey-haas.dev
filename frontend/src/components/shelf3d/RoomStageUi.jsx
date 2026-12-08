@@ -9,7 +9,7 @@ import {
 } from './SelectionContext.jsx'
 
 /**
- * What the page does when "Browse the shelf" opens the shelf view: it closes
+ * What the page does when the shelf view opens: it closes
  * the want list, which would sit over the bookcase and the pick bar. A context
  * (the page provides it) so the scene between them passes nothing through.
  */
@@ -56,6 +56,11 @@ export default function RoomStageUi({
   const { hoveredId, selectedId } = useShelfSelectionState()
   const actions = useShelfSelectionActions()
   const onBrowse = useContext(BrowseContext)
+  // Whichever route enters the shelf view (the button, a tap on the bookcase),
+  // the page hears of it here, on the view itself.
+  useEffect(() => {
+    if (view === 'shelf') onBrowse?.()
+  }, [view, onBrowse])
   // A search can dim the pulled case: it is put back, and the bar never names it.
   const dimmed = hoveredId != null && matched != null && !matched.has(hoveredId)
   useEffect(() => {
@@ -111,10 +116,7 @@ export default function RoomStageUi({
           if (selectedId != null) actions.deselect()
           if (hoveredId != null) actions.unhover(hoveredId)
           if (shelf) stage.setView('room')
-          else {
-            stage.browse(hoveredId)
-            onBrowse?.()
-          }
+          else stage.browse(hoveredId)
         }}
       >
         {shelf ? shelf3dCopy.backToRoom : shelf3dCopy.browseShelf}
