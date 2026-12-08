@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { render } from '@testing-library/react'
 import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -35,6 +36,19 @@ describe('RoomMotion', () => {
     expect(state.scene.getObjectByName('motes')).toBeTruthy()
     unmount()
     expect(state.scene.getObjectByName('motes')).toBeUndefined()
+  })
+
+  it('under StrictMode, the dust on stage is never a disposed one', () => {
+    const spy = vi.spyOn(THREE.PointsMaterial.prototype, 'dispose')
+    render(
+      <StrictMode>
+        <RoomMotion theme="dark" still={false} focus={focus} />
+      </StrictMode>,
+    )
+    const points = state.scene.getObjectByName('motes')
+    expect(points).toBeTruthy()
+    expect(spy.mock.contexts).not.toContain(points.material)
+    spy.mockRestore()
   })
 
   it('runs one ticker at about 12 Hz for the dust, the breath and the flicker', () => {

@@ -268,15 +268,21 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
   const invalidate = useThree((s) => s.invalidate)
   const software = useThree((s) => isSoftwareRenderer(s.gl.getContext?.()))
   const game = useMemo(() => activeGame(items), [items])
-  const [screen] = useState(createScreen)
-  useEffect(
-    () => () => {
-      screen.geometry.dispose()
-      screen.material.dispose()
-      screen.texture.dispose()
-    },
-    [screen],
-  )
+  // Built and disposed in the same effect, so StrictMode's setup, cleanup,
+  // setup never renders a disposed screen. Null until the first effect.
+  const [screen, setScreen] = useState(null)
+  useEffect(() => {
+    const made = createScreen()
+    // The mesh must reach the JSX for R3F's pointer events, so it lives in state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setScreen(made)
+    return () => {
+      made.geometry.dispose()
+      made.material.dispose()
+      made.texture.dispose()
+      setScreen(null)
+    }
+  }, [])
 
   // Paint the idle screen or the game's, then again once its cover arrives
   // and once the fonts are ready (canvas text uses a font only if loaded).
@@ -286,7 +292,7 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
   const platform = game?.platform
   const number = game ? numbers?.get(game.id) : undefined
   useEffect(() => {
-    if (!screen.context) return undefined
+    if (!screen?.context) return undefined
     const run = { cancelled: false, image: null }
     const paint = () => {
       if (!run.cancelled)
@@ -314,9 +320,11 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
   // Reduced motion, or a CPU-drawn canvas: one still frame. The flicker's
   // frames come from the room's one ticker (`RoomMotion`), which also stops there.
   const still = reduced || software
-  useFrame((state) => tickCrt(screen.material, state.clock.elapsedTime, still))
+  useFrame((state) => {
+    if (screen) tickCrt(screen.material, state.clock.elapsedTime, still)
+  })
   useEffect(() => {
-    if (!still) return
+    if (!still || !screen) return
     tickCrt(screen.material, 0, true)
     invalidate()
   }, [screen, still, invalidate])
@@ -356,5 +364,5 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
       }
     : {}
 
-  return <primitive object={screen.mesh} {...handlers} />
+  return screen ? <primitive object={screen.mesh} {...handlers} /> : null
 }
