@@ -7,6 +7,14 @@ import { createStatsBus } from './useQuality.js'
 afterEach(() => vi.useRealTimers())
 
 describe('QualityHud', () => {
+  it('sits bottom-left, clear of the stage buttons at the top', () => {
+    vi.useFakeTimers()
+    render(<QualityHud show stats={createStatsBus()} tier="high" />)
+    const cls = screen.getByTestId('quality-hud').className
+    expect(cls).toContain('bottom-2')
+    expect(cls).not.toContain('top-2')
+  })
+
   it('renders nothing, and runs no timer, without ?hud=1', () => {
     vi.useFakeTimers()
     const { container } = render(

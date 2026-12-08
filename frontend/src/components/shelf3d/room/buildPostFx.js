@@ -194,6 +194,9 @@ export function buildPostFx({ renderer, scene, camera, tier, theme, size }) {
   for (const pass of passes) composer.addPass(pass)
 
   function setSize({ width, height, dpr }) {
+    // A hidden or not-yet-laid-out canvas reports 0: keep the last good size
+    // rather than build 0x0 targets and Infinity texels.
+    if (!(width > 0 && height > 0 && dpr > 0)) return
     composer.setPixelRatio(dpr)
     composer.setSize(width, height)
     // The bloom is a fraction of the frame on the medium tier.
@@ -246,7 +249,11 @@ export function buildPostFx({ renderer, scene, camera, tier, theme, size }) {
     renderer.info.autoReset = autoReset
   }
 
-  setSize(size)
+  setSize({
+    width: Math.max(1, size.width),
+    height: Math.max(1, size.height),
+    dpr: Math.max(1, size.dpr),
+  })
   setTheme(theme)
 
   return {

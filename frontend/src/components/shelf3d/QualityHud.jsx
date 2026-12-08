@@ -51,7 +51,7 @@ export default function QualityHud({ show, stats, tier, pinned }) {
     <dl
       data-testid="quality-hud"
       aria-label="Rendering stats"
-      className="pointer-events-none absolute left-2 top-2 z-10 m-0 grid grid-cols-[auto_auto] gap-x-3 rounded border border-border bg-card/90 px-2 py-1.5 font-mono text-xs text-foreground"
+      className="pointer-events-none absolute bottom-2 left-2 z-10 m-0 grid grid-cols-[auto_auto] gap-x-3 rounded border border-border bg-card/90 px-2 py-1.5 font-mono text-xs text-foreground"
     >
       {rows.map(([name, value]) => (
         <div key={name} className="contents">

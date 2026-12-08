@@ -43,6 +43,28 @@ beforeEach(() => {
 })
 
 describe('buildPostFx', () => {
+  it('ignores a zero-sized frame and keeps the texel finite', () => {
+    const fx = build(0)
+    fx.setSize({ width: 0, height: 0, dpr: 1 })
+    fx.setSize({ width: 800, height: 0, dpr: 0 })
+    expect(Number.isFinite(fx.dof.uniforms.texel.value.x)).toBe(true)
+    expect(Number.isFinite(fx.grade.uniforms.res.value.y)).toBe(true)
+    expect(composers[0].setSize).not.toHaveBeenCalledWith(0, 0)
+  })
+
+  it('clamps a zero initial size', () => {
+    const fx = buildPostFx({
+      renderer: renderer(),
+      scene,
+      camera,
+      tier: TIERS[0],
+      theme: 'dark',
+      size: { width: 0, height: 0, dpr: 1 },
+    })
+    expect(Number.isFinite(fx.dof.uniforms.texel.value.x)).toBe(true)
+    expect(composers[0].setSize).toHaveBeenLastCalledWith(1, 1)
+  })
+
   it('chains scene, depth of field, bloom, grade and output on high', () => {
     const fx = build(0)
     expect(fx.passes.map((p) => p.constructor.name)).toEqual([
