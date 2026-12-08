@@ -36,6 +36,13 @@ afterEach(() => {
 })
 
 describe('RoomStrip', () => {
+  it('gives the Tour link a 44px phone width (#791)', () => {
+    mount()
+    expect(screen.getByRole('link', { name: 'Tour' })).toHaveClass(
+      'max-[700px]:min-w-11',
+    )
+  })
+
   it('has the cards page links: Tonight, the daily game and the overview', () => {
     mount()
     const links = document.querySelector('.shelf-links')

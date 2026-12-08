@@ -104,6 +104,17 @@ const titlesInOrder = () =>
 afterEach(() => vi.unstubAllGlobals())
 
 describe('AdminList', () => {
+  it('gives Back to lists and View the phone hit height (#791)', async () => {
+    stubApi()
+    renderPage()
+    await screen.findByLabelText(copy.titleLabel)
+    for (const name of [copy.backToLists, copy.view]) {
+      expect(screen.getByRole('link', { name })).toHaveClass(
+        'max-[700px]:min-h-11',
+      )
+    }
+  })
+
   it('shows the details and the games in order, with notes', async () => {
     stubApi()
     renderPage()

@@ -244,7 +244,10 @@ export default function AdminList() {
   }, [id, navigate])
 
   const back = (
-    <Link className={TEXT_LINK} to="/admin/lists">
+    <Link
+      className={`${TEXT_LINK} max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center`}
+      to="/admin/lists"
+    >
       {copy.backToLists}
     </Link>
   )
@@ -272,7 +275,10 @@ export default function AdminList() {
     <section className="admin-list">
       <AdminPageHeader title={head.title} description={back}>
         {head.is_public && (
-          <Link className={TEXT_LINK} to={listPath(head.slug)}>
+          <Link
+            className={`${TEXT_LINK} max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center`}
+            to={listPath(head.slug)}
+          >
             {copy.view}
           </Link>
         )}
