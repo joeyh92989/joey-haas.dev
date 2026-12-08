@@ -396,10 +396,18 @@ function ShelfBody({
   const selectedKey = selected ? itemKey(selected) : null
   useEffect(() => {
     if (pending.current) {
-      if (selectedKey !== null) pending.current = false
-      return
+      // Still waiting for the URL's game, nothing picked yet.
+      if (selectedKey === null) return
+      pending.current = false
+      // The URL's game landing is not written back (the URL has it).
+      if (selected.id === initialGame || selectedKey === initialGame) return
+      // The visitor picked first: that pick settles the URL's game for good,
+      // so the live items arriving later neither drop nor replace it.
+      resolved.current = true
     }
     setGame(selectedKey)
+    // `selected` and `initialGame` matter only through `selectedKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey, setGame])
   // Show on the pick bar removes the button that had focus: put it on the
   // drawer's title, not the body. A pick from the list or a key keeps its focus.

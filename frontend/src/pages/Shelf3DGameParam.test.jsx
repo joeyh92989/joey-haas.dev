@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { FLAGS } from '../lib/flags.js'
@@ -114,5 +114,53 @@ describe('a game= newer than the build snapshot', () => {
     rerender(page())
     expect(read.setGame).toHaveBeenLastCalledWith(null)
     cleanup()
+  })
+
+  describe('when the visitor picks a game while the live items are pending', () => {
+    const start = () => {
+      read.games = [game('a')]
+      read.live = false
+      read.failed = false
+      read.game = 'new'
+      read.setGame.mockClear()
+      const view = render(page())
+      fireEvent.click(screen.getByRole('option', { name: /Game a/ }))
+      return view
+    }
+
+    it('writes their pick to the URL, not swallows it', () => {
+      start()
+      expect(read.setGame).toHaveBeenLastCalledWith('a')
+      cleanup()
+    })
+
+    it('keeps their game when live items land without the URL game', () => {
+      const { rerender } = start()
+      read.live = true
+      rerender(page())
+      expect(read.setGame).not.toHaveBeenCalledWith(null)
+      expect(screen.getByRole('region', { name: 'Game a' })).toBeInTheDocument()
+      cleanup()
+    })
+
+    it('keeps their game when live items land with the URL game', () => {
+      const { rerender } = start()
+      read.games = [game('a'), game('new')]
+      read.live = true
+      rerender(page())
+      expect(screen.getByRole('region', { name: 'Game a' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Game new' })).toBeNull()
+      cleanup()
+    })
+
+    it('does not pick the URL game after they picked and closed', () => {
+      const { rerender } = start()
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      read.games = [game('a'), game('new')]
+      read.live = true
+      rerender(page())
+      expect(screen.queryByRole('region', { name: /Game/ })).toBeNull()
+      cleanup()
+    })
   })
 })
