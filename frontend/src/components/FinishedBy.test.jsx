@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 import FinishedBy from './FinishedBy.jsx'
+import { BAR_FILL, BAR_TRACK } from './overview-classes.js'
 
 afterEach(cleanup)
 
@@ -89,5 +90,20 @@ describe('FinishedBy', () => {
       </MemoryRouter>,
     )
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('draws its bars with the shared track and fill (#782)', () => {
+    show()
+    const panel = screen.getByRole('tabpanel')
+    const track = panel.querySelector('li [aria-hidden="true"]')
+    for (const c of BAR_TRACK.split(' ')) expect(track).toHaveClass(c)
+    for (const c of BAR_FILL.split(' ')) expect(track.firstChild).toHaveClass(c)
+    expect(track).not.toHaveClass('bg-border')
+  })
+
+  it('gives row links the phone hit height (#791)', () => {
+    show()
+    const link = within(screen.getByRole('tabpanel')).getAllByRole('link')[0]
+    expect(link).toHaveClass('max-[700px]:min-h-11')
   })
 })

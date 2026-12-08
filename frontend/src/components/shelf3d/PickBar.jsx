@@ -1,4 +1,5 @@
 import { shelf3dCopy } from '../../content/shelf3d.js'
+import CatalogueNumber from '../CatalogueNumber.jsx'
 import { Button } from '../ui/button.jsx'
 
 /**
@@ -40,9 +41,10 @@ export default function PickBar({ title, number, onPrevious, onNext, onShow }) {
         className="m-0 flex min-h-11 min-w-0 flex-1 flex-col justify-center border border-border bg-background/90 px-2.5 py-0.5"
       >
         {number != null && (
-          <span className="font-mono text-[0.6875rem] text-muted-foreground">
-            {`No. ${String(number).padStart(3, '0')}`}
-          </span>
+          <CatalogueNumber
+            n={number}
+            className="text-xs text-muted-foreground"
+          />
         )}
         <span className="truncate">{title}</span>
       </p>

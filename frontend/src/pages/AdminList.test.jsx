@@ -104,6 +104,33 @@ const titlesInOrder = () =>
 afterEach(() => vi.unstubAllGlobals())
 
 describe('AdminList', () => {
+  it('draws an empty list with EmptyState and 500-weight headings (#793)', async () => {
+    stubApi({
+      'GET /api/lists/l1': () => json({ ...LIST, entries: [], count: 0 }),
+    })
+    renderPage()
+    await screen.findByLabelText(copy.titleLabel)
+    expect(
+      screen.getByText(copy.entriesEmpty).closest('.empty-state'),
+    ).not.toBeNull()
+    for (const name of [copy.addHeading, copy.entriesHeading]) {
+      const h = screen.getByRole('heading', { level: 2, name })
+      expect(h).toHaveClass('font-medium')
+      expect(h).not.toHaveClass('font-semibold')
+    }
+  })
+
+  it('gives Back to lists and View the phone hit height (#791)', async () => {
+    stubApi()
+    renderPage()
+    await screen.findByLabelText(copy.titleLabel)
+    for (const name of [copy.backToLists, copy.view]) {
+      expect(screen.getByRole('link', { name })).toHaveClass(
+        'max-[700px]:min-h-11',
+      )
+    }
+  })
+
   it('shows the details and the games in order, with notes', async () => {
     stubApi()
     renderPage()
@@ -296,6 +323,7 @@ describe('AdminList', () => {
     await userEvent.click(screen.getByRole('button', { name: copy.save }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Unknown item')
+    expect(alert).toHaveClass('admin-error')
     expect(alert).toHaveTextContent(copy.detailsNotSaved)
     expect(calls.some((call) => call.key.startsWith('PATCH'))).toBe(false)
     expect(screen.getByText(copy.unsaved)).toBeInTheDocument()

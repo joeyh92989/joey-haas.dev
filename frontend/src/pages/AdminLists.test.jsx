@@ -90,5 +90,6 @@ describe('AdminLists', () => {
     await userEvent.type(screen.getByLabelText(copy.titleLabel), 'Dup')
     await userEvent.click(screen.getByRole('button', { name: copy.create }))
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+    expect(screen.getByRole('alert')).toHaveClass('admin-error')
   })
 })

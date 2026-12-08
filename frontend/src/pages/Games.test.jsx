@@ -21,7 +21,10 @@ import { STALE_HOURS } from '../lib/nightly.js'
 
 // A wide screen. The shelf's sort is a select at every width; the chips and
 // narrow variants of SortControl are covered in SortControl.test.jsx.
-vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
+const media = vi.hoisted(() => ({ narrow: false }))
+vi.mock('../lib/useMediaQuery.js', () => ({
+  useMediaQuery: () => media.narrow,
+}))
 
 vi.mock('../lib/snapshot.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -212,6 +215,8 @@ describe("Games: arriving at #overview (the 3D room's link)", () => {
   }
   afterEach(() => {
     delete Element.prototype.scrollIntoView
+    media.narrow = false
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
   })
 
   it('scrolls to the overview once, when it exists, on a PUSH arrival', async () => {
@@ -244,8 +249,46 @@ describe("Games: arriving at #overview (the 3D room's link)", () => {
     expect(seen).toHaveLength(0)
   })
 
+  it('scrolls on a fresh load of the hash (POP at scrollY 0) (#786)', async () => {
+    stubApi()
+    const seen = arrive({ push: false })
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0]).toEqual({ id: 'overview', options: { block: 'start' } })
+  })
+
+  it('opens the charts on a narrow screen when the hash is #overview (#786)', async () => {
+    media.narrow = true
+    stubApi()
+    arrive({ push: false })
+    const toggle = await screen.findByRole('button', {
+      name: /Status, ratings and finishes/,
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById('shelf-charts')).not.toBeNull()
+  })
+
+  it('opens the charts on a phone when the hash changes to #overview after load (#786)', async () => {
+    media.narrow = true
+    stubApi()
+    render(
+      <MemoryRouter initialEntries={['/shelf/games']}>
+        <Link to="#overview">in-page</Link>
+        <Routes>
+          <Route path="/shelf/games" element={<Games />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const toggle = await screen.findByRole('button', {
+      name: /Status, ratings and finishes/,
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(screen.getByRole('link', { name: 'in-page' }))
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'true'))
+  })
+
   it('leaves the browser’s scroll alone on Back and Forward (POP)', async () => {
     stubApi()
+    Object.defineProperty(window, 'scrollY', { value: 300, configurable: true })
     const seen = arrive({ push: false })
     await waitFor(() =>
       expect(document.querySelector('.poster-grid')).not.toBeNull(),

@@ -220,12 +220,16 @@ export default function Games() {
   }, [arrivedWith, itemsRead.data])
   // The 3D room's Overview link (`/shelf/games#overview`) arrives from another
   // route, where the browser does not scroll to a hash. Once, on a PUSH arrival
-  // (Back/Forward keep the browser's scroll), when the section exists, and not
-  // if the visitor has already scrolled, typed or touched.
+  // (Back/Forward keep the browser's scroll) or a fresh load of the hash (a
+  // POP with the page still at the top), when the section exists, and not if
+  // the visitor has already scrolled, typed or touched.
   const { hash } = useLocation()
   const navigationType = useNavigationType()
   const [arrival] = useState(() => ({
-    overview: hash === '#overview' && navigationType === 'PUSH',
+    overview:
+      hash === '#overview' &&
+      (navigationType === 'PUSH' ||
+        (navigationType === 'POP' && window.scrollY === 0)),
   }))
   const overviewDone = useRef(false)
   const visitorActed = useRef(false)
@@ -248,7 +252,14 @@ export default function Games() {
     if (!visitorActed.current) section.scrollIntoView?.({ block: 'start' })
   }, [arrival, itemsRead.data])
   const narrow = useMediaQuery(NARROW)
-  const [chartsOpen, setChartsOpen] = useState(false)
+  // The charts start open when the hash asks for them, and open when it
+  // changes to it (adjusted during render, not in an effect).
+  const [chartsOpen, setChartsOpen] = useState(hash === '#overview')
+  const [seenHash, setSeenHash] = useState(hash)
+  if (hash !== seenHash) {
+    setSeenHash(hash)
+    if (hash === '#overview') setChartsOpen(true)
+  }
   const searchField = useRef(null)
   // Read once, so a re-render never flips the catalog line's warning.
   const [mountedAt] = useState(() => Date.now())

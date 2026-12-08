@@ -62,7 +62,12 @@ export default function RoomStrip({ items }) {
             )}{' '}
           </>
         )}
-        <Link to={spine.links.post.to}>{spine.links.post.label}</Link>
+        <Link
+          to={spine.links.post.to}
+          className="max-[700px]:min-w-11 max-[700px]:justify-center"
+        >
+          {spine.links.post.label}
+        </Link>
       </p>
     </div>
   )
