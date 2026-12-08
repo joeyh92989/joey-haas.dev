@@ -242,3 +242,7 @@ PR #563 · docs/planning/2026-11-30-closet-week-page-edit-design.md
 ### 2026-12-07 · lesson · A changelog bullet moves the Home visual baselines
 Home shows the newest changelog date, so PR #777's bullet failed four Home baselines (17 px). A plan that adds a changelog bullet includes the CI-runner baseline update (update-visual-baselines.yml) before ship.
 PR #777 · docs/planning/2026-12-07-shelf3d-launch-design.md
+
+### 2026-12-07 · lesson · Line up a red e2e by base commit before blaming the PR
+PR CI tests the merge with main, so one intermittent test (#800) reddened #798 and #799, which share no code it reaches, while main passed. Compare the same test across branches and main before debugging a diff. The admin config's `trace: 'on-first-retry'` records nothing with no retries; keep traces on failure to diagnose.
+PR #799 · docs/planning/2026-12-07-shelf-polish-fixes-design.md
