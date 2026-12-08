@@ -267,6 +267,25 @@ describe("Games: arriving at #overview (the 3D room's link)", () => {
     expect(document.getElementById('shelf-charts')).not.toBeNull()
   })
 
+  it('opens the charts on a phone when the hash changes to #overview after load (#786)', async () => {
+    media.narrow = true
+    stubApi()
+    render(
+      <MemoryRouter initialEntries={['/shelf/games']}>
+        <Link to="#overview">in-page</Link>
+        <Routes>
+          <Route path="/shelf/games" element={<Games />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const toggle = await screen.findByRole('button', {
+      name: /Status, ratings and finishes/,
+    })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(screen.getByRole('link', { name: 'in-page' }))
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'true'))
+  })
+
   it('leaves the browser’s scroll alone on Back and Forward (POP)', async () => {
     stubApi()
     Object.defineProperty(window, 'scrollY', { value: 300, configurable: true })
