@@ -7,6 +7,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 ## 2026-12-07
 
 - The [3D shelf](/shelf/3d) is now a cozy bedroom: my games sit on a bookcase beside a TV, a lamp and an N64, and you can click a case to read about the game or open the box on the floor for my want list.
+- [3D shelf](/shelf/3d) fixes: the want list stays inside the room, "Browse the shelf" closes it on a phone, the game link keeps your filters and sort, a game link opens its game even when it is newer than the last build, and the phone controls are big enough to tap.
 
 ## 2026-12-06
 

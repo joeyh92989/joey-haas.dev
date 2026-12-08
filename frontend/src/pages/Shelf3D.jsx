@@ -662,7 +662,7 @@ function ShelfBody({
           role="group"
           aria-label={shelf3dCopy.viewsLabel}
           data-view-group
-          className={`shelf-links items-center ${SHELF_LINKS}`}
+          className={`shelf-links items-center max-[700px]:[&_a]:min-w-11 max-[700px]:[&_a]:justify-center ${SHELF_LINKS}`}
         >
           <Link
             to={cardsTo}
@@ -707,6 +707,7 @@ function ShelfBody({
             name="q"
             type="search"
             placeholder={games.search}
+            className="max-[700px]:min-h-11"
             value={shelf.query}
             onChange={(event) => shelf.setQuery(event.target.value)}
           />

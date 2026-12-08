@@ -72,6 +72,17 @@ describe('Shelf3D shelf3dRoom flag', () => {
     expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
   })
 
+  it('gives the view links and the search field a 44 px target on a phone (#791)', () => {
+    mount()
+    const links = screen.getByRole('group', { name: /view/i })
+    expect(links.className).toMatch(/max-\[700px\]:\[&_a\]:min-w-11/)
+    // SHELF_LINKS already sets the 44 px height under 700 px.
+    expect(links.className).toMatch(/max-\[700px\]:\[&_a\]:min-h-11/)
+    expect(screen.getByRole('searchbox').className).toMatch(
+      /max-\[700px\]:min-h-11/,
+    )
+  })
+
   it('renders the room for a signed-out visitor (flag on)', () => {
     mount({ session: 'out' })
     expect(screen.getByText('room scene')).toBeInTheDocument()
