@@ -1,15 +1,25 @@
-import { useThree } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import * as THREE from 'three'
 import { shelf3dCartridgeFallback } from '../../content/shelf3d.js'
 import { createCoverCache } from '../../lib/coverCache.js'
 import CrtScreen from './CrtScreen.jsx'
 import { disposeCover, loadCover } from './coverLoader.js'
+import { CAMERA_DISTANCE } from './RoomCamera.jsx'
 import { buildN64 } from './room/buildN64.js'
 import { buildProps } from './room/buildProps.js'
 import { buildSwitchDock } from './room/buildSwitchDock.js'
 import { buildTallyBoard } from './room/buildTallyBoard.js'
 import { buildWantBox } from './room/buildWantBox.js'
 import { themeFor } from './room/lighting.js'
+import { wantBoxHidden } from './room/targets.js'
+
+const LOOK = new THREE.Vector3()
+
+/** Shows or hides a built group (a plain setter, so the render rules see no mutation). */
+function showGroup(group, visible) {
+  group.visible = visible
+}
 
 /** The day a game was last played or started: the later of the two, or ''. */
 const playedOn = (item) =>
@@ -159,6 +169,21 @@ export default function RoomProps({
     )
       invalidate()
   }, [scene, invalidate, hasCounts, outNow, preorders, later])
+
+  // The want box steps aside while the camera looks at the bookcase's front
+  // (a section or the whole bookcase): it stands in front of the bottom shelf
+  // there (#780, `wantBoxHidden`). After the camera's own frame (priority -1).
+  useFrame((state) => {
+    const want = built.current?.want
+    if (!want) return
+    const { camera } = state
+    camera.getWorldDirection(LOOK)
+    const hidden = wantBoxHidden(camera.position.x + LOOK.x * CAMERA_DISTANCE)
+    if (want.group.visible === hidden) {
+      showGroup(want.group, !hidden)
+      invalidate()
+    }
+  })
 
   // The cartridge wears an N64 game's cover as its label.
   const cart = useMemo(() => cartridgeGame(items), [items])

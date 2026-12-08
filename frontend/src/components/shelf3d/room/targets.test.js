@@ -15,7 +15,11 @@ import {
   cameraGoal,
   targetView,
   viewFor,
+  BOOKCASE_FRONT_X,
+  wantBoxHidden,
 } from './targets.js'
+import { wantBounds } from './buildWantBox.js'
+import { wholeBookcase } from './sections.js'
 
 const games = [
   ...Array.from({ length: 40 }, (_, i) => ({
@@ -266,5 +270,96 @@ describe('cameraGoal key', () => {
         sections,
       }).key,
     ).toBe('shelf')
+  })
+})
+
+describe('the want box and the section views (#780)', () => {
+  const mk = (platform, n) =>
+    Array.from({ length: n }, (_, i) => ({ id: `${platform}${i}`, platform }))
+  const sets = [
+    games,
+    [...mk('Nintendo Switch 2', 40), ...mk('Nintendo Switch', 25)],
+    [
+      ...mk('Nintendo Switch', 30),
+      ...mk('Nintendo Switch 2', 30),
+      ...mk('N64', 9),
+    ],
+    mk('Nintendo Switch 2', 9),
+  ]
+  const aspects = [1, 1.25, 1.6, 16 / 9, 2]
+  /** Screen rect of a world box, in NDC. */
+  const rect = (camera, b) => {
+    let x0 = Infinity
+    let x1 = -Infinity
+    let y0 = Infinity
+    let y1 = -Infinity
+    for (const x of [b[0], b[3]])
+      for (const y of [b[1], b[4]])
+        for (const z of [b[2], b[5]]) {
+          const v = ndc(camera, x, y, z)
+          x0 = Math.min(x0, v.x)
+          x1 = Math.max(x1, v.x)
+          y0 = Math.min(y0, v.y)
+          y1 = Math.max(y1, v.y)
+        }
+    return { x0, x1, y0, y1 }
+  }
+  const overlaps = (a, b) =>
+    Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0) &&
+    Math.min(a.y1, b.y1) > Math.max(a.y0, b.y0)
+
+  it('covers cases of the whole-bookcase frame, which is why it steps aside', () => {
+    let covered = 0
+    for (const set of sets) {
+      const p = planBookcase(platformFirst(set))
+      for (const aspect of aspects) {
+        const all = wholeBookcase(p)
+        const camera = cameraFor(sectionTarget(all, p, aspect), aspect)
+        const cases = [
+          BOOKCASE_FRONT_X,
+          p.plankTop.at(-1),
+          all.z0,
+          BOOKCASE_FRONT_X,
+          p.plankTop[0] + 1.8,
+          all.z1,
+        ]
+        if (overlaps(rect(camera, wantBounds()), rect(camera, cases))) covered++
+      }
+    }
+    expect(covered).toBeGreaterThan(0)
+  })
+
+  it('steps aside for every section view and the whole bookcase, at every aspect', () => {
+    for (const set of sets) {
+      const p = planBookcase(platformFirst(set))
+      for (const aspect of aspects) {
+        for (const section of [...bookcaseSections(p), wholeBookcase(p)]) {
+          const view = sectionTarget(section, p, aspect)
+          expect(wantBoxHidden(view.tx), `${section.id}@${aspect}`).toBe(true)
+          expect(view.tx).toBe(BOOKCASE_FRONT_X)
+        }
+      }
+    }
+  })
+
+  it('stays in the room, the phone hero and every prop view', () => {
+    for (const view of [VIEWS.room, VIEWS.hero, ...Object.values(PROP_VIEWS)]) {
+      expect(wantBoxHidden(view.tx)).toBe(false)
+    }
+  })
+
+  it('is on screen in the room and the phone hero view', () => {
+    for (const [view, aspects2] of [
+      [VIEWS.room, [1.25, 1.6]],
+      [VIEWS.hero, [0.46, 0.6]],
+    ]) {
+      for (const aspect of aspects2) {
+        const r = rect(cameraFor(view, aspect), wantBounds())
+        expect(r.x0).toBeGreaterThan(-1)
+        expect(r.x1).toBeLessThan(1)
+        expect(r.y0).toBeGreaterThan(-1)
+        expect(r.y1).toBeLessThan(1)
+      }
+    }
   })
 })
