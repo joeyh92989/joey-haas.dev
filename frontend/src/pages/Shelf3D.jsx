@@ -62,7 +62,8 @@ import { usePageTitle } from '../lib/usePageTitle.js'
 import { hasWebGL, isSoftwareGL } from '../lib/webgl.js'
 import { cn } from '../lib/utils.js'
 import { useCanvasReady } from '../lib/useCanvasReady.js'
-import { itemKey } from '../lib/spinePaths.js'
+import { itemKey, itemPath } from '../lib/spinePaths.js'
+import { withFrom } from '../lib/shelfFrom.js'
 import { carriedSearch, viewLinkClick } from '../lib/viewSwitch.js'
 
 /** The 3D shelf (#708), behind the `shelf3d` flag (on since #719). */
@@ -610,6 +611,7 @@ function ShelfBody({
           ? walk[walkIndex + 1].id
           : null
       }
+      to={withFrom(itemPath(selected), new URLSearchParams(shelf.search))}
       focusOnMount={false}
       placement={room ? 'stage' : 'inline'}
       onSelect={select}
