@@ -7,12 +7,17 @@ import { createStatsBus } from './useQuality.js'
 afterEach(() => vi.useRealTimers())
 
 describe('QualityHud', () => {
-  it('sits bottom-left, clear of the stage buttons at the top', () => {
+  it('sits left, below the top buttons row and clear of the pick bar at the bottom', () => {
     vi.useFakeTimers()
     render(<QualityHud show stats={createStatsBus()} tier="high" />)
     const cls = screen.getByTestId('quality-hud').className
-    expect(cls).toContain('bottom-2')
-    expect(cls).not.toContain('top-2')
+    // "Back to the room" is `left-3 top-3` (44 px tall: to 56 px) and "Browse
+    // the shelf" `right-2 top-2`; the pick bar is `inset-x-2 bottom-2`.
+    expect(cls).toContain('top-[4.25rem]')
+    expect(cls).toContain('left-2')
+    expect(cls).not.toMatch(/\bbottom-/)
+    expect(cls).not.toMatch(/\bright-/)
+    expect(cls).toContain('pointer-events-none')
   })
 
   it('renders nothing, and runs no timer, without ?hud=1', () => {
