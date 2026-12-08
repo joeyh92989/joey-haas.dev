@@ -152,9 +152,28 @@ describe('RoomWantList', () => {
     expect(want.retry).toHaveBeenCalled()
   })
 
-  it('says so when the list is empty', () => {
-    setup(wantFrom({ buy_now: [], preorders: [], later: [] }))
+  it('says so when the list is empty, in the shared empty state', () => {
+    const { container } = setup(
+      wantFrom({ buy_now: [], preorders: [], later: [] }),
+    )
     expect(screen.getByText('Nothing on the want list.')).toBeVisible()
+    expect(container.querySelector('.empty-state')).not.toBeNull()
+  })
+
+  it('marks an IGDB link as outside, and an inert row takes no hover', () => {
+    setup()
+    const igdb = screen.getByRole('link', { name: /Celeste/ })
+    expect(igdb).toHaveTextContent('↗')
+    expect(igdb).toHaveAccessibleName(/opens IGDB/)
+    expect(igdb.className).toContain('hover:')
+    const inert = screen.getByText('Ravenswatch').closest('div.flex')
+    expect(inert).not.toBeNull()
+    expect(inert.className).not.toContain('hover:')
+    expect(inert.className).not.toContain('focus-visible')
+    // The game's own page is not outside: no mark.
+    expect(screen.getByRole('link', { name: /Oaken/ })).not.toHaveTextContent(
+      '↗',
+    )
   })
 
   it('closes on Escape and on Close, but not on Escape in a text field or when handled', () => {
