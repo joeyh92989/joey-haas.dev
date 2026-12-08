@@ -76,20 +76,21 @@ function WantCard({ row }) {
           </span>
         )}
       </span>
-      <span className={cx('poster-title', POSTER_TITLE)}>
-        {row.title}
-        {igdb && (
-          <>
-            <span className="visually-hidden">, opens IGDB</span>{' '}
-            <span aria-hidden="true">↗</span>
-          </>
-        )}
-      </span>
+      <span className={cx('poster-title', POSTER_TITLE)}>{row.title}</span>
+      {igdb && (
+        <span className="poster-outside block text-xs text-muted-foreground">
+          <span className="visually-hidden">{copy.opensIgdb}</span>
+          <span aria-hidden="true">↗</span>
+        </span>
+      )}
     </>
   )
   const link = cx('poster-link', POSTER_LINK)
   return (
-    <div className={cx('poster-card', POSTER_CARD, linked && POSTER_LIFT)}>
+    <div
+      className={cx('poster-card', POSTER_CARD, linked && POSTER_LIFT)}
+      data-static={linked ? undefined : ''}
+    >
       {row.marked ? (
         <Link to={itemPath(row)} className={link}>
           {body}
