@@ -25,6 +25,20 @@ function inTextField(target) {
 }
 
 /**
+ * Whether another layer is open above the room: a modal dialog (the search,
+ * a confirm) or an expanded control in the site masthead (the More menu). The
+ * want list listens in the capture phase, before those layers' own Escape
+ * handlers can run or call `preventDefault`, so it has to look at the page.
+ */
+export function otherLayerOpen(doc = document) {
+  return Boolean(
+    doc.querySelector(
+      'dialog[open], [role="dialog"], [aria-modal="true"], header [aria-expanded="true"]',
+    ),
+  )
+}
+
+/**
  * One game on the list: a 30 by 40 cover, the title, and its platform with
  * "Coming <date>" while the release is ahead. A row links as the cards page's
  * does: to the game's page here when it carries an `item_id`, else to its IGDB
@@ -91,7 +105,8 @@ export default function RoomWantList({
     if (focusOnMount) titleRef.current?.focus({ preventScroll: true })
   }, [focusOnMount])
 
-  // Escape closes the panel, unless another layer took the key or a text
+  // Escape closes the panel, unless another layer took the key, an open
+  // dialog or masthead menu owns it (`otherLayerOpen`), or a text
   // field has focus. It takes the key (`preventDefault`, and in the capture
   // phase so it runs first however the listeners were added), so the selection's
   // own Escape handler leaves it alone: one press steps back one layer. Kept in
@@ -103,7 +118,7 @@ export default function RoomWantList({
   useEffect(() => {
     function onKeyDown(event) {
       if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (inTextField(event.target)) return
+      if (inTextField(event.target) || otherLayerOpen()) return
       event.preventDefault()
       close.current()
     }

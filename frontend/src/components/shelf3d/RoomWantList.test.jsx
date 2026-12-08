@@ -190,6 +190,35 @@ describe('RoomWantList', () => {
   })
 })
 
+describe('Escape under another layer', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  it('leaves the want list open while a dialog is open', () => {
+    const { onClose } = setup()
+    const dialog = document.createElement('dialog')
+    dialog.setAttribute('open', '')
+    document.body.append(dialog)
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('leaves it open while the masthead More menu is expanded', () => {
+    const { onClose } = setup()
+    const header = document.createElement('header')
+    const button = document.createElement('button')
+    button.setAttribute('aria-expanded', 'true')
+    header.append(button)
+    document.body.append(header)
+    fireEvent.keyDown(button, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    button.setAttribute('aria-expanded', 'false')
+    fireEvent.keyDown(button, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('Escape with a pulled case', () => {
   it('closes the panel and leaves the pulled case: one press, one layer', () => {
     const onClose = vi.fn()
