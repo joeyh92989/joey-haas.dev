@@ -43,7 +43,9 @@ export default defineConfig({
     ['list'],
     ['html', { open: 'never', outputFolder: 'playwright-report-admin' }],
   ],
-  use: { baseURL: `http://localhost:${PORT}`, trace: 'on-first-retry' },
+  // The suite has no retries, so keep a trace for every failed test (#800):
+  // CI uploads the report, traces included, only when a shard fails.
+  use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
   projects: [
     { name: 'setup', testMatch: 'admin.setup.js' },
     {

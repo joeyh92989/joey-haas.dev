@@ -246,3 +246,7 @@ PR #777 · docs/planning/2026-12-07-shelf3d-launch-design.md
 ### 2026-12-07 · lesson · Line up a red e2e by base commit before blaming the PR
 PR CI tests the merge with main, so one intermittent test (#800) reddened #798 and #799, which share no code it reaches, while main passed. Compare the same test across branches and main before debugging a diff. The admin config's `trace: 'on-first-retry'` records nothing with no retries; keep traces on failure to diagnose.
 PR #799 · docs/planning/2026-12-07-shelf-polish-fixes-design.md
+
+### 2026-12-08 · lesson · Read the failed report's page snapshot before theorising
+#800 took three unconfirmed hypotheses; the answer was in the shard's uploaded report all along: `data/<hash>.md` holds the page's aria snapshot at the failure, which showed the "missing" heading present (data late, not lost, under CI's software GL). `gh run download <run> -n playwright-report-admin-<shard>` first; a check right after load that needs fetched data gets the block's long timeout, not the default 5 s.
+PR for #800 · docs/planning/2026-12-08-want-list-flake-design.md
