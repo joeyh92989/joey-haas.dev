@@ -779,7 +779,12 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(rail).toBeVisible({ timeout: 30_000 })
     const panel = page.getByRole('region', { name: /^Want list/ })
     await expect(panel).toBeVisible()
-    await expect(panel.getByRole('heading', { name: /^Out now/ })).toBeVisible()
+    // The panel opens before What's next's body has drawn: on CI's software GL
+    // the canvas starves the main thread, so the first check on the data gets
+    // the same budget as the other waits after load (#800).
+    await expect(panel.getByRole('heading', { name: /^Out now/ })).toBeVisible({
+      timeout: 20_000,
+    })
     await expect(panel.getByText('Fixture Quest')).toBeVisible()
     await expect(page).toHaveURL(/[?&]at=want\b/)
 
@@ -820,7 +825,9 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(panel).toBeVisible()
     await expect(page).toHaveURL(/[?&]at=want\b/)
     await expect(rail.locator('[aria-current]')).toHaveText(/^Want list/)
-    await expect(panel.getByText('Fixture Quest')).toBeVisible()
+    await expect(panel.getByText('Fixture Quest')).toBeVisible({
+      timeout: 20_000,
+    })
   })
 })
 
