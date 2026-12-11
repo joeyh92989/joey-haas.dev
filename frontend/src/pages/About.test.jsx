@@ -178,6 +178,28 @@ describe('About', () => {
     expect(link).toHaveAttribute('download', 'Joey Haas Resume.pdf')
   })
 
+  it('marks the page as an h-card: name, url and photo, no email', () => {
+    render(<About />)
+    const card = document.querySelector('.h-card')
+    expect(card).not.toBeNull()
+    expect(document.querySelectorAll('.h-card')).toHaveLength(1)
+    expect(card.querySelector('.p-name')).toHaveAttribute('value', profile.name)
+    expect(card.querySelector('.u-url')).toHaveAttribute(
+      'href',
+      profile.linkedin,
+    )
+    expect(card.querySelector('img.u-photo')).not.toBeNull()
+    expect(card.querySelector('.u-email')).toBeNull()
+  })
+
+  it('marks the LinkedIn link as rel=me', () => {
+    render(<About />)
+    const rel = screen
+      .getByRole('link', { name: 'LinkedIn' })
+      .getAttribute('rel')
+    expect(rel.split(' ')).toContain('me')
+  })
+
   it('ends with how to reach me, built from the profile', () => {
     render(<About />)
     expect(screen.getByRole('link', { name: profile.email })).toHaveAttribute(

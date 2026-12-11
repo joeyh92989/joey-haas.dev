@@ -104,11 +104,14 @@ export default function Home() {
   return (
     <>
       <section className={`hero ${HERO}`} aria-labelledby="home-title">
-        <div>
+        <div className="h-card">
           <Kicker className="text-sm tracking-normal text-muted-foreground normal-case">
             {profile.tagline}
           </Kicker>
-          <h1 id="home-title" className={`hero-title ${HERO_TITLE} max-w-none`}>
+          <h1
+            id="home-title"
+            className={`hero-title p-name ${HERO_TITLE} max-w-none`}
+          >
             {profile.name}
           </h1>
           <p className="mt-2 font-heading text-[length:var(--fs-28)] leading-[1.2] font-medium tracking-[-0.01em] text-balance text-foreground max-[700px]:text-[length:var(--fs-24)]">
@@ -132,10 +135,18 @@ export default function Home() {
             <Link to={spine.path} className={action('outline')}>
               See {spine.name}
             </Link>
-            <a href={profile.github} className={action('outline')}>
+            <a
+              href={profile.github}
+              rel={profile.linkRel}
+              className={`u-url ${action('outline')}`}
+            >
               GitHub <span aria-hidden="true">↗</span>
             </a>
-            <a href={profile.linkedin} className={action('outline')}>
+            <a
+              href={profile.linkedin}
+              rel={profile.linkRel}
+              className={`u-url ${action('outline')}`}
+            >
               LinkedIn <span aria-hidden="true">↗</span>
             </a>
           </div>

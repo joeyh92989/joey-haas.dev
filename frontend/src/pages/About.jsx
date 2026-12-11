@@ -46,10 +46,11 @@ export default function About() {
   const paragraphs = profile.bio.split('\n\n').filter(Boolean)
 
   return (
-    <div className={`about ${ABOUT}`}>
+    <div className={`about h-card ${ABOUT}`}>
+      <data className="p-name" value={profile.name} />
       <aside className={`about-aside ${ABOUT_ASIDE}`}>
         <img
-          className={`about-photo ${ABOUT_PHOTO}`}
+          className={`about-photo u-photo ${ABOUT_PHOTO}`}
           src={joeyPhoto}
           alt=""
           width="96"

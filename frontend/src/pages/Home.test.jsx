@@ -41,6 +41,30 @@ afterEach(() => {
 })
 
 describe('Home', () => {
+  it('marks the hero as an h-card: name and profile url, no email', () => {
+    renderHome()
+    const card = document.querySelector('.h-card')
+    expect(card).not.toBeNull()
+    expect(document.querySelectorAll('.h-card')).toHaveLength(1)
+    expect(card).toContainElement(screen.getByRole('heading', { level: 1 }))
+    expect(card.querySelector('.p-name')).toHaveTextContent('Joey Haas')
+    expect(card.querySelector('.u-url')).toHaveAttribute('href', profile.github)
+    expect(card.querySelector('.u-email')).toBeNull()
+    // No photo is on the hero, so none is claimed.
+    expect(card.querySelector('.u-photo')).toBeNull()
+  })
+
+  it('marks GitHub and LinkedIn as rel=me wherever they render', () => {
+    renderHome()
+    for (const href of [profile.github, profile.linkedin]) {
+      const links = [...document.querySelectorAll(`a[href="${href}"]`)]
+      expect(links.length).toBeGreaterThan(0)
+      for (const link of links) {
+        expect(link.getAttribute('rel').split(' ')).toContain('me')
+      }
+    }
+  })
+
   it('opens with the name as the one h1', () => {
     renderHome()
     expect(
