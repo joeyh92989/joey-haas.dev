@@ -57,7 +57,10 @@ export default function RoomFacts({
       </p>
       <dl className="m-0 flex flex-col gap-1 text-sm">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex flex-col sm:flex-row sm:gap-2">
+          <div
+            key={label}
+            className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2"
+          >
             <dt className="text-xs text-muted-foreground sm:text-sm">
               {label}
             </dt>

@@ -30,7 +30,7 @@ export default function SpineTabs({
   const { how } = spine.tabs
   const nav = useRef(null)
   const { pathname } = useLocation()
-  const on3d = pathname === '/shelf/3d'
+  const on3d = pathname.replace(/\/$/, '') === '/shelf/3d'
   // Fade the left edge once the row is scrolled (#652).
   const [scrolled, setScrolled] = useState(false)
   // On a phone the row scrolls sideways; keep the current tab fully in view,
