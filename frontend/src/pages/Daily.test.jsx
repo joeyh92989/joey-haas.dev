@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axeViolations } from '../lib/axe.test-util.js'
 import { MAX_GUESSES, dailyPool, picksThrough } from '../lib/daily.js'
+import { ARCHIVE_KEY } from '../lib/dailyArchive.js'
 import { STORAGE_KEY } from '../lib/dailyStorage.js'
 import { ownerDay } from '../lib/formatDate.js'
 import { readSnapshot } from '../lib/snapshot.js'
@@ -64,9 +65,9 @@ function wrong(count) {
     .slice(0, count)
 }
 
-function renderPage() {
+function renderPage(url = '/daily') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <Daily />
     </MemoryRouter>,
   )
@@ -428,5 +429,167 @@ describe('Daily', () => {
     await guess(user, answer().title)
     const streak = screen.getByText('Streak')
     expect(streak.closest('[data-slot="badge"]')).not.toBeNull()
+  })
+})
+
+// #864: past days as practice at /daily?day=YYYY-MM-DD.
+describe('Daily practice', () => {
+  const DAY = '2026-11-11'
+
+  function practiceAnswer(isoDay = DAY) {
+    return picksThrough(isoDay, dailyPool(ITEMS), 'test').at(-1).item
+  }
+
+  function practiceWrong(count, isoDay = DAY) {
+    return dailyPool(ITEMS)
+      .filter((item) => item.id !== practiceAnswer(isoDay).id)
+      .slice(0, count)
+  }
+
+  it('plays a past day as practice, labelled, with no share button', async () => {
+    const user = userEvent.setup()
+    renderPage(`/daily?day=${DAY}`)
+    expect(await screen.findByText('Practice · Nov 11')).toBeInTheDocument()
+    expect(screen.getByText(/doesn.t count toward your streak/)).toBeVisible()
+    await guess(user, practiceAnswer().title)
+    expect(
+      screen.getByRole('heading', { name: 'Got it in 1.' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Back to today’s game' }),
+    ).toHaveAttribute('href', '/daily')
+  })
+
+  it('records only to the archive and leaves daily:v1 and the streak alone', async () => {
+    const user = userEvent.setup()
+    const before = JSON.stringify({
+      lastDay: 2,
+      streak: 4,
+      played: 5,
+      guessesTotal: 12,
+      days: { 2: { guesses: [1], won: true } },
+    })
+    localStorage.setItem(STORAGE_KEY, before)
+    renderPage(`/daily?day=${DAY}`)
+    await screen.findByText('Practice · Nov 11')
+    await guess(user, practiceAnswer().title)
+
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(before)
+    const archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY))
+    expect(archive.days[DAY]).toEqual({
+      guesses: [practiceAnswer().id],
+      won: true,
+      answer_id: practiceAnswer().id,
+    })
+  })
+
+  it('leaves daily:v1 unwritten through a lost practice game', async () => {
+    const user = userEvent.setup()
+    renderPage(`/daily?day=${DAY}`)
+    await screen.findByText('Practice · Nov 11')
+    for (const item of practiceWrong(MAX_GUESSES)) {
+      await guess(user, item.title)
+    }
+    expect(
+      screen.getByRole('heading', { name: /Not today/ }),
+    ).toBeInTheDocument()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    const day = JSON.parse(localStorage.getItem(ARCHIVE_KEY)).days[DAY]
+    expect(day.won).toBe(false)
+    expect(day.answer_id).toBe(practiceAnswer().id)
+  })
+
+  it('restores a practice day on reload and keeps the answer id it recorded', async () => {
+    // The day was recorded against an answer that is still in the pool but
+    // is not what the pool picks now: the recorded one is what is shown.
+    const recorded = practiceWrong(1)[0]
+    localStorage.setItem(
+      ARCHIVE_KEY,
+      JSON.stringify({
+        days: {
+          [DAY]: { guesses: [recorded.id], won: true, answer_id: recorded.id },
+        },
+      }),
+    )
+    renderPage(`/daily?day=${DAY}`)
+    expect(
+      await screen.findByRole('heading', { name: 'Got it in 1.' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: recorded.title }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows no title when the recorded answer has left the pool', async () => {
+    localStorage.setItem(
+      ARCHIVE_KEY,
+      JSON.stringify({
+        days: {
+          [DAY]: {
+            guesses: [practiceWrong(1)[0].id],
+            won: false,
+            answer_id: 'gone',
+          },
+        },
+      }),
+    )
+    renderPage(`/daily?day=${DAY}`)
+    await screen.findByText('Practice · Nov 11')
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(
+      screen.queryByRole('link', { name: 'See it on the shelf' }),
+    ).toBeNull()
+    expect(screen.getByText('This practice day is finished.')).toBeVisible()
+  })
+
+  it.each(['2026-11-12', '2026-11-13', '2026-11-09', 'banana', '2026-02-30'])(
+    'falls back to today for ?day=%s',
+    async (value) => {
+      renderPage(`/daily?day=${value}`)
+      expect(await screen.findByText('Day 3 · Nov 12')).toBeInTheDocument()
+      expect(screen.queryByText(/Practice/)).toBeNull()
+    },
+  )
+
+  it('plays the epoch itself as practice', async () => {
+    renderPage('/daily?day=2026-11-10')
+    expect(await screen.findByText('Practice · Nov 10')).toBeInTheDocument()
+  })
+
+  it('offers past days under a finished board, with played marks', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(
+      ARCHIVE_KEY,
+      JSON.stringify({
+        days: { [DAY]: { guesses: [1], won: false, answer_id: 2 } },
+      }),
+    )
+    renderPage()
+    await screen.findByText('Day 3 · Nov 12')
+    expect(screen.queryByText('Play a past day')).toBeNull()
+    await guess(user, answer().title)
+    expect(screen.getByText('Play a past day')).toBeVisible()
+    const links = screen.getAllByRole('link', { name: /Nov 1[01] ·/ })
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Nov 11 · played',
+      'Nov 10 · unplayed',
+    ])
+    expect(links[0]).toHaveAttribute('href', '/daily?day=2026-11-11')
+  })
+
+  it('goes to a typed older day, and ignores an invalid one', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Day 3 · Nov 12')
+    await guess(user, answer().title)
+    const input = screen.getByLabelText('Pick a date')
+    expect(input).toHaveAttribute('min', '2026-11-10')
+    expect(input).toHaveAttribute('max', '2026-11-11')
+    const go = screen.getByRole('button', { name: 'Go' })
+    expect(go).toBeDisabled()
+    await user.type(input, '2026-11-10')
+    await user.click(go)
+    expect(await screen.findByText('Practice · Nov 10')).toBeInTheDocument()
   })
 })

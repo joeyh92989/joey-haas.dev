@@ -74,6 +74,13 @@ export const DAILY_RESULT = `grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4 [border
 export const DAILY_RESULT_BODY = 'grid gap-1'
 export const DAILY_RESULT_LINE = 'm-0 [font-size:var(--fs-16)]'
 export const DAILY_RESULT_ACTS = 'mt-2 flex flex-wrap gap-2'
+/** The past-days block under a finished board, and the practice note. */
+export const DAILY_PAST =
+  'grid gap-2 [border-top:1px_solid_var(--line-card)] pt-4 [font-size:var(--fs-14)] [&_h2]:m-0 [&_h2]:[font-size:var(--fs-16)] [&_ul]:m-0 [&_ul]:flex [&_ul]:list-none [&_ul]:flex-wrap [&_ul]:gap-x-4 [&_ul]:gap-y-1 [&_ul]:p-0 [&_form]:flex [&_form]:flex-wrap [&_form]:items-center [&_form]:gap-2 max-[700px]:[&_a]:inline-flex max-[700px]:[&_a]:min-h-11 max-[700px]:[&_a]:items-center'
+export const DAILY_PAST_INPUT =
+  'rounded-(--radius) border border-(--line-strong) bg-(--sunken) px-3 py-1.5 text-foreground [font-family:inherit] [font-size:var(--fs-14)]'
+export const DAILY_PRACTICE_NOTE =
+  'm-0 text-muted-foreground [font-size:var(--fs-14)]'
 export const DAILY_YESTERDAY =
   'm-0 [border-top:1px_solid_var(--line-card)] pt-4 text-muted-foreground [font-size:var(--fs-14)] [&_b]:text-foreground'
 

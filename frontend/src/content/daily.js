@@ -61,6 +61,17 @@ export const daily = {
     words: 'As words, one line per guess:',
   },
   yesterday: 'Yesterday’s answer:',
+  /** Past days, played as practice at /daily?day=YYYY-MM-DD (#864). */
+  practice: {
+    kicker: (date) => `Practice · ${date}`,
+    note: 'Practice puzzle for this date. It doesn’t count toward your streak.',
+    back: 'Back to today’s game',
+    finished: 'This practice day is finished.',
+    pastTitle: 'Play a past day',
+    pastDay: (date, played) => `${date} · ${played ? 'played' : 'unplayed'}`,
+    pickLabel: 'Pick a date',
+    go: 'Go',
+  },
   soon: (date) =>
     `The first daily game opens on ${date}, at midnight Denver time.`,
   empty:

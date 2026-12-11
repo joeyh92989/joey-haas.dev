@@ -437,3 +437,13 @@ export function shareWords(grades) {
 export function dayKicker(day, isoDay) {
   return `Day ${day} · ${KICKER_DATE.format(new Date(utcMidnight(isoDay)))}`
 }
+
+/**
+ * A day as the practice label and list say it: 'Nov 11'.
+ *
+ * @param {string} isoDay The day as 'YYYY-MM-DD'.
+ * @returns {string}
+ */
+export function dayLabel(isoDay) {
+  return KICKER_DATE.format(new Date(utcMidnight(isoDay)))
+}

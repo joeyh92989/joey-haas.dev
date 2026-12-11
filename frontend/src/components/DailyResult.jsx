@@ -23,7 +23,8 @@ const copy = daily.result
  * @param {object} props.answer The day's pool item.
  * @param {boolean} props.won Whether the last guess was the answer.
  * @param {number} props.guesses Guesses made.
- * @param {() => void} props.onShare Opens the share sheet.
+ * @param {() => void} [props.onShare] Opens the share sheet; omitted in
+ *   practice, where the share text (today's number) does not apply.
  * @param {boolean} [props.focusOnMount] Move focus to the outcome line, for a
  *   game that ended in this visit: the guess input it replaces unmounts, which
  *   would otherwise drop a keyboard user's focus to the page. Not set for a day
@@ -66,7 +67,7 @@ export default function DailyResult({
           {facts.join(' · ')}
         </p>
         <div className={`daily-result-acts ${DAILY_RESULT_ACTS}`}>
-          <Button onClick={onShare}>{copy.share}</Button>
+          {onShare && <Button onClick={onShare}>{copy.share}</Button>}
           <Button
             variant="outline"
             render={<Link to={itemPath(answer)} />}
