@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -7,6 +7,7 @@ import {
   drawYearCard,
   firstFamily,
   readTheme,
+  renderYearCard,
   wrapText,
 } from './libraryCard.js'
 
@@ -292,5 +293,45 @@ describe('drawYearCard', () => {
       images: [],
     })
     expect(textsOf(ctx)).toContain('8 finished')
+  })
+})
+
+describe('renderYearCard', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('retries without covers when the canvas is tainted', async () => {
+    class LoadedImage {
+      naturalWidth = 264
+      naturalHeight = 352
+      set src(_) {
+        queueMicrotask(() => this.onload())
+      }
+    }
+    vi.stubGlobal('Image', LoadedImage)
+    const blob = new Blob(['png'], { type: 'image/png' })
+    const canvases = []
+    const real = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+      if (tag !== 'canvas') return real(tag)
+      const ctx = stubCtx()
+      const first = canvases.length === 0
+      const canvas = {
+        ctx,
+        getContext: () => ctx,
+        toBlob: vi.fn((cb) => {
+          if (first) throw new Error('tainted')
+          cb(blob)
+        }),
+      }
+      canvases.push(canvas)
+      return canvas
+    })
+
+    const result = await renderYearCard(YEAR)
+
+    expect(canvases).toHaveLength(2)
+    expect(canvases[0].ctx.drawImage).toHaveBeenCalled()
+    expect(canvases[1].ctx.drawImage).not.toHaveBeenCalled()
+    expect(result).toEqual({ blob, mode: 0 })
   })
 })

@@ -31,7 +31,7 @@ export default function PageHeader({
       {trail?.length > 0 && <Breadcrumb trail={trail} />}
       {kicker && <Kicker>{kicker}</Kicker>}
       {actions ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1>{title}</h1>
           {actions}
         </div>

@@ -27,7 +27,7 @@ test('a game page saves its card as a PNG', async ({ page, openRoute }) => {
   const { name, bytes } = await saved(page)
   expect(name).toMatch(/-library-card\.png$/)
   expect(bytes.subarray(0, 8).equals(PNG)).toBe(true)
-  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible()
+  await expect(page.locator('.save-card-live')).toHaveText('Card saved.')
 })
 
 test('the year page saves its card as a PNG', async ({ page, openRoute }) => {
@@ -45,7 +45,7 @@ test('the button keeps its width through every state', async ({
   const button = page.getByRole('button', { name: 'Save card' })
   const idle = (await button.boundingBox()).width
   await Promise.all([page.waitForEvent('download'), button.click()])
-  const done = page.getByRole('button', { name: 'Saved' })
-  await expect(done).toBeVisible()
-  expect((await done.boundingBox()).width).toBe(idle)
+  await expect(page.locator('.save-card-live')).toHaveText('Card saved.')
+  await expect(button).toHaveAttribute('data-state', 'done')
+  expect((await button.boundingBox()).width).toBe(idle)
 })

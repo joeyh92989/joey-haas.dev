@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { flaky } from '../lib/flaky.test-util.js'
@@ -15,6 +15,10 @@ vi.mock('../lib/useSnapshotThenLive.js', () => ({
   useSnapshotThenLive: () =>
     typeof answer.value === 'function' ? answer.value() : answer.value,
 }))
+const card = vi.hoisted(() => ({
+  renderYearCard: vi.fn(),
+}))
+vi.mock('../lib/libraryCard.js', () => card)
 const diary = vi.hoisted(() => ({ rows: [], failed: false, retry: vi.fn() }))
 vi.mock('../lib/usePublicDiary.js', () => ({
   usePublicDiaryState: () => ({
@@ -126,6 +130,37 @@ describe('YearInReview', () => {
         screen.getByRole('heading', { level: 1 }).closest('header'),
       ).getByRole('button', { name: 'Save card' }),
     ).toBe(button)
+  })
+
+  it("draws the year card from the year's numbers when Save card is pressed", async () => {
+    card.renderYearCard.mockResolvedValue({
+      blob: new Blob(['png']),
+      mode: 0,
+    })
+    URL.createObjectURL = vi.fn(() => 'blob:card')
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    answer.value = {
+      data: [
+        {
+          ...ITEMS[0],
+          slug: 'hades-ii',
+          tags: [{ group: 'play_style', tag: 'roguelike' }],
+        },
+      ],
+      live: true,
+      failed: false,
+    }
+    renderAt('/shelf/year/2026')
+    await userEvent.click(screen.getByRole('button', { name: 'Save card' }))
+    await waitFor(() => expect(card.renderYearCard).toHaveBeenCalledTimes(1))
+    expect(card.renderYearCard).toHaveBeenCalledWith({
+      year: 2026,
+      count: 1,
+      averageRating: 10,
+      topFinishes: [expect.objectContaining({ title: 'Hades II', rating: 10 })],
+      favouriteTags: [{ key: 'roguelike', label: 'Roguelike', count: 1 }],
+    })
   })
 
   it('offers no Save card for a year with no finishes', () => {

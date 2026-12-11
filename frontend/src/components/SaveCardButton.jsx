@@ -24,7 +24,8 @@ function download(blob, fileName) {
  * gets that module and returns `{ blob }`.
  *
  * The four labels sit stacked in one grid cell, so the button is as wide as the
- * longest and nothing around it moves. While drawing it is `aria-disabled`, not
+ * longest and nothing around it moves. The accessible name stays "Save card"
+ * in every state; the state is `aria-disabled` plus the live region. While drawing it is `aria-disabled`, not
  * `disabled`, so focus stays on it. The outcome goes to a polite live region.
  *
  * @param {object} props
@@ -36,7 +37,14 @@ export default function SaveCardButton({ draw, fileName, className }) {
   const [state, setState] = useState('idle')
   const timer = useRef(null)
   const busy = useRef(false)
-  useEffect(() => () => clearTimeout(timer.current), [])
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      clearTimeout(timer.current)
+    }
+  }, [])
 
   async function save() {
     if (busy.current) return
@@ -46,11 +54,13 @@ export default function SaveCardButton({ draw, fileName, className }) {
     try {
       const mod = await import('../lib/libraryCard.js')
       const { blob } = await draw(mod)
+      if (!mounted.current) return
       download(blob, fileName)
       setState('done')
       timer.current = setTimeout(() => setState('idle'), SAVED_FOR_MS)
-    } catch {
-      setState('failed')
+    } catch (err) {
+      console.warn('Save card failed', err)
+      if (mounted.current) setState('failed')
     } finally {
       busy.current = false
     }
@@ -66,12 +76,12 @@ export default function SaveCardButton({ draw, fileName, className }) {
             variant: state === 'failed' ? 'outline' : 'quiet',
             size: 'sm',
           }),
-          'max-[700px]:min-h-11',
+          'max-[700px]:min-h-11 aria-disabled:cursor-progress aria-disabled:hover:border-muted-foreground aria-disabled:hover:bg-transparent',
           className,
         )}
         data-state={state}
         aria-disabled={state === 'working' ? 'true' : undefined}
-        aria-label={libraryCard.labels[state]}
+        aria-label={libraryCard.labels.idle}
         onClick={save}
       >
         <span className="grid justify-items-center" aria-hidden="true">
