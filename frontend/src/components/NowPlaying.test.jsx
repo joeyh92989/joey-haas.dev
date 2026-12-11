@@ -31,6 +31,12 @@ describe('NowPlaying', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
+  it('heads the band in sentence case, never uppercase (#703)', () => {
+    renderBand([game('Hollow')])
+    const heading = screen.getByRole('heading', { name: 'Now playing' })
+    expect(heading.className).not.toMatch(/uppercase/)
+  })
+
   it('names the band and links each game', () => {
     renderBand([
       game('Hollow', {

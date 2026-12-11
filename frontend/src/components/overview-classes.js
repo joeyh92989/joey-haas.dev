@@ -79,9 +79,10 @@ export const BAR_COUNT = 'text-right text-muted-foreground tabular-nums'
 
 // ------------------------------------------------------------ the overview
 
-/** A stat card's heading (the favourites, Now playing and every card). */
-export const STAT_HEAD =
-  'mt-0 mb-2 text-[0.8125rem] tracking-[0.04em] uppercase'
+/** A stat card's heading (the favourites, Now playing and every card). A
+ *  heading is sentence case (docs/design-system.md), so there is no
+ *  `uppercase` here; the tiny mono labels (`kicker`, `dt`) keep theirs. */
+export const STAT_HEAD = 'mt-0 mb-2 text-[0.9375rem] font-semibold'
 
 /** The overview's row of cards. */
 export const SHELF_STATS =
@@ -157,16 +158,16 @@ export const STAT_BIG_LABEL =
 
 /** The band: the games I am playing, ahead of everything else on the shelf.
  *  `group/now` lets a single game's card grow (`data-count="1"`). */
-export const NOW_PLAYING = 'group/now mb-6'
+export const NOW_PLAYING = 'group/now mb-6 min-[701px]:mb-2'
 /** Each item is `relative` so a Wrap up button (admin) sits inside its card. */
 export const NOW_PLAYING_LIST =
   'm-0 grid list-none grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] gap-4 p-0 [&>li]:relative'
 /** The rule is --status-active, the grid's Playing dot, so the two read as
  *  one mark; it already clears 3:1 on --surface in both themes. */
 export const NOW_PLAYING_CARD =
-  'flex h-full items-center gap-4 rounded-md border border-l-4 border-border border-l-(--status-active) bg-card p-3 text-foreground no-underline hover:underline hover:border-(--line-strong) hover:border-l-(--status-active) focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-solid focus-visible:outline-ring'
+  'flex h-full items-center gap-4 rounded-md border border-l-4 border-border border-l-(--status-active) bg-card p-3 group-data-[count=1]/now:min-[701px]:p-2 text-foreground no-underline hover:underline hover:border-(--line-strong) hover:border-l-(--status-active) focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-solid focus-visible:outline-ring'
 export const NOW_PLAYING_COVER =
-  'shrink-0 grow-0 basis-24 group-data-[count=1]/now:basis-[8.5rem]'
+  'shrink-0 grow-0 basis-24 group-data-[count=1]/now:basis-[8.5rem] min-[701px]:group-data-[count=1]/now:basis-20'
 export const NOW_PLAYING_BODY = 'flex min-w-0 flex-col gap-1'
 export const NOW_PLAYING_TITLE =
   'text-[1.125rem] leading-[1.25] font-semibold group-data-[count=1]/now:text-[1.5rem]'

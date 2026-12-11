@@ -35,7 +35,8 @@ export const FACTS_TABLE =
 
 // ---- The shelf's header and tabs (SpineHeader, SpineTabs) -----------------
 
-export const SPINE_HEADER = 'min-w-0 border-b border-b-(--line) mb-6 pb-1'
+export const SPINE_HEADER =
+  'min-w-0 border-b border-b-(--line) mb-6 pb-1 min-[701px]:mb-4'
 
 export const SPINE_NAME =
   'font-sans text-(--text) text-[length:var(--fs-28)] leading-[1.2] font-medium'

@@ -94,7 +94,10 @@ function GamesFigures({ stats }) {
   const fig = games.figures
   const figures = shelfFigures(stats)
   return (
-    <StatTiles balanced>
+    <StatTiles
+      balanced
+      margin="mb-6 min-[701px]:mb-3 min-[701px]:[&_.stat-tile]:py-3"
+    >
       <StatTile label={fig.owned} value={figures.owned} />
       <StatTile
         label={fig.finished}
@@ -357,7 +360,7 @@ export default function Games() {
           ) : (
             <>
               {stats && (
-                <div className="mt-6">
+                <div className="mt-6 min-[701px]:mt-0">
                   <GamesFigures stats={stats} />
                 </div>
               )}
