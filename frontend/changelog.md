@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-11
 
+- Closet: an Insights page, reached from Review, shows cost per wear, how much of the closet is in rotation, what is worn most and least, and the slots where the planner most often found too few pieces.
 - Shelf: a "Save card" button on every game's page and on each [year in review](/shelf/year/2026) draws a Library Card and saves it as a picture, ready to share. A game's card shows its cover, rating and tags; a year's card shows the finish count, the average rating, the top three finishes and the tags the year leaned on. It follows the light or dark theme you are viewing.
 - [Colophon](/colophon): the architecture figure's steps now link to where the site says more (the nightly rebuild, what stays private, the figures), and hovering or focusing a step lights its arrow in the drawing.
 - Closet: a piece now has a "Price paid" field on its edit form. Leave it blank and the price from the store link is used, which is what cost per wear will read.
