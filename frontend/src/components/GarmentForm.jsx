@@ -352,28 +352,31 @@ export default function GarmentForm({ garment, onSave, onDelete, busy }) {
         />
       </label>
 
-      <label className={GARMENT_LABEL}>
-        <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
-          Price paid
-        </span>
-        <span className="flex items-center gap-1">
-          <span aria-hidden="true">$</span>
-          <input
-            className={field}
-            type="number"
-            inputMode="decimal"
-            min="0"
-            max="999999.99"
-            step="0.01"
-            value={form.paid}
-            placeholder={garment.product_price ?? ''}
-            onChange={(e) => set('paid')(e.target.value)}
-          />
-        </span>
-        <span className="text-sm">
+      <div className={GARMENT_LABEL}>
+        <label className={GARMENT_LABEL}>
+          <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+            Price paid
+          </span>
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true">$</span>
+            <input
+              className={`${field} flex-1`}
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="999999.99"
+              step="0.01"
+              value={form.paid}
+              placeholder={garment.product_price ?? ''}
+              aria-describedby="garment-paid-help"
+              onChange={(e) => set('paid')(e.target.value)}
+            />
+          </span>
+        </label>
+        <span id="garment-paid-help" className="text-sm">
           The product price is used when this is blank.
         </span>
-      </label>
+      </div>
 
       <label className={GARMENT_LABEL}>
         <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>

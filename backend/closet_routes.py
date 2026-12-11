@@ -327,6 +327,23 @@ def dirty_from(state: dict[uuid.UUID, tuple[int, int]]) -> set[uuid.UUID]:
     return {gid for gid, (wears, limit) in state.items() if wears >= limit}
 
 
+async def product_prices(
+    session: AsyncSession, ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, Decimal | None]:
+    """The linked product's price for each garment in `ids` that has a product
+    row (the price itself may be NULL), in one query. A garment without a
+    product is absent from the answer."""
+    wanted = list(ids)
+    if not wanted:
+        return {}
+    rows = await session.execute(
+        select(GarmentProduct.garment_id, GarmentProduct.price).where(
+            GarmentProduct.garment_id.in_(wanted)
+        )
+    )
+    return dict(rows.all())
+
+
 async def derived_dirty(
     session: AsyncSession, rows: Iterable[Garment]
 ) -> set[uuid.UUID]:
@@ -787,9 +804,7 @@ def create_closet_router(
         state = await wash_state(session, [row])
         return garment_out(
             row,
-            product_price=await session.scalar(
-                select(GarmentProduct.price).where(GarmentProduct.garment_id == row.id)
-            ),
+            product_price=(await product_prices(session, [row.id])).get(row.id),
             has_image=await _has_image(session, row.id),
             wears_12mo=count or 0,
             last_worn=last,
@@ -810,13 +825,7 @@ def create_closet_router(
             )
         ).all()
         with_image = set((await session.scalars(select(GarmentImage.garment_id))).all())
-        product_prices = dict(
-            (
-                await session.execute(
-                    select(GarmentProduct.garment_id, GarmentProduct.price)
-                )
-            ).all()
-        )
+        prices = await product_prices(session, [row.id for row in rows])
         recent = dict(
             (
                 await session.execute(
@@ -879,7 +888,7 @@ def create_closet_router(
                     has_image=row.id in with_image,
                     wears_12mo=recent.get(row.id, 0),
                     last_worn=last.get(row.id),
-                    product_price=product_prices.get(row.id),
+                    product_price=prices.get(row.id),
                     dirty=row.id in dirty,
                     wears_since_wash=state[row.id][0] if row.id in state else None,
                 )

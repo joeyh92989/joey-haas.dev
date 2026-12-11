@@ -1,5 +1,7 @@
 """Price paid (#838): `garments.paid`, and `product_price` beside it on GarmentOut."""
 
+import uuid
+
 import pytest
 from sqlalchemy import event, select
 
@@ -125,3 +127,24 @@ async def test_the_list_reads_prices_in_one_query_whatever_its_size(
     assert many == few
     async with sessionmaker_for_test() as session:
         assert len((await session.scalars(select(GarmentProduct))).all()) == 7
+
+
+async def test_the_review_deck_carries_the_product_price(sessionmaker_for_test):
+    from tests.test_closet_review import client_for as review_client
+    from tests.test_closet_review import seed
+
+    ids = await seed(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        session.add(
+            GarmentProduct(
+                garment_id=uuid.UUID(str(ids["never worn"])),
+                source=GarmentProductSource.LINK,
+                price="55.00",
+            )
+        )
+        await session.commit()
+    async with review_client(sessionmaker_for_test) as client:
+        body = (await client.get("/api/closet/review")).json()
+    by_name = {c["garment"]["name"]: c["garment"] for c in body["deck"]}
+    assert by_name["never worn"]["product_price"] == "55.00"
+    assert by_name["linen shirt"]["product_price"] is None

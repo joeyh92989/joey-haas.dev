@@ -157,6 +157,15 @@ only while its item is public. Admin routes stay keyed by id.
   `in_hamper_since`. `DELETE /garments/{id}/hamper` on a derived piece also sets
   `last_washed_on` to `owner_today()` (it would read dirty again otherwise); a piece that is
   clean without the flag keeps its `last_washed_on`.
+- **Price paid** (#838, migration `0040`, additive): `garments.paid` Numeric(8,2) NULL and
+  `ix_wears_worn_on` on `wears(worn_on)` (for the insights queries, #810). The effective price
+  of a piece is `paid`, else the linked product's price (`garment_products.price`, unchanged),
+  else unpriced. `GarmentFields` takes `paid` (0 to 999999.99, two decimals, null clears;
+  422 otherwise) and `GarmentOut` carries `paid` and `product_price`, both decimal strings
+  ("12.50") or null. `closet_routes.product_prices(session, ids)` loads the product prices in
+  one query; `GET /garments`, `_one_out` and `GET /review` use it, so the other
+  `garment_out` callers (create, upload, Today) leave `product_price` null. Both fields are
+  admin-only: no public serializer carries them.
 - **Funnel** (#553): `closet.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
   from `funnel_out`, per slot: `total`, `stages` in order with their counts and numbers,
