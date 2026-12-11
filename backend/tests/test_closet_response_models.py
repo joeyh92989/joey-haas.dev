@@ -31,6 +31,7 @@ GARMENT_KEYS = {
     "formality", "graphic", "seasons", "notes", "acquired_on", "status", "back_on",
     "tag_source", "tag_attempts", "created_at", "updated_at", "image",
     "wears_12mo", "last_worn", "in_hamper_since", "last_washed_on", "in_hamper",
+    "wears_since_wash",
 }  # fmt: skip
 PLAN_KEYS = {
     "day", "occasion", "bike", "planned_at", "ranked_by", "picked_by", "model_note",

@@ -25,6 +25,8 @@ import { CONFIRM_DETAIL } from './adminFormClasses.js'
  *   name and what goes with it (docs/design-system.md, One of each).
  * @param {boolean} [props.ready]  False holds the confirming button off
  *   while `detail` is still being read, or could not be.
+ * @param {boolean} [props.pressed]  Sets `aria-pressed` on the first button
+ *   (a toggle that asks before it turns off).
  * @param {boolean} [props.disabled]  Disables the first button (the page is busy
  *   or there is nothing to act on).
  * @param {() => void} [props.onArm]  Called when the first button is
@@ -50,6 +52,7 @@ export default function ConfirmDelete({
   detail,
   ready = true,
   disabled = false,
+  pressed,
   onArm,
   armedClassName,
   into = null,
@@ -149,6 +152,7 @@ export default function ConfirmDelete({
       disabled={disabled || (confirming && Boolean(into))}
       aria-label={name ?? (subject ? `${label} ${subject}` : undefined)}
       aria-expanded={into ? confirming : undefined}
+      aria-pressed={pressed}
       onClick={() => {
         setConfirming(true)
         onArm?.()

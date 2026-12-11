@@ -1706,13 +1706,15 @@ describe('AdminClosetToday', () => {
               in_hamper: true,
             }),
         })
-        stub(already)
+        const calls = stub(already)
         renderPage()
         await screen.findByText('navy oxford')
         await press('Needs wash, navy oxford')
         const undo = await within(card()).findByRole('button', {
           name: 'Undo',
         })
+        // Already in the wash: no hamper write, so no stamp the owner never chose.
+        expect(calls.some((c) => c.path.endsWith('/hamper'))).toBe(false)
         stub({ ...already, 'POST /api/closet/plan': answer() })
         await userEvent.click(undo)
         expect(

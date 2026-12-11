@@ -151,7 +151,7 @@ only while its item is public. Admin routes stay keyed by id.
   reached the category's threshold. A derived piece counts as in the hamper wherever the
   explicit flag does: `load_pieces` (the `laundry` RULES row), `names_in_hamper` (Week/Today
   `stale: "laundry"` and the unpin), the swap refusal, `counts.in_hamper` and
-  `GarmentOut.in_hamper` (read-only: explicit or derived; `in_hamper_since` stays the explicit
+  `GarmentOut.in_hamper` and `wears_since_wash` (read-only: explicit or derived; the count is null without a threshold; `in_hamper_since` stays the explicit
   stamp). `POST /laundry` finds the derived pieces, locks them with the explicit ones by id
   (advisory lock first), re-checks, and washes them all; their Undo record holds a null
   `in_hamper_since`. `DELETE /garments/{id}/hamper` on a derived piece also sets

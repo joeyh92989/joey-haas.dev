@@ -66,6 +66,9 @@ class GarmentOut(BaseModel):
     # In the wash: put there by hand (`in_hamper_since`) or derived from the
     # wears and the profile's `wears_before_wash` (#832). Read-only.
     in_hamper: bool
+    # Wears since the last wash, for a piece whose category has a
+    # `wears_before_wash` (#832); null otherwise. Read-only.
+    wears_since_wash: int | None
 
 
 class GarmentCountsOut(BaseModel):

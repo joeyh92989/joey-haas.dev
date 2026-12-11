@@ -89,3 +89,16 @@ Migration 0039, additive: one column (`closet_profile.wears_before_wash`, JSONB,
 server default `'{}'`). No rewrite, no backfill; old code never reads or writes it. Until a
 threshold is set nothing changes: every category reads "no threshold". Admin-only routes, so
 smoke's private-key check is unaffected.
+
+**First-threshold rollout.** `last_washed_on` is NULL on every existing garment, so the first
+threshold counts every wear a piece has ever had and most pieces of that category read as in the
+wash at once (D5 rules out storing a baseline). The Profile help says so, and after a save that
+sets a threshold on a category that had none the page shows "N pieces now count as in the wash"
+(`counts.in_hamper`) with a link to the Closet, where one tap on Did laundry stamps them all
+(Undo is there too). Do that straight after setting the first numbers: until then the week's
+projected rows naming those pieces read stale and today's pinned row is unpinned.
+
+**Follow-ups from review.** `GarmentOut.wears_since_wash` (null without a threshold) feeds the
+confirm that precedes taking a derived-only piece out of the wash on the garment page ("Mark it
+washed today? It has N wears since its last wash."); a piece with an explicit stamp keeps the plain
+toggle. Today's Needs wash on a piece already in the wash makes no hamper write.

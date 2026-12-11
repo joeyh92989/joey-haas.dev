@@ -8,6 +8,7 @@ import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import { garmentTitle, statLine, washThreshold } from '../lib/closet.js'
 import { btn, chipBtn } from '../components/closetClasses.js'
+import ConfirmDelete from '../components/ConfirmDelete.jsx'
 import {
   hamperLine,
   hasLaundry,
@@ -107,6 +108,7 @@ export default function AdminGarment() {
         ...was,
         in_hamper_since: next.in_hamper_since,
         in_hamper: next.in_hamper,
+        wears_since_wash: next.wears_since_wash,
         last_washed_on: next.last_washed_on,
       }))
     } catch {
@@ -170,15 +172,36 @@ export default function AdminGarment() {
       )}
       {garment && hasLaundry(garment) && (
         <p className="m-0 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className={chipBtn}
-            aria-pressed={Boolean(garment.in_hamper)}
-            disabled={busy}
-            onClick={toggleHamper}
-          >
-            {adminCopy.closetLaundry.needsWash}
-          </button>
+          {garment.in_hamper && !garment.in_hamper_since ? (
+            // In the wash only because of its wears: turning it off marks it
+            // washed today (no way back), so it asks first.
+            <ConfirmDelete
+              label={adminCopy.closetLaundry.needsWash}
+              pressed
+              className={chipBtn}
+              confirmLabel={adminCopy.closetLaundry.markWashed}
+              keepLabel={adminCopy.closetLaundry.keepInWash}
+              detail={adminCopy.closetLaundry.markWashedDetail(
+                garment.wears_since_wash,
+              )}
+              disabled={busy}
+              armedClassName={{
+                confirm: btn('primary', 'sm'),
+                keep: btn('ghost', 'sm'),
+              }}
+              onConfirm={toggleHamper}
+            />
+          ) : (
+            <button
+              type="button"
+              className={chipBtn}
+              aria-pressed={Boolean(garment.in_hamper)}
+              disabled={busy}
+              onClick={toggleHamper}
+            >
+              {adminCopy.closetLaundry.needsWash}
+            </button>
+          )}
           <span className="muted" role="status">
             {hamperLine(garment)}
           </span>

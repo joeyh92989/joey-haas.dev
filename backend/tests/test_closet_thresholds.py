@@ -7,16 +7,20 @@ import pytest
 from sqlalchemy import select
 
 import closet_routes
-from closet_today_routes import load_pieces
+from closet_today_routes import LAUNDRY_UNPINNED_NOTE, load_pieces
 from models import (
     ClosetProfile,
     ClosetSetting,
     Garment,
     GarmentCategory,
     GarmentStatus,
+    OutfitPlan,
+    OutfitPlanState,
     Wear,
 )
 from tests.test_closet_routes import _garment, client_for
+from tests.test_closet_today import client_for as today_client
+from tests.test_closet_week import day_top, pin, plan_week, seed_week
 from tests.test_closet_week_edit import (
     edit_client,
     lead_top,
@@ -386,3 +390,113 @@ async def test_the_threshold_range_includes_both_ends(sessionmaker_for_test, val
             "/api/closet/profile", json={"wears_before_wash": {"outer": value}}
         )
     assert answer.json()["wears_before_wash"] == {"outer": value}
+
+
+# --- rollout, races and the week ------------------------------------------------
+
+
+async def test_a_pinned_today_row_with_a_derived_lead_is_unpinned_with_its_note(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with today_client(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 1)).json()["days"]
+        await pin(client, 0)
+        top = day_top(first[0])
+        await thresholds(sessionmaker_for_test, top=2)
+        await wear(sessionmaker_for_test, top, 60, 61)
+        today = (await client.get("/api/closet/today")).json()
+    assert today["plan"]["notes"] == [LAUNDRY_UNPINNED_NOTE]
+    assert day_top({"plan": today["plan"]}) != top
+
+
+async def test_a_worn_row_naming_a_derived_piece_is_never_stale(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with today_client(sessionmaker_for_test, no_model=True) as client:
+        assert (await plan_week(client, 0, 1)).status_code == 200
+    async with sessionmaker_for_test() as session:
+        row = (await session.scalars(select(OutfitPlan))).one()
+        row.state = OutfitPlanState.WORN
+        top = next(g["id"] for g in row.body["lead"]["garments"] if g["slot"] == "top")
+        await session.commit()
+    await thresholds(sessionmaker_for_test, top=2)
+    await wear(sessionmaker_for_test, top, 60, 61)
+    async with read_client(sessionmaker_for_test) as client:
+        day = by_day((await client.get("/api/closet/week")).json())[iso(0)]
+    assert (day["state"], day["stale"]) == ("worn", None)
+
+
+async def test_a_wear_between_a_wash_and_its_undo_counts_after_the_undo(
+    sessionmaker_for_test,
+):
+    await thresholds(sessionmaker_for_test, top=3)
+    old = DAY - timedelta(20)
+    row = await piece(sessionmaker_for_test, last_washed_on=old)
+    await wear(sessionmaker_for_test, row.id, 5, 4, 3)
+    async with client_for(sessionmaker_for_test) as client:
+        done = (await client.post("/api/closet/laundry")).json()
+        await wear(sessionmaker_for_test, row.id, 0)  # worn on the wash day
+        washed = await read_one(sessionmaker_for_test, row.id)
+        await client.post(
+            "/api/closet/laundry/undo",
+            json={"ids": done["ids"], "token": done["token"]},
+        )
+    back = await read_one(sessionmaker_for_test, row.id)
+    assert (washed["in_hamper"], washed["wears_since_wash"]) == (False, 0)
+    assert (back["in_hamper"], back["wears_since_wash"]) == (True, 4)
+
+
+async def test_a_piece_cleared_after_the_candidate_read_is_not_washed(
+    sessionmaker_for_test, monkeypatch
+):
+    await thresholds(sessionmaker_for_test, top=2)
+    row = await piece(sessionmaker_for_test)
+    await wear(sessionmaker_for_test, row.id, 5, 4)
+    real = closet_routes.derived_dirty
+    calls = []
+
+    async def raced(session, rows):
+        found = await real(session, rows)
+        calls.append(found)
+        if len(calls) == 1:
+            # Another request washes it between the read and the row lock.
+            async with sessionmaker_for_test() as other:
+                (garment,) = (await other.scalars(select(Garment))).all()
+                garment.last_washed_on = DAY
+                await other.commit()
+        return found
+
+    monkeypatch.setattr(closet_routes, "derived_dirty", raced)
+    async with client_for(sessionmaker_for_test) as client:
+        done = (await client.post("/api/closet/laundry")).json()
+    assert calls[0] == {row.id}
+    assert calls[1] == set()
+    assert (done["ids"], done["token"]) == ([], None)
+    async with sessionmaker_for_test() as session:
+        assert await session.scalar(select(ClosetSetting)) is None
+
+
+async def test_wore_this_over_the_threshold_stales_tomorrow_not_today(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    await thresholds(sessionmaker_for_test, outer=1, mid=1)
+    async with today_client(sessionmaker_for_test, no_model=True) as client:
+        days = (await plan_week(client, 0, 2)).json()["days"]
+        lead = days[0]["plan"]["lead"]["garments"]
+        worn = await client.post(
+            "/api/closet/wore",
+            json={
+                "occasion": "office",
+                "bike": False,
+                "source": "planned",
+                "garments": [{"slot": g["slot"], "id": g["id"]} for g in lead],
+            },
+        )
+        assert worn.status_code == 201
+    async with read_client(sessionmaker_for_test) as client:
+        week = by_day((await client.get("/api/closet/week")).json())
+    assert (week[iso(0)]["state"], week[iso(0)]["stale"]) == ("worn", None)
+    assert week[iso(1)]["stale"] == "laundry"

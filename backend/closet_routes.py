@@ -277,19 +277,18 @@ LAUNDRY_STATUSES = (GarmentStatus.ACTIVE, GarmentStatus.PACKED)
 WEARS_BEFORE_WASH_MAX = 30
 
 
-async def derived_dirty(
+async def wash_state(
     session: AsyncSession, rows: Iterable[Garment]
-) -> set[uuid.UUID]:
-    """The ids of `rows` that read as in the hamper without being put there
-    (#832): wears dated after the piece's `last_washed_on` (all of them while
-    it is NULL) have reached its category's `wears_before_wash`. Derived at
-    read time and never stored, so a changed threshold needs no backfill. One
-    profile read and one grouped wears query for all the rows; a category with
-    no threshold, and a piece outside `LAUNDRY_STATUSES`, never derive."""
+) -> dict[uuid.UUID, tuple[int, int]]:
+    """`{id: (wears since the last wash, threshold)}` for the `rows` whose
+    category has a `wears_before_wash` (#832) and that are in
+    `LAUNDRY_STATUSES`; the others are absent. Wears are those dated after the
+    piece's `last_washed_on` (all of them while it is NULL). One profile read
+    and one grouped wears query for all the rows."""
     profile = await session.get(ClosetProfile, 1)
     thresholds = (profile.wears_before_wash if profile else None) or {}
     if not thresholds:
-        return set()
+        return {}
     limits = {
         row.id: thresholds[row.category.value]
         for row in rows
@@ -298,22 +297,39 @@ async def derived_dirty(
         and row.category.value in thresholds
     }
     if not limits:
-        return set()
-    counts = (
-        await session.execute(
-            select(Wear.garment_id, func.count(Wear.id))
-            .join(Garment, Garment.id == Wear.garment_id)
-            .where(
-                Wear.garment_id.in_(list(limits)),
-                or_(
-                    Garment.last_washed_on.is_(None),
-                    Wear.worn_on > Garment.last_washed_on,
-                ),
+        return {}
+    counts = dict(
+        (
+            await session.execute(
+                select(Wear.garment_id, func.count(Wear.id))
+                .join(Garment, Garment.id == Wear.garment_id)
+                .where(
+                    Wear.garment_id.in_(list(limits)),
+                    or_(
+                        Garment.last_washed_on.is_(None),
+                        Wear.worn_on > Garment.last_washed_on,
+                    ),
+                )
+                .group_by(Wear.garment_id)
             )
-            .group_by(Wear.garment_id)
-        )
-    ).all()
-    return {garment_id for garment_id, n in counts if n >= limits[garment_id]}
+        ).all()
+    )
+    return {gid: (counts.get(gid, 0), limit) for gid, limit in limits.items()}
+
+
+def dirty_from(state: dict[uuid.UUID, tuple[int, int]]) -> set[uuid.UUID]:
+    return {gid for gid, (wears, limit) in state.items() if wears >= limit}
+
+
+async def derived_dirty(
+    session: AsyncSession, rows: Iterable[Garment]
+) -> set[uuid.UUID]:
+    """The ids of `rows` that read as in the hamper without being put there
+    (#832): their wears since the last wash have reached the category's
+    `wears_before_wash`. Derived at read time and never stored, so a changed
+    threshold needs no backfill. A category with no threshold, and a piece
+    outside `LAUNDRY_STATUSES`, never derive."""
+    return dirty_from(await wash_state(session, rows))
 
 
 def _clean(text: str | None) -> str | None:
@@ -461,6 +477,7 @@ def garment_out(
     wears_12mo: int = 0,
     last_worn: date | None = None,
     dirty: bool = False,
+    wears_since_wash: int | None = None,
 ) -> GarmentOut:
     return GarmentOut(
         id=row.id,
@@ -495,6 +512,7 @@ def garment_out(
         in_hamper_since=row.in_hamper_since,
         last_washed_on=row.last_washed_on,
         in_hamper=row.in_hamper_since is not None or dirty,
+        wears_since_wash=wears_since_wash,
     )
 
 
@@ -757,12 +775,14 @@ def create_closet_router(
         last = await session.scalar(
             select(func.max(Wear.worn_on)).where(Wear.garment_id == row.id)
         )
+        state = await wash_state(session, [row])
         return garment_out(
             row,
             has_image=await _has_image(session, row.id),
             wears_12mo=count or 0,
             last_worn=last,
-            dirty=row.id in await derived_dirty(session, [row]),
+            dirty=row.id in dirty_from(state),
+            wears_since_wash=state[row.id][0] if row.id in state else None,
         )
 
     @router.get("/garments", response_model=GarmentListOut)
@@ -799,7 +819,8 @@ def create_closet_router(
         counts = {status.value: 0 for status in GarmentStatus}
         for row in rows:
             counts[row.status.value] += 1
-        dirty = await derived_dirty(session, rows)
+        state = await wash_state(session, rows)
+        dirty = dirty_from(state)
         in_hamper = sum(
             1
             for row in rows
@@ -840,6 +861,7 @@ def create_closet_router(
                     wears_12mo=recent.get(row.id, 0),
                     last_worn=last.get(row.id),
                     dirty=row.id in dirty,
+                    wears_since_wash=state[row.id][0] if row.id in state else None,
                 )
                 for row in rows
             ],

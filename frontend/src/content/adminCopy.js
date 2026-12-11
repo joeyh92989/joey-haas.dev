@@ -458,8 +458,10 @@ export const adminCopy = {
     planDayHelp: 'The week is planned the night before this day.',
     washAfter: 'Wears before a wash',
     washAfterHelp:
-      'A piece goes in the wash by itself once it has this many wears since it was last washed. Blank: never by itself.',
-    washAfterLabel: (plural) => `${plural} wears before a wash`,
+      'A piece goes in the wash by itself once it has this many wears since it was last washed. Blank: never by itself. A piece with no recorded wash counts every wear it has ever had, so after setting the first numbers, tap Did laundry on the Closet page.',
+    washNow: (n) =>
+      `${n} ${n === 1 ? 'piece now counts' : 'pieces now count'} as in the wash.`,
+    washNowLink: 'Open the Closet to tap Did laundry',
     planBudget: 'Model calls a night for plans',
     planBudgetHelp:
       'Plans the model could not rank wait for the next night. 0 stops the retries.',
@@ -502,6 +504,13 @@ export const adminCopy = {
     washAfter: (n) =>
       `Goes in the wash after ${n} ${n === 1 ? 'wear' : 'wears'}.`,
     notInHamper: 'Not in the hamper.',
+    // Taking a derived piece out of the wash marks it washed today.
+    markWashed: 'Mark washed today',
+    markWashedDetail: (n) =>
+      n == null
+        ? 'Mark it washed today?'
+        : `Mark it washed today? It has ${n} ${n === 1 ? 'wear' : 'wears'} since its last wash.`,
+    keepInWash: 'Keep it in the wash',
     toggleFailed: 'The change did not reach the server. Check your connection.',
     // The tile and list view.
     badge: 'In the wash',
