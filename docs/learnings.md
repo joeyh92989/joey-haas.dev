@@ -144,6 +144,10 @@ PR #428
 Epic #392 merged serially under `strict` (seven PRs, 80 minutes). Dropped `strict` (Joey's call) after shipping `wait-for-ci` (#419): Deploy API waits for `backend` and `frontend` on the pushed commit. Cost: about 5 minutes before each deploy, and a red `main` blocks deploys. A required aggregate check appears late, so a guard must wait for it (#418). Restore: `required_status_checks` `strict=true`.
 Epic #392 · PRs #414 #416 #418 #419 · docs/planning/2026-11-16-deploy-gate-design.md
 
+### 2026-11-17 · lesson · A test fake must copy the server, on both sides of an API
+A mocked page kept a sitting id the server had deleted, and a fixture held a row the API drops; both suites passed. Build fixtures from the backend's response shape and lifecycle (deletes, 404s, 409s), and have reviewers compare the page's calls with the real routes.
+PR #443 · PR #173
+
 ### 2026-11-15 · lesson · A deploy hook for the wrong service answers 2xx, and Render skips the API for commits outside backend/
 `RENDER_API_DEPLOY_HOOK_URL` held the static site's hook, so a dry run "succeeded" while the API never rebuilt (`deploy.yml` now checks the service id). Prove a deploy by the live commit changing (`GET /api/version`), smoke and `render-logs.sh`, never by the hook's status. `timeout` does not exist on this Mac, so `timeout 480 gh run watch` returns at once; poll in a `sleep` loop.
 PR #256 · run 43672179895
@@ -152,6 +156,10 @@ PR #256 · run 43672179895
 Chose `deploy.yml` (alembic upgrade on Neon, then Render's hook at the merged SHA, then `/api/version` and smoke) over a migration in `buildCommand` (every rebuild, no gate) and over `preDeployCommand` and previews (paid-only). A failed migration stops before any new code is live; it gives up Render's auto-deploy of the API.
 PR #253 · docs/planning/2026-11-14-ephemeral-ci-migrations-design.md
 
+### 2026-11-14 · lesson · `/code-review` diffs against local `main`, which is stale
+In a worktree the skill reviewed already-merged PRs. Fetch, and pass the range explicitly: `origin/main...HEAD`.
+PR #250
+
 ### 2026-11-12 · decision · Admin browser tests sign in through a local-only test route
 Chose `POST /api/auth/test-login`, mounted only with `E2E_TEST_LOGIN=1` and refused at config load unless `FRONTEND_URL` is localhost, over minting Starlette's cookie in Node or mocking every `/api` call. The admin suite runs against its own `joeyhaas_e2e` database, locally and in CI (`e2e-admin`, #216).
 docs/planning/2026-11-12-admin-e2e-design.md
@@ -159,3 +167,7 @@ docs/planning/2026-11-12-admin-e2e-design.md
 ### 2026-11-12 · decision · Browser tests run on Playwright against the built site
 Chose `@playwright/test` over Vitest browser mode and an ad hoc script: it exercises the built, prerendered `dist`, and one setup serves CI (smoke + axe on every PR) and design reviews (`npm run shots`).
 docs/planning/2026-11-12-playwright-e2e-design.md
+
+### 2026-11-12 · lesson · A client-side state guard cannot see a server-side claim
+The server claimed a photo before the client knew, so a client-only guard almost never fired. Guard state-dependent writes on the server (lock the row, 409 on the claimed state); the client check is UX only.
+PR #174 · docs/planning/2026-11-12-comic-sitting-fixes-design.md
