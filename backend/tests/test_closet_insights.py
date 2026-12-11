@@ -67,6 +67,7 @@ async def piece(
     product=None,
     has_product=None,
     wears=(),
+    created=None,
 ) -> Garment:
     """One synthetic garment, its product row (when `product` is a price or
     `has_product` is true) and its wears (days ago)."""
@@ -79,6 +80,7 @@ async def piece(
             paid=paid,
             seasons=[],
             tag_attempts=0,
+            **({"created_at": created} if created else {}),
         )
         session.add(row)
         await session.flush()
@@ -285,11 +287,11 @@ async def test_most_and_least_worn_use_the_365_day_count(sessionmaker_for_test):
         ("Test coat", 1),
     ]
     assert [(r["name"], r["wears_365"]) for r in block["least"]] == [
+        ("Test scarf", 0),  # equal wears: the piece owned longest first
         ("Test hat", 0),
-        ("Test scarf", 0),
-        ("Test cap", 1),
         ("Test coat", 1),
-        ("Test jeans", 2),
+        ("Test cap", 1),
+        ("Test tee", 2),  # tee was added before jeans
     ]
     assert set(block["most"][0]) == {"id", "name", "category", "wears_365"}
 
@@ -578,3 +580,100 @@ async def test_the_statement_count_does_not_grow_with_the_closet(
     few = await statements_for(2, 0)
     many = await statements_for(6, 10)
     assert many == few
+
+
+# --- robustness, bikes and the funnel contract -------------------------------------
+
+GOOD_SLOT = {"total": 10, "stages": stages(("season", 2)), "short": True}
+
+MALFORMED = {
+    "stage without count": {
+        "funnel": {"top": {**GOOD_SLOT, "stages": [{"rule": "season"}]}}
+    },
+    "stage without rule": {"funnel": {"top": {**GOOD_SLOT, "stages": [{"count": 1}]}}},
+    "funnel as a list": {"funnel": [GOOD_SLOT]},
+    "null slot": {"funnel": {"top": None}},
+    "low as a string": {"weather": {"low": "40", "forecast": True}},
+    "weather as a string": {"weather": "mild"},
+    "null total": {"funnel": {"top": {**GOOD_SLOT, "total": None}}},
+}
+
+
+@pytest.mark.parametrize("shape", list(MALFORMED))
+async def test_a_malformed_plan_is_skipped_not_an_error(sessionmaker_for_test, shape):
+    good = body_with(slots={"top": {"stages": stages(("season", 0))}})
+    await plan(sessionmaker_for_test, 1, good, occasion="fine")
+    # A malformed slot beside a good one leaves no partial count behind.
+    bad = body_with(low=40)
+    bad["funnel"] = {"shoes": GOOD_SLOT}
+    patch = MALFORMED[shape]
+    if isinstance(patch.get("funnel"), dict):
+        bad["funnel"].update(patch["funnel"])
+    else:
+        bad.update(patch)
+    await plan(sessionmaker_for_test, 2, bad, occasion="broken")
+    answer = await get(sessionmaker_for_test)
+    assert answer.status_code == 200
+    gaps = answer.json()["gaps"]
+    assert (gaps["plans_read"], gaps["plans_skipped"]) == (1, 1)
+    assert [g["slot"] for g in gaps["rows"]] == ["top"]
+
+
+async def test_a_bike_plan_is_banded_by_the_effective_morning(sessionmaker_for_test):
+    edge = closet.LAYER_RULES[0][0]  # 35: a low of 36 is "35-49" on foot
+    slots = {"top": {"stages": stages(("season", 0))}}
+    await plan(
+        sessionmaker_for_test, 1, body_with(low=edge + 1, slots=slots), bike=True
+    )
+    await plan(sessionmaker_for_test, 2, body_with(low=edge + 1, slots=slots))
+    bands = {
+        g["band"]: g["count"]
+        for g in (await get(sessionmaker_for_test)).json()["gaps"]["rows"]
+    }
+    assert bands == {f"under {edge}": 1, f"{edge}-{closet.LAYER_RULES[1][0] - 1}": 1}
+
+
+async def test_the_gap_finder_reads_what_funnel_out_writes(sessionmaker_for_test):
+    found = {
+        "bottom": closet.SlotFunnel(
+            total=9,
+            stages=(
+                closet.Stage("season", 7),
+                closet.Stage("warmth", 2, low=1, high=2),
+            ),
+            relaxed=(closet.RelaxedStep("warmth", 3, low=1, high=3),),
+            pool=3,
+            short=True,
+        ),
+        "top": closet.SlotFunnel(fixed="lock"),
+    }
+    body = {
+        "occasion": "work",
+        "weather": {"low": 40, "forecast": True},
+        "funnel": closet.funnel_out(found),
+    }
+    await plan(sessionmaker_for_test, 1, body)
+    gaps = (await get(sessionmaker_for_test)).json()["gaps"]
+    assert gaps["plans_read"] == 1
+    assert gaps["rows"] == [
+        {
+            "slot": "bottom",
+            "occasion": "work",
+            "band": "35-49",
+            "count": 1,
+            "top_stage": {"rule": "warmth", "removed": 5},
+            "relaxed": 1,
+        }
+    ]
+
+
+async def test_top_stage_ties_follow_the_rule_table(sessionmaker_for_test):
+    first, second = closet.RULES[2][0], closet.RULES[3][0]
+    # Both cut 3; the later-named rule is listed first in the stages.
+    await plan(
+        sessionmaker_for_test,
+        1,
+        body_with(slots={"top": {"stages": stages((second, 7), (first, 4))}}),
+    )
+    row = (await get(sessionmaker_for_test)).json()["gaps"]["rows"][0]
+    assert row["top_stage"]["rule"] == first

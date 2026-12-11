@@ -160,6 +160,7 @@ async def worn_lists(session: AsyncSession, today: date) -> dict[str, Any]:
             Garment.id.label("id"),
             Garment.name.label("name"),
             Garment.category.label("category"),
+            Garment.created_at.label("created_at"),
             func.count(Wear.id).label("wears_365"),
         )
         .select_from(Garment)
@@ -170,17 +171,17 @@ async def worn_lists(session: AsyncSession, today: date) -> dict[str, Any]:
     )
 
     async def top(*order, only_worn: bool) -> list[dict[str, Any]]:
-        stmt = select(counts)
+        stmt = select(counts.c.id, counts.c.name, counts.c.category, counts.c.wears_365)
         if only_worn:
             stmt = stmt.where(counts.c.wears_365 > 0)
-        rows = await session.execute(
-            stmt.order_by(*order, counts.c.name, counts.c.id).limit(TOP_N)
-        )
+        rows = await session.execute(stmt.order_by(*order, counts.c.id).limit(TOP_N))
         return [row._asdict() for row in rows]
 
     return {
-        "most": await top(counts.c.wears_365.desc(), only_worn=True),
-        "least": await top(counts.c.wears_365.asc(), only_worn=False),
+        "most": await top(counts.c.wears_365.desc(), counts.c.name, only_worn=True),
+        "least": await top(
+            counts.c.wears_365.asc(), counts.c.created_at, only_worn=False
+        ),
     }
 
 
@@ -205,16 +206,71 @@ async def unworn_value(session: AsyncSession, today: date) -> dict[str, Any]:
 # --- the gap finder ------------------------------------------------------------
 
 
+def _number(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
 def _drops(slot: dict[str, Any]) -> list[tuple[str, int]]:
     """(rule, pieces it cut) in order: each stage's count is what is left after
     it, so the cut is the count before it (the slot's `total` for the first)
     minus its own."""
-    before = slot.get("total", 0)
+    before = slot["total"]
     out: list[tuple[str, int]] = []
-    for stage in slot.get("stages") or []:
+    for stage in slot["stages"]:
         out.append((stage["rule"], before - stage["count"]))
         before = stage["count"]
     return out
+
+
+def _slot_gap(found: Any) -> tuple[bool, list[tuple[str, int]], bool] | None:
+    """(short and not fixed, cuts, relaxed) for one funnel slot, or None when
+    the slot is not shaped as `closet.funnel_out` writes it."""
+    if not isinstance(found, dict):
+        return None
+    fixed, short = found.get("fixed"), found.get("short")
+    if fixed or not short:
+        return False, [], False
+    stages, total = found.get("stages"), found.get("total")
+    if (
+        not isinstance(stages, list)
+        or isinstance(total, bool)
+        or not isinstance(total, int)
+        or not all(
+            isinstance(st, dict)
+            and isinstance(st.get("rule"), str)
+            and not isinstance(st.get("count"), bool)
+            and isinstance(st.get("count"), int)
+            for st in stages
+        )
+    ):
+        return None
+    return True, _drops(found), bool(found.get("relaxed"))
+
+
+def parse_plan(
+    funnel: Any, low: Any, forecast: Any, bike: bool
+) -> list[tuple[str, str, list[tuple[str, int]], bool]] | None:
+    """The gaps of one stored plan as (slot, band, cuts, relaxed), or None when
+    it cannot be read: no funnel, no real forecast, or a body that is not
+    shaped as `make_plan` writes it (as `stored_read` treats a stored body, a
+    plan that cannot be read is skipped, never an error). Parsed in full
+    before the caller merges anything."""
+    if not isinstance(funnel, dict) or forecast is not True or not _number(low):
+        return None
+    band = band_for(low - closet.BIKE_CHILL if bike else low)
+    out = []
+    for slot, found in funnel.items():
+        parsed = _slot_gap(found)
+        if parsed is None:
+            return None
+        if parsed[0]:
+            out.append((slot, band, parsed[1], parsed[2]))
+    return out
+
+
+def _rule_rank(rule: str) -> tuple[int, int, str]:
+    order = [name for name, *_ in closet.RULES]
+    return (0, order.index(rule), rule) if rule in order else (1, 0, rule)
 
 
 def _half_up(total: int, count: int) -> int:
@@ -224,10 +280,21 @@ def _half_up(total: int, count: int) -> int:
 async def read_gaps(session: AsyncSession, today: date) -> dict[str, Any]:
     """Short slots over the plans of the last 90 days (D3). A plan counts when
     its body has a funnel and a real forecast; the rest are `plans_skipped`
-    (planned before #553, or on the month's normals)."""
+    (planned before #553, on the month's normals, or unreadable). Only the
+    funnel, the low, the forecast flag and the occasion are selected. A bike
+    plan is banded by the effective morning, `low - BIKE_CHILL`, as the picker
+    reads it (`closet.targets`)."""
+    weather = OutfitPlan.body["weather"]
     rows = (
         await session.execute(
-            select(OutfitPlan.day, OutfitPlan.occasion, OutfitPlan.body).where(
+            select(
+                OutfitPlan.occasion,
+                OutfitPlan.bike,
+                OutfitPlan.body["occasion"].label("body_occasion"),
+                OutfitPlan.body["funnel"].label("funnel"),
+                weather["low"].label("low"),
+                weather["forecast"].label("forecast"),
+            ).where(
                 OutfitPlan.day > today - timedelta(days=GAP_DAYS),
                 OutfitPlan.day <= today,
             )
@@ -235,36 +302,36 @@ async def read_gaps(session: AsyncSession, today: date) -> dict[str, Any]:
     ).all()
     read = skipped = 0
     groups: dict[tuple[str, str, str], dict[str, Any]] = {}
-    for _day, occasion, body in rows:
-        weather = body.get("weather") or {}
-        funnel = body.get("funnel")
-        if not funnel or not weather.get("forecast") or weather.get("low") is None:
+    for row in rows:
+        parsed = parse_plan(row.funnel, row.low, row.forecast, row.bike)
+        if parsed is None:
             skipped += 1
             continue
         read += 1
-        band = band_for(weather["low"])
-        for slot, found in funnel.items():
-            if not found.get("short") or found.get("fixed"):
-                continue
+        occasion = (
+            row.body_occasion
+            if isinstance(row.body_occasion, str) and row.body_occasion
+            else row.occasion
+        )
+        for slot, band, cuts, relaxed in parsed:
             group = groups.setdefault(
-                (slot, body.get("occasion") or occasion, band),
-                {"count": 0, "relaxed": 0, "cut": {}},
+                (slot, occasion, band), {"count": 0, "relaxed": 0, "cut": {}}
             )
             group["count"] += 1
-            group["relaxed"] += 1 if found.get("relaxed") else 0
-            for rule, removed in _drops(found):
+            group["relaxed"] += 1 if relaxed else 0
+            for rule, removed in cuts:
                 group["cut"][rule] = group["cut"].get(rule, 0) + removed
     gaps = []
     for (slot, occasion, band), group in groups.items():
         top = None
         if group["cut"]:
-            # max keeps the first of equal totals: the earlier rule in the table.
-            rule = max(group["cut"], key=group["cut"].__getitem__)
-            if group["cut"][rule] > 0:
-                top = {
-                    "rule": rule,
-                    "removed": _half_up(group["cut"][rule], group["count"]),
-                }
+            # Ties go to the rule earlier in `closet.RULES`; unknown rules last.
+            best = max(group["cut"].values())
+            rule = min(
+                (r for r, v in group["cut"].items() if v == best), key=_rule_rank
+            )
+            if best > 0:
+                top = {"rule": rule, "removed": _half_up(best, group["count"])}
         gaps.append(
             {
                 "slot": slot,

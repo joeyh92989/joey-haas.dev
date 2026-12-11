@@ -178,7 +178,10 @@ only while its item is public. Admin routes stay keyed by id.
   non-fixed slot is one gap keyed (slot, occasion, `band_for(weather.low)`), the bands built
   from `closet.LAYER_RULES`. A `Stage.count` is the pieces left, so a rule's cut is the count
   before it (the slot's `total` for the first) minus its own; `top_stage` is the rule with
-  the largest cut summed over the group's gaps (`removed` is the per-gap average).
+  the largest cut summed over the group's gaps (`removed` is the per-gap average; ties go to
+  the rule earlier in `closet.RULES`). A bike plan is banded by `low - BIKE_CHILL`, the
+  morning the picker used. A body that is not shaped as `funnel_out` writes it (`parse_plan`)
+  counts in `plans_skipped`, never a 500. Least worn ties go to the piece owned longest.
   Tests freeze `closet_routes.owner_today`, which the route reads at call time.
 - **Funnel** (#553): `closet.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
