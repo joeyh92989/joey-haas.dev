@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: UI / feature (public, client-only)
 mode: auto
 ---
