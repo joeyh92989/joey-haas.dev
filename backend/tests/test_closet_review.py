@@ -37,7 +37,7 @@ class FakeProvider:
         self.answers = list(answers)
         self.calls: list[str] = []
 
-    async def complete_json(self, prompt, schema, images=None):
+    async def complete_json(self, prompt, schema, images=None, trace=None):
         self.calls.append(prompt)
         item = self.answers.pop(0) if self.answers else None
         if isinstance(item, Exception):
@@ -590,7 +590,7 @@ async def test_an_opinion_past_its_budget_keeps_the_last_batch(
         await client.post("/api/closet/jobs/opinion")
 
     class Slow:
-        async def complete_json(self, prompt, schema, images=None):
+        async def complete_json(self, prompt, schema, images=None, trace=None):
             await asyncio.sleep(5)
 
     monkeypatch.setattr(closet_review_routes, "OPINION_BUDGET_S", 0.05)

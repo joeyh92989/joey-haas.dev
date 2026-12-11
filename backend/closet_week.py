@@ -179,7 +179,9 @@ def week_schema(count: int = WEEK_DAYS) -> dict[str, Any]:
     entry = {
         "type": "object",
         "properties": {
-            "date": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$"},
+            # No `pattern`: it goes to Gemini's responseSchema unchanged and a 400
+            # there would stop the judgement walk. The instructions pin the date.
+            "date": {"type": "string"},
             "outfits": outfits,
         },
         "required": ["date", "outfits"],

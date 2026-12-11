@@ -461,6 +461,24 @@ describe('nightlyJobs', () => {
     )
   })
 
+  it('reads a week run whose model call failed as degraded, not ok', () => {
+    const row = closetRow('closet-week', {
+      week: {
+        ran_at: hoursAgo(1),
+        acted: true,
+        days_full: 0,
+        days_rules: 7,
+        model: null,
+        call_failed: true,
+        note: 'Gemini is overloaded',
+      },
+    })
+    expect([row.state, row.stateWords]).toEqual(['stale', 'degraded'])
+    expect(row.summary).toBe(
+      '0 days ranked by the model, 7 days by rules. Gemini is overloaded',
+    )
+  })
+
   it('shows a failed week run and an unrun one', () => {
     const failed = closetRow('closet-week', {
       week: {

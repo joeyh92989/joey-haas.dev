@@ -33,7 +33,7 @@ flowchart TD
   R -->|tomorrow is plan_day| W[make_week start=plan day, 7 days, mode fill: rule picks, keeps pinned/worn]
   W --> P[week_prompt: unpinned days, each piece's photo once]
   P --> C[build_judgement_provider: one call, JUDGEMENT_PROFILE]
-  C -->|answer| V[validate_week per day, dates matched by position/ISO pattern]
+  C -->|answer| V[validate_week per day, dates matched by leading ISO date or position]
   V -->|valid day| M[store model plan: picked_by full, answered_by, planned_at]
   V -->|invalid day| Q[keep rule pick, stays queued for the drain]
   C -->|ModelUnavailable / outage| Q
@@ -45,7 +45,7 @@ flowchart TD
   profile's value wherever the week span is computed. The admin closet profile page gets a "Plan the week on"
   select beside the plan budget.
 - **Week call module** `backend/closet_week.py` (new; README line in `backend/README` or module docstring per
-  standards): `week_prompt`, `week_schema` (with `date` pattern `^\d{4}-\d{2}-\d{2}$`, the S12 fix),
+  standards): `week_prompt`, `week_schema` (no `pattern` on `date`: the schema reaches Gemini's `responseSchema` unchanged, never tried live, and a 400 would stop the judgement walk; the instructions say "YYYY-MM-DD only" and `validate_week` matches a leading ISO date or the position),
   `validate_week` (leading-ISO date match, per-day `closet_rank.validate` with the numbering translated) moved
   from `backend/scripts/closet_week_call_probe.py`, which then imports them. The week builder uses
   production's `make_week` output (stored rule picks and shortlists), not the probe's copy.
@@ -98,7 +98,7 @@ flowchart TD
    it; migration upgrade/downgrade/upgrade passes (`tests/test_migrations.py`).
 2. **Week call module** — files: new `backend/closet_week.py`, `backend/scripts/closet_week_call_probe.py`
    (imports), new `backend/tests/test_closet_week_call.py`, `backend/tests/test_closet_week_call_probe.py`.
-   AC: schema has the date pattern; `validate_week` keeps valid days and drops invalid ones; a decorated date
+   AC: schema has no `pattern` on `date` and the instructions ask for the bare date; `validate_week` keeps valid days and drops invalid ones; a decorated date
    still matches; the probe's tests pass unchanged in behaviour.
 3. **The job** — files: `backend/closet_today_routes.py` (route, `picked_by`/`answered_by` in `store`/
    `make_plan` paths), `backend/items.py` (`JOB_ROUTES`), `backend/closet_routes.py` (`STATUS_KEYS`),

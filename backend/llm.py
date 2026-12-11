@@ -911,6 +911,7 @@ class AnthropicProvider:
             if own_trace:
                 trace.log_failure()
             raise
+        trace.answered_by = self.model
         if own_trace:
             trace.log_answer(self.model)
         return result
@@ -936,8 +937,11 @@ class ChainedProvider:
         images: list[Image] | None = None,
         *,
         budget_seconds: float | None = None,
+        trace: CallTrace | None = None,
     ) -> dict:
-        """JSON for ``schema``, free if possible, paid if not.
+        """JSON for ``schema``, free if possible, paid if not. A ``trace``
+        passed in is the caller's to log; its ``answered_by`` is the model that
+        answered, Haiku's id after a handoff.
 
         ``budget_seconds`` caps the whole call, Gemini and the handoff alike.
         Claude's share of it is ANTHROPIC_RESERVE_SECONDS, or half the budget
@@ -945,7 +949,8 @@ class ChainedProvider:
         TOTAL_BUDGET_SECONDS - ANTHROPIC_RESERVE_SECONDS). Claude's timeout is
         what is left of the budget, and with under MIN_ATTEMPT_SECONDS left
         it is not asked and the Gemini error is raised. None: no cap."""
-        trace = CallTrace(len(images or []))
+        own_trace = trace is None
+        trace = trace or CallTrace(len(images or []))
         gemini_budget = TOTAL_BUDGET_SECONDS - ANTHROPIC_RESERVE_SECONDS
         if budget_seconds is not None:
             claude_share = min(ANTHROPIC_RESERVE_SECONDS, budget_seconds / 2)
@@ -962,10 +967,12 @@ class ChainedProvider:
         except ModelUnavailable as unavailable:
             gemini_error = unavailable
         except LLMError:
-            trace.log_failure()
+            if own_trace:
+                trace.log_failure()
             raise
         else:
-            trace.log_answer(trace.answered_by or "gemini")
+            if own_trace:
+                trace.log_answer(trace.answered_by or "gemini")
             return result
 
         logger.debug("llm handing off to %s: %s", self._anthropic.model, gemini_error)
@@ -973,7 +980,8 @@ class ChainedProvider:
         if budget_seconds is not None:
             left = budget_seconds - trace.elapsed()
             if left < MIN_ATTEMPT_SECONDS:
-                trace.log_failure()
+                if own_trace:
+                    trace.log_failure()
                 raise gemini_error
             timeout = min(timeout, left)
         try:
@@ -981,13 +989,16 @@ class ChainedProvider:
                 prompt, schema, images, timeout=timeout, trace=trace
             )
         except LLMError as error:
-            trace.log_failure()
+            if own_trace:
+                trace.log_failure()
             # The paid link's own words, which _failure_note reads ("Error
             # code: 429", "request failed"); the prefix matches none of its
             # patterns, so it cannot change the wording.
             kind = ModelUnavailable if isinstance(error, ModelUnavailable) else LLMError
             raise kind(f"Gemini unavailable, then {error}") from error
-        trace.log_answer(self._anthropic.model)
+        trace.answered_by = self._anthropic.model
+        if own_trace:
+            trace.log_answer(self._anthropic.model)
         return result
 
 

@@ -1,6 +1,5 @@
 """closet_week.py: the week call's prompt, schema and per-day validation (pure)."""
 
-import re
 from datetime import date, timedelta
 
 import closet
@@ -49,11 +48,9 @@ def good_answer(days: list[Day]) -> dict:
     return {"days": out}
 
 
-def test_the_schema_pins_the_date_to_a_bare_iso_date():
-    entry = week_schema()["properties"]["days"]["items"]
-    pattern = entry["properties"]["date"]["pattern"]
-    assert re.fullmatch(pattern, "2026-12-04")
-    assert not re.fullmatch(pattern, "2026-12-04 (Friday)")
+def test_the_schema_has_no_date_pattern_and_the_prompt_asks_for_a_bare_date():
+    date = week_schema()["properties"]["days"]["items"]["properties"]["date"]
+    assert "pattern" not in date
     assert "YYYY-MM-DD only" in week_prompt([day_for(0)])[0]
 
 

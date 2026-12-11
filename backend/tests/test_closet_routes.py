@@ -35,7 +35,7 @@ class CountingProvider:
     def __init__(self):
         self.calls = 0
 
-    async def complete_json(self, prompt, schema, images=None):
+    async def complete_json(self, prompt, schema, images=None, trace=None):
         self.calls += 1
         raise AssertionError("an upload called the model")
 

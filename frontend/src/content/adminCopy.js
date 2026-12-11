@@ -454,7 +454,7 @@ export const adminCopy = {
   },
   closetProfile: {
     planDay: 'Plan the week on',
-    planDayHelp: 'The day the Week page starts its week.',
+    planDayHelp: 'The week is planned the night before this day.',
     planBudget: 'Model calls a night for plans',
     planBudgetHelp:
       'Plans the model could not rank wait for the next night. 0 stops the retries.',

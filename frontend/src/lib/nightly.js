@@ -237,7 +237,7 @@ function days(n) {
  * A night that is not the one before the planning day (`acted: false`) is a
  * recorded run, not a missing one.
  *
- * @param {{ran_at?: string, acted?: boolean, days_full?: number, days_rules?: number, note?: string|null, ok?: boolean}|null|undefined} run
+ * @param {{ran_at?: string, acted?: boolean, days_full?: number, days_rules?: number, note?: string|null, ok?: boolean, call_failed?: boolean}|null|undefined} run
  */
 function weekRun(run) {
   if (!run) return null
@@ -246,11 +246,12 @@ function weekRun(run) {
   if (!run.acted)
     return { ...base, state: 'idle', note: run.note || 'Not planning night' }
   const planned = `${days(run.days_full ?? 0)} ranked by the model, ${days(run.days_rules ?? 0)} by rules`
-  return {
-    ...base,
-    state: 'ok',
-    note: run.note ? `${planned}. ${run.note}` : planned,
-  }
+  const note = run.note ? `${planned}. ${run.note}` : planned
+  // The run finished but the model call failed and no day was ranked: a
+  // warning (the jobs table's middle state), not an ok night.
+  if (run.call_failed && !run.days_full)
+    return { ...base, state: 'ok', degraded: true, note }
+  return { ...base, state: 'ok', note }
 }
 
 /**
@@ -294,6 +295,9 @@ function runRow(run, job, age) {
   // the model could not rank): say so rather than the schedule line.
   const base = run.note || job.quiet[run.state] || job.ok
   const summary = job.queueNote ? job.queueNote(run.queue, base) : base
+  if (run.degraded) {
+    return { ...row, summary, state: 'stale', stateWords: 'degraded' }
+  }
   return { ...row, summary, state: age(at, job.hours) }
 }
 

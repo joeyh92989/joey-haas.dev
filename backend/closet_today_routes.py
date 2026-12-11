@@ -157,7 +157,6 @@ from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
 from llm import (
     CallTrace,
-    GeminiProvider,
     Image,
     LLMError,
     LLMProvider,
@@ -879,7 +878,7 @@ def create_closet_today_router(
         `photos_used` gets True appended when the answer came from the call
         with photos, so the plan can record whether it was ranked from them.
         `answered` gets the answering model's id appended (None when the
-        provider cannot say: only the Gemini provider reports it)."""
+        provider cannot say)."""
         if provider_factory is None:
             return None, "No model is configured"
         if budget is not None:
@@ -894,10 +893,8 @@ def create_closet_today_router(
         async def call(*args: Any, **kwargs: Any) -> dict:
             """One model call, cut off at the deadline: the providers'
             timeouts are per phase, so only this bounds the whole call."""
-            trace = None
-            if isinstance(provider, GeminiProvider):
-                trace = CallTrace(len(kwargs.get("images") or []))
-                kwargs["trace"] = trace
+            trace = CallTrace(len(kwargs.get("images") or []))
+            kwargs["trace"] = trace
             try:
                 if deadline is None:
                     payload = await provider.complete_json(*args, **kwargs)
@@ -915,14 +912,12 @@ def create_closet_today_router(
                             "The model did not answer in time (run deadline)"
                         ) from error
             except LLMError:
-                if trace is not None:
-                    trace.log_failure()
+                trace.log_failure()
                 raise
-            if trace is not None:
-                # A trace given to the provider is the caller's to log.
-                trace.log_answer(trace.answered_by or "gemini")
+            # A trace given to the provider is the caller's to log.
+            trace.log_answer(trace.answered_by or "gemini")
             if answered is not None:
-                answered.append(trace.answered_by if trace is not None else None)
+                answered.append(trace.answered_by)
             return payload
 
         if out_of_time():
@@ -3055,9 +3050,21 @@ def create_closet_today_router(
                 and kept.body.get("ranked_by") == "model"
                 and kept.queue_state == OutfitPlanQueue.WAITING
             )
-            if redo or (kept is not None and kept.state != OutfitPlanState.PROJECTED):
-                # A pinned or worn row is the owner's or the record: the
-                # nightly step plans around it, never over it (#557). A model
+            full = (
+                kept is not None
+                and kept.state == OutfitPlanState.PROJECTED
+                and kept.body.get("picked_by") == "full"
+            )
+            if (
+                redo
+                or full
+                or (kept is not None and kept.state != OutfitPlanState.PROJECTED)
+            ):
+                # The week job's full pick (#560) is kept as a pinned row is:
+                # re-planning it with the quick model would overwrite it, and a
+                # failed call would turn it into a rule pick. (Weather-driven
+                # re-plans are #561.) A pinned or worn row is the owner's or the record:
+                # the nightly step plans around it, never over it (#557). A model
                 # plan waiting again is a redo (#563): the drain below asks the
                 # model for it, and a failed call must leave the plan on screen,
                 # which a chip plan stored over it would not.
@@ -3188,6 +3195,7 @@ def create_closet_today_router(
             "days_full": 0,
             "days_rules": 0,
             "model": None,
+            "call_failed": False,
             "note": "Not the night before the planning day",
         }
         if start.weekday() != profile["plan_day"]:
@@ -3278,12 +3286,14 @@ def create_closet_today_router(
                 trace.log_failure()
                 logger.warning("closet week model call failed: %s", error)
                 summary["note"] = _failure_note(str(error))
+                summary["call_failed"] = True
             except Exception as error:  # a malformed answer must not stop the job
                 logger.exception("closet week answer unusable")
                 summary["note"] = (
                     f"The model’s answer couldn’t be read ({type(error).__name__})"
                 )
-        days_full = changed = 0
+                summary["call_failed"] = True
+        days_full = changed = emptied = 0
         for verdict, day in zip(verdicts, asked, strict=False):
             if not verdict["ok"]:
                 continue
@@ -3300,17 +3310,25 @@ def create_closet_today_router(
                 chosen=verdict["outfits"],
                 answered_by=model,
             )
+            if body["lead"] is None:
+                emptied += 1  # nothing fits the day any more
             # `auto`: a day pinned or worn during the call is the owner's.
-            if body["lead"] is not None and await store(session, body, auto=True):
+            elif await store(session, body, auto=True):
                 days_full += 1
             else:
                 changed += 1
         summary["model"] = model
         summary["days_full"] = days_full
         summary["days_rules"] = len(asked) - days_full - changed
+        notes = []
         if changed:
             noun = "day was" if changed == 1 else "days were"
-            summary["note"] = f"{changed} {noun} pinned or worn during the call"
+            notes.append(f"{changed} {noun} pinned or worn during the call")
+        if emptied:
+            noun = "day has" if emptied == 1 else "days have"
+            notes.append(f"{emptied} {noun} nothing that fits any more")
+        if notes:
+            summary["note"] = "; ".join(notes)
         elif verdicts and not days_full:
             summary["note"] = "No day of the answer held up"
         await _write_week_status(session, summary)

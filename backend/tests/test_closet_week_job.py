@@ -139,7 +139,16 @@ async def test_not_the_night_before_plan_day_only_writes_status(
     assert await rows(sessionmaker_for_test) == []
     saved = await status(sessionmaker_for_test)
     assert saved["acted"] is False and saved["note"]
-    assert set(saved) == {"ran_at", "acted", "days_full", "days_rules", "model", "note"}
+    assert set(saved) == {
+        "ran_at",
+        "acted",
+        "days_full",
+        "days_rules",
+        "model",
+        "call_failed",
+        "note",
+    }
+    assert saved["call_failed"] is False
 
 
 async def test_planning_night_makes_one_call_and_stores_the_week_as_full(
@@ -158,6 +167,7 @@ async def test_planning_night_makes_one_call_and_stores_the_week_as_full(
         assert iso(offset) in prompt
     body = response.json()
     assert (body["acted"], body["days_full"], body["days_rules"]) == (True, 7, 0)
+    assert body["call_failed"] is False
     assert body["model"] == MODEL
     found = await rows(sessionmaker_for_test)
     assert [r.day for r in found] == [START + timedelta(days=n) for n in range(7)]
@@ -213,6 +223,7 @@ async def test_no_answer_leaves_the_rule_week_queued_with_no_strikes(
     body = response.json()
     assert (body["acted"], body["days_full"], body["model"]) == (True, 0, None)
     assert body["note"]
+    assert body["call_failed"] is True
     found = await rows(sessionmaker_for_test)
     assert len(found) == 7
     for row in found:
@@ -372,3 +383,43 @@ async def test_a_quick_plan_records_the_model_that_answered(sessionmaker_for_tes
         r for r in await rows(sessionmaker_for_test) if r.body["ranked_by"] == "model"
     )
     assert first.body["picked_by"] == "quick" and first.body["answered_by"] == MODEL
+
+
+async def test_the_nightly_plan_keeps_the_weeks_full_pick_for_tomorrow(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    week = WeekProvider()
+    quick = FakeProvider()
+    async with week_client(sessionmaker_for_test, week, quick=quick) as client:
+        assert (await client.post("/api/closet/jobs/week")).status_code == 200
+        before = (await rows(sessionmaker_for_test))[0]
+        assert before.body["picked_by"] == "full"
+        outfit = before.body["lead"]["garments"]
+        planned_at = before.planned_at
+        summary = (await client.post("/api/closet/jobs/plan")).json()
+    after = (await rows(sessionmaker_for_test))[0]
+    assert after.day == START
+    assert after.body["picked_by"] == "full"
+    assert after.body["lead"]["garments"] == outfit
+    assert after.planned_at == planned_at
+    # Counted as planned, and the plan job asked the model for every chip but
+    # that one.
+    kept = [p for p in summary["plans"] if p["occasion"] == after.occasion]
+    assert [p["ranked_by"] for p in kept] == ["model"]
+    assert len(quick.calls) == len(summary["plans"]) - 1
+
+
+async def test_try_now_and_the_drain_leave_a_full_row_alone(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    week = WeekProvider()
+    quick = FakeProvider()
+    async with week_client(sessionmaker_for_test, week, quick=quick) as client:
+        await client.post("/api/closet/jobs/week")
+        before = (await rows(sessionmaker_for_test))[0]
+        target = {"day": START.isoformat(), "occasion": before.occasion, "bike": False}
+        # The target is drained first only when it is waiting; a full row is not.
+        await client.post("/api/closet/plans/queue/run", json=target)
+    after = (await rows(sessionmaker_for_test))[0]
+    assert after.body == before.body
+    assert quick.calls == []

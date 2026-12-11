@@ -336,13 +336,15 @@ class NightlyQueueOut(QueueRunOut):
 class WeekJobOut(BaseModel):
     """`POST /jobs/week`: the summary it also stores as `week.last_run`
     (#560). `acted` is false on a night that is not the one before the
-    planning day; `model` is the model that answered the week call."""
+    planning day; `model` is the model that answered the week call;
+    `call_failed` is true when the call raised or its answer was unreadable."""
 
     ran_at: str
     acted: bool
     days_full: int
     days_rules: int
     model: str | None
+    call_failed: bool = False
     note: str | None
 
 
