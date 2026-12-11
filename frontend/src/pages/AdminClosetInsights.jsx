@@ -21,7 +21,7 @@ import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
 /** The rotation window shown first, in days. */
 const DEFAULT_WINDOW = '30'
 
-/** The colour families that have a --gc-* swatch token (styles/tokens.css). */
+/** The color families that have a --gc-* swatch token (styles/tokens.css). */
 const FAMILIES = new Set([
   'black',
   'white',
@@ -59,7 +59,7 @@ function GarmentLink({ garment }) {
   )
 }
 
-/** A colour's swatch, drawn only for a family with a token. */
+/** A color's swatch, drawn only for a family with a token. */
 function Swatch({ color }) {
   const known = FAMILIES.has(color)
   return (

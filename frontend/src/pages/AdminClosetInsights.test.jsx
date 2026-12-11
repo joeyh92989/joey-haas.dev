@@ -133,7 +133,7 @@ describe('AdminClosetInsights', () => {
       'Least worn',
       'Gaps',
       'By category',
-      'By colour',
+      'By color',
     ]) {
       expect(card(name)).toBeInTheDocument()
     }
@@ -360,7 +360,7 @@ describe('AdminClosetInsights', () => {
       name: 'Active pieces by category',
     })
     expect(within(category).getByText('Not set')).toBeInTheDocument()
-    const color = screen.getByRole('list', { name: 'Active pieces by colour' })
+    const color = screen.getByRole('list', { name: 'Active pieces by color' })
     expect(within(color).getByText('Not set')).toBeInTheDocument()
     expect(within(color).queryByText('unknown')).toBeNull()
   })

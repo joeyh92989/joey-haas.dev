@@ -131,10 +131,10 @@ export const INSIGHTS = {
   },
   distribution: {
     categoryTitle: 'By category',
-    colorTitle: 'By colour',
+    colorTitle: 'By color',
     span: 'active pieces now',
     category: 'Active pieces by category',
-    color: 'Active pieces by colour',
+    color: 'Active pieces by color',
   },
   empty: {
     noPrices: 'No piece has a price yet.',
