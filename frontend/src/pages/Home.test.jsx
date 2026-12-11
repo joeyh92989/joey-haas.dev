@@ -48,7 +48,10 @@ describe('Home', () => {
     expect(document.querySelectorAll('.h-card')).toHaveLength(1)
     expect(card).toContainElement(screen.getByRole('heading', { level: 1 }))
     expect(card.querySelector('.p-name')).toHaveTextContent('Joey Haas')
-    expect(card.querySelector('.u-url')).toHaveAttribute('href', profile.github)
+    expect(card.querySelector('a.u-url')).toHaveAttribute(
+      'href',
+      profile.github,
+    )
     expect(card.querySelector('.u-email')).toBeNull()
     // No photo is on the hero, so none is claimed.
     expect(card.querySelector('.u-photo')).toBeNull()
@@ -336,5 +339,17 @@ describe('Home', () => {
       'href',
       '/resume.pdf',
     )
+  })
+
+  it('carries the site url first in the h-card and no h-* class but h-card', () => {
+    renderHome()
+    const card = document.querySelector('.h-card')
+    const first = card.querySelector('data.u-url.u-uid')
+    expect(first).toHaveAttribute('value', profile.siteUrl)
+    expect(card.querySelector('.u-url, .u-uid')).toBe(first)
+    // Tailwind's h-full and friends would parse as mf2 roots.
+    for (const el of [card, ...card.querySelectorAll('*')]) {
+      for (const cls of el.classList) expect(cls).not.toMatch(/^h-(?!card$)/)
+    }
   })
 })

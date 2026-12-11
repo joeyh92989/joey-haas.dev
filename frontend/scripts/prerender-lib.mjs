@@ -267,7 +267,8 @@ export function publicRoutes({
     [spine.next.path]: { legacy: true },
     [spine.how.path]: { legacy: true },
     '/now': { feed: SPINE_FEED },
-    '/': { jsonLd: homeJsonLd() },
+    '/': { jsonLd: homeJsonLd(), hcard: true },
+    '/about': { hcard: true },
   }
   const routes = STATIC_PAGES.map((entry) => ({
     ...page(entry.path, entry.headTitle, entry.description),
@@ -504,6 +505,10 @@ export function headTags(route) {
       `<link rel="alternate" type="application/rss+xml" title="${escapeHtml(route.feed.title)}" href="${escapeHtml(route.feed.href)}" />`,
     )
   }
+  // The profiles that are the same person, for consumers that run no JS.
+  for (const href of [profile.github, profile.linkedin].filter(Boolean)) {
+    lines.push(`<link rel="me" href="${escapeHtml(href)}" />`)
+  }
   if (route.jsonLd) {
     // `<` would let a title close the script element.
     const json = JSON.stringify(route.jsonLd).replace(/</g, '\\u003c')
@@ -537,6 +542,37 @@ export function renderHead(html, route) {
   let out = html.replace(SHELL_TAGS[0], `${marker}\n    `)
   for (const pattern of SHELL_TAGS.slice(1)) out = out.replace(pattern, '')
   return out.replace(marker, () => headTags(route))
+}
+
+/**
+ * Writes the h-card into #root for the routes flagged `hcard` (/ and /about),
+ * so parsers that run no JavaScript see it. `hidden` stops a flash before the
+ * app boots; createRoot().render replaces it. No email.
+ *
+ * @param {string} html The shell, or renderHead()'s output.
+ * @param {object} route One of publicRoutes()'s entries.
+ * @param {string} [photo] The built URL of the About photo; left out when
+ *   not given. Used on /about only.
+ * @returns {string}
+ */
+export function withHCard(html, route, photo) {
+  if (!route.hcard) return html
+  const link = (href, extra) =>
+    `<a class="u-url"${extra} href="${escapeHtml(href)}">${escapeHtml(href)}</a>`
+  const parts = [
+    `<a class="u-url u-uid p-name" href="${escapeHtml(profile.siteUrl)}">${escapeHtml(profile.name)}</a>`,
+    ...[profile.github, profile.linkedin]
+      .filter(Boolean)
+      .map((href) => link(href, ` rel="${profile.linkRel}"`)),
+  ]
+  if (photo && route.path === '/about') {
+    parts.push(`<img class="u-photo" src="${escapeHtml(photo)}" alt="" />`)
+  }
+  const card = `<div class="h-card" hidden>${parts.join('')}</div>`
+  return html.replace(
+    '<div id="root"></div>',
+    () => `<div id="root">${card}</div>`,
+  )
 }
 
 /** The admin shell: the same page, kept out of search results. */

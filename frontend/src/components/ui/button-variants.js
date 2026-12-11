@@ -72,3 +72,17 @@ export const buttonVariants = cva(
 export function mastButton(variant = 'quiet') {
   return `${buttonVariants({ variant, size: 'sm' })} max-[700px]:min-h-11 max-[700px]:px-2 max-[700px]:text-xs max-[384px]:px-1`
 }
+
+const H_9 = '[height:2.25rem]'
+
+/**
+ * The default button for use inside an h-card (Home's hero, About): the same
+ * look, with `h-9` written as an arbitrary property, since mf2 parses any
+ * `h-*` class as a microformat root (#866).
+ *
+ * @param {string} [variant]
+ * @returns {string} Class names.
+ */
+export function buttonInCard(variant) {
+  return buttonVariants({ variant }).replace(/(^|\s)h-9(?=\s|$)/, ` ${H_9}`)
+}

@@ -184,7 +184,7 @@ describe('About', () => {
     expect(card).not.toBeNull()
     expect(document.querySelectorAll('.h-card')).toHaveLength(1)
     expect(card.querySelector('.p-name')).toHaveAttribute('value', profile.name)
-    expect(card.querySelector('.u-url')).toHaveAttribute(
+    expect(card.querySelector('a.u-url')).toHaveAttribute(
       'href',
       profile.linkedin,
     )
@@ -230,5 +230,17 @@ describe('About', () => {
     )
     const bytes = readFileSync(pdfPath)
     expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
+  })
+
+  it('carries the site url first in the h-card and no h-* class but h-card', () => {
+    render(<About />)
+    const card = document.querySelector('.h-card')
+    const first = card.querySelector('data.u-url.u-uid')
+    expect(first).toHaveAttribute('value', profile.siteUrl)
+    expect(card.querySelector('.u-url, .u-uid')).toBe(first)
+    // Tailwind's h-full and friends would parse as mf2 roots.
+    for (const el of [card, ...card.querySelectorAll('*')]) {
+      for (const cls of el.classList) expect(cls).not.toMatch(/^h-(?!card$)/)
+    }
   })
 })

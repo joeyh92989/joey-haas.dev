@@ -11,6 +11,7 @@ import {
   itemLabels,
   legacyRoutes,
   headTags,
+  withHCard,
   spineFeed,
   noindex,
   publicRoutes,
@@ -19,6 +20,7 @@ import {
   robots,
   sitemap,
 } from './prerender-lib.mjs'
+import { profile } from '../src/content/profile.js'
 import { issuePath, volumePath } from '../src/lib/spinePaths.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -986,5 +988,46 @@ describe('the audit fixes (#266 #267 #268 #269 #290)', () => {
     expect(xml).toContain('Added a page today.\nFixed it.')
     expect(xml.indexOf('2026-11-14')).toBeLessThan(xml.indexOf('2026-11-13'))
     expect(xml.match(/<item>/g)).toHaveLength(2)
+  })
+})
+
+describe('rel=me and the static h-card (#866)', () => {
+  const routes = publicRoutes({ items: [ITEM] })
+
+  it('puts rel=me links for GitHub and LinkedIn in every route head', () => {
+    for (const route of [...routes, ...legacyRoutes(routes)]) {
+      const head = headTags(route)
+      expect(head).toContain(`<link rel="me" href="${profile.github}" />`)
+      expect(head).toContain(`<link rel="me" href="${profile.linkedin}" />`)
+    }
+  })
+
+  it('writes the h-card into #root for / and /about only', () => {
+    for (const route of routes) {
+      const out = withHCard(SHELL, route, '/assets/joey-abc.jpg')
+      if (route.path === '/' || route.path === '/about') {
+        expect(out).toContain('<div class="h-card" hidden>')
+        expect(out.match(/class="h-card"/g)).toHaveLength(1)
+        expect(out).toContain(
+          'class="u-url u-uid p-name" href="https://joey-haas.dev/"',
+        )
+        expect(out).toContain(`class="u-url" rel="me" href="${profile.github}"`)
+        expect(out).toContain(
+          `class="u-url" rel="me" href="${profile.linkedin}"`,
+        )
+        expect(out).not.toMatch(/u-email|mailto:/)
+        expect(out.includes('u-photo')).toBe(route.path === '/about')
+      } else {
+        expect(out).toBe(SHELL)
+      }
+    }
+  })
+
+  it('leaves the photo out when none was resolved, and keeps #root intact', () => {
+    const about = routeAt(routes, '/about')
+    expect(withHCard(SHELL, about, undefined)).not.toContain('u-photo')
+    expect(withHCard(SHELL, about, '/assets/j.jpg')).toMatch(
+      /<div id="root"><div class="h-card" hidden>[\s\S]*<\/div><\/div>/,
+    )
   })
 })

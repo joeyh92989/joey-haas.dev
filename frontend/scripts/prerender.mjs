@@ -34,6 +34,7 @@ import {
   robots,
   sitemap,
   spineFeed,
+  withHCard,
 } from './prerender-lib.mjs'
 import { spine } from '../src/content/spine.js'
 import { parseChangelog } from '../src/lib/changelog.js'
@@ -94,8 +95,16 @@ const routes = publicRoutes({
   hidden: hiddenPathsFor(snapshotPresence(path.join(dist, 'snapshot'))),
 })
 
+// About's photo is a hashed asset; find its built URL, or leave it out.
+const photoFile = (await fs.readdir(path.join(dist, 'assets'))).find((name) =>
+  /^joey-[\w-]+\.jpg$/.test(name),
+)
+const photo = photoFile ? `/assets/${photoFile}` : undefined
+if (!photo)
+  console.warn('prerender: About photo not found, h-card has no u-photo')
+
 for (const route of routes) {
-  const html = renderHead(shell, route)
+  const html = withHCard(renderHead(shell, route), route, photo)
   await write(route.path, html)
 }
 // Pre-rename heads: written, never listed in the sitemap.

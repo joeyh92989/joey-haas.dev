@@ -4,7 +4,7 @@ import Kicker from '../components/Kicker.jsx'
 import RecordCard from '../components/RecordCard.jsx'
 import TagList from '../components/TagList.jsx'
 import { PROSE_H1, SECTION_HEAD } from '../components/prose-classes.js'
-import { buttonVariants } from '../components/ui/button-variants.js'
+import { buttonInCard } from '../components/ui/button-variants.js'
 import { awards, certifications, education } from '../content/education.js'
 import { experience } from '../content/experience.js'
 import { profile } from '../content/profile.js'
@@ -47,6 +47,7 @@ export default function About() {
 
   return (
     <div className={`about h-card ${ABOUT}`}>
+      <data className="u-url u-uid" value={profile.siteUrl} />
       <data className="p-name" value={profile.name} />
       <aside className={`about-aside ${ABOUT_ASIDE}`}>
         <img
@@ -179,7 +180,7 @@ export default function About() {
             <a
               href="/resume.pdf"
               download="Joey Haas Resume.pdf"
-              className={`${buttonVariants({ variant: 'outline' })} max-[700px]:min-h-11`}
+              className={`${buttonInCard('outline')} max-[700px]:min-h-11`}
             >
               Download the full resume (PDF)
             </a>
