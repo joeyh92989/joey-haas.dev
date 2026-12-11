@@ -4,7 +4,7 @@ import {
   CHANGES_FEED,
   SITE_STATS,
   SITE_STATS_STATUS,
-} from '../components/adminPageClasses.js'
+} from '../components/statsClasses.js'
 import BarList from '../components/BarList.jsx'
 import DayBars from '../components/DayBars.jsx'
 import LoadState from '../components/LoadState.jsx'

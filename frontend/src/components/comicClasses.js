@@ -362,3 +362,20 @@ export const STATE_PILL = {
 
 export const NEIGHBOUR_STRIP =
   'flex gap-2 list-none mb-4 overflow-x-auto pt-1 px-1 pb-2 [&>li]:min-w-0 [&>li]:[flex:0_0_76px]'
+
+// The public Book page and single-book card, moved from comicAdminClasses.js (#877).
+
+export const COMIC_VOLUME = 'grid gap-1'
+
+/** The public Book page's previous and next links draw their layout from
+ *  utilities of their own; they take only the name's colour on hover and focus
+ *  from here. */
+export const EDITION_NEIGHBOUR_HOVER =
+  '[&:hover_strong]:text-(--accent-text) [&:focus-visible_strong]:text-(--accent-text)'
+
+export const SINGLE_BOOK = '[align-items:flex-start] flex flex-wrap gap-4'
+
+export const SINGLE_BOOK_COVER = 'flex-[0_0_7rem]'
+
+export const SINGLE_BOOK_TEXT =
+  'flex-[1_1_14rem] min-w-0 [&_p]:mt-2 [&_p]:mb-0 [&_p]:mx-0'

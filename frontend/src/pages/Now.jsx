@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NOW_FINISHED } from '../components/sharedClasses.js'
+import { NOW_FINISHED, NOW_RSS } from '../components/sharedClasses.js'
 import { Link } from 'react-router'
 import RecordCard from '../components/RecordCard.jsx'
 import { PROSE_H1, SECTION_HEAD } from '../components/prose-classes.js'
@@ -15,7 +15,6 @@ import { readSnapshot } from '../lib/snapshot.js'
 import { itemPath, itemRowPath } from '../lib/spinePaths.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { MONTH_YEAR as MONTH, DAY_YEAR as DAY } from '../lib/formatDate.js'
-import { NOW_RSS } from '../components/adminFormClasses.js'
 
 /** A dated row: a hairline under each, so a list reads as a ledger. */
 const ROW = 'border-b border-line-card py-3'

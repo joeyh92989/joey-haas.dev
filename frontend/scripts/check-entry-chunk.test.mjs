@@ -1,5 +1,12 @@
+// @vitest-environment node
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
+  ADMIN_CLASS_CHUNKS,
+  EAGER_PAGES,
+  PUBLIC_CHUNKS,
   adminLeaks,
   chunkName,
   entryChunkPath,
@@ -65,5 +72,78 @@ describe('check-entry-chunk', () => {
       'WebGLRenderer',
     ])
     expect(findThreeMarkers('const x = 1')).toEqual([])
+  })
+
+  const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+
+  it('lists every lazy public page of App.jsx (#877)', () => {
+    const lazyPages = [
+      ...app.matchAll(/lazy\(\(\) =>\s*import\('\.\/pages\/(\w+)\.jsx'\)/g),
+    ].map((m) => m[1])
+    const publicPages = lazyPages.filter(
+      (name) => !name.startsWith('Admin') && name !== 'PlayNext',
+    )
+    expect(publicPages.length).toBeGreaterThan(10)
+    expect(PUBLIC_CHUNKS).toEqual(expect.arrayContaining(publicPages))
+  })
+
+  it('lists every eager page of App.jsx (#877)', () => {
+    const eager = [
+      ...app.matchAll(/^import \w+ from '\.\/pages\/(\w+)\.jsx'/gm),
+    ].map((m) => m[1])
+    expect([...EAGER_PAGES].sort()).toEqual(eager.sort())
+  })
+
+  it('lists every admin-only class module that exists (#877)', () => {
+    const modules = readdirSync(new URL('../src/components', import.meta.url))
+    for (const name of ADMIN_CLASS_CHUNKS)
+      expect(modules).toContain(`${name}.js`)
+    for (const name of [
+      'adminPageClasses',
+      'adminFormClasses',
+      'comicAdminClasses',
+    ])
+      expect(ADMIN_CLASS_CHUNKS).toContain(name)
+  })
+
+  /**
+   * The admin class modules a source file reaches through static imports.
+   * The built-chunk check cannot see an eager page's leak: Rollup puts a module
+   * the entry and a lazy page both import into the entry chunk itself, so no
+   * chunk of that module's name exists to find. The source graph can.
+   */
+  function sourceLeaks(root) {
+    const src = fileURLToPath(new URL('../src', import.meta.url))
+    const found = []
+    const seen = new Set([root])
+    const queue = [root]
+    while (queue.length > 0) {
+      const file = queue.shift()
+      const text = readFileSync(join(src, file), 'utf8')
+      for (const m of text.matchAll(
+        /(?:\bimport|\bfrom)\s*['"](\.[^'"]+)['"]/g,
+      )) {
+        const rel = normalize(join(dirname(file), m[1]))
+        const abs = join(src, rel)
+        if (!existsSync(abs) || statSync(abs).isDirectory()) continue
+        const name = rel.replace(/^.*\//, '').replace(/\.jsx?$/, '')
+        if (ADMIN_CLASS_CHUNKS.includes(name)) found.push(`${rel} <- ${file}`)
+        else if (/\.jsx?$/.test(rel) && !seen.has(rel)) {
+          seen.add(rel)
+          queue.push(rel)
+        }
+      }
+    }
+    return found
+  }
+
+  it('reaches no admin class module from App.jsx, its eager pages or a public page (#877)', () => {
+    const roots = [
+      'App.jsx',
+      ...EAGER_PAGES.map((name) => `pages/${name}.jsx`),
+      ...PUBLIC_CHUNKS.map((name) => `pages/${name}.jsx`),
+    ]
+    const leaks = roots.flatMap((root) => sourceLeaks(root))
+    expect([...new Set(leaks)]).toEqual([])
   })
 })

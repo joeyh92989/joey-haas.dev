@@ -120,3 +120,25 @@ export const OWNER_NOTE = 'm-0 mb-2 text-xs text-muted-foreground'
 /** The root of a detail page: a word with no break points (a 62-character
  *  title, a long tag) wraps inside its box rather than widening the page. */
 export const PAGE_WRAP = '[overflow-wrap:anywhere]'
+
+// The playthroughs block on the item page and its table, moved from
+// adminPageClasses.js (#877).
+
+/** A detail section's top rule and its small uppercase heading. */
+export const SECTION_BOX = 'mt-4 border-t border-t-(--line) pt-4'
+export const SECTION_HEAD =
+  '[:where(&_h2)]:text-[0.8125rem] [:where(&_h2)]:tracking-[0.04em] [:where(&_h2)]:uppercase'
+
+/** The status control and the runs table under it. */
+export const ITEM_PLAYTHROUGHS = `${SECTION_BOX} ${SECTION_HEAD} [:where(&_h2)]:mb-2`
+
+/** Positioned, so an absolutely placed visually-hidden header label is
+ *  clipped by this scroller and cannot widen the page. Scroll padding keeps a
+ *  focused control's ring whole at the scroller's edge. */
+export const PLAYTHROUGHS_WRAP =
+  'relative overflow-x-auto [scroll-padding-inline:var(--space-4)]'
+
+export const PLAYTHROUGHS_TABLE =
+  'w-full border-collapse text-[0.8125rem] [:where(&_th)]:border-b [:where(&_th)]:border-b-(--line) [:where(&_th)]:py-2 [:where(&_th)]:pr-2 [:where(&_th)]:pl-0 [:where(&_th)]:text-left [:where(&_th)]:whitespace-nowrap [:where(&_td)]:border-b [:where(&_td)]:border-b-(--line) [:where(&_td)]:py-2 [:where(&_td)]:pr-2 [:where(&_td)]:pl-0 [:where(&_td)]:text-left [:where(&_td)]:whitespace-nowrap [:where(&_th)]:font-medium [:where(&_th)]:text-(--text-3) [:where(&_.mono)]:font-mono'
+
+export const PLAYTHROUGHS_NOTE = 'mt-2 text-[0.8125rem]'

@@ -19,10 +19,6 @@ export const ITEM_TABLE_WRAP = 'relative [overflow-x:auto]'
 export const FULL_ADD_FORM =
   '[margin-block:var(--space-4)] [&_summary]:cursor-pointer [&_summary]:[padding-block:var(--space-2)] [&_summary]:font-semibold'
 
-export const LOAD_STATE = 'items-center flex flex-wrap gap-3 [&_p]:m-0'
-
-export const NOW_RSS = 'mt-3'
-
 export const CONFIRM_DETAIL =
   'text-(--text-2) flex-[1_1_100%] text-[0.8125rem] leading-[1.4]'
 

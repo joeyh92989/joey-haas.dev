@@ -3,11 +3,11 @@ import {
   ITEM_DETAIL,
   ITEM_DETAIL_COVER,
   ITEM_DETAIL_LINK,
-  ITEM_PLAYTHROUGHS,
   ITEM_RELINK,
   ITEM_STATUS_CONTROL,
   REGISTRY_LINE,
 } from '../components/adminPageClasses.js'
+import { ITEM_PLAYTHROUGHS } from '../components/detail-classes.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'

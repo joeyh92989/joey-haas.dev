@@ -81,3 +81,14 @@ export const CLAMP_6 = 'line-clamp-6'
 export const ITEM_TTB = 'flex items-baseline justify-between gap-2'
 export const ITEM_TILE_FIGURE =
   'text-(--text) text-[length:var(--fs-16)] tabular-nums'
+
+// Moved from the admin class modules (#877): the load state, the Now RSS line
+// and the replay tag are drawn on public pages, so they live in a public module.
+
+export const LOAD_STATE = 'items-center flex flex-wrap gap-3 [&_p]:m-0'
+
+export const NOW_RSS = 'mt-3'
+
+/** After a replayed finish's title on Now and the review pages. */
+export const AGAIN_TAG =
+  'ml-[0.15rem] text-(--text-2) text-[0.75rem] font-medium font-mono'

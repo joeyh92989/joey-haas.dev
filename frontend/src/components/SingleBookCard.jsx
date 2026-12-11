@@ -4,12 +4,12 @@ import { spine } from '../content/spine.js'
 import { volumePath } from '../lib/spinePaths.js'
 import CoverImage from './CoverImage.jsx'
 import StatePill from './StatePill.jsx'
-import { ITEM_CARD } from './comicClasses.js'
 import {
+  ITEM_CARD,
   SINGLE_BOOK,
   SINGLE_BOOK_COVER,
   SINGLE_BOOK_TEXT,
-} from './comicAdminClasses.js'
+} from './comicClasses.js'
 
 const BOOKS = spine.comics.books
 const VOLUME = spine.comics.volume

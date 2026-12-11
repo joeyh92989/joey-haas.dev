@@ -39,8 +39,6 @@ export const EDITION_LINK_HITS =
 export const EDITION_LINK_HIT =
   'items-center bg-(--surface) border border-(--line) rounded-[6px] text-(--text) cursor-pointer flex [font:inherit] gap-2 py-1 px-2 text-left w-full [&:hover]:border-(--accent) focus-visible:border-(--accent) [&_img]:h-10 [&_img]:object-cover [&_img]:w-[27px]'
 
-export const COMIC_VOLUME = 'grid gap-1'
-
 export const ADMIN_COMIC_HEAD =
   '[align-items:start] grid gap-6 grid-cols-[7.5rem_minmax(0,1fr)] mb-6 [@media(max-width:480px)]:gap-4 [@media(max-width:480px)]:grid-cols-[4.5rem_minmax(0,1fr)]'
 
@@ -94,16 +92,3 @@ export const ADMIN_COLLECT_RANGE =
 
 export const ADMIN_VOLUME_MOVE =
   '[align-items:end] flex flex-wrap gap-y-2 gap-x-3'
-
-export const SINGLE_BOOK = '[align-items:flex-start] flex flex-wrap gap-4'
-
-export const SINGLE_BOOK_COVER = 'flex-[0_0_7rem]'
-
-export const SINGLE_BOOK_TEXT =
-  'flex-[1_1_14rem] min-w-0 [&_p]:mt-2 [&_p]:mb-0 [&_p]:mx-0'
-
-/** The public Book page's previous and next links draw their layout from
- *  utilities of their own; they take only the name's colour on hover and focus
- *  from here. */
-export const EDITION_NEIGHBOUR_HOVER =
-  '[&:hover_strong]:text-(--accent-text) [&:focus-visible_strong]:text-(--accent-text)'
