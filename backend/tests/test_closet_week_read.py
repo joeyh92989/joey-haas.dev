@@ -453,3 +453,27 @@ async def test_a_row_naming_a_hamper_piece_reads_stale_laundry(
         tue = by_day((await client.get("/api/closet/week")).json())[iso(0)]
     assert tue["state"] == state
     assert tue["stale"] == stale
+
+
+async def test_a_pinned_row_with_a_hamper_alternative_only_is_not_stale(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        assert (await plan_week(client, 0, 1)).status_code == 200
+        await client.post(f"/api/closet/plans/{iso(0)}/pin", json={"pinned": True})
+    async with sessionmaker_for_test() as session:
+        row = (await session.scalars(select(OutfitPlan))).one()
+        lead = {g["id"] for g in row.body["lead"]["garments"]}
+        alt = next(
+            g["id"]
+            for a in row.body["alternatives"]
+            for g in a["garments"]
+            if g["id"] not in lead
+        )
+        garment = await session.get(Garment, uuid.UUID(alt))
+        garment.in_hamper_since = datetime(2026, 11, 9, 20, tzinfo=UTC)
+        await session.commit()
+    async with read_client(sessionmaker_for_test) as client:
+        tue = by_day((await client.get("/api/closet/week")).json())[iso(0)]
+    assert (tue["state"], tue["stale"]) == ("pinned", None)

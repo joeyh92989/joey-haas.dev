@@ -1076,3 +1076,29 @@ async def test_wore_this_still_accepts_a_hamper_piece(sessionmaker_for_test):
     async with sessionmaker_for_test() as session:
         garment = await session.get(Garment, uuid.UUID(ids["navy oxford"]))
     assert garment.in_hamper_since is not None  # wearing does not wash it
+
+
+def _alternative_only_piece(plan):
+    lead = {g["id"] for g in plan["lead"]["garments"]}
+    return next(
+        g["id"]
+        for alt in plan["alternatives"]
+        for g in alt["garments"]
+        if g["id"] not in lead
+    )
+
+
+async def test_today_keeps_a_pinned_row_whose_only_hamper_piece_is_an_alternative(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        first = (await plan_week(client, 0, 1)).json()["days"]
+        await pin(client, 0)
+        await _hamper(sessionmaker_for_test, _alternative_only_piece(first[0]["plan"]))
+        today = (await client.get("/api/closet/today")).json()
+    assert today["planned_just_now"] is False
+    assert day_top({"plan": today["plan"]}) == day_top(first[0])
+    assert (await tomorrow_row(sessionmaker_for_test, 0)).state == (
+        OutfitPlanState.PINNED
+    )

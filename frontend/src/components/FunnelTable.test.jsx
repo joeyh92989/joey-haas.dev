@@ -37,6 +37,7 @@ describe('funnelTable', () => {
     expect(t.rows.map((r) => `${r.kind}:${r.key}`)).toEqual([
       'total:total',
       'stage:turned_down',
+      'stage:laundry',
       'stage:held',
       'stage:season',
       'stage:formality',
@@ -59,6 +60,7 @@ describe('funnelTable', () => {
     // outer, mid, top, bottom, shoes
     expect(counts('total', 'total')).toEqual([3, 2, 13, 7, 3])
     expect(counts('stage', 'turned_down')).toEqual([3, 2, 12, 7, 3])
+    expect(counts('stage', 'laundry')).toEqual([3, 2, 12, 7, 3])
     expect(counts('stage', 'held')).toEqual([null, null, 11, null, null])
     expect(counts('stage', 'season')).toEqual([3, 2, 10, 6, 3])
     expect(counts('stage', 'formality')).toEqual([3, 1, 8, 6, 3])
@@ -68,6 +70,32 @@ describe('funnelTable', () => {
     expect(counts('relaxed', 'formality')).toEqual([null, 2, null, null, null])
     expect(counts('relaxed', 'untagged')).toEqual([2, null, null, null, null])
     expect(counts('pool', 'pool')).toEqual([2, 2, 6, 4, 2])
+  })
+
+  it('shows the laundry row and its cuts add up with a hamper piece', () => {
+    const hamper = {
+      funnel: {
+        top: {
+          total: 14,
+          stages: [
+            { rule: 'turned_down', count: 13 },
+            { rule: 'laundry', count: 12 },
+            { rule: 'held', count: 11 },
+          ],
+          relaxed: [],
+          pool: 11,
+          short: false,
+        },
+      },
+    }
+    const t = funnelTable(hamper)
+    const row = (key) => t.rows.find((r) => r.key === key && r.kind === 'stage')
+    expect(row('laundry').cells[0]).toEqual({ count: 12, cut: 1 })
+    const cuts = ['turned_down', 'laundry', 'held'].map(
+      (k) => row(k).cells[0].cut,
+    )
+    expect(cuts).toEqual([1, 1, 1])
+    expect(14 - cuts.reduce((a, b) => a + b)).toBe(11)
   })
 
   it('counts what each rule removed against the stage before it', () => {
