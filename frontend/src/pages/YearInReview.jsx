@@ -9,6 +9,8 @@ import AgainTag from '../components/AgainTag.jsx'
 import Rating from '../components/Rating.jsx'
 import SpineHeader from '../components/SpineHeader.jsx'
 import PageHeader from '../components/PageHeader.jsx'
+import SaveCardButton from '../components/SaveCardButton.jsx'
+import { libraryCard } from '../content/libraryCard.js'
 import StatTile, { StatTiles } from '../components/StatTile.jsx'
 import { buttonVariants } from '../components/ui/button-variants.js'
 import {
@@ -127,6 +129,22 @@ export default function YearInReview() {
       <PageHeader
         title={`${year} in review`}
         className="mt-5 [&_h1]:[overflow-wrap:anywhere]"
+        actions={
+          review.count > 0 && (
+            <SaveCardButton
+              fileName={libraryCard.yearFile(year)}
+              draw={(mod) =>
+                mod.renderYearCard({
+                  year,
+                  count: review.count,
+                  averageRating: review.averageRating,
+                  topFinishes: highlights.topFinishes,
+                  favouriteTags: highlights.favouriteTags,
+                })
+              }
+            />
+          )
+        }
       />
 
       {/* Shown whenever another year has finishes: in January the redirect

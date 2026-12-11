@@ -116,6 +116,24 @@ describe('YearInReview', () => {
     ).toBeInTheDocument()
   })
 
+  it('offers Save card in the title row when the year has a finish', () => {
+    answer.value = { data: ITEMS, live: true, failed: false }
+    renderAt('/shelf/year/2026')
+    const button = screen.getByRole('button', { name: 'Save card' })
+    expect(button).toBeInTheDocument()
+    expect(
+      within(
+        screen.getByRole('heading', { level: 1 }).closest('header'),
+      ).getByRole('button', { name: 'Save card' }),
+    ).toBe(button)
+  })
+
+  it('offers no Save card for a year with no finishes', () => {
+    answer.value = { data: ITEMS, live: true, failed: false }
+    renderAt('/shelf/year/2023')
+    expect(screen.queryByRole('button', { name: 'Save card' })).toBeNull()
+  })
+
   it('draws no strip for a year with no finishes', () => {
     answer.value = { data: [ITEMS[1]], live: true, failed: false }
     renderAt('/shelf/year/2026')

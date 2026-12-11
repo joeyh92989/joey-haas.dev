@@ -27,6 +27,8 @@ import { ShelfTrail } from '../components/ShelfByline.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import RecordCard from '../components/RecordCard.jsx'
 import RecordHeader from '../components/RecordHeader.jsx'
+import SaveCardButton from '../components/SaveCardButton.jsx'
+import { libraryCard } from '../content/libraryCard.js'
 import FactsRail, { FACTS_PANEL } from '../components/FactsRail.jsx'
 import ActivityPanel from '../components/ActivityPanel.jsx'
 import OnTheseLists from '../components/OnTheseLists.jsx'
@@ -100,7 +102,7 @@ import { adminItemPath, runWords, STATUS_LABEL } from '../lib/shelf.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import StatTile, { StatTiles } from '../components/StatTile.jsx'
 import NotFound from './NotFound.jsx'
-import { isItemId, itemPath } from '../lib/spinePaths.js'
+import { isItemId, itemKey, itemPath } from '../lib/spinePaths.js'
 import { useLiveRead } from '../lib/useLiveRead.js'
 import { SAVED_NOT_REFRESHED, WAKING } from '../content/status.js'
 import { useElapsed } from '../lib/useElapsed.js'
@@ -1000,17 +1002,27 @@ function GameSheet({
         </p>
       )}
       <RecordHeader item={item} statusWords={statusInWords(item)}>
-        {signedIn && (
-          <Link
-            to={adminItemPath(item)}
-            className={cx(
-              'item-edit mt-3',
-              buttonVariants({ variant: 'outline', size: 'sm' }),
-              PHONE_TARGET,
+        {(item.type === 'game' || signedIn) && (
+          <div className="item-actions mt-3 flex flex-wrap items-center gap-2">
+            {item.type === 'game' && (
+              <SaveCardButton
+                fileName={libraryCard.gameFile(itemKey(item))}
+                draw={(mod) => mod.renderLibraryCard(item)}
+              />
             )}
-          >
-            Edit
-          </Link>
+            {signedIn && (
+              <Link
+                to={adminItemPath(item)}
+                className={cx(
+                  'item-edit',
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
+                  PHONE_TARGET,
+                )}
+              >
+                Edit
+              </Link>
+            )}
+          </div>
         )}
       </RecordHeader>
       <div className="item-body mb-4 grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-4 max-[900px]:grid-cols-1">

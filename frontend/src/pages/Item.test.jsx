@@ -759,6 +759,23 @@ describe('Item', () => {
     )
   })
 
+  it('offers Save card on a game, beside Edit when signed in', async () => {
+    stubItem()
+    await renderReady({ signedIn: true })
+    expect(
+      screen.getByRole('button', { name: 'Save card' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument()
+  })
+
+  it('offers Save card to a visitor who is not signed in', async () => {
+    stubItem()
+    await renderReady()
+    expect(
+      screen.getByRole('button', { name: 'Save card' }),
+    ).toBeInTheDocument()
+  })
+
   // The layout already knows; the page must not ask the API again.
   it('shows no edit link, and makes no session check, when signed out', async () => {
     const fetch = stubItem()
@@ -1640,6 +1657,11 @@ describe('Item title kinds', () => {
     expect(heads()).not.toContain('Books')
     expect(heads()).not.toContain('Issues')
     expect(screen.getByRole('region', { name: 'What’s next' })).toBeTruthy()
+  })
+
+  it('offers no Save card on a comic', async () => {
+    await open(runTitle)
+    expect(screen.queryByRole('button', { name: 'Save card' })).toBeNull()
   })
 
   it('treats a body from before kind, volumes and slots as a run', async () => {
