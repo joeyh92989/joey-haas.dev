@@ -38,7 +38,12 @@ async function pick(page, title) {
   const field = page.getByLabel('Add a game from my shelf')
   await field.fill(title)
   await page.getByRole('button', { name: `Add ${title}` }).click()
-  await field.fill('')
+  // Wait for the pick to land: the fifth hides the search, and a fill on a
+  // field that is going away waits out the test.
+  await expect(
+    page.getByRole('button', { name: `Remove ${title}` }),
+  ).toBeVisible()
+  if (await field.isVisible()) await field.fill('')
 }
 
 const matchLinks = (page) =>
