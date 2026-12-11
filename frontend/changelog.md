@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-11
 
+- [Colophon](/colophon): the architecture figure's steps now link to where the site says more (the nightly rebuild, what stays private, the figures), and hovering or focusing a step lights its arrow in the drawing.
 - Closet: a piece now has a "Price paid" field on its edit form. Leave it blank and the price from the store link is used, which is what cost per wear will read.
 - [Daily game](/daily): missed days can now be played as practice. Under a finished board, pick one of the last seven days or any date back to day one; practice results are kept on their own and never touch your streak.
 - [Taste Match](/shelf/taste): pick 3 to 5 games from my shelf and see how much their tags overlap, as a score and a grid of who has which tag, with three more games from the shelf that fit. The link keeps your picks, so you can send them.

@@ -36,7 +36,13 @@ export const ARCH_NODE_STROKE = {
 export const ARCH_NAME = 'fill-(--text) text-[0.875rem] font-semibold'
 export const ARCH_SUB = 'fill-(--text-2) text-[0.75rem]'
 export const ARCH_EDGE = 'fill-none stroke-(--text-3) stroke-[1.5]'
+/** The edge and badge of the step being hovered or focused. Instant, so no
+ *  motion to gate. --accent on --surface is 3.49 dark / 6.46 light (3:1 needed). */
+export const ARCH_EDGE_ACTIVE = 'fill-none stroke-(--accent) stroke-[3]'
+export const ARCH_BADGE_ACTIVE =
+  '[&_circle]:stroke-(--text) [&_circle]:stroke-2'
 export const ARCH_HEAD = 'fill-(--text-3)'
+export const ARCH_HEAD_ACTIVE = 'fill-(--accent)'
 export const ARCH_BADGE =
   '[&_circle]:fill-(--accent) [&_text]:fill-(--accent-ink) [&_text]:text-[0.75rem] [&_text]:font-bold'
 
@@ -44,6 +50,8 @@ export const ARCH_CAPTION = {
   figcaption: 'text-(--text-2) text-[0.875rem] mt-3',
   list: 'mt-2 mb-0 mx-0 list-decimal pl-4',
   item: '[&:not(:first-child)]:mt-1',
+  // Colour alone cannot mark a link (WCAG 1.4.1); matches base.css's prose links.
+  link: 'text-current underline decoration-1 underline-offset-[0.18em]',
 }
 
 /** A project's hero: both themes' screenshots are in the markup, one is drawn.

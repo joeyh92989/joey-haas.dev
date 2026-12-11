@@ -1,10 +1,15 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { architecture } from '../content/architecture.js'
 import {
   ARCH,
   ARCH_BADGE,
+  ARCH_BADGE_ACTIVE,
   ARCH_CAPTION,
   ARCH_EDGE,
+  ARCH_EDGE_ACTIVE,
   ARCH_HEAD,
+  ARCH_HEAD_ACTIVE,
   ARCH_NAME,
   ARCH_NODE,
   ARCH_NODE_FILL,
@@ -48,8 +53,14 @@ function Node({ x, y, w, h, name, sub, snapshot = false }) {
  * themes), in a `<figure>` whose caption carries the same facts as a numbered
  * list. The SVG is `role="img"`, so its children are presentational and the
  * list is the real text alternative. Words live in `content/architecture.js`.
+ * Steps match edges by index: hovering or focusing within a step lights its
+ * edge and badge (instant, so reduced motion needs nothing). The links live
+ * in the list, never in the SVG.
  */
 export default function ArchitectureFigure() {
+  const [hovered, setHovered] = useState(null)
+  const [focused, setFocused] = useState(null)
+  const active = hovered ?? focused
   return (
     <figure className={`arch ${ARCH}`}>
       <svg
@@ -64,8 +75,9 @@ export default function ArchitectureFigure() {
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
-            markerWidth="7"
-            markerHeight="7"
+            markerUnits="userSpaceOnUse"
+            markerWidth="10.5"
+            markerHeight="10.5"
             orient="auto-start-reverse"
           >
             <path
@@ -73,17 +85,40 @@ export default function ArchitectureFigure() {
               d="M0 0 L10 5 L0 10 z"
             />
           </marker>
+          <marker
+            id="arch-head-active"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerUnits="userSpaceOnUse"
+            markerWidth="10.5"
+            markerHeight="10.5"
+            orient="auto-start-reverse"
+          >
+            <path
+              className={`arch__head ${ARCH_HEAD_ACTIVE}`}
+              d="M0 0 L10 5 L0 10 z"
+            />
+          </marker>
         </defs>
-        {EDGES.map((edge, index) => (
-          <path
-            key={edge.d}
-            className={`arch__edge ${ARCH_EDGE}`}
-            d={edge.d}
-            markerEnd="url(#arch-head)"
-            markerStart={edge.ends === 'both' ? 'url(#arch-head)' : undefined}
-            data-step={index + 1}
-          />
-        ))}
+        {EDGES.map((edge, index) => {
+          const isActive = active === index
+          const head = isActive ? 'url(#arch-head-active)' : 'url(#arch-head)'
+          return (
+            <path
+              key={edge.d}
+              className={
+                isActive
+                  ? `arch__edge arch__edge--active ${ARCH_EDGE_ACTIVE}`
+                  : `arch__edge ${ARCH_EDGE}`
+              }
+              d={edge.d}
+              markerEnd={head}
+              markerStart={edge.ends === 'both' ? head : undefined}
+              data-step={index + 1}
+            />
+          )
+        })}
         <Node
           x={105}
           y={10}
@@ -115,7 +150,10 @@ export default function ArchitectureFigure() {
           snapshot
         />
         {EDGES.map((edge, index) => (
-          <g key={edge.d} className={`arch__badge ${ARCH_BADGE}`}>
+          <g
+            key={edge.d}
+            className={`arch__badge ${ARCH_BADGE}${active === index ? ` arch__badge--active ${ARCH_BADGE_ACTIVE}` : ''}`}
+          >
             <circle cx={edge.at[0]} cy={edge.at[1]} r="10" />
             <text x={edge.at[0]} y={edge.at[1] + 4.5} textAnchor="middle">
               {index + 1}
@@ -126,9 +164,28 @@ export default function ArchitectureFigure() {
       <figcaption className={ARCH_CAPTION.figcaption}>
         <p>{architecture.caption}</p>
         <ol className={ARCH_CAPTION.list}>
-          {architecture.steps.map((step) => (
-            <li key={step} className={ARCH_CAPTION.item}>
-              {step}
+          {architecture.steps.map((step, index) => (
+            <li
+              key={step.text}
+              className={ARCH_CAPTION.item}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setHovered(index)
+              }}
+              onPointerLeave={() => setHovered(null)}
+              onFocus={() => setFocused(index)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null)
+              }}
+            >
+              {step.text}
+              {step.see && (
+                <>
+                  {' '}
+                  <Link className={ARCH_CAPTION.link} to={step.see.to}>
+                    See: {step.see.label}
+                  </Link>
+                </>
+              )}
             </li>
           ))}
         </ol>
