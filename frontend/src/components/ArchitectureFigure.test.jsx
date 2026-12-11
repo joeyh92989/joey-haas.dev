@@ -64,11 +64,11 @@ describe('ArchitectureFigure', () => {
   it('highlights the matching edge and badge on hover, and clears on leave', () => {
     const { container } = renderFigure()
     expect(container.querySelector('.arch__edge--active')).toBeNull()
-    fireEvent.mouseEnter(step(container, 3))
+    fireEvent.pointerEnter(step(container, 3), { pointerType: 'mouse' })
     expect(edge(container, 3)).toHaveClass('arch__edge--active')
     expect(badge(container, 3)).toHaveClass('arch__badge--active')
     expect(edge(container, 2)).not.toHaveClass('arch__edge--active')
-    fireEvent.mouseLeave(step(container, 3))
+    fireEvent.pointerLeave(step(container, 3), { pointerType: 'mouse' })
     expect(container.querySelector('.arch__edge--active')).toBeNull()
     expect(container.querySelector('.arch__badge--active')).toBeNull()
   })
@@ -81,5 +81,44 @@ describe('ArchitectureFigure', () => {
     expect(badge(container, 5)).toHaveClass('arch__badge--active')
     fireEvent.blur(link)
     expect(container.querySelector('.arch__edge--active')).toBeNull()
+  })
+
+  it('draws an active edge in the accent, never carrying the grey stroke', () => {
+    const { container } = renderFigure()
+    fireEvent.pointerEnter(step(container, 2), { pointerType: 'mouse' })
+    const cls = edge(container, 2).getAttribute('class')
+    expect(cls).toContain('stroke-(--accent)')
+    expect(cls).not.toContain('stroke-(--text-3)')
+    expect(edge(container, 2)).toHaveAttribute(
+      'marker-end',
+      'url(#arch-head-active)',
+    )
+    expect(edge(container, 1)).toHaveAttribute('marker-end', 'url(#arch-head)')
+    expect(container.querySelector('#arch-head-active')).toBeInTheDocument()
+  })
+
+  it('ignores a touch pointer for hover', () => {
+    const { container } = renderFigure()
+    fireEvent.pointerEnter(step(container, 3), { pointerType: 'touch' })
+    expect(container.querySelector('.arch__edge--active')).toBeNull()
+  })
+
+  it('keeps a focus highlight when the mouse leaves, and moves with focus inside the step', () => {
+    const { container } = renderFigure()
+    const link = within(step(container, 5)).getByRole('link')
+    fireEvent.focus(link)
+    fireEvent.pointerEnter(step(container, 3), { pointerType: 'mouse' })
+    expect(edge(container, 3)).toHaveClass('arch__edge--active')
+    fireEvent.pointerLeave(step(container, 3), { pointerType: 'mouse' })
+    expect(edge(container, 5)).toHaveClass('arch__edge--active')
+    fireEvent.blur(link, { relatedTarget: step(container, 5) })
+    expect(edge(container, 5)).toHaveClass('arch__edge--active')
+    fireEvent.blur(link, { relatedTarget: document.body })
+    expect(container.querySelector('.arch__edge--active')).toBeNull()
+  })
+
+  it('underlines the See links', () => {
+    const { container } = renderFigure()
+    expect(container.querySelector('figcaption a')).toHaveClass('underline')
   })
 })

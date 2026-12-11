@@ -9,6 +9,7 @@ import {
   ARCH_EDGE,
   ARCH_EDGE_ACTIVE,
   ARCH_HEAD,
+  ARCH_HEAD_ACTIVE,
   ARCH_NAME,
   ARCH_NODE,
   ARCH_NODE_FILL,
@@ -57,7 +58,9 @@ function Node({ x, y, w, h, name, sub, snapshot = false }) {
  * in the list, never in the SVG.
  */
 export default function ArchitectureFigure() {
-  const [active, setActive] = useState(null)
+  const [hovered, setHovered] = useState(null)
+  const [focused, setFocused] = useState(null)
+  const active = hovered ?? focused
   return (
     <figure className={`arch ${ARCH}`}>
       <svg
@@ -72,8 +75,9 @@ export default function ArchitectureFigure() {
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
-            markerWidth="7"
-            markerHeight="7"
+            markerUnits="userSpaceOnUse"
+            markerWidth="10.5"
+            markerHeight="10.5"
             orient="auto-start-reverse"
           >
             <path
@@ -81,17 +85,40 @@ export default function ArchitectureFigure() {
               d="M0 0 L10 5 L0 10 z"
             />
           </marker>
+          <marker
+            id="arch-head-active"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerUnits="userSpaceOnUse"
+            markerWidth="10.5"
+            markerHeight="10.5"
+            orient="auto-start-reverse"
+          >
+            <path
+              className={`arch__head ${ARCH_HEAD_ACTIVE}`}
+              d="M0 0 L10 5 L0 10 z"
+            />
+          </marker>
         </defs>
-        {EDGES.map((edge, index) => (
-          <path
-            key={edge.d}
-            className={`arch__edge ${ARCH_EDGE}${active === index ? ` arch__edge--active ${ARCH_EDGE_ACTIVE}` : ''}`}
-            d={edge.d}
-            markerEnd="url(#arch-head)"
-            markerStart={edge.ends === 'both' ? 'url(#arch-head)' : undefined}
-            data-step={index + 1}
-          />
-        ))}
+        {EDGES.map((edge, index) => {
+          const isActive = active === index
+          const head = isActive ? 'url(#arch-head-active)' : 'url(#arch-head)'
+          return (
+            <path
+              key={edge.d}
+              className={
+                isActive
+                  ? `arch__edge arch__edge--active ${ARCH_EDGE_ACTIVE}`
+                  : `arch__edge ${ARCH_EDGE}`
+              }
+              d={edge.d}
+              markerEnd={head}
+              markerStart={edge.ends === 'both' ? head : undefined}
+              data-step={index + 1}
+            />
+          )
+        })}
         <Node
           x={105}
           y={10}
@@ -141,16 +168,22 @@ export default function ArchitectureFigure() {
             <li
               key={step.text}
               className={ARCH_CAPTION.item}
-              onMouseEnter={() => setActive(index)}
-              onMouseLeave={() => setActive(null)}
-              onFocus={() => setActive(index)}
-              onBlur={() => setActive(null)}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setHovered(index)
+              }}
+              onPointerLeave={() => setHovered(null)}
+              onFocus={() => setFocused(index)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null)
+              }}
             >
               {step.text}
               {step.see && (
                 <>
                   {' '}
-                  <Link to={step.see.to}>See: {step.see.label}</Link>
+                  <Link className={ARCH_CAPTION.link} to={step.see.to}>
+                    See: {step.see.label}
+                  </Link>
                 </>
               )}
             </li>
