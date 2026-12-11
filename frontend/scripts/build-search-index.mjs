@@ -3,31 +3,23 @@
  * then copies to dist/. Runs after fetch-snapshot.mjs and before
  * `vite build`.
  *
- * Inputs: the trips' frontmatter (drafts skipped)
- * and public/snapshot/items.json and comics.json when the snapshot step
+ * Inputs: public/snapshot/items.json and comics.json when the snapshot step
  * wrote them. The snapshot holds public rows only, so nothing private can
  * reach the index. The static pages are not written: the palette has them
  * in its bundle (src/content/pages.js), so it can list them while the index
- * is still loading or missing. The exception is /travel, listed
- * only while it has a published trip.
- *
- * Trips are indexed over their title, summary, places and day titles.
+ * is still loading or missing.
  *
  * A missing or malformed optional input leaves its groups out and never
  * fails the build. The one failure is an index over BUDGET_BYTES gzipped,
  * so a shelf that outgrows the palette's design fails loudly.
  */
-import matter from 'gray-matter'
 import { realpathSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { TRAVEL_PAGE } from '../src/content/pages.js'
 import { normalize } from '../src/lib/normalize.js'
-import { pageEntry } from '../src/lib/searchIndex.js'
 import { itemPath } from '../src/lib/spinePaths.js'
-import { tripMonth } from '../src/lib/tripDates.js'
 
 /** The palette's size budget, gzipped (search spec). */
 export const BUDGET_BYTES = 100 * 1024
@@ -42,26 +34,6 @@ const joined = (...parts) =>
 
 const httpsCover = (url) =>
   typeof url === 'string' && url.startsWith('https://') ? url : undefined
-
-/**
- * A trip: found by its title, summary, places or any day's title. The sub
- * line is its month, at the trip's own precision, so an old trip known
- * only to the year is never given a month.
- */
-function tripEntry(trip) {
-  const places = Array.isArray(trip.places)
-    ? trip.places.map((place) => place?.name).filter(Boolean)
-    : []
-  const days = Array.isArray(trip.dayTitles) ? trip.dayTitles : []
-  return {
-    g: 'trips',
-    t: normalize(trip.title),
-    s: joined(trip.summary, places, days),
-    title: trip.title,
-    sub: [tripMonth(trip), places.join(', ')].filter(Boolean).join(' · '),
-    href: `/travel/${trip.slug}`,
-  }
-}
 
 function itemEntry(item) {
   const platform = item.platform ?? item.platforms?.[0]
@@ -100,17 +72,12 @@ const hasTitle = (row) =>
  * The index's entries.
  *
  * @param {object} input
- * @param {object[]} [input.trips] Published trips' frontmatter plus `slug`
- *   and `dayTitles`.
  * @param {object[] | null} input.items The items snapshot, or null.
  * @param {{series: object[]} | null} input.comics The comics snapshot, or null.
  * @returns {object[]}
  */
-export function buildIndex({ trips = [], items, comics }) {
+export function buildIndex({ items, comics }) {
   const entries = []
-  const journeys = trips.filter(hasTitle)
-  if (journeys.length > 0) entries.push(pageEntry(TRAVEL_PAGE))
-  entries.push(...journeys.map(tripEntry))
   const rows = Array.isArray(items)
     ? items.filter((item) => hasTitle(item) && item.id != null)
     : []
@@ -129,51 +96,6 @@ export function buildIndex({ trips = [], items, comics }) {
     Object.fromEntries(
       Object.entries(entry).filter(([, value]) => value !== undefined),
     ),
-  )
-}
-
-/**
- * Published entries' frontmatter from a directory of markdown files. A
- * missing directory reads as empty, as markdown-lib's readPublished does, so
- * a site with no trips still builds.
- */
-export async function readPosts(postsDir, { dayTitles = false } = {}) {
-  let files
-  try {
-    files = await fs.readdir(postsDir)
-  } catch (error) {
-    if (error.code === 'ENOENT') return []
-    throw error
-  }
-  const names = files.filter((name) => name.endsWith('.md'))
-  const posts = []
-  for (const name of names) {
-    const { data, content } = matter(
-      await fs.readFile(path.join(postsDir, name), 'utf8'),
-    )
-    if (data.draft === true) continue
-    posts.push({
-      ...data,
-      ...(dayTitles ? { dayTitles: tripDayTitles(content) } : {}),
-      slug: name.replace(/\.md$/, ''),
-      title: String(data.title ?? ''),
-      date:
-        data.date instanceof Date
-          ? data.date.toISOString().slice(0, 10)
-          : String(data.date ?? ''),
-    })
-  }
-  return posts
-}
-
-/**
- * The title part of each `## Day <n> · <title> · <place>` heading. A loose
- * read, not the grammar: the build's markdown plugin (trip-markdown.mjs)
- * has already refused a trip file whose headings do not parse.
- */
-export function tripDayTitles(content) {
-  return [...content.matchAll(/^## Day [^·\n]+·([^·\n]+)·/gm)].map((match) =>
-    match[1].trim(),
   )
 }
 
@@ -196,7 +118,6 @@ async function readOptionalJson(file, log) {
  * @throws When the index is over BUDGET_BYTES gzipped.
  */
 export async function writeSearchIndex({
-  tripsDir,
   snapshotDir,
   outFile,
   log = console.log,
@@ -210,7 +131,6 @@ export async function writeSearchIndex({
     log,
   )
   const entries = buildIndex({
-    trips: tripsDir ? await readPosts(tripsDir, { dayTitles: true }) : [],
     items: Array.isArray(items) ? items : null,
     comics: comics && typeof comics === 'object' ? comics : null,
   })
@@ -246,7 +166,6 @@ function isEntryPoint() {
 if (isEntryPoint()) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
   await writeSearchIndex({
-    tripsDir: path.join(root, 'trips'),
     snapshotDir: path.join(root, 'public', 'snapshot'),
     outFile: path.join(root, 'public', 'search-index.json'),
   })

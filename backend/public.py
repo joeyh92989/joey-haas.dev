@@ -954,6 +954,13 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
         if row is None:
             raise HTTPException(status_code=404, detail="Not found")
         entries = (await shown_entries(session, [row.id]))[row.id]
+        if not entries:
+            return PublicListOut(
+                slug=row.slug,
+                title=row.title,
+                description=row.description,
+                entries=[],
+            )
         where = Item.id.in_([entry.item.id for entry in entries])
         runs = await _run_dates(session, where)
         played = await _last_played(session, where)

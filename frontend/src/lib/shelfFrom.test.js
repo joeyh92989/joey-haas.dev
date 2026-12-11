@@ -246,9 +246,10 @@ describe('the list walk (from=list:<slug>)', () => {
       label: 'Best of 2026',
       to: '/shelf/lists/best-of-2026/',
     })
+    // Still loading: the list may not exist, so the crumb goes to the index.
     expect(fromCrumb('list:best-of-2026')).toEqual({
       label: 'Lists',
-      to: '/shelf/lists/best-of-2026/',
+      to: '/shelf/lists',
     })
     expect(fromCrumb('sort=rating')).toEqual({
       label: 'Games',

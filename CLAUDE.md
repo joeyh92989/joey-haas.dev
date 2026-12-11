@@ -202,13 +202,6 @@ before pushing.
 
 ## Open items
 
-- [ ] Travel log — built and shipped dark: `/travel`, trip pages, the drawn
-      map, lightbox, search and Home's Latest trip, the ingest CLI and
-      `docs/travel-onboarding.md`. No trip is published yet (Croatia &
-      Greece is a draft with placeholder photos), so `render.yaml` has no
-      travel rules and the changelog no entry; both come with the first
-      published trip. Spec and plan:
-      `docs/planning/2026-11-08-travel-log-design.md`
 - [ ] BGG — blocked, not skipped. Its XML API stopped serving anonymous
       requests in late 2025 and now returns 401 for everything; it needs a
       registered app and `BGG_TOKEN`. `sources/bgg.py` reports itself
@@ -219,6 +212,6 @@ before pushing.
 ## Where the detail lives
 
 - `frontend/CLAUDE.md` — design tokens, shelf components, theming, prerender and routing rules,
-  markdown collections, search, the Daily game. Loads when working under `frontend/`.
+  search, the Daily game. Loads when working under `frontend/`.
 - `backend/CLAUDE.md` — the media tracker, Closet, the forecast job, comics, tags, Radar/Discover/
   Play Next, the job token and nightly order, test-login. Loads when working under `backend/`.

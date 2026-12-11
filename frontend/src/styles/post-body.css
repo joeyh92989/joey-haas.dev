@@ -1,5 +1,5 @@
 /* The post body (#536, group G1): the rules for markup the site does not
-   write itself, so they cannot be utilities. Markdown renders every trip day
+   write itself, so they cannot be utilities. Markdown rendered every post
    into `.post-body` (headings, paragraphs, lists, tables, code),
    and Shiki writes its own spans inside the code blocks. Imported by
    tailwind.css after base.css and before print.css; the link underline these

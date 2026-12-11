@@ -26,6 +26,12 @@ def day_of(temps: dict[int, int], **kw) -> list[Hour]:
     return [hour(at, temp, **kw) for at, temp in temps.items()]
 
 
+def waking_day(temps: dict[int, int], fill: int = 40, **kw) -> list[Hour]:
+    """Every waking hour cached (a forecast day, #561), `temps` over `fill`."""
+    every = {at: fill for at in closet.WAKING_HOURS}
+    return day_of({**every, **temps}, **kw)
+
+
 def piece(id: str, category: str, **kw) -> Piece:
     kw.setdefault("name", f"{category} {id}")
     kw.setdefault("warmth", 3)
@@ -44,7 +50,9 @@ def read(low: int, high: int, **kw) -> closet.WeatherRead:
 
 
 def test_the_morning_low_and_afternoon_high_come_from_their_windows():
-    hours = day_of({3: 20, 7: 31, 9: 38, 11: 45, 13: 54, 15: 56, 18: 49, 22: 70})
+    hours = waking_day(
+        {3: 20, 7: 31, 9: 38, 11: 45, 13: 54, 15: 56, 18: 49, 22: 70}, fill=40
+    )
     got = closet.read_weather(hours, DAY)
     assert (got.low, got.high, got.swing) == (31, 56, 25)
     assert got.forecast
@@ -68,14 +76,39 @@ def test_another_days_hours_are_ignored_and_normals_stand_in():
     assert got.hours == ()
 
 
+def test_a_day_with_only_its_evening_hours_reads_normals():
+    evening = day_of({15: 50, 16: 48, 17: 45, 18: 41, 19: 38, 20: 35})
+    got = closet.read_weather(evening, DAY)
+    assert not got.forecast
+    assert (got.low, got.high) == closet.NORMALS[11]
+    assert got.hours == ()
+    assert not got.wet and not got.snow
+
+
+def test_one_missing_waking_hour_is_not_a_forecast():
+    for gap in closet.WAKING_HOURS:
+        hours = [h for h in waking_day({}) if h.starts_at.hour != gap]
+        assert not closet.read_weather(hours, DAY).forecast, gap
+
+
+def test_a_fully_covered_day_is_a_forecast_without_the_night():
+    got = closet.read_weather(waking_day({8: 33, 14: 58}), DAY)
+    assert got.forecast
+    assert (got.low, got.high) == (33, 58)
+
+
 @pytest.mark.parametrize(
     "hours, wet, snow",
     [
-        (day_of({9: 40, 14: 50}), False, False),
-        (day_of({9: 40, 14: 50}, precip=60), True, False),
-        (day_of({9: 30, 14: 34}, precip=70, short="Light Snow"), True, True),
+        (waking_day({9: 40, 14: 50}), False, False),
+        (waking_day({9: 40, 14: 50}, precip=60), True, False),
+        (waking_day({9: 30, 14: 34}, precip=70, short="Light Snow"), True, True),
         # Rain at 3 am is not the day's.
-        ([hour(3, 40, precip=90), hour(9, 45), hour(14, 55)], False, False),
+        (
+            [hour(3, 40, precip=90), *waking_day({9: 45, 14: 55})],
+            False,
+            False,
+        ),
     ],
 )
 def test_wet_and_snow_are_read_over_the_waking_day(hours, wet, snow):
@@ -950,3 +983,64 @@ def test_a_lock_on_an_excluded_piece_keeps_it():
     request = Request(DAY, "weekend", lock="t0", excluded=frozenset({"t0"}))
     found = closet.candidates(tops(3), request, WARM)
     assert found.fixed is not None and found.fixed.id == "t0"
+
+
+# --- the weather moved (#561) -------------------------------------------------
+
+
+def test_a_small_drift_is_not_a_move():
+    moved, why = closet.weather_moved(read(41, 58), read(44, 55), bike=False)
+    assert (moved, why) == (False, "")
+
+
+def test_a_changed_layer_slot_is_a_move():
+    # 66 -> 58 brings a mid layer on; the afternoon is the same.
+    old, new = read(66, 80), read(58, 80)
+    assert closet.layer_slots(old, False) != closet.layer_slots(new, False)
+    moved, why = closet.weather_moved(old, new, bike=False)
+    assert moved and why.startswith("layers")
+
+
+def test_a_full_step_on_a_target_is_a_move_with_no_layer_change():
+    # Both read cold enough for the same two layers; the afternoon high
+    # falling from 60 to 50 moves the top a step.
+    old, new = read(30, 60), read(30, 50)
+    assert closet.layer_slots(old, False) == closet.layer_slots(new, False)
+    moved, why = closet.weather_moved(old, new, bike=False)
+    assert moved and why.startswith("warmth")
+
+
+def test_a_move_inside_one_step_is_quiet():
+    # high 70 -> 75: the top stays warmth 2
+    assert closet.weather_moved(read(70, 70), read(70, 75), bike=False) == (False, "")
+
+
+def test_a_drift_across_a_line_is_quiet_under_the_minimum_move():
+    # 63 -> 60 crosses the mid layer's line, but 3 degrees is a wobble.
+    old, new = read(63, 80), read(60, 80)
+    assert closet.layer_slots(old, False) != closet.layer_slots(new, False)
+    assert closet.weather_moved(old, new, bike=False) == (False, "")
+    assert closet.MOVE_MIN_DEGREES == 5
+
+
+def test_the_bike_changes_the_morning_read():
+    # 67 -> 62 is quiet on foot; on the bike the ride in is 62 -> 57, which
+    # crosses the line where a mid layer comes on.
+    old, new = read(67, 80), read(62, 80)
+    assert closet.weather_moved(old, new, bike=False) == (False, "")
+    moved, why = closet.weather_moved(old, new, bike=True)
+    assert moved and why.startswith("layers")
+
+
+def test_a_day_that_lost_its_forecast_is_not_a_move():
+    # No data tonight (an outage) must not re-plan on the month's normals.
+    assert closet.weather_moved(read(41, 58), read(25, 52, forecast=False), False) == (
+        False,
+        "",
+    )
+
+
+def test_the_change_in_degrees_is_the_larger_of_low_and_high():
+    assert closet.weather_change(read(40, 60), read(30, 55)) == -10
+    assert closet.weather_change(read(40, 60), read(41, 72)) == 12
+    assert closet.weather_change(read(40, 60), read(40, 60)) == 0

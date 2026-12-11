@@ -16,9 +16,10 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet_today_routes import WEEK_START, create_closet_today_router, week_span
+from closet_today_routes import create_closet_today_router, week_span
 from models import (
     ClosetDayOverride,
+    ClosetProfile,
     Garment,
     GarmentCategory,
     GarmentFeedback,
@@ -196,10 +197,31 @@ def by_day(body):
 
 
 async def test_week_span_is_the_sunday_on_or_before():
-    assert WEEK_START == 6
     sunday = DAY - timedelta(days=2)
-    assert [week_span(sunday + timedelta(days=n)) for n in range(7)] == [sunday] * 7
-    assert week_span(sunday + timedelta(days=7)) == sunday + timedelta(days=7)
+    assert sunday.weekday() == 6
+    week = [week_span(sunday + timedelta(days=n), 6) for n in range(7)]
+    assert week == [sunday] * 7
+    assert week_span(sunday + timedelta(days=7), 6) == sunday + timedelta(days=7)
+
+
+async def test_week_span_follows_the_plan_day():
+    monday = DAY - timedelta(days=1)
+    assert monday.weekday() == 0
+    assert [week_span(monday + timedelta(days=n), 0) for n in range(7)] == [monday] * 7
+    assert week_span(DAY, 0) == monday
+    assert week_span(DAY, 1) == DAY  # Tuesday starts its own week
+    assert week_span(monday, 1) == monday - timedelta(days=6)
+
+
+async def test_the_read_week_starts_on_the_profiles_plan_day(sessionmaker_for_test):
+    await seed_the_week(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        session.add(ClosetProfile(id=1, plan_day=0))
+        await session.commit()
+    async with read_client(sessionmaker_for_test) as client:
+        body = (await client.get("/api/closet/week")).json()
+    assert body["start"] == iso(-1)  # Monday the 9th
+    assert [d["day"] for d in body["days"]] == [iso(n) for n in range(-1, 6)]
 
 
 async def test_the_seeded_week_reads_as_stored(sessionmaker_for_test):

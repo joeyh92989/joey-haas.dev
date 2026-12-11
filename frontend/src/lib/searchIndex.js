@@ -13,7 +13,6 @@ import { normalize } from './normalize.js'
 /** Result groups, in display order. Each shows at most GROUP_LIMIT rows. */
 export const GROUPS = [
   { key: 'pages', label: 'Pages' },
-  { key: 'trips', label: 'Trips' },
   { key: 'shelf', label: 'Shelf' },
   { key: 'comics', label: 'Comics' },
 ]

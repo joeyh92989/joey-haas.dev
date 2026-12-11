@@ -97,11 +97,27 @@ def at(day, hour, temp, short="Clear"):
     )
 
 
+def lerp(hour, known, temps):
+    before = max((k for k in known if k <= hour), default=known[0])
+    after = min((k for k in known if k >= hour), default=known[-1])
+    if before == after:
+        return temps[before]
+    share = (hour - before) / (after - before)
+    return temps[before] + share * (temps[after] - temps[before])
+
+
 async def seed_hours(factory, day=DAY, temps=None):
-    """A forecast for `day`: 30° at 7, up to 48° in the afternoon."""
+    """A forecast for `day`: 30° at 7, up to 48° in the afternoon. Every
+    waking hour is cached (a day with fewer reads as normals, #561): the
+    given hours are the figures, the ones between them are interpolated."""
     temps = temps or {7: 30, 9: 34, 11: 40, 13: 46, 15: 48, 18: 42}
+    known = sorted(temps)
+    every = {
+        hour: temps.get(hour) if hour in temps else round(lerp(hour, known, temps))
+        for hour in range(7, 19)
+    }
     async with factory() as session:
-        session.add_all(at(day, hour, temp) for hour, temp in temps.items())
+        session.add_all(at(day, hour, temp) for hour, temp in every.items())
         await session.commit()
 
 

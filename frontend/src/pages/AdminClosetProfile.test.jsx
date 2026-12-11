@@ -28,6 +28,7 @@ const PROFILE = {
   repeat_outfit_weeks: 3,
   tag_budget: 12,
   plan_budget: 6,
+  plan_day: 6,
   rank_images: false,
   occasions: ['office', 'wfh', 'date', 'weekend', 'travel', 'event'],
 }
@@ -108,6 +109,31 @@ describe('AdminClosetProfile', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByText(adminCopy.closetProfile.saved)
     expect(calls.find((c) => c.method === 'PATCH').body.plan_budget).toBe(9)
+  })
+
+  it('shows the plan day and sends a change as plan_day', async () => {
+    const calls = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        const method = options.method ?? 'GET'
+        const body = options.body ? JSON.parse(options.body) : undefined
+        calls.push({ method, body })
+        return json(method === 'PATCH' ? { ...PROFILE, ...body } : PROFILE)
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <AdminClosetProfile />
+      </MemoryRouter>,
+    )
+    const field = await screen.findByLabelText(/^Plan the week on/)
+    expect(field).toHaveValue('6')
+    expect(screen.getByRole('option', { name: 'Monday' })).toHaveValue('0')
+    await userEvent.selectOptions(field, 'Monday')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText(adminCopy.closetProfile.saved)
+    expect(calls.find((c) => c.method === 'PATCH').body.plan_day).toBe(0)
   })
 
   it('leaves the photo-ranking switch out of a Save of another field', async () => {

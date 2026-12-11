@@ -102,6 +102,7 @@ def _diff_against_models(connection) -> list:
     before_week_engine = version is not None and version < "0034"
     before_plan_queue = version is not None and version < "0035"
     before_shelf_lists = version is not None and version < "0036"
+    before_plan_day = version is not None and version < "0037"
     return [
         entry
         for entry in diff
@@ -117,7 +118,17 @@ def _diff_against_models(connection) -> list:
         and not (before_week_engine and _is_week_engine_addition(entry))
         and not (before_plan_queue and _is_plan_queue_addition(entry))
         and not (before_shelf_lists and _is_shelf_lists_addition(entry))
+        and not (before_plan_day and _is_plan_day_addition(entry))
     ]
+
+
+def _is_plan_day_addition(entry) -> bool:
+    """The autogenerate entry for 0037's closet_profile.plan_day."""
+    return (
+        entry[0] == "add_column"
+        and entry[2] == "closet_profile"
+        and entry[3].name == "plan_day"
+    )
 
 
 def _is_shelf_lists_addition(entry) -> bool:
@@ -2925,3 +2936,38 @@ async def test_0036_keeps_items_and_enforces_the_entry_rules(clean_database):
         await connection.execute(text("DELETE FROM items"))
         left = await connection.scalar(text("SELECT count(*) FROM shelf_list_entries"))
     assert left == 0
+
+
+# --- Revision 0037: closet_profile.plan_day (#560). --------------------------
+
+
+async def _plan_day_column(connection) -> int:
+    return await connection.scalar(
+        text(
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_name = 'closet_profile' AND column_name = 'plan_day'"
+        )
+    )
+
+
+@pytest.mark.asyncio
+async def test_0037_cycle_matches_the_models_and_existing_rows_read_sunday(
+    clean_database,
+):
+    assert _alembic("upgrade", "0036").returncode == 0
+    async with clean_database.begin() as connection:
+        await connection.execute(text("INSERT INTO closet_profile (id) VALUES (1)"))
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.connect() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        assert await _plan_day_column(connection) == 1
+        day = await connection.scalar(text("SELECT plan_day FROM closet_profile"))
+    assert day == 6
+    down = _alembic("downgrade", "0036")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert await _plan_day_column(connection) == 0
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr

@@ -290,8 +290,8 @@ sheet (`classCollisions.test.js` fails any such join). Whole-link rings on the
 neighbour strip are drawn inside the tile (`NEIGHBOUR_RING`), because the strip
 scrolls and would clip an outward outline.
 
-`Breadcrumb` is restyled in utilities, and it is shared: blog posts, TIL notes,
-trips and the admin comic and book pages draw it too, so they have the same
+`Breadcrumb` is restyled in utilities, and it is shared: blog posts, TIL notes
+and the admin comic and book pages draw it too, so they have the same
 trail (13px, the current crumb in ink and medium weight, the trail wraps and
 breaks a long word, the owner's Edit link sits to the right and drops under
 the trail when it does not fit). `Breadcrumb` and `PageHeader` are eager files.
@@ -486,15 +486,14 @@ line length is unchanged.
 ## Masthead
 
 One masthead on every public route: Home, About, Projects, My Shelf, then
-Travel and Blog while they exist, then **More**, a disclosure button that
+Blog while it exists, then **More**, a disclosure button that
 opens a panel of Now, Stats, TIL, Daily game and Colophon. TIL
 shows only while a note exists. The list lives in one place,
 `lib/navMore.js` (`moreItems`), and feeds both the desktop panel and the
 phone sheet's More group, so a new public page is added there. More is
 underlined when the route is one of its pages, except Daily game, a My Shelf
 tab: on `/daily` My Shelf keeps the underline and the Daily row is marked
-current. Below 960px the bar hands over to Menu (the bar needs about 930px
-with Travel and Blog both showing). The panel is a disclosure, not a dialog:
+current. Below 960px the bar hands over to Menu. The panel is a disclosure, not a dialog:
 no focus trap, Escape returns focus to the button.
 
 ## Names
@@ -720,7 +719,6 @@ it up).
 | `/stats` | Stats | list | live |
 | `/blog`, `/blog/:slug` | Blog, post | list, prose | live |
 | `/til`, `/til/:slug` | TIL, note | list, prose | live |
-| `/travel`, `/travel/:slug` | Travel, trip | list, detail | dark (no trip published) |
 | `/daily` | Daily game | tool | live |
 | `/shelf` | redirect to `/shelf/games` until the grouped Shelf page exists | — | live |
 | `/shelf/games` | Games (Owned and Want list tabs, `?show=want`) | list | live |

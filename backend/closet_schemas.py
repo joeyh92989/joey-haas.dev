@@ -194,6 +194,7 @@ class ProfileOut(BaseModel):
     repeat_outfit_weeks: int
     tag_budget: int
     plan_budget: int
+    plan_day: int
     rank_images: bool
     occasions: list[str]
 
@@ -207,6 +208,7 @@ class JobStatusOut(BaseModel):
     plan_last_run: dict[str, Any] | None = Field(alias="plan.last_run")
     opinion_last_run: dict[str, Any] | None = Field(alias="opinion.last_run")
     weather_last_run: dict[str, Any] | None = Field(alias="weather.last_run")
+    week_last_run: dict[str, Any] | None = Field(alias="week.last_run")
 
 
 class TagNowOut(BaseModel):
@@ -329,6 +331,28 @@ class NightlyQueueOut(QueueRunOut):
     """The nightly step's `queue`: why the drain did not run, when it did not."""
 
     skipped: str | None
+
+
+class WeekJobOut(BaseModel):
+    """`POST /jobs/week`: the summary it also stores as `week.last_run`
+    (#560). `acted` is false on a night that is not the one before the
+    planning day; `model` is the model that answered the week call;
+    `call_failed` is true when the call raised or its answer was unreadable."""
+
+    ran_at: str
+    acted: bool
+    days_full: int
+    days_rules: int
+    model: str | None
+    call_failed: bool = False
+    # #561: days re-planned for a weather change, pinned days that carry a
+    # weather note after tonight's run. Absent from a run stored before it.
+    replanned: int = 0
+    # Days whose weather moved past the threshold tonight, whether or not the
+    # re-plan held up.
+    moved: int = 0
+    pinned_notes: int = 0
+    note: str | None
 
 
 class PlanJobOut(BaseModel):

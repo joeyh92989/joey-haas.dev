@@ -156,7 +156,8 @@ export function listFromState(items, state = {}) {
 
 /**
  * Where the game page's Games crumb leads: the list page for a list walk
- * (labelled with the list's title once it is known, "Lists" until then),
+ * (labelled with the list's title once it is known; "Lists", to the Lists
+ * index, until then),
  * else the Games list with its state.
  *
  * @param {string|null|undefined} from - A safe `from` value (`sanitizeFrom`).
@@ -166,7 +167,9 @@ export function listFromState(items, state = {}) {
 export function fromCrumb(from, listTitle = null) {
   const slug = listSlugOf(from)
   if (slug) {
-    return { label: listTitle || spine.lists.title, to: listPath(slug) }
+    // Until the list's title is known the list may not exist: the Lists index.
+    if (!listTitle) return { label: spine.lists.title, to: spine.lists.path }
+    return { label: listTitle, to: listPath(slug) }
   }
   const tab = spine.tabs.games
   return { label: tab.label, to: from ? `${tab.to}?${from}` : tab.to }

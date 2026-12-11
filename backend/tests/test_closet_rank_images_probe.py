@@ -26,7 +26,7 @@ class Fake:
         self.refuse_images = refuse_images
         self.calls = []
 
-    async def complete_json(self, prompt, schema, images=None):
+    async def complete_json(self, prompt, schema, images=None, trace=None):
         self.calls.append((prompt, len(images or [])))
         if images and self.refuse_images:
             raise LLMError("payload refused")

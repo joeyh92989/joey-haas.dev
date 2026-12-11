@@ -7,10 +7,10 @@
  * every URL on the site previews as "Joey Haas". Only the head changes; the
  * body is the same SPA shell, and the app renders the page as before.
  *
- * Render serves dist/travel/<slug>/index.html at /travel/<slug>/ only: without
+ * Render serves dist/about/index.html at /about/ only: without
  * the slash the SPA catch-all wins. render.yaml therefore rewrites each
- * prerendered path to its file ahead of the catch-all, and a new page or
- * trip needs its rule there too (prerender-lib.test.mjs checks). Item and
+ * prerendered path to its file ahead of the catch-all, and a new page
+ * needs its rule there too (prerender-lib.test.mjs checks). Item and
  * year pages are not rewritten: a rule whose file is missing serves an
  * empty page. The pre-rename /spine pages get heads too (legacyRoutes),
  * and the feed is written at both prefixes. Shelf items come from the
@@ -34,12 +34,7 @@ import {
   robots,
   sitemap,
   spineFeed,
-  ogCardFile,
-  strayTripDirs,
-  useFallbackImage,
 } from './prerender-lib.mjs'
-import { loadFaces, renderCardPng } from './og-card.mjs'
-import { readPublished } from './markdown-lib.mjs'
 import { spine } from '../src/content/spine.js'
 import { parseChangelog } from '../src/lib/changelog.js'
 import { hiddenPathsFor } from '../src/lib/snapshotPresence.js'
@@ -52,7 +47,6 @@ const dist = path.join(here, '..', 'dist')
 // which Rollup never runs; parsing it here makes a bad file fail the build
 // rather than every page of the site.
 parseChangelog(await fs.readFile(path.join(here, '..', 'changelog.md'), 'utf8'))
-const tripsDir = path.join(here, '..', 'trips')
 
 /**
  * One snapshot file as a list, or none when this build has none. `what`
@@ -86,7 +80,6 @@ const shell = await fs.readFile(path.join(dist, 'index.html'), 'utf8')
 const items = await readList('items.json', 'item pages')
 const comicIssues = await readList('comic-issues.json', 'issue pages')
 const lists = await readList('lists.json', 'list pages')
-const trips = await readPublished(tripsDir)
 
 // No snapshot (CI, most local builds) means no pool to check: /daily then
 // shows its empty state, as it does whenever the snapshot is missing.
@@ -94,54 +87,12 @@ if (items.length > 0) {
   console.log(`prerender: Shelfle pool ${assertDailyPool(items)} games`)
 }
 const routes = publicRoutes({
-  trips,
   items,
   comicIssues,
   lists,
   // An empty page stays routable but is noindex and out of the sitemap.
   hidden: hiddenPathsFor(snapshotPresence(path.join(dist, 'snapshot'))),
 })
-
-// Before any head is written: a draft trip's photos leave dist/ here.
-const travelDist = path.join(dist, 'travel')
-const travelDirs = await fs
-  .readdir(travelDist, { withFileTypes: true })
-  .then((entries) => entries.filter((e) => e.isDirectory()).map((e) => e.name))
-  .catch((error) => {
-    if (error.code === 'ENOENT') return []
-    throw error
-  })
-for (const dir of strayTripDirs(travelDirs, trips)) {
-  await fs.rm(path.join(travelDist, dir), { recursive: true })
-  console.log(`prerender: left out dist/travel/${dir} (no published trip)`)
-}
-
-// A card per cover-less trip (scripts/og-card.mjs). A failed
-// drawing logs and leaves that page on the site card; it never fails the build.
-const cardRoutes = routes.filter((route) => route.ogCard)
-let faces = null
-try {
-  if (cardRoutes.length > 0) faces = await loadFaces()
-} catch (error) {
-  console.warn(`prerender: card fonts unreadable, site card instead: ${error}`)
-}
-for (const [i, route] of routes.entries()) {
-  if (!route.ogCard) continue
-  try {
-    if (!faces) throw new Error('no fonts')
-    const file = path.join(
-      dist,
-      ...ogCardFile(route.ogCard.kind, route.ogCard.slug).split('/'),
-    )
-    await fs.mkdir(path.dirname(file), { recursive: true })
-    await fs.writeFile(file, await renderCardPng(route.ogCard, faces))
-  } catch (error) {
-    console.warn(
-      `prerender: no card for ${route.path}, site card instead: ${error}`,
-    )
-    routes[i] = useFallbackImage(route)
-  }
-}
 
 for (const route of routes) {
   const html = renderHead(shell, route)
@@ -162,5 +113,4 @@ for (const prefix of [spine.path, LEGACY_PREFIX]) {
   await fs.mkdir(dir, { recursive: true })
   await fs.writeFile(path.join(dir, 'feed.xml'), feed, 'utf8')
 }
-console.log(`prerender: ${cardRoutes.length} link-preview card(s)`)
 console.log(`prerendered ${routes.length} route(s), sitemap.xml and robots.txt`)

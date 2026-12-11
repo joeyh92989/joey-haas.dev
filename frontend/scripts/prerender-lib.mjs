@@ -1,9 +1,9 @@
 /**
  * Pure helpers for scripts/prerender.mjs and scripts/generate-rss.mjs: the
- * public routes, each route's head, the entry excerpt, the sitemap and
+ * public routes, each route's head, the sitemap and
  * robots.txt. No file or network access here, so tests drive them directly.
  */
-import { STATIC_PAGES, TRAVEL_PAGE } from '../src/content/pages.js'
+import { STATIC_PAGES } from '../src/content/pages.js'
 import { profile } from '../src/content/profile.js'
 import { spine } from '../src/content/spine.js'
 import {
@@ -34,31 +34,6 @@ const DEFAULT_IMAGE = {
   width: 1200,
   height: 630,
   alt: 'Joey Haas, senior software engineer, and My Shelf, a tracker for his physical game collection.',
-}
-
-/**
- * A generated card (og-card.mjs) for a trip, written to
- * dist/og/<kind>/<slug>.png by prerender.mjs. The route keeps `ogCard` so the
- * build knows what to draw, and `useFallbackImage` puts the site card back
- * when the drawing fails, so a link preview never points at a missing file.
- */
-export function ogCardFile(kind, slug) {
-  return `og/${kind}/${slug}.png`
-}
-
-function ogCardImage(kind, slug, title, what) {
-  return {
-    url: `${SITE_URL}/${ogCardFile(kind, encodeURIComponent(slug))}`,
-    width: 1200,
-    height: 630,
-    alt: `${title}, ${what} on joey-haas.dev`,
-  }
-}
-
-export function useFallbackImage(route) {
-  const fallback = { ...route, image: DEFAULT_IMAGE }
-  delete fallback.ogCard
-  return fallback
 }
 
 /** How an item's type reads in "in Joey Haas’s …". */
@@ -137,50 +112,6 @@ export function escapeHtml(value) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-}
-
-/**
- * A markdown entry's first paragraph as plain text: links keep their words,
- * code spans keep their contents (`/*` stays /*) and emphasis marks go. Headings, lists and code blocks are skipped, since the
- * first prose paragraph is what a reader would quote.
- *
- * @param {string} markdown The entry body, frontmatter removed.
- * @returns {string}
- */
-export function excerpt(markdown) {
-  const paragraph =
-    markdown
-      .split(/\n\s*\n/)
-      .map((block) => block.trim())
-      .find((block) => block && !/^(#|```|[-*+] |\d+\. |>|<)/.test(block)) ?? ''
-  return clip(
-    paragraph
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      // Odd pieces of the split are code spans, kept as written.
-      .split(/`([^`]*)`/)
-      .map((piece, index) =>
-        index % 2 === 1 ? piece : piece.replace(/[`*_]/g, ''),
-      )
-      .join(''),
-  )
-}
-
-/**
- * A trip's link-preview image: its cover, built at 1600 wide, with the alt
- * the cover has where the trip's markdown places it. The default card when
- * the trip names no cover.
- */
-function tripImage(trip) {
-  const cover = trip.frontmatter?.cover
-  if (!cover) return DEFAULT_IMAGE
-  const placed = [...trip.body.matchAll(/!\[([^\]]*)\]\(\s*([^\s)'"]+)/g)].find(
-    ([, , name]) => name === cover,
-  )
-  return {
-    url: `${SITE_URL}/travel/${trip.slug}/${cover}-1600.webp`,
-    alt: placed?.[1] || `A photo from ${trip.title}`,
-  }
 }
 
 /** Home's structured data: the person and the site, as one graph. */
@@ -296,8 +227,6 @@ export function itemLabels(items) {
  * which holds public items only, so nothing private can be prerendered.
  *
  * @param {object} input
- * @param {{slug: string, title: string, date: string, body: string,
- *   frontmatter: object}[]} [input.trips] Published trips.
  * @param {object[]} input.items The snapshot's public items.
  * @param {object[]} [input.comicIssues] The comic-issues snapshot: per public
  *   series, the issues and volumes (books) that have a page. Absent or empty adds
@@ -313,7 +242,6 @@ export function itemLabels(items) {
  *   `legacy` marks a page that also had a /spine URL; see legacyRoutes().
  */
 export function publicRoutes({
-  trips = [],
   items,
   comicIssues = [],
   lists = [],
@@ -349,38 +277,6 @@ export function publicRoutes({
   // The sitemap wants W3C dates; anything else is left out, not passed on.
   const lastmod = (date) =>
     /^\d{4}-\d{2}-\d{2}$/.test(date) ? { lastmod: date } : {}
-  // /travel and its trips exist only while one is published (D10). A trip's
-  // description is its summary: its body starts with a day's prose.
-  if (trips.length > 0) {
-    routes.push(
-      page(TRAVEL_PAGE.path, TRAVEL_PAGE.headTitle, TRAVEL_PAGE.description),
-    )
-  }
-  for (const trip of trips) {
-    const summary = trip.frontmatter?.summary
-    routes.push({
-      ...page(
-        `/travel/${trip.slug}`,
-        `${trip.title} · Travel · ${profile.name}`,
-        summary ? clip(String(summary)) : excerpt(trip.body),
-      ),
-      type: 'article',
-      // A trip with a cover photo previews as that photo; the card is for
-      // one without.
-      ...(trip.frontmatter?.cover
-        ? { image: tripImage(trip) }
-        : {
-            image: ogCardImage('travel', trip.slug, trip.title, 'a trip'),
-            ogCard: {
-              kind: 'travel',
-              slug: trip.slug,
-              title: trip.title,
-              date: trip.date,
-            },
-          }),
-      ...lastmod(trip.date),
-    })
-  }
   const labels = itemLabels(items)
   const seriesDate = new Map()
   // A comic title's kind and counts, from the comic-issues index rows.
@@ -539,20 +435,6 @@ export function publicRoutes({
     })
   }
   return routes
-}
-
-/**
- * The folders under `dist/travel/` to delete: every one that is not a
- * published trip's. Vite copies all of `public/` into `dist/`, so a draft
- * trip's built photos would otherwise deploy at guessable URLs while its
- * page does not.
- *
- * @param {string[]} dirs The folder names in `dist/travel/`.
- * @param {{slug: string}[]} trips The published trips.
- */
-export function strayTripDirs(dirs, trips) {
-  const published = new Set(trips.map((trip) => trip.slug))
-  return dirs.filter((dir) => !published.has(dir)).sort()
 }
 
 /**

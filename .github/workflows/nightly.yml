@@ -5,10 +5,11 @@ name: Nightly
 # Replaces snapshot.yml, whose compare and deploy steps are kept verbatim.
 #
 # It writes: the followed comics' issue lists, every comic's issue pages,
-# the forecast, the Closet's garment tags, tomorrow's outfit plans and the
-# weekly Review opinions, the catalogue refreshes, Resolve, the Radar and
-# Discover generates and the page-view rollup, through the admin API with the
-# JOB_TOKEN bearer token, which the backend accepts only on items.JOB_ROUTES.
+# the forecast, the Closet's week plan (the night before its plan day), its
+# garment tags, tomorrow's outfit plans and the weekly Review opinions, the
+# catalogue refreshes, Resolve, the Radar and Discover generates and the
+# page-view rollup, through the admin API with the JOB_TOKEN bearer token,
+# which the backend accepts only on items.JOB_ROUTES.
 # A failed write
 # step is a warning: the steps after it run on yesterday's data, the run
 # summary lists every step that succeeded and every one that failed, and the
@@ -153,6 +154,18 @@ jobs:
           }
           if [ "$(date -u +%u)" = 1 ]; then weekly=true; else weekly=false; fi
 
+          # The forecast Today's outfit reads: one NWS gridpoint, a few seconds.
+          # A failed fetch answers 502 and the Closet keeps the last one. First
+          # of the night: the week call below reads it, and it makes no model
+          # call, so it costs nothing to run before the rest.
+          call weather 120 /api/weather/refresh
+          # The Closet's weekly baseline (#560): on the night before the
+          # Profile's plan day it plans the week in one call on the judgement
+          # order, and on every other night it only records that it did
+          # nothing. Before comics, tags, plans and intake, so none of them
+          # spends gemini-3.6-flash first (the #559 reserve-by-order decision);
+          # 420 s covers the 242 s model budget plus the rule week and photos.
+          call closet-week 420 /api/closet/jobs/week
           # No picks step: /api/public/next computes Tonight's picks live
           # (recommendation engine spec), so nothing is recorded here.
           # Followed comics: issue lists and store dates, so the snapshot
@@ -175,9 +188,6 @@ jobs:
           # queue. A series whose tags I saved is never taken. A model error
           # stops the step, not the night.
           call comic-tags 600 '/api/comics/tags/generate?budget=12'
-          # The forecast Today's outfit reads: one NWS gridpoint, a few seconds.
-          # A failed fetch answers 502 and the Closet keeps the last one.
-          call weather 120 /api/weather/refresh
           # The Closet's tag queue: up to the Profile's tag_budget model calls
           # (default 5, at most 50), ten photos each, stopping early at a
           # quota error or an empty queue. Before the catalogue so a long

@@ -1,5 +1,13 @@
 # Learnings
 
+### 2026-12-10 · lesson · A band added above the 3D stage moves raw-coordinate canvas clicks off the viewport
+#802 put `SpineHeader` above `/shelf/3d`; two e2e-admin tests that click `stage.boundingBox()` coordinates without scrolling clicked below y=800 and timed out. Centre the stage (`scrollIntoView({ block: 'center' })`) before measuring, and expect any layout change above a canvas to touch those tests.
+PR #802 · docs/planning/2026-12-10-bug-sweep-design.md
+
+### 2026-12-10 · lesson · A per-model retry on a timeout lets one hung model eat the whole budget
+#559's first judgement walk retried a 120 s timeout on the same model inside a 242 s budget, so a hung 3.6 left nothing for 3.5; the final review traced it. Retry only fast overloads on the same model; a timeout moves down the order.
+PR #803 · docs/planning/2026-12-10-closet-judgement-order-design.md
+
 ### 2026-12-07 · lesson · A baseline bot's commit starts no CI, so push an empty commit after it
 `update-visual-baselines.yml` pushes with `GITHUB_TOKEN`, and GitHub starts no workflow for that push, so the PR shows the old run. After the bot commits, push an empty commit (see the 2026-12-01 entry on opening the PNGs first).
 PR #773 · docs/planning/2026-12-06-shelf3d-bookcase-design.md
@@ -43,6 +51,10 @@ PR #726 · PR #730
 ### 2026-12-04 · decision · Public route chunks are checked for admin class modules after every build
 The public item page loaded `closetClasses`, `adminDataClasses` and `adminShelfClasses` two hops away, through `PlaythroughTable`'s edit rows. A source grep of the page would not have seen it. `check-entry-chunk.mjs` now follows the built chunk graph from each public route chunk. Shared button looks moved to `ui/button-looks.js`, and a component used on both sides splits its admin parts into their own file.
 PR #724 · PR #730 · PR #732 · frontend/CLAUDE.md
+
+### 2026-12-03 · lesson · A model asked to copy a label back copies its decoration too
+The week probe asked for each date "exactly as written" beside `2026-12-04 (Friday) - …`; Flash returned `2026-12-04 (Friday)` on 4 of 6 calls, lite the bare date, and an exact match scored Flash 0/7. Ask for the bare value (`YYYY-MM-DD only`), pin it with a schema pattern or match by position, and keep the raw answer in a probe's report so a 0/7 can be read before it is believed. Probe runs spend the same free quota as production: ten calls used up `gemini-3.6-flash` for the day.
+PR #707 · docs/planning/2026-12-03-closet-week-call-spike-design.md
 
 ### 2026-12-01 · lesson · A design PR owes its visual baselines, and Home's moves with the changelog date
 Four of the sweep's design PRs went red only on `e2e/visual.spec.js`: each changed a page the suite pins. Baselines are regenerated on the CI runner (`update-visual-baselines.yml --ref <branch>`, then an empty commit to rerun CI), never on the Mac. Home's baseline also changes whenever the newest changelog date changes, because "Last shipped" is masked by the link's box and a different date is a different box width. Two PRs that both regenerate baselines conflict on the PNGs: take main's on rebase and regenerate again.
@@ -246,3 +258,11 @@ PR #563 · docs/planning/2026-11-30-closet-week-page-edit-design.md
 ### 2026-12-07 · lesson · A changelog bullet moves the Home visual baselines
 Home shows the newest changelog date, so PR #777's bullet failed four Home baselines (17 px). A plan that adds a changelog bullet includes the CI-runner baseline update (update-visual-baselines.yml) before ship.
 PR #777 · docs/planning/2026-12-07-shelf3d-launch-design.md
+
+### 2026-12-07 · lesson · Line up a red e2e by base commit before blaming the PR
+PR CI tests the merge with main, so one intermittent test (#800) reddened #798 and #799, which share no code it reaches, while main passed. Compare the same test across branches and main before debugging a diff. The admin config's `trace: 'on-first-retry'` records nothing with no retries; keep traces on failure to diagnose.
+PR #799 · docs/planning/2026-12-07-shelf-polish-fixes-design.md
+
+### 2026-12-08 · lesson · Read the failed report's page snapshot before theorising
+#800 took three unconfirmed hypotheses; the answer was in the shard's uploaded report all along: `data/<hash>.md` holds the page's aria snapshot at the failure, which showed the "missing" heading present (data late, not lost, under CI's software GL). `gh run download <run> -n playwright-report-admin-<shard>` first; a check right after load that needs fetched data gets the block's long timeout, not the default 5 s.
+PR for #800 · docs/planning/2026-12-08-want-list-flake-design.md

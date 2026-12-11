@@ -4,7 +4,6 @@ import { defineConfig, loadEnv } from 'vite'
 import { fileURLToPath } from 'node:url'
 import { snapshotPresence } from './scripts/snapshot-presence.mjs'
 import fontPreload from './vite-plugin-font-preload.js'
-import markdown from './vite-plugin-markdown.js'
 
 const SNAPSHOT_DIR = fileURLToPath(
   new URL('./public/snapshot', import.meta.url),
@@ -23,7 +22,7 @@ export default defineConfig(({ command, mode }) => {
     }
   }
   return {
-    plugins: [markdown(), react(), tailwindcss(), fontPreload()],
+    plugins: [react(), tailwindcss(), fontPreload()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },

@@ -78,7 +78,8 @@ export const PRESSED_FILL =
 // old class name beside these as a hook for tests and e2e.
 
 /** The row above the toolbar: the links on the left, the search on the right. */
-export const SHELF_TOP = 'mb-4 flex flex-wrap items-center gap-x-6 gap-y-2'
+export const SHELF_TOP =
+  'mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 min-[701px]:mb-2'
 
 /** The links beside the search. A phone gets a 44px target (#276). */
 export const SHELF_LINKS =
@@ -96,7 +97,7 @@ export const SHELF_TOOLBAR = 'mb-6 flex flex-col gap-3'
 
 /** The labelled toolbar: rows between two rules. */
 export const SHELF_CONTROLS =
-  'm-0 mb-4 grid flex-col gap-2 border-y border-y-border py-3'
+  'm-0 mb-4 grid flex-col gap-2 border-y border-y-border py-3 min-[701px]:mb-3 min-[701px]:py-2'
 
 /** The unlabelled toolbar's second row: sort left, view right. */
 export const SHELF_TOOLBAR_ROW =
@@ -141,7 +142,7 @@ export const VIEW_LAB =
 
 /** The count line above a grid. */
 export const RESULTBAR =
-  'mt-3 mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2'
+  'mt-3 mb-4 min-[701px]:mt-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 min-[701px]:mb-2'
 
 /** The Show more row under a grid. */
 export const PAGER =
@@ -220,7 +221,7 @@ export const POSTER_LINK =
  *  without catching the pointer. A comic's `data-stacked` draws two offset
  *  edges behind the cover (decorative, --line-strong on --surface). */
 export const POSTER_ART =
-  "relative block after:pointer-events-none after:absolute after:inset-0 after:rounded-[4px] after:bg-transparent after:content-[''] after:[transition:background-color_0.15s] [@media(hover:hover)]:[.poster-card:hover_&]:after:bg-(--overlay) [@media(hover:hover)]:[.poster-card:focus-within_&]:after:bg-(--overlay) data-stacked:isolate data-stacked:mr-2 data-stacked:mb-2 data-stacked:before:absolute data-stacked:before:inset-0 data-stacked:before:-z-1 data-stacked:before:rounded-[4px] data-stacked:before:border data-stacked:before:border-(--line-strong) data-stacked:before:bg-(--surface) data-stacked:before:content-[''] data-stacked:before:[box-shadow:3px_3px_0_-1px_var(--surface),3px_3px_0_0_var(--line-strong)] data-stacked:before:[transform:translate(3px,3px)]"
+  "relative block after:pointer-events-none after:absolute after:inset-0 after:rounded-[4px] after:bg-transparent after:content-[''] after:[transition:background-color_0.15s] [@media(hover:hover)]:[.poster-card:not([data-static]):hover_&]:after:bg-(--overlay) [@media(hover:hover)]:[.poster-card:not([data-static]):focus-within_&]:after:bg-(--overlay) data-stacked:isolate data-stacked:mr-2 data-stacked:mb-2 data-stacked:before:absolute data-stacked:before:inset-0 data-stacked:before:-z-1 data-stacked:before:rounded-[4px] data-stacked:before:border data-stacked:before:border-(--line-strong) data-stacked:before:bg-(--surface) data-stacked:before:content-[''] data-stacked:before:[box-shadow:3px_3px_0_-1px_var(--surface),3px_3px_0_0_var(--line-strong)] data-stacked:before:[transform:translate(3px,3px)]"
 
 /** A loose poster's title, clamped to two lines. */
 export const POSTER_TITLE =

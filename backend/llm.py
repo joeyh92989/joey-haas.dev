@@ -74,7 +74,8 @@ THINKING_LEVELS = {
     "gemini-3.1-flash-lite": "MINIMAL",
 }
 
-# Two orders over the same models, so either can fall all the way through.
+# Three orders over the same models (the third, JUDGEMENT_ORDER, is below), so
+# any can fall all the way through.
 #
 # Text-only calls (Discover, closet opinion and Today) rank
 # against a schema; the Flash-Lite models answered those in 0.6s while 3.8 and
@@ -102,6 +103,27 @@ VISION_ORDER = (
 )
 # Every chain model, by name. The intake budget counts quota across these.
 GEMINI_MODELS = TEXT_ORDER
+
+# A third order, for judgement calls (the closet week call, #559): the full
+# models first, then lite as the last resort before the caller's own fallback.
+# 3.6 heads it because S12 measured it (docs/planning/2026-12-03-closet-week-
+# call-spike-design.md); 3.7 and 3.8 stay late, the most contended. It has no
+# paid link: build_judgement_provider never wraps it, so Haiku is unreachable.
+JUDGEMENT_ORDER = (
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+)
+
+# Judgement runs every full model at LOW (S12: HIGH cost 69-117s for no
+# measured gain); the lite models keep THINKING_LEVELS' own level.
+JUDGEMENT_THINKING_LEVELS = {
+    model: ("LOW" if "lite" not in model else level)
+    for model, level in THINKING_LEVELS.items()
+}
 
 # Haiku 5.5: $0.10 / $0.50 per 1M tokens up to 100K-token prompts, images and
 # structured outputs supported. Haiku 4.5 was ten times the price and legacy.
@@ -156,6 +178,16 @@ RATE_LIMIT_STATUS = 429
 # Enforced through the request timeout and checked between attempts, never by
 # cancelling a request mid-flight: that throws away work already paid for.
 TOTAL_BUDGET_SECONDS = 150.0
+
+# The judgement walk's own budget (see JUDGEMENT_ORDER): no share split, each
+# request may use up to TIMEOUT. A timeout moves straight down the order, with
+# no retry: S12 measured Flash LOW answers at 13.6 to 110s, so a 120s timeout
+# means a hang, and retrying it would starve the models behind it. Only an
+# overload status (503 and kin) gets one same-model retry after
+# RETRY_DELAY_SECONDS. The budget therefore leaves a hung first model's
+# successor a full TIMEOUT. Fast failures (429 per day, 503, 404) move on at
+# once, so later models can still answer.
+JUDGEMENT_BUDGET_SECONDS = 2 * TIMEOUT + RETRY_DELAY_SECONDS
 
 # With the paid link behind it, Gemini gets the budget less this, and Haiku
 # gets whatever is left -- at least this much. The whole call stays inside
@@ -431,17 +463,49 @@ class LLMProvider(Protocol):
     ) -> dict: ...
 
 
+@dataclass(frozen=True)
+class WalkProfile:
+    """One order's walk settings: the models, a level per model, and the time
+    rules. ``share_spread`` None means no share split (each request may use
+    what is left of ``budget``); ``retry_overload_each`` gives every model, not
+    just the last, one retry after an overload status. A timeout is never
+    retried under a profile: it moves down the order."""
+
+    models: tuple[str, ...]
+    levels: dict[str, str]
+    budget: float
+    share_spread: int | None = None
+    retry_overload_each: bool = False
+
+
+JUDGEMENT_PROFILE = WalkProfile(
+    models=JUDGEMENT_ORDER,
+    levels=JUDGEMENT_THINKING_LEVELS,
+    budget=JUDGEMENT_BUDGET_SECONDS,
+    retry_overload_each=True,
+)
+
+
 class GeminiProvider:
     """Gemini via REST.
 
-    Walks TEXT_ORDER or VISION_ORDER. A per-day 429 marks the model used up
+    Walks TEXT_ORDER or VISION_ORDER (or a ``profile``'s order, JUDGEMENT_PROFILE
+    for the week call: the caller reads ``trace.answered_by`` for the model).
+    A per-day 429 marks the model used up
     until midnight Pacific and the walk moves on; only when every model has
     failed does the caller see an error (a ModelUnavailable that
     ChainedProvider hands to Haiku, or the reason, worded for the UI).
     """
 
-    def __init__(self, api_key: str, model: str | None = None, recorder=None) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str | None = None,
+        recorder=None,
+        profile: WalkProfile | None = None,
+    ) -> None:
         self._api_key = api_key
+        self._profile = profile
         # intake.budget.UsageRecorder, or None: counts each attempt and marks
         # a model exhausted on a per-day 429 (intake spec D3).
         self._recorder = recorder
@@ -453,6 +517,8 @@ class GeminiProvider:
     def _order(self, images: list[Image]) -> tuple[str, ...]:
         if self._pinned:
             return (self._pinned,)
+        if self._profile is not None:
+            return self._profile.models
         return VISION_ORDER if images else TEXT_ORDER
 
     def _build_body(
@@ -513,11 +579,10 @@ class GeminiProvider:
         images = images or []
         guard_payload_size(images)
         # A caller's deadline can only shorten the walk, never lengthen it.
-        budget = (
-            TOTAL_BUDGET_SECONDS
-            if budget_seconds is None
-            else min(budget_seconds, TOTAL_BUDGET_SECONDS)
+        ceiling = (
+            self._profile.budget if self._profile is not None else TOTAL_BUDGET_SECONDS
         )
+        budget = ceiling if budget_seconds is None else min(budget_seconds, ceiling)
         own_trace = trace is None
         trace = trace or CallTrace(len(images))
         try:
@@ -565,10 +630,10 @@ class GeminiProvider:
         unreachable: httpx2.HTTPError | None = None
 
         def gave_up(elapsed: float) -> LLMError:
+            hint = " — try again with fewer photos" if images else ""
             return ModelUnavailable(
                 f"Gave up after {elapsed:.0f}s across {tried} "
-                f"model{'s' if tried != 1 else ''} — try again with fewer "
-                "photos"
+                f"model{'s' if tried != 1 else ''}{hint}"
             )
 
         for index, model in enumerate(models):
@@ -579,11 +644,24 @@ class GeminiProvider:
             # This model's share of what is left (see TOTAL_BUDGET_SECONDS).
             # For the last model that is all of it.
             models_left = len(models) - index
-            share_ends = now + (budget - now) / min(models_left, SHARE_SPREAD)
+            profile = self._profile
+            if profile is not None and profile.share_spread is None:
+                # No share split: this model may use whatever is left.
+                share_ends = budget
+            else:
+                spread = profile.share_spread if profile else SHARE_SPREAD
+                share_ends = now + (budget - now) / min(models_left, spread)
             # Only the last model, with nothing behind it, waits out an
             # overload (see OVERLOAD_STATUSES), and then only once.
-            retries = OVERLOAD_RETRIES if models_left == 1 and final else 0
-            thinking_level = THINKING_LEVELS.get(model)
+            if profile is not None and profile.retry_overload_each:
+                # A timeout is a hang here (see JUDGEMENT_BUDGET_SECONDS):
+                # straight down the order, never a retry.
+                retries, timeout_retries = OVERLOAD_RETRIES, 0
+            else:
+                retries = OVERLOAD_RETRIES if models_left == 1 and final else 0
+                timeout_retries = retries
+            levels = profile.levels if profile is not None else THINKING_LEVELS
+            thinking_level = levels.get(model)
             retried = 0
             first = True
             budget_ran_out = False
@@ -616,7 +694,7 @@ class GeminiProvider:
                     logger.debug("gemini %s timed out: %s", model, error)
                     last_status, last_body, timed_out = 504, None, True
                     unreachable = None
-                    if retried < retries:
+                    if retried < timeout_retries:
                         await asyncio.sleep(RETRY_DELAY_SECONDS)
                         retried += 1
                         continue
@@ -833,6 +911,7 @@ class AnthropicProvider:
             if own_trace:
                 trace.log_failure()
             raise
+        trace.answered_by = self.model
         if own_trace:
             trace.log_answer(self.model)
         return result
@@ -858,8 +937,11 @@ class ChainedProvider:
         images: list[Image] | None = None,
         *,
         budget_seconds: float | None = None,
+        trace: CallTrace | None = None,
     ) -> dict:
-        """JSON for ``schema``, free if possible, paid if not.
+        """JSON for ``schema``, free if possible, paid if not. A ``trace``
+        passed in is the caller's to log; its ``answered_by`` is the model that
+        answered, Haiku's id after a handoff.
 
         ``budget_seconds`` caps the whole call, Gemini and the handoff alike.
         Claude's share of it is ANTHROPIC_RESERVE_SECONDS, or half the budget
@@ -867,7 +949,8 @@ class ChainedProvider:
         TOTAL_BUDGET_SECONDS - ANTHROPIC_RESERVE_SECONDS). Claude's timeout is
         what is left of the budget, and with under MIN_ATTEMPT_SECONDS left
         it is not asked and the Gemini error is raised. None: no cap."""
-        trace = CallTrace(len(images or []))
+        own_trace = trace is None
+        trace = trace or CallTrace(len(images or []))
         gemini_budget = TOTAL_BUDGET_SECONDS - ANTHROPIC_RESERVE_SECONDS
         if budget_seconds is not None:
             claude_share = min(ANTHROPIC_RESERVE_SECONDS, budget_seconds / 2)
@@ -884,10 +967,12 @@ class ChainedProvider:
         except ModelUnavailable as unavailable:
             gemini_error = unavailable
         except LLMError:
-            trace.log_failure()
+            if own_trace:
+                trace.log_failure()
             raise
         else:
-            trace.log_answer(trace.answered_by or "gemini")
+            if own_trace:
+                trace.log_answer(trace.answered_by or "gemini")
             return result
 
         logger.debug("llm handing off to %s: %s", self._anthropic.model, gemini_error)
@@ -895,7 +980,8 @@ class ChainedProvider:
         if budget_seconds is not None:
             left = budget_seconds - trace.elapsed()
             if left < MIN_ATTEMPT_SECONDS:
-                trace.log_failure()
+                if own_trace:
+                    trace.log_failure()
                 raise gemini_error
             timeout = min(timeout, left)
         try:
@@ -903,13 +989,16 @@ class ChainedProvider:
                 prompt, schema, images, timeout=timeout, trace=trace
             )
         except LLMError as error:
-            trace.log_failure()
+            if own_trace:
+                trace.log_failure()
             # The paid link's own words, which _failure_note reads ("Error
             # code: 429", "request failed"); the prefix matches none of its
             # patterns, so it cannot change the wording.
             kind = ModelUnavailable if isinstance(error, ModelUnavailable) else LLMError
             raise kind(f"Gemini unavailable, then {error}") from error
-        trace.log_answer(self._anthropic.model)
+        trace.answered_by = self._anthropic.model
+        if own_trace:
+            trace.log_answer(self._anthropic.model)
         return result
 
 
@@ -919,6 +1008,19 @@ def build_free_provider(config: Config, recorder=None) -> GeminiProvider:
     if not config.gemini_api_key:
         raise LLMError("GEMINI_API_KEY is not set")
     return GeminiProvider(config.gemini_api_key, recorder=recorder)
+
+
+def build_judgement_provider(config: Config, recorder=None) -> GeminiProvider:
+    """Gemini alone on the judgement order (JUDGEMENT_PROFILE), never wrapped
+    in ChainedProvider: Haiku is unreachable whatever LLM_PAID_FALLBACK says.
+    Pass a ``CallTrace`` to ``complete_json`` and read ``trace.answered_by``
+    for the model that answered. When none does, ModelUnavailable is raised
+    and the caller keeps the work queued."""
+    if not config.gemini_api_key:
+        raise LLMError("GEMINI_API_KEY is not set")
+    return GeminiProvider(
+        config.gemini_api_key, recorder=recorder, profile=JUDGEMENT_PROFILE
+    )
 
 
 def build_provider(config: Config, recorder=None) -> LLMProvider:

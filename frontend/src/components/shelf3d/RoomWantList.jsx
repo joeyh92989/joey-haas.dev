@@ -4,24 +4,46 @@ import { shelf3dWant } from '../../content/shelf3d.js'
 import { cx } from '../../lib/cx.js'
 import { itemRowPath } from '../../lib/spinePaths.js'
 import { comingWords } from '../../lib/wantGroups.js'
+import EmptyState from '../EmptyState.jsx'
 import CoverImage from '../CoverImage.jsx'
 import LoadState from '../LoadState.jsx'
 import RoomPanel from './RoomPanel.jsx'
 
 export const WANT_TITLE_ID = 'shelf3d-want-title'
 
+// Said after the title of a row that leaves for IGDB; the arrow beside it is for
+// the eye. Kept here, not in content/shelf3d.js, which this change does not own.
+const OPENS_IGDB = ', opens IGDB'
+
 const BTN =
   'inline-flex min-h-11 items-center justify-center border border-line-card bg-surface px-4 py-2 text-sm text-foreground hover:bg-(--accent-soft) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) lg:min-h-9'
 const PRIMARY =
   'inline-flex min-h-11 items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground no-underline hover:opacity-90 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) lg:min-h-9'
 const ROW =
-  'flex min-h-11 items-center gap-3 py-1.5 text-foreground no-underline hover:bg-(--accent-soft) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
+  'flex min-h-11 items-center gap-3 py-1.5 text-foreground no-underline'
+// Only a row that is a link takes the hover wash and the focus ring.
+const ROW_LINK =
+  'hover:bg-(--accent-soft) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
 
 /** Whether a key press came from a field that takes text (Escape is the field's). */
 function inTextField(target) {
   if (!target?.tagName) return false
   if (target.isContentEditable) return true
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+}
+
+/**
+ * Whether another layer is open above the room: a modal dialog (the search,
+ * a confirm) or an expanded control in the site masthead (the More menu). The
+ * want list listens in the capture phase, before those layers' own Escape
+ * handlers can run or call `preventDefault`, so it has to look at the page.
+ */
+export function otherLayerOpen(doc = document) {
+  return Boolean(
+    doc.querySelector(
+      'dialog[open], [role~=dialog], [aria-modal="true"], header.mast [aria-expanded="true"]',
+    ),
+  )
 }
 
 /**
@@ -50,15 +72,23 @@ function Row({ row }) {
   )
   if (row.item_id) {
     return (
-      <Link to={itemRowPath(row)} className={ROW}>
+      <Link to={itemRowPath(row)} className={cx(ROW, ROW_LINK)}>
         {body}
       </Link>
     )
   }
   if (row.igdb_url) {
     return (
-      <a href={row.igdb_url} rel="noreferrer noopener" className={ROW}>
+      <a
+        href={row.igdb_url}
+        rel="noreferrer noopener"
+        className={cx(ROW, ROW_LINK)}
+      >
         {body}
+        <span className="ml-auto shrink-0 text-muted-foreground">
+          <span className="visually-hidden">{OPENS_IGDB}</span>{' '}
+          <span aria-hidden="true">↗</span>
+        </span>
       </a>
     )
   }
@@ -91,7 +121,8 @@ export default function RoomWantList({
     if (focusOnMount) titleRef.current?.focus({ preventScroll: true })
   }, [focusOnMount])
 
-  // Escape closes the panel, unless another layer took the key or a text
+  // Escape closes the panel, unless another layer took the key, an open
+  // dialog or masthead menu owns it (`otherLayerOpen`), or a text
   // field has focus. It takes the key (`preventDefault`, and in the capture
   // phase so it runs first however the listeners were added), so the selection's
   // own Escape handler leaves it alone: one press steps back one layer. Kept in
@@ -103,7 +134,7 @@ export default function RoomWantList({
   useEffect(() => {
     function onKeyDown(event) {
       if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (inTextField(event.target)) return
+      if (inTextField(event.target) || otherLayerOpen()) return
       event.preventDefault()
       close.current()
     }
@@ -136,11 +167,7 @@ export default function RoomWantList({
           stale={hasData}
           onRetry={retry}
         />
-        {total === 0 && hasData && (
-          <p className="m-0 text-sm text-muted-foreground">
-            {shelf3dWant.empty}
-          </p>
-        )}
+        {total === 0 && hasData && <EmptyState title={shelf3dWant.empty} />}
         {groups.map((group) => (
           <section key={group.key} aria-labelledby={`room-want-${group.key}`}>
             <h2

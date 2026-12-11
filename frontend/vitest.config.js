@@ -1,10 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { configDefaults, defineConfig } from 'vitest/config'
 
-/**
- * Separate from vite.config.js so the markdown plugin is not loaded for tests,
- * which have no markdown to compile.
- */
+/** Separate from vite.config.js: tests need no build-time plugins or env checks. */
 export default defineConfig({
   plugins: [react()],
   test: {

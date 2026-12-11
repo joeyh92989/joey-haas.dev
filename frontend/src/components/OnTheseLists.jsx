@@ -3,6 +3,7 @@ import { cx } from '../lib/cx.js'
 import { listPath } from '../lib/spinePaths.js'
 import { gameSheet } from '../content/gameSheet.js'
 import { CAPTION, PANEL_HEAD } from './detail-classes.js'
+import { LIST_LINK } from './shelfListClasses.js'
 import { FACTS_PANEL } from './FactsRail.jsx'
 
 /**
@@ -34,7 +35,9 @@ export default function OnTheseLists({ lists, className }) {
               <span className={cx(CAPTION, 'shrink-0 tabular-nums')}>
                 {list.position} {gameSheet.lists.of} {list.count}
               </span>
-              <Link to={listPath(list.slug)}>{list.title}</Link>
+              <Link to={listPath(list.slug)} className={LIST_LINK}>
+                {list.title}
+              </Link>
             </div>
             {list.entry_note && (
               <p className={cx(CAPTION, 'm-0 mt-1 [overflow-wrap:anywhere]')}>

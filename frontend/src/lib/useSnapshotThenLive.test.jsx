@@ -46,6 +46,24 @@ afterEach(() => {
 })
 
 describe('useSnapshotThenLive', () => {
+  it('shares one live request between two hooks of the same name', async () => {
+    vi.mocked(readSnapshot).mockResolvedValue(null)
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue({ ok: true, json: async () => BODY })
+    vi.stubGlobal('fetch', fetchMock)
+    const { result } = renderHook(() => ({
+      a: useSnapshotThenLive('next'),
+      b: useSnapshotThenLive('next'),
+    }))
+    await waitFor(() => {
+      expect(result.current.a.live).toBe(true)
+      expect(result.current.b.live).toBe(true)
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    vi.mocked(readSnapshot).mockReset()
+  })
+
   it('makes no read at all while disabled, and reads once enabled', async () => {
     vi.mocked(readSnapshot).mockResolvedValue(BODY)
     const fetchMock = vi

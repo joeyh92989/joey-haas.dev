@@ -19,24 +19,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RootLayout from './RootLayout.jsx'
 import AdminLayout from './AdminLayout.jsx'
 
-// trips.js globs frontend/trips/*.md, and the Vitest config has no markdown
-// plugin, so the module is replaced. Tests push onto this array to publish.
-const tripContent = vi.hoisted(() => ({ trips: [] }))
-vi.mock('../content/trips.js', () => tripContent)
-const TRIP = {
-  slug: 'croatia-greece-2026',
-  frontmatter: {
-    title: 'Croatia & Greece',
-    date: '2026-09-12',
-    end: '2026-09-23',
-    precision: 'day',
-    summary: 'Twelve days, three places.',
-    places: [],
-  },
-  days: [],
-  cover: null,
-}
-
 function renderAt(path = '/') {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -57,7 +39,6 @@ beforeEach(() => {
 
 afterEach(() => {
   localStorage.clear()
-  tripContent.trips.length = 0
   vi.restoreAllMocks()
 })
 
@@ -372,21 +353,9 @@ describe('RootLayout nav', () => {
       .map((link) => link.textContent)
   }
 
-  it('lists My Shelf, and no Travel while nothing is published', () => {
+  it('lists Home, About, Projects and My Shelf', () => {
     renderAt('/about')
     expect(navLabels()).toEqual(['Home', 'About', 'Projects', 'My Shelf'])
-  })
-
-  it('adds Travel after My Shelf once a trip is published', () => {
-    tripContent.trips.push(TRIP)
-    renderAt('/about')
-    expect(navLabels()).toEqual([
-      'Home',
-      'About',
-      'Projects',
-      'My Shelf',
-      'Travel',
-    ])
   })
 
   it('keeps My Shelf current on an item page', () => {
@@ -414,23 +383,6 @@ describe('RootLayout footer', () => {
     const footer = within(screen.getByRole('contentinfo'))
     expect(footer.getByRole('link', { name: 'GitHub' })).toBeInTheDocument()
     expect(footer.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
-  })
-})
-
-describe('RootLayout footer Travel link', () => {
-  it('links Travel only once a trip is published', () => {
-    const { unmount } = renderAt()
-    const empty = within(screen.getByRole('contentinfo'))
-    expect(empty.queryByRole('link', { name: 'Travel' })).toBeNull()
-    unmount()
-
-    tripContent.trips.push(TRIP)
-    renderAt()
-    const footer = within(screen.getByRole('contentinfo'))
-    expect(footer.getByRole('link', { name: 'Travel' })).toHaveAttribute(
-      'href',
-      '/travel',
-    )
   })
 })
 

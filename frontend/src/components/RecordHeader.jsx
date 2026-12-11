@@ -52,7 +52,7 @@ export default function RecordHeader({ item, statusWords, children }) {
       label={label}
       className="item-record mt-2 mb-4"
     >
-      <div className="grid grid-cols-[11rem_minmax(0,1fr)] gap-x-6 gap-y-4 p-5 max-[700px]:grid-cols-[6.5rem_minmax(0,1fr)] max-[700px]:gap-x-4 max-[700px]:p-4">
+      <div className="grid grid-cols-[11rem_minmax(0,1fr)] gap-x-6 gap-y-4 p-5 min-[701px]:grid-rows-[auto_1fr] max-[700px]:grid-cols-[6.5rem_minmax(0,1fr)] max-[700px]:gap-x-4 max-[700px]:p-4">
         <div
           className={cx(
             'item-cover min-[701px]:row-span-2',

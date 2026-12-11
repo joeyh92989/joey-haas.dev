@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, useLocation } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { spine } from '../content/spine.js'
 import { hasComics, hasGames, hasLists } from '../lib/snapshotPresence.js'
 import { SPINE_TAB, SPINE_TAB_BADGE, SPINE_TABS } from './sharedClasses.js'
@@ -11,8 +11,7 @@ import { SPINE_TAB, SPINE_TAB_BADGE, SPINE_TABS } from './sharedClasses.js'
  * page with its own URL. Year in review stays current on every year's page.
  * A tab's optional `badge` is read as part of its name; none carries one now.
  * A type's tab is left out while the build's snapshot holds no public row of
- * that type (#125, shelf split), as the masthead leaves Travel out until a
- * trip is published.
+ * that type (#125, shelf split).
  *
  * @param {object} props
  * @param {boolean} [props.games] Whether to show the Games tab; defaults to
@@ -30,6 +29,7 @@ export default function SpineTabs({
   const { how } = spine.tabs
   const nav = useRef(null)
   const { pathname } = useLocation()
+  const on3d = pathname.replace(/\/$/, '') === '/shelf/3d'
   // Fade the left edge once the row is scrolled (#652).
   const [scrolled, setScrolled] = useState(false)
   // On a phone the row scrolls sideways; keep the current tab fully in view,
@@ -65,7 +65,17 @@ export default function SpineTabs({
       className={`spine-tabs ${SPINE_TABS}`}
       aria-label={`${spine.name} sections`}
     >
-      {games && (
+      {games && on3d && (
+        // The 3D shelf is a view of Games (#794): the tab reads as current.
+        <Link
+          className={`active ${SPINE_TAB}`}
+          to={spine.tabs.games.to}
+          aria-current="page"
+        >
+          {spine.tabs.games.label}
+        </Link>
+      )}
+      {games && !on3d && (
         <NavLink className={SPINE_TAB} to={spine.tabs.games.to}>
           {spine.tabs.games.label}
         </NavLink>

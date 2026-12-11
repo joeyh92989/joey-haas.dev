@@ -19,22 +19,16 @@ const FOOTER_P =
  *
  * @param {object} props
  * @param {boolean} props.signedIn Whether the admin session check passed.
- * @param {boolean} [props.hasTrips] Whether a trip is published, likewise.
  */
-export default function SiteFooter({ signedIn, hasTrips = false }) {
+export default function SiteFooter({ signedIn }) {
   return (
     <footer className="site-footer mt-12 border-t border-t-border pt-6 pb-8 text-[0.8125rem]">
       <div className="wrap flex flex-wrap justify-between gap-x-4 gap-y-2 max-[700px]:flex-col max-[700px]:gap-2">
         <p className={cx('footer-credit', FOOTER_P)}>
           &copy; {new Date().getFullYear()} {profile.name} &middot;{' '}
           <a href={profile.repo}>Source</a> &middot; <Link to="/now">Now</Link>{' '}
-          &middot; <Link to="/daily">Daily game</Link>{' '}
-          {hasTrips && (
-            <>
-              &middot; <Link to="/travel">Travel</Link>{' '}
-            </>
-          )}
-          &middot; <Link to="/colophon">Colophon</Link> &middot;{' '}
+          &middot; <Link to="/daily">Daily game</Link> &middot;{' '}
+          <Link to="/colophon">Colophon</Link> &middot;{' '}
           <Link to="/stats">Stats</Link>
         </p>
         <p className={FOOTER_P}>

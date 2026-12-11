@@ -325,6 +325,7 @@ export function profileForm(body) {
     repeat_outfit_weeks: String(body.repeat_outfit_weeks),
     tag_budget: String(body.tag_budget),
     plan_budget: String(body.plan_budget),
+    plan_day: String(body.plan_day ?? 6),
     rank_images: body.rank_images === true,
   }
 }
@@ -354,8 +355,20 @@ export function profileBody(form, loaded) {
     repeat_outfit_weeks: numberOrNull(form.repeat_outfit_weeks),
     tag_budget: numberOrNull(form.tag_budget),
     plan_budget: numberOrNull(form.plan_budget),
+    plan_day: Number(form.plan_day),
   }
 }
+
+/** The weekdays as the profile's `plan_day` counts them: Monday is 0. */
+export const WEEKDAY_NAMES = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+]
 
 /** Today's occasion chips, in the order `OCCASIONS` in closet.py lists them. */
 export const OCCASION_LABELS = {

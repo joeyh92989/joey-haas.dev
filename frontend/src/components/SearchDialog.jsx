@@ -25,7 +25,7 @@ const NOTE = 'm-0 border-t border-t-border px-4 py-3 [&_a]:text-accent-text'
  *
  * Focus stays in the input throughout; ↑/↓ move a highlight that
  * `aria-activedescendant` reports, and Enter follows it. The Pages group
- * is bundled, so it shows at once; the index (trips, shelf, comics) joins
+ * is bundled, so it shows at once; the index (shelf, comics) joins
  * when `loadIndex()` resolves, or a note says search is unavailable.
  *
  * @param {object} props

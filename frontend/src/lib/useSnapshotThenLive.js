@@ -11,6 +11,53 @@ import { isValidSnapshot, readSnapshot } from './snapshot.js'
  */
 const LIVE_PATHS = { stats: '/api/public/stats?type=game' }
 
+/**
+ * In-flight live reads by name, so two components asking for the same name at
+ * once (the room's want list and its strip both read `next`) share one
+ * request. An entry is dropped when its read settles, or when its last
+ * consumer lets go (which aborts the request); a later read starts fresh.
+ */
+const inflight = new Map()
+
+function joinLive(name) {
+  let entry = inflight.get(name)
+  if (!entry) {
+    const controller = new AbortController()
+    entry = { count: 0, controller }
+    entry.promise = withDeadline(
+      async (signal) => {
+        const response = await apiFetch(
+          LIVE_PATHS[name] ?? `/api/public/${name}`,
+          { signal },
+        )
+        return response.ok ? response.json() : null
+      },
+      { ms: READ_DEADLINE_MS, signal: controller.signal },
+    )
+    const mine = entry
+    const forget = () => {
+      if (inflight.get(name) === mine) inflight.delete(name)
+    }
+    mine.promise.then(forget, forget)
+    inflight.set(name, entry)
+  }
+  entry.count += 1
+  const joined = entry
+  let released = false
+  return {
+    promise: joined.promise,
+    release() {
+      if (released) return
+      released = true
+      joined.count -= 1
+      if (joined.count === 0) {
+        if (inflight.get(name) === joined) inflight.delete(name)
+        joined.controller.abort()
+      }
+    },
+  }
+}
+
 const EMPTY = { data: null, live: false, failed: false }
 
 /**
@@ -77,18 +124,8 @@ export function useSnapshotThenLive(name, { enabled = true } = {}) {
       waiting.current = []
       list.forEach((resolve) => resolve({ failed }))
     }
-    withDeadline(
-      async (signal) => {
-        const response = await apiFetch(
-          LIVE_PATHS[name] ?? `/api/public/${name}`,
-          {
-            signal,
-          },
-        )
-        return response.ok ? response.json() : null
-      },
-      { ms: READ_DEADLINE_MS, signal: controller.signal },
-    )
+    const live = joinLive(name)
+    live.promise
       .then((body) => {
         if (controller.signal.aborted) return
         if (isValidSnapshot(name, body)) {
@@ -104,7 +141,10 @@ export function useSnapshotThenLive(name, { enabled = true } = {}) {
         update({ failed: true })
         settle(true)
       })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      live.release()
+    }
   }, [name, attempt, update, enabled])
 
   // Nothing is left waiting on a read that will never land.

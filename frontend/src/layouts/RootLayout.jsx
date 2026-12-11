@@ -11,7 +11,6 @@ import { Outlet, useLocation } from 'react-router'
 import RouteErrorBoundary from '../components/RouteErrorBoundary.jsx'
 import SiteFooter from '../components/SiteFooter.jsx'
 import SiteMast from '../components/SiteMast.jsx'
-import { trips } from '../content/trips.js'
 import { spine } from '../content/spine.js'
 import { moreItems } from '../lib/navMore.js'
 import { apiFetch } from '../lib/api.js'
@@ -107,20 +106,16 @@ function isWideRoute(pathname) {
 }
 
 /**
- * The nav, in order. Travel is listed only while a published trip exists: production builds compile
- * drafts to null, so a repo of drafts would otherwise put a nav item in
- * front of an empty page.
+ * The nav, in order.
  *
- * @param {boolean} [hasTrips] Whether any trip is published.
  * @returns {{to: string, label: string, end?: boolean, also?: string[]}[]}
  */
-function navItems(hasTrips = false) {
+function navItems() {
   return [
     { to: '/', label: 'Home', end: true },
     { to: '/about', label: 'About' },
     { to: '/projects', label: 'Projects' },
     { to: spine.path, label: spine.name, also: [spine.tabs.daily.to] },
-    ...(hasTrips ? [{ to: '/travel', label: 'Travel' }] : []),
   ]
 }
 
@@ -300,7 +295,7 @@ export default function RootLayout() {
       <SiteMast
         theme={theme}
         onToggleTheme={toggleTheme}
-        items={navItems(trips.length > 0)}
+        items={navItems()}
         more={moreItems()}
         onOpenSearch={() => setSearchOpen(true)}
         onPreloadSearch={preloadSearch}
@@ -340,7 +335,7 @@ export default function RootLayout() {
         </RouteErrorBoundary>
       </main>
 
-      <SiteFooter signedIn={Boolean(signedIn)} hasTrips={trips.length > 0} />
+      <SiteFooter signedIn={Boolean(signedIn)} />
     </div>
   )
 }

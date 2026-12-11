@@ -8,13 +8,11 @@ import Home from './pages/Home.jsx'
 import Now from './pages/Now.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Projects from './pages/Projects.jsx'
-import Trip from './pages/Trip.jsx'
 import { gamesPath, itemPath, monthPath, yearPath } from './lib/spinePaths.js'
 
 // The admin pages serve one person, so they load on demand instead of
 // shipping to every visitor in the main chunk. RootLayout's Suspense
 // boundary covers the layout's wait, and AdminLayout's each page's.
-const Travel = lazy(() => import('./pages/Travel.jsx'))
 const Comics = lazy(() => import('./pages/Comics.jsx'))
 const ComicVolume = lazy(() => import('./pages/ComicVolume.jsx'))
 const ComicIssue = lazy(() => import('./pages/ComicIssue.jsx'))
@@ -261,8 +259,6 @@ export default function App() {
           {/* Inside the shell, so a mistyped admin URL keeps the sidebar. */}
           <Route path="*" element={<NotFound />} />
         </Route>
-        <Route path="travel" element={<Travel />} />
-        <Route path="travel/:slug" element={<Trip />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

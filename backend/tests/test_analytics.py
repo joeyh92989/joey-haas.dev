@@ -398,7 +398,7 @@ def test_every_public_route_in_the_app_is_counted():
     """A page added to the router without an allowlist entry would be
     refused by the beacon in silence (it still answers 204)."""
     routes = _public_routes(APP_JSX.read_text())
-    assert "/stats" in routes and "/travel/a-sample-slug" in routes
+    assert "/stats" in routes and "/shelf/year/2026" in routes
     missing = [path for path in routes if normalise_path(path) != path]
     assert missing == []
 

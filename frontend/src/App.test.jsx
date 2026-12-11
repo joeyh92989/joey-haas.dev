@@ -7,10 +7,6 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
 
-vi.mock('./content/trips.js', () => ({
-  trips: [],
-  findTrip: () => undefined,
-}))
 vi.mock('./lib/snapshot.js', () => ({ readSnapshot: vi.fn(async () => null) }))
 vi.mock('./lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
 
@@ -152,8 +148,6 @@ const TITLES = [
   ['/shelf/games', 'Games · My Shelf'],
   ['/shelf/3d', '3D shelf · My Shelf'],
   ['/nonsense-path', 'Not found · Joey Haas'],
-  ['/travel', 'Travel · Joey Haas'],
-  ['/travel/not-a-trip', 'Not found · Joey Haas'],
   ['/admin', 'Home · Admin · Joey Haas'],
   ['/admin/analytics', 'Analytics · Admin · Joey Haas'],
   ['/admin/jobs', 'Jobs · Admin · Joey Haas'],

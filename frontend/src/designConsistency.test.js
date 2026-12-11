@@ -119,6 +119,8 @@ describe('shared component rules', () => {
       'components/RecordCard.jsx',
       // The 3D shelf's list is a numbered collection of games (#716).
       'components/shelf3d/ShelfList.jsx',
+      // The phone pick bar names the pulled case's number (#791).
+      'components/shelf3d/PickBar.jsx',
     ])
     expect(
       offenders(
@@ -217,7 +219,6 @@ describe('shared component rules', () => {
     'pages/Now.jsx',
     'pages/NotFound.jsx',
     'pages/Projects.jsx',
-    'pages/Trip.jsx',
   ]
 
   it('keeps cn, Button, Card and Base UI out of the eager files', () => {

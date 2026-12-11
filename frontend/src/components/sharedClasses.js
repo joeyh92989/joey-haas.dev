@@ -28,14 +28,10 @@ export const HERO_ACTIONS =
 export const COVER_STRIP =
   'mt-4 grid gap-2 grid-cols-[repeat(4,minmax(0,3.25rem))] [.project-card_&]:mb-3'
 
-// ---- Facts table (a trip's) -----------------------------------------------
-
-export const FACTS_TABLE =
-  'bg-(--surface) border border-(--line) rounded-[var(--radius)] [&>div]:flex [&>div]:justify-between [&>div]:gap-4 [&>div]:border-t [&>div]:border-t-(--line) [&>div]:px-4 [&>div]:py-3 [&>div]:text-[0.875rem] [&>div:first-child]:[border-top:0] [&_dt]:flex-none [&_dt]:text-(--text-2) [&_dd]:font-medium [&_dd]:text-(--text) [&_dd]:text-right'
-
 // ---- The shelf's header and tabs (SpineHeader, SpineTabs) -----------------
 
-export const SPINE_HEADER = 'min-w-0 border-b border-b-(--line) mb-6 pb-1'
+export const SPINE_HEADER =
+  'min-w-0 border-b border-b-(--line) mb-6 pb-1 min-[701px]:mb-4'
 
 export const SPINE_NAME =
   'font-sans text-(--text) text-[length:var(--fs-28)] leading-[1.2] font-medium'

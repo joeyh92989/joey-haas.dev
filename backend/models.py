@@ -1252,7 +1252,8 @@ class ClosetProfile(Base):
 
     Nothing here is dated. `weekly_occasions` and `weekly_bike` are seven
     entries, Monday first; the turn dates are `MM-DD`. `tag_budget` is the
-    tag job's model calls per night; `plan_budget` (0035) the plan queue's.
+    tag job's model calls per night; `plan_budget` (0035) the plan queue's;
+    `plan_day` (0037) the weekday the week starts on (Monday 0, Sunday 6).
     """
 
     __tablename__ = "closet_profile"
@@ -1297,6 +1298,9 @@ class ClosetProfile(Base):
     )
     plan_budget: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, default=4, server_default="4"
+    )
+    plan_day: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=6, server_default="6"
     )
     updated_at: Mapped[datetime] = _updated_column()
 

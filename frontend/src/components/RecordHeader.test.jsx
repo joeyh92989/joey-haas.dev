@@ -118,4 +118,13 @@ describe('RecordHeader', () => {
     draw()
     expect(document.querySelector('blockquote')).toBeNull()
   })
+
+  it('keeps the heading row to its content so the rating sits under the title', () => {
+    draw({ take: null })
+    const grid = document.querySelector('.item-heading').parentElement
+    expect(grid.className).toContain('min-[701px]:grid-rows-[auto_1fr]')
+    expect(document.querySelector('.item-cover').className).toContain(
+      'min-[701px]:row-span-2',
+    )
+  })
 })

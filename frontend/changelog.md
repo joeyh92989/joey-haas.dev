@@ -4,10 +4,17 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-10
+
+- Closet: the whole week can now be planned in one go, the night before a day I choose (Sunday by default). Days it cannot plan that way keep their rule pick and wait in the nightly queue.
+- Closet: a planned day now follows the forecast. When the weather moves enough to change what to wear, the night plans that day again, and a day I pinned gets a note instead ("12 degrees colder than when you pinned this"). A day only counts as a forecast once the whole waking day is covered; before that the plan says it is dressed for a typical day.
+- Shelf fixes: the [games](/shelf/games) grid now starts on the first screen, shelf headings are no longer in capitals, the [3D shelf](/shelf/3d) has the shelf's tabs and links its "In the room" games and overview, a game played on one day shows that day once, and a game page keeps its rating beside the title.
+
 ## 2026-12-07
 
 - The Blog and TIL sections are gone; there was one post and four TIL notes, and two nearly empty sections looked worse than none. The old /blog and /til addresses now go to the home page. Their RSS feeds (/feed.xml and /til/feed.xml) are removed, and the changes feed (/changelog.xml) stays.
 - The [3D shelf](/shelf/3d) is now a cozy bedroom: my games sit on a bookcase beside a TV, a lamp and an N64, and you can click a case to read about the game or open the box on the floor for my want list.
+- [3D shelf](/shelf/3d) fixes: the want list stays inside the room, "Browse the shelf" closes it on a phone, the game link keeps your filters and sort, a game link opens its game even when it is newer than the last build, the phone controls are big enough to tap, and the room no longer flashes "3D is off" while it loads.
 
 ## 2026-12-06
 

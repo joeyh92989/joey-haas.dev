@@ -73,7 +73,7 @@ export default [
 
   // Build tooling and scripts: run in Node.
   {
-    files: ['*.config.js', 'vite-plugin-markdown.js', 'scripts/**/*.mjs'],
+    files: ['*.config.js', 'scripts/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

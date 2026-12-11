@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BUDGET_BYTES,
   buildIndex,
-  tripDayTitles,
   writeSearchIndex,
 } from './build-search-index.mjs'
 
@@ -61,37 +60,8 @@ describe('buildIndex hrefs (#479)', () => {
 })
 
 describe('buildIndex', () => {
-  it('lists trips under /travel, with the Travel page, only when one is published', () => {
-    const trip = {
-      slug: 'ireland-2014',
-      title: 'Ireland',
-      date: '2014-06-01',
-      precision: 'month',
-      summary: 'Two weeks, mostly rain.',
-      places: [{ name: 'Dublin' }, { name: 'Galway' }],
-      dayTitles: ['The Burren'],
-    }
-    const entries = buildIndex({
-      trips: [trip],
-      items: null,
-      comics: null,
-    })
-    expect(entries.map((e) => [e.g, e.href])).toEqual([
-      ['pages', '/travel'],
-      ['trips', '/travel/ireland-2014'],
-    ])
-    expect(entries[1].sub).toBe('June 2014 · Dublin, Galway')
-    expect(entries[1].s).toContain('galway')
-    expect(entries[1].s).toContain('burren')
-    expect(buildIndex({ trips: [], items: null, comics: null })).toEqual([])
-  })
-
-  it('reads the title of each day heading', () => {
-    expect(
-      tripDayTitles(
-        '## Day 1 · Arrive · Dubrovnik\n\nText.\n\n## Day 4–5 · Travel day · Dubrovnik → Naxos\n',
-      ),
-    ).toEqual(['Arrive', 'Travel day'])
+  it('is empty without a snapshot', () => {
+    expect(buildIndex({ items: null, comics: null })).toEqual([])
   })
 
   it('writes shelf rows with the item path and https covers only', () => {
@@ -149,16 +119,7 @@ describe('writeSearchIndex', () => {
 
   beforeEach(async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), 'search-index-'))
-    await fs.mkdir(path.join(dir, 'trips'))
     await fs.mkdir(path.join(dir, 'snapshot'))
-    await fs.writeFile(
-      path.join(dir, 'trips', 'live.md'),
-      '---\ntitle: Live trip\ndate: 2026-10-02\ntags: [x]\n---\nBody.\n',
-    )
-    await fs.writeFile(
-      path.join(dir, 'trips', 'draft.md'),
-      '---\ntitle: Draft trip\ndate: 2026-10-03\ndraft: true\n---\nBody.\n',
-    )
     log = vi.fn()
   })
 
@@ -168,7 +129,6 @@ describe('writeSearchIndex', () => {
 
   const run = () =>
     writeSearchIndex({
-      tripsDir: path.join(dir, 'trips'),
       snapshotDir: path.join(dir, 'snapshot'),
       outFile: path.join(dir, 'search-index.json'),
       log,
@@ -176,10 +136,9 @@ describe('writeSearchIndex', () => {
   const written = async () =>
     JSON.parse(await fs.readFile(path.join(dir, 'search-index.json'), 'utf8'))
 
-  it('writes pages and trips only without a snapshot, drafts skipped', async () => {
+  it('writes an empty index without a snapshot', async () => {
     await run()
-    const { entries } = await written()
-    expect(entries.map((e) => e.title)).toEqual(['Travel', 'Live trip'])
+    expect((await written()).entries).toEqual([])
   })
 
   it('reads the snapshot when present', async () => {
@@ -188,7 +147,7 @@ describe('writeSearchIndex', () => {
       JSON.stringify([game]),
     )
     const { count } = await run()
-    expect(count).toBe(3)
+    expect(count).toBe(1)
     expect((await written()).entries.at(-1).title).toBe('Hades II')
   })
 
@@ -196,7 +155,7 @@ describe('writeSearchIndex', () => {
     await fs.writeFile(path.join(dir, 'snapshot', 'items.json'), '{nope')
     await fs.writeFile(path.join(dir, 'snapshot', 'comics.json'), '[]')
     await run()
-    expect((await written()).entries).toHaveLength(2)
+    expect((await written()).entries).toHaveLength(0)
     expect(log).toHaveBeenCalledWith(
       expect.stringContaining('ignoring items.json'),
     )

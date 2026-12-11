@@ -637,6 +637,91 @@ photos" on the admin Closet Profile page (#555); it writes the `closet_settings`
 row (key `rank.images`, value `{"enabled": true}`) that the planner reads. Tests never call a real provider; they use fakes
 (`tests/test_closet_rank_images_probe.py`).
 
+## closet_week_call_probe.py
+
+Measures one week's closet ranking call on a pinned Flash model against a
+pinned lite model (spike #556; the decision it feeds is #539).
+
+**Why:** the plan queue asks the model once per day. This asks once for the
+whole week: the rule shortlists for seven days in one prompt (each garment
+numbered once, each photo sent once, under `IMAGE_BUDGET_BYTES`), answered as
+seven `{date, outfits}` entries. The probe shows whether that fits the time and
+output limits, how many days survive `closet_rank.validate`, and what it costs
+from the free daily quota.
+
+**Local only.** It reads a local copy of the closet (`--database-url` or
+`PROBE_DATABASE_URL`; a non-local host is refused unless `--allow-remote`) and
+stores nothing. Load the copy first with
+`~/Developer/closet-seed/copy-closet-to-local.sh`. It builds the week as the
+plan path does (rule picks, no model; each day's template lead counts as worn
+by the days after it). The key is `GEMINI_API_KEY` in the main checkout's
+`backend/.env`.
+
+```bash
+./.venv/bin/python scripts/closet_week_call_probe.py \
+    --database-url postgresql+asyncpg://localhost/closet_probe
+```
+
+Options: `--models` (comma separated; default `gemini-3.6-flash,gemini-3.5-flash-lite`,
+each pinned: no chain, no fall-through), `--repeats N` (default 2, per model and
+mode), `--no-text-control` (skip the text-only call per model), `--start DATE`
+(default tomorrow), `--out PATH` (default
+`~/Developer/closet-seed/week-call-report-<date>.json`, outside the repo because
+it carries garment names).
+
+**The 300 s ceiling.** `llm.TIMEOUT` (120 s) and `TOTAL_BUDGET_SECONDS` (150 s)
+would cut a slow call off. The probe sets both to 300 s inside its own process
+(nothing in `llm.py` changes) and passes `budget_seconds=300, final=False`, so a
+slow call is measured and flagged `over_120s` / `over_chain_150s`, and a
+pinned 503 is one request, not two. `usageMetadata` token counts come from the
+raw response, read by wrapping the provider instance's `_parse`.
+
+**Dates.** The prompt asks for each day's date as `YYYY-MM-DD` only. The first
+run used the older wording ("exactly as written", against lines that carry the
+weekday too), and Flash answered `2026-12-04 (Friday)`; the probe now matches an
+entry by its leading ISO date, and each call records `date_format_exact`
+(whether every returned date was bare ISO), `answer_dates`, and the raw `answer`
+(report file only, never printed).
+
+**Thinking.** Each pinned model runs at its own `llm.THINKING_LEVELS` entry
+(`MINIMAL` for both defaults); `--thinking LEVEL` (MINIMAL, LOW, MEDIUM, HIGH)
+overrides it in this process only. The level used is recorded on every call.
+
+**Time flags.** A call is flagged `over_120s` (`llm.TIMEOUT`), `over_chain_150s`
+(the chain's budget), `over_first_share` (the budget divided by `SHARE_SPREAD`,
+what a chain gives its first model) and `over_job_deadline` (the nightly plan
+step's `JOB_DEADLINE_S`). The limits are read before the probe raises its own.
+
+**Quota.** Photo calls (intake, the tag queue, and the plan queue when
+`rank.images` is on; `--no-rank-images-on` to count it as text) count against
+`VISION_ORDER[0]`, text calls against `TEXT_ORDER[0]`. Each model shows its fit
+without intake and in the intake worst case (intake spends the model's day).
+
+**The report** is rewritten after every call, so a crash keeps what was
+measured. Each call records `finish_reason`, `cached_tokens` (calls run back to
+back; later ones may hit Gemini's implicit prefix cache), `call_order`, and
+photos wanted and trimmed by the week's byte budget; each day records its
+forecast hours (0 means the month's normals stood in).
+
+**Cost.** Defaults: 2 models x 2 repeats x 2 modes (photos, text) = 8 requests,
+4 per model, out of 20 a day per model. Run it in the day, away from the
+nightly jobs.
+
+**Reading the summary.** It prints one line per call: seconds, prompt and image
+bytes, output characters and tokens, `N/7 days pass`, any error, then the
+reasons days failed (a missing date, outfits that did not hold up, numbers the
+day did not list). Then the quota table: each model's 20 a day, what the nightly
+consumers' defaults (closet tag and plan queues, comic tags, intake, Sunday
+review) already put on it as first choice, and whether the week call fits
+beside them. The summary has dates and numbers only, no garment names, so it can
+be pasted into the issue. The report file adds each call's picks and, per day,
+the two models' picks side by side; read those and mark a preference per day.
+Output limits are not assumed: read the model's published limit from Google's
+docs and compare it with the token counts.
+
+Tests use fakes (`tests/test_closet_week_call_probe.py`); nothing in them calls
+a model or a database.
+
 ## export_admin_volume_fixtures.py
 
 Writes the admin volume editor's API bodies (`GET /api/comics/{id}/volumes`,

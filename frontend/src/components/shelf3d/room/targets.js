@@ -1,3 +1,4 @@
+import { DEPTH, SHELF_X } from './buildBookcase.js'
 import { shelfBounds, shelfView, sheetView } from './stages.js'
 import { wholeBookcase } from './sections.js'
 
@@ -35,6 +36,29 @@ export function viewFor(aspect) {
  * bottom shelf, the console and the beanbag.
  */
 export const WANT_AT = { x: 5.2, z: 10.4, yaw: 0.54 }
+
+/**
+ * World x of the bookcase's front, the plane every section view looks at
+ * (`sectionTarget`'s `tx`).
+ */
+export const BOOKCASE_FRONT_X = SHELF_X - DEPTH
+
+/**
+ * Whether the want box is hidden while the camera looks at `lookX` (the
+ * look-at point's x). The box stands on the floor in front of the bookcase's
+ * right end, and in every section's frame, and in the whole-bookcase one, its
+ * projection covers part of the bottom shelf's cases (#780: at 1440 by 900 the
+ * Nintendo Switch 2 spines). A scan of floor spots found none that is clear of
+ * every section frame and still inside the room view at the phone's portrait
+ * and the ultrawide aspects (the room view is where it is meant to be seen),
+ * so it steps aside instead: a section view looks at the bookcase's front
+ * plane, and the room, the phone's hero and every prop view do not.
+ *
+ * @param {number} lookX
+ */
+export function wantBoxHidden(lookX) {
+  return Math.abs(lookX - BOOKCASE_FRONT_X) < 0.75
+}
 
 /** The props the camera can go to, in the rail's order. */
 export const PROP_IDS = ['tv', 'n64', 'board', 'want']

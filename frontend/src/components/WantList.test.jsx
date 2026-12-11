@@ -1,3 +1,4 @@
+import { POSTER_ART } from './shelf-classes.js'
 import '@testing-library/jest-dom'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -129,6 +130,28 @@ describe('WantList', () => {
     )
     expect(screen.queryByRole('link', { name: /Ravenswatch/ })).toBeNull()
     expect(screen.getByText('Ravenswatch')).toBeInTheDocument()
+  })
+
+  it('lifts only the cards that link, and marks the IGDB link as outside (#792)', () => {
+    const { container } = show(wantGroups(NEXT, MARKED))
+    const card = (name) => screen.getByText(name).closest('.poster-card')
+    expect(card('Ravenswatch').className).not.toContain('translateY')
+    // No link: no hover or focus darkening of the cover either.
+    expect(card('Ravenswatch')).toHaveAttribute('data-static')
+    expect(card('Celeste')).not.toHaveAttribute('data-static')
+    expect(POSTER_ART).toContain('.poster-card:not([data-static]):hover_&')
+    expect(POSTER_ART).not.toContain('[.poster-card:hover_&]')
+    expect(card('Celeste').className).toContain('translateY')
+    const igdb = screen.getByRole('link', { name: /Celeste/ })
+    expect(igdb).toHaveTextContent('↗')
+    expect(igdb).toHaveTextContent('opens IGDB')
+    // The mark sits outside the two-line clamp, so a long title cannot clip it.
+    expect(igdb.querySelector('.poster-title')).not.toHaveTextContent('↗')
+    expect(igdb.querySelector('.poster-outside')).toHaveTextContent('↗')
+    expect(
+      screen.getByRole('link', { name: /Hollow Knight/ }),
+    ).not.toHaveTextContent('↗')
+    expect(container.querySelectorAll('.poster-card').length).toBeGreaterThan(2)
   })
 
   it('links any row with an item_id to its game page, not IGDB', () => {

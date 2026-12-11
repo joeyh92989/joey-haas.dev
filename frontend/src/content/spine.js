@@ -617,6 +617,8 @@ export const spine = {
     want: {
       lede: 'Games I want and do not own yet.',
       onTheList: 'On the list',
+      /** Read after an IGDB card's title, beside the outside-link mark. */
+      opensIgdb: ', opens IGDB',
       onTheListNote: 'Not owned. Not counted in Owned or Finished.',
       coming: (when) => `Coming ${when}`,
       groups: {

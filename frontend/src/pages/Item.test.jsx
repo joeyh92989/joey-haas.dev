@@ -177,9 +177,11 @@ describe('Item opened from a list (from=list:<slug>)', () => {
     await renderReady({ search: FROM })
     await waitFor(() => expect(screen.queryByText(/ of 5/)).toBeNull())
     expect(screen.queryByText(/^In:/)).toBeNull()
-    expect(screen.getByRole('link', { name: 'Lists' })).toHaveAttribute(
+    // The list is gone: the crumb falls back to Games, not a 404 (#792).
+    expect(screen.queryByRole('link', { name: 'Lists' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute(
       'href',
-      '/shelf/lists/best-of-2026/',
+      '/shelf/games',
     )
   })
 

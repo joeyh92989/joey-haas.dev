@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   FOCUS_PRIORITY,
   createLightMotion,
@@ -29,17 +29,22 @@ export default function RoomMotion({ theme, still, focus }) {
   const invalidate = useThree((s) => s.invalidate)
   const canvas = useThree((s) => s.gl.domElement)
   const def = themeFor(theme)
-  const [motes] = useState(createMotes)
   const [lights] = useState(createLightMotion)
+  // Built and disposed in the same effect, so StrictMode's setup, cleanup,
+  // setup never renders a disposed instance. Null until the first effect.
+  const motes = useRef(null)
 
   useEffect(() => {
-    scene.add(motes.points)
+    const made = createMotes()
+    scene.add(made.points)
+    motes.current = made
     invalidate()
     return () => {
-      scene.remove(motes.points)
-      motes.dispose()
+      scene.remove(made.points)
+      made.dispose()
+      motes.current = null
     }
-  }, [scene, motes, invalidate])
+  }, [scene, invalidate])
 
   useRoomTicker(canvas, invalidate, still)
 
@@ -50,7 +55,7 @@ export default function RoomMotion({ theme, still, focus }) {
 
   useFrame((state) => {
     const t = still ? 0 : state.clock.elapsedTime
-    motes.update(t)
+    motes.current?.update(t)
     lights.apply(scene, def, t, focus.current.amount)
   }, FOCUS_PRIORITY)
   return null

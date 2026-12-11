@@ -453,6 +453,8 @@ export const adminCopy = {
     woreThis: 'Wore this',
   },
   closetProfile: {
+    planDay: 'Plan the week on',
+    planDayHelp: 'The week is planned the night before this day.',
     planBudget: 'Model calls a night for plans',
     planBudgetHelp:
       'Plans the model could not rank wait for the next night. 0 stops the retries.',

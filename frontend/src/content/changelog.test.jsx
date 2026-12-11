@@ -32,7 +32,7 @@ describe('renderLine', () => {
 describe('isRouterPath', () => {
   it('routes pages and leaves files and other hosts to the browser', () => {
     expect(isRouterPath('/shelf')).toBe(true)
-    expect(isRouterPath('/travel/some-trip')).toBe(true)
+    expect(isRouterPath('/shelf/some-item')).toBe(true)
     expect(isRouterPath('/shelf/?sort=rating')).toBe(true)
     expect(isRouterPath('/resume.pdf')).toBe(false)
     expect(isRouterPath('/changelog.xml')).toBe(false)

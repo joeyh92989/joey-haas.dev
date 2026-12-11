@@ -86,7 +86,6 @@ const PUBLIC = [
   '/shelf/year/2025/',
   '/colophon',
   '/shelf/comics',
-  '/travel',
   '/shelf/intake',
   '/shelf/year',
   '/shelf/how/',
@@ -136,7 +135,7 @@ const GATES = ['/admin', '/admin?error=access_denied']
 const VIEWPORTS = {
   desktop: { width: 1280, height: 800 },
   phone: { width: 393, height: 851 },
-  // G2: the Tour's and Travel's breakpoints (34rem, 60rem) and their edges.
+  // G2: the Tour's breakpoints (34rem, 60rem) and their edges.
   w320: { width: 320, height: 700 },
   w544: { width: 544, height: 800 },
   w545: { width: 545, height: 800 },

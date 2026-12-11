@@ -9,7 +9,6 @@ import {
   changelogFeed,
   clip,
   itemLabels,
-  excerpt,
   legacyRoutes,
   headTags,
   spineFeed,
@@ -19,25 +18,12 @@ import {
   renderHead,
   robots,
   sitemap,
-  strayTripDirs,
-  useFallbackImage,
 } from './prerender-lib.mjs'
 import { issuePath, volumePath } from '../src/lib/spinePaths.js'
-import { readPublished } from './markdown-lib.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const SHELL = fs.readFileSync(path.join(here, '..', 'index.html'), 'utf8')
 
-// A trip with no cover photo, so it gets a generated link-preview card.
-const TRIP = {
-  slug: 'ireland-2026',
-  title: 'Ireland',
-  date: '2026-09-12',
-  body: '## Day 1 · Arrive · Dublin\n\nLanded late.',
-  frontmatter: {},
-}
-const EXCERPT_BODY =
-  '## Heading\n\nSpine is the tracker behind the [shelf](/spine). It uses `code` and *emphasis*.\n\nSecond paragraph.'
 const ITEM = {
   type: 'game',
   id: '6f1c2c1e-0000-4000-8000-000000000001',
@@ -106,19 +92,7 @@ describe('item pages by slug (#479)', () => {
   })
 })
 
-describe('excerpt', () => {
-  it('takes the first prose paragraph as plain text', () => {
-    expect(excerpt(EXCERPT_BODY)).toBe(
-      'Spine is the tracker behind the shelf. It uses code and emphasis.',
-    )
-  })
-
-  it('keeps code span contents as written', () => {
-    expect(excerpt('The `/*` catch-all and `og_url`, with *emphasis*.')).toBe(
-      'The /* catch-all and og_url, with emphasis.',
-    )
-  })
-
+describe('clip', () => {
   it('cuts a long paragraph at a word', () => {
     const long = 'word '.repeat(60)
     const cut = clip(long)
@@ -238,45 +212,6 @@ describe('publicRoutes', () => {
     )
   })
 
-  it('lists Travel and its trips only while one is published', () => {
-    const none = publicRoutes({ trips: [], items: [] })
-    expect(none.some((route) => route.path.startsWith('/travel'))).toBe(false)
-    const trip = {
-      slug: 'croatia-greece-2026',
-      title: 'Croatia & Greece',
-      date: '2026-09-12',
-      body: "## Day 1 · Arrive · Dubrovnik\n\nLanded late.\n\n![City walls](walls 'On the wall')\n",
-      frontmatter: { summary: 'Twelve days, three places.', cover: 'walls' },
-    }
-    const routes = publicRoutes({ trips: [trip], items: [] })
-    expect(routes.length).toBe(none.length + 2)
-    expect(routeAt(routes, '/travel').title).toBe('Travel · Joey Haas')
-    expect(routeAt(routes, '/travel/croatia-greece-2026')).toMatchObject({
-      title: 'Croatia & Greece · Travel · Joey Haas',
-      description: 'Twelve days, three places.',
-      type: 'article',
-      lastmod: '2026-09-12',
-      image: {
-        url: 'https://joey-haas.dev/travel/croatia-greece-2026/walls-1600.webp',
-        alt: 'City walls',
-      },
-    })
-    const bare = publicRoutes({
-      trips: [{ ...trip, frontmatter: {} }],
-      items: [],
-    })
-    const plain = routeAt(bare, '/travel/croatia-greece-2026')
-    expect(plain.description).toBe('Landed late.')
-    // No cover photo: the generated card stands in for it.
-    expect(plain.image.url).toBe(
-      'https://joey-haas.dev/og/travel/croatia-greece-2026.png',
-    )
-    expect(plain.ogCard).toMatchObject({
-      kind: 'travel',
-      title: 'Croatia & Greece',
-    })
-  })
-
   it('leaves out items without an id', () => {
     const bare = publicRoutes({ items: [{ title: 'No id' }] })
     expect(bare).toHaveLength(15)
@@ -284,20 +219,18 @@ describe('publicRoutes', () => {
 })
 
 describe('renderHead', () => {
-  const [post] = publicRoutes({ trips: [TRIP], items: [] }).filter(
-    (route) => route.path === '/travel/ireland-2026',
-  )
+  const post = routeAt(publicRoutes({ items: [] }), '/about')
   const html = renderHead(SHELL, post)
 
   it('replaces the site-wide title and preview tags with the route’s', () => {
     expect(html.match(/<title>/g)).toHaveLength(1)
-    expect(html).toContain('<title>Ireland · Travel · Joey Haas</title>')
+    expect(html).toContain('<title>About · Joey Haas</title>')
     expect(html.match(/property="og:title"/g)).toHaveLength(1)
-    expect(html).toContain('content="Ireland · Travel · Joey Haas"')
+    expect(html).toContain('content="About · Joey Haas"')
     expect(html).toContain(
-      '<link rel="canonical" href="https://joey-haas.dev/travel/ireland-2026" />',
+      '<link rel="canonical" href="https://joey-haas.dev/about" />',
     )
-    expect(html).toContain('<meta property="og:type" content="article" />')
+    expect(html).toContain('<meta property="og:type" content="website" />')
     expect(html.match(/name="description"/g)).toHaveLength(1)
   })
 
@@ -351,7 +284,6 @@ describe('renderHead', () => {
 
   it('gives item, year and month pages their slash URL, and nothing else', () => {
     const routes = publicRoutes({
-      trips: [TRIP],
       items: [{ ...ITEM, finished_at: '2026-09-14' }],
     })
     const urls = Object.fromEntries(
@@ -369,9 +301,7 @@ describe('renderHead', () => {
     expect(urls['/']).toBe('https://joey-haas.dev/')
     expect(urls['/shelf']).toBe('https://joey-haas.dev/shelf')
     expect(urls['/shelf/next']).toBe('https://joey-haas.dev/shelf/next')
-    expect(urls['/travel/ireland-2026']).toBe(
-      'https://joey-haas.dev/travel/ireland-2026',
-    )
+    expect(urls['/about']).toBe('https://joey-haas.dev/about')
     const head = renderHead(SHELL, routeAt(routes, `/shelf/${ITEM.id}`))
     const url = `https://joey-haas.dev/shelf/${ITEM.id}/`
     expect(head).toContain(`<link rel="canonical" href="${url}" />`)
@@ -596,25 +526,6 @@ describe('publicRoutes: a comic title page by kind (#330)', () => {
   })
 })
 
-describe('strayTripDirs', () => {
-  it('names every travel folder that is not a published trip', () => {
-    // A draft's built photos are copied from public/ like any other file;
-    // only a published trip's folder may stay in dist.
-    expect(
-      strayTripDirs(
-        ['lisbon-2019', 'croatia-greece-2026', 'ireland-2014'],
-        [{ slug: 'lisbon-2019' }],
-      ),
-    ).toEqual(['croatia-greece-2026', 'ireland-2014'])
-  })
-
-  it('keeps everything when every folder is published', () => {
-    expect(strayTripDirs(['lisbon-2019'], [{ slug: 'lisbon-2019' }])).toEqual(
-      [],
-    )
-  })
-})
-
 describe('legacyRoutes', () => {
   const routes = publicRoutes({
     items: [{ ...ITEM, finished_at: '2026-09-01' }],
@@ -675,12 +586,10 @@ describe('noindex, sitemap and robots', () => {
     expect(robots()).toContain('Sitemap: https://joey-haas.dev/sitemap.xml')
   })
 
-  it('lists every route, with a trip’s date', () => {
-    const xml = sitemap(publicRoutes({ trips: [TRIP], items: [ITEM] }))
-    expect(xml.match(/<url>/g)).toHaveLength(17)
-    expect(xml).toContain(
-      '<loc>https://joey-haas.dev/travel/ireland-2026</loc><lastmod>2026-09-12</lastmod>',
-    )
+  it('lists every route', () => {
+    const xml = sitemap(publicRoutes({ items: [ITEM] }))
+    expect(xml.match(/<url>/g)).toHaveLength(15)
+    expect(xml).toContain('<loc>https://joey-haas.dev/about</loc>')
   })
 })
 
@@ -813,15 +722,12 @@ describe('journal month routes', () => {
   })
 })
 
-// What the build publishes, read the way prerender.mjs reads it.
-const publishedTrips = await readPublished(path.join(here, '..', 'trips'))
-
 describe('render.yaml rewrites', () => {
   // Render serves dist/x/index.html at /x/ but not at /x, so each prerendered
   // page needs its own rewrite ahead of the SPA catch-all. A rewrite to a
   // file the build did not write serves an empty 200, so every rule must
-  // name a page this build writes: no placeholders, and a trip's rule comes
-  // and goes with the trip. Item, year and month pages stay on the catch-all.
+  // name a page this build writes: no placeholders. Item, year and month
+  // pages stay on the catch-all.
   const yaml = fs.readFileSync(
     path.join(here, '..', '..', 'render.yaml'),
     'utf8',
@@ -830,7 +736,6 @@ describe('render.yaml rewrites', () => {
     ...yaml.matchAll(/- type: rewrite\s+source: (\S+)\s+destination: (\S+)/g),
   ].map(([, source, destination]) => ({ source, destination }))
   const built = publicRoutes({
-    trips: publishedTrips,
     items: [],
     comicIssues: [
       {
@@ -969,7 +874,7 @@ describe('the audit fixes (#266 #267 #268 #269 #290)', () => {
   })
 
   it('lists only canonical URLs in the sitemap', () => {
-    const routes = publicRoutes({ trips: [TRIP], items: [ITEM] })
+    const routes = publicRoutes({ items: [ITEM] })
     const listed = routes.filter((route) => !route.noindex && !route.canonical)
     expect(urlsIn(sitemap(routes))).toEqual(listed.map(routeUrl))
     expect(urlsIn(sitemap(routes))).not.toContain('https://joey-haas.dev/shelf')
@@ -1044,13 +949,11 @@ describe('the audit fixes (#266 #267 #268 #269 #290)', () => {
 
   it('never ends a description mid-clause', () => {
     const routes = publicRoutes({
-      trips: [TRIP],
       items: [ITEM],
     })
     for (const route of routes) {
       expect(route.description, route.path).toMatch(/[.!?”’)]$/)
     }
-    expect(routeAt(routes, '/travel').description.length).toBeGreaterThan(60)
   })
 
   it('clips at a sentence, then a clause, then a word', () => {
@@ -1081,57 +984,5 @@ describe('the audit fixes (#266 #267 #268 #269 #290)', () => {
     expect(xml).toContain('Added a page today.\nFixed it.')
     expect(xml.indexOf('2026-11-14')).toBeLessThan(xml.indexOf('2026-11-13'))
     expect(xml.match(/<item>/g)).toHaveLength(2)
-  })
-})
-
-describe('generated link-preview cards', () => {
-  const routes = publicRoutes({
-    trips: [TRIP],
-    items: [ITEM],
-  })
-
-  it('gives a cover-less trip its own image and an alt that names it', () => {
-    const trip = routeAt(routes, '/travel/ireland-2026')
-    expect(trip.image).toEqual({
-      url: 'https://joey-haas.dev/og/travel/ireland-2026.png',
-      width: 1200,
-      height: 630,
-      alt: 'Ireland, a trip on joey-haas.dev',
-    })
-    expect(trip.ogCard).toEqual({
-      kind: 'travel',
-      slug: 'ireland-2026',
-      title: 'Ireland',
-      date: '2026-09-12',
-    })
-  })
-
-  it('writes the page’s own image into og:image, og:image:alt and twitter', () => {
-    const html = renderHead(SHELL, routeAt(routes, '/travel/ireland-2026'))
-    expect(html).toContain(
-      '<meta property="og:image" content="https://joey-haas.dev/og/travel/ireland-2026.png" />',
-    )
-    expect(html).toContain(
-      '<meta property="og:image:alt" content="Ireland, a trip on joey-haas.dev" />',
-    )
-    expect(html).toContain(
-      '<meta name="twitter:card" content="summary_large_image" />',
-    )
-    expect(html).not.toContain('og-card.png')
-  })
-
-  it('leaves home, static pages and shelf items as they were', () => {
-    for (const path of ['/', '/about', `/shelf/${ITEM.id}`]) {
-      const route = routeAt(routes, path)
-      expect(route.ogCard).toBeUndefined()
-      expect(route.image.url).not.toContain('/og/')
-    }
-  })
-
-  it('falls back to the site card when a drawing fails', () => {
-    const fallback = useFallbackImage(routeAt(routes, '/travel/ireland-2026'))
-    expect(fallback.ogCard).toBeUndefined()
-    expect(fallback.image.url).toBe('https://joey-haas.dev/og-card.png')
-    expect(renderHead(SHELL, fallback)).toContain('og-card.png')
   })
 })

@@ -365,6 +365,9 @@ const NEXT_BODY = {
  * hit empty shelf. Clicks the left two thirds (the sheet takes the right).
  */
 async function clickUntil(page, stage, done, { ys, xs }) {
+  // The shelf header sits above the stage (#794): centre it, so a click low
+  // on the stage is inside an 800 px viewport.
+  await stage.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   const box = await stage.boundingBox()
   await expect(async () => {
     for (const y of ys) {
@@ -566,6 +569,7 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(
       page.getByRole('button', { name: 'Back to the room' }),
     ).toBeVisible()
+    await stage.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     const box = await stage.boundingBox()
     const bar = page.getByRole('region', { name: 'Case you picked' })
     // Sweep the mouse over the shelf until a case is pulled out.
@@ -779,7 +783,12 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(rail).toBeVisible({ timeout: 30_000 })
     const panel = page.getByRole('region', { name: /^Want list/ })
     await expect(panel).toBeVisible()
-    await expect(panel.getByRole('heading', { name: /^Out now/ })).toBeVisible()
+    // The panel opens before What's next's body has drawn: on CI's software GL
+    // the canvas starves the main thread, so the first check on the data gets
+    // the same budget as the other waits after load (#800).
+    await expect(panel.getByRole('heading', { name: /^Out now/ })).toBeVisible({
+      timeout: 20_000,
+    })
     await expect(panel.getByText('Fixture Quest')).toBeVisible()
     await expect(page).toHaveURL(/[?&]at=want\b/)
 
@@ -820,7 +829,9 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(panel).toBeVisible()
     await expect(page).toHaveURL(/[?&]at=want\b/)
     await expect(rail.locator('[aria-current]')).toHaveText(/^Want list/)
-    await expect(panel.getByText('Fixture Quest')).toBeVisible()
+    await expect(panel.getByText('Fixture Quest')).toBeVisible({
+      timeout: 20_000,
+    })
   })
 })
 

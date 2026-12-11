@@ -42,6 +42,7 @@ export default function ActivityPanel({ item, className }) {
   const activity = activityOf(item)
   if (!activity) return null
   const { last, days, span, unit, cells, first, lastDay } = activity
+  const oneDay = first === lastDay
   const unitWord = { day: 'day', week: 'week', month: 'month' }[unit]
   return (
     <section
@@ -85,11 +86,19 @@ export default function ActivityPanel({ item, className }) {
             )}
             aria-hidden="true"
           >
-            <span>{long(first)}</span>
-            <span>{long(lastDay)}</span>
+            {oneDay ? (
+              <span>{long(first)}</span>
+            ) : (
+              <>
+                <span>{long(first)}</span>
+                <span>{long(lastDay)}</span>
+              </>
+            )}
           </p>
           <p className="visually-hidden">
-            {`Played on ${days} ${days === 1 ? 'day' : 'days'} between ${long(first)} and ${long(lastDay)}, shown one square a ${unitWord}.`}
+            {oneDay
+              ? `Played on ${long(first)}.`
+              : `Played on ${days} ${days === 1 ? 'day' : 'days'} between ${long(first)} and ${long(lastDay)}, shown one square a ${unitWord}.`}
           </p>
           <p className="muted mt-2 mb-0 text-sm text-muted-foreground">
             {CAPTIONS[unit]}

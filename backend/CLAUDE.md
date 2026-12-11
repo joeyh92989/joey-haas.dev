@@ -208,7 +208,7 @@ only while its item is public. Admin routes stay keyed by id.
   **What-if (#564), `GET /whatif` is read-only:** `day` (default today; 7 days back to
   365 ahead, else 422), `occasion`, `bike`, `low`, `high` (each -20 to 110). Unset
   occasion and bike come from `effective()`; neither `low` nor `high` reads the day's
-  weather (forecast, else the month's normals); both give a typed
+  weather (a forecast only when every waking hour, 7 am to 6 pm, is cached, #561; else the month's normals); both give a typed
   `WeatherRead(typed=True, forecast=False, dry)` with no hours; one alone, or a low above
   the high, is 422. Rule picks via `make_plan(use_model=False, read=…)`, the one route that
   passes `read`. It counts real wears, applies `feedback_in_force` and the date's Not-this
@@ -256,7 +256,15 @@ only while its item is public. Admin routes stay keyed by id.
   `budget_seconds`, skips it with under `MIN_CALL_SECONDS` (20) left, and wraps it in
   `asyncio.wait_for`; `ChainedProvider.complete_json` and `AnthropicProvider` take
   `budget_seconds` (it only shortens their timeouts, Gemini capped at
-  `TOTAL_BUDGET_SECONDS`). `JOB_MODEL_BUDGET_S` is gone. `GET /today` answers
+  `TOTAL_BUDGET_SECONDS`). **Third order** (#559): `llm.JUDGEMENT_ORDER` (3.6, 3.5, 3.8, 3.7
+  full Flash, then the two lites) via `build_judgement_provider(config)`: a bare `GeminiProvider`
+  with `JUDGEMENT_PROFILE` (full models at LOW thinking, lites their own level; budget
+  `JUDGEMENT_BUDGET_SECONDS` = 2 x `TIMEOUT` + retry delay, no share split; a timeout moves
+  straight down the order, only an overload status gets one same-model retry: S12's Flash LOW
+  answers ran up to 110 s, so 120 s is a hang and retrying it would starve the order), never chained to Haiku. Pass a `CallTrace` and read `trace.answered_by`;
+  nothing answering raises `ModelUnavailable` and the caller keeps the work queued. No request
+  counter protects 3.6 for it: the week step runs first in `nightly.yml` instead (#560).
+  `JOB_MODEL_BUDGET_S` is gone. `GET /today` answers
   `queue_state` and `queue_note`, `plan_budget` is on the profile; Today shows the
   waiting and failed lines and the Jobs row says "N plans waiting".
 - **Garment photos are 800px** (`closet_images.GARMENT_LONG_EDGE`; shelf and
@@ -1108,7 +1116,12 @@ only while its item is public. Admin routes stay keyed by id.
   `items.JOB_ROUTES`, matched on the routed template, and
   `tests/test_job_token.py` is the point of it: it pins the whitelist
   exactly, so a new route cannot become reachable by the token unnoticed.
-- **Nightly order:** the followed comics' refresh
+- **Nightly order:** the forecast job first (`POST /api/weather/refresh`, no
+  model call, so it costs nothing ahead of the rest), then the Closet's
+  weekly baseline (`POST /api/closet/jobs/week`, #560, in `JOB_ROUTES`:
+  before every step that can spend `gemini-3.6-flash`, the #559
+  reserve-by-order decision; it acts only on the night before the Profile's
+  `plan_day`, and from #561 on every other night re-plans the days whose weather moved and notes the pinned ones; it writes `week.last_run` every night), then the followed comics' refresh
   (`POST /api/comics/refresh`, in `JOB_ROUTES`; early because it is cheap
   and the catalogue steps can run the job into its timeout), then the
   comic issue sync (`POST /api/comics/issues/sync?budget=120`, also in
@@ -1116,7 +1129,7 @@ only while its item is public. Admin routes stay keyed by id.
   land the same night), then the comic tags
   (`POST /api/comics/tags/generate?budget=12`, in `JOB_ROUTES`, one model
   call per untagged public series inside the free-tier budget), then the
-  forecast job (the Closet's Today reads it), then the Closet's tag queue
+  Closet's tag queue
   (`POST /api/closet/jobs/tag`), then tomorrow's outfit plans
   (`POST /api/closet/jobs/plan`), then registry,
   then the WooCommerce stores on Render, then the Shopify stores walked on the runner
@@ -1128,7 +1141,19 @@ only while its item is public. Admin routes stay keyed by id.
   evenings, or any night started by hand with `closet_opinion`), then the
   page-view rollup, then the snapshot compare and the deploy hook.
   The forecast job (`POST /api/weather/refresh`, `weather_routes.py`, summary in
-  `closet_settings["weather.last_run"]`) runs right after the comics, every night. There is no picks step: the public picks are
+  `closet_settings["weather.last_run"]`) runs first, every night.
+  The week job (`closet_today_routes.py`, `closet_week.py`): the rule week
+  (`make_week`, mode `fill`: pinned, worn and valid stored days are kept), then
+  one call through `llm.build_judgement_provider` (the `judgement_factory` of
+  the closet today router; Gemini alone, its own 242 s budget) for the days
+  that are neither pinned nor worn, photos once per piece. No transaction is
+  open across the call. A valid answer day is stored as a model plan
+  (`picked_by: "full"`); a day that did not hold up, or no answer, keeps its
+  rule pick `waiting` for the drain, with no strike. Every plan body says how
+  it was picked: `picked_by` `rules` | `quick` (the single-day call: nightly
+  plan, drain, Today) | `full` (the week call), and model plans `answered_by`
+  (the model id; the single-day path knows it only when the provider is
+  Gemini's). There is no picks step: the public picks are
   computed live, and `POST /api/picker/next` is out of `JOB_ROUTES`.
 - **`next_list.py`** (pure, with `next_load.py` loading the rows) is the one
   sectioning authority for `/api/public/next` and
