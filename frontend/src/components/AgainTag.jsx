@@ -1,4 +1,4 @@
-import { AGAIN_TAG } from './adminPageClasses.js'
+import { AGAIN_TAG } from './sharedClasses.js'
 
 /**
  * "again" after a replayed finish's title, on Now and the review pages. The

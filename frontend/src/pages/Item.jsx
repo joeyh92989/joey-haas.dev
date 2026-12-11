@@ -7,10 +7,6 @@ import {
   useState,
 } from 'react'
 import {
-  ITEM_PLAYTHROUGHS,
-  PLAYTHROUGHS_NOTE,
-} from '../components/adminPageClasses.js'
-import {
   CLAMP_6,
   ITEM_TILE_FIGURE,
   ITEM_TTB,
@@ -64,9 +60,11 @@ import {
   DETAIL_COVER,
   DETAIL_HEAD,
   DETAIL_HEADING,
+  ITEM_PLAYTHROUGHS,
   PANEL,
   PANEL_HEAD,
   PHONE_TARGET,
+  PLAYTHROUGHS_NOTE,
   SECTION_H2,
   SOURCE_LINE,
   PAGE_WRAP,
@@ -114,7 +112,7 @@ import {
   DAY_YEAR as DAY,
 } from '../lib/formatDate.js'
 import EmptyState from '../components/EmptyState.jsx'
-import { LOAD_STATE } from '../components/adminFormClasses.js'
+import { LOAD_STATE } from '../components/sharedClasses.js'
 
 const COMICS = spine.comics
 const SERIES = COMICS.series

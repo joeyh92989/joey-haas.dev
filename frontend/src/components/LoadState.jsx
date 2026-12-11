@@ -9,7 +9,7 @@ import {
 import { Button } from './ui/button.jsx'
 import { useElapsed } from '../lib/useElapsed.js'
 import { SLOW_LOAD_AFTER_S } from '../lib/waits.js'
-import { LOAD_STATE } from './adminFormClasses.js'
+import { LOAD_STATE } from './sharedClasses.js'
 
 /**
  * The one status line for a read: waiting, failed, or (once data is there)

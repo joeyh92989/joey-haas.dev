@@ -1,4 +1,4 @@
-import { PLAYTHROUGHS_TABLE, PLAYTHROUGHS_WRAP } from './adminPageClasses.js'
+import { PLAYTHROUGHS_TABLE, PLAYTHROUGHS_WRAP } from './detail-classes.js'
 import { runWords, statusLabel } from '../lib/shelf.js'
 import { DAY_YEAR as DAY } from '../lib/formatDate.js'
 

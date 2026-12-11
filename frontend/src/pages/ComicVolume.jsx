@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { BOOK_STACK } from '../components/comicClasses.js'
 import { Link, useOutletContext } from 'react-router'
 import { useCanonicalKey } from '../lib/useCanonicalKey.js'
 import { ShelfTrail } from '../components/ShelfByline.jsx'
@@ -20,9 +19,10 @@ import {
   PAGE_WRAP,
 } from '../components/detail-classes.js'
 import {
+  BOOK_STACK,
   COMIC_VOLUME,
   EDITION_NEIGHBOUR_HOVER,
-} from '../components/comicAdminClasses.js'
+} from '../components/comicClasses.js'
 import { cx } from '../lib/cx.js'
 import { spine } from '../content/spine.js'
 import { SAVED_NOT_REFRESHED } from '../content/status.js'

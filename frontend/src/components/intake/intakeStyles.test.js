@@ -2,14 +2,12 @@
 import { describe, expect, it } from 'vitest'
 import { ibtn } from '../addClasses.js'
 import {
-  CONF,
-  CONF_STATE,
   INTAKE_WAITING,
   INTAKE_WITHDRAWER,
   INTAKE_DRAWER_SHEET,
   METER_PART,
 } from '../intakeClasses.js'
-import { INTAKE_DEMO_SPINE } from '../intakeDemoClasses.js'
+import { CONF, CONF_STATE, INTAKE_DEMO_SPINE } from '../intakeDemoClasses.js'
 import * as intake from '../intakeClasses.js'
 import * as demo from '../intakeDemoClasses.js'
 import * as forms from '../intakeFormClasses.js'

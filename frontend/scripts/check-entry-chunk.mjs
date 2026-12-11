@@ -3,7 +3,7 @@
 // 1. The built entry chunk must not contain tailwind-merge (the `cn` package),
 //    which adds ~30KB raw to every page (#530), nor three.js (the 3D shelf,
 //    #712), which must stay behind the lazy Shelf3D page boundary.
-// 2. A public route chunk must not statically import an admin class module,
+// 2. A public route chunk, or the entry chunk (the eager pages), must not statically import an admin class module,
 //    directly or through another chunk (#727): a visitor would download it.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -31,24 +31,64 @@ export function findThreeMarkers(text) {
   return THREE_MARKERS.filter((marker) => text.includes(marker))
 }
 
-/** Public route chunks, by the name Vite gives them (`Item-<hash>.js`). */
+/**
+ * Public route chunks, by the name Vite gives them (`Item-<hash>.js`): every
+ * lazy page in App.jsx that is not an admin page (#877). The test reads
+ * App.jsx and fails when a lazy public page is missing here.
+ */
 export const PUBLIC_CHUNKS = [
-  'Item',
-  'Games',
+  'ComicIssue',
+  'ComicVolume',
   'Comics',
-  'Home',
-  'Next',
-  'MonthInReview',
-  'Shelf3D',
+  'Daily',
+  'Games',
+  'HowItWorks',
+  'IntakeDemo',
+  'Item',
   'Lists',
+  'MonthInReview',
+  'Next',
+  'Shelf3D',
   'ShelfList',
+  'Stats',
+  'YearInReview',
 ]
 
-/** Admin-only class modules no public route chunk may load. */
+/**
+ * Public pages App.jsx imports eagerly. They have no chunk of their own, they
+ * live in the entry chunk, so the entry chunk is checked for admin class
+ * modules too. The test keeps this list in step with App.jsx.
+ */
+export const EAGER_PAGES = [
+  'About',
+  'Colophon',
+  'Home',
+  'NotFound',
+  'Now',
+  'Projects',
+]
+
+/**
+ * Admin-only class modules no public route chunk may load. A module a public
+ * page needs belongs in a public one (`sharedClasses.js`, `comicClasses.js`,
+ * `detail-classes.js`, ...); `wrapUpClasses.js` is shared with Next, so it is
+ * not listed.
+ */
 export const ADMIN_CLASS_CHUNKS = [
-  'closetClasses',
+  'addClasses',
   'adminDataClasses',
+  'adminFormClasses',
+  'adminHomeClasses',
+  'adminPageClasses',
   'adminShelfClasses',
+  'adminShellClasses',
+  'closetClasses',
+  'closetReviewClasses',
+  'comicAdminClasses',
+  'intakeClasses',
+  'intakeFormClasses',
+  'playNextClasses',
+  'siteAdminClasses',
 ]
 
 /** Known leaks, `{ chunk: [admin chunk, ...] }`, each with its issue. Empty since #729. */
@@ -100,12 +140,17 @@ export function adminLeaks(file, read, admin = ADMIN_CLASS_CHUNKS) {
   return leaks
 }
 
-function checkPublicChunks(dist) {
+function checkPublicChunks(dist, entryPath) {
   const assets = join(dist, 'assets')
   const files = readdirSync(assets).filter((f) => f.endsWith('.js'))
   const read = (f) =>
     existsSync(join(assets, f)) ? readFileSync(join(assets, f), 'utf8') : null
   const problems = []
+  const entry = entryPath.replace(/^\/assets\//, '')
+  for (const { admin, via } of adminLeaks(entry, read)) {
+    const line = `${entry} loads ${admin} (via ${via}); the eager pages (${EAGER_PAGES.join(', ')}) are in it`
+    if (!problems.includes(line)) problems.push(line)
+  }
   for (const name of PUBLIC_CHUNKS) {
     const file = files.find((f) => chunkName(f) === name)
     if (!file) {
@@ -121,7 +166,7 @@ function checkPublicChunks(dist) {
   }
   if (problems.length > 0) {
     console.error(
-      `A public route chunk imports an admin class module (#727):\n  ${problems.join('\n  ')}\nSplit the admin parts out of the public component, or list a known leak in EXCEPTIONS with its issue.`,
+      `A public route chunk or the entry chunk imports an admin class module (#727):\n  ${problems.join('\n  ')}\nSplit the admin parts out of the public component, or list a known leak in EXCEPTIONS with its issue.`,
     )
     process.exit(1)
   }
@@ -147,7 +192,7 @@ function main(dist) {
   }
   if (found.length > 0 || three.length > 0) process.exit(1)
   console.log(`${path}: no tailwind-merge, no three.js`)
-  checkPublicChunks(dist)
+  checkPublicChunks(dist, path)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

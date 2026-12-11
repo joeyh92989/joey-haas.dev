@@ -1,4 +1,4 @@
-import { CONF, CONF_STATE } from '../intakeClasses.js'
+import { CONF, CONF_STATE } from '../intakeDemoClasses.js'
 
 /** The word for each entry state that carries a confidence. */
 const WORDS = {

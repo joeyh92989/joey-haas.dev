@@ -302,17 +302,6 @@ export const INTAKE_LINK_COLORS =
 
 export const INTAKE_LINK_FIELDS = '[border:0] min-w-0'
 
-/** A confidence badge (Exact, Probable, Check, On shelf): the pill, then the
- *  state's ink (the class `conf-<state>` is built from the state). */
-export const CONF =
-  'border border-current rounded-[999px] inline-block text-[0.75rem] leading-[1.4] px-2 whitespace-nowrap'
-export const CONF_STATE = {
-  exact: 'text-(--ok-text)',
-  probable: 'text-(--badge)',
-  check: 'text-(--accent-text)',
-  owned: 'text-(--text-3)',
-}
-
 /** A sitting's progress meter and its three parts (`intake-meter-<part>`).
  *  "Still reading" is drawn in the measured --status-backlog, not --line-strong
  *  (a mid grey, 3.38 on --bg in dark): --ok 4.39 dark, 4.16 light; --badge

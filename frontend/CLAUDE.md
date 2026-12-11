@@ -696,9 +696,19 @@ Lazy `components/ui` code keeps `cn`. `designConsistency.test.js` forbids `cn`,
 `ui/button`, `ui/card` and Base UI imports in the eager files, and
 `scripts/check-entry-chunk.mjs` (a CI step after the build) fails if the built
 entry chunk contains the tailwind-merge tables, or if a public route chunk
-(`PUBLIC_CHUNKS`: Item, Games, Comics, Home, Next, MonthInReview) reaches an admin
-class module (`ADMIN_CLASS_CHUNKS`) through its static imports (#727). A new public
-route chunk goes on that list. A component used on both sides splits its admin
+(`PUBLIC_CHUNKS`: every lazy public page in `App.jsx`) or the entry chunk (the eager
+pages, `EAGER_PAGES`) reaches an admin class module (`ADMIN_CLASS_CHUNKS`: `adminPageClasses`,
+`adminFormClasses`, `comicAdminClasses`, `intakeClasses`, the closet and admin shell ones, ...)
+through its static imports (#727, #877). A new public route chunk goes on that list, and
+`check-entry-chunk.test.mjs` fails if a lazy or eager page of `App.jsx` is missing from it, if
+a class module is in neither `ADMIN_CLASS_CHUNKS` nor the test's `PUBLIC_CLASS_MODULES` (a new
+one must be sorted), or if a public page reaches an admin class module in the source (the entry
+chunk hides an eager leak: Rollup folds a module shared with a lazy page into it). The source
+walk resolves `@/`, extensionless and index imports, fails on one it cannot resolve, and follows
+the lazy imports of public files (RootLayout's `SearchDialog`), not `App.jsx`'s. A class string a public page or
+a shared component uses lives in a public module (`sharedClasses.js`, `comicClasses.js`,
+`detail-classes.js`, `statsClasses.js`, `pickListClasses.js`, `intakeDemoClasses.js`), never an
+admin one. A component used on both sides splits its admin
 parts into their own file, as `PlaythroughEditor.jsx` does for `PlaythroughTable.jsx`.
 
 ## Tokens and theme (#527)
