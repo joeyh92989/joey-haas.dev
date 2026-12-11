@@ -83,10 +83,13 @@ class LaundryOut(BaseModel):
 
     ids: list[uuid.UUID]
     washed_on: date
+    # What `POST /laundry/undo` must send back; a newer run makes it stale.
+    token: str
 
 
 class LaundryUndoIn(BaseModel):
     ids: list[uuid.UUID]
+    token: str
 
 
 class LaundryUndoOut(BaseModel):

@@ -266,6 +266,9 @@ def owner_today() -> date:
 
 
 LAUNDRY_UNDO_KEY = "laundry.undo"
+# Both laundry routes take this advisory lock first, then the garment rows in
+# id order, so two requests never wait on each other in opposite orders.
+LAUNDRY_LOCK = 830_001
 NOTHING_TO_UNDO = "Nothing to undo"
 # What can be in the hamper: a listed or gone piece has no laundry.
 LAUNDRY_STATUSES = (GarmentStatus.ACTIVE, GarmentStatus.PACKED)
@@ -822,16 +825,21 @@ def create_closet_router(
     ) -> dict[str, Any]:
         """Wash everything in the hamper: clear it, stamp today, and store what
         it was so `POST /laundry/undo` can put it back."""
+        await session.execute(select(func.pg_advisory_xact_lock(LAUNDRY_LOCK)))
         rows = (
             await session.scalars(
                 select(Garment)
-                .where(Garment.in_hamper_since.is_not(None))
+                .where(
+                    Garment.in_hamper_since.is_not(None),
+                    Garment.status.in_(LAUNDRY_STATUSES),
+                )
                 .order_by(Garment.id)
                 .with_for_update()
                 .execution_options(populate_existing=True)
             )
         ).all()
         day = owner_today()
+        token = uuid.uuid4().hex
         if rows:
             pieces = {
                 str(row.id): {
@@ -842,7 +850,7 @@ def create_closet_router(
                 }
                 for row in rows
             }
-            value = {"washed_on": day.isoformat(), "pieces": pieces}
+            value = {"token": token, "washed_on": day.isoformat(), "pieces": pieces}
             await session.execute(
                 insert(ClosetSetting)
                 .values(key=LAUNDRY_UNDO_KEY, value=value)
@@ -853,8 +861,12 @@ def create_closet_router(
             for row in rows:
                 row.in_hamper_since = None
                 row.last_washed_on = day
+        if not rows:
+            # Nothing stored: the earlier run's token still undoes that run.
+            old = await session.get(ClosetSetting, LAUNDRY_UNDO_KEY)
+            token = old.value["token"] if old else token
         await session.commit()
-        return {"ids": [row.id for row in rows], "washed_on": day}
+        return {"ids": [row.id for row in rows], "washed_on": day, "token": token}
 
     @router.post("/laundry/undo", response_model=LaundryUndoOut)
     async def undo_laundry(
@@ -862,13 +874,13 @@ def create_closet_router(
     ) -> dict[str, Any]:
         """Put back the pieces of the last laundry run named in `ids`, except
         those put in the hamper or washed again since."""
+        await session.execute(select(func.pg_advisory_xact_lock(LAUNDRY_LOCK)))
         saved_row = await session.scalar(
             select(ClosetSetting)
             .where(ClosetSetting.key == LAUNDRY_UNDO_KEY)
-            .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if saved_row is None:
+        if saved_row is None or saved_row.value.get("token") != body.token:
             raise HTTPException(status_code=409, detail=NOTHING_TO_UNDO)
         washed_on = date.fromisoformat(saved_row.value["washed_on"])
         pieces: dict[str, dict[str, Any]] = saved_row.value["pieces"]

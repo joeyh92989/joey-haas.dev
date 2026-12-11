@@ -132,10 +132,13 @@ only while its item is public. Admin routes stay keyed by id.
 - **Laundry routes** (#830, `closet_routes.py`, admin-only, none a job route). `POST` / `DELETE
   /garments/{id}/hamper` set (keeps an earlier time) and clear `in_hamper_since`; 404 unknown,
   409 unless the piece is `active` or `packed`. `POST /laundry` locks the hamper rows, clears
-  them, sets `last_washed_on` to `owner_today()` (the one function tests freeze) and answers
-  `{ids, washed_on}`; an empty hamper changes nothing. Undo is server-side like Review's: the
+  them, sets `last_washed_on` to `owner_today()` (read from `closet_routes` at call time; Today and
+  Review take `today` through their router factories) and answers `{ids, washed_on, token}`;
+  only active and packed pieces are washed; an empty hamper changes nothing. Both routes take
+  one advisory lock first, then garments by id, so they cannot deadlock.
+  Undo is server-side like Review's: the
   run stores `closet_settings["laundry.undo"]` (`washed_on` plus each piece's old two columns),
-  and `POST /laundry/undo {ids}` restores the named ids that still read as the run left them
+  and `POST /laundry/undo {ids, token}` (a token that is not the current record's is 409) restores the named ids that still read as the run left them
   (not back in the hamper, not washed again), answers `{restored, skipped}`, then clears the
   record; no record is 409. `GarmentOut` carries both columns (read-only: PATCH ignores them)
   and `counts.in_hamper` counts active and packed pieces in the hamper.

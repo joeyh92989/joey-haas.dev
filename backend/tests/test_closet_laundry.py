@@ -137,8 +137,15 @@ async def test_laundry_with_an_empty_hamper_keeps_the_earlier_undo(
         first = (await client.post("/api/closet/laundry")).json()
         frozen_day["today"] = LATER
         empty = await client.post("/api/closet/laundry")
-        undo = await client.post("/api/closet/laundry/undo", json={"ids": first["ids"]})
-    assert empty.json() == {"ids": [], "washed_on": "2026-12-18"}
+        undo = await client.post(
+            "/api/closet/laundry/undo",
+            json={"ids": first["ids"], "token": first["token"]},
+        )
+    assert empty.json() == {
+        "ids": [],
+        "washed_on": "2026-12-18",
+        "token": first["token"],
+    }
     assert undo.status_code == 200
     assert undo.json() == {"restored": [str(row.id)], "skipped": 0}
 
@@ -155,7 +162,10 @@ async def test_undo_restores_both_columns_exactly(sessionmaker_for_test):
     )
     async with client_for(sessionmaker_for_test) as client:
         done = (await client.post("/api/closet/laundry")).json()
-        undo = await client.post("/api/closet/laundry/undo", json={"ids": done["ids"]})
+        undo = await client.post(
+            "/api/closet/laundry/undo",
+            json={"ids": done["ids"], "token": done["token"]},
+        )
     assert undo.status_code == 200
     assert sorted(undo.json()["restored"]) == sorted([str(washed.id), str(never.id)])
     assert undo.json()["skipped"] == 0
@@ -185,7 +195,10 @@ async def test_undo_after_a_partial_set_skips_what_changed(
             row = await session.get(Garment, again.id)
             row.last_washed_on = LATER
             await session.commit()
-        undo = await client.post("/api/closet/laundry/undo", json={"ids": done["ids"]})
+        undo = await client.post(
+            "/api/closet/laundry/undo",
+            json={"ids": done["ids"], "token": done["token"]},
+        )
     assert undo.json() == {"restored": [str(still.id)], "skipped": 2}
     assert (await _fresh(sessionmaker_for_test, still.id)).in_hamper_since == EARLIER
     assert (await _fresh(sessionmaker_for_test, again.id)).last_washed_on == LATER
@@ -201,9 +214,10 @@ async def test_undo_only_touches_the_ids_it_is_given(sessionmaker_for_test):
     )
     stranger = uuid.uuid4()
     async with client_for(sessionmaker_for_test) as client:
-        await client.post("/api/closet/laundry")
+        done = (await client.post("/api/closet/laundry")).json()
         undo = await client.post(
-            "/api/closet/laundry/undo", json={"ids": [str(a.id), str(stranger)]}
+            "/api/closet/laundry/undo",
+            json={"ids": [str(a.id), str(stranger)], "token": done["token"]},
         )
     assert undo.json() == {"restored": [str(a.id)], "skipped": 0}
     assert (await _fresh(sessionmaker_for_test, a.id)).in_hamper_since == EARLIER
@@ -216,9 +230,13 @@ async def test_a_second_undo_is_409(sessionmaker_for_test):
     )
     async with client_for(sessionmaker_for_test) as client:
         done = (await client.post("/api/closet/laundry")).json()
-        first = await client.post("/api/closet/laundry/undo", json={"ids": done["ids"]})
+        first = await client.post(
+            "/api/closet/laundry/undo",
+            json={"ids": done["ids"], "token": done["token"]},
+        )
         second = await client.post(
-            "/api/closet/laundry/undo", json={"ids": done["ids"]}
+            "/api/closet/laundry/undo",
+            json={"ids": done["ids"], "token": done["token"]},
         )
     assert first.status_code == 200
     assert second.status_code == 409
@@ -227,7 +245,9 @@ async def test_a_second_undo_is_409(sessionmaker_for_test):
 
 async def test_undo_with_no_laundry_is_409(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
-        answer = await client.post("/api/closet/laundry/undo", json={"ids": []})
+        answer = await client.post(
+            "/api/closet/laundry/undo", json={"ids": [], "token": "x"}
+        )
     assert answer.status_code == 409
 
 
@@ -243,7 +263,8 @@ async def test_a_second_laundry_replaces_the_undo_record(
         frozen_day["today"] = LATER
         second = (await client.post("/api/closet/laundry")).json()
         undo = await client.post(
-            "/api/closet/laundry/undo", json={"ids": second["ids"]}
+            "/api/closet/laundry/undo",
+            json={"ids": second["ids"], "token": second["token"]},
         )
     assert first["ids"] == second["ids"] == [str(a.id)]
     assert undo.json() == {"restored": [str(a.id)], "skipped": 0}
@@ -282,6 +303,47 @@ async def test_laundry_routes_are_401_signed_out(sessionmaker_for_test):
             await client.post(f"/api/closet/garments/{some}/hamper"),
             await client.delete(f"/api/closet/garments/{some}/hamper"),
             await client.post("/api/closet/laundry"),
-            await client.post("/api/closet/laundry/undo", json={"ids": []}),
+            await client.post(
+                "/api/closet/laundry/undo", json={"ids": [], "token": "x"}
+            ),
         ]
     assert [a.status_code for a in answers] == [401] * 4
+
+
+async def test_a_stale_token_after_a_second_run_is_409_and_changes_nothing(
+    sessionmaker_for_test, frozen_day
+):
+    a = await _garment(
+        sessionmaker_for_test, status=GarmentStatus.ACTIVE, in_hamper_since=EARLIER
+    )
+    async with client_for(sessionmaker_for_test) as client:
+        first = (await client.post("/api/closet/laundry")).json()
+        await client.post(f"/api/closet/garments/{a.id}/hamper")
+        frozen_day["today"] = LATER
+        second = (await client.post("/api/closet/laundry")).json()
+        stale = await client.post(
+            "/api/closet/laundry/undo",
+            json={"ids": first["ids"], "token": first["token"]},
+        )
+    assert first["token"] != second["token"]
+    assert stale.status_code == 409
+    fresh = await _fresh(sessionmaker_for_test, a.id)
+    assert fresh.in_hamper_since is None
+    assert fresh.last_washed_on == LATER
+
+
+async def test_laundry_leaves_a_listed_piece_flagged_in_the_hamper(
+    sessionmaker_for_test,
+):
+    listed = await _garment(
+        sessionmaker_for_test, status=GarmentStatus.LISTED, in_hamper_since=EARLIER
+    )
+    active = await _garment(
+        sessionmaker_for_test, status=GarmentStatus.ACTIVE, in_hamper_since=EARLIER
+    )
+    async with client_for(sessionmaker_for_test) as client:
+        body = (await client.post("/api/closet/laundry")).json()
+    assert body["ids"] == [str(active.id)]
+    fresh = await _fresh(sessionmaker_for_test, listed.id)
+    assert fresh.in_hamper_since == EARLIER
+    assert fresh.last_washed_on is None
