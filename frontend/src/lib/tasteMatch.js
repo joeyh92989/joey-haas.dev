@@ -125,11 +125,9 @@ export function matches(picks, items, { limit = 3 } = {}) {
       a.item.title.localeCompare(b.item.title, 'en') ||
       (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0),
   )
-  return scored
-    .slice(0, limit)
-    .map(({ item, similarity, sharedTags }) => ({
-      item,
-      similarity,
-      sharedTags,
-    }))
+  return scored.slice(0, limit).map(({ item, similarity, sharedTags }) => ({
+    item,
+    similarity,
+    sharedTags,
+  }))
 }
