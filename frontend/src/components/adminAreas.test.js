@@ -39,7 +39,9 @@ describe('ADMIN_AREAS', () => {
     const paths = appAdminPaths()
     for (const path of paths) {
       const homes = ADMIN_AREAS.filter((area) =>
-        owned(area).some((page) => page.to === path),
+        owned(area).some((page) =>
+          [page.to, ...(page.also ?? [])].includes(path),
+        ),
       )
       expect(
         homes.map((area) => area.key),
@@ -171,6 +173,10 @@ describe('currentPage', () => {
     expect(currentPage(closet.pages, '/admin/closet/12').label).toBe('Closet')
     expect(currentPage(closet.pages, '/admin/closet/').label).toBe('Closet')
     expect(currentPage(closet.pages, '/admin/closet/today').label).toBe('Today')
+    // Insights is reached from Review and has no page of its own.
+    expect(currentPage(closet.pages, '/admin/closet/insights').label).toBe(
+      'Review',
+    )
     expect(currentPage(closet.pages, '/admin/closet/week').label).toBe('Week')
     expect(currentPage(closet.pages, '/admin/closet/review').label).toBe(
       'Review',
