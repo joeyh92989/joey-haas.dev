@@ -202,15 +202,26 @@ function WeekLedger({ focusWhatIf = false }) {
   }, [dayParam, attempt, setParams])
 
   // A day built around a piece is not marked stale when the piece goes in the
-  // hamper, so the hamper is read to say so (once per week on screen).
+  // hamper, so the hamper is read to say so. The read is keyed on the set of
+  // locked ids, so a pin, an answer or a swap that leaves it alone reads nothing.
+  const lockKey = [
+    ...new Set(
+      (week?.days ?? [])
+        .map((entry) => entry.plan?.lock)
+        .filter(Boolean)
+        .map(String),
+    ),
+  ]
+    .sort()
+    .join(',')
   useEffect(() => {
-    if (!week?.days.some((entry) => entry.plan?.lock)) return undefined
+    if (!lockKey) return undefined
     const controller = new AbortController()
     loadHamperIds({ signal: controller.signal }).then((ids) => {
       if (!controller.signal.aborted) setHamperIds(ids)
     })
     return () => controller.abort()
-  }, [week])
+  }, [lockKey])
 
   // Back from What-if: focus its button once the ledger has drawn it.
   const focusBack = useRef(focusWhatIf)

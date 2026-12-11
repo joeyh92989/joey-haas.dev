@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 import process from 'node:process'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -368,18 +368,69 @@ describe('AdminClosetWeek', () => {
         stale: null,
         plan: { ...d.plan, lock: lead.id },
       }))
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async (url) =>
-          String(url).includes('/api/closet/garments')
-            ? reply(500, {})
-            : reply(200, body),
-        ),
+      const fetchMock = vi.fn(async (url) =>
+        String(url).includes('/api/closet/garments')
+          ? reply(500, {})
+          : reply(200, body),
       )
+      vi.stubGlobal('fetch', fetchMock)
       renderAt()
       await screen.findAllByRole('heading', { level: 2 })
+      // Wait for the garments read to be made and to settle, then assert.
+      await waitFor(() =>
+        expect(
+          fetchMock.mock.calls.some(([u]) =>
+            String(u).includes('/api/closet/garments'),
+          ),
+        ).toBe(true),
+      )
+      await act(async () => {
+        await Promise.all(fetchMock.mock.results.map((r) => r.value))
+      })
       expect(todayRow()).not.toHaveTextContent('built this around')
       expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('does not read the garments when no day is locked', async () => {
+      const fetchMock = vi.fn(async (url) => {
+        if (String(url).includes('/api/closet/garments'))
+          throw new Error('the hamper must not be read without a lock')
+        return reply(200, WEEK_READ)
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      await act(async () => {})
+      expect(
+        fetchMock.mock.calls.filter(([u]) =>
+          String(u).includes('/api/closet/garments'),
+        ),
+      ).toHaveLength(0)
+    })
+
+    it('reads the garments once while the set of locked pieces is unchanged', async () => {
+      const lead = WEEK_READ.days[2].plan.lead.garments[0]
+      const body = withToday((d) => ({
+        stale: null,
+        plan: { ...d.plan, lock: lead.id },
+      }))
+      const fetchMock = vi.fn(async (url) =>
+        String(url).includes('/api/closet/garments')
+          ? reply(200, { garments: [] })
+          : reply(200, body),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      // Opening and shutting a day sets no week; a new read of the same week would.
+      await userEvent.click(dayButton(ledger()[3]))
+      await userEvent.click(dayButton(ledger()[3]))
+      await act(async () => {})
+      expect(
+        fetchMock.mock.calls.filter(([u]) =>
+          String(u).includes('/api/closet/garments'),
+        ),
+      ).toHaveLength(1)
     })
   })
 

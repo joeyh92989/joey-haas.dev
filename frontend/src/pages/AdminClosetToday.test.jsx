@@ -1693,6 +1693,51 @@ describe('AdminClosetToday', () => {
         expect(calls.length).toBeGreaterThan(0)
       })
 
+      it('Undo leaves a piece that was already in the hamper there', async () => {
+        const already = washRoutes({
+          'GET /api/closet/garments/t1': () =>
+            json({ id: 't1', in_hamper_since: '2026-12-09T15:00:00Z' }),
+        })
+        stub(already)
+        renderPage()
+        await screen.findByText('navy oxford')
+        await press('Needs wash, navy oxford')
+        const undo = await within(card()).findByRole('button', {
+          name: 'Undo',
+        })
+        stub({ ...already, 'POST /api/closet/plan': answer() })
+        await userEvent.click(undo)
+        expect(
+          await within(card()).findByText('Undone. The navy oxford is back.'),
+        ).toBeInTheDocument()
+        const sent = vi
+          .mocked(fetch)
+          .mock.calls.map(([, o]) => o?.method ?? 'GET')
+        expect(sent).not.toContain('DELETE')
+      })
+
+      it('treats a 404 on the hamper DELETE as already gone', async () => {
+        stub(washRoutes())
+        renderPage()
+        await screen.findByText('navy oxford')
+        await press('Needs wash, navy oxford')
+        const undo = await within(card()).findByRole('button', {
+          name: 'Undo',
+        })
+        stub({
+          ...washRoutes({
+            'DELETE /api/closet/garments/t1/hamper': () =>
+              json({ detail: 'No garment has this id.' }, 404),
+          }),
+          'POST /api/closet/plan': answer(),
+        })
+        await userEvent.click(undo)
+        expect(
+          await within(card()).findByText('Undone. The navy oxford is back.'),
+        ).toBeInTheDocument()
+        expect(screen.queryByRole('alert')).toBeNull()
+      })
+
       it("words a 409 in the route's own words, not the catalogue lock", async () => {
         stub(
           washRoutes({

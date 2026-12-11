@@ -130,6 +130,12 @@ export default function AdminCloset() {
   // The laundry's own error, in the route's words (a 409 is not the lock).
   const [laundryError, setLaundryError] = useState(null)
   const [washing, setWashing] = useState(false)
+  // The toast's words are the page's stable focus target (tabIndex -1).
+  const noteRef = useRef(null)
+  const [focusTick, setFocusTick] = useState(0)
+  useEffect(() => {
+    if (focusTick > 0) noteRef.current?.focus()
+  }, [focusTick])
   // Aborts Tag now's wait on unmount, so nothing is set after it.
   const unmounted = useRef(null)
   useEffect(() => {
@@ -223,12 +229,34 @@ export default function AdminCloset() {
     await reread()
   }
 
+  /** Moves focus to the toast's words once the next render lands: a control
+   * that unmounts while focused would drop focus to the page body. */
+  function focusNote() {
+    setFocusTick((n) => n + 1)
+  }
+
+  /** Marks the washed ids clean in the list on screen, so a lost re-read
+   * cannot leave a stale "Did laundry (N)" behind. */
+  function markWashed(ids) {
+    const washed = new Set(ids)
+    setCloset(
+      (was) =>
+        was && {
+          ...was,
+          garments: was.garments.map((g) =>
+            washed.has(g.id) ? { ...g, in_hamper_since: null } : g,
+          ),
+          counts: { ...was.counts, in_hamper: 0 },
+        },
+    )
+  }
+
   /** Did laundry: one tap, no confirm; the toast's Undo is the net (D6). */
   async function washHamper() {
     if (washing) return
     setWashing(true)
     setLaundryError(null)
-    setToast(null)
+    const live = toast?.undo ?? null
     const stop = unmounted.current.signal
     try {
       const response = await doLaundry({ signal: stop })
@@ -237,13 +265,24 @@ export default function AdminCloset() {
         return
       }
       const answer = await response.json()
-      setToast({
-        words: washedWords(answer.ids),
-        undo: answer.token ? { ids: answer.ids, token: answer.token } : null,
-      })
+      markWashed(answer.ids)
+      if (answer.token) {
+        setToast({
+          words: washedWords(answer.ids),
+          undo: { ids: answer.ids, token: answer.token },
+        })
+      } else {
+        // An empty run offers no Undo, and must not take a live one away.
+        setToast({ words: washedWords(answer.ids), undo: live })
+      }
       await reread()
+      focusNote()
     } catch {
-      if (!stop.aborted) setLaundryError(adminCopy.closetLaundry.failed)
+      if (!stop.aborted) {
+        setLaundryError(adminCopy.closetLaundry.failed)
+        // The reply may have been lost after the wash: read the truth.
+        await reread()
+      }
     } finally {
       if (!stop.aborted) setWashing(false)
     }
@@ -260,13 +299,20 @@ export default function AdminCloset() {
         // The undo is gone (spent, replaced or stale): the toast offering it
         // goes too, and the route's own words stay on the page.
         setLaundryError(await laundryRefusal(response))
-        if (response.status === 409) setToast(null)
+        if (response.status === 409) {
+          setToast(null)
+          focusNote()
+        }
         return
       }
       setToast({ words: undoneWords(await response.json()), undo: null })
       await reread()
+      focusNote()
     } catch {
-      if (!stop.aborted) setLaundryError(adminCopy.closetLaundry.failed)
+      if (!stop.aborted) {
+        setLaundryError(adminCopy.closetLaundry.failed)
+        await reread()
+      }
     } finally {
       if (!stop.aborted) setWashing(false)
     }
@@ -420,11 +466,13 @@ export default function AdminCloset() {
                     type="button"
                     className={chipBtn}
                     aria-pressed={filter.inHamper}
-                    onClick={() =>
+                    onClick={() => {
                       setFilter(
                         filter.inHamper ? DEFAULT_FILTER : HAMPER_FILTER,
                       )
-                    }
+                      // At 0 the chip goes once it is released.
+                      if (hamperCount === 0) focusNote()
+                    }}
                   >
                     {hamperLabel(hamperCount)}
                   </button>
@@ -468,10 +516,13 @@ export default function AdminCloset() {
           </div>
         </div>
 
-        {toast && (
-          <div className={`closet-toast ${CLOSET_TOAST}`}>
-            {/* Only the words are announced, not the buttons beside them. */}
-            <span role="status">{toast.words}</span>
+        {/* Always mounted, so a screen reader hears each change of words;
+            drawn as the toast while there is one. */}
+        <div className={toast ? `closet-toast ${CLOSET_TOAST}` : 'sr-only'}>
+          <span role="status" tabIndex={-1} ref={noteRef}>
+            {toast?.words ?? ''}
+          </span>
+          {toast && (
             <span className={`closet-toast-acts ${CLOSET_TOAST_ACTS}`}>
               {toast.undo && (
                 <button
@@ -486,13 +537,17 @@ export default function AdminCloset() {
               <button
                 type="button"
                 className={btn('ghost', 'sm')}
-                onClick={() => setToast(null)}
+                disabled={washing}
+                onClick={() => {
+                  setToast(null)
+                  focusNote()
+                }}
               >
                 {adminCopy.closetLaundry.dismiss}
               </button>
             </span>
-          </div>
-        )}
+          )}
+        </div>
         {laundryError && (
           <p className="admin-error" role="alert">
             {laundryError}

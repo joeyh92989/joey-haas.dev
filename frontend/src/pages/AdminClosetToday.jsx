@@ -233,13 +233,24 @@ function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
   )
 }
 
+/** Whether the piece is in the hamper now; a failed read says no. */
+async function inHamperNow(id) {
+  try {
+    const response = await apiFetch(`/api/closet/garments/${id}`)
+    if (!response.ok) return false
+    return Boolean((await response.json()).in_hamper_since)
+  } catch {
+    return false
+  }
+}
+
 /** The answers with Needs wash right after Not today, the first (#831). */
 function withWash(kinds) {
   const wash = { kind: 'needs_wash', label: adminCopy.closetLaundry.needsWash }
   return [kinds[0], wash, ...kinds.slice(1)]
 }
 
-/** A piece's four answers: one press each, 44px tall on a phone. */
+/** A piece's five answers: one press each, 44px tall on a phone. */
 function AnswerButtons({ tile, occasion, busy, onAnswer }) {
   return (
     <div
@@ -734,6 +745,9 @@ export default function AdminClosetToday() {
       // Needs wash is a hamper write, not a feedback row: its 409 is the
       // route's own words, and there is no rule to list or delete.
       const wash = kind === 'needs_wash'
+      // A locked piece can already be in the hamper: Undo must not clear a
+      // flag that was there before this tap.
+      const already = wash && (await inHamperNow(tile.id))
       const saved = wash
         ? await call(
             `/api/closet/garments/${tile.id}/hamper`,
@@ -766,6 +780,7 @@ export default function AdminClosetToday() {
           text: copy.replanFailed,
           feedbackId,
           hamper: wash,
+          already,
           lock,
         })
         focusAfter.current = 'undo'
@@ -788,6 +803,7 @@ export default function AdminClosetToday() {
         feedbackId,
         inFor: now ? tile.name : null,
         hamper: wash,
+        already,
         lock,
       })
       focusAfter.current = 'undo'
@@ -808,18 +824,22 @@ export default function AdminClosetToday() {
     try {
       const copy = adminCopy.closetToday.answers
       const done = last
-      const gone = done.hamper
-        ? await call(
-            `/api/closet/garments/${done.oldId}/hamper`,
-            { method: 'DELETE' },
-            copy.undoing,
-            laundryRefusal,
-          )
-        : await call(
-            `/api/closet/feedback/${done.feedbackId}`,
-            { method: 'DELETE' },
-            copy.undoing,
-          )
+      // A piece that was in the hamper before the tap stays there: Undo only
+      // plans again.
+      const gone = done.already
+        ? {}
+        : done.hamper
+          ? await call(
+              `/api/closet/garments/${done.oldId}/hamper`,
+              { method: 'DELETE' },
+              copy.undoing,
+              laundryRefusal,
+            )
+          : await call(
+              `/api/closet/feedback/${done.feedbackId}`,
+              { method: 'DELETE' },
+              copy.undoing,
+            )
       // A 404 means the rule is already gone: the same end as a delete.
       if (!gone) {
         if (statusRef.current !== 404) return
