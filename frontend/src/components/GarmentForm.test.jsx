@@ -96,7 +96,7 @@ describe('GarmentForm price paid', () => {
 
   it('shows the product price as the placeholder, and says what blank means', () => {
     renderForm({ paid: null, product_price: '40.00' })
-    const input = screen.getByLabelText('Price paid')
+    const input = screen.getByRole('spinbutton', { name: 'Price paid' })
     expect(input).toHaveAttribute('placeholder', '40.00')
     expect(input).toHaveValue(null)
     expect(input).toHaveAccessibleDescription(
@@ -106,17 +106,19 @@ describe('GarmentForm price paid', () => {
 
   it('has no placeholder without a product', () => {
     renderForm({ paid: null, product_price: null })
-    expect(screen.getByLabelText('Price paid')).toHaveAttribute(
-      'placeholder',
-      '',
-    )
+    expect(
+      screen.getByRole('spinbutton', { name: 'Price paid' }),
+    ).toHaveAttribute('placeholder', '')
   })
 
   it('saves a blank as null and a typed value as the string', async () => {
     const onSave = renderForm({ paid: null, product_price: '40.00' })
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave.mock.calls[0][0].paid).toBeNull()
-    await userEvent.type(screen.getByLabelText('Price paid'), '25.5')
+    await userEvent.type(
+      screen.getByRole('spinbutton', { name: 'Price paid' }),
+      '25.5',
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave.mock.calls[1][0].paid).toBe('25.5')
   })
