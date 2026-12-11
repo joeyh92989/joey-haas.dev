@@ -22,10 +22,7 @@ const FOOTER_P =
  * @param {boolean} [props.hasNotes] Whether a TIL note is published; the
  *   link waits for one, as the masthead's Blog item waits for a post.
  */
-export default function SiteFooter({
-  signedIn,
-  hasNotes = false,
-}) {
+export default function SiteFooter({ signedIn, hasNotes = false }) {
   return (
     <footer className="site-footer mt-12 border-t border-t-border pt-6 pb-8 text-[0.8125rem]">
       <div className="wrap flex flex-wrap justify-between gap-x-4 gap-y-2 max-[700px]:flex-col max-[700px]:gap-2">

@@ -341,10 +341,7 @@ export default function RootLayout() {
         </RouteErrorBoundary>
       </main>
 
-      <SiteFooter
-        signedIn={Boolean(signedIn)}
-        hasNotes={notes.length > 0}
-      />
+      <SiteFooter signedIn={Boolean(signedIn)} hasNotes={notes.length > 0} />
     </div>
   )
 }
