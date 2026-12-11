@@ -94,10 +94,42 @@ describe('check-entry-chunk', () => {
     expect([...EAGER_PAGES].sort()).toEqual(eager.sort())
   })
 
-  it('lists every admin-only class module that exists (#877)', () => {
-    const modules = readdirSync(new URL('../src/components', import.meta.url))
-    for (const name of ADMIN_CLASS_CHUNKS)
-      expect(modules).toContain(`${name}.js`)
+  /** Class modules a public page may load; every other one must be in ADMIN_CLASS_CHUNKS. */
+  const PUBLIC_CLASS_MODULES = [
+    'aboutClasses',
+    'archClasses',
+    'card-classes',
+    'chipClasses',
+    'comicClasses',
+    'dailyClasses',
+    'detail-classes',
+    'field-classes',
+    'intakeDemoClasses',
+    'overview-classes',
+    'pickListClasses',
+    'prose-classes',
+    'sharedClasses',
+    'shelf-classes',
+    'shelfListClasses',
+    'statsClasses',
+    'tonightClasses',
+    'tourClasses',
+    'wrapUpClasses',
+  ]
+
+  it('sorts every class module into admin-only or public (#877)', () => {
+    const dir = (sub) =>
+      readdirSync(new URL(`../src/components/${sub}`, import.meta.url))
+    const modules = [...dir(''), ...dir('ui')]
+      .filter((f) => /(Classes|-classes)\.js$/.test(f))
+      .map((f) => f.replace(/\.js$/, ''))
+    for (const name of ADMIN_CLASS_CHUNKS) expect(modules).toContain(name)
+    const unsorted = modules.filter(
+      (name) =>
+        !ADMIN_CLASS_CHUNKS.includes(name) &&
+        !PUBLIC_CLASS_MODULES.includes(name),
+    )
+    expect(unsorted).toEqual([])
     for (const name of [
       'adminPageClasses',
       'adminFormClasses',
@@ -114,18 +146,42 @@ describe('check-entry-chunk', () => {
    */
   function sourceLeaks(root) {
     const src = fileURLToPath(new URL('../src', import.meta.url))
+    const resolve = (from, specWithQuery) => {
+      const spec = specWithQuery.replace(/\?.*$/, '')
+      const base = spec.startsWith('@/')
+        ? spec.slice(2)
+        : normalize(join(dirname(from), spec))
+      for (const rel of [
+        base,
+        `${base}.js`,
+        `${base}.jsx`,
+        `${base}/index.js`,
+        `${base}/index.jsx`,
+      ]) {
+        const abs = join(src, rel)
+        if (existsSync(abs) && !statSync(abs).isDirectory()) return rel
+      }
+      throw new Error(`${from}: cannot resolve ${spec}`)
+    }
     const found = []
     const seen = new Set([root])
     const queue = [root]
     while (queue.length > 0) {
       const file = queue.shift()
       const text = readFileSync(join(src, file), 'utf8')
-      for (const m of text.matchAll(
-        /(?:\bimport|\bfrom)\s*['"](\.[^'"]+)['"]/g,
-      )) {
-        const rel = normalize(join(dirname(file), m[1]))
-        const abs = join(src, rel)
-        if (!existsSync(abs) || statSync(abs).isDirectory()) continue
+      const specs = [
+        ...text.matchAll(/(?:\bimport|\bfrom)\s*['"]((?:\.|@\/)[^'"]+)['"]/g),
+      ].map((m) => m[1])
+      // A lazy chunk a public file loads (SearchDialog from RootLayout) ships
+      // to visitors too. App.jsx's own lazy imports are the pages: the public
+      // ones are roots of their own, the admin ones are not public.
+      if (file !== 'App.jsx')
+        for (const m of text.matchAll(
+          /\bimport\(\s*['"]((?:\.|@\/)[^'"]+)['"]\s*\)/g,
+        ))
+          specs.push(m[1])
+      for (const spec of specs) {
+        const rel = resolve(file, spec)
         const name = rel.replace(/^.*\//, '').replace(/\.jsx?$/, '')
         if (ADMIN_CLASS_CHUNKS.includes(name)) found.push(`${rel} <- ${file}`)
         else if (/\.jsx?$/.test(rel) && !seen.has(rel)) {

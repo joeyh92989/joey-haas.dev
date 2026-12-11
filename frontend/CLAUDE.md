@@ -700,9 +700,12 @@ entry chunk contains the tailwind-merge tables, or if a public route chunk
 pages, `EAGER_PAGES`) reaches an admin class module (`ADMIN_CLASS_CHUNKS`: `adminPageClasses`,
 `adminFormClasses`, `comicAdminClasses`, `intakeClasses`, the closet and admin shell ones, ...)
 through its static imports (#727, #877). A new public route chunk goes on that list, and
-`check-entry-chunk.test.mjs` fails if a lazy or eager page of `App.jsx` is missing from it, or
-if a public page reaches an admin class module in the source (the entry chunk hides an eager
-leak: Rollup folds a module shared with a lazy page into it). A class string a public page or
+`check-entry-chunk.test.mjs` fails if a lazy or eager page of `App.jsx` is missing from it, if
+a class module is in neither `ADMIN_CLASS_CHUNKS` nor the test's `PUBLIC_CLASS_MODULES` (a new
+one must be sorted), or if a public page reaches an admin class module in the source (the entry
+chunk hides an eager leak: Rollup folds a module shared with a lazy page into it). The source
+walk resolves `@/`, extensionless and index imports, fails on one it cannot resolve, and follows
+the lazy imports of public files (RootLayout's `SearchDialog`), not `App.jsx`'s. A class string a public page or
 a shared component uses lives in a public module (`sharedClasses.js`, `comicClasses.js`,
 `detail-classes.js`, `statsClasses.js`, `pickListClasses.js`, `intakeDemoClasses.js`), never an
 admin one. A component used on both sides splits its admin

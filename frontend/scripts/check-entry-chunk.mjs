@@ -87,6 +87,7 @@ export const ADMIN_CLASS_CHUNKS = [
   'comicAdminClasses',
   'intakeClasses',
   'intakeFormClasses',
+  'playNextClasses',
   'siteAdminClasses',
 ]
 
