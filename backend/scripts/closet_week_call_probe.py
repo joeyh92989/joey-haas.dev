@@ -38,7 +38,6 @@ import json
 import os
 import re
 import sys
-from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from time import monotonic
@@ -53,14 +52,21 @@ import closet  # noqa: E402
 import closet_rank  # noqa: E402
 import llm  # noqa: E402
 from closet_today_routes import JOB_DEADLINE_S  # noqa: E402
+from closet_week import (  # noqa: E402, F401
+    WEEK_DAYS,
+    WEEK_INSTRUCTIONS,
+    Day,
+    _numbering,
+    validate_week,
+    week_prompt,
+    week_schema,
+)
 from llm import Image  # noqa: E402
 
 DEFAULT_OUT_DIR = Path.home() / "Developer" / "closet-seed"
 DEFAULT_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
 FLAG_KEYS = ("over_120s", "over_chain_150s", "over_first_share", "over_job_deadline")
-ISO_LEAD = re.compile(r"\d{4}-\d{2}-\d{2}(?!\d)")
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
-WEEK_DAYS = 7
 CALL_CEILING_SECONDS = 300.0
 # The chain's whole-walk budget, read before the probe raises its own.
 CHAIN_BUDGET_SECONDS = llm.TOTAL_BUDGET_SECONDS
@@ -75,148 +81,6 @@ FIRST_SHARE_SECONDS = CHAIN_BUDGET_SECONDS / llm.SHARE_SPREAD
 # MIN_CALL_SECONDS left, and each call is given only what is left.
 JOB_DEADLINE_SECONDS = float(JOB_DEADLINE_S)
 THINKING_CHOICES = ("MINIMAL", "LOW", "MEDIUM", "HIGH")
-ABOUT = {
-    "Style": "style_words",
-    "Avoid": "dislikes",
-    "Colouring": "coloring",
-    "Build and fit": "build_fit",
-}
-
-WEEK_INSTRUCTIONS = """\
-You are dressing one person for a whole week from their own closet. Below are
-the person's style notes, then every garment they could wear this week
-(numbered once, for the whole week), then each day with its weather, the
-occasion, what they turned down, the slots to fill and which garment numbers
-fit that day.
-
-For every day listed, choose up to three outfits, best first. Each outfit is
-one garment for every slot listed for that day, given as the garments'
-numbers; use only numbers listed for that day, and never two for one slot.
-Think about colour (with their colouring), proportion (with their build), the
-occasion, and the swing between the cold morning and the warmer afternoon.
-Spread the week: do not wear the same top, or the same outfit, on two days
-close together, and prefer pieces that have rested.
-
-For each outfit write a reason of at most two short sentences in the second
-person, about why these pieces work together that day. Do not list the
-garments again and do not mention numbers.
-
-When at least three tops fit a day, give each of that day's outfits a
-different top. Answer with one entry for each day, in the order given, each
-carrying its date as YYYY-MM-DD only (no weekday, no other text).
-"""
-
-
-@dataclass
-class Day:
-    """One day of the week as the plan path builds it: the rule shortlist
-    (`found`) and the thumbnails `shortlist_images` kept, by piece id."""
-
-    day: date
-    occasion: str
-    bike: bool
-    found: closet.Candidates
-    weather: str = ""
-    turned_down: list[tuple[str, str, str | None]] = field(default_factory=list)
-    thumbs: dict[str, Image] = field(default_factory=dict)
-    profile: dict[str, Any] = field(default_factory=dict)
-    forecast_hours: int = 0  # cached weather hours found for the day
-    forecast: bool = False  # False: the month's normals stood in
-
-
-# --- the pure part ---------------------------------------------------------
-
-
-def _numbering(days: list[Day]) -> tuple[list[tuple[str, closet.Piece, date]], list]:
-    """Every garment once across the week, in order of first appearance:
-    `[(slot, piece, first day)]` (the position is the week-wide number), and
-    per day the map week-wide number -> that day's own number (the one
-    `closet_rank.validate` reads)."""
-    number: dict[str, int] = {}
-    listed: list[tuple[str, closet.Piece, date]] = []
-    maps: list[dict[int, int]] = []
-    for day in days:
-        local: dict[int, int] = {}
-        for own, (slot, piece) in enumerate(closet_rank.numbered(day.found)):
-            if piece.id not in number:
-                number[piece.id] = len(listed)
-                listed.append((slot, piece, day.day))
-            local[number[piece.id]] = own
-        maps.append(local)
-    return listed, maps
-
-
-def _about(profile: dict[str, Any]) -> list[str]:
-    lines = []
-    for label, key in ABOUT.items():
-        value = profile.get(key)
-        if isinstance(value, list):
-            value = ", ".join(str(v) for v in value if v)
-        elif isinstance(value, dict):
-            value = ", ".join(f"{k}: {v}" for k, v in value.items() if v)
-        if value:
-            lines.append(f"{label}: {value}")
-    return lines
-
-
-def week_prompt(
-    days: list[Day], with_images: bool = True, budget: int | None = None
-) -> tuple[str, list[Image], list[dict[int, int]]]:
-    """The week's one prompt, its photos, and the index map.
-
-    Garments are numbered once across the week. A photo is sent once per
-    garment: the union of each day's thumbnails (the top of each slot, as
-    `shortlist_images` kept them), cut from the end to `IMAGE_BUDGET_BYTES`
-    by `within_budget`. The map is, per day, week-wide number -> day number."""
-    listed, maps = _numbering(days)
-    thumbs: dict[str, Image] = {}
-    for day in days:
-        for piece_id, image in day.thumbs.items():
-            thumbs.setdefault(piece_id, image)
-    sized = {
-        n: len(thumbs[piece.id].data)
-        for n, (_, piece, _) in enumerate(listed)
-        if with_images and piece.id in thumbs
-    }
-    picks = closet_rank.within_budget(
-        list(sized), sized, closet_rank.IMAGE_BUDGET_BYTES if budget is None else budget
-    )
-    position = {n: k for k, n in enumerate(picks, start=1)}
-    images = [thumbs[listed[n][1].id] for n in picks]
-
-    lines = [WEEK_INSTRUCTIONS]
-    lines.extend(_about(days[0].profile) if days else [])
-    if position:
-        lines.append(
-            "Photos of some garments are attached, in order: "
-            + "; ".join(f"image {k} is garment {n}" for n, k in position.items())
-            + ". A garment with no image is described by its text alone. "
-            "Answer with garment numbers, never image numbers."
-        )
-    lines.append("Garments:")
-    for n, (slot, piece, first) in enumerate(listed):
-        line = f"{n}. {slot}: {closet_rank._describe(piece, first)}"
-        if n in position:
-            line += f" [image {position[n]}]"
-        lines.append(line)
-    lines.append("Days:")
-    for day, local in zip(days, maps, strict=True):
-        occasion = day.occasion + (", riding a bike there" if day.bike else "")
-        lines.append(f"{day.day.isoformat()} ({day.day:%A}) - {occasion}.")
-        if day.weather:
-            lines.append(f"  Weather: {day.weather}")
-        feedback = closet_rank.turned_down_line(day.turned_down)
-        if feedback:
-            lines.append(f"  {feedback}")
-        lines.append("  Slots to fill: " + ", ".join(day.found.slots) + ".")
-        by_slot: dict[str, list[int]] = {}
-        for n, own in local.items():
-            by_slot.setdefault(closet_rank.numbered(day.found)[own][0], []).append(n)
-        for slot in day.found.slots:
-            lines.append(
-                f"  {slot}: " + ", ".join(str(n) for n in by_slot.get(slot, []))
-            )
-    return "\n".join(lines), images, maps
 
 
 def answer_dates(answer: Any) -> list[Any]:
@@ -241,114 +105,6 @@ def photos_wanted(days: list[Day]) -> int:
     """Garments with a thumbnail across the week (each once), before the
     week's byte budget trims any."""
     return len({piece_id for day in days for piece_id in day.thumbs})
-
-
-def week_schema() -> dict[str, Any]:
-    """`{days: [{date, outfits}] x 7}`, each `outfits` as `closet_rank.SCHEMA`'s."""
-    outfits = closet_rank.SCHEMA["properties"]["outfits"]
-    entry = {
-        "type": "object",
-        "properties": {"date": {"type": "string"}, "outfits": outfits},
-        "required": ["date", "outfits"],
-        "additionalProperties": False,
-    }
-    return {
-        "type": "object",
-        "properties": {
-            "days": {
-                "type": "array",
-                "minItems": WEEK_DAYS,
-                "maxItems": WEEK_DAYS,
-                "items": entry,
-            }
-        },
-        "required": ["days"],
-        "additionalProperties": False,
-    }
-
-
-def validate_week(answer: Any, days: list[Day]) -> list[dict[str, Any]]:
-    """Each day's verdict from `closet_rank.validate`; one bad day does not
-    discard the others. A day passes when at least one of its outfits holds up
-    (the plan would then use the model's answer, not the template). A missing
-    date, or an answer with no `days` list, fails with its reason. `picks`
-    carries garment names: it belongs in the report, never in the summary."""
-    _, maps = _numbering(days)
-    entries = answer.get("days") if isinstance(answer, dict) else None
-    by_date: dict[str, Any] = {}
-    if isinstance(entries, list):
-        for entry in entries:
-            if isinstance(entry, dict) and isinstance(entry.get("date"), str):
-                by_date.setdefault(entry["date"], entry)  # exact match first
-                lead = ISO_LEAD.match(entry["date"].strip())
-                if lead:  # "2026-12-04 (Friday)" is that day too
-                    by_date.setdefault(lead.group(0), entry)
-    results = []
-    for day, local in zip(days, maps, strict=True):
-        verdict: dict[str, Any] = {
-            "date": day.day.isoformat(),
-            "ok": False,
-            "returned": 0,
-            "kept": 0,
-            "foreign_indices": 0,
-            "reason": None,
-            "picks": [],
-        }
-        results.append(verdict)
-        if not isinstance(entries, list):
-            verdict["reason"] = "the answer has no days list"
-            continue
-        entry = by_date.get(day.day.isoformat())
-        if entry is None:
-            verdict["reason"] = "the day is missing from the answer"
-            continue
-        raw = entry.get("outfits")
-        if not isinstance(raw, list):
-            verdict["reason"] = "the day's outfits are not a list"
-            continue
-        verdict["returned"] = len(raw)
-        # Week numbers -> the day's own; a number the day did not list stays
-        # out of range, so validate drops it and the count says so.
-        out_of_range = len(closet_rank.numbered(day.found))
-        translated = []
-        for outfit in raw:
-            if not isinstance(outfit, dict) or not isinstance(
-                outfit.get("indices"), list
-            ):
-                translated.append(outfit)
-                continue
-            indices = []
-            for index in outfit["indices"]:
-                if isinstance(index, int) and not isinstance(index, bool):
-                    if index in local:
-                        indices.append(local[index])
-                    else:
-                        verdict["foreign_indices"] += 1
-                        indices.append(out_of_range)
-                else:
-                    indices.append(index)
-            translated.append({**outfit, "indices": indices})
-        kept = closet_rank.validate({"outfits": translated}, day.found)
-        verdict["kept"] = len(kept)
-        verdict["ok"] = bool(kept)
-        verdict["picks"] = [
-            {
-                "pieces": [f"{slot}: {piece.name}" for slot, piece in outfit.pieces],
-                "reason": outfit.reason,
-            }
-            for outfit in kept
-        ]
-        notes = []
-        if not raw:
-            notes.append("no outfits")
-        elif not kept:
-            notes.append("no outfit held up")
-        elif len(kept) < len(raw):
-            notes.append(f"{len(raw) - len(kept)} of {len(raw)} outfits dropped")
-        if verdict["foreign_indices"]:
-            notes.append(f"{verdict['foreign_indices']} numbers not listed that day")
-        verdict["reason"] = "; ".join(notes) or None
-    return results
 
 
 def quota_table(
@@ -539,7 +295,10 @@ async def call_once(
         )
         return row
     seconds = round(monotonic() - started, 2)
-    verdicts = validate_week(answer, days)
+    verdicts = [
+        {k: v for k, v in verdict.items() if k != "outfits"}  # objects, not JSON
+        for verdict in validate_week(answer, days)
+    ]
     row.update(
         seconds=seconds,
         ok=True,
