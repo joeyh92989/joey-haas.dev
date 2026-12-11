@@ -461,6 +461,68 @@ describe('nightlyJobs', () => {
     )
   })
 
+  it('counts the days a quiet night re-planned for the weather and the pinned ones it noted (#561)', () => {
+    const night = (overrides) => ({
+      ran_at: hoursAgo(1),
+      acted: false,
+      days_full: 0,
+      days_rules: 0,
+      replanned: 0,
+      pinned_notes: 0,
+      model: null,
+      note: 'Not the night before the planning day',
+      ...overrides,
+    })
+    const quiet = closetRow('closet-week', { week: night() })
+    expect([quiet.state, quiet.summary]).toEqual([
+      'ok',
+      'Not the night before the planning day',
+    ])
+    const moved = closetRow('closet-week', {
+      week: night({ replanned: 2, pinned_notes: 1, note: null }),
+    })
+    expect(moved.summary).toBe(
+      '2 days re-planned for the weather, 1 day pinned with a weather note',
+    )
+    const pinnedOnly = closetRow('closet-week', {
+      week: night({ pinned_notes: 1, note: null }),
+    })
+    expect([pinnedOnly.state, pinnedOnly.summary]).toEqual([
+      'ok',
+      '1 day pinned with a weather note',
+    ])
+    const heldNone = closetRow('closet-week', {
+      week: night({
+        moved: 2,
+        replanned: 0,
+        note: 'No re-planned day held up',
+      }),
+    })
+    expect([heldNone.stateWords, heldNone.summary]).toEqual([
+      'degraded',
+      'No re-planned day held up',
+    ])
+    const planning = closetRow('closet-week', {
+      week: night({
+        acted: true,
+        days_full: 6,
+        days_rules: 1,
+        pinned_notes: 1,
+        note: null,
+      }),
+    })
+    expect(planning.summary).toBe(
+      '6 days ranked by the model, 1 day by rules, 1 day pinned with a weather note',
+    )
+    const outage = closetRow('closet-week', {
+      week: night({ note: 'Gemini is overloaded', call_failed: true }),
+    })
+    expect([outage.stateWords, outage.summary]).toEqual([
+      'degraded',
+      'Gemini is overloaded',
+    ])
+  })
+
   it('reads a week run whose model call failed as degraded, not ok', () => {
     const row = closetRow('closet-week', {
       week: {

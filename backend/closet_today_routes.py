@@ -33,6 +33,12 @@
   (`judgement_factory`, `closet_week.py`) for the days neither pinned nor worn,
   each valid day stored as a model plan (`picked_by: "full"`), the others left
   as their rule pick, `waiting`, no strike. It writes `week.last_run`.
+  On every other night (#561) it follows the weather over the rest of the
+  planned week: a projected day whose stored read moved past
+  `closet.weather_moved` is re-planned with all the others in one call (a
+  failed call keeps each day's plan), and a pinned day gets a weather note
+  ("12 degrees colder than when you pinned this"), never a change. The run
+  counts them as `replanned` and `pinned_notes`.
   Every plan body says how it was picked: `picked_by` `rules` | `quick` |
   `full`, and model plans `answered_by`.
 
@@ -208,6 +214,10 @@ WEEK_DAYS_MAX = 7
 # The look-back the week engine seeds its projection from, in days.
 WEEK_LOOKBACK_MAX = 28
 UNPINNED_NOTE = "Unpinned: a piece is no longer in the closet"
+# A pinned day's weather note (#561) is "12 degrees colder than when you pinned
+# this". The ending identifies it: a nightly run replaces it, every other
+# writer of a pinned day's notes keeps it.
+WEATHER_NOTE_ENDING = " than when you pinned this"
 NOTHING_TO_WEAR = "Nothing in the closet fits today yet"
 # The nightly job must finish inside nightly.yml's 300 s curl timeout. Its
 # model calls share one deadline this many seconds after the job starts: each
@@ -261,6 +271,53 @@ def _window(profile: dict[str, Any]) -> int:
 
 def owner_today() -> date:
     return datetime.now(OWNER_TZ).date()
+
+
+def is_weather_note(note: str) -> bool:
+    return note.endswith(WEATHER_NOTE_ENDING)
+
+
+def weather_note(change: int) -> str:
+    """ "12 degrees colder than when you pinned this"; `change` is signed."""
+    unit = "degree" if abs(change) == 1 else "degrees"
+    way = "colder" if change < 0 else "warmer"
+    return f"{abs(change)} {unit} {way}{WEATHER_NOTE_ENDING}"
+
+
+def with_weather_note(notes: list[str], body: dict[str, Any]) -> list[str]:
+    """`notes` (a pinned day's repeat notes, just recomputed) plus the weather
+    note `body` already carries: only the nightly weather check writes it."""
+    return [*notes, *(n for n in body.get("notes") or [] if is_weather_note(n))]
+
+
+def _without_weather_notes(body: dict[str, Any]) -> dict[str, Any]:
+    """`body` without its weather notes (and without `notes` when none is
+    left)."""
+    kept = [n for n in body.get("notes") or [] if not is_weather_note(n)]
+    out = dict(body)
+    if kept:
+        out["notes"] = kept
+    else:
+        out.pop("notes", None)
+    return out
+
+
+def stored_read(body: dict[str, Any]) -> closet.WeatherRead | None:
+    """The weather a stored plan was made on, or None when the body does not
+    carry it (a plan from before it did): such a day is not comparable."""
+    stored = body.get("weather")
+    if not isinstance(stored, dict):
+        return None
+    low, high = stored.get("low"), stored.get("high")
+    if any(isinstance(v, bool) or not isinstance(v, int) for v in (low, high)):
+        return None
+    return closet.WeatherRead(
+        low,
+        high,
+        wet=bool(stored.get("wet")),
+        snow=bool(stored.get("snow")),
+        forecast=bool(stored.get("forecast")),
+    )
 
 
 def week_span(day: date, plan_day: int) -> date:
@@ -1917,6 +1974,7 @@ def create_closet_today_router(
                         projection.append(mine)  # a worn day is in `wears`
                     if rekeyed and state == OutfitPlanState.PINNED:
                         changed.append(mine)
+                notes = with_weather_note(notes, body)
                 if notes:
                     body["notes"] = notes
                 else:
@@ -2004,6 +2062,7 @@ def create_closet_today_router(
         changed: list[closet.ProjectedDay],
         through: date,
         after: date | None = None,
+        keep: frozenset[date] = frozenset(),
     ) -> list[date]:
         """After a plan change, plan again the later days that now repeat it
         (#563). `changed` is the days whose lead changed; the walk covers the
@@ -2015,6 +2074,8 @@ def create_closet_today_router(
           of the days before it, stored (`store()`, so it waits for the
           model), and joins `changed`, so the change carries forward. A
           failed day keeps its strikes (`store()`'s rule).
+        - `keep`: days the walk passes over, such as the model's picks the
+          week job has just stored, which the walk must not undo.
         - A pinned day is never moved; its repeat notes are rewritten.
         - A day that conflicts only with an unchanged day, a stale day and a
           worn day are left alone. Stale: a never answer does not cascade, and
@@ -2032,7 +2093,7 @@ def create_closet_today_router(
         while day <= through:
             current = day
             day += timedelta(days=1)
-            if current < today():
+            if current < today() or current in keep:
                 continue
             occasion, bike = effective(
                 profile, await load_override(session, current), current
@@ -2053,8 +2114,11 @@ def create_closet_today_router(
                     ),
                     *await _projection_before(session, profile, current),
                 ]
-                notes = _repeat_notes(
-                    mine, sorted(earlier, key=lambda p: p.day), profile, tops
+                notes = with_weather_note(
+                    _repeat_notes(
+                        mine, sorted(earlier, key=lambda p: p.day), profile, tops
+                    ),
+                    row.body,
                 )
                 body = dict(row.body)
                 if notes:
@@ -2423,6 +2487,11 @@ def create_closet_today_router(
         if row.state == OutfitPlanState.WORN:
             raise HTTPException(status_code=409, detail="That outfit was worn")
         row.state = OutfitPlanState.PINNED if body.pinned else OutfitPlanState.PROJECTED
+        if not body.pinned and any(
+            is_weather_note(n) for n in row.body.get("notes") or []
+        ):
+            # "than when you pinned this" is about the pin: it goes with it.
+            row.body = _without_weather_notes(row.body)
         await session.commit()
         return {
             "day": day,
@@ -2581,6 +2650,7 @@ def create_closet_today_router(
                 if mine is not None
                 else []
             )
+            notes = with_weather_note(notes, plan)
             if notes:
                 plan["notes"] = notes
             else:
@@ -3063,8 +3133,9 @@ def create_closet_today_router(
                 # The week job's full pick (#560) is kept as a pinned row is:
                 # re-planning it with the quick model would overwrite it, and a
                 # failed call would turn it into a rule pick. (Weather-driven
-                # re-plans are #561.) A pinned or worn row is the owner's or the record:
-                # the nightly step plans around it, never over it (#557). A model
+                # re-plans happen in the week job, `_plan_week`, #561.) A pinned
+                # or worn row is the owner's or the record: the nightly step
+                # plans around it, never over it (#557). A model
                 # plan waiting again is a redo (#563): the drain below asks the
                 # model for it, and a failed call must leave the plan on screen,
                 # which a chip plan stored over it would not.
@@ -3162,7 +3233,9 @@ def create_closet_today_router(
         days that are neither pinned nor worn. Each valid answer is stored as
         a `full` model plan; a day that did not hold up, or no answer at all
         (an outage, no model), keeps its rule pick, waiting for the drain, and
-        earns no strike. Writes `week.last_run`; 409 when busy."""
+        earns no strike. Any other night re-plans the projected days whose
+        weather moved and notes the pinned ones (#561). Writes `week.last_run`;
+        409 when busy."""
         if job_lock.locked():
             raise HTTPException(status_code=409, detail="Planning is already running")
         async with job_lock:
@@ -3180,41 +3253,38 @@ def create_closet_today_router(
                         "ok": False,
                         "days_full": 0,
                         "days_rules": 0,
+                        "replanned": 0,
+                        "moved": 0,
+                        "pinned_notes": 0,
                         "model": None,
                         "note": f"{type(error).__name__}: {error}"[:300],
                     },
                 )
                 raise
 
-    async def _plan_week(session: AsyncSession, ran_at: str) -> dict[str, Any]:
-        profile = profile_out(await load_profile(session))
-        start = today() + timedelta(days=1)
-        summary: dict[str, Any] = {
-            "ran_at": ran_at,
-            "acted": False,
-            "days_full": 0,
-            "days_rules": 0,
-            "model": None,
-            "call_failed": False,
-            "note": "Not the night before the planning day",
-        }
-        if start.weekday() != profile["plan_day"]:
-            await _write_week_status(session, summary)
-            return summary
-        summary["acted"] = True
-        summary["note"] = None
-        # The rule week is the base: `fill` keeps pinned, worn and valid stored
-        # days, so a failed call leaves exactly the week the queue drains.
-        week = await make_week(session, start, closet_week.WEEK_DAYS, "fill")
+    async def _rank_days(
+        session: AsyncSession,
+        profile: dict[str, Any],
+        keys: list[tuple[date, str, bool]],
+        summary: dict[str, Any],
+        stored_days: list[closet.ProjectedDay] | None = None,
+    ) -> dict[str, int]:
+        """Build a `closet_week.Day` for each (day, occasion, bike) key, ask
+        the judgement model once for all of them, and store each valid answer
+        as a `full` plan (#560). The planning night passes every unpinned day
+        of the week; the other nights pass only the days whose weather moved
+        (#561). One call, none when `keys` is empty.
+
+        Sets `model`, `call_failed` and, when the call did not happen or did
+        not answer, `note` on `summary`. Nothing is stored for a day whose
+        answer did not hold up, or for any day when the call failed: the plan
+        it had stays, and no strike is written. Returns `asked`, `stored`
+        (`days_full`), `changed` (pinned, worn or no longer the day's chip
+        during the call), `emptied` and `verdicts` counts. `stored_days`, when
+        given, collects each stored day's projection, for `follow_on`."""
         asked: list[closet_week.Day] = []
         context: dict[date, dict[str, Any]] = {}
-        for entry in week["days"]:
-            plan = entry["plan"]
-            if entry["state"] != OutfitPlanState.PROJECTED.value or not plan.get(
-                "lead"
-            ):
-                continue  # pinned and worn are the owner's; no lead: no ranking
-            day, occasion, bike = entry["day"], entry["occasion"], entry["bike"]
+        for day, occasion, bike in keys:
             row = await session.get(OutfitPlan, (day, occasion, bike))
             lock_id = await kept_lock(session, row.body) if row is not None else None
             projected = await _projection_before(session, profile, day)
@@ -3260,13 +3330,20 @@ def create_closet_today_router(
                 "projected": projected,
                 "held": held,
             }
+        counts = {
+            "asked": len(asked),
+            "stored": 0,
+            "changed": 0,
+            "emptied": 0,
+            "verdicts": 0,
+        }
         # Done reading: no connection is held through the model call.
         await session.commit()
         verdicts: list[dict[str, Any]] = []
         model: str | None = None
         if not asked:
-            summary["note"] = "Nothing to rank: every day is pinned, worn or empty"
-        elif judgement_factory is None:
+            return counts
+        if judgement_factory is None:
             summary["note"] = "No model is configured"
         else:
             text, images, _ = closet_week.week_prompt(asked)
@@ -3293,7 +3370,7 @@ def create_closet_today_router(
                     f"The model’s answer couldn’t be read ({type(error).__name__})"
                 )
                 summary["call_failed"] = True
-        days_full = changed = emptied = 0
+        counts["verdicts"] = len(verdicts)
         for verdict, day in zip(verdicts, asked, strict=False):
             if not verdict["ok"]:
                 continue
@@ -3310,27 +3387,164 @@ def create_closet_today_router(
                 chosen=verdict["outfits"],
                 answered_by=model,
             )
-            if body["lead"] is None:
-                emptied += 1  # nothing fits the day any more
+            key = (day.day, seen["occasion"], seen["bike"])
+            if key not in await _current(session, profile, [key]):
+                counts["changed"] += 1  # an override moved the day's chip
+            elif body["lead"] is None:
+                counts["emptied"] += 1  # nothing fits the day any more
             # `auto`: a day pinned or worn during the call is the owner's.
             elif await store(session, body, auto=True):
-                days_full += 1
+                counts["stored"] += 1
+                if stored_days is not None:
+                    mine, _ = await _body_day(session, day.day, body)
+                    if mine is not None:
+                        stored_days.append(mine)
             else:
-                changed += 1
+                counts["changed"] += 1
         summary["model"] = model
-        summary["days_full"] = days_full
-        summary["days_rules"] = len(asked) - days_full - changed
+        return counts
+
+    def _outcome_notes(counts: dict[str, int]) -> list[str]:
         notes = []
-        if changed:
-            noun = "day was" if changed == 1 else "days were"
-            notes.append(f"{changed} {noun} pinned or worn during the call")
-        if emptied:
-            noun = "day has" if emptied == 1 else "days have"
-            notes.append(f"{emptied} {noun} nothing that fits any more")
+        if counts["changed"]:
+            noun = "day was" if counts["changed"] == 1 else "days were"
+            notes.append(f"{counts['changed']} {noun} pinned or worn during the call")
+        if counts["emptied"]:
+            noun = "day has" if counts["emptied"] == 1 else "days have"
+            notes.append(f"{counts['emptied']} {noun} nothing that fits any more")
+        return notes
+
+    async def _weather_check(
+        session: AsyncSession, profile: dict[str, Any], first: date, last: date
+    ) -> tuple[list[tuple[date, str, bool]], int]:
+        """Against tonight's read, for the days `first`..`last` (#561): the
+        keys of the projected days whose weather moved past the threshold
+        (`closet.weather_moved`), and the number of pinned days that now carry
+        a weather note. A pinned day is never changed but for that note, which
+        replaces last night's; a worn day and a day with no stored read are
+        left alone."""
+        hours = await weather.hours_for_day(session, first, last)
+        moved: list[tuple[date, str, bool]] = []
+        noted = 0
+        for offset in range((last - first).days + 1):
+            day = first + timedelta(days=offset)
+            occasion, bike = effective(profile, await load_override(session, day), day)
+            row = await session.get(OutfitPlan, (day, occasion, bike))
+            if row is None or row.state == OutfitPlanState.WORN:
+                continue
+            if row.state == OutfitPlanState.PROJECTED and any(
+                is_weather_note(n) for n in row.body.get("notes") or []
+            ):
+                # A note left from a pin (or an old night) on a day that is
+                # not pinned: it no longer says anything true.
+                row.body = _without_weather_notes(row.body)
+                await session.commit()
+            before = stored_read(row.body)
+            if before is None:
+                continue
+            after = closet.read_weather(hours, day)
+            shifted, why = closet.weather_moved(before, after, bike)
+            if row.state == OutfitPlanState.PINNED:
+                note = weather_note(closet.weather_change(before, after))
+                if shifted:
+                    noted += 1
+                # Locked and read again, as `store()` does: a swap or an unpin
+                # made since the read above must not be written over.
+                fresh = await session.get(
+                    OutfitPlan,
+                    (day, occasion, bike),
+                    with_for_update=True,
+                    populate_existing=True,
+                )
+                if fresh is not None and fresh.state == OutfitPlanState.PINNED:
+                    body = _without_weather_notes(fresh.body)
+                    if shifted:
+                        body["notes"] = [*body.get("notes", []), note]
+                    if body != fresh.body:
+                        fresh.body = body
+                await session.commit()
+            elif shifted and row.body.get("lead"):
+                logger.info("closet week: %s moved (%s)", day, why)
+                moved.append((day, occasion, bike))
+        return moved, noted
+
+    async def _plan_week(session: AsyncSession, ran_at: str) -> dict[str, Any]:
+        profile = profile_out(await load_profile(session))
+        start = today() + timedelta(days=1)
+        summary: dict[str, Any] = {
+            "ran_at": ran_at,
+            "acted": False,
+            "days_full": 0,
+            "days_rules": 0,
+            "replanned": 0,
+            "moved": 0,
+            "pinned_notes": 0,
+            "model": None,
+            "call_failed": False,
+            "note": "Not the night before the planning day",
+        }
+        if start.weekday() != profile["plan_day"]:
+            # Not the planning night: follow the weather over the rest of the
+            # planned week (#561).
+            last = week_span(start, profile["plan_day"]) + timedelta(
+                days=closet_week.WEEK_DAYS - 1
+            )
+            moved, summary["pinned_notes"] = await _weather_check(
+                session, profile, start, last
+            )
+            summary["moved"] = len(moved)
+            if moved or summary["pinned_notes"]:
+                # Counts speak for the night; a reason follows only when
+                # something went wrong.
+                summary["note"] = None
+            if moved:
+                stored_days: list[closet.ProjectedDay] = []
+                counts = await _rank_days(session, profile, moved, summary, stored_days)
+                summary["replanned"] = counts["stored"]
+                notes = _outcome_notes(counts)
+                if notes:
+                    summary["note"] = "; ".join(notes)
+                elif counts["verdicts"] and not counts["stored"]:
+                    summary["note"] = "No re-planned day held up"
+                if stored_days:
+                    # A re-planned day may now repeat a later day's top (#563):
+                    # plan those again, leaving the model's picks as stored.
+                    await follow_on(
+                        session,
+                        profile,
+                        stored_days,
+                        last,
+                        after=min(p.day for p in stored_days),
+                        keep=frozenset(p.day for p in stored_days),
+                    )
+            await _write_week_status(session, summary)
+            return summary
+        summary["acted"] = True
+        summary["note"] = None
+        # The rule week is the base: `fill` keeps pinned, worn and valid stored
+        # days, so a failed call leaves exactly the week the queue drains.
+        week = await make_week(session, start, closet_week.WEEK_DAYS, "fill")
+        keys = [
+            (entry["day"], entry["occasion"], entry["bike"])
+            for entry in week["days"]
+            # pinned and worn are the owner's; no lead: no ranking
+            if entry["state"] == OutfitPlanState.PROJECTED.value
+            and entry["plan"].get("lead")
+        ]
+        counts = await _rank_days(session, profile, keys, summary)
+        if not keys:
+            summary["note"] = "Nothing to rank: every day is pinned, worn or empty"
+        summary["days_full"] = counts["stored"]
+        summary["days_rules"] = counts["asked"] - counts["stored"] - counts["changed"]
+        notes = _outcome_notes(counts)
         if notes:
             summary["note"] = "; ".join(notes)
-        elif verdicts and not days_full:
+        elif counts["verdicts"] and not counts["stored"]:
             summary["note"] = "No day of the answer held up"
+        # Pinned days only get a note, after the week is planned around them.
+        _, summary["pinned_notes"] = await _weather_check(
+            session, profile, start, start + timedelta(days=closet_week.WEEK_DAYS - 1)
+        )
         await _write_week_status(session, summary)
         logger.info("closet week: %s", {**summary, "note": summary["note"]})
         return summary

@@ -233,23 +233,43 @@ function days(n) {
 
 /**
  * The week job's `week.last_run` (`{ran_at, acted, days_full, days_rules,
- * model, note, ok?}`) as the `{at, state, note, ok}` shape `runRow` reads.
- * A night that is not the one before the planning day (`acted: false`) is a
- * recorded run, not a missing one.
+ * replanned, pinned_notes, model, note, ok?}`) as the `{at, state, note, ok}`
+ * shape `runRow` reads. A night that is not the one before the planning day
+ * (`acted: false`) is a recorded run, not a missing one; it says so unless it
+ * re-planned days for the weather or noted pinned ones (#561). A run stored
+ * before those counts has neither.
  *
- * @param {{ran_at?: string, acted?: boolean, days_full?: number, days_rules?: number, note?: string|null, ok?: boolean, call_failed?: boolean}|null|undefined} run
+ * @param {{ran_at?: string, acted?: boolean, days_full?: number, days_rules?: number, replanned?: number, pinned_notes?: number, note?: string|null, ok?: boolean, call_failed?: boolean}|null|undefined} run
  */
 function weekRun(run) {
   if (!run) return null
   const base = { at: run.ran_at, ok: run.ok }
   if (run.ok === false) return { ...base, state: 'failed', note: run.note }
-  if (!run.acted)
+  const replanned = run.replanned ?? 0
+  const pinned = run.pinned_notes ?? 0
+  const moved = run.moved ?? 0
+  if (!run.acted && !replanned && !pinned && !moved && !run.call_failed)
     return { ...base, state: 'idle', note: run.note || 'Not planning night' }
-  const planned = `${days(run.days_full ?? 0)} ranked by the model, ${days(run.days_rules ?? 0)} by rules`
-  const note = run.note ? `${planned}. ${run.note}` : planned
+  const parts = []
+  if (run.acted)
+    parts.push(
+      `${days(run.days_full ?? 0)} ranked by the model, ${days(run.days_rules ?? 0)} by rules`,
+    )
+  if (replanned) parts.push(`${days(replanned)} re-planned for the weather`)
+  if (pinned) parts.push(`${days(pinned)} pinned with a weather note`)
+  const planned = parts.join(', ')
+  const note = run.note
+    ? planned
+      ? `${planned}. ${run.note}`
+      : run.note
+    : planned
   // The run finished but the model call failed and no day was ranked: a
   // warning (the jobs table's middle state), not an ok night.
-  if (run.call_failed && !run.days_full)
+  if (run.call_failed && !run.days_full && !replanned)
+    return { ...base, state: 'ok', degraded: true, note }
+  // Days whose weather moved, and none of them re-planned: the plans stand,
+  // but the night did not do what it set out to.
+  if (!run.acted && moved && !replanned)
     return { ...base, state: 'ok', degraded: true, note }
   return { ...base, state: 'ok', note }
 }

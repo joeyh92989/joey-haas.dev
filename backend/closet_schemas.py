@@ -345,6 +345,13 @@ class WeekJobOut(BaseModel):
     days_rules: int
     model: str | None
     call_failed: bool = False
+    # #561: days re-planned for a weather change, pinned days that carry a
+    # weather note after tonight's run. Absent from a run stored before it.
+    replanned: int = 0
+    # Days whose weather moved past the threshold tonight, whether or not the
+    # re-plan held up.
+    moved: int = 0
+    pinned_notes: int = 0
     note: str | None
 
 

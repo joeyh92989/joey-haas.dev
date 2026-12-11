@@ -7,6 +7,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 ## 2026-12-10
 
 - Closet: the whole week can now be planned in one go, the night before a day I choose (Sunday by default). Days it cannot plan that way keep their rule pick and wait in the nightly queue.
+- Closet: a planned day now follows the forecast. When the weather moves enough to change what to wear, the night plans that day again, and a day I pinned gets a note instead ("12 degrees colder than when you pinned this"). A day only counts as a forecast once the whole waking day is covered; before that the plan says it is dressed for a typical day.
 - Shelf fixes: the [games](/shelf/games) grid now starts on the first screen, shelf headings are no longer in capitals, the [3D shelf](/shelf/3d) has the shelf's tabs and links its "In the room" games and overview, a game played on one day shows that day once, and a game page keeps its rating beside the title.
 
 ## 2026-12-07
