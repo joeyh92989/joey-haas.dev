@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FLAGS } from '../lib/flags.js'
@@ -147,5 +147,32 @@ describe('the room text without the rail (#778)', () => {
     mount()
     expect(facts()).toBeNull()
     expect(document.querySelector('[data-room-facts]')).toBeNull()
+  })
+
+  it('links the playing game to its page and the board to the overview (#794)', () => {
+    media.narrow = true
+    mount()
+    const block = facts()
+    expect(within(block).getByRole('link', { name: 'Game 0' })).toHaveAttribute(
+      'href',
+      '/shelf/g0/',
+    )
+    expect(
+      within(block).getByRole('link', { name: 'Overview' }),
+    ).toHaveAttribute('href', '/shelf/games#overview')
+  })
+
+  it('draws the shelf header band, with Games as the current tab (#794)', () => {
+    mount()
+    expect(
+      screen.getByRole('navigation', { name: /sections/ }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(
+      screen.getByRole('heading', { level: 1, name: '3D shelf' }),
+    ).toBeInTheDocument()
   })
 })
