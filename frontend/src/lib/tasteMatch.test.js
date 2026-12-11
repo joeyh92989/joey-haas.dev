@@ -67,20 +67,25 @@ describe('overlapScore', () => {
     expect(overlapScore([a, c])).toBe(0)
     // pairs: a-b 1, a-d .5, b-d .5 -> 2/3
     expect(overlapScore([a, b, d])).toBe(67)
-    expect(overlapScore([a, b, c, d])).toBe(Math.round(((1 + 0.5 + 0 + 0.5 + 0 + 0.5) / 6) * 100))
+    expect(overlapScore([a, b, c, d])).toBe(
+      Math.round(((1 + 0.5 + 0 + 0.5 + 0 + 0.5) / 6) * 100),
+    )
     // pairs: ab 1, ad .5, bd .5, cd .5, the other six 0 -> 2.5 / 10 = 25%
     expect(overlapScore([a, b, c, d, e])).toBe(25)
   })
 
   it('rounds a true half up, and is the same in any pick order', () => {
-    // a-d is exactly .5 -> 50; mean of {1, 0}: .5 -> 50
     expect(overlapScore([a, d])).toBe(50)
     expect(overlapScore([a, b, c])).toBe(33)
     expect(overlapScore([c, b, a])).toBe(33)
-    // 3 pairs summing 1/3 -> 11.1; one pair at 1/200 would be .5: see x/y below
-    const x = game('X', ['play_style/a'])
-    const y = game('Y', ['play_style/a', 'play_style/b'])
-    expect(overlapScore([x, y])).toBe(50)
+    // 1 shared of 8: 12.5 exactly, which rounds up to 13
+    const x = game('X', ['play_style/p1'])
+    const y = game(
+      'Y',
+      [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `play_style/p${n}`),
+    )
+    expect(overlapScore([x, y])).toBe(13)
+    expect(overlapScore([y, x])).toBe(13)
   })
 })
 
@@ -125,13 +130,17 @@ describe('matches', () => {
     expect(out.map((m) => m.item.title)).toEqual(['Top', 'Alpha', 'Beta'])
     const twin1 = game('Same', ['play_style/rpg'])
     const twin2 = game('Same', ['play_style/rpg'])
-    const ids = matches([pick], [twin2, twin1], { limit: 10 }).map((m) => m.item.id)
+    const ids = matches([pick], [twin2, twin1], { limit: 10 }).map(
+      (m) => m.item.id,
+    )
     expect(ids).toEqual([twin1.id, twin2.id])
   })
 
   it('is deterministic under shuffled input', () => {
     const items = Array.from({ length: 8 }, (_, i) =>
-      game(`G${i % 4}`, i % 2 ? ['play_style/rpg'] : ['setting/fantasy'], { rating: 3 + (i % 2) }),
+      game(`G${i % 4}`, i % 2 ? ['play_style/rpg'] : ['setting/fantasy'], {
+        rating: 3 + (i % 2),
+      }),
     )
     const a = matches([pick], items, { limit: 8 })
     const b = matches([pick], [...items].reverse(), { limit: 8 })
@@ -141,7 +150,13 @@ describe('matches', () => {
   it('orders shared tags by group weight, then picks carrying, then name', () => {
     const p1 = game('P1', ['tone/cozy', 'play_style/rpg', 'setting/space'])
     const p2 = game('P2', ['tone/cozy', 'setting/space', 'setting/farm'])
-    const cand = game('C', ['tone/cozy', 'setting/farm', 'setting/space', 'play_style/rpg', 'play_style/zzz'])
+    const cand = game('C', [
+      'tone/cozy',
+      'setting/farm',
+      'setting/space',
+      'play_style/rpg',
+      'play_style/zzz',
+    ])
     const [m] = matches([p1, p2], [cand])
     expect(m.sharedTags).toEqual([
       { group: 'play_style', tag: 'rpg' },
@@ -168,8 +183,12 @@ describe('matches', () => {
     const p1 = game('P1', ['play_style/a', 'setting/c', 'tone/e'])
     const p2 = game('P2', ['play_style/b', 'setting/c'])
     const p3 = game('P3', ['tone/f', 'setting/d', 'play_style/a'])
-    const low = game('Low', ['play_style/a', 'setting/c', 'setting/d'], { rating: 2 })
-    const high = game('High', ['play_style/a', 'setting/d', 'setting/c'], { rating: 5 })
+    const low = game('Low', ['play_style/a', 'setting/c', 'setting/d'], {
+      rating: 2,
+    })
+    const high = game('High', ['play_style/a', 'setting/d', 'setting/c'], {
+      rating: 5,
+    })
     const fwd = matches([p1, p2, p3], [low, high], { limit: 2 })
     expect(fwd.map((m) => m.item.title)).toEqual(['High', 'Low'])
     expect(fwd[0].similarity).toBe(fwd[1].similarity)
@@ -178,7 +197,10 @@ describe('matches', () => {
   })
 
   it('drops candidates with similarity 0', () => {
-    const out = matches([pick], [game('Far', ['play_style/racing']), game('Near', ['setting/fantasy'])])
+    const out = matches(
+      [pick],
+      [game('Far', ['play_style/racing']), game('Near', ['setting/fantasy'])],
+    )
     expect(out.map((m) => m.item.title)).toEqual(['Near'])
     expect(out.every((m) => m.sharedTags.length > 0)).toBe(true)
   })
@@ -192,20 +214,38 @@ describe('matches', () => {
 
   it('uses no recommendation-prefixed names', () => {
     const [m] = matches([pick], [game('Good', ['play_style/rpg'])])
-    expect(Object.keys(m).some((k) => k.startsWith('recommendation'))).toBe(false)
+    expect(Object.keys(m).some((k) => k.startsWith('recommendation'))).toBe(
+      false,
+    )
   })
 
   it('ranks a synthetic real-looking shelf sensibly', () => {
     const rows = [
-      game('Hades', ['play_style/roguelike', 'play_style/action', 'setting/mythology'], { rating: 5 }),
-      game('Dead Cells', ['play_style/roguelike', 'play_style/platformer'], { rating: 4 }),
-      game('Stardew Valley', ['play_style/farming', 'tone/cozy', 'setting/rural'], { rating: 5 }),
+      game(
+        'Hades',
+        ['play_style/roguelike', 'play_style/action', 'setting/mythology'],
+        { rating: 5 },
+      ),
+      game('Dead Cells', ['play_style/roguelike', 'play_style/platformer'], {
+        rating: 4,
+      }),
+      game(
+        'Stardew Valley',
+        ['play_style/farming', 'tone/cozy', 'setting/rural'],
+        { rating: 5 },
+      ),
       game('Balan Wonderworld', ['play_style/platformer'], { rating: 2 }),
-      game('Wishlist', ['play_style/roguelike'], { wanted: true, status: 'backlog', rating: null }),
+      game('Wishlist', ['play_style/roguelike'], {
+        wanted: true,
+        status: 'backlog',
+        rating: null,
+      }),
     ]
     const out = matches([rows[0]], rows)
     expect(out[0].item.title).toBe('Dead Cells')
-    expect(out[0].sharedTags).toEqual([{ group: 'play_style', tag: 'roguelike' }])
+    expect(out[0].sharedTags).toEqual([
+      { group: 'play_style', tag: 'roguelike' },
+    ])
     expect(out.map((m) => m.item.title)).not.toContain('Wishlist')
   })
 })

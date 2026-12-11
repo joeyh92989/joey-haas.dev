@@ -64,7 +64,10 @@ export function overlapScore(picks) {
   // Exact rational mean over a common denominator, rounded half up.
   const live = fr.map((f) => (f.den === 0 ? { num: 0, den: 1 } : f))
   const common = live.reduce((acc, f) => acc * BigInt(f.den), 1n)
-  const total = live.reduce((acc, f) => acc + BigInt(f.num) * (common / BigInt(f.den)), 0n)
+  const total = live.reduce(
+    (acc, f) => acc + BigInt(f.num) * (common / BigInt(f.den)),
+    0n,
+  )
   const denom = common * BigInt(fr.length)
   return Number((200n * total + denom) / (2n * denom))
 }
@@ -74,7 +77,8 @@ const isOwned = (item) => item.type === 'game' && !item.wanted
 
 /**
  * Games from the shelf that fit the picks' combined taste.
- * Candidates are owned, rated, carry a weighted tag and are not picks. The
+ * Candidates are owned, rated, carry a weighted tag, are not picks and share
+ * at least one weighted tag with them (similarity above 0). The
  * picks' profile is the union of their tags, each weighted by group weight
  * times the share of picks carrying it. Ties: rating desc, title, id.
  * @param {object[]} picks Snapshot items.
@@ -87,7 +91,8 @@ export function matches(picks, items, { limit = 3 } = {}) {
   const pickIds = new Set(picks.map((p) => p.id))
   const n = picks.length
   const counts = new Map()
-  for (const p of picks) for (const k of vector(p).keys()) counts.set(k, (counts.get(k) ?? 0) + 1)
+  for (const p of picks)
+    for (const k of vector(p).keys()) counts.set(k, (counts.get(k) ?? 0) + 1)
   // Profile weight = w x count; candidates are scaled by n to match (exact integers).
   const profile = new Map()
   for (const [k, c] of counts) profile.set(k, INT_WEIGHTS[k.split('/')[0]] * c)
@@ -120,5 +125,11 @@ export function matches(picks, items, { limit = 3 } = {}) {
       a.item.title.localeCompare(b.item.title, 'en') ||
       (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0),
   )
-  return scored.slice(0, limit).map(({ item, similarity, sharedTags }) => ({ item, similarity, sharedTags }))
+  return scored
+    .slice(0, limit)
+    .map(({ item, similarity, sharedTags }) => ({
+      item,
+      similarity,
+      sharedTags,
+    }))
 }
