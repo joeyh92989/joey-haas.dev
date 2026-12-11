@@ -130,14 +130,6 @@ export const TIL_PAGE = row(
   `Short notes by ${profile.name}: things learned while building this site.`,
 )
 
-/** /travel, listed (and prerendered) only while a trip is published (D10). */
-export const TRAVEL_PAGE = row(
-  '/travel',
-  'Travel',
-  `Travel · ${profile.name}`,
-  `Trips by ${profile.name}, a day at a time: where we went, what happened and a few photos.`,
-)
-
 /**
  * Search-only entries: places a visitor looks for that are not prerendered
  * pages (the resume file, the contact line on About), so they stay out of

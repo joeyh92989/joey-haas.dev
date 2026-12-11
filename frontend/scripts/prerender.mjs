@@ -35,7 +35,6 @@ import {
   sitemap,
   spineFeed,
   ogCardFile,
-  strayTripDirs,
   useFallbackImage,
 } from './prerender-lib.mjs'
 import { loadFaces, renderCardPng } from './og-card.mjs'
@@ -54,7 +53,6 @@ const dist = path.join(here, '..', 'dist')
 parseChangelog(await fs.readFile(path.join(here, '..', 'changelog.md'), 'utf8'))
 const postsDir = path.join(here, '..', 'posts')
 const notesDir = path.join(here, '..', 'notes')
-const tripsDir = path.join(here, '..', 'trips')
 
 /**
  * One snapshot file as a list, or none when this build has none. `what`
@@ -88,7 +86,6 @@ const shell = await fs.readFile(path.join(dist, 'index.html'), 'utf8')
 const items = await readList('items.json', 'item pages')
 const comicIssues = await readList('comic-issues.json', 'issue pages')
 const lists = await readList('lists.json', 'list pages')
-const trips = await readPublished(tripsDir)
 
 // No snapshot (CI, most local builds) means no pool to check: /daily then
 // shows its empty state, as it does whenever the snapshot is missing.
@@ -98,7 +95,6 @@ if (items.length > 0) {
 const routes = publicRoutes({
   posts: await readPublished(postsDir),
   notes: await readPublished(notesDir),
-  trips,
   items,
   comicIssues,
   lists,
@@ -106,21 +102,7 @@ const routes = publicRoutes({
   hidden: hiddenPathsFor(snapshotPresence(path.join(dist, 'snapshot'))),
 })
 
-// Before any head is written: a draft trip's photos leave dist/ here.
-const travelDist = path.join(dist, 'travel')
-const travelDirs = await fs
-  .readdir(travelDist, { withFileTypes: true })
-  .then((entries) => entries.filter((e) => e.isDirectory()).map((e) => e.name))
-  .catch((error) => {
-    if (error.code === 'ENOENT') return []
-    throw error
-  })
-for (const dir of strayTripDirs(travelDirs, trips)) {
-  await fs.rm(path.join(travelDist, dir), { recursive: true })
-  console.log(`prerender: left out dist/travel/${dir} (no published trip)`)
-}
-
-// A card per post, note and cover-less trip (scripts/og-card.mjs). A failed
+// A card per post and note (scripts/og-card.mjs). A failed
 // drawing logs and leaves that page on the site card; it never fails the build.
 const cardRoutes = routes.filter((route) => route.ogCard)
 let faces = null

@@ -3,7 +3,7 @@
  * public routes, each route's head, the post excerpt, the sitemap and
  * robots.txt. No file or network access here, so tests drive them directly.
  */
-import { staticPages, TIL_PAGE, TRAVEL_PAGE } from '../src/content/pages.js'
+import { staticPages, TIL_PAGE } from '../src/content/pages.js'
 import { profile } from '../src/content/profile.js'
 import { spine } from '../src/content/spine.js'
 import {
@@ -37,7 +37,7 @@ const DEFAULT_IMAGE = {
 }
 
 /**
- * A generated card (og-card.mjs) for a post, note or trip, written to
+ * A generated card (og-card.mjs) for a post or note, written to
  * dist/og/<kind>/<slug>.png by prerender.mjs. The route keeps `ogCard` so the
  * build knows what to draw, and `useFallbackImage` puts the site card back
  * when the drawing fails, so a link preview never points at a missing file.
@@ -178,23 +178,6 @@ export function excerpt(markdown) {
   )
 }
 
-/**
- * A trip's link-preview image: its cover, built at 1600 wide, with the alt
- * the cover has where the trip's markdown places it. The default card when
- * the trip names no cover.
- */
-function tripImage(trip) {
-  const cover = trip.frontmatter?.cover
-  if (!cover) return DEFAULT_IMAGE
-  const placed = [...trip.body.matchAll(/!\[([^\]]*)\]\(\s*([^\s)'"]+)/g)].find(
-    ([, , name]) => name === cover,
-  )
-  return {
-    url: `${SITE_URL}/travel/${trip.slug}/${cover}-1600.webp`,
-    alt: placed?.[1] || `A photo from ${trip.title}`,
-  }
-}
-
 /** Home's structured data: the person and the site, as one graph. */
 function homeJsonLd() {
   const person = `${SITE_URL}/#person`
@@ -328,8 +311,6 @@ export function itemLabels(items) {
  *   Published posts.
  * @param {{slug: string, title: string, date: string, body: string}[]} [input.notes]
  *   Published TIL notes.
- * @param {{slug: string, title: string, date: string, body: string,
- *   frontmatter: object}[]} [input.trips] Published trips.
  * @param {object[]} input.items The snapshot's public items.
  * @param {object[]} [input.comicIssues] The comic-issues snapshot: per public
  *   series, the issues and volumes (books) that have a page. Absent or empty adds
@@ -347,7 +328,6 @@ export function itemLabels(items) {
 export function publicRoutes({
   posts,
   notes = [],
-  trips = [],
   items,
   comicIssues = [],
   lists = [],
@@ -431,38 +411,6 @@ export function publicRoutes({
       },
       feed: TIL_FEED,
       ...lastmod(note.date),
-    })
-  }
-  // /travel and its trips exist only while one is published (D10). A trip's
-  // description is its summary: its body starts with a day's prose.
-  if (trips.length > 0) {
-    routes.push(
-      page(TRAVEL_PAGE.path, TRAVEL_PAGE.headTitle, TRAVEL_PAGE.description),
-    )
-  }
-  for (const trip of trips) {
-    const summary = trip.frontmatter?.summary
-    routes.push({
-      ...page(
-        `/travel/${trip.slug}`,
-        `${trip.title} · Travel · ${profile.name}`,
-        summary ? clip(String(summary)) : excerpt(trip.body),
-      ),
-      type: 'article',
-      // A trip with a cover photo previews as that photo; the card is for
-      // one without.
-      ...(trip.frontmatter?.cover
-        ? { image: tripImage(trip) }
-        : {
-            image: ogCardImage('travel', trip.slug, trip.title, 'a trip'),
-            ogCard: {
-              kind: 'travel',
-              slug: trip.slug,
-              title: trip.title,
-              date: trip.date,
-            },
-          }),
-      ...lastmod(trip.date),
     })
   }
   const labels = itemLabels(items)
@@ -623,20 +571,6 @@ export function publicRoutes({
     })
   }
   return routes
-}
-
-/**
- * The folders under `dist/travel/` to delete: every one that is not a
- * published trip's. Vite copies all of `public/` into `dist/`, so a draft
- * trip's built photos would otherwise deploy at guessable URLs while its
- * page does not.
- *
- * @param {string[]} dirs The folder names in `dist/travel/`.
- * @param {{slug: string}[]} trips The published trips.
- */
-export function strayTripDirs(dirs, trips) {
-  const published = new Set(trips.map((trip) => trip.slug))
-  return dirs.filter((dir) => !published.has(dir)).sort()
 }
 
 /**
