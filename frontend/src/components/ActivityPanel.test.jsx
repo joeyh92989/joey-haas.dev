@@ -59,6 +59,15 @@ describe('ActivityPanel', () => {
     ).toBeInTheDocument()
   })
 
+  it('prints a one-day span once and says it plainly to a screen reader', () => {
+    render(<ActivityPanel item={{ play_days: ['2026-11-02'] }} />)
+    const axis = document.querySelector('.item-activity-axis')
+    expect(axis.querySelectorAll('span')).toHaveLength(1)
+    expect(axis).toHaveTextContent('Nov 2, 2026')
+    expect(screen.getByText('Played on Nov 2, 2026.')).toBeInTheDocument()
+    expect(screen.queryByText(/between/)).toBeNull()
+  })
+
   it('never mentions hours or minutes', () => {
     render(<ActivityPanel item={ITEM} />)
     expect(document.querySelector('.item-activity').textContent).not.toMatch(
