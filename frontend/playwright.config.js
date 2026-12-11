@@ -38,6 +38,7 @@ export default defineConfig({
     'shelf-chrome.spec.js',
     'detail.spec.js',
     'item-slug.spec.js',
+    'library-card.spec.js',
     'admin-shelf.spec.js',
     'tour-overflow.spec.js',
     'tools-data.spec.js',
