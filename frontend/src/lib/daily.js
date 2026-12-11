@@ -151,6 +151,41 @@ export function addDays(isoDay, days) {
 }
 
 /**
+ * Whether a string names a day that can be played as practice: a real
+ * 'YYYY-MM-DD' date from `DAILY_EPOCH` up to, not including, today.
+ *
+ * @param {unknown} isoDay The candidate, for example a `?day=` value.
+ * @param {string} today Today's Denver day (see `ownerDay`).
+ * @returns {boolean}
+ */
+export function isPracticeDay(isoDay, today) {
+  if (typeof isoDay !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(isoDay)) {
+    return false
+  }
+  // Round-trip so 2026-02-30 is rejected rather than rolled into March.
+  if (addDays(isoDay, 0) !== isoDay) return false
+  return isoDay >= DAILY_EPOCH && isoDay < today
+}
+
+/**
+ * The practice days nearest today: the days before it, newest first, none
+ * before `DAILY_EPOCH`.
+ *
+ * @param {string} today Today's Denver day.
+ * @param {number} count At most this many days.
+ * @returns {string[]}
+ */
+export function practiceDays(today, count) {
+  const days = []
+  for (let back = 1; back <= count; back += 1) {
+    const day = addDays(today, -back)
+    if (day < DAILY_EPOCH) break
+    days.push(day)
+  }
+  return days
+}
+
+/**
  * The puzzle's day number: 1 on the epoch, counted on the calendar, so a
  * daylight-saving change never adds or drops a day.
  *
