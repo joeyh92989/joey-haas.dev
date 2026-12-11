@@ -930,6 +930,8 @@ async def test_swap_refusals(sessionmaker_for_test, setup, slot, status):
             )
         response = await swap(client, offset, slot, garment)
     assert response.status_code == status, response.text
+    if setup == "hamper":
+        assert response.json()["detail"] == "That piece is in the wash"
     if status != 404:
         row = await row_on(sessionmaker_for_test, 1)
         assert "swaps" not in row.body["lead"]  # nothing was written
