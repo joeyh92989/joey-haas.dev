@@ -166,6 +166,23 @@ only while its item is public. Admin routes stay keyed by id.
   one query; `GET /garments`, `_one_out` and `GET /review` use it, so the other
   `garment_out` callers (create, upload, Today) leave `product_price` null. Both fields are
   admin-only: no public serializer carries them.
+- **Insights** (#839, `closet_insights_routes.py`, `closet_insights_schemas.py`): admin-only
+  `GET /api/closet/insights?window=30|90` (any other value 422), read-only, no model call.
+  Active means `status = active` (`packed` is out, as `counts` keeps it apart). Price is
+  `coalesce(garments.paid, garment_products.price)`. Cost per wear (all-time wears, top 5
+  best and worst, `per_wear` half-up to cents), most/least worn and unworn value (365 days)
+  and distribution read the active pieces in grouped SQL, a constant number of statements
+  whatever the closet's size; only rotation reads `window`. The gap finder (`read_gaps`)
+  selects the last 90 days of `outfit_plans` and walks the bodies in Python: a plan with no
+  `funnel` or no real `weather.forecast` (pre-#553, NORMALS) is `plans_skipped`; each short,
+  non-fixed slot is one gap keyed (slot, occasion, `band_for(weather.low)`), the bands built
+  from `closet.LAYER_RULES`. A `Stage.count` is the pieces left, so a rule's cut is the count
+  before it (the slot's `total` for the first) minus its own; `top_stage` is the rule with
+  the largest cut summed over the group's gaps (`removed` is the per-gap average; ties go to
+  the rule earlier in `closet.RULES`). A bike plan is banded by `low - BIKE_CHILL`, the
+  morning the picker used. A body that is not shaped as `funnel_out` writes it (`parse_plan`)
+  counts in `plans_skipped`, never a 500. Least worn ties go to the piece owned longest.
+  Tests freeze `closet_routes.owner_today`, which the route reads at call time.
 - **Funnel** (#553): `closet.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
   from `funnel_out`, per slot: `total`, `stages` in order with their counts and numbers,
