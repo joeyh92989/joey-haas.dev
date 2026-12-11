@@ -96,8 +96,7 @@
   .skip-link,
   .mast,
   .search-dialog,
-  .site-footer,
-  .post-toc {
+  .site-footer {
     display: none !important;
   }
 
@@ -109,22 +108,8 @@
     min-height: 0;
   }
 
-  /* Shiki's dark pass is !important; take the light colors back. */
-  [data-theme='dark'] .shiki,
-  [data-theme='dark'] .shiki span {
-    color: var(--shiki-light) !important;
-    font-style: var(--shiki-light-font-style) !important;
-    font-weight: var(--shiki-light-font-weight) !important;
-    text-decoration: var(--shiki-light-text-decoration) !important;
-  }
-
-  .post-body pre {
-    white-space: pre-wrap;
-  }
-
   /* External links print their address, in About prose only. */
-  .about a[href^='http']::after,
-  .post-body a[href^='http']::after {
+  .about a[href^='http']::after {
     content: ' (' attr(href) ')';
     font-size: var(--fs-12);
     overflow-wrap: anywhere;
@@ -133,10 +118,7 @@
 
   h1,
   h2,
-  h3,
-  .post-body pre,
-  .post-body figure,
-  .post-body img {
+  h3 {
     break-inside: avoid;
   }
 

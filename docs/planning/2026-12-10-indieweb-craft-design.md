@@ -34,6 +34,8 @@ Decisions from spike #825. Line numbers are from `main` at `ef17ed80`.
 
 ## Decisions
 
+> **Trimmed 2026-12-11:** #770 removed the Blog and TIL sections, so the `h-entry`/`h-feed` half of D6 and the TIL links in D7 are dropped (see #866, #867).
+
 ### D1. One submissions table; "Recommend a game" first, guestbook deferred
 
 `public_submissions` (id, kind `game | comic | guestbook`, title, by_name NULL, message

@@ -10,7 +10,6 @@
 @import 'tailwindcss/preflight.css' layer(base.preflight);
 @import './styles/tokens.css' layer(base);
 @import './styles/base.css' layer(base);
-@import './styles/post-body.css' layer(base);
 @import './styles/print.css' layer(base);
 @import './styles/utilities.css';
 @import 'tailwindcss/theme.css' layer(theme);

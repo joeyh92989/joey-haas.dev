@@ -72,9 +72,6 @@ describe('#598 follow-ups', () => {
   })
 
   it('sets code in the site mono face, not the browser default', () => {
-    expect(readCss(['styles/post-body.css'])).toMatch(
-      /\.post-body :is\(code, pre\)\s*\{\s*font-family:\s*var\(--font-mono\)/,
-    )
     for (const file of ['components/Stop.jsx', 'pages/AdminCatalogue.jsx']) {
       expect(src(file)).toContain('[font-family:var(--font-mono)]')
       expect(src(file)).not.toContain('[font-family:monospace]')
