@@ -39,6 +39,9 @@ const FAMILIES = new Set([
   'tan',
 ])
 
+/** The Rotation card's header holds the range chips; Unworn value matches it. */
+const HEADER_MIN = 'min-h-13 max-[700px]:min-h-17'
+
 /** Whether a failed read was refused for the session (401 or 403). */
 const refused = (response) =>
   response?.status === 401 || response?.status === 403
@@ -61,35 +64,22 @@ function GarmentLink({ garment }) {
 
 /** A color's swatch, drawn only for a family with a token. */
 function Swatch({ color }) {
-  const known = FAMILIES.has(color)
+  if (!FAMILIES.has(color)) return null
   return (
     <span
       aria-hidden="true"
       className="mr-2 inline-block size-3 flex-none rounded-xs border border-line align-[-1px]"
-      style={known ? { background: `var(--gc-${color})` } : undefined}
+      style={{ background: `var(--gc-${color})` }}
     />
   )
 }
 
-/** Cost per wear: the lowest and highest pieces on one ladder. */
-function Ladder({ cost }) {
-  const { best, worst } = cost
-  const bestIds = new Set(best.map((row) => row.id))
-  const overlap = worst.some((row) => bestIds.has(row.id))
-  const byWear = (a, b) => Number(a.per_wear) - Number(b.per_wear)
-  // Each piece once, lowest cost per wear first. Apart, the two ends keep
-  // a break between them where the middle is not listed.
-  const rows = overlap
-    ? [...best, ...worst].filter(
-        (row, at, all) => all.findIndex((x) => x.id === row.id) === at,
-      )
-    : [...best].sort(byWear)
-  const ordered = overlap ? rows.sort(byWear) : rows
-  const tail = overlap ? [] : [...worst].sort(byWear)
-  const entry = (row) => (
+/** One ladder row: the piece, its price over its wears, its cost per wear. */
+function entry(row, first) {
+  return (
     <li
       key={row.id}
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-line-card py-2 first:border-t-0"
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-2 ${first ? 'border-t-0' : 'border-t border-line-card'}`}
     >
       <span>
         <GarmentLink garment={row} />
@@ -112,18 +102,45 @@ function Ladder({ cost }) {
       </span>
     </li>
   )
+}
+
+/**
+ * Cost per wear: the lowest and highest pieces on one ladder. Best and
+ * worst are merged and each piece kept once. When the route holds more
+ * priced pieces than that (`priced`), the middle is not listed and the two
+ * ends keep a break between them; otherwise it is one list, lowest first.
+ */
+function Ladder({ cost }) {
+  const byWear = (a, b) => Number(a.per_wear) - Number(b.per_wear)
+  const unique = (rows) =>
+    rows.filter((row, at) => rows.findIndex((x) => x.id === row.id) === at)
+  const all = unique([...cost.best, ...cost.worst])
+  const split = cost.priced > all.length
+  const head = unique(cost.best).sort(byWear)
+  const headIds = new Set(head.map((row) => row.id))
+  const tail = unique(cost.worst)
+    .filter((row) => !headIds.has(row.id))
+    .sort(byWear)
+  const kicker = (words) => (
+    <li key={words} className="kicker mt-2 first:mt-0">
+      {words}
+    </li>
+  )
   return (
     <ul aria-label={INSIGHTS.cost.ladder} className="m-0 list-none p-0">
-      {ordered.map(entry)}
-      {tail.length > 0 && ordered.length > 0 && (
-        <li
-          aria-hidden="true"
-          className="my-2 border-y border-dashed border-line-card py-2 text-center text-[0.8125rem] text-(color:--text-3)"
-        >
-          {INSIGHTS.cost.skipped}
-        </li>
+      {split ? (
+        <>
+          {kicker(INSIGHTS.cost.best)}
+          {head.map((row, at) => entry(row, at === 0))}
+          <li className="my-2 border-y border-dashed border-line-card py-2 text-center text-[0.8125rem] text-(color:--text-3)">
+            {INSIGHTS.cost.skipped}
+          </li>
+          {kicker(INSIGHTS.cost.worst)}
+          {tail.map((row, at) => entry(row, at === 0))}
+        </>
+      ) : (
+        all.sort(byWear).map((row, at) => entry(row, at === 0))
       )}
-      {tail.map(entry)}
     </ul>
   )
 }
@@ -137,7 +154,9 @@ function LeastWorn({ rows }) {
           key={row.id}
           className="flex justify-between gap-3 border-t border-line-card py-2 text-sm first:border-t-0"
         >
-          <GarmentLink garment={row} />
+          <span className="pl-1">
+            <GarmentLink garment={row} />
+          </span>
           <span className="tabular-nums text-(color:--text-2)">
             {INSIGHTS.worn.wears(row.wears_365)}
           </span>
@@ -207,6 +226,8 @@ export default function AdminClosetInsights() {
   const [error, setError] = useState(null)
   const [ended, setEnded] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  // No read is in flight: the last one asked for has settled (`aria-busy`).
+  const [idle, setIdle] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -225,11 +246,13 @@ export default function AdminClosetInsights() {
         setData(body)
         setError(null)
         setEnded(false)
+        setIdle(true)
       })
       .catch((failure) => {
         if (controller.signal.aborted) return
         setEnded(refused(failure))
         setError(INSIGHTS.loadFailed)
+        setIdle(true)
       })
     return () => controller.abort()
   }, [days, attempt])
@@ -237,6 +260,7 @@ export default function AdminClosetInsights() {
   const changeWindow = useCallback(
     (next) => {
       setError(null)
+      setIdle(false)
       setParams(next === DEFAULT_WINDOW ? {} : { window: next }, {
         replace: true,
       })
@@ -246,15 +270,18 @@ export default function AdminClosetInsights() {
 
   const retry = useCallback(() => {
     setError(null)
+    setIdle(false)
     setAttempt((n) => n + 1)
   }, [])
 
+  // A first read, or a refetch for another window, is in flight.
+  const busy = !idle
   const cost = data?.cost_per_wear
   const noPrices = data && cost.priced === 0 && data.unworn.priced === 0
   const percent = data && Math.round(data.rotation.ratio * 100)
 
   return (
-    <section className="grid gap-4" aria-busy={!data && !error}>
+    <section className="grid gap-4" aria-busy={busy}>
       <AdminPageHeader
         title={INSIGHTS.title}
         description={INSIGHTS.description}
@@ -284,6 +311,7 @@ export default function AdminClosetInsights() {
           <div className="grid min-w-0 gap-4 md:grid-cols-2">
             <SectionCard
               title={INSIGHTS.rotation.title}
+              headerClassName={HEADER_MIN}
               action={
                 <RangeControl
                   value={days}
@@ -304,11 +332,16 @@ export default function AdminClosetInsights() {
               <p className="kicker m-0 mb-3">
                 {INSIGHTS.rotation.span(data.window)}
               </p>
-              <BarRow label={INSIGHTS.rotation.bar} value={percent} />
+              <BarRow
+                label={INSIGHTS.rotation.bar}
+                value={percent}
+                showValue={false}
+              />
             </SectionCard>
 
             <SectionCard
               title={INSIGHTS.unworn.title}
+              headerClassName={HEADER_MIN}
               action={spanKicker(INSIGHTS.unworn.span)}
             >
               {noPrices ? (
@@ -336,11 +369,13 @@ export default function AdminClosetInsights() {
             title={INSIGHTS.cost.title}
             action={spanKicker(INSIGHTS.cost.span)}
           >
-            {noPrices || (!cost.best.length && !cost.worst.length) ? (
+            {noPrices ? (
               <EmptyState
                 title={INSIGHTS.empty.noPrices}
                 action={INSIGHTS.empty.noPricesAction}
               />
+            ) : !cost.best.length && !cost.worst.length ? (
+              <p className="muted">{INSIGHTS.cost.noneWorn}</p>
             ) : (
               <>
                 <Ladder cost={cost} />

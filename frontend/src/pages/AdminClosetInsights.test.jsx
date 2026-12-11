@@ -188,14 +188,95 @@ describe('AdminClosetInsights', () => {
     expect(within(ladder).queryByText(/in between/)).not.toBeInTheDocument()
   })
 
-  it('says the in-between pieces are not listed when nothing overlaps', async () => {
+  it('shows no break when every priced piece is in the ladder', async () => {
+    // priced 4, and best + worst hold all four.
     serve(() => body())
+    renderPage()
+    const ladder = await screen.findByRole('list', {
+      name: 'Cost per wear, lowest first',
+    })
+    expect(within(ladder).queryByText(/in between/)).not.toBeInTheDocument()
+    expect(within(ladder).queryByText('Lowest')).not.toBeInTheDocument()
+    const names = within(ladder)
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+    expect(names).toEqual([
+      'Navy oxford shirt',
+      'Grey chinos',
+      'Beige scarf',
+      'Wool overcoat',
+    ])
+  })
+
+  it('breaks the ladder when the middle is not listed', async () => {
+    serve(() =>
+      body({
+        cost_per_wear: {
+          best: [SHIRT, CHINOS],
+          worst: [COAT, SCARF],
+          priced: 20,
+          unpriced: 0,
+        },
+      }),
+    )
+    renderPage()
+    const ladder = await screen.findByRole('list', {
+      name: 'Cost per wear, lowest first',
+    })
+    const items = within(ladder)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+    expect(items[0]).toBe('Lowest')
+    expect(items.some((text) => text.includes('in between'))).toBe(true)
+    expect(items).toContain('Highest')
+    expect(
+      within(ladder).getByText('the pieces in between are not listed'),
+    ).toBeVisible()
+  })
+
+  it('keeps the break when best and worst tie on a piece but more are priced', async () => {
+    serve(() =>
+      body({
+        cost_per_wear: {
+          best: [SHIRT, CHINOS, SCARF],
+          worst: [SCARF, COAT],
+          priced: 9,
+          unpriced: 0,
+        },
+      }),
+    )
     renderPage()
     const ladder = await screen.findByRole('list', {
       name: 'Cost per wear, lowest first',
     })
     expect(
       within(ladder).getByText('the pieces in between are not listed'),
+    ).toBeInTheDocument()
+    // The shared piece is listed once.
+    expect(
+      within(ladder).getAllByRole('link', { name: 'Beige scarf' }),
+    ).toHaveLength(1)
+  })
+
+  it('says no priced piece has been worn when only unworn pieces have a price', async () => {
+    serve(() =>
+      body({
+        cost_per_wear: { best: [], worst: [], priced: 0, unpriced: 6 },
+        unworn: { value: '120.00', priced: 3, unpriced: 2 },
+      }),
+    )
+    renderPage()
+    await screen.findByText('48%')
+    expect(
+      within(card('Cost per wear')).getByText(
+        'No priced piece has been worn yet.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(card('Cost per wear')).queryByText('No piece has a price yet.'),
+    ).toBeNull()
+    expect(
+      within(card('Unworn value')).getByText('$120.00'),
     ).toBeInTheDocument()
   })
 
@@ -322,15 +403,15 @@ describe('AdminClosetInsights', () => {
       name: 'Slots that ran short',
     })
     expect(
-      within(list).getByText('Mid layer for office, mornings 35 to 49°F'),
+      within(list).getByText('Mid layer for Office, mornings 35 to 49°F'),
     ).toBeInTheDocument()
     expect(
       within(list).getByText(
-        '“fits office” cut the most: 5 pieces. Relaxed on 6.',
+        '“fits Office” cut the most: about 5 pieces a plan. Relaxed on 6 of 7.',
       ),
     ).toBeInTheDocument()
     expect(
-      within(list).getByText('Accessory for date, mornings under 35°F'),
+      within(list).getByText('Accessory for Date, mornings under 35°F'),
     ).toBeInTheDocument()
     expect(
       within(list).getByText(
@@ -377,5 +458,77 @@ describe('AdminClosetInsights', () => {
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.getByText('48%')).toBeInTheDocument())
+  })
+
+  it('shows the session-ended alert without Try again on a 403', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({}, 403)))
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/session/i)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('ignores a 30 day answer that lands after the toggle moved on', async () => {
+    const pending = []
+    const fetchMock = vi.fn((url) => {
+      if (fetchMock.mock.calls.length === 1)
+        return Promise.resolve(
+          json(
+            body({
+              window: 90,
+              rotation: { worn: 47, active: 64, ratio: 0.734 },
+            }),
+          ),
+        )
+      return new Promise((resolve) =>
+        pending.push({ url: String(url), resolve }),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage('/admin/closet/insights?window=90')
+    expect(await screen.findByText('73%')).toBeInTheDocument()
+    const page = screen.getByRole('heading', { level: 1 }).closest('section')
+    expect(page).toHaveAttribute('aria-busy', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: '30 days' }))
+    await waitFor(() => expect(pending).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: '90 days' }))
+    await waitFor(() => expect(pending).toHaveLength(2))
+    // A refetch is in flight: the page is busy, and the old rotation stays.
+    expect(page).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByText('73%')).toBeInTheDocument()
+    expect(pending.map((p) => p.url.slice(-9))).toEqual([
+      'window=30',
+      'window=90',
+    ])
+
+    pending[1].resolve(
+      json(
+        body({ window: 90, rotation: { worn: 50, active: 64, ratio: 0.781 } }),
+      ),
+    )
+    expect(await screen.findByText('78%')).toBeInTheDocument()
+    expect(page).toHaveAttribute('aria-busy', 'false')
+    // The 30 day answer arrives last and must not replace it.
+    pending[0].resolve(json(body()))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.getByText('78%')).toBeInTheDocument()
+    expect(screen.queryByText('48%')).toBeNull()
+  })
+
+  it('draws a swatch only for a known color', async () => {
+    serve(() => body())
+    renderPage()
+    await screen.findByText('48%')
+    const color = screen.getByRole('list', { name: 'Active pieces by color' })
+    const [navy, unknown] = within(color).getAllByRole('listitem')
+    expect(navy.querySelector('[style*="--gc-navy"]')).not.toBeNull()
+    expect(unknown.querySelector('[style*="--gc"]')).toBeNull()
+  })
+
+  it('writes the rotation figure once', async () => {
+    serve(() => body())
+    renderPage()
+    await screen.findByText('48%')
+    expect(within(card('Rotation')).queryByText('48')).toBeNull()
   })
 })

@@ -1,3 +1,4 @@
+import { OCCASION_LABELS } from '../lib/closet.js'
 import { adminCopy } from './adminCopy.js'
 
 /**
@@ -44,9 +45,9 @@ export function bandWords(band) {
  * count is not in the insights body, so it reads without one.
  */
 export function ruleWords(rule, occasion) {
-  if (rule === 'repeat') return 'not worn recently'
+  if (rule === 'repeat') return INSIGHTS.gaps.repeatWords
   const found = RULES[rule]
-  return found ? found.label(occasion) : rule
+  return found ? found.label(occasionName(occasion)) : rule
 }
 
 /** Money the route sends as a string ("12.5", "412.00") as "$12.50". */
@@ -57,29 +58,40 @@ export function money(amount) {
   })}`
 }
 
+/** An occasion as Today's chips name it ("Office", "WFH"). */
+function occasionName(occasion) {
+  return OCCASION_LABELS[occasion] ?? occasion
+}
+
 /** A key from the distribution lists: "unknown" reads "Not set". */
 export function keyWords(key, words = (k) => k) {
-  return key === 'unknown' ? 'Not set' : words(key)
+  return key === 'unknown' ? INSIGHTS.notSet : words(key)
 }
 
 /** The sentence one gap row is. */
 export function gapLine(gap) {
   const slot = SLOTS[gap.slot] ?? gap.slot
-  return `${slot} for ${gap.occasion}, mornings ${bandWords(gap.band)}`
+  return `${slot} for ${occasionName(gap.occasion)}, mornings ${bandWords(gap.band)}`
 }
 
 /** Why a slot ran short: the rule that cut the most, and any relaxing. */
 export function gapWhy(gap) {
   const why = gap.top_stage
-    ? `“${ruleWords(gap.top_stage.rule, gap.occasion)}” cut the most: ${plural(gap.top_stage.removed, 'piece')}.`
-    : 'No rule cut pieces: few in the closet for this slot.'
-  return gap.relaxed ? `${why} Relaxed on ${gap.relaxed}.` : why
+    ? INSIGHTS.gaps.cutMost(
+        ruleWords(gap.top_stage.rule, gap.occasion),
+        gap.top_stage.removed,
+      )
+    : INSIGHTS.gaps.noRuleCut
+  return gap.relaxed
+    ? `${why} ${INSIGHTS.gaps.relaxed(gap.relaxed, gap.count)}`
+    : why
 }
 
 export const INSIGHTS = {
   title: 'Closet insights',
   description: 'What earns its keep and where the closet is thin.',
   back: 'Review',
+  notSet: 'Not set',
   loadFailed: 'The insights couldn’t be read.',
   windows: [
     ['30', '30 days'],
@@ -103,7 +115,7 @@ export const INSIGHTS = {
     best: 'Lowest',
     worst: 'Highest',
     skipped: 'the pieces in between are not listed',
-    all: 'Lowest to highest',
+    noneWorn: 'No priced piece has been worn yet.',
     perWear: 'a wear',
     row: (price, wears) => `${money(price)} over ${plural(wears, 'wear')}`,
     unpriced: (n) =>
@@ -124,6 +136,12 @@ export const INSIGHTS = {
     meaning:
       'A gap means few pieces passed the day’s rules for that slot. It does not mean something must be bought.',
     list: 'Slots that ran short',
+    repeatWords: 'not worn recently',
+    noRuleCut: 'No rule cut pieces: few in the closet for this slot.',
+    // `removed` is the average over the plans in the group.
+    cutMost: (rule, removed) =>
+      `“${rule}” cut the most: about ${plural(removed, 'piece')} a plan.`,
+    relaxed: (relaxed, count) => `Relaxed on ${relaxed} of ${count}.`,
     short: (n) => `${n === 1 ? 'plan' : 'plans'} short`,
     none: 'No slot ran short.',
     read: (read, skipped) =>
