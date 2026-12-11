@@ -365,6 +365,9 @@ const NEXT_BODY = {
  * hit empty shelf. Clicks the left two thirds (the sheet takes the right).
  */
 async function clickUntil(page, stage, done, { ys, xs }) {
+  // The shelf header sits above the stage (#794): centre it, so a click low
+  // on the stage is inside an 800 px viewport.
+  await stage.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   const box = await stage.boundingBox()
   await expect(async () => {
     for (const y of ys) {
@@ -566,6 +569,7 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(
       page.getByRole('button', { name: 'Back to the room' }),
     ).toBeVisible()
+    await stage.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     const box = await stage.boundingBox()
     const bar = page.getByRole('region', { name: 'Case you picked' })
     // Sweep the mouse over the shelf until a case is pulled out.
