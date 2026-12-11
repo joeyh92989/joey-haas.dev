@@ -103,6 +103,7 @@ def _diff_against_models(connection) -> list:
     before_plan_queue = version is not None and version < "0035"
     before_shelf_lists = version is not None and version < "0036"
     before_plan_day = version is not None and version < "0037"
+    before_laundry = version is not None and version < "0038"
     return [
         entry
         for entry in diff
@@ -119,7 +120,17 @@ def _diff_against_models(connection) -> list:
         and not (before_plan_queue and _is_plan_queue_addition(entry))
         and not (before_shelf_lists and _is_shelf_lists_addition(entry))
         and not (before_plan_day and _is_plan_day_addition(entry))
+        and not (before_laundry and _is_laundry_addition(entry))
     ]
+
+
+def _is_laundry_addition(entry) -> bool:
+    """The autogenerate entries for 0038's two garments columns."""
+    return (
+        entry[0] == "add_column"
+        and entry[2] == "garments"
+        and entry[3].name in {"in_hamper_since", "last_washed_on"}
+    )
 
 
 def _is_plan_day_addition(entry) -> bool:
@@ -2968,6 +2979,48 @@ async def test_0037_cycle_matches_the_models_and_existing_rows_read_sunday(
     assert down.returncode == 0, down.stderr
     async with clean_database.connect() as connection:
         assert await _plan_day_column(connection) == 0
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0038: garments.in_hamper_since, last_washed_on (#829). ---------
+
+
+async def _laundry_columns(connection) -> int:
+    return await connection.scalar(
+        text(
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_name = 'garments' "
+            "AND column_name IN ('in_hamper_since', 'last_washed_on')"
+        )
+    )
+
+
+@pytest.mark.asyncio
+async def test_0038_cycle_matches_the_models_and_existing_garments_are_clean(
+    clean_database,
+):
+    assert _alembic("upgrade", "0037").returncode == 0
+    async with clean_database.begin() as connection:
+        await connection.execute(
+            text("INSERT INTO garments (id, name) VALUES (gen_random_uuid(), 'tee')")
+        )
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.connect() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        assert await _laundry_columns(connection) == 2
+        row = (
+            await connection.execute(
+                text("SELECT in_hamper_since, last_washed_on FROM garments")
+            )
+        ).one()
+    assert tuple(row) == (None, None)
+    down = _alembic("downgrade", "0037")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert await _laundry_columns(connection) == 0
         assert await connection.run_sync(_diff_against_models) == []
     again = _alembic("upgrade", "head")
     assert again.returncode == 0, again.stderr
