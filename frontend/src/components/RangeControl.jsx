@@ -14,11 +14,13 @@ export const RANGES = [
  * @param {object} props
  * @param {string} props.value The range shown, a key of RANGES.
  * @param {(range: string) => void} props.onChange Called with a new range.
+ * @param {[string, string][]} [props.ranges] The [key, label] pairs offered;
+ *   the analytics ranges unless a page passes its own.
  */
-export default function RangeControl({ value, onChange }) {
+export default function RangeControl({ value, onChange, ranges = RANGES }) {
   return (
     <div className="flex flex-wrap gap-1" role="group" aria-label="Range">
-      {RANGES.map(([key, label]) => (
+      {ranges.map(([key, label]) => (
         <button
           key={key}
           type="button"
