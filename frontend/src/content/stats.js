@@ -43,7 +43,6 @@ export const PAGE_NAMES = {
   '/daily': 'Daily game',
   '/blog': 'Blog',
   '/til': 'TIL',
-  '/travel': 'Travel',
   '/shelf': 'My Shelf',
   '/shelf/games': 'My Shelf · Games',
   '/shelf/comics': 'My Shelf · Comics',

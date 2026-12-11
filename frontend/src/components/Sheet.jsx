@@ -17,7 +17,7 @@ function resolveTarget(target) {
  * close route through `onClose`, so the owner's state stays the one source
  * of truth. Focus goes in on open and back out on close.
  *
- * Search, the photo lightbox, the phone menus, Wrap up and the add drawer's
+ * Search, the phone menus, Wrap up and the add drawer's
  * phone sheet all render through this, each with its own `className` and
  * `variant="bare"`, so the dialog handling lives in one place (#204).
  *

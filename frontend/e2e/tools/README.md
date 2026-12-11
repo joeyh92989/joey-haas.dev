@@ -77,10 +77,7 @@ rules. A chip hovered (unpressed and pressed), on a touch screen as well (the
 old `:hover` rule applied there and Tailwind's `hover:` does not), tabbed to;
 the Show more pager, the direction chip, Pick for me's chips, the comic wall's
 chips (its answers routed from `e2e/fixtures/api`), the Closet's Bike chip, the
-Games charts disclosure open, hovered and tabbed to, and a footer link. The
-Trip page's chips are on no published page, so they are not in the dump; compare
-them with `vite` dev servers on `/travel/croatia-greece-2026` (a draft shows in
-dev). A capped list's toggle needs more rows than the fixtures carry and logs
+Games charts disclosure open, hovered and tabbed to, and a footer link. A capped list's toggle needs more rows than the fixtures carry and logs
 `absent`.
 
 Group G1 (#536) put its scenarios in `scenarios/g1.mjs` (`ONLY=' g1a '`,
@@ -100,7 +97,7 @@ link hovered and tabbed to. The signed-in answers are routed from the scenario
 it); an element the page does not draw logs `absent: <selector>`.
 
 Group G2 (#536) put its scenarios in `scenarios/g2.mjs` (`ONLY=' g2a '`,
-`' g2b '`, `' g2c '`; `style-dump.mjs` has one import and one call line for it).
+`' g2c '`; `style-dump.mjs` has one import and one call line for it).
 `PROPS` gained 33 properties (`fill`, `stroke`, `stroke-width`, the offsets,
 `flex-grow/shrink/basis`, `grid-auto-flow`, `grid-template-rows`, the grid
 lines, `overflow-wrap`, `object-fit`, `aspect-ratio`, `writing-mode`, and a few
@@ -108,20 +105,13 @@ more): a port to utilities can change those and the older list did not read
 them (a `bg-(--redact)` that should have been `[background:var(--redact)]`
 showed up as `background-image`). `VIEWPORTS` gained `w320`, `w544`, `w545`,
 `w640`, `w641`, `w960`, `w961`: the edges of the Tour's (34rem, 60rem) and
-Travel's (640px) breakpoints, which are inclusive. `open()` takes a `mock`
-function for answers the scenario routes itself.
+Travel's (640px, since removed) breakpoints, which are inclusive. `open()`
+takes a `mock` function for answers the scenario routes itself.
 
 - `g2a`: the Tour (`/shelf/how`) with every live box answered, empty, on
   paper, reduced motion, its contents links hovered, tabbed to and pressed, a
   code link and the code block focused, at each edge width; the Colophon and
   Projects at the same widths and on paper.
-- `g2b`: Travel (`/travel`, `/travel/croatia-greece-2026`: card, drawn map,
-  pins hovered and focused with and without reduced motion, place chips,
-  photos, the lightbox open, stepped, focused and at the phone edge). Travel is
-  published nowhere, so its pages exist only in `vite` dev: serve the base
-  commit and the changed one from two worktrees (`VITE_DAILY_SALT=local npx vite
-  --port <n> --strictPort` in each `frontend/`, each with its own `npm ci`) and
-  dump each with `ONLY=' g2b '`.
 - `g2c`: the comic admin pages, the Book page, the item edit page and the
   collection table (all from `admin-data-mocks.js`), the public single-book
   card and volume page (from `fixtures/api`), the load state and Now.
@@ -149,8 +139,7 @@ width). Besides the dump, each scenario prints a measurement on stderr as `M
 <theme> <viewport> <label> <json>` (a link's outline, axe on a dimmed card,
 a tile's clipped width, the star targets, the page links' height and text gap,
 the code font, the date fields' height), the same on both sides, so the lines of
-a before and an after build can be diffed. The Travel pages are not in it (no
-trip is published): compare those in two dev servers as for `g2b`.
+a before and an after build can be diffed.
 
 Slice H (#536: `index.css` deleted, Preflight moved into the `base` layer and the
 `revert` shim removed). `PROPS` now lives in `props.mjs` (imported by the dump and

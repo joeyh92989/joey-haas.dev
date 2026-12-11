@@ -18,10 +18,8 @@ import { posts } from '../content/posts.js'
 import { profile } from '../content/profile.js'
 import { projects } from '../content/projects.js'
 import { spine } from '../content/spine.js'
-import { trips } from '../content/trips.js'
 import { nowLists } from '../lib/nowLists.js'
 import { readSnapshot } from '../lib/snapshot.js'
-import { tripMonth } from '../lib/tripDates.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { DAY as SHORT_DAY } from '../lib/formatDate.js'
 
@@ -55,13 +53,11 @@ function lastShipped(entry) {
  * Makes no API call. Playing comes from the build-time snapshot and is
  * left out until it arrives, or when nothing is being played. Last shipped
  * is the date of the newest changelog entry, linking to the changes, and is
- * left out while there is none, as Latest trip and the Travel card are while
- * no trip is published.
+ * left out while there is none.
  */
 export default function Home() {
   usePageTitle('Joey Haas · Senior software engineer, Denver')
   const [latest] = posts
-  const [latestTrip] = trips
   const [playing, setPlaying] = useState([])
 
   useEffect(() => {
@@ -102,29 +98,11 @@ export default function Home() {
           },
         ]
       : []),
-    ...(latestTrip
-      ? [
-          {
-            to: `/travel/${latestTrip.slug}`,
-            label: 'Travel',
-            title: latestTrip.frontmatter.title,
-            summary: latestTrip.frontmatter.summary,
-          },
-        ]
-      : []),
   ]
   const shipped = lastShipped(CHANGELOG[0])
   const facts = [
     ...profile.facts,
     ...(shipped ? [{ label: 'Last shipped', value: shipped }] : []),
-    ...(latestTrip
-      ? [
-          {
-            label: 'Latest trip',
-            value: `${latestTrip.frontmatter.title} · ${tripMonth(latestTrip.frontmatter)}`,
-          },
-        ]
-      : []),
     ...(playing.length > 0
       ? [
           {

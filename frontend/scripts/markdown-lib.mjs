@@ -77,7 +77,7 @@ export async function readPublished(dir) {
       // Optional: the date of the latest revision.
       updated: data.updated ? toDateString(data.updated) : null,
       // The rest of the frontmatter, for a reader that needs more than the
-      // four fields every kind of entry has (a trip's summary and cover).
+      // four fields every kind of entry has.
       frontmatter: data,
     })
   }

@@ -56,7 +56,7 @@ describe('isHiddenPath', () => {
     for (const href of [
       '/',
       '/shelf/comics-trip',
-      '/travel/shelf/comics',
+      '/til/shelf/comics',
       '/about#shelf/comics',
     ]) {
       expect(isHiddenPath(href, hidden)).toBe(false)

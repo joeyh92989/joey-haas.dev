@@ -60,17 +60,6 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   `SiteFooter`, so its tests need no content mock). Any test that imports
   `content/posts.js` or `content/notes.js`, directly or through a component,
   mocks it: Vitest has no markdown plugin.
-- Trips are the third markdown collection: `frontend/trips/<slug>.md` in
-  the grammar parsed by `scripts/trip-markdown.mjs` (README → Travel log),
-  at `/travel` and `/travel/:slug`, under the same published rule. Day
-  headings carry no dates (they derive from `date` and `precision`), and a
-  published trip may not contain `TODO`. Photo originals stay in the
-  gitignored `trips/<slug>/photos/` (GPS never reaches git); the WebPs
-  `build-travel-images.mjs` writes to `public/travel/<slug>/` and
-  `photos.json` are committed. Nav and footer show Travel only while a trip
-  is published (`hasTrips`), and tests mock `content/trips.js` like posts.
-  `DrawnMap` (`components/`, placed by `lib/mapFit.js`, drawings in
-  `content/maps/`) is the one map component.
 - The Games and Comics tabs hide while their page
   is empty (#125), decided at build time like `hasNotes`: `vite.config.js`
   reads `public/snapshot/{items,comics}.json` (Games counts the games
@@ -203,12 +192,10 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   that must stay inclusive is `[@media(max-width:760px)]:`, since `max-[760px]:`
   is a strict `<`. A `font:` shorthand in the old sheet also reset the line
   height, so its port is `[font:...]`, not `font-mono text-[..]`.
-  The Tour (`/shelf/how`), the Colophon's architecture figure, Projects' hero
-  images and Travel left `index.css` in #536 group G2: `tourClasses.js` (Capture,
+  The Tour (`/shelf/how`), the Colophon's architecture figure and Projects' hero
+  images left `index.css` in #536 group G2: `tourClasses.js` (Capture,
   Stop, StopIndex, LiveBox, Redacted, BarRow), `archClasses.js` (the figure and
-  the hero images) and `travelClasses.js` (the trip index and page, the drawn
-  map, photos, postcards, the lightbox). The `tour-*`, `arch*`, `project-hero*`,
-  `trip-*`, `drawn-map__*`, `lightbox*`, `postcard*` and `photo-group*` names
+  the hero images). The `tour-*`, `arch*` and `project-hero*` names
   stay as hooks (tests, e2e, print read them). Things to know when porting
   rules like these: a `background: var(--redact)` is a gradient, so it is
   `[background:var(--redact)]`, never `bg-(--redact)` (that sets only the colour;
@@ -218,8 +205,6 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   of a parent that a child reads is `group/pin` and `group-focus-visible/pin:`
   (an arbitrary variant with a `__` in a class name does not survive Tailwind's
   source scan); a hover that also applied on touch is `group-[:hover]/pin:`.
-  Travel is shipped dark: its pages exist only in `vite` dev, so a port is
-  proved with two dev servers (README → `e2e/tools`).
   The last of `index.css` left in #536 group G3. The classes many files share
   (`muted`, `kicker`, `btn` and its kinds, `link-button`, `sheet`, `chip-row`,
   `cover` and its parts, `empty-state`, `admin-error`) became `@utility` rules in
@@ -312,7 +297,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   (`prerender-lib.mjs`) or it previews as the site card, **and** a rewrite
   in `render.yaml` ahead of the `/*` catch-all: Render serves
   `dist/about/index.html` at `/about/` but not at `/about`, where the
-  catch-all wins. Every published post, TIL note and trip needs its own rule too, and
+  catch-all wins. Every published post and TIL note needs its own rule too, and
   unpublishing one means removing it: there are no placeholder rules,
   because a rewrite to a file the build did not write serves an empty 200
   rather than the SPA. `prerender-lib.test.mjs` checks the rules match the
@@ -623,7 +608,7 @@ such part, is not 2px taller. A finished card dims only its `.cover`
 (`POSTER_DIMMED`), public and admin alike, so the replay mark and heart over it
 keep their contrast. The phone's page links (the admin shell's segments,
 What's next's `JumpNav`) are 44px with the label centred. A hovered
-`a.cover-tile`, Travel card or map pin is not underlined (`[&:hover]:no-underline`:
+`a.cover-tile` is not underlined (`[&:hover]:no-underline`:
 a utility beats the global `a:hover`). Quick rate's half-star targets are 9px
 wide on a card, under WCAG 2.5.8's 24px; on the phone's action sheet they are
 24px wide. That gap is known and kept: closing it needs a bigger star row (#598).

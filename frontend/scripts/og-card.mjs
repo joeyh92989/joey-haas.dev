@@ -29,7 +29,7 @@ export const COLORS = {
 const MARGIN = 80
 const TEXT_WIDTH = CARD.width - 2 * MARGIN
 const TITLE = { size: 68, line: 82, first: 265, maxLines: 4 }
-const KIND_LABEL = { blog: 'Blog', til: 'TIL', travel: 'Travel' }
+const KIND_LABEL = { blog: 'Blog', til: 'TIL' }
 
 /** XML text: the five entities. Curly quotes and other text pass as is. */
 export function escapeXml(value) {
