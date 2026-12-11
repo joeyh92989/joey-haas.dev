@@ -73,6 +73,55 @@ afterEach(() => {
 })
 
 describe('YearInReview', () => {
+  it('draws a highlights strip from the year', () => {
+    answer.value = {
+      data: [
+        {
+          ...ITEMS[0],
+          slug: 'hades-ii',
+          tags: [{ group: 'play_style', tag: 'roguelike' }],
+        },
+      ],
+      live: true,
+      failed: false,
+    }
+    renderAt('/shelf/year/2026')
+
+    const strip = screen
+      .getByRole('heading', { level: 2, name: 'Highlights' })
+      .closest('section')
+    for (const link of within(strip).getAllByRole('link', {
+      name: /Hades II/,
+    })) {
+      expect(link).toHaveAttribute('href', '/shelf/hades-ii/')
+    }
+    expect(within(strip).getByText('Roguelike')).toBeInTheDocument()
+    expect(
+      within(strip).getByText(/about 30 hours to beat, by IGDB.s estimate/),
+    ).toBeInTheDocument()
+    // No finish has a take, so there is no takes block.
+    expect(within(strip).queryByText(/take/i)).toBeNull()
+  })
+
+  it('shows a take only when a finish has one', () => {
+    answer.value = {
+      data: [{ ...ITEMS[0], take: 'Worth every run.' }],
+      live: true,
+      failed: false,
+    }
+    renderAt('/shelf/year/2026')
+    expect(screen.getByText(/Worth every run\./)).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'My takes' }),
+    ).toBeInTheDocument()
+  })
+
+  it('draws no strip for a year with no finishes', () => {
+    answer.value = { data: [ITEMS[1]], live: true, failed: false }
+    renderAt('/shelf/year/2026')
+    expect(screen.queryByRole('heading', { name: 'Highlights' })).toBeNull()
+  })
+
   it('lists a game finished twice in the year twice, the second as again', () => {
     answer.value = {
       data: [

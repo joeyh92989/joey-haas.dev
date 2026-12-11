@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-11
+
+- [2026 in review](/shelf/year/2026) now opens with a highlights strip: my top finishes, the tags I leaned on, the biggest game by IGDB's time-to-beat estimate, and a line for any game I wrote a take on.
+
 ## 2026-12-10
 
 - Closet: the whole week can now be planned in one go, the night before a day I choose (Sunday by default). Days it cannot plan that way keep their rule pick and wait in the nightly queue.
