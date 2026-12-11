@@ -194,6 +194,7 @@ class ProfileOut(BaseModel):
     repeat_outfit_weeks: int
     tag_budget: int
     plan_budget: int
+    plan_day: int
     rank_images: bool
     occasions: list[str]
 

@@ -86,6 +86,7 @@ async def test_garment_bodies_keep_their_exact_keys(sessionmaker_for_test):
         "sizes", "coloring", "build_fit", "style_words", "dislikes",
         "weekly_occasions", "weekly_bike", "spring_turn", "autumn_turn",
         "repeat_top_days", "repeat_outfit_weeks", "tag_budget", "plan_budget",
+        "plan_day",
         "rank_images",
         "occasions",
     }  # fmt: skip

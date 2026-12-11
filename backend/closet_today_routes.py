@@ -177,8 +177,6 @@ OVERRIDE_DAYS_AHEAD = 14
 # POST /feedback takes today or a day up to this many days ahead: every day
 # the Week page can edit (#563; it was 7).
 FEEDBACK_DAYS_AHEAD = OVERRIDE_DAYS_AHEAD
-# GET /week: the page's week starts on this weekday (Monday is 0; Sunday).
-WEEK_START = 6  # #560 replaces this with profile.plan_day
 # GET /week answers a day from this many days back to OVERRIDE_DAYS_AHEAD ahead.
 WEEK_READ_BACK = 7
 WEEK_READ_AHEAD = OVERRIDE_DAYS_AHEAD
@@ -247,9 +245,10 @@ def owner_today() -> date:
     return datetime.now(OWNER_TZ).date()
 
 
-def week_span(day: date) -> date:
-    """The `WEEK_START` weekday on or before `day`: the first day of its week."""
-    return day - timedelta(days=(day.weekday() - WEEK_START) % 7)
+def week_span(day: date, plan_day: int) -> date:
+    """The `plan_day` weekday (profile; Monday is 0) on or before `day`: the
+    first day of its week."""
+    return day - timedelta(days=(day.weekday() - plan_day) % 7)
 
 
 def queue_fields(row: OutfitPlan | None) -> dict[str, str | None]:
@@ -1432,9 +1431,9 @@ def create_closet_today_router(
                 f"day must be from {WEEK_READ_BACK} days back to "
                 f"{WEEK_READ_AHEAD} days ahead"
             )
-        start = week_span(day)
-        last = start + timedelta(days=6)
         profile = profile_out(await load_profile(session))
+        start = week_span(day, profile["plan_day"])
+        last = start + timedelta(days=6)
         overrides = {
             r.day: r
             for r in await session.scalars(
@@ -1924,7 +1923,7 @@ def create_closet_today_router(
             session,
             profile,
             changed,
-            week_span(start) + timedelta(days=6),
+            week_span(start, profile["plan_day"]) + timedelta(days=6),
             after=start + timedelta(days=days - 1),
         )
         return {"days": out, "moved": moved, "queued": queued}
@@ -2290,11 +2289,13 @@ def create_closet_today_router(
                     mine = (await _body_day(session, target[0], after[2]))[0]
                     old = await _body_day(session, target[0], before[2])
                     if mine is not None and mine != old[0]:
+                        profile = profile_out(await load_profile(session))
                         moved = await follow_on(
                             session,
-                            profile_out(await load_profile(session)),
+                            profile,
                             [mine],
-                            week_span(target[0]) + timedelta(days=6),
+                            week_span(target[0], profile["plan_day"])
+                            + timedelta(days=6),
                             after=target[0],
                         )
             return {**result, "moved": moved}
@@ -2522,7 +2523,7 @@ def create_closet_today_router(
                     session,
                     profile,
                     [mine],
-                    week_span(day) + timedelta(days=6),
+                    week_span(day, profile["plan_day"]) + timedelta(days=6),
                     after=day,
                 )
                 if mine is not None and mine != before

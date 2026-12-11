@@ -3,7 +3,12 @@ import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
-import { CATEGORIES, profileBody, profileForm } from '../lib/closet.js'
+import {
+  CATEGORIES,
+  WEEKDAY_NAMES,
+  profileBody,
+  profileForm,
+} from '../lib/closet.js'
 import Panel from '../components/Panel.jsx'
 import {
   btn,
@@ -332,6 +337,25 @@ export default function AdminClosetProfile() {
               20,
               adminCopy.closetProfile.planBudgetHelp,
             )}
+            <label className={GARMENT_LABEL}>
+              <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+                {adminCopy.closetProfile.planDay}
+              </span>
+              <select
+                className={field}
+                value={form.plan_day}
+                onChange={(e) => set('plan_day')(e.target.value)}
+              >
+                {WEEKDAY_NAMES.map((name, i) => (
+                  <option key={name} value={String(i)}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <span className="muted">
+                {adminCopy.closetProfile.planDayHelp}
+              </span>
+            </label>
             <div className={`${GARMENT_LABEL} ${PROFILE_RANK}`}>
               <label>
                 <input
