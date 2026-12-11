@@ -30,16 +30,15 @@ export default function Colophon() {
       <ul className={`prose-list ${PROSE_LIST}`}>
         <li>
           React 19 and Vite, routed with React Router. Styled with Tailwind and
-          shadcn/ui on design tokens; some older pages still use plain CSS.
+          shadcn/ui on CSS design tokens.
         </li>
         <li>
           Set in Inter for text, JetBrains Mono for labels, and Source Serif 4
           for headings, self-hosted rather than loaded from a font service.
         </li>
         <li>
-          Dark by default, with a light theme one click away. Shiki renders code
-          highlighting at build time in both themes. Code colors and the
-          shelf&rsquo;s status colors were chosen by measured contrast.
+          Dark by default, with a light theme one click away. The shelf&rsquo;s
+          status colors were chosen by measured contrast.
         </li>
         <li>
           Each page is prerendered at build time with its own title and link
