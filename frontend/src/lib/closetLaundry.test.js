@@ -53,6 +53,16 @@ describe('the words', () => {
     )
   })
 
+  it('says a piece derived from its wears is in the hamper (#832)', () => {
+    expect(
+      hamperLine({
+        in_hamper_since: null,
+        in_hamper: true,
+        last_washed_on: '2026-12-04',
+      }),
+    ).toBe('In the hamper.')
+  })
+
   it("reads a piece's laundry standing", () => {
     expect(hamperLine({ in_hamper_since: '2026-12-09T15:00:00Z' })).toBe(
       'In the hamper since Dec 9.',
@@ -84,8 +94,14 @@ describe('loadHamperIds', () => {
               id: 'a',
               status: 'active',
               in_hamper_since: '2026-12-09T15:00:00Z',
+              in_hamper: true,
             },
-            { id: 'b', status: 'active', in_hamper_since: null },
+            {
+              id: 'b',
+              status: 'active',
+              in_hamper_since: null,
+              in_hamper: false,
+            },
           ],
         }),
       ),

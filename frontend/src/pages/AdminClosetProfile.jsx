@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
@@ -50,6 +51,8 @@ export default function AdminClosetProfile() {
   const [slow, setSlow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
+  // After a first threshold: how many pieces now read as in the wash.
+  const [washNow, setWashNow] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -93,6 +96,7 @@ export default function AdminClosetProfile() {
     setBusy(true)
     setError(null)
     setSaved(false)
+    setWashNow(null)
     try {
       const response = await apiFetch('/api/closet/profile', {
         method: 'PATCH',
@@ -104,13 +108,31 @@ export default function AdminClosetProfile() {
         return
       }
       const next = profileForm(await response.json())
+      const first = CATEGORIES.some(
+        (c) =>
+          loaded.wears_before_wash[c.value] === '' &&
+          next.wears_before_wash[c.value] !== '',
+      )
       setForm(next)
       setLoaded(next)
       setSaved(true)
+      if (first) setWashNow(await piecesInWash())
     } catch {
       setError('The save did not reach the server. Check your connection.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  /** `counts.in_hamper` from the Closet list; a failed read says nothing. */
+  async function piecesInWash() {
+    try {
+      const response = await apiFetch('/api/closet/garments')
+      if (!response.ok) return null
+      const n = (await response.json()).counts?.in_hamper
+      return n > 0 ? n : null
+    } catch {
+      return null
     }
   }
 
@@ -199,6 +221,38 @@ export default function AdminClosetProfile() {
               </label>
             ))}
           </fieldset>
+        </Panel>
+
+        <Panel title={adminCopy.closetProfile.washAfter}>
+          <fieldset
+            className={PROFILE_FIELDS_3}
+            aria-describedby="wash-after-help"
+          >
+            <legend className="sr-only">
+              {adminCopy.closetProfile.washAfter}
+            </legend>
+            {CATEGORIES.map((c) => (
+              <label key={c.value} className={GARMENT_LABEL}>
+                <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+                  {c.plural}
+                </span>
+                <input
+                  className={field}
+                  type="number"
+                  min={1}
+                  max={30}
+                  step={1}
+                  value={form.wears_before_wash[c.value]}
+                  onChange={(e) =>
+                    setIn('wears_before_wash', c.value)(e.target.value)
+                  }
+                />
+              </label>
+            ))}
+          </fieldset>
+          <p id="wash-after-help" className="muted m-0">
+            {adminCopy.closetProfile.washAfterHelp}
+          </p>
         </Panel>
 
         <Panel title={adminCopy.closetProfile.fitStyle} className="grid gap-3">
@@ -381,6 +435,15 @@ export default function AdminClosetProfile() {
         {saved && (
           <p className="muted" role="status">
             {adminCopy.closetProfile.saved}
+          </p>
+        )}
+        {washNow && (
+          <p className="muted" role="status">
+            {adminCopy.closetProfile.washNow(washNow)}{' '}
+            <Link to="/admin/closet">
+              {adminCopy.closetProfile.washNowLink}
+            </Link>
+            .
           </p>
         )}
         <div className={`garment-form-acts ${GARMENT_FORM_ACTS}`}>

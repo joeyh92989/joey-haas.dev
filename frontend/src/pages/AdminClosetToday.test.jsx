@@ -1642,9 +1642,13 @@ describe('AdminClosetToday', () => {
       const washRoutes = (extra = {}) => ({
         ...routes(),
         'POST /api/closet/garments/t1/hamper': () =>
-          json({ id: 't1', in_hamper_since: '2026-12-11T15:00:00Z' }),
+          json({
+            id: 't1',
+            in_hamper_since: '2026-12-11T15:00:00Z',
+            in_hamper: true,
+          }),
         'DELETE /api/closet/garments/t1/hamper': () =>
-          json({ id: 't1', in_hamper_since: null }),
+          json({ id: 't1', in_hamper_since: null, in_hamper: false }),
         ...extra,
       })
 
@@ -1696,15 +1700,21 @@ describe('AdminClosetToday', () => {
       it('Undo leaves a piece that was already in the hamper there', async () => {
         const already = washRoutes({
           'GET /api/closet/garments/t1': () =>
-            json({ id: 't1', in_hamper_since: '2026-12-09T15:00:00Z' }),
+            json({
+              id: 't1',
+              in_hamper_since: '2026-12-09T15:00:00Z',
+              in_hamper: true,
+            }),
         })
-        stub(already)
+        const calls = stub(already)
         renderPage()
         await screen.findByText('navy oxford')
         await press('Needs wash, navy oxford')
         const undo = await within(card()).findByRole('button', {
           name: 'Undo',
         })
+        // Already in the wash: no hamper write, so no stamp the owner never chose.
+        expect(calls.some((c) => c.path.endsWith('/hamper'))).toBe(false)
         stub({ ...already, 'POST /api/closet/plan': answer() })
         await userEvent.click(undo)
         expect(

@@ -71,7 +71,7 @@ import asyncio
 import logging
 import re
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
@@ -257,6 +257,8 @@ class ProfileFields(BaseModel):
     tag_budget: int | None = None
     plan_budget: int | None = None
     plan_day: int | None = None
+    # Whole numbers by category, checked by hand (`_thresholds`); null drops one.
+    wears_before_wash: dict[str, Any] | None = None
     rank_images: Any = None
 
 
@@ -272,6 +274,62 @@ LAUNDRY_LOCK = 830_001
 NOTHING_TO_UNDO = "Nothing to undo"
 # What can be in the hamper: a listed or gone piece has no laundry.
 LAUNDRY_STATUSES = (GarmentStatus.ACTIVE, GarmentStatus.PACKED)
+WEARS_BEFORE_WASH_MAX = 30
+
+
+async def wash_state(
+    session: AsyncSession, rows: Iterable[Garment]
+) -> dict[uuid.UUID, tuple[int, int]]:
+    """`{id: (wears since the last wash, threshold)}` for the `rows` whose
+    category has a `wears_before_wash` (#832) and that are in
+    `LAUNDRY_STATUSES`; the others are absent. Wears are those dated after the
+    piece's `last_washed_on` (all of them while it is NULL). One profile read
+    and one grouped wears query for all the rows."""
+    profile = await session.get(ClosetProfile, 1)
+    thresholds = (profile.wears_before_wash if profile else None) or {}
+    if not thresholds:
+        return {}
+    limits = {
+        row.id: thresholds[row.category.value]
+        for row in rows
+        if row.category is not None
+        and row.status in LAUNDRY_STATUSES
+        and row.category.value in thresholds
+    }
+    if not limits:
+        return {}
+    counts = dict(
+        (
+            await session.execute(
+                select(Wear.garment_id, func.count(Wear.id))
+                .join(Garment, Garment.id == Wear.garment_id)
+                .where(
+                    Wear.garment_id.in_(list(limits)),
+                    or_(
+                        Garment.last_washed_on.is_(None),
+                        Wear.worn_on > Garment.last_washed_on,
+                    ),
+                )
+                .group_by(Wear.garment_id)
+            )
+        ).all()
+    )
+    return {gid: (counts.get(gid, 0), limit) for gid, limit in limits.items()}
+
+
+def dirty_from(state: dict[uuid.UUID, tuple[int, int]]) -> set[uuid.UUID]:
+    return {gid for gid, (wears, limit) in state.items() if wears >= limit}
+
+
+async def derived_dirty(
+    session: AsyncSession, rows: Iterable[Garment]
+) -> set[uuid.UUID]:
+    """The ids of `rows` that read as in the hamper without being put there
+    (#832): their wears since the last wash have reached the category's
+    `wears_before_wash`. Derived at read time and never stored, so a changed
+    threshold needs no backfill. A category with no threshold, and a piece
+    outside `LAUNDRY_STATUSES`, never derive."""
+    return dirty_from(await wash_state(session, rows))
 
 
 def _clean(text: str | None) -> str | None:
@@ -418,6 +476,8 @@ def garment_out(
     has_image: bool,
     wears_12mo: int = 0,
     last_worn: date | None = None,
+    dirty: bool = False,
+    wears_since_wash: int | None = None,
 ) -> GarmentOut:
     return GarmentOut(
         id=row.id,
@@ -451,6 +511,8 @@ def garment_out(
         last_worn=last_worn,
         in_hamper_since=row.in_hamper_since,
         last_washed_on=row.last_washed_on,
+        in_hamper=row.in_hamper_since is not None or dirty,
+        wears_since_wash=wears_since_wash,
     )
 
 
@@ -489,6 +551,30 @@ def _keyed(values: dict[str, str], allowed: tuple[str, ...], label: str) -> dict
     return out
 
 
+def _thresholds(values: dict[str, Any], allowed: tuple[str, ...]) -> dict[str, int]:
+    """Wears before a wash by category: whole numbers 1..30 (a JSON integer,
+    not a boolean, float or string); null leaves the category with no
+    threshold, as does a missing key."""
+    unknown = sorted(set(values) - set(allowed))
+    if unknown:
+        raise _unprocessable(
+            f"Wears before a wash are kept for {', '.join(allowed)}; "
+            f"not {', '.join(unknown)}"
+        )
+    out = {}
+    for key in allowed:
+        value = values.get(key)
+        if value is None:
+            continue
+        if type(value) is not int or not 1 <= value <= WEARS_BEFORE_WASH_MAX:
+            raise _unprocessable(
+                f"Wears before a wash for {key} is a whole number "
+                f"from 1 to {WEARS_BEFORE_WASH_MAX}, or blank"
+            )
+        out[key] = value
+    return out
+
+
 def _turn(value: str, label: str) -> str:
     try:
         if not TURN.match(value):
@@ -513,6 +599,8 @@ def apply_profile_fields(row: ClosetProfile, fields: ProfileFields) -> None:
     categories = tuple(category.value for category in GarmentCategory)
     if "sizes" in given:
         row.sizes = _keyed(fields.sizes or {}, categories, "Sizes")
+    if "wears_before_wash" in given:
+        row.wears_before_wash = _thresholds(fields.wears_before_wash or {}, categories)
     if "coloring" in given:
         row.coloring = _keyed(fields.coloring or {}, COLORING_KEYS, "Colouring words")
     if "build_fit" in given:
@@ -602,6 +690,7 @@ def profile_out(row: ClosetProfile | None) -> dict[str, Any]:
         tag_budget=DEFAULT_TAG_BUDGET,
         plan_budget=DEFAULT_PLAN_BUDGET,
         plan_day=DEFAULT_PLAN_DAY,
+        wears_before_wash={},
     )
     return {
         "sizes": dict(row.sizes or {}),
@@ -618,6 +707,7 @@ def profile_out(row: ClosetProfile | None) -> dict[str, Any]:
         "tag_budget": row.tag_budget,
         "plan_budget": row.plan_budget,
         "plan_day": row.plan_day,
+        "wears_before_wash": dict(row.wears_before_wash or {}),
         "occasions": list(OCCASIONS),
     }
 
@@ -685,11 +775,14 @@ def create_closet_router(
         last = await session.scalar(
             select(func.max(Wear.worn_on)).where(Wear.garment_id == row.id)
         )
+        state = await wash_state(session, [row])
         return garment_out(
             row,
             has_image=await _has_image(session, row.id),
             wears_12mo=count or 0,
             last_worn=last,
+            dirty=row.id in dirty_from(state),
+            wears_since_wash=state[row.id][0] if row.id in state else None,
         )
 
     @router.get("/garments", response_model=GarmentListOut)
@@ -726,10 +819,13 @@ def create_closet_router(
         counts = {status.value: 0 for status in GarmentStatus}
         for row in rows:
             counts[row.status.value] += 1
+        state = await wash_state(session, rows)
+        dirty = dirty_from(state)
         in_hamper = sum(
             1
             for row in rows
-            if row.in_hamper_since is not None and row.status in LAUNDRY_STATUSES
+            if (row.in_hamper_since is not None or row.id in dirty)
+            and row.status in LAUNDRY_STATUSES
         )
         owner_day = datetime.now(OWNER_TZ).date()
         flagged = (
@@ -764,6 +860,8 @@ def create_closet_router(
                     has_image=row.id in with_image,
                     wears_12mo=recent.get(row.id, 0),
                     last_worn=last.get(row.id),
+                    dirty=row.id in dirty,
+                    wears_since_wash=state[row.id][0] if row.id in state else None,
                 )
                 for row in rows
             ],
@@ -812,8 +910,12 @@ def create_closet_router(
     async def take_out_of_hamper(
         garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
     ) -> GarmentOut:
-        """Take the piece out of the hamper (clean already is fine)."""
+        """Take the piece out of the hamper (clean already is fine). A piece
+        that reads dirty from its wears (#832) is washed too: `last_washed_on`
+        becomes today, or it would read dirty again at once."""
         row = await _locked_garment(session, garment_id)
+        if row.id in await derived_dirty(session, [row]):
+            row.last_washed_on = owner_today()
         row.in_hamper_since = None
         await session.commit()
         await session.refresh(row)
@@ -826,24 +928,47 @@ def create_closet_router(
         """Wash everything in the hamper: clear it, stamp today, and store what
         it was so `POST /laundry/undo` can put it back."""
         await session.execute(select(func.pg_advisory_xact_lock(LAUNDRY_LOCK)))
-        rows = (
+        # Pieces that read dirty from their wears (#832) are found first, then
+        # every piece to wash is locked by id and the test is run again on the
+        # locked rows, so a concurrent DELETE /hamper cannot be washed twice.
+        candidates = (
             await session.scalars(
-                select(Garment)
-                .where(
-                    Garment.in_hamper_since.is_not(None),
-                    Garment.status.in_(LAUNDRY_STATUSES),
-                )
-                .order_by(Garment.id)
-                .with_for_update()
-                .execution_options(populate_existing=True)
+                select(Garment).where(Garment.status.in_(LAUNDRY_STATUSES))
             )
         ).all()
+        found = await derived_dirty(session, candidates)
+        wanted = [
+            row.id
+            for row in candidates
+            if row.in_hamper_since is not None or row.id in found
+        ]
+        rows = (
+            (
+                await session.scalars(
+                    select(Garment)
+                    .where(
+                        Garment.id.in_(wanted),
+                        Garment.status.in_(LAUNDRY_STATUSES),
+                    )
+                    .order_by(Garment.id)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                )
+            ).all()
+            if wanted
+            else []
+        )
+        still = await derived_dirty(session, rows)
+        rows = [r for r in rows if r.in_hamper_since is not None or r.id in still]
         day = owner_today()
         token = uuid.uuid4().hex
         if rows:
             pieces = {
                 str(row.id): {
-                    "in_hamper_since": row.in_hamper_since.isoformat(),
+                    # null for a piece that read dirty from its wears
+                    "in_hamper_since": (
+                        row.in_hamper_since.isoformat() if row.in_hamper_since else None
+                    ),
                     "last_washed_on": (
                         row.last_washed_on.isoformat() if row.last_washed_on else None
                     ),
@@ -907,7 +1032,11 @@ def create_closet_router(
                 skipped += 1
                 continue
             before = pieces[str(row.id)]
-            row.in_hamper_since = datetime.fromisoformat(before["in_hamper_since"])
+            row.in_hamper_since = (
+                datetime.fromisoformat(before["in_hamper_since"])
+                if before["in_hamper_since"]
+                else None
+            )
             row.last_washed_on = (
                 date.fromisoformat(before["last_washed_on"])
                 if before["last_washed_on"]

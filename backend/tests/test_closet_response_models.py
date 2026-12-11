@@ -30,7 +30,8 @@ GARMENT_KEYS = {
     "pattern", "material", "warmth",
     "formality", "graphic", "seasons", "notes", "acquired_on", "status", "back_on",
     "tag_source", "tag_attempts", "created_at", "updated_at", "image",
-    "wears_12mo", "last_worn", "in_hamper_since", "last_washed_on",
+    "wears_12mo", "last_worn", "in_hamper_since", "last_washed_on", "in_hamper",
+    "wears_since_wash",
 }  # fmt: skip
 PLAN_KEYS = {
     "day", "occasion", "bike", "planned_at", "ranked_by", "picked_by", "model_note",
@@ -89,6 +90,7 @@ async def test_garment_bodies_keep_their_exact_keys(sessionmaker_for_test):
         "weekly_occasions", "weekly_bike", "spring_turn", "autumn_turn",
         "repeat_top_days", "repeat_outfit_weeks", "tag_budget", "plan_budget",
         "plan_day",
+        "wears_before_wash",
         "rank_images",
         "occasions",
     }  # fmt: skip

@@ -68,8 +68,7 @@ function closet(garments, temperature_flags = []) {
   const counts = {
     total: garments.length,
     in_hamper: garments.filter(
-      (g) =>
-        g.in_hamper_since && (g.status === 'active' || g.status === 'packed'),
+      (g) => g.in_hamper && (g.status === 'active' || g.status === 'packed'),
     ).length,
   }
   for (const s of ['untagged', 'active', 'packed', 'listed', 'gone'])
@@ -541,13 +540,17 @@ describe('AdminCloset', () => {
 
   describe('laundry (#831)', () => {
     const HAMPER = [
-      garment('a', 'Navy oxford', { in_hamper_since: '2026-12-09T15:00:00Z' }),
+      garment('a', 'Navy oxford', {
+        in_hamper_since: '2026-12-09T15:00:00Z',
+        in_hamper: true,
+      }),
       garment('b', 'Grey chinos', { category: 'bottom' }),
       garment('c', 'Wool overcoat', {
         category: 'outer',
         status: 'packed',
         back_on: '2027-05-01',
         in_hamper_since: '2026-12-08T15:00:00Z',
+        in_hamper: true,
       }),
     ]
     const washing = (extra = {}) => ({
@@ -613,7 +616,11 @@ describe('AdminCloset', () => {
             json(
               closet(
                 washed
-                  ? HAMPER.map((g) => ({ ...g, in_hamper_since: null }))
+                  ? HAMPER.map((g) => ({
+                      ...g,
+                      in_hamper_since: null,
+                      in_hamper: false,
+                    }))
                   : HAMPER,
               ),
             ),
@@ -682,7 +689,8 @@ describe('AdminCloset', () => {
 
     const washed = () =>
       json({ ids: ['a', 'c'], washed_on: '2026-12-11', token: 'tok1' })
-    const allClean = () => HAMPER.map((g) => ({ ...g, in_hamper_since: null }))
+    const allClean = () =>
+      HAMPER.map((g) => ({ ...g, in_hamper_since: null, in_hamper: false }))
 
     it('puts focus on the toast words after Did laundry, Undo and Dismiss', async () => {
       let clean = false

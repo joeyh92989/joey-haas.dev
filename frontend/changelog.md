@@ -7,6 +7,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 ## 2026-12-11
 
 - Closet: a piece that needs a wash can now go in the hamper, from Today or its own page. Pieces in the hamper are left out of every plan, show a badge in the Closet, and a "Did laundry" button clears the whole hamper in one tap, with an Undo.
+- Closet: the Profile now takes a number of wears before a wash for each kind of piece. Once a piece has been worn that many times since it was last washed it goes in the hamper by itself, and "Did laundry" washes it with the rest. Leave a kind blank and nothing of that kind goes in on its own.
 - [2026 in review](/shelf/year/2026) now opens with a highlights strip: my top finishes, the tags I leaned on, the biggest game by IGDB's time-to-beat estimate.
 
 ## 2026-12-10

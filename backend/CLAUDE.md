@@ -142,6 +142,21 @@ only while its item is public. Admin routes stay keyed by id.
   (not back in the hamper, not washed again), answers `{restored, skipped}`, then clears the
   record; no record is 409. `GarmentOut` carries both columns (read-only: PATCH ignores them)
   and `counts.in_hamper` counts active and packed pieces in the hamper.
+  **Thresholds (#832, migration `0039`):** `closet_profile.wears_before_wash` (JSONB keyed by
+  category, default `{}`; `GET`/`PATCH /profile` validate known categories and whole numbers
+  1..30, null drops a key, a missing key is no threshold). Dirty is **derived at read time and
+  never stored**: `closet_routes.derived_dirty(session, rows)` (one profile read, one grouped
+  `wears` query) answers the active or packed pieces whose wears dated strictly after
+  `last_washed_on` (all wears while it is NULL; a wear on the wash day counts as washed) have
+  reached the category's threshold. A derived piece counts as in the hamper wherever the
+  explicit flag does: `load_pieces` (the `laundry` RULES row), `names_in_hamper` (Week/Today
+  `stale: "laundry"` and the unpin), the swap refusal, `counts.in_hamper` and
+  `GarmentOut.in_hamper` and `wears_since_wash` (read-only: explicit or derived; the count is null without a threshold; `in_hamper_since` stays the explicit
+  stamp). `POST /laundry` finds the derived pieces, locks them with the explicit ones by id
+  (advisory lock first), re-checks, and washes them all; their Undo record holds a null
+  `in_hamper_since`. `DELETE /garments/{id}/hamper` on a derived piece also sets
+  `last_washed_on` to `owner_today()` (it would read dirty again otherwise); a piece that is
+  clean without the flag keeps its `last_washed_on`.
 - **Funnel** (#553): `closet.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
   from `funnel_out`, per slot: `total`, `stages` in order with their counts and numbers,

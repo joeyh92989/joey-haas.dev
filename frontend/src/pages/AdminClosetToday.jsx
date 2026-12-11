@@ -238,7 +238,7 @@ async function inHamperNow(id) {
   try {
     const response = await apiFetch(`/api/closet/garments/${id}`)
     if (!response.ok) return false
-    return Boolean((await response.json()).in_hamper_since)
+    return Boolean((await response.json()).in_hamper)
   } catch {
     return false
   }
@@ -748,24 +748,28 @@ export default function AdminClosetToday() {
       // A locked piece can already be in the hamper: Undo must not clear a
       // flag that was there before this tap.
       const already = wash && (await inHamperNow(tile.id))
-      const saved = wash
-        ? await call(
-            `/api/closet/garments/${tile.id}/hamper`,
-            { method: 'POST' },
-            copy.saving,
-            laundryRefusal,
-          )
-        : await call(
-            '/api/closet/feedback',
-            {
-              method: 'POST',
-              headers: JSON_HEADERS,
-              body: JSON.stringify(
-                feedbackBody(tile.id, kind, choice.occasion),
-              ),
-            },
-            copy.saving,
-          )
+      // Already in the wash (stamped or derived): no write, or the piece would
+      // gain a stamp the owner never chose and Undo would leave it there.
+      const saved = already
+        ? {}
+        : wash
+          ? await call(
+              `/api/closet/garments/${tile.id}/hamper`,
+              { method: 'POST' },
+              copy.saving,
+              laundryRefusal,
+            )
+          : await call(
+              '/api/closet/feedback',
+              {
+                method: 'POST',
+                headers: JSON_HEADERS,
+                body: JSON.stringify(
+                  feedbackBody(tile.id, kind, choice.occasion),
+                ),
+              },
+              copy.saving,
+            )
       if (!saved) return
       const existed = !wash && statusRef.current === 200
       if (!existed && !wash) setRulesKey((n) => n + 1)

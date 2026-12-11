@@ -409,10 +409,16 @@ describe('AdminGarment', () => {
           json({
             ...ACTIVE,
             in_hamper_since: '2026-12-09T15:00:00Z',
+            in_hamper: true,
             last_washed_on: null,
           }),
         'DELETE /api/closet/garments/g1/hamper': () =>
-          json({ ...ACTIVE, in_hamper_since: null, last_washed_on: null }),
+          json({
+            ...ACTIVE,
+            in_hamper_since: null,
+            in_hamper: false,
+            last_washed_on: null,
+          }),
       })
       renderAt('/admin/closet/g1')
       const toggle = await screen.findByRole('button', { name: 'Needs wash' })
@@ -428,6 +434,96 @@ describe('AdminGarment', () => {
       expect(
         calls.filter((c) => c.path.endsWith('/hamper')).map((c) => c.method),
       ).toEqual(['POST', 'DELETE'])
+    })
+
+    it('hints how many wears the category takes before a wash (#832)', async () => {
+      stubApi({
+        'GET /api/closet/garments/g1': () =>
+          json({ ...ACTIVE, category: 'top' }),
+        'GET /api/closet/profile': () =>
+          json({ wears_before_wash: { top: 3, shoes: 1 } }),
+      })
+      renderAt('/admin/closet/g1')
+      expect(
+        await screen.findByText('Goes in the wash after 3 wears.'),
+      ).toBeVisible()
+    })
+
+    it('asks before marking a derived piece washed, then DELETEs', async () => {
+      const calls = stubApi({
+        'GET /api/closet/garments/g1': () =>
+          json({
+            ...ACTIVE,
+            category: 'top',
+            in_hamper: true,
+            in_hamper_since: null,
+            wears_since_wash: 4,
+          }),
+        'DELETE /api/closet/garments/g1/hamper': () =>
+          json({
+            ...ACTIVE,
+            category: 'top',
+            in_hamper: false,
+            in_hamper_since: null,
+            last_washed_on: '2026-12-11',
+            wears_since_wash: 0,
+          }),
+      })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Needs wash' })
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      await userEvent.click(toggle)
+      expect(
+        screen.getByText(
+          'Mark it washed today? It has 4 wears since its last wash.',
+        ),
+      ).toBeVisible()
+      expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Keep it in the wash' }),
+      )
+      expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Needs wash' }),
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Mark washed today' }),
+      )
+      expect(await screen.findByText('Last washed Dec 11.')).toBeVisible()
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1)
+    })
+
+    it('keeps the plain toggle for a piece with an explicit stamp', async () => {
+      const calls = stubApi({
+        'GET /api/closet/garments/g1': () =>
+          json({
+            ...ACTIVE,
+            in_hamper: true,
+            in_hamper_since: '2026-12-09T15:00:00Z',
+          }),
+        'DELETE /api/closet/garments/g1/hamper': () =>
+          json({ ...ACTIVE, in_hamper: false, in_hamper_since: null }),
+      })
+      renderAt('/admin/closet/g1')
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Needs wash' }),
+      )
+      expect(await screen.findByText('Not in the hamper.')).toBeVisible()
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1)
+      expect(screen.queryByText(/Mark it washed today/)).toBeNull()
+    })
+
+    it('shows a derived piece pressed, and gives no hint without a threshold', async () => {
+      stubApi({
+        'GET /api/closet/garments/g1': () =>
+          json({ ...ACTIVE, category: 'top', in_hamper: true }),
+        'GET /api/closet/profile': () => json({ wears_before_wash: {} }),
+      })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Needs wash' })
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByText('In the hamper.')).toBeVisible()
+      expect(screen.queryByText(/Goes in the wash after/)).toBeNull()
     })
 
     it('says when the piece was last washed', async () => {

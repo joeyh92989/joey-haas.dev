@@ -244,7 +244,9 @@ export default function AdminCloset() {
         was && {
           ...was,
           garments: was.garments.map((g) =>
-            washed.has(g.id) ? { ...g, in_hamper_since: null } : g,
+            washed.has(g.id)
+              ? { ...g, in_hamper_since: null, in_hamper: false }
+              : g,
           ),
           counts: { ...was.counts, in_hamper: 0 },
         },
