@@ -1,5 +1,13 @@
 # Learnings
 
+### 2026-12-10 · lesson · A band added above the 3D stage moves raw-coordinate canvas clicks off the viewport
+#802 put `SpineHeader` above `/shelf/3d`; two e2e-admin tests that click `stage.boundingBox()` coordinates without scrolling clicked below y=800 and timed out. Centre the stage (`scrollIntoView({ block: 'center' })`) before measuring, and expect any layout change above a canvas to touch those tests.
+PR #802 · docs/planning/2026-12-10-bug-sweep-design.md
+
+### 2026-12-10 · lesson · A per-model retry on a timeout lets one hung model eat the whole budget
+#559's first judgement walk retried a 120 s timeout on the same model inside a 242 s budget, so a hung 3.6 left nothing for 3.5; the final review traced it. Retry only fast overloads on the same model; a timeout moves down the order.
+PR #803 · docs/planning/2026-12-10-closet-judgement-order-design.md
+
 ### 2026-12-07 · lesson · A baseline bot's commit starts no CI, so push an empty commit after it
 `update-visual-baselines.yml` pushes with `GITHUB_TOKEN`, and GitHub starts no workflow for that push, so the PR shows the old run. After the bot commits, push an empty commit (see the 2026-12-01 entry on opening the PNGs first).
 PR #773 · docs/planning/2026-12-06-shelf3d-bookcase-design.md
