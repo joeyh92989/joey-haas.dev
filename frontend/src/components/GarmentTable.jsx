@@ -1,9 +1,11 @@
 import { Link } from 'react-router'
+import { adminCopy } from '../content/adminCopy.js'
 import {
   backMonth,
   categoryLabel,
   garmentTitle,
   imageUrl,
+  inHamper,
   seasonLabel,
   shortDate,
 } from '../lib/closet.js'
@@ -31,11 +33,13 @@ function Trailing({ garment }) {
       </Link>
     )
   }
+  const wash = inHamper(garment) ? adminCopy.closetLaundry.inTheWash : null
   if (garment.status === 'packed') {
     const month = backMonth(garment.back_on)
+    const packed = month ? `packed → ${month}` : 'packed'
     return (
       <span className={`garment-trail ${GARMENT_STAT}`}>
-        {month ? `packed → ${month}` : 'packed'}
+        {wash ? `${packed} · ${wash}` : packed}
       </span>
     )
   }
@@ -43,6 +47,9 @@ function Trailing({ garment }) {
     return (
       <span className={`garment-trail ${GARMENT_STAT}`}>{garment.status}</span>
     )
+  }
+  if (wash) {
+    return <span className={`garment-trail ${GARMENT_STAT}`}>{wash}</span>
   }
   return null
 }

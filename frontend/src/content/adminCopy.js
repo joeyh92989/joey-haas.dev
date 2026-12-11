@@ -487,6 +487,39 @@ export const adminCopy = {
     undo: 'Undo',
     unpackAll: 'Unpack all',
   },
+  // The laundry: Needs wash on a piece, Did laundry on the Closet (#831).
+  closetLaundry: {
+    needsWash: 'Needs wash',
+    // The garment page's toggle, its two lines and its error.
+    inHamperSince: (day) => `In the hamper since ${day}.`,
+    inHamper: 'In the hamper.',
+    lastWashed: (day) => `Last washed ${day}.`,
+    notInHamper: 'Not in the hamper.',
+    toggleFailed: 'The change did not reach the server. Check your connection.',
+    // The tile and list view.
+    badge: 'In the wash',
+    inTheWash: 'in the wash',
+    // The Closet page.
+    hamperChip: (n) => `In the hamper: ${n}`,
+    didLaundry: (n) => `Did laundry (${n})`,
+    washing: 'Washing…',
+    washed: (n) => `Washed ${n} ${n === 1 ? 'piece' : 'pieces'}`,
+    nothingToWash: 'Nothing was in the hamper.',
+    undo: 'Undo',
+    dismiss: 'Dismiss',
+    putBack: (n) => `Put back ${n} ${n === 1 ? 'piece' : 'pieces'}`,
+    putBackSkipped: (n) =>
+      `${n} ${n === 1 ? 'piece was' : 'pieces were'} changed since and left alone`,
+    changedElsewhere: 'That changed elsewhere. Reload the page.',
+    failed: 'The laundry did not reach the server. Check your connection.',
+    // Today's row: what Needs wash did.
+    swappedLine: (word) => `Swapped the ${word}: it needs a wash.`,
+    noOtherLine: (word) => `No other ${word} fits today: it needs a wash.`,
+    // Week.
+    staleLaundry:
+      'Out of date: a piece in it is in the wash. Wash it in time or swap it.',
+    lockedInWash: 'The piece you built this around is in the wash.',
+  },
   closet: {
     checkWarmth: 'Check warmth: {n}',
     needsDetailsMany: '{n} pieces need details',

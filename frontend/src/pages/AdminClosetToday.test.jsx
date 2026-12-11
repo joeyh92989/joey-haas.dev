@@ -1447,6 +1447,7 @@ describe('AdminClosetToday', () => {
       // The piece's four answers come next, then the next piece.
       for (const name of [
         'Not today, wool coat',
+        'Needs wash, wool coat',
         'Never for Office, wool coat',
         'Too cold, wool coat',
         'Too warm, wool coat',
@@ -1573,14 +1574,24 @@ describe('AdminClosetToday', () => {
       ).toBeInTheDocument()
     })
 
-    it('groups the four answers per piece', async () => {
+    it('groups the answers per piece: the four, and Needs wash after Not today', async () => {
       stub(routes())
       renderPage()
       await screen.findByText('navy oxford')
       const group = within(card()).getByRole('group', {
         name: 'Turn down the navy oxford',
       })
-      expect(within(group).getAllByRole('button')).toHaveLength(4)
+      expect(
+        within(group)
+          .getAllByRole('button')
+          .map((b) => b.dataset.answer),
+      ).toEqual([
+        'not_today',
+        'needs_wash',
+        'never_for_occasion',
+        'too_cold',
+        'too_warm',
+      ])
     })
 
     it('lists a never answer in the rules panel without a reload', async () => {
@@ -1625,6 +1636,78 @@ describe('AdminClosetToday', () => {
       expect(
         calls.filter((c) => c.path === '/api/closet/feedback').length,
       ).toBeGreaterThan(2)
+    })
+
+    describe('Needs wash (#831)', () => {
+      const washRoutes = (extra = {}) => ({
+        ...routes(),
+        'POST /api/closet/garments/t1/hamper': () =>
+          json({ id: 't1', in_hamper_since: '2026-12-11T15:00:00Z' }),
+        'DELETE /api/closet/garments/t1/hamper': () =>
+          json({ id: 't1', in_hamper_since: null }),
+        ...extra,
+      })
+
+      it('puts the piece in the hamper, plans again, and says so', async () => {
+        const calls = stub(washRoutes())
+        renderPage()
+        await screen.findByText('navy oxford')
+        await press('Needs wash, navy oxford')
+        expect(
+          await within(card()).findByText('Swapped the top: it needs a wash.'),
+        ).toBeInTheDocument()
+        const writes = calls.filter((c) => c.method !== 'GET')
+        expect(writes.map((c) => `${c.method} ${c.path}`)).toEqual([
+          'POST /api/closet/garments/t1/hamper',
+          'POST /api/closet/plan',
+        ])
+        // It is a hamper write, never a feedback rule.
+        expect(calls.some((c) => c.path === '/api/closet/feedback')).toBe(false)
+        expect(within(card()).getByText('grey tee')).toBeInTheDocument()
+      })
+
+      it('Undo takes it back out of the hamper and plans again', async () => {
+        const calls = stub(washRoutes())
+        renderPage()
+        await screen.findByText('navy oxford')
+        await press('Needs wash, navy oxford')
+        const undo = await within(card()).findByRole('button', {
+          name: 'Undo',
+        })
+        await waitFor(() => expect(undo).toHaveFocus())
+        stub({ ...washRoutes(), 'POST /api/closet/plan': answer() })
+        await userEvent.click(undo)
+        expect(
+          await within(card()).findByText('Undone. The navy oxford is back.'),
+        ).toBeInTheDocument()
+        const fresh = vi
+          .mocked(fetch)
+          .mock.calls.map(([u, o]) => [
+            o?.method ?? 'GET',
+            new URL(String(u), 'http://x').pathname,
+          ])
+        expect(fresh).toEqual([
+          ['DELETE', '/api/closet/garments/t1/hamper'],
+          ['POST', '/api/closet/plan'],
+        ])
+        expect(calls.length).toBeGreaterThan(0)
+      })
+
+      it("words a 409 in the route's own words, not the catalogue lock", async () => {
+        stub(
+          washRoutes({
+            'POST /api/closet/garments/t1/hamper': () =>
+              json({ detail: 'Only a piece in the closet has laundry' }, 409),
+          }),
+        )
+        renderPage()
+        await screen.findByText('navy oxford')
+        await press('Needs wash, navy oxford')
+        expect(
+          await screen.findByText('Only a piece in the closet has laundry'),
+        ).toBeInTheDocument()
+        expect(screen.queryByText(/refresh is already running/)).toBeNull()
+      })
     })
 
     it('puts focus on Undo after a new answer, and Undo deletes and plans again', async () => {

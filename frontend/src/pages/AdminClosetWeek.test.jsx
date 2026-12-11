@@ -293,6 +293,96 @@ describe('AdminClosetWeek', () => {
     expect(footnote).toHaveTextContent(copy.timezone)
   })
 
+  describe('the wash (#831)', () => {
+    const withToday = (over) => ({
+      ...WEEK_READ,
+      days: WEEK_READ.days.map((d) =>
+        d.day === WEEK_READ.today ? { ...d, ...over(d) } : d,
+      ),
+    })
+    const todayRow = () =>
+      ledger().find((li) => li.getAttribute('aria-current') === 'date')
+
+    it('says "a piece is in the wash" on a stale pinned day, and keeps Wore this', async () => {
+      serve({
+        '': reply(
+          200,
+          withToday(() => ({ stale: 'laundry' })),
+        ),
+      })
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      expect(todayRow()).toHaveTextContent('a piece in it is in the wash')
+      expect(todayRow()).toHaveTextContent(copy.state.pinned)
+      expect(
+        screen.getByRole('button', { name: copy.woreThis }),
+      ).toBeInTheDocument()
+    })
+
+    it('still hides Wore this on a day out of date for another reason', async () => {
+      serve({
+        '': reply(
+          200,
+          withToday(() => ({ stale: 'inactive' })),
+        ),
+      })
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      expect(screen.queryByRole('button', { name: copy.woreThis })).toBeNull()
+    })
+
+    it('hints, softly, when a Build-around piece is in the hamper', async () => {
+      const lead = WEEK_READ.days[2].plan.lead.garments[0]
+      const body = withToday((d) => ({
+        stale: null,
+        plan: { ...d.plan, lock: lead.id },
+      }))
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url) =>
+          String(url).includes('/api/closet/garments')
+            ? reply(200, {
+                garments: [
+                  {
+                    id: lead.id,
+                    status: 'active',
+                    in_hamper_since: '2026-12-09T15:00:00Z',
+                  },
+                ],
+              })
+            : reply(200, body),
+        ),
+      )
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      await waitFor(() =>
+        expect(todayRow()).toHaveTextContent(
+          'The piece you built this around is in the wash.',
+        ),
+      )
+    })
+
+    it('says nothing, and draws no error, when the hamper cannot be read', async () => {
+      const lead = WEEK_READ.days[2].plan.lead.garments[0]
+      const body = withToday((d) => ({
+        stale: null,
+        plan: { ...d.plan, lock: lead.id },
+      }))
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url) =>
+          String(url).includes('/api/closet/garments')
+            ? reply(500, {})
+            : reply(200, body),
+        ),
+      )
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      expect(todayRow()).not.toHaveTextContent('built this around')
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+  })
+
   it('records Wore this on today, reads the week again and shows Worn with no Undo', async () => {
     const current = {
       ...WEEK_READ,

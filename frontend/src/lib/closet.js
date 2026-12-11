@@ -177,6 +177,16 @@ export const DEFAULT_FILTER = {
   smart: false,
   needsDetails: false,
   checkWarmth: false,
+  inHamper: false,
+}
+
+/** An active or packed piece in the hamper: what `counts.in_hamper` counts
+ * (a listed or gone piece has no laundry). */
+export function inHamper(garment) {
+  return (
+    garment.in_hamper_since != null &&
+    (garment.status === 'active' || garment.status === 'packed')
+  )
 }
 
 /** The garments the filter keeps, in the order given. `flagged` is the set
@@ -192,7 +202,8 @@ export function filterGarments(garments, filter, flagged = new Set()) {
       (!filter.warm || (g.warmth ?? 0) >= HIGH) &&
       (!filter.smart || (g.formality ?? 0) >= HIGH) &&
       (!filter.needsDetails || lacksDetails(g)) &&
-      (!filter.checkWarmth || flagged.has(g.id)),
+      (!filter.checkWarmth || flagged.has(g.id)) &&
+      (!filter.inHamper || inHamper(g)),
   )
 }
 
@@ -219,6 +230,20 @@ export function needsDetailsLabel(count) {
   return count === 1
     ? adminCopy.closet.needsDetailsOne
     : adminCopy.closet.needsDetailsMany.replace('{n}', String(count))
+}
+
+/** The filter that shows exactly the pieces in the hamper, active and packed
+ * alike, so no status chip is pressed. */
+export const HAMPER_FILTER = {
+  ...DEFAULT_FILTER,
+  status: null,
+  untaggedToo: false,
+  inHamper: true,
+}
+
+/** The button's words: "In the hamper: 3". */
+export function hamperLabel(count) {
+  return adminCopy.closetLaundry.hamperChip(count)
 }
 
 /** The ids of pieces turned down as too cold or too warm in the last 60
@@ -254,7 +279,13 @@ export function checkWarmthLabel(count) {
 export function settleFilter(previous, next) {
   return next.status === previous.status
     ? next
-    : { ...next, untaggedToo: false, needsDetails: false, checkWarmth: false }
+    : {
+        ...next,
+        untaggedToo: false,
+        needsDetails: false,
+        checkWarmth: false,
+        inHamper: false,
+      }
 }
 
 /** The chips' counts, each from the whole closet as the shelf's are. */

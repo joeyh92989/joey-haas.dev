@@ -71,7 +71,7 @@ export const GARMENTS = [
   }),
 ]
 
-const counts = { total: GARMENTS.length }
+const counts = { total: GARMENTS.length, in_hamper: 0 }
 for (const s of ['untagged', 'active', 'packed', 'listed', 'gone'])
   counts[s] = GARMENTS.filter((g) => g.status === s).length
 

@@ -81,6 +81,19 @@ function otherSlots(before, after, slot) {
   return others.length ? copy.alsoNew(others.map(slotWord).join(', ')) : null
 }
 
+/** What the row says after Needs wash and the re-plan (a hamper write, not a
+ * feedback row, so it has no "you said" and no warmth tip). */
+function describeWash(before, after, slot) {
+  const laundry = adminCopy.closetLaundry
+  const word = slotWord(slot)
+  const gone = !garmentsOf(after).some((g) => g.slot === slot)
+  const parts = [gone ? laundry.noOtherLine(word) : laundry.swappedLine(word)]
+  parts.push(...freshRelaxed(before, after))
+  const also = otherSlots(before, after, slot)
+  if (also) parts.push(also)
+  return { text: parts.join(' '), slots: changedSlots(before, after) }
+}
+
 /**
  * What the row says after an answer and the re-plan.
  *
@@ -99,6 +112,7 @@ export function describeChange(
   after,
   { kind, slot, oldName, occasion, existed = false },
 ) {
+  if (kind === 'needs_wash') return describeWash(before, after, slot)
   const slots = changedSlots(before, after)
   const said = copy.said[kind]
   const why =

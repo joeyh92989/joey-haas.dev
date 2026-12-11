@@ -30,11 +30,20 @@ import {
   needsDetailsLabel,
   NEEDS_DETAILS_FILTER,
   CHECK_WARMTH_FILTER,
+  HAMPER_FILTER,
   checkWarmthLabel,
+  hamperLabel,
   warmthFlagged,
   warmthToCheck,
   tagResult,
 } from '../lib/closet.js'
+import {
+  doLaundry,
+  laundryRefusal,
+  undoLaundry,
+  undoneWords,
+  washedWords,
+} from '../lib/closetLaundry.js'
 import { readShelfPref, writeShelfPref } from '../lib/shelf.js'
 import { useElapsed } from '../lib/useElapsed.js'
 import {
@@ -51,6 +60,10 @@ import {
   GARMENT_GRID,
   PHONE_ROW,
 } from '../components/closetClasses.js'
+import {
+  CLOSET_TOAST,
+  CLOSET_TOAST_ACTS,
+} from '../components/closetReviewClasses.js'
 import {
   INTAKE_WAITING,
   INTAKE_WAITING_ACTIONS,
@@ -112,6 +125,11 @@ export default function AdminCloset() {
   // before Tag now. `count` is how many queued photos the call was sent.
   const [tagging, setTagging] = useState(null)
   const elapsed = useElapsed(tagging?.state === 'tagging')
+  // The laundry's toast: {words, undo: {ids, token} | null}; null when none.
+  const [toast, setToast] = useState(null)
+  // The laundry's own error, in the route's words (a 409 is not the lock).
+  const [laundryError, setLaundryError] = useState(null)
+  const [washing, setWashing] = useState(false)
   // Aborts Tag now's wait on unmount, so nothing is set after it.
   const unmounted = useRef(null)
   useEffect(() => {
@@ -151,6 +169,7 @@ export default function AdminCloset() {
     () => warmthToCheck(garments, flagged).length,
     [garments, flagged],
   )
+  const hamperCount = closet?.counts.in_hamper ?? 0
   const waiting = useMemo(() => garments.filter(queued).length, [garments])
   const shown = useMemo(
     () => filterGarments(garments, filter, flagged),
@@ -202,6 +221,55 @@ export default function AdminCloset() {
     if (stop.aborted) return
     setTagging({ state: 'done', result, failed })
     await reread()
+  }
+
+  /** Did laundry: one tap, no confirm; the toast's Undo is the net (D6). */
+  async function washHamper() {
+    if (washing) return
+    setWashing(true)
+    setLaundryError(null)
+    setToast(null)
+    const stop = unmounted.current.signal
+    try {
+      const response = await doLaundry({ signal: stop })
+      if (!response.ok) {
+        setLaundryError(await laundryRefusal(response))
+        return
+      }
+      const answer = await response.json()
+      setToast({
+        words: washedWords(answer.ids),
+        undo: answer.token ? { ids: answer.ids, token: answer.token } : null,
+      })
+      await reread()
+    } catch {
+      if (!stop.aborted) setLaundryError(adminCopy.closetLaundry.failed)
+    } finally {
+      if (!stop.aborted) setWashing(false)
+    }
+  }
+
+  async function undoWash() {
+    if (washing || !toast?.undo) return
+    setWashing(true)
+    setLaundryError(null)
+    const stop = unmounted.current.signal
+    try {
+      const response = await undoLaundry(toast.undo, { signal: stop })
+      if (!response.ok) {
+        // The undo is gone (spent, replaced or stale): the toast offering it
+        // goes too, and the route's own words stay on the page.
+        setLaundryError(await laundryRefusal(response))
+        if (response.status === 409) setToast(null)
+        return
+      }
+      setToast({ words: undoneWords(await response.json()), undo: null })
+      await reread()
+    } catch {
+      if (!stop.aborted) setLaundryError(adminCopy.closetLaundry.failed)
+    } finally {
+      if (!stop.aborted) setWashing(false)
+    }
   }
 
   const header = (
@@ -347,12 +415,36 @@ export default function AdminCloset() {
                     {checkWarmthLabel(warmthCount)}
                   </button>
                 )}
+                {(hamperCount > 0 || filter.inHamper) && (
+                  <button
+                    type="button"
+                    className={chipBtn}
+                    aria-pressed={filter.inHamper}
+                    onClick={() =>
+                      setFilter(
+                        filter.inHamper ? DEFAULT_FILTER : HAMPER_FILTER,
+                      )
+                    }
+                  >
+                    {hamperLabel(hamperCount)}
+                  </button>
+                )}
               </>
             }
             value={filter}
             onChange={(next) => setFilter((prev) => settleFilter(prev, next))}
           />
           <div className={`closet-toolbar-end ${CLOSET_TOOLBAR_END}`}>
+            {hamperCount > 0 && (
+              <button
+                type="button"
+                className={btn('primary', 'sm')}
+                disabled={washing}
+                onClick={washHamper}
+              >
+                {adminCopy.closetLaundry.didLaundry(hamperCount)}
+              </button>
+            )}
             <div
               className="flex flex-wrap gap-2"
               role="group"
@@ -375,6 +467,37 @@ export default function AdminCloset() {
             </div>
           </div>
         </div>
+
+        {toast && (
+          <div className={`closet-toast ${CLOSET_TOAST}`}>
+            {/* Only the words are announced, not the buttons beside them. */}
+            <span role="status">{toast.words}</span>
+            <span className={`closet-toast-acts ${CLOSET_TOAST_ACTS}`}>
+              {toast.undo && (
+                <button
+                  type="button"
+                  className={btn('plain', 'sm')}
+                  disabled={washing}
+                  onClick={undoWash}
+                >
+                  {adminCopy.closetLaundry.undo}
+                </button>
+              )}
+              <button
+                type="button"
+                className={btn('ghost', 'sm')}
+                onClick={() => setToast(null)}
+              >
+                {adminCopy.closetLaundry.dismiss}
+              </button>
+            </span>
+          </div>
+        )}
+        {laundryError && (
+          <p className="admin-error" role="alert">
+            {laundryError}
+          </p>
+        )}
 
         {error && (
           <p className="admin-error" role="alert">

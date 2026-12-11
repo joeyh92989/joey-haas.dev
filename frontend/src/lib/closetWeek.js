@@ -124,7 +124,25 @@ export function queueLine(entry, today, now = Date.now()) {
 export function staleLine(entry) {
   if (entry.stale === 'inactive') return copy.staleInactive
   if (entry.stale === 'turned_down') return copy.staleTurnedDown
+  if (entry.stale === 'laundry') return adminCopy.closetLaundry.staleLaundry
   return null
+}
+
+/**
+ * The softer hint for a day built around a piece that has since gone in the
+ * hamper. The server does not mark that day stale (a re-plan would drop the
+ * piece the owner chose), so the page reads the hamper and says so here.
+ * Null for a day that already says it is out of date, a worn day or a past one.
+ *
+ * @param {object} entry One day of `GET /api/closet/week`.
+ * @param {Set<string>} hamperIds Ids of the pieces in the hamper.
+ * @param {string} today The server's today.
+ */
+export function lockedInWashLine(entry, hamperIds, today) {
+  const lock = entry.plan?.lock
+  if (!lock || !hamperIds?.has(String(lock))) return null
+  if (entry.stale || entry.state === 'worn' || entry.day < today) return null
+  return adminCopy.closetLaundry.lockedInWash
 }
 
 const dayName = (iso) => WEEKDAY_LONG.format(new Date(iso))
@@ -251,14 +269,17 @@ export function honestyLines(days, today, now = Date.now()) {
 /**
  * Whether Wore this is offered on a day, and what it posts: only today,
  * with a lead, not worn, not out of date and no transient piece (a
- * photographed piece the closet does not hold yet cannot be recorded).
+ * photographed piece the closet does not hold yet cannot be recorded). A
+ * piece in the wash is not out of date for this: the owner knows what they
+ * put on, and wearing does not need the plan to be fresh (laundry D4).
  *
  * @returns {{outfit: object, garments: Array<{slot: string, id: string}>}|null}
  */
 export function woreTarget(entry, today) {
   const lead = entry.plan?.lead
   if (entry.day !== today || !lead?.garments?.length) return null
-  if (entry.state === 'worn' || entry.stale) return null
+  if (entry.state === 'worn') return null
+  if (entry.stale && entry.stale !== 'laundry') return null
   if (lead.garments.some((tile) => tile.transient)) return null
   return { outfit: lead, garments: woreGarments(lead) }
 }
