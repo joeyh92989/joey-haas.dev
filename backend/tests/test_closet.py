@@ -983,3 +983,56 @@ def test_a_lock_on_an_excluded_piece_keeps_it():
     request = Request(DAY, "weekend", lock="t0", excluded=frozenset({"t0"}))
     found = closet.candidates(tops(3), request, WARM)
     assert found.fixed is not None and found.fixed.id == "t0"
+
+
+# --- the weather moved (#561) -------------------------------------------------
+
+
+def test_a_small_drift_is_not_a_move():
+    moved, why = closet.weather_moved(read(41, 58), read(44, 55), bike=False)
+    assert (moved, why) == (False, "")
+
+
+def test_a_changed_layer_slot_is_a_move():
+    # 62 -> 58 crosses "mid"; the warmth targets stay put (outer 3 and 3).
+    old, new = read(63, 80), read(61, 80)
+    assert closet.targets(old, False)["bottom"] == closet.targets(new, False)["bottom"]
+    moved, why = closet.weather_moved(old, new, bike=False)
+    assert moved and why.startswith("layers")
+
+
+def test_a_full_step_on_a_target_is_a_move_with_no_layer_change():
+    # Both read cold enough for the same two layers; the afternoon high
+    # crossing 55 moves the top a step.
+    old, new = read(30, 56), read(30, 54)
+    assert closet.layer_slots(old, False) == closet.layer_slots(new, False)
+    moved, why = closet.weather_moved(old, new, bike=False)
+    assert moved and why.startswith("warmth")
+
+
+def test_a_move_inside_one_step_is_quiet():
+    # high 70 -> 75: the top stays warmth 2
+    assert closet.weather_moved(read(70, 70), read(70, 75), bike=False) == (False, "")
+
+
+def test_the_bike_changes_the_morning_read():
+    # 67 -> 66 is quiet on foot; on the bike the ride in is 62 -> 61, which
+    # crosses the line where a mid layer comes on.
+    old, new = read(67, 80), read(66, 80)
+    assert closet.weather_moved(old, new, bike=False) == (False, "")
+    moved, why = closet.weather_moved(old, new, bike=True)
+    assert moved and why.startswith("layers")
+
+
+def test_a_day_that_lost_its_forecast_is_not_a_move():
+    # No data tonight (an outage) must not re-plan on the month's normals.
+    assert closet.weather_moved(read(41, 58), read(25, 52, forecast=False), False) == (
+        False,
+        "",
+    )
+
+
+def test_the_change_in_degrees_is_the_larger_of_low_and_high():
+    assert closet.weather_change(read(40, 60), read(30, 55)) == -10
+    assert closet.weather_change(read(40, 60), read(41, 72)) == 12
+    assert closet.weather_change(read(40, 60), read(40, 60)) == 0

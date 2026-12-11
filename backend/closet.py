@@ -253,6 +253,33 @@ def targets(read: WeatherRead, bike: bool) -> dict[str, int]:
     }
 
 
+def weather_moved(old: WeatherRead, new: WeatherRead, bike: bool) -> tuple[bool, str]:
+    """Whether a plan made on read `old` no longer fits read `new` (#561): the
+    layer slots differ, or any slot's warmth target moved a full step. `why`
+    says which, for the log; "" when it did not. A day that read a forecast
+    and now reads normals has lost its data (a failed fetch), not changed
+    its weather: that is never a move."""
+    if old.forecast and not new.forecast:
+        return False, ""
+    layers_then, layers_now = layer_slots(old, bike), layer_slots(new, bike)
+    if layers_then != layers_now:
+        return True, f"layers {'+'.join(layers_then) or 'none'} to " + (
+            "+".join(layers_now) or "none"
+        )
+    then, now = targets(old, bike), targets(new, bike)
+    for slot, warmth in then.items():
+        if abs(now[slot] - warmth) >= 1:
+            return True, f"warmth {slot} {warmth} to {now[slot]}"
+    return False, ""
+
+
+def weather_change(old: WeatherRead, new: WeatherRead) -> int:
+    """The signed change in degrees from `old` to `new`: the larger, by size,
+    of the low's change and the high's (negative: colder)."""
+    low, high = new.low - old.low, new.high - old.high
+    return low if abs(low) >= abs(high) else high
+
+
 # --- the garments ----------------------------------------------------------
 
 
