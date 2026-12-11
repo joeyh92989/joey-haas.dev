@@ -39,11 +39,8 @@ import { usePublicDiaryState } from '../lib/usePublicDiary.js'
 import { useSnapshotThenLive } from '../lib/useSnapshotThenLive.js'
 import { ownerYear } from '../lib/formatDate.js'
 import { isoMonth } from '../lib/monthInReview.js'
-import {
-  finishYears,
-  yearHighlights,
-  yearInReview,
-} from '../lib/yearInReview.js'
+import { finishYears, yearInReview } from '../lib/yearInReview.js'
+import { yearHighlights } from '../lib/yearHighlights.js'
 import NotFound from './NotFound.jsx'
 import {
   itemPath,
