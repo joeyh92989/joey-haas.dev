@@ -145,6 +145,7 @@ from closet_routes import (
     _image_url,
     garment_out,
     load_profile,
+    owner_today,
     profile_out,
     rank_images_enabled,
 )
@@ -187,7 +188,6 @@ from models import (
     OutfitSource,
     Wear,
 )
-from public import OWNER_TZ
 from recommendations_routes import _failure_note
 
 logger = logging.getLogger(__name__)
@@ -270,10 +270,6 @@ def _window(profile: dict[str, Any]) -> int:
         max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
         WEEK_LOOKBACK_MAX,
     )
-
-
-def owner_today() -> date:
-    return datetime.now(OWNER_TZ).date()
 
 
 def is_weather_note(note: str) -> bool:

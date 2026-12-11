@@ -129,6 +129,16 @@ only while its item is public. Admin routes stay keyed by id.
   rows also carry `name`, `slot`, `primary_color` and `primary_hex` (`FeedbackRowOut`) for the
   never-rules panel on Today. POST takes a `day` of today to 14 days ahead (`OVERRIDE_DAYS_AHEAD`). Outfit-level Not
   this (`outfits.not_this`) is unchanged.
+- **Laundry routes** (#830, `closet_routes.py`, admin-only, none a job route). `POST` / `DELETE
+  /garments/{id}/hamper` set (keeps an earlier time) and clear `in_hamper_since`; 404 unknown,
+  409 unless the piece is `active` or `packed`. `POST /laundry` locks the hamper rows, clears
+  them, sets `last_washed_on` to `owner_today()` (the one function tests freeze) and answers
+  `{ids, washed_on}`; an empty hamper changes nothing. Undo is server-side like Review's: the
+  run stores `closet_settings["laundry.undo"]` (`washed_on` plus each piece's old two columns),
+  and `POST /laundry/undo {ids}` restores the named ids that still read as the run left them
+  (not back in the hamper, not washed again), answers `{restored, skipped}`, then clears the
+  record; no record is 409. `GarmentOut` carries both columns (read-only: PATCH ignores them)
+  and `counts.in_hamper` counts active and packed pieces in the hamper.
 - **Funnel** (#553): `closet.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
   from `funnel_out`, per slot: `total`, `stages` in order with their counts and numbers,
