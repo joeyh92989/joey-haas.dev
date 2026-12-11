@@ -4,6 +4,7 @@ import {
   addDays,
   dayKind,
   honestyLines,
+  lockedInWashLine,
   loadWeek,
   missingWorn,
   queueLine,
@@ -230,6 +231,9 @@ describe('staleLine', () => {
     expect(staleLine(entry(WED.day, { stale: 'turned_down' }))).toBe(
       'Out of date: a piece in it was turned down for this day or this occasion.',
     )
+    expect(staleLine(entry(WED.day, { stale: 'laundry' }))).toBe(
+      'Out of date: a piece in it is in the wash. Wash it in time or swap it.',
+    )
     expect(staleLine(entry(WED.day))).toBeNull()
     expect(staleLine(WEEK_READ.days[2])).toContain('no longer in the closet')
   })
@@ -387,6 +391,14 @@ describe('woreTarget', () => {
     expect(woreTarget(transient, TODAY)).toBeNull()
   })
 
+  it('keeps Wore this on a day stale only for the wash (D4), and hides it for the rest', () => {
+    expect(woreTarget({ ...today, stale: 'laundry' }, TODAY)).not.toBeNull()
+    expect(woreTarget({ ...today, stale: 'turned_down' }, TODAY)).toBeNull()
+    expect(
+      woreTarget({ ...today, stale: 'laundry', state: 'worn' }, TODAY),
+    ).toBeNull()
+  })
+
   it('reads the fixture: its stale pinned today offers nothing', () => {
     expect(woreTarget(TUE, TODAY)).toBeNull()
     expect(SUN.plan).toBeNull()
@@ -427,5 +439,29 @@ describe('shownTiles', () => {
 
   it('is empty without a plan', () => {
     expect(shownTiles(entry('2026-11-11', { plan: null }))).toEqual([])
+  })
+})
+
+describe('lockedInWashLine (#831)', () => {
+  const wash = new Set(['a'])
+  const locked = (over = {}) =>
+    entry(WED.day, { plan: { ...planned(['a']), lock: 'a' }, ...over })
+
+  it('hints when the day was built around a piece in the hamper', () => {
+    expect(lockedInWashLine(locked(), wash, TODAY)).toBe(
+      'The piece you built this around is in the wash.',
+    )
+  })
+
+  it('says nothing without a lock in the hamper, or when the day is already marked', () => {
+    expect(lockedInWashLine(locked(), new Set(['z']), TODAY)).toBeNull()
+    expect(lockedInWashLine(entry(WED.day), wash, TODAY)).toBeNull()
+    expect(
+      lockedInWashLine(locked({ stale: 'laundry' }), wash, TODAY),
+    ).toBeNull()
+    expect(lockedInWashLine(locked({ state: 'worn' }), wash, TODAY)).toBeNull()
+    expect(
+      lockedInWashLine({ ...locked(), day: MON.day }, wash, TODAY),
+    ).toBeNull()
   })
 })

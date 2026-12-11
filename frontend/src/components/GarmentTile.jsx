@@ -1,11 +1,14 @@
 import { Link } from 'react-router'
+import { adminCopy } from '../content/adminCopy.js'
 import {
   categoryLabel,
   garmentTitle,
   imageUrl,
+  inHamper,
   statLine,
 } from '../lib/closet.js'
 import {
+  GARMENT_HAMPER,
   GARMENT_NAME,
   GARMENT_PHOTO,
   GARMENT_SLOT,
@@ -19,7 +22,8 @@ import {
  *
  * The slot in the corner is decorative (`aria-hidden`) and repeated in the
  * link's name, with the stat line, so a screen reader hears all three.
- * An untagged tile carries the dashed `--warn` outline and a packed one's
+ * A tile in the hamper carries an "In the wash" pill at the photo's foot and
+ * says so in the link's name. An untagged tile carries the dashed `--warn` outline and a packed one's
  * photo is dimmed; the words say both, never the mark alone.
  *
  * @param {object} props
@@ -30,7 +34,13 @@ export default function GarmentTile({ garment }) {
   const slot = categoryLabel(garment.category)
   const stat = statLine(garment)
   const src = imageUrl(garment, { size: 'thumb' })
-  const label = [title, slot && slot.toLowerCase(), stat]
+  const washing = inHamper(garment)
+  const label = [
+    title,
+    slot && slot.toLowerCase(),
+    stat,
+    washing && adminCopy.closetLaundry.inTheWash,
+  ]
     .filter(Boolean)
     .join(', ')
   return (
@@ -54,6 +64,14 @@ export default function GarmentTile({ garment }) {
         <span className={`garment-slot ${GARMENT_SLOT}`} aria-hidden="true">
           {slot ? slot.toLowerCase() : '?'}
         </span>
+        {washing && (
+          <span
+            className={`garment-hamper ${GARMENT_HAMPER}`}
+            aria-hidden="true"
+          >
+            {adminCopy.closetLaundry.badge}
+          </span>
+        )}
       </span>
       <span className={`garment-name ${GARMENT_NAME}`}>{title}</span>
       <span className={`garment-stat ${GARMENT_STAT}`}>{stat}</span>

@@ -19,6 +19,7 @@ import {
   WAKING_OR_PLANNING,
 } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { laundryRefusal } from '../lib/closetLaundry.js'
 import { movedSuffix } from '../lib/closetWeekEdit.js'
 import { useElapsed } from '../lib/useElapsed.js'
 import {
@@ -232,7 +233,24 @@ function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
   )
 }
 
-/** A piece's four answers: one press each, 44px tall on a phone. */
+/** Whether the piece is in the hamper now; a failed read says no. */
+async function inHamperNow(id) {
+  try {
+    const response = await apiFetch(`/api/closet/garments/${id}`)
+    if (!response.ok) return false
+    return Boolean((await response.json()).in_hamper_since)
+  } catch {
+    return false
+  }
+}
+
+/** The answers with Needs wash right after Not today, the first (#831). */
+function withWash(kinds) {
+  const wash = { kind: 'needs_wash', label: adminCopy.closetLaundry.needsWash }
+  return [kinds[0], wash, ...kinds.slice(1)]
+}
+
+/** A piece's five answers: one press each, 44px tall on a phone. */
 function AnswerButtons({ tile, occasion, busy, onAnswer }) {
   return (
     <div
@@ -240,7 +258,7 @@ function AnswerButtons({ tile, occasion, busy, onAnswer }) {
       role="group"
       aria-label={adminCopy.closetToday.answers.groupLabel(tile.name)}
     >
-      {answerKinds(occasion).map(({ kind, label }) => (
+      {withWash(answerKinds(occasion)).map(({ kind, label }) => (
         <button
           key={kind}
           type="button"
@@ -270,7 +288,7 @@ function AnswerStatus({ last, busy, onUndo }) {
       data-answer-status
     >
       <span id={textId}>{last.text}</span>{' '}
-      {last.feedbackId && (
+      {(last.feedbackId || last.hamper) && (
         <button
           type="button"
           className={`link-button ${ROW_UNDO}`}
@@ -568,7 +586,12 @@ export default function AdminClosetToday() {
    * One call to the API; the body, or null with the error set. `label` is
    * what the status line says while it runs.
    */
-  async function call(path, options, label = 'Planning…') {
+  async function call(
+    path,
+    options,
+    label = 'Planning…',
+    words = errorMessage,
+  ) {
     if (busyRef.current) return null
     busyRef.current = true
     setBusy(true)
@@ -582,7 +605,7 @@ export default function AdminClosetToday() {
         return null
       }
       if (!response.ok) {
-        setError(await errorMessage(response))
+        setError(await words(response))
         return null
       }
       if (response.status === 204) return {}
@@ -719,19 +742,34 @@ export default function AdminClosetToday() {
       // The outfit on screen: a Wear this instead or a Swap is not in the stored plan.
       const before = answer.plan && { ...answer.plan, lead }
       const lock = before?.lock ?? null
-      const saved = await call(
-        '/api/closet/feedback',
-        {
-          method: 'POST',
-          headers: JSON_HEADERS,
-          body: JSON.stringify(feedbackBody(tile.id, kind, choice.occasion)),
-        },
-        copy.saving,
-      )
+      // Needs wash is a hamper write, not a feedback row: its 409 is the
+      // route's own words, and there is no rule to list or delete.
+      const wash = kind === 'needs_wash'
+      // A locked piece can already be in the hamper: Undo must not clear a
+      // flag that was there before this tap.
+      const already = wash && (await inHamperNow(tile.id))
+      const saved = wash
+        ? await call(
+            `/api/closet/garments/${tile.id}/hamper`,
+            { method: 'POST' },
+            copy.saving,
+            laundryRefusal,
+          )
+        : await call(
+            '/api/closet/feedback',
+            {
+              method: 'POST',
+              headers: JSON_HEADERS,
+              body: JSON.stringify(
+                feedbackBody(tile.id, kind, choice.occasion),
+              ),
+            },
+            copy.saving,
+          )
       if (!saved) return
-      const existed = statusRef.current === 200
-      if (!existed) setRulesKey((n) => n + 1)
-      const feedbackId = existed ? null : saved.id
+      const existed = !wash && statusRef.current === 200
+      if (!existed && !wash) setRulesKey((n) => n + 1)
+      const feedbackId = existed || wash ? null : saved.id
       const next = await replan(lock && lock !== tile.id ? { lock } : {})
       if (!next) {
         setLast({
@@ -741,6 +779,8 @@ export default function AdminClosetToday() {
           oldId: tile.id,
           text: copy.replanFailed,
           feedbackId,
+          hamper: wash,
+          already,
           lock,
         })
         focusAfter.current = 'undo'
@@ -762,6 +802,8 @@ export default function AdminClosetToday() {
         text: info.text,
         feedbackId,
         inFor: now ? tile.name : null,
+        hamper: wash,
+        already,
         lock,
       })
       focusAfter.current = 'undo'
@@ -772,16 +814,32 @@ export default function AdminClosetToday() {
 
   /** Undo: delete the row, plan again, say the piece is back. */
   async function undoAnswer() {
-    if (busyRef.current || answeringRef.current || !last?.feedbackId) return
+    if (
+      busyRef.current ||
+      answeringRef.current ||
+      !(last?.feedbackId || last?.hamper)
+    )
+      return
     answeringRef.current = true
     try {
       const copy = adminCopy.closetToday.answers
       const done = last
-      const gone = await call(
-        `/api/closet/feedback/${done.feedbackId}`,
-        { method: 'DELETE' },
-        copy.undoing,
-      )
+      // A piece that was in the hamper before the tap stays there: Undo only
+      // plans again.
+      const gone = done.already
+        ? {}
+        : done.hamper
+          ? await call(
+              `/api/closet/garments/${done.oldId}/hamper`,
+              { method: 'DELETE' },
+              copy.undoing,
+              laundryRefusal,
+            )
+          : await call(
+              `/api/closet/feedback/${done.feedbackId}`,
+              { method: 'DELETE' },
+              copy.undoing,
+            )
       // A 404 means the rule is already gone: the same end as a delete.
       if (!gone) {
         if (statusRef.current !== 404) return

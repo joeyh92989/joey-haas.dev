@@ -26,6 +26,7 @@ import {
   loadWeek,
   weekPieces,
   weekTitle,
+  lockedInWashLine,
 } from '../lib/closetWeek.js'
 import {
   editable,
@@ -44,6 +45,7 @@ import {
   undoAnswer,
   weekChanges,
 } from '../lib/closetWeekEdit.js'
+import { loadHamperIds } from '../lib/closetLaundry.js'
 import { whatIfSearch, whatIfStartDay } from '../lib/closetWhatIf.js'
 import { WEEKDAY_DAY, WEEKDAY_LONG } from '../lib/formatDate.js'
 
@@ -111,6 +113,8 @@ function WeekLedger({ focusWhatIf = false }) {
   const [last, setLast] = useState(null)
   const [changes, setChanges] = useState({})
   const [moves, setMoves] = useState({})
+  // Ids in the hamper, read only when a day was built around a piece.
+  const [hamperIds, setHamperIds] = useState(() => new Set())
   const [pending, setPending] = useState([])
   const [announce, setAnnounce] = useState('')
   const [reloadable, setReloadable] = useState(false)
@@ -196,6 +200,28 @@ function WeekLedger({ focusWhatIf = false }) {
       })
     return () => controller.abort()
   }, [dayParam, attempt, setParams])
+
+  // A day built around a piece is not marked stale when the piece goes in the
+  // hamper, so the hamper is read to say so. The read is keyed on the set of
+  // locked ids, so a pin, an answer or a swap that leaves it alone reads nothing.
+  const lockKey = [
+    ...new Set(
+      (week?.days ?? [])
+        .map((entry) => entry.plan?.lock)
+        .filter(Boolean)
+        .map(String),
+    ),
+  ]
+    .sort()
+    .join(',')
+  useEffect(() => {
+    if (!lockKey) return undefined
+    const controller = new AbortController()
+    loadHamperIds({ signal: controller.signal }).then((ids) => {
+      if (!controller.signal.aborted) setHamperIds(ids)
+    })
+    return () => controller.abort()
+  }, [lockKey])
 
   // Back from What-if: focus its button once the ledger has drawn it.
   const focusBack = useRef(focusWhatIf)
@@ -829,6 +855,8 @@ function WeekLedger({ focusWhatIf = false }) {
   /** Notes the row shows until the next action. */
   function extraNotes(entry) {
     const notes = []
+    const locked = week && lockedInWashLine(entry, hamperIds, week.today)
+    if (locked) notes.push({ kind: 'note', text: locked })
     if (pending.includes(entry.day))
       notes.push({ kind: 'queue', text: edit.beingPlanned })
     if (moves[entry.day])

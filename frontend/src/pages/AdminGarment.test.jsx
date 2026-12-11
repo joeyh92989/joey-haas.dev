@@ -398,4 +398,70 @@ describe('AdminGarment', () => {
       replace_size: true,
     })
   })
+
+  describe('Needs wash (#831)', () => {
+    const ACTIVE = { ...GARMENT, status: 'active', name: 'Navy oxford' }
+
+    it('POSTs to put the piece in the hamper, and DELETE takes it out', async () => {
+      const calls = stubApi({
+        'GET /api/closet/garments/g1': () => json(ACTIVE),
+        'POST /api/closet/garments/g1/hamper': () =>
+          json({
+            ...ACTIVE,
+            in_hamper_since: '2026-12-09T15:00:00Z',
+            last_washed_on: null,
+          }),
+        'DELETE /api/closet/garments/g1/hamper': () =>
+          json({ ...ACTIVE, in_hamper_since: null, last_washed_on: null }),
+      })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Needs wash' })
+      expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.getByText('Not in the hamper.')).toBeInTheDocument()
+      await userEvent.click(toggle)
+      expect(
+        await screen.findByText('In the hamper since Dec 9.'),
+      ).toBeVisible()
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      await userEvent.click(toggle)
+      expect(await screen.findByText('Not in the hamper.')).toBeVisible()
+      expect(
+        calls.filter((c) => c.path.endsWith('/hamper')).map((c) => c.method),
+      ).toEqual(['POST', 'DELETE'])
+    })
+
+    it('says when the piece was last washed', async () => {
+      stubApi({
+        'GET /api/closet/garments/g1': () =>
+          json({ ...ACTIVE, last_washed_on: '2026-12-04' }),
+      })
+      renderAt('/admin/closet/g1')
+      expect(await screen.findByText('Last washed Dec 4.')).toBeVisible()
+    })
+
+    it('is not offered for a listed piece, which has no laundry', async () => {
+      stubApi({
+        'GET /api/closet/garments/g1': () =>
+          json({ ...ACTIVE, status: 'listed' }),
+      })
+      renderAt('/admin/closet/g1')
+      await screen.findByLabelText('Name')
+      expect(screen.queryByRole('button', { name: 'Needs wash' })).toBeNull()
+    })
+
+    it("shows a 409 in the route's words, not the catalogue lock", async () => {
+      stubApi({
+        'GET /api/closet/garments/g1': () => json(ACTIVE),
+        'POST /api/closet/garments/g1/hamper': () =>
+          json({ detail: 'Only a piece in the closet has laundry' }, 409),
+      })
+      renderAt('/admin/closet/g1')
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Needs wash' }),
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Only a piece in the closet has laundry',
+      )
+    })
+  })
 })

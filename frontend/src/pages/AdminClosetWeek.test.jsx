@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 import process from 'node:process'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -291,6 +291,147 @@ describe('AdminClosetWeek', () => {
       Array.from(footnote.querySelectorAll('p')).map((p) => p.textContent),
     ).toEqual(lines)
     expect(footnote).toHaveTextContent(copy.timezone)
+  })
+
+  describe('the wash (#831)', () => {
+    const withToday = (over) => ({
+      ...WEEK_READ,
+      days: WEEK_READ.days.map((d) =>
+        d.day === WEEK_READ.today ? { ...d, ...over(d) } : d,
+      ),
+    })
+    const todayRow = () =>
+      ledger().find((li) => li.getAttribute('aria-current') === 'date')
+
+    it('says "a piece is in the wash" on a stale pinned day, and keeps Wore this', async () => {
+      serve({
+        '': reply(
+          200,
+          withToday(() => ({ stale: 'laundry' })),
+        ),
+      })
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      expect(todayRow()).toHaveTextContent('a piece in it is in the wash')
+      expect(todayRow()).toHaveTextContent(copy.state.pinned)
+      expect(
+        screen.getByRole('button', { name: copy.woreThis }),
+      ).toBeInTheDocument()
+    })
+
+    it('still hides Wore this on a day out of date for another reason', async () => {
+      serve({
+        '': reply(
+          200,
+          withToday(() => ({ stale: 'inactive' })),
+        ),
+      })
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      expect(screen.queryByRole('button', { name: copy.woreThis })).toBeNull()
+    })
+
+    it('hints, softly, when a Build-around piece is in the hamper', async () => {
+      const lead = WEEK_READ.days[2].plan.lead.garments[0]
+      const body = withToday((d) => ({
+        stale: null,
+        plan: { ...d.plan, lock: lead.id },
+      }))
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url) =>
+          String(url).includes('/api/closet/garments')
+            ? reply(200, {
+                garments: [
+                  {
+                    id: lead.id,
+                    status: 'active',
+                    in_hamper_since: '2026-12-09T15:00:00Z',
+                  },
+                ],
+              })
+            : reply(200, body),
+        ),
+      )
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      await waitFor(() =>
+        expect(todayRow()).toHaveTextContent(
+          'The piece you built this around is in the wash.',
+        ),
+      )
+    })
+
+    it('says nothing, and draws no error, when the hamper cannot be read', async () => {
+      const lead = WEEK_READ.days[2].plan.lead.garments[0]
+      const body = withToday((d) => ({
+        stale: null,
+        plan: { ...d.plan, lock: lead.id },
+      }))
+      const fetchMock = vi.fn(async (url) =>
+        String(url).includes('/api/closet/garments')
+          ? reply(500, {})
+          : reply(200, body),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      // Wait for the garments read to be made and to settle, then assert.
+      await waitFor(() =>
+        expect(
+          fetchMock.mock.calls.some(([u]) =>
+            String(u).includes('/api/closet/garments'),
+          ),
+        ).toBe(true),
+      )
+      await act(async () => {
+        await Promise.all(fetchMock.mock.results.map((r) => r.value))
+      })
+      expect(todayRow()).not.toHaveTextContent('built this around')
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    it('does not read the garments when no day is locked', async () => {
+      const fetchMock = vi.fn(async (url) => {
+        if (String(url).includes('/api/closet/garments'))
+          throw new Error('the hamper must not be read without a lock')
+        return reply(200, WEEK_READ)
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      await act(async () => {})
+      expect(
+        fetchMock.mock.calls.filter(([u]) =>
+          String(u).includes('/api/closet/garments'),
+        ),
+      ).toHaveLength(0)
+    })
+
+    it('reads the garments once while the set of locked pieces is unchanged', async () => {
+      const lead = WEEK_READ.days[2].plan.lead.garments[0]
+      const body = withToday((d) => ({
+        stale: null,
+        plan: { ...d.plan, lock: lead.id },
+      }))
+      const fetchMock = vi.fn(async (url) =>
+        String(url).includes('/api/closet/garments')
+          ? reply(200, { garments: [] })
+          : reply(200, body),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      renderAt()
+      await screen.findAllByRole('heading', { level: 2 })
+      // Opening and shutting a day sets no week; a new read of the same week would.
+      await userEvent.click(dayButton(ledger()[3]))
+      await userEvent.click(dayButton(ledger()[3]))
+      await act(async () => {})
+      expect(
+        fetchMock.mock.calls.filter(([u]) =>
+          String(u).includes('/api/closet/garments'),
+        ),
+      ).toHaveLength(1)
+    })
   })
 
   it('records Wore this on today, reads the week again and shows Worn with no Undo', async () => {

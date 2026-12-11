@@ -7,7 +7,13 @@ import GarmentProductPanel from '../components/GarmentProductPanel.jsx'
 import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import { garmentTitle, statLine } from '../lib/closet.js'
-import { btn } from '../components/closetClasses.js'
+import { btn, chipBtn } from '../components/closetClasses.js'
+import {
+  hamperLine,
+  hasLaundry,
+  laundryRefusal,
+  setHamper,
+} from '../lib/closetLaundry.js'
 
 /**
  * One garment, at /admin/closet/:id: the photo and every field the tagger
@@ -69,6 +75,30 @@ export default function AdminGarment() {
     }
   }
 
+  /** Needs wash: POST puts the piece in the hamper, DELETE takes it out. */
+  async function toggleHamper() {
+    setBusy(true)
+    setError(null)
+    try {
+      const response = await setHamper(id, !garment.in_hamper_since)
+      if (!response.ok) {
+        setError(await laundryRefusal(response))
+        return
+      }
+      // Only the laundry's two columns move; the form keeps its own edits.
+      const next = await response.json()
+      setGarment((was) => ({
+        ...was,
+        in_hamper_since: next.in_hamper_since,
+        last_washed_on: next.last_washed_on,
+      }))
+    } catch {
+      setError(adminCopy.closetLaundry.toggleFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function remove() {
     setBusy(true)
     setError(null)
@@ -120,6 +150,22 @@ export default function AdminGarment() {
             setVersion((v) => v + 1)
           }}
         />
+      )}
+      {garment && hasLaundry(garment) && (
+        <p className="m-0 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={chipBtn}
+            aria-pressed={Boolean(garment.in_hamper_since)}
+            disabled={busy}
+            onClick={toggleHamper}
+          >
+            {adminCopy.closetLaundry.needsWash}
+          </button>
+          <span className="muted" role="status">
+            {hamperLine(garment)}
+          </span>
+        </p>
       )}
       {garment ? (
         <GarmentForm

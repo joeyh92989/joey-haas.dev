@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_FILTER,
   NEEDS_DETAILS_FILTER,
+  HAMPER_FILTER,
+  hamperLabel,
+  inHamper,
   CHECK_WARMTH_FILTER,
   checkWarmthLabel,
   warmthFlagged,
@@ -579,5 +582,42 @@ describe('shortLines and sharedTopLine for another day', () => {
     expect(sharedTopLine({ shared_top: true }, 'on Saturday')).toBe(
       'The outfits share a top on Saturday.',
     )
+  })
+})
+
+describe('the hamper filter (#831)', () => {
+  const wet = '2026-12-09T15:00:00Z'
+  const pieces = [
+    garment({ id: 'a', status: 'active', in_hamper_since: wet }),
+    garment({ id: 'b', status: 'packed', in_hamper_since: wet }),
+    garment({ id: 'c', status: 'active', in_hamper_since: null }),
+    garment({ id: 'd', status: 'listed', in_hamper_since: wet }),
+  ]
+
+  it('counts active and packed pieces only, as the route does', () => {
+    expect(pieces.filter(inHamper).map((g) => g.id)).toEqual(['a', 'b'])
+  })
+
+  it('keeps exactly those, whatever their status', () => {
+    expect(filterGarments(pieces, HAMPER_FILTER).map((g) => g.id)).toEqual([
+      'a',
+      'b',
+    ])
+    expect(filterGarments(pieces, DEFAULT_FILTER).map((g) => g.id)).toEqual([
+      'a',
+      'c',
+    ])
+  })
+
+  it('is dropped once a status chip is pressed', () => {
+    const next = settleFilter(HAMPER_FILTER, {
+      ...HAMPER_FILTER,
+      status: 'active',
+    })
+    expect(next.inHamper).toBe(false)
+  })
+
+  it('words the chip', () => {
+    expect(hamperLabel(3)).toBe('In the hamper: 3')
   })
 })

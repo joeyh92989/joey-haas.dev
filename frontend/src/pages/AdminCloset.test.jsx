@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -64,7 +65,13 @@ const GARMENTS = [
 ]
 
 function closet(garments, temperature_flags = []) {
-  const counts = { total: garments.length }
+  const counts = {
+    total: garments.length,
+    in_hamper: garments.filter(
+      (g) =>
+        g.in_hamper_since && (g.status === 'active' || g.status === 'packed'),
+    ).length,
+  }
   for (const s of ['untagged', 'active', 'packed', 'listed', 'gone'])
     counts[s] = garments.filter((g) => g.status === s).length
   return { garments, counts, temperature_flags }
@@ -530,5 +537,337 @@ describe('AdminCloset', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Your session ended',
     )
+  })
+
+  describe('laundry (#831)', () => {
+    const HAMPER = [
+      garment('a', 'Navy oxford', { in_hamper_since: '2026-12-09T15:00:00Z' }),
+      garment('b', 'Grey chinos', { category: 'bottom' }),
+      garment('c', 'Wool overcoat', {
+        category: 'outer',
+        status: 'packed',
+        back_on: '2027-05-01',
+        in_hamper_since: '2026-12-08T15:00:00Z',
+      }),
+    ]
+    const washing = (extra = {}) => ({
+      'GET /api/closet/garments': () => json(closet(HAMPER)),
+      'POST /api/closet/laundry': () =>
+        json({ ids: ['a', 'c'], washed_on: '2026-12-11', token: 'tok1' }),
+      ...extra,
+    })
+
+    it('badges a hamper tile and says so in its name', async () => {
+      stubApi(washing())
+      renderCloset()
+      expect(
+        await screen.findByRole('link', {
+          name: 'Navy oxford, top, Worn 0×, in the wash',
+        }),
+      ).toBeInTheDocument()
+      expect(screen.getAllByText('In the wash')).toHaveLength(1)
+      expect(
+        screen.getByRole('link', { name: 'Grey chinos, bottom, Worn 0×' }),
+      ).toBeInTheDocument()
+    })
+
+    it('says "in the wash" in the list view, packed pieces too', async () => {
+      stubApi(washing())
+      renderCloset()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'In the hamper: 2' }),
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'List' }))
+      expect(screen.getByText('in the wash')).toBeInTheDocument()
+      expect(screen.getByText('packed → May · in the wash')).toBeInTheDocument()
+    })
+
+    it('filters to the hamper, packed pieces too, and the chip counts them', async () => {
+      stubApi(washing())
+      renderCloset()
+      const chip = await screen.findByRole('button', {
+        name: 'In the hamper: 2',
+      })
+      await userEvent.click(chip)
+      expect(chip).toHaveAttribute('aria-pressed', 'true')
+      expect(tiles()).toEqual(['/admin/closet/a', '/admin/closet/c'])
+      await userEvent.click(chip)
+      expect(tiles()).toEqual(['/admin/closet/a', '/admin/closet/b'])
+    })
+
+    it('has no hamper chip or Did laundry with an empty hamper', async () => {
+      stubApi()
+      renderCloset()
+      await screen.findByRole('list')
+      expect(screen.queryByRole('button', { name: /In the hamper/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Did laundry/ })).toBeNull()
+    })
+
+    it('washes in one tap with no confirm, reads again, and offers Undo', async () => {
+      const confirm = vi.fn()
+      vi.stubGlobal('confirm', confirm)
+      let washed = false
+      const calls = stubApi(
+        washing({
+          'GET /api/closet/garments': () =>
+            json(
+              closet(
+                washed
+                  ? HAMPER.map((g) => ({ ...g, in_hamper_since: null }))
+                  : HAMPER,
+              ),
+            ),
+          'POST /api/closet/laundry': () => {
+            washed = true
+            return json({
+              ids: ['a', 'c'],
+              washed_on: '2026-12-11',
+              token: 'tok1',
+            })
+          },
+        }),
+      )
+      renderCloset()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Did laundry (2)' }),
+      )
+      expect(await screen.findByText('Washed 2 pieces')).toBeInTheDocument()
+      expect(confirm).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+      // The count follows the read: nothing left in the hamper.
+      expect(screen.queryByRole('button', { name: /Did laundry/ })).toBeNull()
+      expect(
+        calls.filter((c) => c.path === '/api/closet/garments'),
+      ).toHaveLength(2)
+    })
+
+    it('Undo posts the ids and token from the laundry answer', async () => {
+      const calls = stubApi(
+        washing({
+          'POST /api/closet/laundry/undo': () =>
+            json({ restored: ['a'], skipped: 1 }),
+        }),
+      )
+      renderCloset()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Did laundry (2)' }),
+      )
+      await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+      expect(
+        await screen.findByText(
+          'Put back 1 piece. 1 piece was changed since and left alone',
+        ),
+      ).toBeInTheDocument()
+      const undo = calls.find((c) => c.path === '/api/closet/laundry/undo')
+      expect(JSON.parse(undo.body)).toEqual({ ids: ['a', 'c'], token: 'tok1' })
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    })
+
+    it('offers no Undo when the answer has no token', async () => {
+      stubApi(
+        washing({
+          'POST /api/closet/laundry': () =>
+            json({ ids: [], washed_on: '2026-12-11', token: null }),
+        }),
+      )
+      renderCloset()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Did laundry (2)' }),
+      )
+      expect(
+        await screen.findByText('Nothing was in the hamper.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    })
+
+    const washed = () =>
+      json({ ids: ['a', 'c'], washed_on: '2026-12-11', token: 'tok1' })
+    const allClean = () => HAMPER.map((g) => ({ ...g, in_hamper_since: null }))
+
+    it('puts focus on the toast words after Did laundry, Undo and Dismiss', async () => {
+      let clean = false
+      stubApi(
+        washing({
+          'GET /api/closet/garments': () =>
+            json(closet(clean ? allClean() : HAMPER)),
+          'POST /api/closet/laundry': () => {
+            clean = true
+            return washed()
+          },
+          'POST /api/closet/laundry/undo': () => {
+            clean = false
+            return json({ restored: ['a', 'c'], skipped: 0 })
+          },
+        }),
+      )
+      renderCloset()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Did laundry (2)' }),
+      )
+      const words = await screen.findByText('Washed 2 pieces')
+      await waitFor(() => expect(words).toHaveFocus())
+      expect(screen.queryByRole('button', { name: /Did laundry/ })).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      const back = await screen.findByText('Put back 2 pieces')
+      await waitFor(() => expect(back).toHaveFocus())
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+      expect(screen.queryByText('Put back 2 pieces')).toBeNull()
+      await waitFor(() =>
+        expect(
+          document.querySelector('[role="status"][tabindex="-1"]'),
+        ).toHaveFocus(),
+      )
+    })
+
+    it('keeps the toast region mounted so its words are announced', async () => {
+      stubApi(washing())
+      renderCloset()
+      await screen.findByRole('list')
+      const region = document.querySelector('[role="status"][tabindex="-1"]')
+      expect(region).not.toBeNull()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Did laundry (2)' }),
+      )
+      await screen.findByText('Washed 2 pieces')
+      expect(document.querySelector('[role="status"][tabindex="-1"]')).toBe(
+        region,
+      )
+    })
+
+    it('disables Undo and Dismiss while an Undo is in flight', async () => {
+      let release
+      stubApi(
+        washing({
+          'POST /api/closet/laundry/undo': () =>
+            new Promise((resolve) => {
+              release = () =>
+                resolve(json({ restored: ['a', 'c'], skipped: 0 }))
+            }),
+        }),
+      )
+      renderCloset()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Did laundry (2)' }),
+      )
+      const undo = await screen.findByRole('button', { name: 'Undo' })
+      await userEvent.click(undo)
+      expect(undo).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Dismiss' })).toBeDisabled()
+      release()
+      expect(await screen.findByText('Put back 2 pieces')).toBeInTheDocument()
+    })
+
+    it('disables Did laundry while the wash is in flight', async () => {
+      let release
+      stubApi(
+        washing({
+          'POST /api/closet/laundry': () =>
+            new Promise((resolve) => {
+              release = () => resolve(washed())
+            }),
+        }),
+      )
+      renderCloset()
+      const wash = await screen.findByRole('button', {
+        name: 'Did laundry (2)',
+      })
+      await userEvent.click(wash)
+      expect(wash).toBeDisabled()
+      release()
+      expect(await screen.findByText('Washed 2 pieces')).toBeInTheDocument()
+    })
+
+    it('reads the closet again after a lost reply, so no stale count stays', async () => {
+      let reads = 0
+      stubApi(
+        washing({
+          'GET /api/closet/garments': () => {
+            reads += 1
+            return json(closet(reads > 1 ? allClean() : HAMPER))
+          },
+          'POST /api/closet/laundry': () => {
+            throw new Error('offline')
+          },
+        }),
+      )
+      renderCloset()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Did laundry (2)' }),
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The laundry did not reach the server',
+      )
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: /Did laundry/ }),
+        ).toBeNull(),
+      )
+    })
+
+    it('says so when an Undo fails on the network, and keeps the Undo', async () => {
+      stubApi(
+        washing({
+          'POST /api/closet/laundry/undo': () => {
+            throw new Error('offline')
+          },
+        }),
+      )
+      renderCloset()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Did laundry (2)' }),
+      )
+      await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The laundry did not reach the server',
+      )
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    })
+
+    it('never replaces a live Undo with an empty run', async () => {
+      let runs = 0
+      stubApi(
+        washing({
+          // The list never changes, so the button stays for a second tap.
+          'POST /api/closet/laundry': () => {
+            runs += 1
+            return runs === 1
+              ? washed()
+              : json({ ids: [], washed_on: '2026-12-11', token: null })
+          },
+        }),
+      )
+      renderCloset()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Did laundry (2)' }),
+      )
+      await screen.findByText('Washed 2 pieces')
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Did laundry (2)' }),
+      )
+      expect(
+        await screen.findByText('Nothing was in the hamper.'),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    })
+
+    it("shows an undo's 409 as the route's words, not the catalogue lock", async () => {
+      stubApi(
+        washing({
+          'POST /api/closet/laundry/undo': () =>
+            json({ detail: 'Nothing to undo' }, 409),
+        }),
+      )
+      renderCloset()
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Did laundry (2)' }),
+      )
+      await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Nothing to undo',
+      )
+      expect(screen.queryByText(/refresh is already running/)).toBeNull()
+      // The undo is gone, so the toast offering it goes too.
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    })
   })
 })

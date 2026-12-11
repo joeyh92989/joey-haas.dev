@@ -76,6 +76,11 @@ export const GARMENT_PHOTO =
 export const GARMENT_SLOT =
   'absolute top-[0.4rem] left-[0.4rem] rounded-[999px] bg-card px-2 py-[0.05rem] font-mono text-[0.75rem] leading-[normal] font-normal text-muted-foreground'
 
+/** The "In the wash" badge, bottom-left of the photo: a words-first pill on
+ *  the card colour, so no photo or theme loses it. */
+export const GARMENT_HAMPER =
+  'absolute bottom-[0.4rem] left-[0.4rem] rounded-[999px] border border-border bg-card px-2 py-[0.05rem] font-mono text-[0.75rem] leading-[normal] font-normal text-foreground'
+
 /** The tile's name: it underlines when the tile is hovered or focused. */
 export const GARMENT_NAME = `${GARMENT_NAME_TEXT} group-[:hover]/tile:underline group-focus-visible/tile:underline`
 
