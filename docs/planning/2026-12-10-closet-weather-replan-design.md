@@ -45,6 +45,14 @@ model; a note on pinned days instead of a change; tests incl. a replay. Out: the
 
 ## Decisions and tradeoffs (my calls, auto mode)
 
+- **A 5 °F minimum move on top of the line rule** (`MOVE_MIN_DEGREES` in `closet.py`, decided during build).
+  Warmth lines (40/55/68/80) and layer lines (35/50/62) are 4-15 °F apart, and the real fixture's lows sit at
+  39-41 across the 40 line, so the literal "a line was crossed" rule would re-plan on a 1 °F wobble. A day is
+  re-planned when a slot or full warmth step changed **and** the low or high moved at least 5 °F from the read
+  the plan was made on; comparing against the stored read means a slow creep still fires once it adds up. The
+  replay asserts its drift does cross lines, so the quiet result is not vacuous. #826's real-week replay
+  confirms or tunes it.
+
 - **The replay is synthesized, and a real-week replay is a follow-up.** The AC asks for the threshold to be
   tested against a replay of a real week of forecasts, but none is recorded: `weather_hours` keeps one row per
   (gridpoint, hour) and each fetch overwrites the last. The test builds seven nights of fetches from the real
