@@ -103,3 +103,46 @@ path, reserved slug): name the smoke title check in its plan. Story 1 changes
 ## Smoke check
 
 Story 3: `/shelf/taste` returns the page's own `<title>`, not the SPA shell's.
+
+## Prototype findings (#862)
+
+Built `frontend/src/lib/libraryCard.js` (the real module, unused until #863) and drove the
+built site with Playwright (Chromium) against real snapshot games (Dredge, High on Life,
+Grand Theft Auto: The Trilogy) in both themes. Canvas 2D works; nothing needed a fallback
+to another approach.
+
+1. **CORS works.** `toBlob` succeeds with an IGDB `t_cover_big` cover drawn. The loading
+   code is `const img = new Image(); img.crossOrigin = 'anonymous'; img.src = url`
+   (`crossOrigin` before `src`). Control: the same image loaded without `crossOrigin`
+   taints the canvas and `toBlob` throws `SecurityError`. Cache order was tested both
+   ways: with the item page loaded first (its `<img>` has no `crossOrigin` and the same
+   `cover_url`) the card still came out untainted, because Chromium refetches the URL
+   with CORS (the network log shows the second request). No cache-busting query and no
+   different size are needed. Cover URL: use the item's `cover_url` as stored. Only
+   Chromium was tested; if Safari or Firefox taint, the coverless fallback covers it.
+2. **Font.** `await document.fonts.load('500 64px "Source Serif 4"')` before drawing, the
+   family read from `--font-display` (first family of the stack, unquoted). Mono and sans
+   are loaded the same way. The serif title rendered in Source Serif 4 (not Georgia) in
+   both themes. `load()` is needed even on item pages: the `@fontsource` faces use
+   `unicode-range` and only load once something uses them.
+3. **Colours** are read with `getComputedStyle(document.documentElement)` at draw time:
+   `--bg`, `--surface`, `--sunken`, `--text`, `--text-2`, `--accent`, `--accent-ink`,
+   `--accent-text`, `--line-card`, `--rating`, plus `--font-display`, `--font-sans`,
+   `--font-mono`. Dark and light PNGs both follow the theme.
+4. **Chunk size.** Imported with `import()` from a throwaway caller (reverted): 4.0 kB
+   raw, **1.9 kB gzip**. The entry-chunk guard (`check-entry-chunk.mjs`) stays green.
+   With no importer the module is tree-shaken out of the build.
+5. **Coverless fallback: the title set large (serif 500, up to four lines) on an `--accent`
+   panel in `--accent-ink`,** same frame, meta, rating and footer as the cover card. It is
+   used when there is no `cover_url`, the image fails to load (a 404 was tested), or
+   `toBlob` throws. `renderLibraryCard` does this itself: it retries on a fresh canvas.
+6. **Size: 1080x1350 (4:5).** Fills a phone screen without cropping, is the common
+   social portrait ratio, and the 3:4 game cover (480x640) sits in it with room for the
+   title, meta and tags. PNGs are 0.5 to 0.7 MB with a cover (about 80 kB coverless);
+   drawing takes about 60 ms.
+
+Notes for #863: long titles are cut to two lines with an ellipsis (cover) or four
+(coverless); the footer slug is cut to fit. The prototype draws no take: the snapshot has
+none for any game today, and the module wraps `item.take` to two lines when present. The
+year card is still to design; it can reuse `wrapText`, `readTheme`, `loadCardFonts` and
+the frame. Scope of #863 does not change.
