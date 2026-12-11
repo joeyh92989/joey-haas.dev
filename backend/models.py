@@ -1082,6 +1082,9 @@ class Garment(Base):
         DateTime(timezone=True), nullable=True
     )
     last_washed_on: Mapped[date | None] = mapped_column(Date)
+    # What the owner paid (migration 0040, #838); NULL is "not recorded", and the
+    # product's price stands in. The product's own price is never overwritten.
+    paid: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
     created_at: Mapped[datetime] = _now_column()
     updated_at: Mapped[datetime] = _updated_column()
 
@@ -1169,6 +1172,7 @@ class Wear(Base):
     __tablename__ = "wears"
     __table_args__ = (
         UniqueConstraint("garment_id", "worn_on", name="ux_wears_garment_day"),
+        Index("ix_wears_worn_on", "worn_on"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
