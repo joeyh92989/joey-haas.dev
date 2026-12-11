@@ -1044,3 +1044,26 @@ def test_the_change_in_degrees_is_the_larger_of_low_and_high():
     assert closet.weather_change(read(40, 60), read(30, 55)) == -10
     assert closet.weather_change(read(40, 60), read(41, 72)) == 12
     assert closet.weather_change(read(40, 60), read(40, 60)) == 0
+
+
+def test_a_hamper_piece_is_in_no_candidate_list_and_not_a_recent_skip():
+    pieces = wardrobe() + [
+        piece("t9", "top", name="grey tee", in_hamper=True),
+        piece(
+            "t8",
+            "top",
+            name="white tee",
+            in_hamper=True,
+            last_worn=DAY - timedelta(days=2),
+        ),
+    ]
+    found = closet.candidates(pieces, Request(DAY, "weekend"), read(31, 56))
+    ids = {s.piece.id for slot in found.by_slot.values() for s in slot}
+    assert not ids & {"t9", "t8"}
+    # Same footnote as without them: the recent-skip count is for pieces that
+    # would otherwise be eligible, and a hamper piece never is.
+    assert found.skipped_recent == 1
+    fallback = closet.slot_fallback(
+        pieces, "top", Request(DAY, "weekend"), read(31, 56)
+    )
+    assert not {s.piece.id for s in fallback} & {"t9", "t8"}

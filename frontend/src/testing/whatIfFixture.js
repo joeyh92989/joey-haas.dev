@@ -184,6 +184,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 2, rule: 'turned_down' },
+            { count: 2, rule: 'laundry' },
             { below: 50, count: 2, low: 30, rule: 'season' },
             { count: 2, high: 4, low: 2, rule: 'formality' },
             { count: 2, rule: 'tagged' },
@@ -197,6 +198,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 2, rule: 'turned_down' },
+            { count: 2, rule: 'laundry' },
             { below: 50, count: 2, low: 30, rule: 'season' },
             { count: 2, high: 4, low: 2, rule: 'formality' },
             { count: 2, rule: 'tagged' },
@@ -210,6 +212,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 2, rule: 'turned_down' },
+            { count: 2, rule: 'laundry' },
             { below: 50, count: 2, low: 30, rule: 'season' },
             { count: 2, high: 4, low: 2, rule: 'formality' },
             { count: 2, rule: 'tagged' },
@@ -223,6 +226,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 2, rule: 'turned_down' },
+            { count: 2, rule: 'laundry' },
             { below: 50, count: 2, low: 30, rule: 'season' },
             { count: 2, high: 4, low: 2, rule: 'formality' },
             { count: 2, rule: 'tagged' },
@@ -236,6 +240,7 @@ export const WHATIF = {
           short: false,
           stages: [
             { count: 3, rule: 'turned_down' },
+            { count: 3, rule: 'laundry' },
             { below: 50, count: 3, low: 30, rule: 'season' },
             { count: 3, high: 4, low: 2, rule: 'formality' },
             { count: 3, rule: 'tagged' },
@@ -382,6 +387,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 0, rule: 'turned_down' },
+            { count: 0, rule: 'laundry' },
             { below: 50, count: 0, low: 30, rule: 'season' },
             { count: 0, high: 5, low: 3, rule: 'formality' },
             { count: 0, rule: 'tagged' },
@@ -395,6 +401,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 0, rule: 'turned_down' },
+            { count: 0, rule: 'laundry' },
             { below: 50, count: 0, low: 30, rule: 'season' },
             { count: 0, high: 5, low: 3, rule: 'formality' },
             { count: 0, rule: 'tagged' },
@@ -408,6 +415,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 0, rule: 'turned_down' },
+            { count: 0, rule: 'laundry' },
             { below: 50, count: 0, low: 30, rule: 'season' },
             { count: 0, high: 5, low: 3, rule: 'formality' },
             { count: 0, rule: 'tagged' },
@@ -421,6 +429,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 0, rule: 'turned_down' },
+            { count: 0, rule: 'laundry' },
             { below: 50, count: 0, low: 30, rule: 'season' },
             { count: 0, high: 5, low: 3, rule: 'formality' },
             { count: 0, rule: 'tagged' },
@@ -434,6 +443,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 0, rule: 'turned_down' },
+            { count: 0, rule: 'laundry' },
             { below: 50, count: 0, low: 30, rule: 'season' },
             { count: 0, high: 5, low: 3, rule: 'formality' },
             { count: 0, rule: 'tagged' },
@@ -653,6 +663,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 2, rule: 'turned_down' },
+            { count: 2, rule: 'laundry' },
             { below: 50, count: 2, low: 20, rule: 'season' },
             { count: 2, high: 4, low: 2, rule: 'formality' },
             { count: 2, rule: 'tagged' },
@@ -666,6 +677,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 2, rule: 'turned_down' },
+            { count: 2, rule: 'laundry' },
             { below: 50, count: 2, low: 20, rule: 'season' },
             { count: 2, high: 4, low: 2, rule: 'formality' },
             { count: 2, rule: 'tagged' },
@@ -679,6 +691,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 2, rule: 'turned_down' },
+            { count: 2, rule: 'laundry' },
             { below: 50, count: 2, low: 20, rule: 'season' },
             { count: 2, high: 4, low: 2, rule: 'formality' },
             { count: 2, rule: 'tagged' },
@@ -692,6 +705,7 @@ export const WHATIF = {
           short: true,
           stages: [
             { count: 2, rule: 'turned_down' },
+            { count: 2, rule: 'laundry' },
             { below: 50, count: 2, low: 20, rule: 'season' },
             { count: 2, high: 4, low: 2, rule: 'formality' },
             { count: 2, rule: 'tagged' },
@@ -705,6 +719,7 @@ export const WHATIF = {
           short: false,
           stages: [
             { count: 3, rule: 'turned_down' },
+            { count: 3, rule: 'laundry' },
             { below: 50, count: 3, low: 20, rule: 'season' },
             { count: 3, high: 4, low: 2, rule: 'formality' },
             { count: 3, rule: 'tagged' },

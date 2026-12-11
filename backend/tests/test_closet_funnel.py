@@ -178,6 +178,28 @@ def test_held_is_not_counted_as_turned_down():
     assert top["held"] == 11
 
 
+def test_a_hamper_piece_is_its_own_stage_and_in_no_pool():
+    pieces = closet_pieces() + [make("t-hamper", "top", in_hamper=True)]
+    got = closet.funnel(pieces, request(), read(60, 75), held=HELD)
+    top = {s.rule: s.count for s in got["top"].stages}
+    # 14 tops; t-excluded is turned down, the hamper piece leaves next.
+    assert top["turned_down"] == 13
+    assert top["laundry"] == 12
+    assert top["held"] == 11
+    assert [s.rule for s in got["top"].stages][:2] == ["turned_down", "laundry"]
+    pool, _ = closet.slot_pool(pieces, "top", request(), read(60, 75))
+    assert "t-hamper" not in {p.id for p in pool}
+
+
+def test_the_hamper_is_never_relaxed_even_for_a_short_slot():
+    # One clean top, one in the wash: the slot stays short, the dirty piece
+    # is not brought back by any relaxation step.
+    pieces = [make("t0", "top"), make("t1", "top", in_hamper=True)]
+    pool, steps = closet.slot_pool(pieces, "top", request(), read(60, 75))
+    assert [p.id for p in pool] == ["t0"]
+    assert "laundry" not in steps
+
+
 def test_locked_and_photo_slots_are_fixed_and_never_short():
     pieces = closet_pieces()
     locked = closet.funnel(pieces, request(lock="t0"), read(60, 75))
@@ -219,6 +241,7 @@ def test_the_literal_is_the_shared_json_file_and_pins_the_counts():
     assert LITERAL_FUNNEL["top"]["pool"] == 6
     assert [s["rule"] for s in LITERAL_FUNNEL["top"]["stages"]] == [
         "turned_down",
+        "laundry",
         "held",
         "season",
         "formality",

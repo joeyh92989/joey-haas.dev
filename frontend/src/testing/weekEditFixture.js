@@ -165,6 +165,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -178,6 +179,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -191,6 +193,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -204,6 +207,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -217,6 +221,7 @@ export const WEEK_EDIT = {
               short: false,
               stages: [
                 { count: 8, rule: 'turned_down' },
+                { count: 8, rule: 'laundry' },
                 { below: 50, count: 8, low: 25, rule: 'season' },
                 { count: 8, high: 4, low: 2, rule: 'formality' },
                 { count: 8, rule: 'tagged' },
@@ -479,6 +484,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -492,6 +498,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -505,6 +512,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -518,6 +526,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -531,6 +540,7 @@ export const WEEK_EDIT = {
               short: false,
               stages: [
                 { count: 8, rule: 'turned_down' },
+                { count: 8, rule: 'laundry' },
                 { below: 50, count: 8, low: 25, rule: 'season' },
                 { count: 8, high: 4, low: 2, rule: 'formality' },
                 { count: 8, rule: 'tagged' },
@@ -793,6 +803,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -806,6 +817,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -819,6 +831,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -832,6 +845,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -845,6 +859,7 @@ export const WEEK_EDIT = {
               short: false,
               stages: [
                 { count: 8, rule: 'turned_down' },
+                { count: 8, rule: 'laundry' },
                 { below: 50, count: 8, low: 25, rule: 'season' },
                 { count: 8, high: 4, low: 2, rule: 'formality' },
                 { count: 8, rule: 'tagged' },
@@ -1107,6 +1122,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -1120,6 +1136,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -1133,6 +1150,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -1146,6 +1164,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -1159,6 +1178,7 @@ export const WEEK_EDIT = {
               short: false,
               stages: [
                 { count: 8, rule: 'turned_down' },
+                { count: 8, rule: 'laundry' },
                 { below: 50, count: 8, low: 25, rule: 'season' },
                 { count: 8, high: 4, low: 2, rule: 'formality' },
                 { count: 8, rule: 'tagged' },
@@ -1427,6 +1447,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -1440,6 +1461,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -1453,6 +1475,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -1466,6 +1489,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -1479,6 +1503,7 @@ export const WEEK_EDIT = {
               short: false,
               stages: [
                 { count: 8, rule: 'turned_down' },
+                { count: 8, rule: 'laundry' },
                 { below: 50, count: 8, low: 25, rule: 'season' },
                 { count: 8, high: 4, low: 2, rule: 'formality' },
                 { count: 8, rule: 'tagged' },
@@ -1745,6 +1770,7 @@ export const WEEK_EDIT = {
           short: true,
           stages: [
             { count: 2, rule: 'turned_down' },
+            { count: 2, rule: 'laundry' },
             { below: 50, count: 2, low: 25, rule: 'season' },
             { count: 2, high: 4, low: 2, rule: 'formality' },
             { count: 2, rule: 'tagged' },
@@ -1758,6 +1784,7 @@ export const WEEK_EDIT = {
           short: true,
           stages: [
             { count: 1, rule: 'turned_down' },
+            { count: 1, rule: 'laundry' },
             { below: 50, count: 1, low: 25, rule: 'season' },
             { count: 1, high: 4, low: 2, rule: 'formality' },
             { count: 1, rule: 'tagged' },
@@ -1771,6 +1798,7 @@ export const WEEK_EDIT = {
           short: true,
           stages: [
             { count: 1, rule: 'turned_down' },
+            { count: 1, rule: 'laundry' },
             { below: 50, count: 1, low: 25, rule: 'season' },
             { count: 1, high: 4, low: 2, rule: 'formality' },
             { count: 1, rule: 'tagged' },
@@ -1784,6 +1812,7 @@ export const WEEK_EDIT = {
           short: true,
           stages: [
             { count: 2, rule: 'turned_down' },
+            { count: 2, rule: 'laundry' },
             { below: 50, count: 2, low: 25, rule: 'season' },
             { count: 2, high: 4, low: 2, rule: 'formality' },
             { count: 2, rule: 'tagged' },
@@ -1797,6 +1826,7 @@ export const WEEK_EDIT = {
           short: false,
           stages: [
             { count: 8, rule: 'turned_down' },
+            { count: 8, rule: 'laundry' },
             { below: 50, count: 8, low: 25, rule: 'season' },
             { count: 8, high: 4, low: 2, rule: 'formality' },
             { count: 8, rule: 'tagged' },
@@ -2115,6 +2145,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -2128,6 +2159,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -2141,6 +2173,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -2154,6 +2187,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -2167,6 +2201,7 @@ export const WEEK_EDIT = {
               short: false,
               stages: [
                 { count: 8, rule: 'turned_down' },
+                { count: 8, rule: 'laundry' },
                 { below: 50, count: 8, low: 25, rule: 'season' },
                 { count: 8, high: 4, low: 2, rule: 'formality' },
                 { count: 8, rule: 'tagged' },
@@ -2446,6 +2481,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -2459,6 +2495,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -2472,6 +2509,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -2485,6 +2523,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -2498,6 +2537,7 @@ export const WEEK_EDIT = {
               short: false,
               stages: [
                 { count: 8, rule: 'turned_down' },
+                { count: 8, rule: 'laundry' },
                 { below: 50, count: 8, low: 25, rule: 'season' },
                 { count: 8, high: 4, low: 2, rule: 'formality' },
                 { count: 8, rule: 'tagged' },
@@ -2780,6 +2820,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -2793,6 +2834,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -2806,6 +2848,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -2819,6 +2862,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -2832,6 +2876,7 @@ export const WEEK_EDIT = {
               short: false,
               stages: [
                 { count: 8, rule: 'turned_down' },
+                { count: 8, rule: 'laundry' },
                 { below: 50, count: 8, low: 25, rule: 'season' },
                 { count: 8, high: 4, low: 2, rule: 'formality' },
                 { count: 8, rule: 'tagged' },
@@ -3111,6 +3156,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -3124,6 +3170,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -3137,6 +3184,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 1, rule: 'turned_down' },
+                { count: 1, rule: 'laundry' },
                 { below: 50, count: 1, low: 25, rule: 'season' },
                 { count: 1, high: 4, low: 2, rule: 'formality' },
                 { count: 1, rule: 'tagged' },
@@ -3150,6 +3198,7 @@ export const WEEK_EDIT = {
               short: true,
               stages: [
                 { count: 2, rule: 'turned_down' },
+                { count: 2, rule: 'laundry' },
                 { below: 50, count: 2, low: 25, rule: 'season' },
                 { count: 2, high: 4, low: 2, rule: 'formality' },
                 { count: 2, rule: 'tagged' },
@@ -3163,6 +3212,7 @@ export const WEEK_EDIT = {
               short: false,
               stages: [
                 { count: 8, rule: 'turned_down' },
+                { count: 8, rule: 'laundry' },
                 { below: 50, count: 8, low: 25, rule: 'season' },
                 { count: 8, high: 4, low: 2, rule: 'formality' },
                 { count: 8, rule: 'tagged' },

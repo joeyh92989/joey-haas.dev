@@ -10,6 +10,10 @@ export const LITERAL_FUNNEL = {
         count: 3,
       },
       {
+        rule: 'laundry',
+        count: 3,
+      },
+      {
         rule: 'season',
         count: 3,
         low: 34,
@@ -45,6 +49,10 @@ export const LITERAL_FUNNEL = {
     stages: [
       {
         rule: 'turned_down',
+        count: 2,
+      },
+      {
+        rule: 'laundry',
         count: 2,
       },
       {
@@ -85,6 +93,10 @@ export const LITERAL_FUNNEL = {
     stages: [
       {
         rule: 'turned_down',
+        count: 12,
+      },
+      {
+        rule: 'laundry',
         count: 12,
       },
       {
@@ -130,6 +142,10 @@ export const LITERAL_FUNNEL = {
         count: 7,
       },
       {
+        rule: 'laundry',
+        count: 7,
+      },
+      {
         rule: 'season',
         count: 6,
         low: 34,
@@ -160,6 +176,10 @@ export const LITERAL_FUNNEL = {
     stages: [
       {
         rule: 'turned_down',
+        count: 3,
+      },
+      {
+        rule: 'laundry',
         count: 3,
       },
       {

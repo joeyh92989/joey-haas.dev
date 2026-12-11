@@ -26,10 +26,10 @@ is left. When the model cannot answer, `template()` here is the plan.
   formality band a step each side, lift the shorts and linen cut, allow
   untagged pieces. A step that added a piece is recorded in
   `Candidates.relaxed`; a slot still under three is in `Candidates.short`.
-  The bike rule, the repeat rule and the fixed piece are never relaxed.
+  The laundry, bike and repeat rules and the fixed piece are never relaxed.
   `slot_pool` holds this for `candidates` and `slot_fallback` alike.
-- **The funnel.** `RULES` is one ordered table (turned down, held, season,
-  formality, tagged, bike, repeat) that `eligible`, `slot_pool` and `funnel`
+- **The funnel.** `RULES` is one ordered table (turned down, laundry, held,
+  season, formality, tagged, bike, repeat) that `eligible`, `slot_pool` and `funnel`
   all read. `funnel` returns, per slot, the pieces left after each rule, the
   relaxed steps and the pool, so Today can say why a slot is short;
   `funnel_out` is its stored shape. The footnote's `fit` is the sum of the
@@ -315,6 +315,8 @@ class Piece:
     last_worn: date | None = None
     wears_30: int = 0
     transient: bool = False
+    # In the wash (garments.in_hamper_since is set): in no pool (#829).
+    in_hamper: bool = False
 
 
 @dataclass(frozen=True)
@@ -422,7 +424,8 @@ def _repeat_applies(slot: str, request: Request, read: WeatherRead, held: bool) 
 # (key, applies, passes): `applies(slot, request, read, held_in_slot)` says
 # whether the rule is in force for that slot, `passes(piece, request, read,
 # held, lifted)` whether a piece clears it. The order is the funnel's: rules
-# never relaxed first, then the relaxable cuts, then bike and repeat.
+# never relaxed first (turned down, laundry, held), then the relaxable cuts,
+# then bike and repeat.
 # Keys "season", "formality" and "tagged" are lifted by the `RELAX_STEPS`
 # "season", "formality" (widen 1) and "untagged".
 RULES = (
@@ -430,6 +433,11 @@ RULES = (
         "turned_down",
         lambda slot, request, read, held: True,
         lambda p, request, read, held, lifted: p.id not in request.excluded - held,
+    ),
+    (
+        "laundry",
+        lambda slot, request, read, held: True,
+        lambda p, request, read, held, lifted: not p.in_hamper,
     ),
     (
         "held",
@@ -469,7 +477,8 @@ RULES = (
     ),
 )
 # What `eligible` checks; turned down, held and repeat belong to the slot's pool.
-ELIGIBLE_RULES = frozenset({"season", "formality", "tagged", "bike"})
+# Laundry is here so the footnote's recent-skip count leaves hamper pieces out.
+ELIGIBLE_RULES = frozenset({"laundry", "season", "formality", "tagged", "bike"})
 
 
 def eligible(
@@ -483,8 +492,8 @@ def eligible(
     the conjunction of the `RULES` rows in `ELIGIBLE_RULES`. `lifted` holds
     the `RELAX_STEPS` already given up for a short slot: "season" lifts the
     shorts and linen cut, "formality" widens the band one step each side,
-    "untagged" admits pieces missing warmth or formality. The bike rule is
-    never lifted. A tagged season is a score, not a rule: see `score`."""
+    "untagged" admits pieces missing warmth or formality. The laundry and
+    bike rules are never lifted. A tagged season is a score, not a rule: see `score`."""
     return all(
         passes(piece, request, read, frozenset(), lifted)
         for key, applies, passes in RULES

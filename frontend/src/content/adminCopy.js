@@ -367,6 +367,7 @@ export const adminCopy = {
       fromPhoto: 'from the photo',
       rules: {
         turned_down: { label: () => 'not turned down' },
+        laundry: { label: () => 'not in the wash' },
         held: { label: () => 'not kept for a pinned day' },
         season: {
           label: () => 'not shorts or linen',
