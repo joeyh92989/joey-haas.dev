@@ -1295,3 +1295,132 @@ def test_the_guard_measures_encoded_length_without_encoding(monkeypatch, size):
 
     monkeypatch.setattr("llm.base64.b64encode", boom)
     guard_payload_size([Image("image/jpeg", b"x" * size)])
+
+
+# --- the judgement order (#559) ----------------------------------------------
+
+from llm import (  # noqa: E402
+    JUDGEMENT_BUDGET_SECONDS,
+    JUDGEMENT_ORDER,
+    TIMEOUT,
+    CallTrace,
+    build_judgement_provider,
+)
+
+FULL = [model for model in JUDGEMENT_ORDER if model not in LITE]
+
+
+def _judge(**kwargs) -> GeminiProvider:
+    return build_judgement_provider(_config(gemini_api_key="k", **kwargs))
+
+
+def test_the_judgement_order_is_full_models_then_lite_and_covers_every_model():
+    assert JUDGEMENT_ORDER == (
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+    )
+    assert sorted(JUDGEMENT_ORDER) == sorted(GEMINI_MODELS)
+    assert JUDGEMENT_BUDGET_SECONDS == 2 * TIMEOUT + llm.RETRY_DELAY_SECONDS
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("images", [[], [JPEG]])
+async def test_the_judgement_walk_runs_full_models_at_low_and_lite_at_its_own(
+    monkeypatch, images
+):
+    calls: list[str] = []
+    bodies: list[dict] = []
+    monkeypatch.setattr("llm.RETRY_DELAY_SECONDS", 0)
+    monkeypatch.setattr(
+        "llm.httpx2.AsyncClient",
+        lambda **_: _BodyClient([_FakeResponse(404)], calls, bodies),
+    )
+
+    with pytest.raises(ModelUnavailable):
+        await _judge().complete_json("go", SCHEMA, images)
+
+    assert calls == list(JUDGEMENT_ORDER)
+    for model, body in zip(calls, bodies, strict=True):
+        level = "LOW" if model not in LITE else THINKING_LEVELS[model]
+        assert body["generationConfig"]["thinkingConfig"] == {"thinkingLevel": level}
+
+
+@pytest.mark.asyncio
+async def test_lite_answers_only_after_every_full_model_failed(monkeypatch):
+    calls = _patch_client(
+        monkeypatch, [_FakeResponse(404)] * len(FULL) + [_FakeResponse(200, OK)]
+    )
+    trace = CallTrace(0)
+
+    result = await _judge().complete_json("go", SCHEMA, trace=trace)
+
+    assert result == {"titles": ["Dune"]}
+    assert calls == FULL + [JUDGEMENT_ORDER[len(FULL)]]
+    assert trace.answered_by == JUDGEMENT_ORDER[len(FULL)]
+
+
+@pytest.mark.asyncio
+async def test_the_judgement_provider_never_reaches_haiku(monkeypatch):
+    provider = _judge(llm_paid_fallback=True, anthropic_api_key="a")
+    assert isinstance(provider, GeminiProvider)
+    _patch_client(monkeypatch, [_FakeResponse(404)])
+
+    with pytest.raises(ModelUnavailable):
+        await provider.complete_json("go", SCHEMA)
+
+
+@pytest.mark.asyncio
+async def test_a_judgement_model_that_times_out_gets_one_retry_then_moves_on(
+    monkeypatch,
+):
+    first, second = JUDGEMENT_ORDER[:2]
+    calls, _ = _patch_models(
+        monkeypatch,
+        {
+            **dict.fromkeys(GEMINI_MODELS, _FakeResponse(200, OK)),
+            first: httpx2.ReadTimeout("slow"),
+        },
+        timeout_takes=50.0,
+    )
+
+    assert await _judge().complete_json("go", SCHEMA) == {"titles": ["Dune"]}
+    assert calls == [(first, TIMEOUT), (first, TIMEOUT), (second, TIMEOUT)]
+
+
+@pytest.mark.asyncio
+async def test_the_judgement_budget_is_not_the_chains_150_seconds(monkeypatch):
+    first, second = JUDGEMENT_ORDER[:2]
+    # Each timeout takes 100s: the first model's retry ends at 200s, past
+    # TOTAL_BUDGET_SECONDS, and the next model still gets the 42s left.
+    calls, clock = _patch_models(
+        monkeypatch,
+        dict.fromkeys(GEMINI_MODELS, httpx2.ReadTimeout("slow")),
+        timeout_takes=100.0,
+    )
+
+    with pytest.raises(ModelUnavailable, match="Gave up"):
+        await _judge().complete_json("go", SCHEMA)
+
+    assert calls == [
+        (first, TIMEOUT),
+        (first, TIMEOUT),
+        (second, pytest.approx(JUDGEMENT_BUDGET_SECONDS - 200.0)),
+    ]
+    assert clock.now <= JUDGEMENT_BUDGET_SECONDS
+
+
+@pytest.mark.asyncio
+async def test_the_chains_orders_keep_no_retry_on_a_model_with_others_behind_it(
+    monkeypatch,
+):
+    # The judgement retry is the judgement profile's, not a change to the others.
+    calls = _patch_client(monkeypatch, [_FakeResponse(503)])
+
+    with pytest.raises(ModelUnavailable):
+        await GeminiProvider(api_key="k").complete_json("go", SCHEMA)
+
+    assert calls == list(TEXT_ORDER[:-1]) + [TEXT_ORDER[-1]] * 2

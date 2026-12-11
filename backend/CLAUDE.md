@@ -256,7 +256,14 @@ only while its item is public. Admin routes stay keyed by id.
   `budget_seconds`, skips it with under `MIN_CALL_SECONDS` (20) left, and wraps it in
   `asyncio.wait_for`; `ChainedProvider.complete_json` and `AnthropicProvider` take
   `budget_seconds` (it only shortens their timeouts, Gemini capped at
-  `TOTAL_BUDGET_SECONDS`). `JOB_MODEL_BUDGET_S` is gone. `GET /today` answers
+  `TOTAL_BUDGET_SECONDS`). **Third order** (#559): `llm.JUDGEMENT_ORDER` (3.6, 3.5, 3.8, 3.7
+  full Flash, then the two lites) via `build_judgement_provider(config)`: a bare `GeminiProvider`
+  with `JUDGEMENT_PROFILE` (full models at LOW thinking, lites their own level; budget
+  `JUDGEMENT_BUDGET_SECONDS` = 2 x `TIMEOUT` + retry delay, no share split; one overload/timeout
+  retry on every model), never chained to Haiku. Pass a `CallTrace` and read `trace.answered_by`;
+  nothing answering raises `ModelUnavailable` and the caller keeps the work queued. No request
+  counter protects 3.6 for it: the week step runs first in `nightly.yml` instead (#560).
+  `JOB_MODEL_BUDGET_S` is gone. `GET /today` answers
   `queue_state` and `queue_note`, `plan_budget` is on the profile; Today shows the
   waiting and failed lines and the Jobs row says "N plans waiting".
 - **Garment photos are 800px** (`closet_images.GARMENT_LONG_EDGE`; shelf and
