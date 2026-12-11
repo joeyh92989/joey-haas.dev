@@ -11,7 +11,6 @@ order below is the cascade, so do not reorder it.
 @import 'tailwindcss/preflight.css' layer(base.preflight);
 @import './styles/tokens.css' layer(base);
 @import './styles/base.css' layer(base);
-@import './styles/post-body.css' layer(base);
 @import './styles/print.css' layer(base);
 @import './styles/utilities.css'; /* @utility: Tailwind lifts it into `utilities` */
 ```
@@ -53,10 +52,7 @@ reduced-motion block in `base.css` is `!important` in `base`, so it beats an
    are not one component's (the form-control defaults under `.admin-main`, the
    tab bar's `html:has(.admin-tabs)` scroll padding), and the restatements of
    what Preflight removes that markup nobody writes cannot set itself.
-3. `post-body.css`: the rules for `.post-body` and the Shiki spans in it
-   (#536 G1): markdown and the highlighter write that markup, so it cannot
-   take utilities.
-4. `print.css`: `@page` and `@media print`, last so paper wins over the rules
+3. `print.css`: `@page` and `@media print`, last so paper wins over the rules
    above it in `base` (it still loses to a screen utility on the same element,
    as it always did).
 

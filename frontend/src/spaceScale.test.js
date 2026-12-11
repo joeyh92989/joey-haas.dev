@@ -71,8 +71,8 @@ describe('spacing scale', () => {
   })
 
   it('gives every exception a reason, and only on a line that needs one', () => {
+    // None remain since post-body.css went; a new one must still carry a reason.
     const marked = css.split('\n').filter((l) => /space-exception/.test(l))
-    expect(marked.length).toBeGreaterThan(0)
     for (const line of marked) {
       expect(line, line).toMatch(EXCEPTION)
       const row = spacing.find((s) => s.text === line)

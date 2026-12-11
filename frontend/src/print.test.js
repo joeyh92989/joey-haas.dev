@@ -30,7 +30,6 @@ describe('print stylesheet', () => {
 
   it('shows external link addresses in About prose', () => {
     expect(print).toContain(".about a[href^='http']::after")
-    expect(print).toContain(".post-body a[href^='http']::after")
   })
 
   it('stacks About and lets the timeline break between roles', () => {

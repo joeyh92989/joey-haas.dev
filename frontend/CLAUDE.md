@@ -520,8 +520,7 @@ Tailwind v4 and shadcn/ui (Base UI flavour, JavaScript) run beside the
 hand-written CSS in `src/styles/`: `tokens.css` (the two palettes),
 `base.css` (element rules, the page frame, `.skip-link`, `.visually-hidden`,
 reduced motion, the search and account-panel keyframes, the admin form-control
-defaults and the tab bar's scroll padding), `post-body.css` (the markup
-markdown and Shiki write), `print.css` (`@page` and `@media print`) and
+defaults and the tab bar's scroll padding), `print.css` (`@page` and `@media print`) and
 `utilities.css` (the shared classes as `@utility` rules, below). The old
 `src/index.css` held every per-page rule until #536 moved them onto the
 components as utilities; it is deleted (#536 slice H). `main.jsx` imports
@@ -532,8 +531,8 @@ CSS move changed nothing. `src/tailwindSetup.test.js` guards the points below,
 and `src/styles/README.md` is the cascade written out.
 
 **Layers.** `@layer theme, base, components, utilities;`. `tailwind.css` imports
-Preflight as `base.preflight` and the four hand-written sheets into `base`, in
-the order tokens, base, post-body, print; `utilities.css` is unlayered and
+Preflight as `base.preflight` and the three hand-written sheets into `base`, in
+the order tokens, base, print; `utilities.css` is unlayered and
 Tailwind lifts its `@utility` rules into `utilities`. So the order, lowest to
 highest, is theme variables, Preflight, the site's rules, Tailwind utilities,
 then the unlayered `:root` shadcn tokens. Three things follow.
@@ -560,8 +559,8 @@ markers, form-control fonts, colours and borders, heading sizes, `code` and
 padding. Until slice H a block of `revert` rules in `base.css` handed each reset
 back to the browser (slice C, #585); the slice removed it and put the browser's
 value on the markup that relied on it: a utility on the component where a
-component draws it, and a small rule in `base.css` or `post-body.css` only for
-markup nobody writes by hand (markdown's lists, tables and code). The
+component draws it, and a small rule in `base.css` only for
+markup nobody writes by hand. The
 placeholder colour is the one deliberate change: `::placeholder` is
 `var(--text-3)` (4.5 or more on `--bg`, `--surface`, `--sunken` in both
 themes, `contrast.test.js`), where the browser's grey was 2.4 on a dark field.
@@ -576,7 +575,7 @@ without it.
 **Preflight's loose ends (#598).** A link with no ring of its own takes the
 accent ring from one `a:focus-visible` rule in `base.css` (a component's own
 ring is a utility and wins: do not add a ring to each prose link). Code
-(`.post-body`, the Tour's code, the catalogue's) is set in `var(--font-mono)`,
+(the Tour's, the catalogue's) is set in `var(--font-mono)`,
 JetBrains Mono, which `main.jsx` already loads for the labels. The date and
 month fields get Preflight's 1px back on `::-webkit-datetime-edit` only
 (`WRAP_DATE`, `PACK_INPUT`) and none on the input, so Firefox, which has no

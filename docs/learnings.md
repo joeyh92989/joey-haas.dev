@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-12-11 · lesson · A route removal lists the Render routes to delete, and checks render.yaml first
+Blueprint sync never deletes a static-site route. After #770, six old `/blog/…` and `/til/…` rewrites sat ahead of the new 301s and served empty 200s, and Deploy API's smoke went red. They were deleted with `DELETE /v1/services/<id>/routes/<routeId>` (204). The CDN can hold an empty 200 for about 5 minutes after. A removal plan names the routes to delete after merge. Before deleting one, confirm `render.yaml` no longer declares it: the `/spine` rules look stale but are deliberate.
+PR #770 · PR #828
+
 ### 2026-12-10 · lesson · A band added above the 3D stage moves raw-coordinate canvas clicks off the viewport
 #802 put `SpineHeader` above `/shelf/3d`; two e2e-admin tests that click `stage.boundingBox()` coordinates without scrolling clicked below y=800 and timed out. Centre the stage (`scrollIntoView({ block: 'center' })`) before measuring, and expect any layout change above a canvas to touch those tests.
 PR #802 · docs/planning/2026-12-10-bug-sweep-design.md

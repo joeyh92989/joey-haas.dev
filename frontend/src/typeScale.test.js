@@ -24,9 +24,7 @@ const EXEMPT = {}
 // (intakeDemoClasses.js); intakeStyles.test.js pins their sizes.
 
 /** Sizes in em or %, which follow the text around them. Selector -> value. */
-const RELATIVE = {
-  '.post-body :not(pre) > code': 'font-size: max(0.85em, var(--fs-12));',
-}
+const RELATIVE = {}
 
 /** Every line that sets a size: `font-size:` or a `font:` shorthand. */
 const sized = lines.flatMap((text, index) => {
