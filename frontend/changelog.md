@@ -12,6 +12,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-07
 
+- The Blog and TIL sections are gone; there was one post and four TIL notes, and two nearly empty sections looked worse than none. The old /blog and /til addresses now go to the home page. Their RSS feeds (/feed.xml and /til/feed.xml) are removed, and the changes feed (/changelog.xml) stays.
 - The [3D shelf](/shelf/3d) is now a cozy bedroom: my games sit on a bookcase beside a TV, a lamp and an N64, and you can click a case to read about the game or open the box on the floor for my want list.
 - [3D shelf](/shelf/3d) fixes: the want list stays inside the room, "Browse the shelf" closes it on a phone, the game link keeps your filters and sort, a game link opens its game even when it is newer than the last build, the phone controls are big enough to tap, and the room no longer flashes "3D is off" while it loads.
 
@@ -101,7 +102,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 - The admin form for adding a game by hand now labels every field and marks Title and Owned format as required. A missing one is named next to the field instead of in a browser tooltip. After an add it says what it saved, links to the new item, and the Shelf count in the sidebar updates without a reload.
 - The place forms on the admin side now say Coordinates are required, show the paste tip at normal size, and use “Show on the public map” for the public switch when adding as well as editing.
 - The admin page you land on after signing out now says you are signed out and links back to the public site.
-- The post “How My Shelf works” now lives at [/blog/how-my-shelf-works](/blog/how-my-shelf-works). The old address redirects, and feed readers will not see it as a new entry.
+- The post “How My Shelf works” now lives at /blog/how-my-shelf-works. The old address redirects, and feed readers will not see it as a new entry.
 - The links in the footer and the feed link under Changes on [stats](/stats) are now at least 24px tall, so they are easier to hit on a phone without landing on their neighbor.
 - The theme button in the header now says what it will do (“Switch to light” or “Switch to dark”) instead of naming the mode you would get, which read as the current one.
 - The [tour](/shelf/how) no longer scrolls sideways on a phone: its stops now shrink to the screen instead of stretching past it.
@@ -136,7 +137,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 - [Projects](/projects) cards now have a screenshot, and the [Colophon](/colophon#architecture) has a diagram of how the static site, the API, Postgres, the nightly job and the snapshot fit together.
 - Posts, TIL notes and trips now preview with their own title card when shared, instead of the same site image.
-- Three new [TIL](/til) notes: profiling CI before parallelizing it, a deploy hook that answers 2xx for the wrong service, and guarding state-dependent writes on the server.
+- Three new TIL notes: profiling CI before parallelizing it, a deploy hook that answers 2xx for the wrong service, and guarding state-dependent writes on the server.
 - A comic series whose issues I own are all read now says Read, or Caught up while the run is still going, instead of To read.
 - The blog, TIL and these changes now have RSS feeds you can find: an RSS link on each page and in the footer, and `/blog/feed.xml` works alongside `/feed.xml`.
 - Home now has Resume (PDF) and Email me buttons, and search finds Resume and Contact.
@@ -213,13 +214,13 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-11-07
 
-- Site search now finds [TIL](/til) notes too.
+- Site search now finds TIL notes too.
 
 ## 2026-11-06
 
 - Site search: press ⌘K (or Ctrl K) to search pages, posts, the
   [shelf](/shelf) and comics.
-- [TIL](/til): short notes on things I learned, with their own feed.
+- TIL: short notes on things I learned, with their own feed.
 - [Stats](/stats): the site's own visitor figures, how they are counted,
   and this list of changes.
 

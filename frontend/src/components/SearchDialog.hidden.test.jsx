@@ -5,7 +5,6 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SearchDialog from './SearchDialog.jsx'
 
-vi.mock('../content/posts.js', () => ({ posts: [] }))
 // A build with a page hidden (#183).
 vi.mock('../lib/snapshotPresence.js', () => ({ hiddenPaths: ['/daily'] }))
 

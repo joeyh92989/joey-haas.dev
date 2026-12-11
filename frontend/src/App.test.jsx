@@ -7,17 +7,6 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
 
-// posts.js globs markdown the Vitest config cannot compile, so it is
-// replaced. Tests push onto this array to publish a post.
-const content = vi.hoisted(() => ({ posts: [], notes: [] }))
-vi.mock('./content/posts.js', () => ({
-  posts: content.posts,
-  findPost: (slug) => content.posts.find((post) => post.slug === slug),
-}))
-vi.mock('./content/notes.js', () => ({
-  notes: content.notes,
-  findNote: (slug) => content.notes.find((note) => note.slug === slug),
-}))
 vi.mock('./lib/snapshot.js', () => ({ readSnapshot: vi.fn(async () => null) }))
 vi.mock('./lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
 
@@ -61,7 +50,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  content.posts.length = 0
 })
 
 describe('App redirects', () => {
@@ -78,15 +66,6 @@ describe('App redirects', () => {
     renderAt('/shelf/daily')
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(/^\/daily$/),
-    )
-  })
-
-  it('sends the pre-rename post slug to /blog/how-my-shelf-works', async () => {
-    renderAt('/blog/how-spine-works')
-    await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(
-        /^\/blog\/how-my-shelf-works$/,
-      ),
     )
   })
 
@@ -166,13 +145,9 @@ const TITLES = [
   ['/colophon', 'Colophon · Joey Haas'],
   ['/stats', 'Stats · Joey Haas'],
   ['/daily', 'Daily game · My Shelf'],
-  ['/blog', 'Blog · Joey Haas'],
   ['/shelf/games', 'Games · My Shelf'],
   ['/shelf/3d', '3D shelf · My Shelf'],
   ['/nonsense-path', 'Not found · Joey Haas'],
-  ['/blog/no-such-post', 'Not found · Joey Haas'],
-  ['/til', 'TIL · Joey Haas'],
-  ['/til/not-a-note', 'Not found · Joey Haas'],
   ['/admin', 'Home · Admin · Joey Haas'],
   ['/admin/analytics', 'Analytics · Admin · Joey Haas'],
   ['/admin/jobs', 'Jobs · Admin · Joey Haas'],
@@ -282,18 +257,6 @@ describe('App page titles', () => {
     await waitFor(() => expect(document.title).toBe(title), { timeout: 4000 })
   })
 
-  it('titles a post by its own title', async () => {
-    content.posts.push({
-      slug: 'how-my-shelf-works',
-      html: '<p>Body</p>',
-      frontmatter: { title: 'How Spine works', date: '2026-10-02', tags: [] },
-    })
-    renderAt('/blog/how-my-shelf-works')
-    await waitFor(() =>
-      expect(document.title).toBe('How Spine works · Joey Haas'),
-    )
-  })
-
   // /shelf/:id/:part serves only a canonical issue number, edition or volume slug.
   it.each([
     'abc',
@@ -314,6 +277,16 @@ describe('App page titles', () => {
     renderAt(`/shelf/42/${part}/`)
     await waitFor(() => expect(document.title).toBe('Not found · Joey Haas'))
   })
+
+  // The blog and TIL were removed: in the app their old URLs are 404s; on
+  // Render they 301 to / (render.yaml).
+  it.each(['/blog', '/blog/how-my-shelf-works', '/til', '/til/a-note'])(
+    'does not route %s',
+    async (path) => {
+      renderAt(path)
+      await waitFor(() => expect(document.title).toBe('Not found · Joey Haas'))
+    },
+  )
 
   // A route added to App.jsx without a row here fails this test. Layout
   // routes (the ones with children) and the two /collection redirects set

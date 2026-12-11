@@ -4,7 +4,7 @@ import { test, expect } from './fixtures.js'
 
 const PHONE = { width: 400, height: 800 }
 const DESKTOP = { width: 1280, height: 800 }
-const POST = '/blog/how-my-shelf-works'
+const PROSE = '/about'
 
 /** The Report-Only CSP exactly as render.yaml ships it. */
 function reportOnlyCsp() {
@@ -19,31 +19,10 @@ function reportOnlyCsp() {
   return match[1]
 }
 
-test.describe('post links and code blocks (#273, #275)', () => {
-  for (const path of [POST, '/shelf/how']) {
-    test(`${path}: every scrollable pre is focusable and named at 400px`, async ({
-      page,
-      openRoute,
-    }) => {
-      await page.setViewportSize(PHONE)
-      await openRoute(path, 'dark')
-      const bad = await page.$$eval('pre', (pres) =>
-        pres
-          .filter((pre) => pre.scrollWidth > pre.clientWidth)
-          .filter(
-            (pre) =>
-              pre.getAttribute('tabindex') !== '0' ||
-              !(pre.getAttribute('aria-label') || pre.getAttribute('role')),
-          )
-          .map((pre) => pre.outerHTML.slice(0, 80)),
-      )
-      expect(bad).toEqual([])
-    })
-  }
-
-  test('post prose links are underlined', async ({ page, openRoute }) => {
-    await openRoute(POST, 'dark')
-    const links = await page.$$eval('.prose a, .post-body a', (as) =>
+test.describe('prose links (#273)', () => {
+  test('prose links are underlined', async ({ page, openRoute }) => {
+    await openRoute(PROSE, 'dark')
+    const links = await page.$$eval('.prose a', (as) =>
       as.map((a) => getComputedStyle(a).textDecorationLine),
     )
     expect(links.length).toBeGreaterThan(0)
@@ -218,14 +197,7 @@ test.describe('hero actions in the first viewport (#287)', () => {
 
 test.describe('Report-Only CSP (#263)', () => {
   const csp = reportOnlyCsp()
-  for (const path of [
-    '/',
-    '/about',
-    '/projects',
-    POST,
-    '/shelf/how',
-    '/stats',
-  ]) {
+  for (const path of ['/', '/about', '/projects', '/shelf/how', '/stats']) {
     test(`${path}: no securitypolicyviolation under the shipped policy`, async ({
       page,
       openRoute,
@@ -322,13 +294,11 @@ test.describe('keyboard focus ring (#528)', () => {
 })
 
 test.describe('site shell frame and focus (#529)', () => {
-  // Content and tracker pages share the 1200px measure; prose keeps its
-  // 45rem reading column.
+  // Content and tracker pages share the 1200px measure.
   for (const [path, width] of [
     ['/', 1200],
     ['/projects', 1200],
     ['/shelf/games', 1200],
-    ['/blog/how-my-shelf-works', 720],
   ]) {
     test(`${path}: main is ${width}px wide at 1440px`, async ({
       page,
@@ -346,7 +316,7 @@ test.describe('site shell frame and focus (#529)', () => {
     openRoute,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await openRoute('/blog/how-my-shelf-works', 'light')
+    await openRoute('/about', 'light')
     const box = await page.locator('.mast-row').boundingBox()
     expect(Math.round(box.width)).toBe(1200)
   })

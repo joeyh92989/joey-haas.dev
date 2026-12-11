@@ -59,11 +59,11 @@ export const projects = [
   },
   {
     name: 'This site',
-    tagline: 'A portfolio and blog that ships by pull request',
+    tagline: 'A portfolio that ships by pull request',
     summary:
       'React and Vite, FastAPI behind Google sign-in, Postgres on Neon, and a pull-request pipeline to Render.',
     description:
-      'A React and Vite frontend with a Markdown blog compiled at build time, a FastAPI backend behind Google sign-in, Postgres on Neon, and a pull-request pipeline that deploys to Render on merge.',
+      'A React and Vite frontend, a FastAPI backend behind Google sign-in, Postgres on Neon, and a pull-request pipeline that deploys to Render on merge.',
     links: [
       { href: profile.repo, label: 'Source' },
       { href: `${profile.repo}/actions`, label: 'CI pipeline' },

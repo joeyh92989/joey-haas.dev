@@ -40,28 +40,8 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   `frontend/src/main.jsx`, latin only — never a Google Fonts `<link>`. Using a
   new weight in CSS means adding the matching import, or the browser silently
   falls back to a cut that is loaded.
-- Blog code blocks are highlighted at build time in both palettes at once
-  (`frontend/vite-plugin-markdown.js`): Shiki inlines the default theme's
-  colors and emits everything else as `--shiki-light*` / `--shiki-dark*`
-  custom properties, which `styles/post-body.css` promotes. Adding a Shiki line
-  transformer needs those overrides narrowed, or a line-level color gets
-  overridden.
-- The Shiki theme pair and `--code-bg` are chosen together, on measured
-  contrast: every color either theme emits has to clear 4.5:1 on the
-  background it actually sits on. Changing either means measuring again.
-- TIL notes are markdown in `frontend/notes/`, compiled by the same plugin
-  as posts and listed in full at `/til`, with `/til/:slug` for each. Posts
-  and notes share their published rule (`lib/markdownEntries.js` in the app,
-  `scripts/markdown-lib.mjs` in the build: drafts out, newest first), the
-  date and tag row (`PostMeta`, `lib/formatDate.js`) and the feed writer.
-  A note's headings start at `###`, since its title is the `h2` on `/til`;
-  `dist/til/feed.xml` is written even when empty. The footer and Blog index
-  link TIL only while a note is published (`hasNotes` is a prop on
-  `SiteFooter`, so its tests need no content mock). Any test that imports
-  `content/posts.js` or `content/notes.js`, directly or through a component,
-  mocks it: Vitest has no markdown plugin.
 - The Games and Comics tabs hide while their page
-  is empty (#125), decided at build time like `hasNotes`: `vite.config.js`
+  is empty (#125), decided at build time: `vite.config.js`
   reads `public/snapshot/{items,comics}.json` (Games counts the games
   in the items snapshot) through `scripts/snapshot-presence.mjs` into
   `__SNAPSHOT_PRESENCE__`, which `lib/snapshotPresence.js` turns into
@@ -297,7 +277,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   (`prerender-lib.mjs`) or it previews as the site card, **and** a rewrite
   in `render.yaml` ahead of the `/*` catch-all: Render serves
   `dist/about/index.html` at `/about/` but not at `/about`, where the
-  catch-all wins. Every published post and TIL note needs its own rule too, and
+  catch-all wins. Every published page needs its own rule too, and
   unpublishing one means removing it: there are no placeholder rules,
   because a rewrite to a file the build did not write serves an empty 200
   rather than the SPA. `prerender-lib.test.mjs` checks the rules match the
@@ -336,16 +316,12 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   `dist/shelf/feed.xml` and `dist/spine/feed.xml`. Feed GUIDs stay on the
   `/spine` item URL (`LEGACY_PREFIX`): changing them reposts every entry.
   Code names (`spine.js`, `SpineHeader`, `spinePaths.js`) keep `spine`.
-  The post "How My Shelf works" moved from `/blog/how-spine-works` to
-  `/blog/how-my-shelf-works` (#483): `render.yaml` redirects the old slug,
-  `App.jsx` redirects it client-side, and `BLOG_GUIDS` in `markdown-lib.mjs`
-  keeps its feed guid on the old URL.
 - Site search (README → Site search): `STATIC_PAGES` in
   `src/content/pages.js` is the one list of static pages, read by both the
   search dialog and `prerender-lib.mjs`; add a page there, never to a second
   list. `public/search-index.json` is a build output from
   `scripts/build-search-index.mjs`, gitignored like the snapshot, and only
-  public data goes in it: it reads the snapshot and published posts, never
+  public data goes in it: it reads the snapshot, never
   the API.
 - The Daily game (code name Shelfle), the daily puzzle at `/daily` (README →
   Daily puzzle), is public as "Daily game"; code names (`ShelfleBoard`, etc.)
@@ -673,7 +649,7 @@ shadcn button's look but not its component: they import `buttonVariants` (and
 `mastButton`, the bar's size) from `components/ui/button-variants.js`, cva
 only, and put the classes on a plain `<button>` or `<a>`, because the Base UI
 `Button` and `cn` add 34.6KB raw to the entry chunk, which loads on every page
-(`designConsistency.test.js` holds the eager shell files to it). `ui/badge-variants.js` is the same split for the badge (#531): eager pages draw tags, chips and the draft mark with `badgeVariants` (`TagList`, `DraftBadge`), never `Badge`. `shadcn add badge` regenerates `badge.jsx` with its own copy of the cva: re-point it at `badge-variants.js` afterwards, or the two looks drift. The guard bans any `components/ui/*` import from an eager file except the `*-variants.js` and `*-classes.js` ones. `Button` keeps
+(`designConsistency.test.js` holds the eager shell files to it). `ui/badge-variants.js` is the same split for the badge (#531): eager pages draw tags, chips and the draft mark with `badgeVariants` (`TagList`), never `Badge`. `shadcn add badge` regenerates `badge.jsx` with its own copy of the cva: re-point it at `badge-variants.js` afterwards, or the two looks drift. The guard bans any `components/ui/*` import from an eager file except the `*-variants.js` and `*-classes.js` ones. `Button` keeps
 `variant="quiet"` (the masthead control) and `nav` (a nav trigger); `nav` and
 `link` take `size="bare"` (no height or padding of their own), which `Button`
 picks by itself. Tailwind sorts same-property utilities by name, not by
@@ -702,9 +678,7 @@ return, and the hand-built combobox/listbox keeps the roles, ids and
 `aria-activedescendant` flow the tests and the a11y run pin; cmdk would add
 a dependency without improving any of them. For the same reason the nav sheets
 stay native and More stays a disclosure (no `Dialog` or `DropdownMenu`). The
-link-preview card (`scripts/og-card.mjs`), the favicon and the opaque
-`apple-touch-icon.png` are the light tokens; `og-card.test.mjs` reads them from
-`src/styles/tokens.css` (through `readCss`).
+favicon and the opaque `apple-touch-icon.png` are the light tokens.
 
 **`cn`.** The class-name helper is shadcn's own `cn` package
 (github.com/shadcn-ui/cn, maintainer shadcn, a clsx + tailwind-merge drop-in,

@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { posts } from '../content/posts.js'
 import { searchPages } from '../content/pages.js'
 import { hiddenPaths } from '../lib/snapshotPresence.js'
 import { cx } from '../lib/cx.js'
@@ -10,7 +9,7 @@ import { Input } from './ui/input.jsx'
 import { loadIndex, pageEntry, search } from '../lib/searchIndex.js'
 
 /** The bundled Pages group, there before (and without) the index. */
-const PAGE_ENTRIES = searchPages(posts.length > 0)
+const PAGE_ENTRIES = searchPages()
   .filter((entry) => !hiddenPaths.includes(entry.path))
   .map(pageEntry)
 
@@ -26,7 +25,7 @@ const NOTE = 'm-0 border-t border-t-border px-4 py-3 [&_a]:text-accent-text'
  *
  * Focus stays in the input throughout; ↑/↓ move a highlight that
  * `aria-activedescendant` reports, and Enter follows it. The Pages group
- * is bundled, so it shows at once; the index (posts, shelf, comics) joins
+ * is bundled, so it shows at once; the index (shelf, comics) joins
  * when `loadIndex()` resolves, or a note says search is unavailable.
  *
  * @param {object} props
@@ -55,7 +54,7 @@ export default function SearchDialog({ open, onClose }) {
 
   const entries = useMemo(() => {
     if (!index?.entries) return PAGE_ENTRIES
-    // /blog is both bundled and in the index; keep one.
+    // A page can be both bundled and in the index; keep one.
     const bundled = new Set(PAGE_ENTRIES.map((entry) => entry.href))
     return [
       ...PAGE_ENTRIES,
@@ -128,7 +127,7 @@ export default function SearchDialog({ open, onClose }) {
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={current >= 0 ? optionId(current) : undefined}
-            placeholder="Pages, posts, games, comics…"
+            placeholder="Pages, games, comics…"
             autoComplete="off"
             spellCheck={false}
             value={query}
@@ -253,8 +252,6 @@ function RowMark({ row }) {
 
 const GLYPHS = {
   pages: 'M6 3h8l4 4v14H6zM14 3v4h4',
-  posts: 'M5 5h14M5 10h14M5 15h10M5 20h7',
-  notes: 'M5 4h14v12l-4 4H5zM15 20v-4h4',
   shelf: 'M4 5h4v15H4zM10 5h4v15h-4zM16 7l3-1 3 13-3 1z',
   comics: 'M4 4h7v16H4zM13 4h7v16h-7z',
 }

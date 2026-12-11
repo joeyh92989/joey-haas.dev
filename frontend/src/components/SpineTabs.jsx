@@ -11,8 +11,7 @@ import { SPINE_TAB, SPINE_TAB_BADGE, SPINE_TABS } from './sharedClasses.js'
  * page with its own URL. Year in review stays current on every year's page.
  * A tab's optional `badge` is read as part of its name; none carries one now.
  * A type's tab is left out while the build's snapshot holds no public row of
- * that type (#125, shelf split), as the masthead leaves Blog out until a
- * post is published.
+ * that type (#125, shelf split).
  *
  * @param {object} props
  * @param {boolean} [props.games] Whether to show the Games tab; defaults to

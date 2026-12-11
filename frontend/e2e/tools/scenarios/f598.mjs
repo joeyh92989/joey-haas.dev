@@ -63,11 +63,6 @@ export async function f598({ record }, theme, vp) {
       )
     }
   await record(at('1', 'about prose link'), spec('/about'), ring('.prose a', 0))
-  await record(
-    at('1', 'post link'),
-    spec('/blog/how-my-shelf-works'),
-    ring('.post-body a', 0),
-  )
   await record(at('1', 'colophon link'), spec('/colophon'), ring('.prose a', 0))
   await record(
     at('1', 'projects link'),
@@ -285,21 +280,6 @@ export async function f598({ record }, theme, vp) {
           }
         : 'absent'
     }, selector)
-  await record(
-    at('8', 'post code'),
-    spec('/blog/how-my-shelf-works'),
-    async (page) => {
-      await settle(page)
-      say(
-        `${theme} ${vp} post pre code`,
-        await family('.post-body pre code')(page),
-      )
-      say(
-        `${theme} ${vp} post inline code`,
-        await family('.post-body p code')(page),
-      )
-    },
-  )
   await record(
     at('8', 'tour code'),
     spec('/shelf/how'),

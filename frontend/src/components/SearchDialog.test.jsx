@@ -9,8 +9,6 @@ import { resetIndexCache } from '../lib/searchIndex.js'
 import SearchButton from './SearchButton.jsx'
 import SearchDialog from './SearchDialog.jsx'
 
-vi.mock('../content/posts.js', () => ({ posts: [] }))
-
 const INDEX = {
   entries: [
     {

@@ -75,7 +75,6 @@ const PUBLIC = [
   '/',
   '/about',
   '/projects',
-  '/blog/how-my-shelf-works',
   '/shelf/games',
   ITEM,
   SERIES,
@@ -87,10 +86,6 @@ const PUBLIC = [
   '/shelf/year/2025/',
   '/colophon',
   '/shelf/comics',
-  '/blog',
-  '/til',
-  '/til/profile-before-parallelizing-ci',
-  '/til/render-rewrites-need-the-slash',
   '/shelf/intake',
   '/shelf/year',
   '/shelf/how/',
@@ -1056,7 +1051,6 @@ for (const theme of ['dark', 'light']) {
   }
   for (const path of [
     '/about',
-    '/blog/how-my-shelf-works',
     '/',
     '/projects',
     '/colophon',

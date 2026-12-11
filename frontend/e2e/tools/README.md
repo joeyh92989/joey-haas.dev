@@ -9,7 +9,7 @@ public pages, the mocked admin pages (Home, Jobs, the shelf, the Closet and
 its profile, review and garment pages, the signed-out and denied gates), the
 opened search dialog, the account menu, the swap sheets, the phone's page
 sheet and the shelf's action sheet in both
-themes at desktop and phone width, plus print emulation (About, a post, Home)
+themes at desktop and phone width, plus print emulation (About, Home)
 and a reduced-motion pass, and writes `getComputedStyle` (about 60 properties,
 plus `::before` / `::after` with content) for every element to a JSON file.
 `style-diff.mjs` compares two such files and exits 1 on any difference.
@@ -91,7 +91,7 @@ Discover's Rate a few rows hovered, tabbed to and rated, the Pull list with an
 answered issue and the store list. `g1b`: the Daily game's open list with an
 option hovered and arrowed to, the full board, the finished game, the share
 sheet's Copy, the journal's month index, the shelf footers' project line.
-`g1c`: About, a post, a note, the Colophon and the 404 on paper, About's resume
+`g1c`: About, the Colophon and the 404 on paper, About's resume
 link hovered and tabbed to. The signed-in answers are routed from the scenario
 (`/api/auth/me*`, the pattern must end in `*` or the `?quiet=1` query misses
 it); an element the page does not draw logs `absent: <selector>`.

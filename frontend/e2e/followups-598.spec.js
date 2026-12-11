@@ -31,7 +31,6 @@ for (const theme of THEMES) {
   }) => {
     for (const [path, selector] of [
       ['/about', '.prose a'],
-      ['/blog/how-my-shelf-works', '.post-body a'],
       ['/colophon', '.prose a'],
     ]) {
       await openRoute(path, theme)
@@ -153,20 +152,10 @@ test('a hovered cover tile link is not underlined', async ({
   await expect(tile).toHaveCSS('text-decoration-line', 'none')
 })
 
-test('code is set in the site mono face on a post and on the Tour', async ({
+test('code is set in the site mono face on the Tour', async ({
   page,
   openRoute,
 }) => {
-  await openRoute('/blog/how-my-shelf-works')
-  const post = page.locator('.post-body pre code').first()
-  await expect(post).toBeVisible()
-  expect(await post.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(
-    /^"?JetBrains Mono/,
-  )
-  const inline = page.locator('.post-body p code').first()
-  expect(
-    await inline.evaluate((el) => getComputedStyle(el).fontFamily),
-  ).toMatch(/^"?JetBrains Mono/)
   await openRoute('/shelf/how')
   const tour = page.locator('.tour-code code').first()
   await expect(tour).toBeVisible()

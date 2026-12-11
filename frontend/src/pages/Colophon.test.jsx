@@ -56,22 +56,6 @@ describe('Colophon', () => {
     ).toHaveTextContent(/Nothing goes to a third\s+party/)
   })
 
-  it('links both feeds', () => {
-    render(
-      <MemoryRouter>
-        <Colophon />
-      </MemoryRouter>,
-    )
-    expect(screen.getByRole('link', { name: 'RSS feed' })).toHaveAttribute(
-      'href',
-      '/feed.xml',
-    )
-    expect(screen.getByRole('link', { name: 'its own feed' })).toHaveAttribute(
-      'href',
-      '/til/feed.xml',
-    )
-  })
-
   it('states what is tested and how to report a problem, with no conformance claim', () => {
     render(
       <MemoryRouter>

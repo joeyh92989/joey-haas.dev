@@ -3,29 +3,22 @@
  * then copies to dist/. Runs after fetch-snapshot.mjs and before
  * `vite build`.
  *
- * Inputs: the posts' and TIL notes' frontmatter (drafts skipped, as
- * generate-rss.mjs does),
- * and public/snapshot/items.json and comics.json when the snapshot step
+ * Inputs: public/snapshot/items.json and comics.json when the snapshot step
  * wrote them. The snapshot holds public rows only, so nothing private can
  * reach the index. The static pages are not written: the palette has them
  * in its bundle (src/content/pages.js), so it can list them while the index
- * is still loading or missing. The exceptions are /blog and /til, each
- * listed only while it has a published entry.
+ * is still loading or missing.
  *
  * A missing or malformed optional input leaves its groups out and never
  * fails the build. The one failure is an index over BUDGET_BYTES gzipped,
  * so a shelf that outgrows the palette's design fails loudly.
  */
-import matter from 'gray-matter'
 import { realpathSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { BLOG_PAGE, TIL_PAGE } from '../src/content/pages.js'
-import { formatDate } from '../src/lib/formatDate.js'
 import { normalize } from '../src/lib/normalize.js'
-import { pageEntry } from '../src/lib/searchIndex.js'
 import { itemPath } from '../src/lib/spinePaths.js'
 
 /** The palette's size budget, gzipped (search spec). */
@@ -41,28 +34,6 @@ const joined = (...parts) =>
 
 const httpsCover = (url) =>
   typeof url === 'string' && url.startsWith('https://') ? url : undefined
-
-/** "September 14, 2026"; a date that is not YYYY-MM-DD is shown as written. */
-const displayDate = (date) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(date) ? formatDate(date) : date
-
-/** A post or a note: same frontmatter, different group and path. */
-function entryOf(group, prefix) {
-  return (entry) => {
-    const tags = Array.isArray(entry.tags) ? entry.tags.map(String) : []
-    const keywords = Array.isArray(entry.keywords)
-      ? entry.keywords.map(String)
-      : []
-    return {
-      g: group,
-      t: normalize(entry.title),
-      s: joined(entry.summary, tags, keywords),
-      title: entry.title,
-      sub: [displayDate(entry.date), tags[0]].filter(Boolean).join(' · '),
-      href: `${prefix}/${entry.slug}`,
-    }
-  }
-}
 
 function itemEntry(item) {
   const platform = item.platform ?? item.platforms?.[0]
@@ -101,20 +72,12 @@ const hasTitle = (row) =>
  * The index's entries.
  *
  * @param {object} input
- * @param {object[]} input.posts Published posts' frontmatter plus `slug`.
- * @param {object[]} [input.notes] Published TIL notes, the same shape.
  * @param {object[] | null} input.items The items snapshot, or null.
  * @param {{series: object[]} | null} input.comics The comics snapshot, or null.
  * @returns {object[]}
  */
-export function buildIndex({ posts, notes = [], items, comics }) {
+export function buildIndex({ items, comics }) {
   const entries = []
-  const published = posts.filter(hasTitle)
-  if (published.length > 0) entries.push(pageEntry(BLOG_PAGE))
-  entries.push(...published.map(entryOf('posts', '/blog')))
-  const tils = notes.filter(hasTitle)
-  if (tils.length > 0) entries.push(pageEntry(TIL_PAGE))
-  entries.push(...tils.map(entryOf('notes', '/til')))
   const rows = Array.isArray(items)
     ? items.filter((item) => hasTitle(item) && item.id != null)
     : []
@@ -136,39 +99,6 @@ export function buildIndex({ posts, notes = [], items, comics }) {
   )
 }
 
-/**
- * Published entries' frontmatter from a directory of markdown files. A
- * missing directory reads as empty, as markdown-lib's readPublished does, so
- * a site with no notes still builds.
- */
-export async function readPosts(postsDir) {
-  let files
-  try {
-    files = await fs.readdir(postsDir)
-  } catch (error) {
-    if (error.code === 'ENOENT') return []
-    throw error
-  }
-  const names = files.filter((name) => name.endsWith('.md'))
-  const posts = []
-  for (const name of names) {
-    const { data } = matter(
-      await fs.readFile(path.join(postsDir, name), 'utf8'),
-    )
-    if (data.draft === true) continue
-    posts.push({
-      ...data,
-      slug: name.replace(/\.md$/, ''),
-      title: String(data.title ?? ''),
-      date:
-        data.date instanceof Date
-          ? data.date.toISOString().slice(0, 10)
-          : String(data.date ?? ''),
-    })
-  }
-  return posts
-}
-
 /** A snapshot file's body, or null when it is missing or unreadable. */
 async function readOptionalJson(file, log) {
   try {
@@ -188,8 +118,6 @@ async function readOptionalJson(file, log) {
  * @throws When the index is over BUDGET_BYTES gzipped.
  */
 export async function writeSearchIndex({
-  postsDir,
-  notesDir,
   snapshotDir,
   outFile,
   log = console.log,
@@ -203,8 +131,6 @@ export async function writeSearchIndex({
     log,
   )
   const entries = buildIndex({
-    posts: await readPosts(postsDir),
-    notes: notesDir ? await readPosts(notesDir) : [],
     items: Array.isArray(items) ? items : null,
     comics: comics && typeof comics === 'object' ? comics : null,
   })
@@ -240,8 +166,6 @@ function isEntryPoint() {
 if (isEntryPoint()) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
   await writeSearchIndex({
-    postsDir: path.join(root, 'posts'),
-    notesDir: path.join(root, 'notes'),
     snapshotDir: path.join(root, 'public', 'snapshot'),
     outFile: path.join(root, 'public', 'search-index.json'),
   })

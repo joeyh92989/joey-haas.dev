@@ -47,7 +47,7 @@ for (const path of routes) {
 
 // Keeps the known list honest: an entry whose rule no longer violates on its
 // route (in either theme) must be removed. One test per entry, and only for
-// routes this run covers (a build without /blog or /til has no such entries).
+// routes this run covers (a build without a route has no such entries).
 const covered = new Set(routes)
 for (const { route, ruleId } of KNOWN_A11Y.filter((e) =>
   covered.has(e.route),

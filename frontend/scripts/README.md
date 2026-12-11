@@ -43,7 +43,7 @@ strips, so they still make no API calls.
 
 ```bash
 npm run snapshot   # fetch from production into public/snapshot/ for local dev
-VITE_DAILY_SALT=local npm run build   # on Render: snapshot, vite build, prerender, then the RSS feed
+VITE_DAILY_SALT=local npm run build   # on Render: snapshot, vite build, prerender, then the changelog feed
 ```
 
 **Refreshing.** Every deploy refreshes the snapshot. Between deploys,
@@ -85,21 +85,18 @@ Tests: `snapshot-presence.test.mjs`.
 ## build-search-index.mjs
 
 **What and why.** It writes `public/search-index.json`, the site search's
-index of posts, public shelf items and comic series, which Vite copies into
+index of public shelf items and comic series, which Vite copies into
 `dist/`. Search runs entirely in the browser, so it works while the API
 sleeps. The static pages (`STATIC_PAGES` in `src/content/pages.js`) are
-bundled into the app instead, so the dialog always has them; only `/blog`,
-which exists only when a post is published, is written here.
+bundled into the app instead, so the dialog always has them.
 
 **What goes in.** Each entry is `{g, t, s, title, sub, href, cover?}`: the
 group, the normalized title and secondary text (`src/lib/normalize.js`, the
 same function the dialog applies to the query), and what the row shows.
-Posts carry their summary, tags and the optional `keywords:` frontmatter
-list (terms a post is about without saying them in its title). Drafts are
-skipped. Items come from `public/snapshot/items.json`; comic series from
+Items come from `public/snapshot/items.json`; comic series from
 `comics.json`, or from the comic items when that file is absent, never both.
 Covers are kept only when they are https. Without a snapshot the index holds
-pages and posts only, and the build carries on.
+pages only, and the build carries on.
 
 **Budget.** The script fails when the index is over 100 KB gzipped
 (`BUDGET_BYTES`), because the dialog fetches it whole on first open. It
@@ -114,10 +111,6 @@ and is gitignored.
 
 ## prerender.mjs
 
-`og-card.mjs` draws the link-preview card for each post and TIL note into
-`dist/og/<kind>/<slug>.png` (title, kind, date; glyph outlines from the @fontsource files via
-opentype.js, rasterised by sharp). A failed card logs and that page keeps `/og-card.png`.
-
 **What and why.** Crawlers and link previewers (Slack, iMessage, LinkedIn)
 mostly do not run JavaScript, so before this every URL previewed as "Joey
 Haas" with the site card. After `vite build`, it writes a copy of
@@ -127,11 +120,10 @@ description, canonical URL and Open Graph tags, plus `sitemap.xml` and
 app renders the page as before.
 
 **Routes.** The static pages (`/`, `/about`, `/projects`, `/shelf`,
-`/shelf/games`, `/shelf/next`, `/now`, `/colophon`, `/stats`, `/daily`, `/blog` while a post is published, and
-`/til` while a note is), every published post and note,
+`/shelf/games`, `/shelf/next`, `/now`, `/colophon`, `/stats`, `/daily`),
 every item in `dist/snapshot/items.json`, and a Year in review page
 for each year with a finish (`/shelf/year/<year>`). An item's preview image is its
-cover; a post's description is its first paragraph. Copy comes from
+cover. Copy comes from
 `src/content/`, so a wording change there reaches the previews.
 
 **Shelfle's pool floor.** When the build has a snapshot, `assertDailyPool`
@@ -160,11 +152,9 @@ rule, but it serves `shelf/next/index.html` only at `/shelf/next/`. At
 the site card (found in production on 2026-10-19, after #55). So
 `render.yaml` rewrites each prerendered path to its own `index.html` ahead of
 the catch-all, and `prerender-lib.test.mjs` fails unless the rules name
-exactly the static pages, the published posts and the published notes. There are no placeholders:
+exactly the static pages. There are no placeholders:
 a rewrite to a file the build did not write serves an **empty 200**, not the
-SPA (a `/blog/:slug` rule did this to `/blog/example`, a draft, on
-2026-10-19). So publishing or unpublishing a post or note means adding or removing
-its rule. Item, year and month pages (`/shelf/:slug`, `/shelf/year/:year`,
+SPA (seen on 2026-10-19). Item, year and month pages (`/shelf/:slug`, `/shelf/year/:year`,
 `/shelf/journal/:month`) change between deploys and stay on the catch-all;
 their prerendered heads are served only at the trailing-slash URL. So those
 routes carry `slash: true`, and `routeUrl` gives them the slash form in the
@@ -185,27 +175,14 @@ already keeps crawlers away from. Keep `ADMIN_ROUTES` in step with `App.jsx`.
 - `dist/index.html` is both the home page and the SPA fallback for every
   other path, so it keeps no canonical or `og:url`: an unknown path must not
   claim to be the home page.
-- The pure parts (routes, head, excerpt, sitemap) live in
+- The pure parts (routes, head, sitemap) live in
   `prerender-lib.mjs` and are tested in `prerender-lib.test.mjs`.
 
 ## generate-rss.mjs
 
-It writes two feeds: `dist/feed.xml` from `frontend/posts/` and
-`dist/til/feed.xml` from `frontend/notes/`, skipping drafts. Both are written
-by `writeFeed` in `markdown-lib.mjs`, so the two cannot drift apart in
-escaping or excerpting, and a missing `notes/` writes an empty channel.
-Each item carries the entry's first paragraph as plain text (`excerpt` in
-`prerender-lib.mjs`, the same one the prerendered description uses). It never
-renders HTML, so it can't disagree with the site about how a post renders.
-It runs after `vite build`, because it writes into `dist/`.
-
-## markdown-lib.mjs
-
-`readPublished(dir)` is the one reader of the markdown folders for the build
-scripts: published entries (`draft: true` skipped, as the plugin's production
-build does), newest first. `prerender.mjs` and `generate-rss.mjs` both use it,
-so they agree on what is published. `rssFeed` and `writeFeed` build the feeds.
-Tested in `markdown-lib.test.mjs`.
+It writes the changelog feed, `dist/changelog.xml`, from `frontend/changelog.md`
+(the 20 newest entries, `changelogFeed` in `prerender-lib.mjs`). It runs after
+`vite build`, because it writes into `dist/`.
 
 ## project-heroes.mjs
 
@@ -247,8 +224,6 @@ step.
 - `fetch-snapshot.test.mjs` runs `fetchSnapshot` against a stubbed API and a
   temporary folder: that nothing runs without an API URL, that bodies are
   written verbatim, and what a failed wake or a malformed body leaves behind.
-- `og-card.test.mjs` tests `og-card.mjs`'s pure parts (`escapeXml`,
-  `wrapTitle`, `cardSvg`) with a fake font measure, and the PNG render.
 - `render-headers.test.mjs` reads `render.yaml` and checks the static site's
   response headers (cache lifetimes, HSTS, referrer and permissions policy).
 

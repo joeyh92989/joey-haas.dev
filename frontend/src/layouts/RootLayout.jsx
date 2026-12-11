@@ -11,8 +11,6 @@ import { Outlet, useLocation } from 'react-router'
 import RouteErrorBoundary from '../components/RouteErrorBoundary.jsx'
 import SiteFooter from '../components/SiteFooter.jsx'
 import SiteMast from '../components/SiteMast.jsx'
-import { notes } from '../content/notes.js'
-import { posts } from '../content/posts.js'
 import { spine } from '../content/spine.js'
 import { moreItems } from '../lib/navMore.js'
 import { apiFetch } from '../lib/api.js'
@@ -108,20 +106,16 @@ function isWideRoute(pathname) {
 }
 
 /**
- * The nav, in order. Blog is listed only while a published post exists:
- * production builds compile drafts to null, so a repo of drafts would
- * otherwise put a nav item in front of an empty page.
+ * The nav, in order.
  *
- * @param {boolean} hasPosts Whether any post is published.
  * @returns {{to: string, label: string, end?: boolean, also?: string[]}[]}
  */
-function navItems(hasPosts) {
+function navItems() {
   return [
     { to: '/', label: 'Home', end: true },
     { to: '/about', label: 'About' },
     { to: '/projects', label: 'Projects' },
     { to: spine.path, label: spine.name, also: [spine.tabs.daily.to] },
-    ...(hasPosts ? [{ to: '/blog', label: 'Blog' }] : []),
   ]
 }
 
@@ -301,8 +295,8 @@ export default function RootLayout() {
       <SiteMast
         theme={theme}
         onToggleTheme={toggleTheme}
-        items={navItems(posts.length > 0)}
-        more={moreItems({ hasNotes: notes.length > 0 })}
+        items={navItems()}
+        more={moreItems()}
         onOpenSearch={() => setSearchOpen(true)}
         onPreloadSearch={preloadSearch}
         searchOpen={searchOpen}
@@ -341,7 +335,7 @@ export default function RootLayout() {
         </RouteErrorBoundary>
       </main>
 
-      <SiteFooter signedIn={Boolean(signedIn)} hasNotes={notes.length > 0} />
+      <SiteFooter signedIn={Boolean(signedIn)} />
     </div>
   )
 }

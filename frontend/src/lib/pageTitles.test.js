@@ -21,7 +21,6 @@ const titles = titleLookup([
     href: '/shelf/saga/',
     id: '0b7c6f3e-2222-4c1c-9a50-000000000002',
   },
-  { g: 'posts', title: 'A post', href: '/blog/a-post' },
 ])
 
 describe('pageName', () => {
@@ -88,7 +87,6 @@ describe('pageName', () => {
     expect(
       pageName(titles, '/shelf/0b7c6f3e-9999-4c1c-9a50-000000000009'),
     ).toBe('/shelf/0b7c6f3e-9999-4c1c-9a50-000000000009')
-    expect(pageName(titles, '/blog/a-post')).toBe('/blog/a-post')
     expect(pageName(titles, '/old-page')).toBe('/old-page')
   })
 })

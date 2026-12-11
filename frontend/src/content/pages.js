@@ -7,7 +7,6 @@
  * clipped where its source is prose rather than a one-liner (What's next's
  * lede). The palette truncates by CSS. A new public
  * page needs its row here and a rewrite in render.yaml (see CLAUDE.md).
- * `/blog` is only listed while there are published posts.
  */
 import { clip } from '../lib/clip.js'
 import { daily } from './daily.js'
@@ -114,22 +113,6 @@ export const STATIC_PAGES = [
   ]),
 ]
 
-/** The blog index's row, listed only when there are published posts. */
-export const BLOG_PAGE = row(
-  '/blog',
-  'Blog',
-  `Blog · ${profile.name}`,
-  `Posts by ${profile.name} on software, payments systems and building ${spine.name}, the tracker behind this site.`,
-)
-
-/** /til, listed (and prerendered) only while a note is published. */
-export const TIL_PAGE = row(
-  '/til',
-  'TIL',
-  `TIL · ${profile.name}`,
-  `Short notes by ${profile.name}: things learned while building this site.`,
-)
-
 /**
  * Search-only entries: places a visitor looks for that are not prerendered
  * pages (the resume file, the contact line on About), so they stay out of
@@ -141,11 +124,6 @@ export const SEARCH_ONLY_PAGES = [
 ]
 
 /** What search lists: the static pages and the search-only entries. */
-export function searchPages(hasPosts) {
-  return [...staticPages(hasPosts), ...SEARCH_ONLY_PAGES]
-}
-
-/** The static pages to list, given whether any post is published. */
-export function staticPages(hasPosts) {
-  return hasPosts ? [...STATIC_PAGES, BLOG_PAGE] : STATIC_PAGES
+export function searchPages() {
+  return [...STATIC_PAGES, ...SEARCH_ONLY_PAGES]
 }

@@ -28,6 +28,10 @@ PR #773
 Two agents on one branch: `git add -A` swept the other's half-done files into a commit, and `pull --rebase` refused with a dirty tree. Stage files by path, commit, then `pull --rebase`, and give each agent disjoint files.
 docs/planning/2026-12-06-shelf3d-bookcase-design.md
 
+### 2026-12-06 · lesson · Removing a render.yaml route means deleting its live row before merge
+Blueprint sync never deletes a route, and a leftover rewrite to a file the build stopped writing serves an empty 200 ahead of any new redirect, so Deploy API's smoke goes red. List the static site's rules (`GET /v1/services/<id>/routes`; #770 found 8, not the 9 the plan guessed) and delete the stale ones (`DELETE …/routes/<routeId>`, or the dashboard) before merging: until the new build is live, those paths fall to the SPA catch-all.
+PR #770 · docs/planning/2026-12-06-remove-blog-til-design.md
+
 ### 2026-12-04 · lesson · Verify a push, don't report it
 #736's review fixes were reported pushed but the branch-guard hook had blocked a chained `cd … && git push origin HEAD`, so CI ran the old code and lint went red. Push with `git -C <worktree> push origin HEAD:<branch>` and confirm with `git rev-parse origin/<branch>` before saying so.
 PR #736

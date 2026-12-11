@@ -246,9 +246,6 @@ export default function HowItWorks() {
         </Stop>
       ))}
       <p className={`tour-closing ${TOUR_CLOSING}`}>
-        <Link to={copy.closing.longVersion.to}>
-          {copy.closing.longVersion.label}
-        </Link>
         <a href={copy.closing.source.href}>{copy.closing.source.label}</a>
         <Link to={copy.closing.shelf.to}>{copy.closing.shelf.label}</Link>
       </p>

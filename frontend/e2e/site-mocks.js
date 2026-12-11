@@ -31,7 +31,7 @@ export const analytics = (range) => {
       { value: '/', count: 456789 },
       {
         value:
-          '/blog/a-very-long-post-slug-about-design-systems-focus-rings-and-horizontal-overflow-on-phones',
+          '/shelf/a-very-long-item-slug-about-design-systems-focus-rings-and-horizontal-overflow-on-phones',
         count: 123456,
       },
       { value: '/projects', count: 23456 },

@@ -15,10 +15,9 @@ import { LOAD_ERROR, WAKING } from './status.js'
  * names and API fields such as `catalogue` keep their spelling, since
  * renaming them would break links and the API contract.
  */
-/** The tour, and the post it shortens: the post is the long version. */
+/** The tour. */
 const links = {
   post: { to: '/shelf/how', label: 'Tour' },
-  longVersion: { to: '/blog/how-my-shelf-works', label: 'The long version' },
   source: { href: profile.repo, label: 'Source' },
 }
 
@@ -341,7 +340,6 @@ export const spine = {
       },
     ],
     closing: {
-      longVersion: links.longVersion,
       source: { href: profile.repo, label: 'Source on GitHub' },
       shelf: { to: '/shelf', label: 'Back to the shelf' },
     },

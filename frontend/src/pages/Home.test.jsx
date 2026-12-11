@@ -5,23 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { profile } from '../content/profile.js'
 import Home from './Home.jsx'
 
-const content = vi.hoisted(() => ({ posts: [] }))
-vi.mock('../content/posts.js', () => content)
 const changes = vi.hoisted(() => ({ CHANGELOG: [] }))
 vi.mock('../content/changelog.js', () => changes)
 const snapshots = vi.hoisted(() => ({ items: null }))
 vi.mock('../lib/snapshot.js', () => ({
   readSnapshot: vi.fn(async (name) => snapshots[name]),
 }))
-
-const POST = {
-  slug: 'how-my-shelf-works',
-  frontmatter: {
-    title: 'How Spine works',
-    date: '2026-10-02',
-    summary: 'What it is, and the one rule.',
-  },
-}
 
 const entry = (lines) => ({ date: '2026-10-02', lines })
 
@@ -47,7 +36,6 @@ function facts() {
 }
 
 afterEach(() => {
-  content.posts.length = 0
   changes.CHANGELOG.length = 0
   snapshots.items = null
 })
@@ -158,12 +146,19 @@ describe('Home', () => {
     expect(glance.querySelector('dl.glance-facts')).not.toBeNull()
   })
 
+  it('lays two Work cards in two desktop columns, not three', () => {
+    renderHome()
+    const work = screen.getByRole('region', { name: 'Work' })
+    const list = within(work).getAllByRole('listitem')[0].parentElement
+    expect(list.className).toContain('min-[981px]:grid-cols-2')
+    expect(list.className).not.toContain('min-[981px]:grid-cols-3')
+  })
+
   it('numbers the Work records, decoratively, in order', () => {
-    content.posts.push(POST)
     renderHome()
     const work = screen.getByRole('region', { name: 'Work' })
     const items = within(work).getAllByRole('listitem')
-    expect(items).toHaveLength(3)
+    expect(items).toHaveLength(2)
     items.forEach((item, i) => {
       const number = item.querySelector('[data-strip] [aria-hidden="true"]')
       expect(number).toHaveTextContent(`No. 00${i + 1}`)
@@ -273,7 +268,6 @@ describe('Home', () => {
   })
 
   it('links the work cards, and keeps their text off the accent', () => {
-    content.posts.push(POST)
     renderHome()
     const work = within(
       screen.getByRole('region', { name: 'Work' }),
@@ -282,14 +276,10 @@ describe('Home', () => {
       '/projects',
       '/shelf',
       '/colophon',
-      '/blog/how-my-shelf-works',
     ])
     for (const card of document.querySelectorAll('[data-slot="card"]')) {
       expect(card.querySelector('[class*="accent"]')).toBeNull()
     }
-    expect(
-      screen.getByText('What it is, and the one rule.'),
-    ).toBeInTheDocument()
   })
 
   it('has no writing card while nothing is published', () => {

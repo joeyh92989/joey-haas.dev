@@ -14,7 +14,6 @@ import StatusMark from '../components/StatusMark.jsx'
 import { buttonVariants } from '../components/ui/button-variants.js'
 import { homeExperience } from '../content/experience.js'
 import { CHANGELOG } from '../content/changelog.js'
-import { posts } from '../content/posts.js'
 import { profile } from '../content/profile.js'
 import { projects } from '../content/projects.js'
 import { spine } from '../content/spine.js'
@@ -57,7 +56,6 @@ function lastShipped(entry) {
  */
 export default function Home() {
   usePageTitle('Joey Haas · Senior software engineer, Denver')
-  const [latest] = posts
   const [playing, setPlaying] = useState([])
 
   useEffect(() => {
@@ -88,16 +86,6 @@ export default function Home() {
       title: 'This site',
       summary: thisSite.summary,
     },
-    ...(latest
-      ? [
-          {
-            to: `/blog/${latest.slug}`,
-            label: 'Blog',
-            title: latest.frontmatter.title,
-            summary: latest.frontmatter.summary,
-          },
-        ]
-      : []),
   ]
   const shipped = lastShipped(CHANGELOG[0])
   const facts = [
@@ -193,7 +181,11 @@ export default function Home() {
           </Link>
         </div>
         <ul
-          className="m-0 grid list-none grid-cols-1 items-start gap-5 p-0 min-[981px]:grid-cols-3"
+          className={`m-0 grid list-none grid-cols-1 items-start gap-5 p-0 ${
+            records.length >= 3
+              ? 'min-[981px]:grid-cols-3'
+              : 'min-[981px]:grid-cols-2'
+          }`}
           role="list"
         >
           {records.map((record, i) => (

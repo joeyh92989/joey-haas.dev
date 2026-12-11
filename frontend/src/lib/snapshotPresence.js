@@ -3,7 +3,7 @@
 /**
  * Whether Games and Comics have anything to show, decided at build time
  * from the snapshot (`scripts/snapshot-presence.mjs`, injected by
- * `vite.config.js`). A static fact, like `hasNotes`: no
+ * `vite.config.js`). A static fact, like the nav's own links: no
  * request, so the Comics tab never flashes.
  *
  * Only a snapshot that was written and is empty hides a link. Dev, tests and
