@@ -484,6 +484,24 @@ describe('nightlyJobs', () => {
     expect(moved.summary).toBe(
       '2 days re-planned for the weather, 1 day pinned with a weather note',
     )
+    const pinnedOnly = closetRow('closet-week', {
+      week: night({ pinned_notes: 1, note: null }),
+    })
+    expect([pinnedOnly.state, pinnedOnly.summary]).toEqual([
+      'ok',
+      '1 day pinned with a weather note',
+    ])
+    const heldNone = closetRow('closet-week', {
+      week: night({
+        moved: 2,
+        replanned: 0,
+        note: 'No re-planned day held up',
+      }),
+    })
+    expect([heldNone.stateWords, heldNone.summary]).toEqual([
+      'degraded',
+      'No re-planned day held up',
+    ])
     const planning = closetRow('closet-week', {
       week: night({
         acted: true,

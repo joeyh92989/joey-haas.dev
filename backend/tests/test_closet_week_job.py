@@ -9,7 +9,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from starlette.middleware.sessions import SessionMiddleware
 
 import weather
@@ -151,6 +151,7 @@ async def test_not_the_night_before_plan_day_only_writes_status(
         "days_rules",
         "replanned",
         "pinned_notes",
+        "moved",
         "model",
         "call_failed",
         "note",
@@ -736,3 +737,162 @@ async def test_swapping_a_pinned_day_keeps_its_weather_note(sessionmaker_for_tes
     assert swapped.status_code == 200
     row, kept = await weather_notes(factory, 3)
     assert row.body["lead"]["swapped"] is True and kept == note
+
+
+# --- review fixes (#561) ---------------------------------------------------
+
+
+class NamedTopProvider(WeekProvider):
+    """The week answer with every top swapped for the garment whose subtype is
+    `top_name` (the prompt shows the subtype), when `top_name` is listed."""
+
+    def __init__(self, top_name, **kwargs):
+        super().__init__(**kwargs)
+        self.top_name = top_name
+
+    async def complete_json(self, prompt, schema, images=None, **kwargs):
+        answer = await super().complete_json(prompt, schema, images, **kwargs)
+        garments = {
+            int(m.group(1)): (m.group(2), m.group(3))
+            for m in re.finditer(r"^(\d+)\. (\w+): (.*)$", prompt, re.MULTILINE)
+        }
+        target = next(
+            (
+                n
+                for n, (slot, text) in garments.items()
+                if slot == "top" and text.startswith(self.top_name)
+            ),
+            None,
+        )
+        assert target is not None
+        for day in answer["days"]:
+            for outfit in day["outfits"]:
+                outfit["indices"] = [
+                    target if garments[i][0] == "top" else i for i in outfit["indices"]
+                ]
+        return answer
+
+
+async def name_tops(factory):
+    """Show each top's name as its subtype, so the prompt can tell them apart."""
+    async with factory() as session:
+        for garment in await session.scalars(
+            select(Garment).where(Garment.category == GarmentCategory.TOP)
+        ):
+            garment.subtype = garment.name
+        await session.commit()
+
+
+async def top_names(factory):
+    async with factory() as session:
+        names = {str(g.id): g.name for g in await session.scalars(select(Garment))}
+    return {
+        r.day: next(
+            names[g["id"]] for g in r.body["lead"]["garments"] if g["slot"] == "top"
+        )
+        for r in await rows(factory)
+    }
+
+
+async def test_a_replanned_day_that_takes_a_later_top_moves_that_day_on(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    await seed_week(factory)
+    await name_tops(factory)
+    async with week_client(factory, WeekProvider()) as client:
+        await client.post("/api/closet/jobs/week")
+    before = await top_names(factory)
+    wednesday, thursday = START + timedelta(days=2), START + timedelta(days=3)
+    await seed_forecast(factory, 2, 20, 30)
+    held: list[int] = []
+
+    async def open_transactions():
+        async with factory() as session:
+            held.append(
+                (
+                    await session.execute(
+                        text(
+                            "select count(*) from pg_stat_activity where "
+                            "datname = current_database() and pid <> "
+                            "pg_backend_pid() and state like 'idle in transaction%'"
+                        )
+                    )
+                ).scalar_one()
+            )
+
+    provider = NamedTopProvider(before[thursday], during=open_transactions)
+    body = await night(factory, provider)
+    assert held == [0]
+    assert body["replanned"] == 1
+    after = await top_names(factory)
+    assert after[wednesday] == before[thursday]
+    assert after[thursday] != before[thursday]
+    days = [d for d in sorted(after) if d > MONDAY]  # the past is not re-planned
+    for i, first in enumerate(days):
+        for second in days[i + 1 :]:
+            if (second - first).days <= 5:
+                assert after[first] != after[second], (first, second)
+    # Only the moved day is the model's: the day moved on is a rule pick.
+    found = {r.day: r for r in await rows(factory)}
+    assert found[wednesday].body["picked_by"] == "full"
+    assert found[thursday].body["picked_by"] != "full"
+
+
+async def test_unpinning_a_day_clears_its_weather_note(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    await pin_day(factory, 3)
+    await seed_forecast(factory, 3, 10, 20)
+    await night(factory, WeekProvider())
+    assert (await weather_notes(factory, 3))[1]
+    async with week_client(factory, WeekProvider()) as client:
+        response = await client.post(
+            f"/api/closet/plans/{(START + timedelta(days=3)).isoformat()}/pin",
+            json={"pinned": False},
+        )
+    assert response.status_code == 200
+    row, notes = await weather_notes(factory, 3)
+    assert row.state == OutfitPlanState.PROJECTED
+    assert notes == [] and "notes" not in row.body
+
+
+async def test_the_nightly_check_clears_a_weather_note_off_a_projected_day(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    async with factory() as session:
+        row = await session.get(
+            OutfitPlan, (START + timedelta(days=3), "office", False)
+        )
+        row.body = {
+            **row.body,
+            "notes": ["Top repeats", "9 degrees colder than when you pinned this"],
+        }
+        await session.commit()
+    await night(factory, WeekProvider())
+    row, notes = await weather_notes(factory, 3)
+    assert notes == [] and row.body["notes"] == ["Top repeats"]
+
+
+async def test_a_night_with_pinned_notes_only_reads_that_alone(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    await pin_day(factory, 3)
+    await seed_forecast(factory, 3, 10, 20)
+    body = await night(factory, WeekProvider())
+    assert (body["pinned_notes"], body["moved"], body["note"]) == (1, 0, None)
+    assert (await status(factory))["note"] is None
+
+
+async def test_moves_that_did_not_hold_up_are_counted_as_moved(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    await seed_forecast(factory, 2, 20, 30)
+    provider = WeekProvider(mutate=lambda days: [])
+    body = await night(factory, provider)
+    assert (body["moved"], body["replanned"]) == (1, 0)
+    assert body["note"]

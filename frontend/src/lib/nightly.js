@@ -247,7 +247,8 @@ function weekRun(run) {
   if (run.ok === false) return { ...base, state: 'failed', note: run.note }
   const replanned = run.replanned ?? 0
   const pinned = run.pinned_notes ?? 0
-  if (!run.acted && !replanned && !pinned && !run.call_failed)
+  const moved = run.moved ?? 0
+  if (!run.acted && !replanned && !pinned && !moved && !run.call_failed)
     return { ...base, state: 'idle', note: run.note || 'Not planning night' }
   const parts = []
   if (run.acted)
@@ -265,6 +266,10 @@ function weekRun(run) {
   // The run finished but the model call failed and no day was ranked: a
   // warning (the jobs table's middle state), not an ok night.
   if (run.call_failed && !run.days_full && !replanned)
+    return { ...base, state: 'ok', degraded: true, note }
+  // Days whose weather moved, and none of them re-planned: the plans stand,
+  // but the night did not do what it set out to.
+  if (!run.acted && moved && !replanned)
     return { ...base, state: 'ok', degraded: true, note }
   return { ...base, state: 'ok', note }
 }
