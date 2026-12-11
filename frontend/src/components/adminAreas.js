@@ -85,7 +85,11 @@ export const ADMIN_AREAS = [
       { to: '/admin/closet/week', label: 'Week' },
       { to: '/admin/closet', label: 'Closet' },
       { to: '/admin/closet/add', label: 'Add', badge: 'intake.closet' },
-      { to: '/admin/closet/review', label: 'Review' },
+      {
+        to: '/admin/closet/review',
+        label: 'Review',
+        also: ['/admin/closet/insights'],
+      },
       { to: '/admin/closet/profile', label: 'Profile' },
     ],
   },

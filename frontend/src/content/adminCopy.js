@@ -484,6 +484,7 @@ export const adminCopy = {
     usualWeek: 'The usual week',
   },
   closetReview: {
+    seeInsights: 'See insights',
     dismiss: 'Dismiss',
     dueBack: 'Due back',
     listedForSale: 'Listed for sale',

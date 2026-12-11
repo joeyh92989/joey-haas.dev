@@ -178,6 +178,7 @@ const TITLES = [
   ['/admin/closet/today', 'Today · Admin · Joey Haas'],
   ['/admin/closet/week', 'This week · Admin · Joey Haas'],
   ['/admin/closet/review', 'Review · Admin · Joey Haas'],
+  ['/admin/closet/insights', 'Closet insights · Admin · Joey Haas'],
   ['/admin/closet/profile', 'Profile · Admin · Joey Haas'],
   ['/admin/closet/7', 'Garment · Admin · Joey Haas'],
   ['/admin/no-such-page', 'Not found · Joey Haas'],

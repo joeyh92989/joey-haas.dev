@@ -68,6 +68,7 @@ export const ADMIN_ROUTES = [
   '/admin/closet/today',
   '/admin/closet/week',
   '/admin/closet/review',
+  '/admin/closet/insights',
   '/admin/closet/add',
 ]
 

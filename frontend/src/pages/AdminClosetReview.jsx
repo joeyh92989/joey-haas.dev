@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useOutletContext } from 'react-router'
+import { Link, useOutletContext } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import ReviewDeck from '../components/ReviewDeck.jsx'
@@ -462,6 +462,11 @@ export default function AdminClosetReview() {
               detail="this year"
             />
           </StatTiles>
+          <p className="m-0 mb-4">
+            <Link to="/admin/closet/insights">
+              {adminCopy.closetReview.seeInsights}
+            </Link>
+          </p>
 
           {card ? (
             <ReviewDeck

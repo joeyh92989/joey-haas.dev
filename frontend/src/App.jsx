@@ -56,6 +56,9 @@ const AdminClosetProfile = lazy(() => import('./pages/AdminClosetProfile.jsx'))
 const AdminClosetToday = lazy(() => import('./pages/AdminClosetToday.jsx'))
 const AdminClosetWeek = lazy(() => import('./pages/AdminClosetWeek.jsx'))
 const AdminClosetReview = lazy(() => import('./pages/AdminClosetReview.jsx'))
+const AdminClosetInsights = lazy(
+  () => import('./pages/AdminClosetInsights.jsx'),
+)
 const AdminGarment = lazy(() => import('./pages/AdminGarment.jsx'))
 const PlayNext = lazy(() => import('./pages/PlayNext.jsx'))
 
@@ -249,6 +252,7 @@ export default function App() {
           {/* A static path outranks `closet/:id` below. */}
           <Route path="closet/week" element={<AdminClosetWeek />} />
           <Route path="closet/review" element={<AdminClosetReview />} />
+          <Route path="closet/insights" element={<AdminClosetInsights />} />
           {/* The static `add` outranks `:id` in react-router's ranking. */}
           <Route path="collection/add" element={<AdminAdd />} />
           <Route path="collection/add/new/:kind" element={<AdminNewBatch />} />

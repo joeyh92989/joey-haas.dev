@@ -148,6 +148,17 @@ afterEach(() => {
 })
 
 describe('AdminClosetReview', () => {
+  it('links to the insights page under the figures', async () => {
+    stub({ 'GET /api/closet/review': review() })
+    renderPage()
+    const link = await screen.findByRole('link', { name: 'See insights' })
+    expect(link).toHaveAttribute('href', '/admin/closet/insights')
+    const tiles = screen.getByRole('group', { name: 'Closet figures' })
+    expect(
+      tiles.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
   it('shows the banner, the tiles and the first card of the deck', async () => {
     stub({ 'GET /api/closet/review': review() })
     const setClosetReview = renderPage()
