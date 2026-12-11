@@ -17,6 +17,7 @@ const ROUTES = [
   '/admin/closet/week',
   '/admin/closet/week?view=whatif',
   '/admin/closet/review',
+  '/admin/closet/insights',
   '/admin/closet/profile',
   '/admin/closet/add',
   '/admin/closet/a',

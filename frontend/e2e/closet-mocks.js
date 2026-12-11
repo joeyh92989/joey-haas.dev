@@ -13,6 +13,77 @@ import { WHATIF } from '../src/testing/whatIfFixture.js'
 const PIXEL =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAHnOcQAAAAABJRU5ErkJggg=='
 
+/** One synthetic body of GET /api/closet/insights (backend InsightsOut). */
+const INSIGHTS_ROW = (id, name, category, price, wears) => ({
+  id,
+  name,
+  category,
+  primary_color: 'navy',
+  price,
+  wears,
+  per_wear: (Number(price) / wears).toFixed(2),
+})
+const INSIGHTS = {
+  window: 30,
+  as_of: '2026-12-11',
+  cost_per_wear: {
+    best: [
+      INSIGHTS_ROW('a', 'Navy oxford shirt', 'top', '48.00', 96),
+      INSIGHTS_ROW('b', 'Grey chinos', 'bottom', '60.00', 81),
+    ],
+    worst: [
+      INSIGHTS_ROW('c', 'Wool overcoat', 'outer', '180.00', 2),
+      INSIGHTS_ROW('d', 'Beige scarf', 'accessory', '40.00', 2),
+    ],
+    priced: 4,
+    unpriced: 3,
+  },
+  rotation: { worn: 31, active: 64, ratio: 0.484 },
+  distribution: {
+    by_category: [
+      { key: 'top', count: 22 },
+      { key: 'unknown', count: 1 },
+    ],
+    by_color: [
+      { key: 'navy', count: 13 },
+      { key: 'unknown', count: 2 },
+    ],
+  },
+  worn: {
+    most: [
+      { id: 'b', name: 'Grey chinos', category: 'bottom', wears_365: 58 },
+      { id: 'a', name: 'Navy oxford shirt', category: 'top', wears_365: 41 },
+    ],
+    least: [
+      { id: 'c', name: 'Wool overcoat', category: 'outer', wears_365: 0 },
+      { id: 'd', name: 'Beige scarf', category: 'accessory', wears_365: 1 },
+    ],
+  },
+  unworn: { value: '412.50', priced: 5, unpriced: 9 },
+  gaps: {
+    plans_read: 26,
+    plans_skipped: 4,
+    rows: [
+      {
+        slot: 'mid',
+        occasion: 'office',
+        band: '35-49',
+        count: 7,
+        top_stage: { rule: 'formality', removed: 5 },
+        relaxed: 6,
+      },
+      {
+        slot: 'accessory',
+        occasion: 'date',
+        band: 'under 35',
+        count: 1,
+        top_stage: null,
+        relaxed: 0,
+      },
+    ],
+  },
+}
+
 export function garment(id, name, fields = {}) {
   return {
     id,
@@ -648,6 +719,7 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
       return json(server.read(day))
     }
     if (pathname === '/api/closet/review') return json(REVIEW)
+    if (pathname === '/api/closet/insights') return json(INSIGHTS)
     if (pathname === '/api/closet/candidates')
       return json({
         candidates: [
