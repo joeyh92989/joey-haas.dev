@@ -13,7 +13,6 @@ import SiteFooter from '../components/SiteFooter.jsx'
 import SiteMast from '../components/SiteMast.jsx'
 import { notes } from '../content/notes.js'
 import { posts } from '../content/posts.js'
-import { trips } from '../content/trips.js'
 import { spine } from '../content/spine.js'
 import { moreItems } from '../lib/navMore.js'
 import { apiFetch } from '../lib/api.js'
@@ -109,22 +108,19 @@ function isWideRoute(pathname) {
 }
 
 /**
- * The nav, in order. Blog is listed only while a published post exists,
- * and Travel only while a published trip does: production builds compile
- * drafts to null, so a repo of drafts would otherwise put a nav item in
- * front of an empty page.
+ * The nav, in order. Blog is listed only while a published post exists:
+ * production builds compile drafts to null, so a repo of drafts would
+ * otherwise put a nav item in front of an empty page.
  *
  * @param {boolean} hasPosts Whether any post is published.
- * @param {boolean} [hasTrips] Whether any trip is published.
  * @returns {{to: string, label: string, end?: boolean, also?: string[]}[]}
  */
-function navItems(hasPosts, hasTrips = false) {
+function navItems(hasPosts) {
   return [
     { to: '/', label: 'Home', end: true },
     { to: '/about', label: 'About' },
     { to: '/projects', label: 'Projects' },
     { to: spine.path, label: spine.name, also: [spine.tabs.daily.to] },
-    ...(hasTrips ? [{ to: '/travel', label: 'Travel' }] : []),
     ...(hasPosts ? [{ to: '/blog', label: 'Blog' }] : []),
   ]
 }
@@ -305,7 +301,7 @@ export default function RootLayout() {
       <SiteMast
         theme={theme}
         onToggleTheme={toggleTheme}
-        items={navItems(posts.length > 0, trips.length > 0)}
+        items={navItems(posts.length > 0)}
         more={moreItems({ hasNotes: notes.length > 0 })}
         onOpenSearch={() => setSearchOpen(true)}
         onPreloadSearch={preloadSearch}
@@ -348,7 +344,6 @@ export default function RootLayout() {
       <SiteFooter
         signedIn={Boolean(signedIn)}
         hasNotes={notes.length > 0}
-        hasTrips={trips.length > 0}
       />
     </div>
   )

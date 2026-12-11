@@ -21,12 +21,10 @@ const FOOTER_P =
  * @param {boolean} props.signedIn Whether the admin session check passed.
  * @param {boolean} [props.hasNotes] Whether a TIL note is published; the
  *   link waits for one, as the masthead's Blog item waits for a post.
- * @param {boolean} [props.hasTrips] Whether a trip is published, likewise.
  */
 export default function SiteFooter({
   signedIn,
   hasNotes = false,
-  hasTrips = false,
 }) {
   return (
     <footer className="site-footer mt-12 border-t border-t-border pt-6 pb-8 text-[0.8125rem]">
@@ -38,11 +36,6 @@ export default function SiteFooter({
           {hasNotes && (
             <>
               &middot; <Link to="/til">TIL</Link>{' '}
-            </>
-          )}
-          {hasTrips && (
-            <>
-              &middot; <Link to="/travel">Travel</Link>{' '}
             </>
           )}
           &middot; <Link to="/colophon">Colophon</Link> &middot;{' '}

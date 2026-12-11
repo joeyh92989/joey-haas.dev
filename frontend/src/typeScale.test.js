@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { runCell } from './components/comicClasses.js'
-import { DRAWN_MAP_SEA_LABEL } from './components/travelClasses.js'
 import { readCss } from './testing/readCss.js'
 
 // Read from disk (testing/readCss.js): Vitest stubs CSS imports.
@@ -20,10 +19,6 @@ const EXEMPT = {}
 // The run cells' tick and cross (0.5rem, 0.5625rem; decoration, the cell's
 // name carries the state) are utilities now (comicClasses.js); the test
 // below pins their sizes.
-
-// The drawn map's sea label (11px italic, inside a drawing that carries its
-// accessible name on the SVG) is a utility now (travelClasses.js); the test
-// below pins its size.
 
 // The intake demo's drawn spines (0.625 to 0.4375rem) are utilities now
 // (intakeDemoClasses.js); intakeStyles.test.js pins their sizes.
@@ -65,12 +60,6 @@ describe('type scale', () => {
       loose.push(`${selector}: ${text}`)
     }
     expect(loose).toEqual([])
-  })
-
-  it("keeps the drawn map's sea label at 11px, the one size off the scale", () => {
-    expect(DRAWN_MAP_SEA_LABEL.split(' ')).toContain(
-      '[font:italic_400_11px_var(--font-display)]',
-    )
   })
 
   it("keeps the run cells' tick and cross small, as the old rules drew them", () => {

@@ -8,7 +8,6 @@ import { POSTER_DIMMED } from './components/shelf-classes.js'
 import { STAT_DETAIL } from './components/overview-classes.js'
 import { segmentLink } from './components/adminShellClasses.js'
 import { tileClass } from './components/comicClasses.js'
-import { DRAWN_MAP_PIN, TRIP_CARD } from './components/travelClasses.js'
 import { WRAP_DATE } from './components/wrapUpClasses.js'
 import { PACK_INPUT } from './components/closetReviewClasses.js'
 
@@ -66,9 +65,7 @@ describe('#598 follow-ups', () => {
     expect(link.textContent).toBe('In stores now 2')
   })
 
-  it('does not underline a hovered card, tile or map pin', () => {
-    expect(tokens(TRIP_CARD)).toContain('[&:hover]:no-underline')
-    expect(tokens(DRAWN_MAP_PIN)).toContain('[&:hover]:no-underline')
+  it('does not underline a hovered tile', () => {
     expect(tokens(tileClass({ state: 'owned', link: true }))).toContain(
       '[&:hover]:no-underline',
     )

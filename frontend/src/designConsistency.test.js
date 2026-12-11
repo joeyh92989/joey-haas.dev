@@ -227,7 +227,6 @@ describe('shared component rules', () => {
     'pages/Projects.jsx',
     'pages/Til.jsx',
     'pages/TilNote.jsx',
-    'pages/Trip.jsx',
   ]
 
   it('keeps cn, Button, Card and Base UI out of the eager files', () => {
