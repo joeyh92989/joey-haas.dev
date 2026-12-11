@@ -7,7 +7,7 @@ import os
 import re
 import uuid
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -422,3 +422,34 @@ async def test_worn_ids_are_listed_once_in_order(sessionmaker_for_test):
         [ids["chinos"], ids["top 0"], ids["chinos"], ids["top 0"]],
     )
     assert [g["name"] for g in tue["worn"]] == ["chinos", "top 0"]
+
+
+async def _name_a_hamper_piece(factory, state):
+    """Plan today, set the row's state, and put its top in the hamper."""
+    await seed_week(factory)
+    async with client_for(factory, no_model=True) as client:
+        assert (await plan_week(client, 0, 1)).status_code == 200
+        if state == "pinned":
+            await client.post(f"/api/closet/plans/{iso(0)}/pin", json={"pinned": True})
+    async with factory() as session:
+        row = (await session.scalars(select(OutfitPlan))).one()
+        if state == "worn":
+            row.state = OutfitPlanState.WORN
+        top = next(g["id"] for g in row.body["lead"]["garments"] if g["slot"] == "top")
+        garment = await session.get(Garment, uuid.UUID(top))
+        garment.in_hamper_since = datetime(2026, 11, 9, 20, tzinfo=UTC)
+        await session.commit()
+
+
+@pytest.mark.parametrize(
+    ("state", "stale"),
+    [("projected", "laundry"), ("pinned", "laundry"), ("worn", None)],
+)
+async def test_a_row_naming_a_hamper_piece_reads_stale_laundry(
+    sessionmaker_for_test, state, stale
+):
+    await _name_a_hamper_piece(sessionmaker_for_test, state)
+    async with read_client(sessionmaker_for_test) as client:
+        tue = by_day((await client.get("/api/closet/week")).json())[iso(0)]
+    assert tue["state"] == state
+    assert tue["stale"] == stale
