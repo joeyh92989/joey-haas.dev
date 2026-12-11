@@ -34,11 +34,15 @@ export default function SiteFooter({ signedIn }) {
         <p className={FOOTER_P}>
           <a href={`mailto:${profile.email}`}>{profile.email}</a>
           {' · '}
-          <a href={profile.github}>GitHub</a>
+          <a href={profile.github} rel={profile.linkRel}>
+            GitHub
+          </a>
           {profile.linkedin && (
             <>
               {' · '}
-              <a href={profile.linkedin}>LinkedIn</a>
+              <a href={profile.linkedin} rel={profile.linkRel}>
+                LinkedIn
+              </a>
             </>
           )}
           {' · '}

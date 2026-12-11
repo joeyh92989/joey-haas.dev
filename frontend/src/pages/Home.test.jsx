@@ -2,6 +2,7 @@ import '@testing-library/jest-dom'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { strayMf2Roots } from '../test-mf2.js'
 import { profile } from '../content/profile.js'
 import Home from './Home.jsx'
 
@@ -41,6 +42,33 @@ afterEach(() => {
 })
 
 describe('Home', () => {
+  it('marks the hero as an h-card: name and profile url, no email', () => {
+    renderHome()
+    const card = document.querySelector('.h-card')
+    expect(card).not.toBeNull()
+    expect(document.querySelectorAll('.h-card')).toHaveLength(1)
+    expect(card).toContainElement(screen.getByRole('heading', { level: 1 }))
+    expect(card.querySelector('.p-name')).toHaveTextContent('Joey Haas')
+    expect(card.querySelector('a.u-url')).toHaveAttribute(
+      'href',
+      profile.github,
+    )
+    expect(card.querySelector('.u-email')).toBeNull()
+    // No photo is on the hero, so none is claimed.
+    expect(card.querySelector('.u-photo')).toBeNull()
+  })
+
+  it('marks GitHub and LinkedIn as rel=me wherever they render', () => {
+    renderHome()
+    for (const href of [profile.github, profile.linkedin]) {
+      const links = [...document.querySelectorAll(`a[href="${href}"]`)]
+      expect(links.length).toBeGreaterThan(0)
+      for (const link of links) {
+        expect(link.getAttribute('rel').split(' ')).toContain('me')
+      }
+    }
+  })
+
   it('opens with the name as the one h1', () => {
     renderHome()
     expect(
@@ -312,5 +340,15 @@ describe('Home', () => {
       'href',
       '/resume.pdf',
     )
+  })
+
+  it('carries the site url first in the h-card and no h-* class but h-card', () => {
+    renderHome()
+    const card = document.querySelector('.h-card')
+    const first = card.querySelector('data.u-url.u-uid')
+    expect(first).toHaveAttribute('value', profile.siteUrl)
+    expect(card.querySelector('.u-url, .u-uid')).toBe(first)
+    // No Tailwind `h-full` and the like: mf2 would read them as a second root.
+    expect(strayMf2Roots(card)).toEqual([])
   })
 })

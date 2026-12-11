@@ -120,6 +120,11 @@ lists_title="$(curl -s -m 90 "$SITE_URL/shelf/lists" | grep -o '<title>[^<]*</ti
 check_equals "GET /shelf/lists has its own prerendered title" "$lists_title" "<title>Lists · My Shelf</title>"
 taste_title="$(curl -s -m 90 "$SITE_URL/shelf/taste" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/taste has its own prerendered title" "$taste_title" "<title>Taste Match · My Shelf</title>"
+# IndieWeb identity (#866): parsers that run no JS read the served HTML, so
+# the h-card and the rel="me" links must be in the prerendered file itself.
+home_html="$(curl -s -m 90 "$SITE_URL/")"
+home_mf="$(printf '%s' "$home_html" | grep -c -e '<div class="h-card" hidden>' -e '<link rel="me" href="https://github.com/')"
+check_equals "GET / serves its h-card and rel=me links without JS" "$home_mf" "2"
 shelf3d_title="$(curl -s -m 90 "$SITE_URL/shelf/3d" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/3d has its own prerendered title" "$shelf3d_title" "<title>3D shelf · My Shelf</title>"
 stats_title="$(curl -s -m 90 "$SITE_URL/stats" | grep -o '<title>[^<]*</title>')"

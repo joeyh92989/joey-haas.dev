@@ -31,6 +31,14 @@ describe('ContactLine', () => {
     )
   })
 
+  it('marks LinkedIn as rel=me and as the card url', () => {
+    mocks.linkedin = 'https://example.com/in/joey'
+    render(<ContactLine />)
+    const link = screen.getByRole('link', { name: 'LinkedIn' })
+    expect(link.getAttribute('rel').split(' ')).toContain('me')
+    expect(link).toHaveClass('u-url')
+  })
+
   it('drops the LinkedIn link when no URL is set', () => {
     mocks.linkedin = ''
     const { container } = render(<ContactLine />)
