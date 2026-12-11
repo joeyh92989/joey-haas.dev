@@ -60,6 +60,9 @@ class GarmentOut(BaseModel):
     image: str | None
     wears_12mo: int
     last_worn: date | None
+    # Laundry (#830): read-only here; only the hamper and laundry routes set them.
+    in_hamper_since: datetime | None
+    last_washed_on: date | None
 
 
 class GarmentCountsOut(BaseModel):
@@ -71,6 +74,28 @@ class GarmentCountsOut(BaseModel):
     packed: int
     listed: int
     gone: int
+    # Active and packed pieces in the hamper (#830).
+    in_hamper: int
+
+
+class LaundryOut(BaseModel):
+    """The pieces laundry day cleared and the day it stamped."""
+
+    ids: list[uuid.UUID]
+    washed_on: date
+    # What `POST /laundry/undo` must send back; a newer run makes it stale.
+    # Null when the hamper was empty: nothing to undo.
+    token: str | None
+
+
+class LaundryUndoIn(BaseModel):
+    ids: list[uuid.UUID]
+    token: str
+
+
+class LaundryUndoOut(BaseModel):
+    restored: list[uuid.UUID]
+    skipped: int
 
 
 class TemperatureFlagOut(BaseModel):

@@ -103,6 +103,9 @@ from closet_schemas import (
     GarmentListOut,
     GarmentOut,
     JobStatusOut,
+    LaundryOut,
+    LaundryUndoIn,
+    LaundryUndoOut,
     ProductAttachOut,
     ProductPreviewOut,
     ProfileOut,
@@ -255,6 +258,20 @@ class ProfileFields(BaseModel):
     plan_budget: int | None = None
     plan_day: int | None = None
     rank_images: Any = None
+
+
+def owner_today() -> date:
+    """The owner's calendar day (tests freeze this one function)."""
+    return datetime.now(OWNER_TZ).date()
+
+
+LAUNDRY_UNDO_KEY = "laundry.undo"
+# Both laundry routes take this advisory lock first, then the garment rows in
+# id order, so two requests never wait on each other in opposite orders.
+LAUNDRY_LOCK = 830_001
+NOTHING_TO_UNDO = "Nothing to undo"
+# What can be in the hamper: a listed or gone piece has no laundry.
+LAUNDRY_STATUSES = (GarmentStatus.ACTIVE, GarmentStatus.PACKED)
 
 
 def _clean(text: str | None) -> str | None:
@@ -432,6 +449,8 @@ def garment_out(
         image=_image_url(row, has_image),
         wears_12mo=wears_12mo,
         last_worn=last_worn,
+        in_hamper_since=row.in_hamper_since,
+        last_washed_on=row.last_washed_on,
     )
 
 
@@ -707,6 +726,11 @@ def create_closet_router(
         counts = {status.value: 0 for status in GarmentStatus}
         for row in rows:
             counts[row.status.value] += 1
+        in_hamper = sum(
+            1
+            for row in rows
+            if row.in_hamper_since is not None and row.status in LAUNDRY_STATUSES
+        )
         owner_day = datetime.now(OWNER_TZ).date()
         flagged = (
             await session.execute(
@@ -743,7 +767,7 @@ def create_closet_router(
                 )
                 for row in rows
             ],
-            "counts": {"total": len(rows), **counts},
+            "counts": {"total": len(rows), **counts, "in_hamper": in_hamper},
             "temperature_flags": [
                 {
                     "garment_id": garment_id,
@@ -754,6 +778,145 @@ def create_closet_router(
                 for garment_id, cold, warm, last_day in flagged
             ],
         }
+
+    # --- laundry (#830) -----------------------------------------------------
+
+    async def _locked_garment(session: AsyncSession, garment_id: uuid.UUID) -> Garment:
+        row = await session.scalar(
+            select(Garment)
+            .where(Garment.id == garment_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if row is None:
+            raise HTTPException(status_code=404, detail="No such garment")
+        return row
+
+    @router.post("/garments/{garment_id}/hamper", response_model=GarmentOut)
+    async def put_in_hamper(
+        garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+    ) -> GarmentOut:
+        """Put the piece in the hamper; one already there keeps its time."""
+        row = await _locked_garment(session, garment_id)
+        if row.status not in LAUNDRY_STATUSES:
+            raise HTTPException(
+                status_code=409, detail="Only a piece in the closet has laundry"
+            )
+        if row.in_hamper_since is None:
+            row.in_hamper_since = datetime.now(UTC)
+        await session.commit()
+        await session.refresh(row)
+        return await _one_out(session, row)
+
+    @router.delete("/garments/{garment_id}/hamper", response_model=GarmentOut)
+    async def take_out_of_hamper(
+        garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+    ) -> GarmentOut:
+        """Take the piece out of the hamper (clean already is fine)."""
+        row = await _locked_garment(session, garment_id)
+        row.in_hamper_since = None
+        await session.commit()
+        await session.refresh(row)
+        return await _one_out(session, row)
+
+    @router.post("/laundry", response_model=LaundryOut)
+    async def do_laundry(
+        session: AsyncSession = Depends(get_session),
+    ) -> dict[str, Any]:
+        """Wash everything in the hamper: clear it, stamp today, and store what
+        it was so `POST /laundry/undo` can put it back."""
+        await session.execute(select(func.pg_advisory_xact_lock(LAUNDRY_LOCK)))
+        rows = (
+            await session.scalars(
+                select(Garment)
+                .where(
+                    Garment.in_hamper_since.is_not(None),
+                    Garment.status.in_(LAUNDRY_STATUSES),
+                )
+                .order_by(Garment.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+        day = owner_today()
+        token = uuid.uuid4().hex
+        if rows:
+            pieces = {
+                str(row.id): {
+                    "in_hamper_since": row.in_hamper_since.isoformat(),
+                    "last_washed_on": (
+                        row.last_washed_on.isoformat() if row.last_washed_on else None
+                    ),
+                }
+                for row in rows
+            }
+            value = {"token": token, "washed_on": day.isoformat(), "pieces": pieces}
+            await session.execute(
+                insert(ClosetSetting)
+                .values(key=LAUNDRY_UNDO_KEY, value=value)
+                .on_conflict_do_update(
+                    index_elements=[ClosetSetting.key], set_={"value": value}
+                )
+            )
+            for row in rows:
+                row.in_hamper_since = None
+                row.last_washed_on = day
+        # An empty run stores nothing and offers no Undo: handing back the
+        # earlier run's token would let its Undo be spent from here.
+        await session.commit()
+        return {
+            "ids": [row.id for row in rows],
+            "washed_on": day,
+            "token": token if rows else None,
+        }
+
+    @router.post("/laundry/undo", response_model=LaundryUndoOut)
+    async def undo_laundry(
+        body: LaundryUndoIn, session: AsyncSession = Depends(get_session)
+    ) -> dict[str, Any]:
+        """Put back the pieces of the last laundry run named in `ids`, except
+        those put in the hamper or washed again since."""
+        await session.execute(select(func.pg_advisory_xact_lock(LAUNDRY_LOCK)))
+        saved_row = await session.scalar(
+            select(ClosetSetting)
+            .where(ClosetSetting.key == LAUNDRY_UNDO_KEY)
+            .execution_options(populate_existing=True)
+        )
+        if saved_row is None or saved_row.value.get("token") != body.token:
+            raise HTTPException(status_code=409, detail=NOTHING_TO_UNDO)
+        washed_on = date.fromisoformat(saved_row.value["washed_on"])
+        pieces: dict[str, dict[str, Any]] = saved_row.value["pieces"]
+        wanted = [i for i in dict.fromkeys(body.ids) if str(i) in pieces]
+        rows = (
+            (
+                await session.scalars(
+                    select(Garment)
+                    .where(Garment.id.in_(wanted))
+                    .order_by(Garment.id)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                )
+            ).all()
+            if wanted
+            else []
+        )
+        restored: list[uuid.UUID] = []
+        skipped = len(wanted) - len(rows)  # a piece deleted since
+        for row in rows:
+            if row.in_hamper_since is not None or row.last_washed_on != washed_on:
+                skipped += 1
+                continue
+            before = pieces[str(row.id)]
+            row.in_hamper_since = datetime.fromisoformat(before["in_hamper_since"])
+            row.last_washed_on = (
+                date.fromisoformat(before["last_washed_on"])
+                if before["last_washed_on"]
+                else None
+            )
+            restored.append(row.id)
+        await session.delete(saved_row)
+        await session.commit()
+        return {"restored": restored, "skipped": skipped}
 
     @router.get("/garments/{garment_id}", response_model=GarmentOut)
     async def get_garment(

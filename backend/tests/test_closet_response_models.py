@@ -30,7 +30,7 @@ GARMENT_KEYS = {
     "pattern", "material", "warmth",
     "formality", "graphic", "seasons", "notes", "acquired_on", "status", "back_on",
     "tag_source", "tag_attempts", "created_at", "updated_at", "image",
-    "wears_12mo", "last_worn",
+    "wears_12mo", "last_worn", "in_hamper_since", "last_washed_on",
 }  # fmt: skip
 PLAN_KEYS = {
     "day", "occasion", "bike", "planned_at", "ranked_by", "picked_by", "model_note",
@@ -65,7 +65,9 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # POST /plans/queue/run; and the read-only GET /week (#562); and the
     # Week page's edit (#563): POST /plans/{day}/swap; and What-if (#564):
     # GET /whatif; and the weekly baseline job (#560): POST /jobs/week.
-    assert seen == 43
+    # + laundry (#830): POST and DELETE /garments/{id}/hamper, POST /laundry,
+    # POST /laundry/undo.
+    assert seen == 47
     assert unpinned == []
 
 
@@ -80,7 +82,7 @@ async def test_garment_bodies_keep_their_exact_keys(sessionmaker_for_test):
     assert set(listed) == {"garments", "counts", "temperature_flags"}
     assert set(listed["garments"][0]) == GARMENT_KEYS
     assert set(listed["counts"]) == {
-        "total", "untagged", "active", "packed", "listed", "gone",
+        "total", "untagged", "active", "packed", "listed", "gone", "in_hamper",
     }  # fmt: skip
     assert set(profile) == {
         "sizes", "coloring", "build_fit", "style_words", "dislikes",
