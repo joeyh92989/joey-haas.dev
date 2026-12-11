@@ -26,6 +26,12 @@ def day_of(temps: dict[int, int], **kw) -> list[Hour]:
     return [hour(at, temp, **kw) for at, temp in temps.items()]
 
 
+def waking_day(temps: dict[int, int], fill: int = 40, **kw) -> list[Hour]:
+    """Every waking hour cached (a forecast day, #561), `temps` over `fill`."""
+    every = {at: fill for at in closet.WAKING_HOURS}
+    return day_of({**every, **temps}, **kw)
+
+
 def piece(id: str, category: str, **kw) -> Piece:
     kw.setdefault("name", f"{category} {id}")
     kw.setdefault("warmth", 3)
@@ -44,7 +50,9 @@ def read(low: int, high: int, **kw) -> closet.WeatherRead:
 
 
 def test_the_morning_low_and_afternoon_high_come_from_their_windows():
-    hours = day_of({3: 20, 7: 31, 9: 38, 11: 45, 13: 54, 15: 56, 18: 49, 22: 70})
+    hours = waking_day(
+        {3: 20, 7: 31, 9: 38, 11: 45, 13: 54, 15: 56, 18: 49, 22: 70}, fill=40
+    )
     got = closet.read_weather(hours, DAY)
     assert (got.low, got.high, got.swing) == (31, 56, 25)
     assert got.forecast
@@ -68,14 +76,39 @@ def test_another_days_hours_are_ignored_and_normals_stand_in():
     assert got.hours == ()
 
 
+def test_a_day_with_only_its_evening_hours_reads_normals():
+    evening = day_of({15: 50, 16: 48, 17: 45, 18: 41, 19: 38, 20: 35})
+    got = closet.read_weather(evening, DAY)
+    assert not got.forecast
+    assert (got.low, got.high) == closet.NORMALS[11]
+    assert got.hours == ()
+    assert not got.wet and not got.snow
+
+
+def test_one_missing_waking_hour_is_not_a_forecast():
+    for gap in closet.WAKING_HOURS:
+        hours = [h for h in waking_day({}) if h.starts_at.hour != gap]
+        assert not closet.read_weather(hours, DAY).forecast, gap
+
+
+def test_a_fully_covered_day_is_a_forecast_without_the_night():
+    got = closet.read_weather(waking_day({8: 33, 14: 58}), DAY)
+    assert got.forecast
+    assert (got.low, got.high) == (33, 58)
+
+
 @pytest.mark.parametrize(
     "hours, wet, snow",
     [
-        (day_of({9: 40, 14: 50}), False, False),
-        (day_of({9: 40, 14: 50}, precip=60), True, False),
-        (day_of({9: 30, 14: 34}, precip=70, short="Light Snow"), True, True),
+        (waking_day({9: 40, 14: 50}), False, False),
+        (waking_day({9: 40, 14: 50}, precip=60), True, False),
+        (waking_day({9: 30, 14: 34}, precip=70, short="Light Snow"), True, True),
         # Rain at 3 am is not the day's.
-        ([hour(3, 40, precip=90), hour(9, 45), hour(14, 55)], False, False),
+        (
+            [hour(3, 40, precip=90), *waking_day({9: 45, 14: 55})],
+            False,
+            False,
+        ),
     ],
 )
 def test_wet_and_snow_are_read_over_the_waking_day(hours, wet, snow):

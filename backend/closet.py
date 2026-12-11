@@ -120,6 +120,9 @@ BIKE_MAX_SHOE_FORMALITY = 3
 
 MORNING_HOURS = range(6, 10)
 AFTERNOON_HOURS = range(12, 19)
+# The window the wet/snow check reads, and the hours a day must cover to
+# count as a forecast (#561).
+WAKING_HOURS = range(7, 19)
 STRIP_HOURS = (7, 9, 11, 13, 15, 18)  # the strip's six figures, 7a to 6p
 
 # Denver's monthly normal low and high (°F), for a day with no forecast.
@@ -166,18 +169,21 @@ def _local_hour(hour: weather.Hour) -> int:
 
 def read_weather(hours: Iterable[weather.Hour], day: date) -> WeatherRead:
     """The morning low and afternoon high of Denver day `day`, from the
-    cached hours, or the month's normals when the day has none."""
+    cached hours, or the month's normals unless they cover every waking
+    hour (#561): a day at the forecast's edge with a few evening hours is
+    not a forecast."""
     today = [
         h for h in hours if h.starts_at.astimezone(weather.DENVER_TZ).date() == day
     ]
-    if not today:
+    covered = {_local_hour(h) for h in today}
+    if not covered.issuperset(WAKING_HOURS):
         low, high = NORMALS[day.month]
         return WeatherRead(low, high, wet=False, snow=False, forecast=False)
     morning = [h.temp_f for h in today if _local_hour(h) in MORNING_HOURS]
     afternoon = [h.temp_f for h in today if _local_hour(h) in AFTERNOON_HOURS]
     low = min(morning or [h.temp_f for h in today])
     high = max(afternoon or [h.temp_f for h in today])
-    waking = [h for h in today if 7 <= _local_hour(h) <= 18]
+    waking = [h for h in today if _local_hour(h) in WAKING_HOURS]
     by_hour = {_local_hour(h): h.temp_f for h in today}
     return WeatherRead(
         low=low,
