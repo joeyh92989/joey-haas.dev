@@ -265,6 +265,161 @@ export function drawLibraryCard(ctx, { item, theme, image }) {
   return hasCover ? 'cover' : 'coverless'
 }
 
+const YEAR_TOP = 3
+const YEAR_SEP = '  ·  '
+
+const font = (weight, size, family) => `${weight} ${size}px ${family}`
+const hasImage = (image) => Boolean(image && image.naturalWidth > 0)
+
+/** The game card's frame, kicker and footer, shared by the year card. */
+function drawFrame(ctx, theme, footer) {
+  ctx.fillStyle = theme.bg
+  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT)
+  ctx.strokeStyle = theme.line
+  ctx.lineWidth = 2
+  ctx.strokeRect(PAD / 2, PAD / 2, CARD_WIDTH - PAD, CARD_HEIGHT - PAD)
+  ctx.textBaseline = 'alphabetic'
+  ctx.textAlign = 'center'
+  ctx.font = font(500, 28, theme.mono)
+  ctx.fillStyle = theme.accentText || theme.accent
+  ctx.fillText('LIBRARY CARD', CARD_WIDTH / 2, PAD + 52)
+  ctx.fillStyle = theme.text2
+  ctx.fillText(footer, CARD_WIDTH / 2, CARD_HEIGHT - PAD - 24)
+}
+
+/** One cover, or the accent panel with the title in it. True when a cover drew. */
+function drawTile(ctx, theme, image, title, x, y, w, h) {
+  const radius = Math.max(6, Math.round(w / 40))
+  if (hasImage(image)) {
+    ctx.save()
+    roundRectPath(ctx, x, y, w, h, radius)
+    ctx.clip()
+    const c = coverCrop(image.naturalWidth, image.naturalHeight, w, h)
+    ctx.drawImage(image, c.sx, c.sy, c.sw, c.sh, x, y, w, h)
+    ctx.restore()
+    ctx.strokeStyle = theme.line
+    ctx.lineWidth = 2
+    roundRectPath(ctx, x, y, w, h, radius)
+    ctx.stroke()
+    return true
+  }
+  ctx.fillStyle = theme.accent
+  roundRectPath(ctx, x, y, w, h, radius)
+  ctx.fill()
+  const pad = Math.round(w / 12)
+  const words = String(title).split(/\s+/).filter(Boolean)
+  const widest = (px) => {
+    const measure = (s) => {
+      ctx.font = font(500, px, theme.serif)
+      return ctx.measureText(s).width
+    }
+    return Math.max(0, ...words.map(measure))
+  }
+  // Step the size down until the longest word fits, so no word is broken.
+  let size = Math.max(22, Math.round(w / 7.2))
+  while (size > 20 && widest(size) > w - pad * 2) size -= 2
+  const f = font(500, size, theme.serif)
+  const lineHeight = Math.round(size * 1.14)
+  const lines = wrapText(
+    (s) => {
+      ctx.font = f
+      return ctx.measureText(s).width
+    },
+    title,
+    w - pad * 2,
+    Math.max(2, Math.floor((h - pad * 2) / lineHeight)),
+  )
+  ctx.font = f
+  ctx.textAlign = 'center'
+  ctx.fillStyle = theme.accentInk
+  let ty = y + h / 2 - ((lines.length - 1) * lineHeight) / 2 + size * 0.32
+  for (const line of lines) {
+    ctx.fillText(line, x + w / 2, ty)
+    ty += lineHeight
+  }
+  return false
+}
+
+/** As many whole "Label ×n" tags as fit on one line. */
+function yearTagLine(ctx, tags, maxWidth) {
+  let line = ''
+  for (const tag of tags) {
+    const trial = (line ? line + YEAR_SEP : '') + `${tag.label} ×${tag.count}`
+    if (ctx.measureText(trial).width > maxWidth) break
+    line = trial
+  }
+  return line
+}
+
+/**
+ * Draws a year's card (direction A, top three) onto `ctx`: "<year> in review",
+ * the finished count and average, up to three top finishes as covers with their
+ * title and rating, the favourite tags and the page address. `images[i]` is the
+ * loaded cover of `data.topFinishes[i]`, or null for the accent panel. Returns
+ * how many covers were drawn.
+ *
+ * @param {object} data `{ year, count, averageRating, topFinishes, favouriteTags }`;
+ *   a finish is `{ title, rating }`, a tag `{ label, count }`.
+ */
+export function drawYearCard(ctx, { data, theme, images }) {
+  const cx = CARD_WIDTH / 2
+  drawFrame(ctx, theme, `joey-haas.dev/shelf/year/${data.year}`)
+  ctx.font = font(500, 92, theme.serif)
+  ctx.fillStyle = theme.text
+  ctx.fillText(`${data.year} in review`, cx, 280)
+  ctx.font = font(500, 32, theme.mono)
+  ctx.fillStyle = theme.text2
+  const summary = [
+    `${data.count} finished`,
+    data.averageRating != null && `${data.averageRating} / 10 average`,
+  ].filter(Boolean)
+  ctx.fillText(summary.join(' · '), cx, 344)
+
+  const tiles = data.topFinishes.slice(0, YEAR_TOP)
+  const n = tiles.length
+  const w = n >= 3 ? 296 : n === 2 ? 372 : 384
+  const h = Math.round((w * 4) / 3)
+  const gap = n >= 3 ? 24 : 36
+  const top = 412
+  let x = (CARD_WIDTH - (n * w + (n - 1) * gap)) / 2
+  const titleFont = font(500, 34, theme.serif)
+  const measureTitle = (s) => {
+    ctx.font = titleFont
+    return ctx.measureText(s).width
+  }
+  const titleLines = tiles.map((t, i) =>
+    hasImage(images[i]) ? wrapText(measureTitle, t.title, w - 8, 2) : [],
+  )
+  const titleRows = Math.max(0, ...titleLines.map((l) => l.length))
+  const ratingY = top + h + 62 + titleRows * 42 + (titleRows ? 6 : 0)
+  let covers = 0
+  tiles.forEach((t, i) => {
+    if (drawTile(ctx, theme, images[i], t.title, x, top, w, h)) covers++
+    ctx.textAlign = 'center'
+    ctx.font = titleFont
+    ctx.fillStyle = theme.text
+    titleLines[i].forEach((line, row) =>
+      ctx.fillText(line, x + w / 2, top + h + 56 + row * 42),
+    )
+    if (t.rating) {
+      ctx.font = font(500, 36, theme.serif)
+      ctx.fillStyle = theme.rating || theme.accent
+      ctx.fillText(`${t.rating} / 10`, x + w / 2, ratingY)
+    }
+    x += w + gap
+  })
+  if (data.favouriteTags.length) {
+    ctx.font = font(500, 28, theme.mono)
+    ctx.fillStyle = theme.text2
+    ctx.fillText(
+      yearTagLine(ctx, data.favouriteTags, CARD_WIDTH - PAD * 2 - 48),
+      cx,
+      Math.min(ratingY + 86, 1176),
+    )
+  }
+  return covers
+}
+
 /**
  * An untainted image, or null on failure. `crossOrigin` is set before `src`:
  * the other order fetches without CORS and taints the canvas.
@@ -334,4 +489,40 @@ export async function renderLibraryCard(item) {
   const canvas = freshCanvas()
   drawLibraryCard(canvas.getContext('2d'), { item, theme, image: null })
   return { blob: await toBlob(canvas), mode: 'coverless' }
+}
+
+/**
+ * Draws a year's card and returns `{ blob, mode }`; `mode` is how many covers
+ * made it onto the card. At most three covers load. A failed or tainted cover
+ * becomes its accent panel: when the canvas is tainted every cover is dropped
+ * and the card is drawn again.
+ */
+export async function renderYearCard(data) {
+  const theme = readTheme(document.documentElement, getComputedStyle)
+  const finishes = data.topFinishes.slice(0, YEAR_TOP)
+  const [images] = await Promise.all([
+    Promise.all(finishes.map((t) => loadCoverImage(t.cover_url))),
+    loadCardFonts(theme),
+  ])
+  const drawn = { ...data, topFinishes: finishes }
+  if (images.some(Boolean)) {
+    try {
+      const canvas = freshCanvas()
+      const covers = drawYearCard(canvas.getContext('2d'), {
+        data: drawn,
+        theme,
+        images,
+      })
+      return { blob: await toBlob(canvas), mode: covers }
+    } catch {
+      // Tainted canvas: fall through to the coverless card.
+    }
+  }
+  const canvas = freshCanvas()
+  drawYearCard(canvas.getContext('2d'), {
+    data: drawn,
+    theme,
+    images: finishes.map(() => null),
+  })
+  return { blob: await toBlob(canvas), mode: 0 }
 }
