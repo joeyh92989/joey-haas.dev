@@ -289,32 +289,30 @@ export default function TasteMatch() {
           </button>
         </div>
       )}
-      {count === 0 ? (
-        <div className={CARD}>
-          <div role="status">
+      <div role="status" className={count === 0 ? CARD : undefined}>
+        {count === 0 ? (
+          <>
             <p className={WAIT}>{copy.result.waitNone}</p>
-          </div>
-          <p className="m-0 text-muted-foreground">
-            {copy.result.waitNoneMore}
-          </p>
-        </div>
-      ) : (
+            <p className="m-0 text-muted-foreground">
+              {copy.result.waitNoneMore}
+            </p>
+          </>
+        ) : words ? (
+          <>
+            <p className={HEADLINE}>
+              {copy.result.headline(words.title, score)}
+            </p>
+            <p className={LINE}>{words.line}</p>
+            <div className={METER} aria-hidden="true">
+              <span className={METER_FILL} style={{ width: `${score}%` }} />
+            </div>
+          </>
+        ) : (
+          <p className={WAIT}>{copy.result.waitMore(count)}</p>
+        )}
+      </div>
+      {count > 0 && (
         <>
-          <div role="status">
-            {words ? (
-              <>
-                <p className={HEADLINE}>
-                  {copy.result.headline(words.title, score)}
-                </p>
-                <p className={LINE}>{words.line}</p>
-                <div className={METER} aria-hidden="true">
-                  <span className={METER_FILL} style={{ width: `${score}%` }} />
-                </div>
-              </>
-            ) : (
-              <p className={WAIT}>{copy.result.waitMore(count)}</p>
-            )}
-          </div>
           <div className={PAIR}>
             <div>
               <TasteGrid picks={picks} />
@@ -337,11 +335,9 @@ export default function TasteMatch() {
               <button type="button" className={btn('ghost')} onClick={clear}>
                 {copy.actions.clear}
               </button>
-              {copied === 'copied' && (
-                <span className={COPIED} role="status">
-                  {copy.actions.copied}
-                </span>
-              )}
+              <span className={COPIED} role="status">
+                {copied === 'copied' ? copy.actions.copied : ''}
+              </span>
             </div>
           )}
           {copied === 'fallback' && (

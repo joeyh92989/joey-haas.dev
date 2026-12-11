@@ -25,6 +25,7 @@ describe('hiddenPathsFor', () => {
     expect(hiddenPathsFor({ comics: false, games: false })).toEqual([
       '/shelf/comics',
       '/shelf/games',
+      '/shelf/taste',
     ])
   })
 
@@ -32,6 +33,7 @@ describe('hiddenPathsFor', () => {
     const { hiddenPathsFor } = await import('./snapshotPresence.js')
     expect(hiddenPathsFor({ games: false, comics: true })).toEqual([
       '/shelf/games',
+      '/shelf/taste',
     ])
   })
 

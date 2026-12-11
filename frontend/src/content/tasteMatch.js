@@ -52,7 +52,6 @@ export const tasteMatch = {
         ? 'Add 2 more games to get a score.'
         : 'Add 1 more game to get a score.',
     headline: (band, score) => `${band}: ${score}% overlap`,
-    live: (n, score, band) => `${n} picked. Overlap ${score} percent. ${band}.`,
   },
 
   /** The score's words: 45 and up, 20 to 44, under 20 (measured on the shelf). */
@@ -93,7 +92,7 @@ export const tasteMatch = {
   matches: {
     heading: 'Three more from my shelf',
     headingFew: 'More from my shelf',
-    intro: 'Rated games I own that share the most tags with your picks.',
+    intro: 'Rated games I own whose tags best match your picks’.',
     none: 'No rated game on my shelf shares a tag with these picks.',
     shares: 'Shares',
   },
@@ -119,7 +118,7 @@ export const tasteMatch = {
   method: {
     summary: 'How the score works',
     paragraphs: [
-      'Each game on my shelf carries a few tags I chose: play style, setting and tone. The score compares your picks two at a time and averages how many tags each pair shares. Play style counts most and tone least.',
+      'Each game on my shelf carries a few tags I chose: play style, setting and tone. The score compares your picks two at a time: how much of each pair’s combined tags they share, weighting play style above setting above tone, averaged over the pairs.',
       'It compares tags and nothing else, so two games can feel alike and still score low. Random picks usually land under 25%.',
     ],
   },

@@ -74,11 +74,11 @@ export const GROUP_HEAD =
 export const GROUP_WEIGHT =
   'float-right font-mono text-xs font-normal text-muted-foreground'
 export const ROW_HEAD =
-  'min-w-36 pl-2 text-left font-normal text-muted-foreground max-[860px]:w-full max-[860px]:min-w-0 max-[860px]:whitespace-nowrap'
+  'min-w-36 pl-2 text-left font-normal text-muted-foreground [overflow-wrap:anywhere] max-[860px]:w-full max-[860px]:min-w-0 max-[860px]:pl-1'
 export const CELL =
-  'h-8 min-w-11 p-0 text-center max-[860px]:w-10 max-[860px]:min-w-10'
+  'h-8 min-w-11 p-0 text-center max-[860px]:w-8 max-[860px]:min-w-8'
 export const CELL_COUNT =
-  'h-8 pr-2 pl-3 text-right font-mono text-xs whitespace-nowrap text-muted-foreground'
+  'h-8 pr-2 pl-3 max-[860px]:pr-0 max-[860px]:pl-1 text-right font-mono text-xs whitespace-nowrap text-muted-foreground'
 export const MARK = 'inline-block size-3 rounded-xs bg-foreground align-middle'
 /** A tag every pick has: tinted, with an accent bar on its label. */
 export const ROW_ALL =

@@ -21,6 +21,7 @@ const rated = fixture.map((item, index) =>
 const THEMES = ['light', 'dark']
 // Three role-playing games: they share a play style, so there is a score.
 const PICKS = ['Fixture Game 02', 'Fixture Game 07', 'Fixture Game 12']
+const FIVE = [...PICKS, 'Fixture Game 17', 'Fixture Game 22']
 
 async function openPage(page, openRoute, path, theme) {
   await page.route('**/snapshot/items.json', (route) =>
@@ -54,7 +55,10 @@ for (const theme of THEMES) {
     await openPage(page, openRoute, '/shelf/taste', theme)
     await expect(page.getByText('Nothing to compare yet.')).toBeVisible()
 
+    const before = await page.evaluate(() => history.length)
     for (const title of PICKS) await pick(page, title)
+    // Picks replace the history entry: three clicks add none.
+    expect(await page.evaluate(() => history.length)).toBe(before)
 
     const headline = page.getByText(
       /^(Close picks|Some common ground|Eclectic picks): \d+% overlap$/,
@@ -125,19 +129,24 @@ for (const theme of THEMES) {
 }
 
 for (const width of [320, 390, 1280]) {
-  test(`a result does not scroll sideways at ${width}px`, async ({
-    page,
-    openRoute,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desktop', 'sizes are set here')
-    await page.setViewportSize({ width, height: 900 })
-    await openPage(page, openRoute, '/shelf/taste', 'light')
-    for (const title of PICKS) await pick(page, title)
-    await expect(matchLinks(page)).toHaveCount(3)
-    const { scroll, inner } = await page.evaluate(() => ({
-      scroll: document.documentElement.scrollWidth,
-      inner: window.innerWidth,
-    }))
-    expect(scroll).toBeLessThanOrEqual(inner)
-  })
+  for (const [label, titles] of [
+    ['three picks', PICKS],
+    ['five picks', FIVE],
+  ]) {
+    test(`${label} do not scroll sideways at ${width}px`, async ({
+      page,
+      openRoute,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'sizes are set here')
+      await page.setViewportSize({ width, height: 900 })
+      await openPage(page, openRoute, '/shelf/taste', 'light')
+      for (const title of titles) await pick(page, title)
+      await expect(matchLinks(page)).toHaveCount(3)
+      const { scroll, inner } = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        inner: window.innerWidth,
+      }))
+      expect(scroll).toBeLessThanOrEqual(inner)
+    })
+  }
 }

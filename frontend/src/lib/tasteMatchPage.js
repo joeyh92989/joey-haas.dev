@@ -44,12 +44,21 @@ export function ownedGames(items) {
 export function parsePicks(search, owned, { max = tasteMatch.max } = {}) {
   const raw = new URLSearchParams(search ?? '').get('picks') ?? ''
   const asked = [...new Set(raw.split(',').filter(Boolean))]
-  const byKey = new Map(owned.map((item) => [itemKey(item), item]))
-  const known = asked.filter((key) => byKey.has(key))
+  // A link may name a game by slug or by id; the page writes the slug.
+  const byKey = new Map()
+  for (const item of owned) {
+    byKey.set(item.id, item)
+    byKey.set(itemKey(item), item)
+  }
+  const found = []
+  for (const key of asked) {
+    const item = byKey.get(key)
+    if (item && !found.includes(item)) found.push(item)
+  }
   return {
-    picks: known.slice(0, max).map((key) => byKey.get(key)),
-    dropped: asked.length - known.length,
-    extra: Math.max(0, known.length - max),
+    picks: found.slice(0, max),
+    dropped: asked.length - asked.filter((key) => byKey.has(key)).length,
+    extra: Math.max(0, found.length - max),
     asked: asked.length,
   }
 }

@@ -177,7 +177,7 @@ describe('TasteMatch page', () => {
       expect(screen.getByText(/^Showing 6 of /)).toBeVisible()
     })
 
-    it('adds and removes picks, writing the URL with replace', async () => {
+    it('adds and removes picks, keeping them in the URL', async () => {
       const { user } = renderAt()
       await ready()
       await user.type(
@@ -398,6 +398,53 @@ describe('TasteMatch page', () => {
         ),
       ).toBeVisible()
     })
+  })
+
+  describe('a result with few matches', () => {
+    it('says "More from my shelf" when fewer than three games match', async () => {
+      const few = ITEMS.map((i) =>
+        i.slug.startsWith('m') ? { ...i, rating: null } : i,
+      ).map((i) => (i.slug === 'm1' ? { ...i, rating: 9 } : i))
+      renderAt('/shelf/taste?picks=aa,bb,cc', few)
+      await ready()
+      expect(
+        screen.getByRole('heading', { name: 'More from my shelf' }),
+      ).toBeVisible()
+      expect(screen.queryByText('Three more from my shelf')).toBeNull()
+      expect(screen.getByRole('link', { name: 'Match One' })).toBeVisible()
+    })
+  })
+
+  it('keeps one status region mounted as picks come and go', async () => {
+    const { user } = renderAt()
+    await ready()
+    const region = screen
+      .getByText('Nothing to compare yet.')
+      .closest('[role="status"]')
+    await user.click(
+      screen.getByRole('button', { name: 'Browse all 11 games' }),
+    )
+    for (const title of ['Aurora Quest', 'Brass Keep', 'Cinder Vale']) {
+      await user.click(screen.getByRole('button', { name: `Add ${title}` }))
+    }
+    expect(region).toBeInTheDocument()
+    expect(region).toHaveTextContent(/overlap/)
+    const copyStatus = screen
+      .getByRole('button', {
+        name: 'Copy link to these picks',
+      })
+      .parentElement.querySelector('[role="status"]')
+    await user.click(
+      screen.getByRole('button', { name: 'Copy link to these picks' }),
+    )
+    expect(await screen.findByText('Link copied.')).toBe(copyStatus)
+  })
+
+  it('reads a link that names a game by its id', async () => {
+    renderAt('/shelf/taste?picks=00000000-0000-4000-8000-0000000000aa,bb')
+    await ready()
+    expect(screen.getByText('2 of 5')).toBeVisible()
+    expect(screen.queryByText(/aren’t on the shelf/)).toBeNull()
   })
 
   describe('a shared link', () => {

@@ -97,9 +97,11 @@ export default function SpineTabs({
       <NavLink className={SPINE_TAB} to={spine.tabs.year.to}>
         {spine.tabs.year.label}
       </NavLink>
-      <NavLink className={SPINE_TAB} to={spine.tabs.taste.to}>
-        {spine.tabs.taste.label}
-      </NavLink>
+      {games && (
+        <NavLink className={SPINE_TAB} to={spine.tabs.taste.to}>
+          {spine.tabs.taste.label}
+        </NavLink>
+      )}
       <NavLink className={SPINE_TAB} to={how.to}>
         {how.label}
         {how.badge && (

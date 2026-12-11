@@ -93,6 +93,14 @@ describe('parsePicks', () => {
     expect(parsePicks('?picks=id-x', bare).picks).toHaveLength(1)
   })
 
+  it('reads a game by its id too, and counts it once with its slug', () => {
+    const alpha = OWNED.find((g) => g.slug === 'alpha')
+    const out = parsePicks(`?picks=${alpha.id},alpha,beta`, OWNED)
+    expect(out.picks.map((p) => p.slug)).toEqual(['alpha', 'beta'])
+    expect(out.dropped).toBe(0)
+    expect(picksSearch(out.picks.map((p) => p.slug))).toBe('?picks=alpha,beta')
+  })
+
   it('is empty without the parameter', () => {
     expect(parsePicks('', OWNED)).toMatchObject({ picks: [], asked: 0 })
     expect(parsePicks('?picks=', OWNED).asked).toBe(0)

@@ -47,9 +47,10 @@ describe('SpineTabs', () => {
     )
   })
 
-  it('leaves Games out when told there are none', () => {
+  it('leaves Games and Taste Match out when told there are none', () => {
     renderTabs({ games: false })
     expect(screen.queryByRole('link', { name: 'Games' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Taste Match' })).toBeNull()
   })
 
   it('shows Comics when told to', () => {
