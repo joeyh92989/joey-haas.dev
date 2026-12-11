@@ -10,8 +10,10 @@ import {
   dayNumber,
   fnv1a,
   grade,
+  isPracticeDay,
   matchTitle,
   picksThrough,
+  practiceDays,
   shareText,
   shareWords,
   shortGenre,
@@ -423,5 +425,54 @@ describe('share', () => {
 
   it('formats the kicker', () => {
     expect(dayKicker(37, '2026-11-08')).toBe('Day 37 · Nov 8')
+  })
+})
+
+describe('isPracticeDay', () => {
+  const today = '2026-12-11'
+
+  it('accepts the epoch and any day before today', () => {
+    expect(isPracticeDay(DAILY_EPOCH, today)).toBe(true)
+    expect(isPracticeDay('2026-12-10', today)).toBe(true)
+  })
+
+  it('rejects today, the future and days before the epoch', () => {
+    expect(isPracticeDay(today, today)).toBe(false)
+    expect(isPracticeDay('2026-12-12', today)).toBe(false)
+    expect(isPracticeDay('2026-11-09', today)).toBe(false)
+  })
+
+  it('rejects anything that is not a real ISO date', () => {
+    for (const bad of [
+      null,
+      undefined,
+      '',
+      'banana',
+      '2026-1-5',
+      '2026-02-30',
+      '2026-13-01',
+      '2026-12-10T00:00',
+      ' 2026-12-10',
+    ]) {
+      expect(isPracticeDay(bad, today)).toBe(false)
+    }
+  })
+})
+
+describe('practiceDays', () => {
+  it('lists the days before today, newest first', () => {
+    expect(practiceDays('2026-12-11', 3)).toEqual([
+      '2026-12-10',
+      '2026-12-09',
+      '2026-12-08',
+    ])
+  })
+
+  it('stops at the epoch', () => {
+    expect(practiceDays('2026-11-12', 7)).toEqual(['2026-11-11', '2026-11-10'])
+  })
+
+  it('is empty on day one', () => {
+    expect(practiceDays(DAILY_EPOCH, 7)).toEqual([])
   })
 })

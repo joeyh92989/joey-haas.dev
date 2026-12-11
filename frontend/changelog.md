@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-11
 
+- [Daily game](/daily): missed days can now be played as practice. Under a finished board, pick one of the last seven days or any date back to day one; practice results are kept on their own and never touch your streak.
 - [Taste Match](/shelf/taste): pick 3 to 5 games from my shelf and see how much their tags overlap, as a score and a grid of who has which tag, with three more games from the shelf that fit. The link keeps your picks, so you can send them.
 - Closet: a piece that needs a wash can now go in the hamper, from Today or its own page. Pieces in the hamper are left out of every plan, show a badge in the Closet, and a "Did laundry" button clears the whole hamper in one tap, with an Undo.
 - Closet: the Profile now takes a number of wears before a wash for each kind of piece. Once a piece has been worn that many times since it was last washed it goes in the hamper by itself, and "Did laundry" washes it with the rest. Leave a kind blank and nothing of that kind goes in on its own.
