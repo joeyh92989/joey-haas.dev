@@ -23,7 +23,10 @@ const ELLIPSIS = '…'
 
 /** The first family of a CSS font stack, unquoted: `'Inter', serif` -> Inter. */
 export function firstFamily(stack) {
-  return String(stack).split(',')[0].trim().replace(/^['"]|['"]$/g, '')
+  return String(stack)
+    .split(',')[0]
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
 }
 
 /**
@@ -184,10 +187,22 @@ export function drawLibraryCard(ctx, { item, theme, image }) {
     const panelTop = PAD + 92
     const panelH = 640
     ctx.fillStyle = theme.accent
-    roundRectPath(ctx, (W - COVER_W * 1.6) / 2, panelTop, COVER_W * 1.6, panelH, 12)
+    roundRectPath(
+      ctx,
+      (W - COVER_W * 1.6) / 2,
+      panelTop,
+      COVER_W * 1.6,
+      panelH,
+      12,
+    )
     ctx.fill()
     const titleFont = font(500, 96, theme.serif)
-    const lines = wrapText(measureWith(titleFont), item.title, COVER_W * 1.6 - 96, 4)
+    const lines = wrapText(
+      measureWith(titleFont),
+      item.title,
+      COVER_W * 1.6 - 96,
+      4,
+    )
     ctx.font = titleFont
     ctx.fillStyle = theme.accentInk
     let ty = panelTop + panelH / 2 - ((lines.length - 1) * 108) / 2 + 30
