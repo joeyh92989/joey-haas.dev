@@ -47,8 +47,8 @@ export default function About() {
 
   return (
     <div className={`about h-card ${ABOUT}`}>
-      <data className="u-url u-uid" value={profile.siteUrl} />
-      <data className="p-name" value={profile.name} />
+      <data hidden className="u-url u-uid" value={profile.siteUrl} />
+      <data hidden className="p-name" value={profile.name} />
       <aside className={`about-aside ${ABOUT_ASIDE}`}>
         <img
           className={`about-photo u-photo ${ABOUT_PHOTO}`}

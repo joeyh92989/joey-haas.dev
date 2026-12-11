@@ -105,7 +105,7 @@ export default function Home() {
     <>
       <section className={`hero ${HERO}`} aria-labelledby="home-title">
         <div className="h-card">
-          <data className="u-url u-uid" value={profile.siteUrl} />
+          <data hidden className="u-url u-uid" value={profile.siteUrl} />
           <Kicker className="text-sm tracking-normal text-muted-foreground normal-case">
             {profile.tagline}
           </Kicker>
