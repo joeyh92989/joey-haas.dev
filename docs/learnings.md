@@ -1,5 +1,13 @@
 # Learnings
 
+### 2026-12-11 · lesson · A PR that conflicts with main runs no CI, and "no checks reported" is not green
+#888 and #887 each added a bullet under the same `## 2026-12-11` changelog heading. Once one merged, the other conflicted, and GitHub ran no workflow on it, so `gh pr checks` said "no checks reported" and a `--watch` loop exited at once. Check `gh pr view <n> --json mergeable` before trusting an empty check list. Expect the second of two same-day changelog PRs to need a rebase after the first lands.
+PR #887 · PR #888
+
+### 2026-12-11 · lesson · An e2e helper must not act on a control the action it just took can hide
+Taste Match's `pick()` cleared the search after each Add, but the fifth pick hides the search. `fill('')` then waited out the 30 s test on CI and passed locally by timing. Wait for the action's own result (the new Remove button) first, then touch the control only if it is still visible.
+PR #888 · docs/planning/2026-12-11-taste-match-page-plan.md
+
 ### 2026-12-11 · lesson · A route removal lists the Render routes to delete, and checks render.yaml first
 Blueprint sync never deletes a static-site route. After #770, six old `/blog/…` and `/til/…` rewrites sat ahead of the new 301s and served empty 200s, and Deploy API's smoke went red. They were deleted with `DELETE /v1/services/<id>/routes/<routeId>` (204). The CDN can hold an empty 200 for about 5 minutes after. A removal plan names the routes to delete after merge. Before deleting one, confirm `render.yaml` no longer declares it: the `/spine` rules look stale but are deliberate.
 PR #770 · PR #828
