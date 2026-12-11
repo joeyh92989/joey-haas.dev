@@ -365,10 +365,14 @@ export default function AdminClosetInsights() {
                   count: row.wears_365,
                   row,
                 }))}
+                // The label clips its overflow: 4px of room each side keep the
+                // link's focus ring whole.
                 name={(id) => (
-                  <GarmentLink
-                    garment={data.worn.most.find((row) => row.id === id)}
-                  />
+                  <span className="block px-1">
+                    <GarmentLink
+                      garment={data.worn.most.find((row) => row.id === id)}
+                    />
+                  </span>
                 )}
               />
             </SectionCard>
