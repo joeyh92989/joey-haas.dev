@@ -1,32 +1,41 @@
 // Taste Match scoring (#860, D2 in docs/planning/2026-12-10-shelf-playful-design.md).
 // Pure functions over snapshot items; no imports, so prerender can load it.
 
-/** Weight of a tag by its group. A group missing here counts for nothing. */
-export const TAG_WEIGHTS = Object.freeze({ play_style: 1.0, setting: 0.7, tone: 0.5 })
+/**
+ * Integer weights used for all arithmetic, so sums are exact whatever the
+ * order of tags or picks. Jaccard is scale-invariant, so scores are the same
+ * as with the public 1.0 / 0.7 / 0.5.
+ */
+const INT_WEIGHTS = { play_style: 10, setting: 7, tone: 5 }
+
+/** Weight of a tag by its group (1.0, 0.7, 0.5). A group missing here counts for nothing. */
+export const TAG_WEIGHTS = Object.freeze(
+  Object.fromEntries(Object.entries(INT_WEIGHTS).map(([g, w]) => [g, w / 10])),
+)
 
 const key = (t) => `${t.group}/${t.tag}`
 
-/** Weighted tag vector of one game: Map of 'group/tag' to weight. */
+/** Integer-weighted tag vector of one game: Map of 'group/tag' to weight (a repeated tag counts once). */
 function vector(item) {
   const v = new Map()
   for (const t of item?.tags ?? []) {
-    const w = TAG_WEIGHTS[t.group]
+    const w = INT_WEIGHTS[t.group]
     if (w) v.set(key(t), w)
   }
   return v
 }
 
-/** Weighted Jaccard of two vectors: sum of min over sum of max; 0 when both are empty. */
-function jaccard(a, b) {
-  let min = 0
-  let max = 0
+/** Weighted Jaccard of two integer vectors as an exact fraction {num, den} (sum of min, sum of max). */
+function fraction(a, b, scaleB = 1) {
+  let num = 0
+  let den = 0
   for (const k of new Set([...a.keys(), ...b.keys()])) {
     const x = a.get(k) ?? 0
-    const y = b.get(k) ?? 0
-    min += Math.min(x, y)
-    max += Math.max(x, y)
+    const y = (b.get(k) ?? 0) * scaleB
+    num += Math.min(x, y)
+    den += Math.max(x, y)
   }
-  return max === 0 ? 0 : min / max
+  return { num, den }
 }
 
 /**
@@ -36,7 +45,8 @@ function jaccard(a, b) {
  * @returns {number} 0 to 1; 0 when neither has a weighted tag.
  */
 export function similarity(a, b) {
-  return jaccard(vector(a), vector(b))
+  const { num, den } = fraction(vector(a), vector(b))
+  return den === 0 ? 0 : num / den
 }
 
 /**
@@ -46,15 +56,17 @@ export function similarity(a, b) {
  */
 export function overlapScore(picks) {
   if (!picks || picks.length < 2) return null
-  let sum = 0
-  let pairs = 0
-  for (let i = 0; i < picks.length; i += 1) {
-    for (let j = i + 1; j < picks.length; j += 1) {
-      sum += similarity(picks[i], picks[j])
-      pairs += 1
-    }
+  const vs = picks.map(vector)
+  const fr = []
+  for (let i = 0; i < vs.length; i += 1) {
+    for (let j = i + 1; j < vs.length; j += 1) fr.push(fraction(vs[i], vs[j]))
   }
-  return Math.round((sum / pairs) * 100)
+  // Exact rational mean over a common denominator, rounded half up.
+  const live = fr.map((f) => (f.den === 0 ? { num: 0, den: 1 } : f))
+  const common = live.reduce((acc, f) => acc * BigInt(f.den), 1n)
+  const total = live.reduce((acc, f) => acc + BigInt(f.num) * (common / BigInt(f.den)), 0n)
+  const denom = common * BigInt(fr.length)
+  return Number((200n * total + denom) / (2n * denom))
 }
 
 /** Owned = a game not on the want list (the snapshot publishes only `wanted`, never the format). */
@@ -73,33 +85,40 @@ const isOwned = (item) => item.type === 'game' && !item.wanted
 export function matches(picks, items, { limit = 3 } = {}) {
   if (!picks?.length) return []
   const pickIds = new Set(picks.map((p) => p.id))
+  const n = picks.length
   const counts = new Map()
   for (const p of picks) for (const k of vector(p).keys()) counts.set(k, (counts.get(k) ?? 0) + 1)
+  // Profile weight = w x count; candidates are scaled by n to match (exact integers).
   const profile = new Map()
-  for (const [k, c] of counts) profile.set(k, TAG_WEIGHTS[k.split('/')[0]] * (c / picks.length))
+  for (const [k, c] of counts) profile.set(k, INT_WEIGHTS[k.split('/')[0]] * c)
 
   const scored = []
   for (const item of items ?? []) {
     if (pickIds.has(item.id) || !isOwned(item) || item.rating == null) continue
     const v = vector(item)
     if (v.size === 0) continue
-    const sharedTags = (item.tags ?? [])
-      .filter((t) => counts.has(key(t)))
-      .map((t) => ({ group: t.group, tag: t.tag }))
+    const { num, den } = fraction(profile, v, n)
+    if (num === 0) continue
+    const sharedTags = [...v.keys()]
+      .filter((k) => counts.has(k))
+      .map((k) => {
+        const i = k.indexOf('/')
+        return { group: k.slice(0, i), tag: k.slice(i + 1) }
+      })
       .sort(
         (x, y) =>
-          TAG_WEIGHTS[y.group] - TAG_WEIGHTS[x.group] ||
+          INT_WEIGHTS[y.group] - INT_WEIGHTS[x.group] ||
           counts.get(key(y)) - counts.get(key(x)) ||
           (x.tag < y.tag ? -1 : x.tag > y.tag ? 1 : 0),
       )
-    scored.push({ item, similarity: jaccard(v, profile), sharedTags })
+    scored.push({ item, similarity: num / den, sharedTags, num, den })
   }
   scored.sort(
     (a, b) =>
-      b.similarity - a.similarity ||
+      b.num * a.den - a.num * b.den ||
       b.item.rating - a.item.rating ||
-      a.item.title.localeCompare(b.item.title) ||
+      a.item.title.localeCompare(b.item.title, 'en') ||
       (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0),
   )
-  return scored.slice(0, limit)
+  return scored.slice(0, limit).map(({ item, similarity, sharedTags }) => ({ item, similarity, sharedTags }))
 }

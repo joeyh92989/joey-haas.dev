@@ -68,8 +68,19 @@ describe('overlapScore', () => {
     // pairs: a-b 1, a-d .5, b-d .5 -> 2/3
     expect(overlapScore([a, b, d])).toBe(67)
     expect(overlapScore([a, b, c, d])).toBe(Math.round(((1 + 0.5 + 0 + 0.5 + 0 + 0.5) / 6) * 100))
-    expect(overlapScore([a, b, c, d, e])).toBeGreaterThanOrEqual(0)
-    expect(Number.isInteger(overlapScore([a, b, c, d, e]))).toBe(true)
+    // pairs: ab 1, ad .5, bd .5, cd .5, the other six 0 -> 2.5 / 10 = 25%
+    expect(overlapScore([a, b, c, d, e])).toBe(25)
+  })
+
+  it('rounds a true half up, and is the same in any pick order', () => {
+    // a-d is exactly .5 -> 50; mean of {1, 0}: .5 -> 50
+    expect(overlapScore([a, d])).toBe(50)
+    expect(overlapScore([a, b, c])).toBe(33)
+    expect(overlapScore([c, b, a])).toBe(33)
+    // 3 pairs summing 1/3 -> 11.1; one pair at 1/200 would be .5: see x/y below
+    const x = game('X', ['play_style/a'])
+    const y = game('Y', ['play_style/a', 'play_style/b'])
+    expect(overlapScore([x, y])).toBe(50)
   })
 })
 
@@ -146,7 +157,37 @@ describe('matches', () => {
     const both = game('Both', ['play_style/rpg', 'play_style/racing'])
     const one = game('One', ['play_style/rpg'])
     const out = matches([p1, p2], [one, both], { limit: 2 })
-    expect(out[0].item.title).toBe('Both')
+    // profile: rpg 0.5, racing 0.5; Both carries each fully: min 1 / max 2
+    expect(out.map((m) => m.item.title)).toEqual(['Both', 'One'])
+    expect(out[0].similarity).toBe(0.5)
+    // One: min 0.5 / (max 1 + 0.5) = 1/3
+    expect(out[1].similarity).toBeCloseTo(1 / 3, 12)
+  })
+
+  it('lets rating break a true tie regardless of tag or pick order', () => {
+    const p1 = game('P1', ['play_style/a', 'setting/c', 'tone/e'])
+    const p2 = game('P2', ['play_style/b', 'setting/c'])
+    const p3 = game('P3', ['tone/f', 'setting/d', 'play_style/a'])
+    const low = game('Low', ['play_style/a', 'setting/c', 'setting/d'], { rating: 2 })
+    const high = game('High', ['play_style/a', 'setting/d', 'setting/c'], { rating: 5 })
+    const fwd = matches([p1, p2, p3], [low, high], { limit: 2 })
+    expect(fwd.map((m) => m.item.title)).toEqual(['High', 'Low'])
+    expect(fwd[0].similarity).toBe(fwd[1].similarity)
+    const rev = matches([p3, p2, p1], [high, low], { limit: 2 })
+    expect(rev).toEqual(fwd)
+  })
+
+  it('drops candidates with similarity 0', () => {
+    const out = matches([pick], [game('Far', ['play_style/racing']), game('Near', ['setting/fantasy'])])
+    expect(out.map((m) => m.item.title)).toEqual(['Near'])
+    expect(out.every((m) => m.sharedTags.length > 0)).toBe(true)
+  })
+
+  it('lists a tag carried twice once in sharedTags', () => {
+    const cand = game('Dup', ['play_style/rpg', 'play_style/rpg'])
+    const [m] = matches([pick], [cand])
+    expect(m.sharedTags).toEqual([{ group: 'play_style', tag: 'rpg' }])
+    expect(m.similarity).toBeCloseTo(10 / 17, 12)
   })
 
   it('uses no recommendation-prefixed names', () => {
