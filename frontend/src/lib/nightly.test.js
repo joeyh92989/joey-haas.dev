@@ -139,6 +139,14 @@ const closet = (overrides = {}) => ({
   weather: { at: hoursAgo(1), state: 'ok' },
   tag: { at: hoursAgo(1), state: 'ok', ok: true, note: null },
   plan: { at: hoursAgo(1), state: 'ok', ok: true, note: null },
+  week: {
+    ran_at: hoursAgo(1),
+    acted: false,
+    days_full: 0,
+    days_rules: 0,
+    model: null,
+    note: 'Not the night before the planning day',
+  },
   opinion: { at: hoursAgo(1), state: 'ok', ok: true, note: null },
   ...overrides,
 })
@@ -272,7 +280,7 @@ describe('the Comic tags row', () => {
 })
 
 describe('nightlyJobs', () => {
-  it('lists the twelve jobs, all ok', () => {
+  it('lists the thirteen jobs, all ok', () => {
     const jobs = nightlyJobs(
       summary(),
       hoursAgo(1),
@@ -288,6 +296,7 @@ describe('nightlyJobs', () => {
       'weather',
       'closet-tags',
       'closet-plans',
+      'closet-week',
       'closet-opinions',
       'intake',
       'comic-refresh',
@@ -304,6 +313,7 @@ describe('nightlyJobs', () => {
       'Open Today',
       'Open Closet',
       'Open Today',
+      'Open Week',
       'Open Review',
       'Open Intake',
       'Open Pull list',
@@ -318,6 +328,7 @@ describe('nightlyJobs', () => {
       '/admin/closet/today',
       '/admin/closet',
       '/admin/closet/today',
+      '/admin/closet/week',
       '/admin/closet/review',
       '/admin/collection/add',
       '/admin/pull-list',
@@ -408,6 +419,72 @@ describe('nightlyJobs', () => {
   it(`reads the outfit plans stale after ${STALE_HOURS} hours`, () => {
     const row = closetRow('closet-plans', {
       plan: { at: hoursAgo(STALE_HOURS + 1), state: 'ok', ok: true },
+    })
+    expect(row.state).toBe('stale')
+  })
+
+  it('says a night that is not the planning night did nothing, on purpose', () => {
+    const row = closetRow('closet-week', {
+      week: {
+        ran_at: hoursAgo(1),
+        acted: false,
+        days_full: 0,
+        days_rules: 0,
+        model: null,
+        note: 'Not the night before the planning day',
+      },
+    })
+    expect([row.state, row.summary]).toEqual([
+      'ok',
+      'Not the night before the planning day',
+    ])
+  })
+
+  it('counts the week the model ranked and the days left to the rules', () => {
+    const week = (overrides) => ({
+      ran_at: hoursAgo(1),
+      acted: true,
+      days_full: 6,
+      days_rules: 1,
+      model: 'gemini-3.6-flash',
+      note: null,
+      ...overrides,
+    })
+    expect(closetRow('closet-week', { week: week() }).summary).toBe(
+      '6 days ranked by the model, 1 day by rules',
+    )
+    const outage = closetRow('closet-week', {
+      week: week({ days_full: 0, days_rules: 7, note: 'Gemini is overloaded' }),
+    })
+    expect(outage.summary).toBe(
+      '0 days ranked by the model, 7 days by rules. Gemini is overloaded',
+    )
+  })
+
+  it('shows a failed week run and an unrun one', () => {
+    const failed = closetRow('closet-week', {
+      week: {
+        ran_at: hoursAgo(1),
+        acted: true,
+        ok: false,
+        note: 'KeyError: x',
+      },
+    })
+    expect([failed.state, failed.summary]).toEqual([
+      'failed',
+      'Failed: KeyError: x',
+    ])
+    const none = closetRow('closet-week', { week: null })
+    expect([none.state, none.summary]).toEqual(['unknown', 'No run recorded'])
+  })
+
+  it('reads the week run stale after the nightly window', () => {
+    const row = closetRow('closet-week', {
+      week: {
+        ran_at: hoursAgo(STALE_HOURS + 1),
+        acted: false,
+        note: 'Not the night before the planning day',
+      },
     })
     expect(row.state).toBe('stale')
   })
@@ -600,8 +677,8 @@ describe('nightlyJobs', () => {
 describe('every job says what it does and when it runs', () => {
   const rows = nightlyJobs(summary(), null, NOW)
 
-  it('gives each of the twelve jobs a purpose, a schedule and a next run', () => {
-    expect(rows).toHaveLength(12)
+  it('gives each of the thirteen jobs a purpose, a schedule and a next run', () => {
+    expect(rows).toHaveLength(13)
     for (const row of rows) {
       expect(row.purpose, row.key).toMatch(/^[A-Z].*\.$/)
       expect(['nightly', 'sunday'], row.key).toContain(row.schedule)

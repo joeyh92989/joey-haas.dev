@@ -34,7 +34,7 @@ from intake.budget import UsageRecorder
 from intake.routes import create_intake_router
 from items import create_items_router
 from journal_routes import create_journal_router
-from llm import build_free_provider, build_provider
+from llm import build_free_provider, build_judgement_provider, build_provider
 from origin_check import add_origin_check
 from physical_routes import create_physical_router
 from physical_sources.limits import REQUEST_TIMEOUT_SECONDS, USER_AGENT
@@ -220,6 +220,7 @@ app.include_router(
         session_factory,
         provider_factory=lambda: build_provider(config, recorder),
         lock=asyncio.Lock(),
+        judgement_factory=lambda: build_judgement_provider(config, recorder),
     )
 )
 # Review: the cull's deck, its outcomes, the season turn and the Sunday

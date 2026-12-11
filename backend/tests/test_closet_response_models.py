@@ -33,7 +33,7 @@ GARMENT_KEYS = {
     "wears_12mo", "last_worn",
 }  # fmt: skip
 PLAN_KEYS = {
-    "day", "occasion", "bike", "planned_at", "ranked_by", "model_note",
+    "day", "occasion", "bike", "planned_at", "ranked_by", "picked_by", "model_note",
     "weather", "lead", "alternatives", "footnote", "lock", "relaxed", "short",
     "photos", "funnel",
 }  # fmt: skip
@@ -64,8 +64,8 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # POST /week/plan, POST /plans/{day}/pin; and the plan queue's (#558)
     # POST /plans/queue/run; and the read-only GET /week (#562); and the
     # Week page's edit (#563): POST /plans/{day}/swap; and What-if (#564):
-    # GET /whatif.
-    assert seen == 42
+    # GET /whatif; and the weekly baseline job (#560): POST /jobs/week.
+    assert seen == 43
     assert unpinned == []
 
 
@@ -95,6 +95,7 @@ async def test_garment_bodies_keep_their_exact_keys(sessionmaker_for_test):
         "plan.last_run": None,
         "opinion.last_run": None,
         "weather.last_run": None,
+        "week.last_run": None,
     }
     assert set(tagged) == {"tagged", "calls", "note", "remaining", "retag_remaining"}
 

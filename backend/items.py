@@ -504,6 +504,7 @@ JOB_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/comics/tags/generate"),
         ("POST", "/api/weather/refresh"),
         ("POST", "/api/closet/jobs/tag"),
+        ("POST", "/api/closet/jobs/week"),
         ("POST", "/api/closet/jobs/plan"),
         ("POST", "/api/closet/jobs/opinion"),
         ("POST", "/api/intake/jobs/nightly"),

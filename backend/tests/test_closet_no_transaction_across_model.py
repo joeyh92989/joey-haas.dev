@@ -20,6 +20,8 @@ from tests.test_closet_today import (
     seed,
     switch_on,
 )
+from tests.test_closet_week import seed_week
+from tests.test_closet_week_job import WeekProvider, week_client
 from tests.test_no_transaction_across_slow_calls import Recorder
 
 pytestmark = pytest.mark.asyncio
@@ -113,3 +115,21 @@ async def test_a_pin_made_during_the_model_call_survives_get_today(
     # GET /today never overwrites a pin the owner made meanwhile.
     assert row.state == OutfitPlanState.PINNED
     assert row.body["lead"] == plan["lead"]
+
+
+async def test_the_week_job_holds_no_transaction_through_the_model(
+    sessionmaker_for_test,
+):
+    """The weekly baseline (#560) plans seven days, reads photos, then waits
+    on one long call: nothing may be open while it does."""
+    await seed_week(sessionmaker_for_test)
+    rec = Recorder(sessionmaker_for_test)
+
+    async def check():
+        rec.check()
+
+    async with week_client(rec, WeekProvider(during=check)) as client:
+        response = await client.post("/api/closet/jobs/week")
+    assert response.status_code == 200 and response.json()["days_full"] == 7
+    assert rec.held_during_calls
+    rec.assert_released()

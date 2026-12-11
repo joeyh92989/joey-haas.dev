@@ -208,6 +208,7 @@ class JobStatusOut(BaseModel):
     plan_last_run: dict[str, Any] | None = Field(alias="plan.last_run")
     opinion_last_run: dict[str, Any] | None = Field(alias="opinion.last_run")
     weather_last_run: dict[str, Any] | None = Field(alias="weather.last_run")
+    week_last_run: dict[str, Any] | None = Field(alias="week.last_run")
 
 
 class TagNowOut(BaseModel):
@@ -330,6 +331,19 @@ class NightlyQueueOut(QueueRunOut):
     """The nightly step's `queue`: why the drain did not run, when it did not."""
 
     skipped: str | None
+
+
+class WeekJobOut(BaseModel):
+    """`POST /jobs/week`: the summary it also stores as `week.last_run`
+    (#560). `acted` is false on a night that is not the one before the
+    planning day; `model` is the model that answered the week call."""
+
+    ran_at: str
+    acted: bool
+    days_full: int
+    days_rules: int
+    model: str | None
+    note: str | None
 
 
 class PlanJobOut(BaseModel):

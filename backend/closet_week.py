@@ -172,8 +172,9 @@ def week_prompt(
     return "\n".join(lines), images, maps
 
 
-def week_schema() -> dict[str, Any]:
-    """`{days: [{date, outfits}] x 7}`, each `outfits` as `closet_rank.SCHEMA`'s."""
+def week_schema(count: int = WEEK_DAYS) -> dict[str, Any]:
+    """`{days: [{date, outfits}] x count}` (a week, or the days not pinned or
+    worn), each `outfits` as `closet_rank.SCHEMA`'s."""
     outfits = closet_rank.SCHEMA["properties"]["outfits"]
     entry = {
         "type": "object",
@@ -189,8 +190,8 @@ def week_schema() -> dict[str, Any]:
         "properties": {
             "days": {
                 "type": "array",
-                "minItems": WEEK_DAYS,
-                "maxItems": WEEK_DAYS,
+                "minItems": count,
+                "maxItems": count,
                 "items": entry,
             }
         },
