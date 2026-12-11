@@ -456,6 +456,10 @@ export const adminCopy = {
   closetProfile: {
     planDay: 'Plan the week on',
     planDayHelp: 'The week is planned the night before this day.',
+    washAfter: 'Wears before a wash',
+    washAfterHelp:
+      'A piece goes in the wash by itself once it has this many wears since it was last washed. Blank: never by itself.',
+    washAfterLabel: (plural) => `${plural} wears before a wash`,
     planBudget: 'Model calls a night for plans',
     planBudgetHelp:
       'Plans the model could not rank wait for the next night. 0 stops the retries.',
@@ -494,6 +498,9 @@ export const adminCopy = {
     inHamperSince: (day) => `In the hamper since ${day}.`,
     inHamper: 'In the hamper.',
     lastWashed: (day) => `Last washed ${day}.`,
+    // The garment page's hint from the profile's threshold (#832).
+    washAfter: (n) =>
+      `Goes in the wash after ${n} ${n === 1 ? 'wear' : 'wears'}.`,
     notInHamper: 'Not in the hamper.',
     toggleFailed: 'The change did not reach the server. Check your connection.',
     // The tile and list view.

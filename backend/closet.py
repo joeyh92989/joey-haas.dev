@@ -315,7 +315,7 @@ class Piece:
     last_worn: date | None = None
     wears_30: int = 0
     transient: bool = False
-    # In the wash (garments.in_hamper_since is set): in no pool (#829).
+    # In the wash (hamper stamp set, or derived from wears, #832): in no pool.
     in_hamper: bool = False
 
 

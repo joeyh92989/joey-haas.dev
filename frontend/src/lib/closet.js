@@ -181,10 +181,11 @@ export const DEFAULT_FILTER = {
 }
 
 /** An active or packed piece in the hamper: what `counts.in_hamper` counts
- * (a listed or gone piece has no laundry). */
+ * (a listed or gone piece has no laundry). `in_hamper` is the server's word:
+ * put there by hand, or derived from the wears (#832). */
 export function inHamper(garment) {
   return (
-    garment.in_hamper_since != null &&
+    Boolean(garment.in_hamper) &&
     (garment.status === 'active' || garment.status === 'packed')
   )
 }
@@ -357,6 +358,15 @@ export function profileForm(body) {
     tag_budget: String(body.tag_budget),
     plan_budget: String(body.plan_budget),
     plan_day: String(body.plan_day ?? 6),
+    // Wears before a wash by category; blank means never by itself (#832).
+    wears_before_wash: Object.fromEntries(
+      CATEGORIES.map((c) => [
+        c.value,
+        body.wears_before_wash?.[c.value] == null
+          ? ''
+          : String(body.wears_before_wash[c.value]),
+      ]),
+    ),
     rank_images: body.rank_images === true,
   }
 }
@@ -387,7 +397,21 @@ export function profileBody(form, loaded) {
     tag_budget: numberOrNull(form.tag_budget),
     plan_budget: numberOrNull(form.plan_budget),
     plan_day: Number(form.plan_day),
+    wears_before_wash: Object.fromEntries(
+      Object.entries(form.wears_before_wash)
+        .filter(([, value]) => String(value).trim() !== '')
+        .map(([category, value]) => [category, Number(value)]),
+    ),
   }
+}
+
+/**
+ * The wears a category takes before a piece goes in the wash (#832), from the
+ * profile's `wears_before_wash`; null when it has no threshold.
+ */
+export function washThreshold(thresholds, category) {
+  const n = thresholds?.[category]
+  return Number.isInteger(n) && n > 0 ? n : null
 }
 
 /** The weekdays as the profile's `plan_day` counts them: Monday is 0. */

@@ -1642,9 +1642,13 @@ describe('AdminClosetToday', () => {
       const washRoutes = (extra = {}) => ({
         ...routes(),
         'POST /api/closet/garments/t1/hamper': () =>
-          json({ id: 't1', in_hamper_since: '2026-12-11T15:00:00Z' }),
+          json({
+            id: 't1',
+            in_hamper_since: '2026-12-11T15:00:00Z',
+            in_hamper: true,
+          }),
         'DELETE /api/closet/garments/t1/hamper': () =>
-          json({ id: 't1', in_hamper_since: null }),
+          json({ id: 't1', in_hamper_since: null, in_hamper: false }),
         ...extra,
       })
 
@@ -1696,7 +1700,11 @@ describe('AdminClosetToday', () => {
       it('Undo leaves a piece that was already in the hamper there', async () => {
         const already = washRoutes({
           'GET /api/closet/garments/t1': () =>
-            json({ id: 't1', in_hamper_since: '2026-12-09T15:00:00Z' }),
+            json({
+              id: 't1',
+              in_hamper_since: '2026-12-09T15:00:00Z',
+              in_hamper: true,
+            }),
         })
         stub(already)
         renderPage()

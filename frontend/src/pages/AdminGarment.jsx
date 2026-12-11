@@ -6,7 +6,7 @@ import GarmentForm from '../components/GarmentForm.jsx'
 import GarmentProductPanel from '../components/GarmentProductPanel.jsx'
 import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
-import { garmentTitle, statLine } from '../lib/closet.js'
+import { garmentTitle, statLine, washThreshold } from '../lib/closet.js'
 import { btn, chipBtn } from '../components/closetClasses.js'
 import {
   hamperLine,
@@ -30,6 +30,22 @@ export default function AdminGarment() {
   const [saved, setSaved] = useState(false)
   // Bumped on save, so the form starts again from what the API kept.
   const [version, setVersion] = useState(0)
+  // The profile's wears before a wash, for the hint under the toggle. A quiet
+  // read: no profile, no hint.
+  const [thresholds, setThresholds] = useState(null)
+
+  useEffect(() => {
+    let live = true
+    apiFetch('/api/closet/profile')
+      .then(async (response) => {
+        if (live && response.ok)
+          setThresholds((await response.json()).wears_before_wash ?? null)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
 
   useEffect(() => {
     let live = true
@@ -80,7 +96,7 @@ export default function AdminGarment() {
     setBusy(true)
     setError(null)
     try {
-      const response = await setHamper(id, !garment.in_hamper_since)
+      const response = await setHamper(id, !garment.in_hamper)
       if (!response.ok) {
         setError(await laundryRefusal(response))
         return
@@ -90,6 +106,7 @@ export default function AdminGarment() {
       setGarment((was) => ({
         ...was,
         in_hamper_since: next.in_hamper_since,
+        in_hamper: next.in_hamper,
         last_washed_on: next.last_washed_on,
       }))
     } catch {
@@ -156,7 +173,7 @@ export default function AdminGarment() {
           <button
             type="button"
             className={chipBtn}
-            aria-pressed={Boolean(garment.in_hamper_since)}
+            aria-pressed={Boolean(garment.in_hamper)}
             disabled={busy}
             onClick={toggleHamper}
           >
@@ -165,6 +182,13 @@ export default function AdminGarment() {
           <span className="muted" role="status">
             {hamperLine(garment)}
           </span>
+          {washThreshold(thresholds, garment.category) && (
+            <span className="muted">
+              {adminCopy.closetLaundry.washAfter(
+                washThreshold(thresholds, garment.category),
+              )}
+            </span>
+          )}
         </p>
       )}
       {garment ? (

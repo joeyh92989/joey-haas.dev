@@ -347,6 +347,7 @@ describe('AdminClosetWeek', () => {
                     id: lead.id,
                     status: 'active',
                     in_hamper_since: '2026-12-09T15:00:00Z',
+                    in_hamper: true,
                   },
                 ],
               })

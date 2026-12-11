@@ -30,6 +30,7 @@ import {
   photosLine,
   profileBody,
   profileForm,
+  washThreshold,
   seasonLabel,
   splitWords,
   statLine,
@@ -285,6 +286,36 @@ describe('profile form', () => {
     expect(back.plan_budget).toBe(6)
     expect(back.plan_day).toBe(6)
     expect(back.weekly_bike).toEqual(body.weekly_bike)
+  })
+
+  it('reads wears before a wash by category, blank when none (#832)', () => {
+    const form = profileForm({ ...body, wears_before_wash: { top: 3 } })
+    expect(form.wears_before_wash).toEqual({
+      outer: '',
+      mid: '',
+      top: '3',
+      bottom: '',
+      shoes: '',
+      accessory: '',
+    })
+    expect(profileForm(body).wears_before_wash.top).toBe('')
+    expect(profileBody(form).wears_before_wash).toEqual({ top: 3 })
+    expect(
+      profileBody({
+        ...form,
+        wears_before_wash: {
+          ...form.wears_before_wash,
+          bottom: ' 12 ',
+          top: '',
+        },
+      }).wears_before_wash,
+    ).toEqual({ bottom: 12 })
+  })
+
+  it('reads a threshold for a category, or null', () => {
+    expect(washThreshold({ top: 3 }, 'top')).toBe(3)
+    expect(washThreshold({ top: 3 }, 'shoes')).toBeNull()
+    expect(washThreshold(null, 'top')).toBeNull()
   })
 
   it('carries the photo-ranking switch, off when the body has none', () => {
@@ -588,11 +619,43 @@ describe('shortLines and sharedTopLine for another day', () => {
 describe('the hamper filter (#831)', () => {
   const wet = '2026-12-09T15:00:00Z'
   const pieces = [
-    garment({ id: 'a', status: 'active', in_hamper_since: wet }),
-    garment({ id: 'b', status: 'packed', in_hamper_since: wet }),
-    garment({ id: 'c', status: 'active', in_hamper_since: null }),
-    garment({ id: 'd', status: 'listed', in_hamper_since: wet }),
+    garment({
+      id: 'a',
+      status: 'active',
+      in_hamper_since: wet,
+      in_hamper: true,
+    }),
+    garment({
+      id: 'b',
+      status: 'packed',
+      in_hamper_since: wet,
+      in_hamper: true,
+    }),
+    garment({
+      id: 'c',
+      status: 'active',
+      in_hamper_since: null,
+      in_hamper: false,
+    }),
+    garment({
+      id: 'd',
+      status: 'listed',
+      in_hamper_since: wet,
+      in_hamper: true,
+    }),
   ]
+
+  it('counts a piece derived from its wears, with no time in the hamper (#832)', () => {
+    const derived = garment({
+      id: 'e',
+      status: 'active',
+      in_hamper_since: null,
+      in_hamper: true,
+    })
+    expect(inHamper(derived)).toBe(true)
+    expect(inHamper({ ...derived, status: 'listed' })).toBe(false)
+    expect(filterGarments([derived], HAMPER_FILTER)).toHaveLength(1)
+  })
 
   it('counts active and packed pieces only, as the route does', () => {
     expect(pieces.filter(inHamper).map((g) => g.id)).toEqual(['a', 'b'])

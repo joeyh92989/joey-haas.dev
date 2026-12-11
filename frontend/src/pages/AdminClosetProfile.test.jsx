@@ -111,6 +111,36 @@ describe('AdminClosetProfile', () => {
     expect(calls.find((c) => c.method === 'PATCH').body.plan_budget).toBe(9)
   })
 
+  it('sets wears before a wash per category and leaves blanks out (#832)', async () => {
+    const calls = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        const method = options.method ?? 'GET'
+        const body = options.body ? JSON.parse(options.body) : undefined
+        calls.push({ method, body })
+        return json(method === 'PATCH' ? { ...PROFILE, ...body } : PROFILE)
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <AdminClosetProfile />
+      </MemoryRouter>,
+    )
+    const tops = await screen.findByLabelText('Tops wears before a wash')
+    expect(tops).toHaveValue(null)
+    await userEvent.type(tops, '3')
+    await userEvent.type(
+      screen.getByLabelText('Bottoms wears before a wash'),
+      '12',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText(adminCopy.closetProfile.saved)
+    expect(
+      calls.find((c) => c.method === 'PATCH').body.wears_before_wash,
+    ).toEqual({ top: 3, bottom: 12 })
+  })
+
   it('shows the plan day and sends a change as plan_day', async () => {
     const calls = []
     vi.stubGlobal(

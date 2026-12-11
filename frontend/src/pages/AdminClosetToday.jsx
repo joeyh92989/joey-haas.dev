@@ -238,7 +238,7 @@ async function inHamperNow(id) {
   try {
     const response = await apiFetch(`/api/closet/garments/${id}`)
     if (!response.ok) return false
-    return Boolean((await response.json()).in_hamper_since)
+    return Boolean((await response.json()).in_hamper)
   } catch {
     return false
   }

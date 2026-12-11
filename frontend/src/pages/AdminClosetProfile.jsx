@@ -201,6 +201,33 @@ export default function AdminClosetProfile() {
           </fieldset>
         </Panel>
 
+        <Panel title={adminCopy.closetProfile.washAfter}>
+          <fieldset className={PROFILE_FIELDS_3}>
+            <legend className="sr-only">
+              {adminCopy.closetProfile.washAfter}
+            </legend>
+            {CATEGORIES.map((c) => (
+              <label key={c.value} className={GARMENT_LABEL}>
+                <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+                  {adminCopy.closetProfile.washAfterLabel(c.plural)}
+                </span>
+                <input
+                  className={field}
+                  type="number"
+                  min={1}
+                  max={30}
+                  step={1}
+                  value={form.wears_before_wash[c.value]}
+                  onChange={(e) =>
+                    setIn('wears_before_wash', c.value)(e.target.value)
+                  }
+                />
+              </label>
+            ))}
+          </fieldset>
+          <p className="muted m-0">{adminCopy.closetProfile.washAfterHelp}</p>
+        </Panel>
+
         <Panel title={adminCopy.closetProfile.fitStyle} className="grid gap-3">
           <label className={GARMENT_LABEL}>
             <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>

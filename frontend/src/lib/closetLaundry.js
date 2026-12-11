@@ -67,6 +67,8 @@ export function hamperLine(garment) {
     const day = denverDay(garment.in_hamper_since)
     return day ? copy.inHamperSince(shortDate(day)) : copy.inHamper
   }
+  // Derived from the wears (#832): in the wash with no time it went in.
+  if (garment.in_hamper) return copy.inHamper
   return garment.last_washed_on
     ? copy.lastWashed(shortDate(garment.last_washed_on))
     : copy.notInHamper

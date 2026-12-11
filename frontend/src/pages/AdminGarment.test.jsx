@@ -409,10 +409,16 @@ describe('AdminGarment', () => {
           json({
             ...ACTIVE,
             in_hamper_since: '2026-12-09T15:00:00Z',
+            in_hamper: true,
             last_washed_on: null,
           }),
         'DELETE /api/closet/garments/g1/hamper': () =>
-          json({ ...ACTIVE, in_hamper_since: null, last_washed_on: null }),
+          json({
+            ...ACTIVE,
+            in_hamper_since: null,
+            in_hamper: false,
+            last_washed_on: null,
+          }),
       })
       renderAt('/admin/closet/g1')
       const toggle = await screen.findByRole('button', { name: 'Needs wash' })
@@ -428,6 +434,32 @@ describe('AdminGarment', () => {
       expect(
         calls.filter((c) => c.path.endsWith('/hamper')).map((c) => c.method),
       ).toEqual(['POST', 'DELETE'])
+    })
+
+    it('hints how many wears the category takes before a wash (#832)', async () => {
+      stubApi({
+        'GET /api/closet/garments/g1': () =>
+          json({ ...ACTIVE, category: 'top' }),
+        'GET /api/closet/profile': () =>
+          json({ wears_before_wash: { top: 3, shoes: 1 } }),
+      })
+      renderAt('/admin/closet/g1')
+      expect(
+        await screen.findByText('Goes in the wash after 3 wears.'),
+      ).toBeVisible()
+    })
+
+    it('shows a derived piece pressed, and gives no hint without a threshold', async () => {
+      stubApi({
+        'GET /api/closet/garments/g1': () =>
+          json({ ...ACTIVE, category: 'top', in_hamper: true }),
+        'GET /api/closet/profile': () => json({ wears_before_wash: {} }),
+      })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Needs wash' })
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByText('In the hamper.')).toBeVisible()
+      expect(screen.queryByText(/Goes in the wash after/)).toBeNull()
     })
 
     it('says when the piece was last washed', async () => {
