@@ -12,7 +12,7 @@
 export const ABOUT = `grid grid-cols-[280px_minmax(0,1fr)] gap-12 pt-4 print:block [@media(max-width:700px)]:grid-cols-[1fr] [@media(max-width:700px)]:gap-6 [@media(max-width:700px)]:pt-0`
 export const ABOUT_ASIDE = `sticky top-[24px] self-start print:static print:mb-6 [@media(max-width:700px)]:static`
 export const ABOUT_PHOTO =
-  'mb-4 block size-24 rounded-(--radius) object-cover'
+  'mb-4 block h-24 w-24 rounded-(--radius) object-cover'
 /** The body: its paragraphs keep the 64ch measure. */
 export const ABOUT_BODY = '[&_.prose]:max-w-[64ch]'
 

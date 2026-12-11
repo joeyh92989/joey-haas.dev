@@ -2,6 +2,7 @@ import '@testing-library/jest-dom'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { strayMf2Roots } from '../test-mf2.js'
 import { profile } from '../content/profile.js'
 import Home from './Home.jsx'
 
@@ -347,9 +348,7 @@ describe('Home', () => {
     const first = card.querySelector('data.u-url.u-uid')
     expect(first).toHaveAttribute('value', profile.siteUrl)
     expect(card.querySelector('.u-url, .u-uid')).toBe(first)
-    // Tailwind's h-full and friends would parse as mf2 roots.
-    for (const el of [card, ...card.querySelectorAll('*')]) {
-      for (const cls of el.classList) expect(cls).not.toMatch(/^h-(?!card$)/)
-    }
+    // No Tailwind `h-full` and the like: mf2 would read them as a second root.
+    expect(strayMf2Roots(card)).toEqual([])
   })
 })

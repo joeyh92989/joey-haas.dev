@@ -11,7 +11,7 @@ import CoverStrip from '../components/CoverStrip.jsx'
 import Kicker from '../components/Kicker.jsx'
 import RecordCard from '../components/RecordCard.jsx'
 import StatusMark from '../components/StatusMark.jsx'
-import { buttonInCard } from '../components/ui/button-variants.js'
+import { buttonVariants } from '../components/ui/button-variants.js'
 import { homeExperience } from '../content/experience.js'
 import { CHANGELOG } from '../content/changelog.js'
 import { profile } from '../content/profile.js'
@@ -26,7 +26,7 @@ import { DAY as SHORT_DAY } from '../lib/formatDate.js'
  *  only), put on a plain link, so the eager Home takes no Base UI. Full width
  *  of its grid cell, so the six sit in even rows. */
 const action = (variant) =>
-  `${buttonInCard(variant)} w-full max-[700px]:min-h-11`
+  `${buttonVariants({ variant })} w-full max-[700px]:min-h-11`
 
 const SECTION = 'pt-14 max-[700px]:pt-10'
 const SECTION_HEAD =

@@ -6,6 +6,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { awards, certifications, education } from '../content/education.js'
 import { experience } from '../content/experience.js'
+import { strayMf2Roots } from '../test-mf2.js'
 import { profile } from '../content/profile.js'
 import About from './About.jsx'
 
@@ -238,9 +239,7 @@ describe('About', () => {
     const first = card.querySelector('data.u-url.u-uid')
     expect(first).toHaveAttribute('value', profile.siteUrl)
     expect(card.querySelector('.u-url, .u-uid')).toBe(first)
-    // Tailwind's h-full and friends would parse as mf2 roots.
-    for (const el of [card, ...card.querySelectorAll('*')]) {
-      for (const cls of el.classList) expect(cls).not.toMatch(/^h-(?!card$)/)
-    }
+    // No Tailwind `h-full` and the like: mf2 would read them as a second root.
+    expect(strayMf2Roots(card)).toEqual([])
   })
 })

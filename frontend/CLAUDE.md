@@ -8,7 +8,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   the public/admin twin rule and the feature status list. Any design step
   reads it before drawing; a design that needs a rule it lacks adds the
   rule there in the same PR, and a parked feature gets no design changes.
-- Inside `.h-card` (Home hero, About) never use a Tailwind `h-*` class (`h-full`, `h-4`): mf2 parses any `h-*` class as a microformat root and it would capture properties (#866, tested).
+- Inside `.h-card` (Home hero, About) never use a Tailwind class that is an mf2 root name (`h-full`, `h-auto`, `h-screen`: `h-` + letters only); mf2 would parse it as a second root. `h-9`, `h-24` and `h-auto!` are safe (#866, `test-mf2.js`).
 - Plain CSS in `frontend/src/styles/` and Tailwind utilities on the components (the old `index.css` is gone, #536). No CSS framework unless deliberately
   added. Design tokens are CSS variables declared twice: dark values on
   `:root` and light overrides under `[data-theme='light']`. Style with the
