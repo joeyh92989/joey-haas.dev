@@ -27,6 +27,7 @@ from models import (
     RecommendationStatus,
 )
 from sources import openlibrary
+from tests import test_closet_today as closet_today
 from tests import test_comics_routes as comics
 from tests import test_discover_routes as discover
 from tests import test_intake_link_routes as links
@@ -315,6 +316,49 @@ async def test_a_link_that_landed_meanwhile_is_not_counted_twice_against_the_cap
         response = await links.paste(client, sitting, [links.ML, links.DUER])
     assert response.status_code == 201
     assert response.json()["duplicates"] == 1
+
+
+async def test_match_this_holds_no_transaction_through_the_tag_call(
+    sessionmaker_for_test,
+):
+    await closet_today.seed(sessionmaker_for_test)
+    rec = Recorder(sessionmaker_for_test)
+    tagged = {
+        "items": [
+            {
+                "index": 0,
+                "attributes": {
+                    "name": "green overshirt",
+                    "category": "top",
+                    "primary_hex": "#336633",
+                    "warmth": 2,
+                    "formality": 3,
+                },
+            }
+        ]
+    }
+
+    class Probe(closet_today.FakeProvider):
+        async def complete_json(self, prompt, schema, images=None, **kwargs):
+            # Only the tag call (the one with the photo) is the slow call
+            # under test; the plan call after it is #645's other half.
+            if images:
+                rec.check()
+            return await super().complete_json(prompt, schema, images, **kwargs)
+
+    provider = Probe(
+        tagged,
+        closet_today.choose(
+            (["wool coat", "grey sweater", "chinos", "brown boots"], "Hm.")
+        ),
+    )
+    async with closet_today.client_for(rec, provider) as client:
+        response = await client.post(
+            "/api/closet/match",
+            files={"photo": ("shirt.webp", closet_today._webp(), "image/webp")},
+        )
+    assert response.status_code == 200, response.text
+    rec.assert_released()
 
 
 async def test_release_transaction_refuses_pending_changes(sessionmaker_for_test):

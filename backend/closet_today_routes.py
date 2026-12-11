@@ -159,6 +159,7 @@ from closet_schemas import (
     WeekJobOut,
     WoreOut,
 )
+from db import release_transaction
 from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
 from llm import (
@@ -2932,6 +2933,9 @@ def create_closet_today_router(
         thumbnail = await _thumbnail(photo)
         if provider_factory is None:
             raise HTTPException(status_code=503, detail="No model is configured")
+        # The reads are done; a slow model call holds no transaction (#645).
+        # `make_plan` below reads afresh and the answer is not stored here.
+        await release_transaction(session)
         try:
             provider = provider_factory()
             payload = await provider.complete_json(
