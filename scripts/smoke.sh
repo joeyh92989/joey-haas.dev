@@ -681,6 +681,8 @@ check_equals "POST /api/closet/jobs/plan unauthenticated" \
   "401"
 check_equals "GET /api/closet/review unauthenticated" \
   "$(http_status "$API_URL/api/closet/review")" "401"
+check_equals "GET /api/closet/insights unauthenticated" \
+  "$(http_status "$API_URL/api/closet/insights")" "401"
 check_equals "POST /api/closet/jobs/opinion unauthenticated" \
   "$(curl -s -o /dev/null -m 90 -w '%{http_code}' -X POST "$API_URL/api/closet/jobs/opinion")" \
   "401"
