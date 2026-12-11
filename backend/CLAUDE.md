@@ -134,7 +134,7 @@ only while its item is public. Admin routes stay keyed by id.
   409 unless the piece is `active` or `packed`. `POST /laundry` locks the hamper rows, clears
   them, sets `last_washed_on` to `owner_today()` (read from `closet_routes` at call time; Today and
   Review take `today` through their router factories) and answers `{ids, washed_on, token}`;
-  only active and packed pieces are washed; an empty hamper changes nothing. Both routes take
+  only active and packed pieces are washed; an empty hamper changes nothing and answers `token: null` (no Undo to offer). Both routes take
   one advisory lock first, then garments by id, so they cannot deadlock.
   Undo is server-side like Review's: the
   run stores `closet_settings["laundry.undo"]` (`washed_on` plus each piece's old two columns),

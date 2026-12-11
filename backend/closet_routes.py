@@ -861,12 +861,14 @@ def create_closet_router(
             for row in rows:
                 row.in_hamper_since = None
                 row.last_washed_on = day
-        if not rows:
-            # Nothing stored: the earlier run's token still undoes that run.
-            old = await session.get(ClosetSetting, LAUNDRY_UNDO_KEY)
-            token = old.value["token"] if old else token
+        # An empty run stores nothing and offers no Undo: handing back the
+        # earlier run's token would let its Undo be spent from here.
         await session.commit()
-        return {"ids": [row.id for row in rows], "washed_on": day, "token": token}
+        return {
+            "ids": [row.id for row in rows],
+            "washed_on": day,
+            "token": token if rows else None,
+        }
 
     @router.post("/laundry/undo", response_model=LaundryUndoOut)
     async def undo_laundry(

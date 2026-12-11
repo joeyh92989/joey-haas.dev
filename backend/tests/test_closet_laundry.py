@@ -144,7 +144,7 @@ async def test_laundry_with_an_empty_hamper_keeps_the_earlier_undo(
     assert empty.json() == {
         "ids": [],
         "washed_on": "2026-12-18",
-        "token": first["token"],
+        "token": None,
     }
     assert undo.status_code == 200
     assert undo.json() == {"restored": [str(row.id)], "skipped": 0}

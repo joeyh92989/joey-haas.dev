@@ -84,7 +84,8 @@ class LaundryOut(BaseModel):
     ids: list[uuid.UUID]
     washed_on: date
     # What `POST /laundry/undo` must send back; a newer run makes it stale.
-    token: str
+    # Null when the hamper was empty: nothing to undo.
+    token: str | None
 
 
 class LaundryUndoIn(BaseModel):
