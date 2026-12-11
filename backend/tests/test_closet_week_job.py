@@ -117,6 +117,14 @@ async def rows(factory):
         )
 
 
+async def same_row(factory, row):
+    """The stored row with `row`'s key (day, occasion, bike): `rows()` orders by
+    day only, and a job that adds other occasions' rows on that day makes
+    `[0]` any of them."""
+    async with factory() as session:
+        return await session.get(OutfitPlan, (row.day, row.occasion, row.bike))
+
+
 async def status(factory):
     async with factory() as session:
         row = await session.get(ClosetSetting, "week.last_run")
@@ -406,7 +414,9 @@ async def test_the_nightly_plan_keeps_the_weeks_full_pick_for_tomorrow(
         outfit = before.body["lead"]["garments"]
         planned_at = before.planned_at
         summary = (await client.post("/api/closet/jobs/plan")).json()
-    after = (await rows(sessionmaker_for_test))[0]
+    after = await same_row(sessionmaker_for_test, before)
+    # Other occasions' rows share the day, which is why `same_row` reads by key.
+    assert sum(r.day == START for r in await rows(sessionmaker_for_test)) > 1
     assert after.day == START
     assert after.body["picked_by"] == "full"
     assert after.body["lead"]["garments"] == outfit
@@ -428,7 +438,7 @@ async def test_try_now_and_the_drain_leave_a_full_row_alone(sessionmaker_for_tes
         target = {"day": START.isoformat(), "occasion": before.occasion, "bike": False}
         # The target is drained first only when it is waiting; a full row is not.
         await client.post("/api/closet/plans/queue/run", json=target)
-    after = (await rows(sessionmaker_for_test))[0]
+    after = await same_row(sessionmaker_for_test, before)
     assert after.body == before.body
     assert quick.calls == []
 
