@@ -799,6 +799,11 @@ async def test_a_plan_job_call_is_cut_off_at_the_deadline(
     await seed(sessionmaker_for_test)
     monkeypatch.setattr(closet_today_routes, "JOB_DEADLINE_S", 0.2)
     monkeypatch.setattr(closet_today_routes, "MIN_CALL_SECONDS", 0)
+    # Freeze the deadline clock: a slow runner must not use up the 0.2 s before
+    # the call starts (wait_for below still cuts it off on the loop's own clock).
+    monkeypatch.setattr(
+        closet_today_routes, "time", type("Frozen", (), {"monotonic": lambda: 0.0})
+    )
 
     class Sleeper(FakeProvider):
         async def complete_json(self, prompt, schema, images=None, **kwargs):
