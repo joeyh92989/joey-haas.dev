@@ -196,8 +196,7 @@ admin pages have no search.
   Pages only.
 - **Everything else** comes from `/search-index.json`, written before
   `vite build` by `frontend/scripts/build-search-index.mjs` from the posts,
-  the notes and the build-time
-  snapshot. `/blog` and `/til` are listed only while they have a
+  the notes and the build-time snapshot. `/blog` and `/til` are listed only while they have a
   published entry. It is a build output: gitignored, never
   committed, and fetched once, on first open. Without a snapshot it is
   written from the posts alone; if the fetch fails, the dialog still

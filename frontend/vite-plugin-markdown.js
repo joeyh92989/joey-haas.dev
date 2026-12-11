@@ -109,7 +109,7 @@ function rehypeFocusableCode() {
   }
 }
 
-/** The parse and highlight chain both pipelines share; `ids` adds heading ids. */
+/** The parse and highlight chain; `ids` adds heading ids. */
 function pipeline({ ids = false } = {}) {
   const chain = unified().use(remarkParse).use(remarkGfm).use(remarkRehype)
   if (ids) chain.use(rehypeHeadingIds)
@@ -168,10 +168,10 @@ function updatedString(value, date, slug, ctx) {
 /**
  * Compiles markdown posts and TIL notes to JS modules at build time.
  *
- * A post or a note becomes a module exporting { slug, frontmatter, html, headings }.
- * Parsing
- * and syntax highlighting both happen here, so the browser downloads neither a
- * markdown parser nor a highlighter.
+ * A post or a note becomes a module exporting
+ * { slug, frontmatter, html, headings }. Parsing and syntax highlighting both
+ * happen here, so the browser downloads neither a markdown parser nor a
+ * highlighter.
  *
  * In a production build, a file with `draft: true` compiles to
  * `export default null` — its content never enters the module graph. Filtering

@@ -105,8 +105,8 @@ more): a port to utilities can change those and the older list did not read
 them (a `bg-(--redact)` that should have been `[background:var(--redact)]`
 showed up as `background-image`). `VIEWPORTS` gained `w320`, `w544`, `w545`,
 `w640`, `w641`, `w960`, `w961`: the edges of the Tour's (34rem, 60rem) and
-Travel's (640px, since removed) breakpoints, which are inclusive. `open()` takes a `mock`
-function for answers the scenario routes itself.
+Travel's (640px, since removed) breakpoints, which are inclusive. `open()`
+takes a `mock` function for answers the scenario routes itself.
 
 - `g2a`: the Tour (`/shelf/how`) with every live box answered, empty, on
   paper, reduced motion, its contents links hovered, tabbed to and pressed, a

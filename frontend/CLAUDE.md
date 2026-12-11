@@ -192,7 +192,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   that must stay inclusive is `[@media(max-width:760px)]:`, since `max-[760px]:`
   is a strict `<`. A `font:` shorthand in the old sheet also reset the line
   height, so its port is `[font:...]`, not `font-mono text-[..]`.
-  The Tour (`/shelf/how`), the Colophon's architecture figure, Projects' hero
+  The Tour (`/shelf/how`), the Colophon's architecture figure and Projects' hero
   images left `index.css` in #536 group G2: `tourClasses.js` (Capture,
   Stop, StopIndex, LiveBox, Redacted, BarRow), `archClasses.js` (the figure and
   the hero images). The `tour-*`, `arch*` and `project-hero*` names
