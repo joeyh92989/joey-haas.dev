@@ -994,17 +994,17 @@ def test_a_small_drift_is_not_a_move():
 
 
 def test_a_changed_layer_slot_is_a_move():
-    # 62 -> 58 crosses "mid"; the warmth targets stay put (outer 3 and 3).
-    old, new = read(63, 80), read(61, 80)
-    assert closet.targets(old, False)["bottom"] == closet.targets(new, False)["bottom"]
+    # 66 -> 58 brings a mid layer on; the afternoon is the same.
+    old, new = read(66, 80), read(58, 80)
+    assert closet.layer_slots(old, False) != closet.layer_slots(new, False)
     moved, why = closet.weather_moved(old, new, bike=False)
     assert moved and why.startswith("layers")
 
 
 def test_a_full_step_on_a_target_is_a_move_with_no_layer_change():
     # Both read cold enough for the same two layers; the afternoon high
-    # crossing 55 moves the top a step.
-    old, new = read(30, 56), read(30, 54)
+    # falling from 60 to 50 moves the top a step.
+    old, new = read(30, 60), read(30, 50)
     assert closet.layer_slots(old, False) == closet.layer_slots(new, False)
     moved, why = closet.weather_moved(old, new, bike=False)
     assert moved and why.startswith("warmth")
@@ -1015,10 +1015,18 @@ def test_a_move_inside_one_step_is_quiet():
     assert closet.weather_moved(read(70, 70), read(70, 75), bike=False) == (False, "")
 
 
+def test_a_drift_across_a_line_is_quiet_under_the_minimum_move():
+    # 63 -> 60 crosses the mid layer's line, but 3 degrees is a wobble.
+    old, new = read(63, 80), read(60, 80)
+    assert closet.layer_slots(old, False) != closet.layer_slots(new, False)
+    assert closet.weather_moved(old, new, bike=False) == (False, "")
+    assert closet.MOVE_MIN_DEGREES == 5
+
+
 def test_the_bike_changes_the_morning_read():
-    # 67 -> 66 is quiet on foot; on the bike the ride in is 62 -> 61, which
+    # 67 -> 62 is quiet on foot; on the bike the ride in is 62 -> 57, which
     # crosses the line where a mid layer comes on.
-    old, new = read(67, 80), read(66, 80)
+    old, new = read(67, 80), read(62, 80)
     assert closet.weather_moved(old, new, bike=False) == (False, "")
     moved, why = closet.weather_moved(old, new, bike=True)
     assert moved and why.startswith("layers")

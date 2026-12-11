@@ -208,7 +208,7 @@ only while its item is public. Admin routes stay keyed by id.
   **What-if (#564), `GET /whatif` is read-only:** `day` (default today; 7 days back to
   365 ahead, else 422), `occasion`, `bike`, `low`, `high` (each -20 to 110). Unset
   occasion and bike come from `effective()`; neither `low` nor `high` reads the day's
-  weather (forecast, else the month's normals); both give a typed
+  weather (a forecast only when every waking hour, 7 am to 6 pm, is cached, #561; else the month's normals); both give a typed
   `WeatherRead(typed=True, forecast=False, dry)` with no hours; one alone, or a low above
   the high, is 422. Rule picks via `make_plan(use_model=False, read=…)`, the one route that
   passes `read`. It counts real wears, applies `feedback_in_force` and the date's Not-this
@@ -1121,7 +1121,7 @@ only while its item is public. Admin routes stay keyed by id.
   weekly baseline (`POST /api/closet/jobs/week`, #560, in `JOB_ROUTES`:
   before every step that can spend `gemini-3.6-flash`, the #559
   reserve-by-order decision; it acts only on the night before the Profile's
-  `plan_day`, and writes `week.last_run` on every night), then the followed comics' refresh
+  `plan_day`, and from #561 on every other night re-plans the days whose weather moved and notes the pinned ones; it writes `week.last_run` every night), then the followed comics' refresh
   (`POST /api/comics/refresh`, in `JOB_ROUTES`; early because it is cheap
   and the catalogue steps can run the job into its timeout), then the
   comic issue sync (`POST /api/comics/issues/sync?budget=120`, also in

@@ -253,13 +253,23 @@ def targets(read: WeatherRead, bike: bool) -> dict[str, int]:
     }
 
 
+# The morning low or afternoon high must move at least this far before a plan
+# is asked again (#561). The layer and warmth lines sit 4 to 15 degrees apart,
+# so without it a night-to-night forecast wobble of a degree or two across a
+# line would re-plan most days.
+MOVE_MIN_DEGREES = 5
+
+
 def weather_moved(old: WeatherRead, new: WeatherRead, bike: bool) -> tuple[bool, str]:
     """Whether a plan made on read `old` no longer fits read `new` (#561): the
-    layer slots differ, or any slot's warmth target moved a full step. `why`
-    says which, for the log; "" when it did not. A day that read a forecast
-    and now reads normals has lost its data (a failed fetch), not changed
-    its weather: that is never a move."""
+    low or high moved at least `MOVE_MIN_DEGREES`, and the layer slots differ
+    or any slot's warmth target moved a full step. `why` says which, for the
+    log; "" when it did not. A day that read a forecast and now reads normals
+    has lost its data (a failed fetch), not changed its weather: that is never
+    a move."""
     if old.forecast and not new.forecast:
+        return False, ""
+    if abs(weather_change(old, new)) < MOVE_MIN_DEGREES:
         return False, ""
     layers_then, layers_now = layer_slots(old, bike), layer_slots(new, bike)
     if layers_then != layers_now:

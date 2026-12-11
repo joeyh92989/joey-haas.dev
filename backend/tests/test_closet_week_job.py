@@ -2,23 +2,28 @@
 judgement model. The rule week is the base, one call upgrades it."""
 
 import re
+import uuid
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from starlette.middleware.sessions import SessionMiddleware
 
+import weather
 from closet_today_routes import create_closet_today_router
 from llm import GeminiProvider, LLMError, ModelUnavailable
 from models import (
     ClosetProfile,
     ClosetSetting,
+    Garment,
+    GarmentCategory,
     OutfitPlan,
     OutfitPlanQueue,
     OutfitPlanState,
+    WeatherHour,
 )
 from tests.test_closet_today import FakeProvider, choose, seed
 from tests.test_closet_week import seed_week
@@ -144,6 +149,8 @@ async def test_not_the_night_before_plan_day_only_writes_status(
         "acted",
         "days_full",
         "days_rules",
+        "replanned",
+        "pinned_notes",
         "model",
         "call_failed",
         "note",
@@ -423,3 +430,309 @@ async def test_try_now_and_the_drain_leave_a_full_row_alone(sessionmaker_for_tes
     after = (await rows(sessionmaker_for_test))[0]
     assert after.body == before.body
     assert quick.calls == []
+
+
+# --- the weather moved (#561) ---------------------------------------------
+
+
+MONDAY = date(2026, 11, 16)  # tomorrow is Tuesday: day 2 of the planned week
+NORMALS = (25, 52)  # November: what a day with no forecast is planned on
+
+
+def sentence_of(row):
+    return row.body["weather"]["sentence"]
+
+
+async def seed_forecast(factory, offset, low, high, hours=range(7, 19)):
+    """Replace the cached hours of day `offset` of the planned week: every
+    hour in `hours` at the mean, 7 am at `low` and 2 pm at `high`."""
+    day = START + timedelta(days=offset)
+    mean = (low + high) // 2
+    temps = {at: mean for at in hours}
+    if 7 in temps:
+        temps[7] = low
+    if 14 in temps:
+        temps[14] = high
+    first, last = weather.day_window(day)
+    async with factory() as session:
+        await session.execute(
+            delete(WeatherHour).where(
+                WeatherHour.starts_at >= first, WeatherHour.starts_at < last
+            )
+        )
+        session.add_all(
+            WeatherHour(
+                gridpoint="BOU",
+                starts_at=first + timedelta(hours=at),
+                temp_f=temp,
+                precip_pct=0,
+                wind_mph=3,
+                short="Sunny",
+            )
+            for at, temp in temps.items()
+        )
+        await session.commit()
+
+
+async def plan_the_week(factory, forecasts=None):
+    """The planning night, on the rule week and a fake judgement model, with
+    `forecasts` ({offset: (low, high)}) cached first."""
+    await seed_week(factory)
+    for offset, (low, high) in (forecasts or {}).items():
+        await seed_forecast(factory, offset, low, high)
+    async with week_client(factory, WeekProvider()) as client:
+        body = (await client.post("/api/closet/jobs/week")).json()
+    assert body["days_full"] == 7
+    return {r.day: r for r in await rows(factory)}
+
+
+async def night(factory, provider, today=MONDAY):
+    async with week_client(factory, provider, today=today) as client:
+        return (await client.post("/api/closet/jobs/week")).json()
+
+
+def bodies(found):
+    return {r.day: r.body for r in found}
+
+
+@pytest.mark.parametrize(
+    "moved_to",
+    [
+        (20, 30),  # the top and the bottom want a step more
+        (63, 80),  # the coat and the mid layer come off
+    ],
+)
+async def test_a_moved_day_is_replanned_and_a_quiet_one_is_not(
+    sessionmaker_for_test, moved_to
+):
+    factory = sessionmaker_for_test
+    first = await plan_the_week(factory)
+    assert {sentence_of(r)[:11] for r in first.values()} == {"No forecast"}
+    await seed_forecast(factory, 2, *moved_to)
+    await seed_forecast(factory, 3, 27, 50)  # a forecast a little off normals
+    before = bodies(await rows(factory))
+    provider = WeekProvider()
+    body = await night(factory, provider)
+    assert len(provider.calls) == 1
+    prompt, schema, _ = provider.calls[0]
+    assert iso(2) in prompt and iso(3) not in prompt and iso(4) not in prompt
+    assert schema["properties"]["days"]["minItems"] == 1
+    assert (body["acted"], body["replanned"], body["pinned_notes"]) == (False, 1, 0)
+    assert (body["days_full"], body["days_rules"], body["note"]) == (0, 0, None)
+    after = bodies(await rows(factory))
+    moved = START + timedelta(days=2)
+    assert after[moved] != before[moved]
+    assert after[moved]["picked_by"] == "full" and after[moved]["answered_by"] == MODEL
+    assert after[moved]["weather"]["forecast"] is True
+    assert (after[moved]["weather"]["low"], after[moved]["weather"]["high"]) == (
+        moved_to
+    )
+    assert {d: b for d, b in after.items() if d != moved} == {
+        d: b for d, b in before.items() if d != moved
+    }
+    saved = await status(factory)
+    assert (saved["replanned"], saved["pinned_notes"]) == (1, 0)
+
+
+async def test_every_moved_day_goes_in_one_call(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    for offset in (2, 4, 5):
+        await seed_forecast(factory, offset, 20, 30)
+    provider = WeekProvider()
+    body = await night(factory, provider)
+    assert len(provider.calls) == 1
+    prompt, schema, _ = provider.calls[0]
+    assert all(iso(n) in prompt for n in (2, 4, 5)) and iso(3) not in prompt
+    assert schema["properties"]["days"]["minItems"] == 3
+    assert body["replanned"] == 3
+
+
+async def test_a_small_drift_is_not_replanned(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory, {n: (45, 62) for n in range(7)})
+    for offset in range(2, 7):  # warmer, colder, across the lines' neighbours
+        await seed_forecast(factory, offset, 45 + 3 - 6 * (offset % 2), 62 - 3)
+    before = bodies(await rows(factory))
+    provider = WeekProvider()
+    body = await night(factory, provider)
+    assert provider.calls == []
+    assert (body["replanned"], body["pinned_notes"]) == (0, 0)
+    assert body["note"] == "Not the night before the planning day"
+    assert bodies(await rows(factory)) == before
+
+
+async def test_a_day_with_only_evening_hours_is_planned_on_normals(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    await seed_week(factory)
+    await seed_forecast(factory, 2, 20, 30, hours=range(15, 22))
+    async with week_client(factory, WeekProvider()) as client:
+        await client.post("/api/closet/jobs/week")
+    row = {r.day: r for r in await rows(factory)}[START + timedelta(days=2)]
+    assert row.body["weather"]["forecast"] is False
+    assert sentence_of(row).startswith("No forecast yet")
+    assert (row.body["weather"]["low"], row.body["weather"]["high"]) == NORMALS
+    # Still partial the next night: nothing moved. Whole day: it did.
+    provider = WeekProvider()
+    assert (await night(factory, provider))["replanned"] == 0
+    await seed_forecast(factory, 2, 20, 30)
+    assert (await night(factory, provider))["replanned"] == 1
+    assert len(provider.calls) == 1
+
+
+async def test_a_failed_replan_keeps_each_days_plan_and_strikes_nothing(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    await seed_forecast(factory, 2, 20, 30)
+    await seed_forecast(factory, 4, 20, 30)
+    before = await rows(factory)
+    provider = WeekProvider(fail=ModelUnavailable("Gemini's free tier allows 20"))
+    body = await night(factory, provider)
+    assert len(provider.calls) == 1
+    assert (body["replanned"], body["call_failed"], body["model"]) == (0, True, None)
+    assert body["note"]
+    after = await rows(factory)
+    assert bodies(after) == bodies(before)
+    for row in after:
+        assert row.body["picked_by"] == "full"
+        assert row.queue_state == OutfitPlanQueue.NONE and row.queue_attempts == 0
+    # the next night asks again: the stored read is still the old one
+    retry = WeekProvider()
+    assert (await night(factory, retry))["replanned"] == 2
+
+
+async def test_no_judgement_model_leaves_the_plans(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    await seed_forecast(factory, 2, 20, 30)
+    before = bodies(await rows(factory))
+    async with week_client(factory, judgement=False, today=MONDAY) as client:
+        body = (await client.post("/api/closet/jobs/week")).json()
+    assert (body["replanned"], body["note"]) == (0, "No model is configured")
+    assert bodies(await rows(factory)) == before
+
+
+async def test_a_plan_without_a_stored_read_is_not_compared(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    async with factory() as session:
+        for offset, weather_value in ((2, None), (3, {"low": "cold"}), (4, 7)):
+            row = (
+                await session.scalars(
+                    select(OutfitPlan).where(
+                        OutfitPlan.day == START + timedelta(days=offset)
+                    )
+                )
+            ).one()
+            body = dict(row.body)
+            if weather_value is None:
+                body.pop("weather")
+            else:
+                body["weather"] = weather_value
+            row.body = body
+        await session.commit()
+    for offset in (2, 3, 4):
+        await seed_forecast(factory, offset, 20, 30)
+    provider = WeekProvider()
+    body = await night(factory, provider)
+    assert provider.calls == []
+    assert (body["replanned"], body["pinned_notes"]) == (0, 0)
+
+
+async def weather_notes(factory, offset):
+    row = {r.day: r for r in await rows(factory)}[START + timedelta(days=offset)]
+    return row, [
+        n for n in row.body.get("notes", []) if n.endswith("than when you pinned this")
+    ]
+
+
+async def test_a_pinned_day_gets_a_note_and_is_not_changed(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    pinned = await pin_day(factory, 3)
+    worn = await pin_day(factory, 4, OutfitPlanState.WORN)
+    for offset in (3, 4):
+        await seed_forecast(factory, offset, 10, 20)
+    provider = WeekProvider()
+    body = await night(factory, provider)
+    assert provider.calls == []
+    assert (body["replanned"], body["pinned_notes"]) == (0, 1)
+    row, notes = await weather_notes(factory, 3)
+    assert notes == ["32 degrees colder than when you pinned this"]
+    assert row.state == OutfitPlanState.PINNED
+    assert {k: v for k, v in row.body.items() if k != "notes"} == pinned
+    worn_row, worn_notes = await weather_notes(factory, 4)
+    assert worn_row.body == worn and worn_notes == []
+    assert (await status(factory))["pinned_notes"] == 1
+
+
+async def test_a_newer_weather_note_replaces_the_older_and_a_warmer_day_says_so(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    await pin_day(factory, 3)
+    await seed_forecast(factory, 3, 20, 38)
+    await night(factory, WeekProvider())
+    assert (await weather_notes(factory, 3))[1] == [
+        "14 degrees colder than when you pinned this"
+    ]
+    await seed_forecast(factory, 3, 20, 71)
+    await night(factory, WeekProvider())
+    assert (await weather_notes(factory, 3))[1] == [
+        "19 degrees warmer than when you pinned this"
+    ]
+    await seed_forecast(factory, 3, 26, 52)  # back to what it was pinned on
+    body = await night(factory, WeekProvider())
+    row, notes = await weather_notes(factory, 3)
+    assert notes == [] and "notes" not in row.body and body["pinned_notes"] == 0
+
+
+async def test_the_planning_night_keeps_a_pinned_days_weather_note(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    await pin_day(factory, 3)
+    await seed_forecast(factory, 3, 10, 20)
+    await night(factory, WeekProvider())
+    note = (await weather_notes(factory, 3))[1]
+    assert note == ["32 degrees colder than when you pinned this"]
+    provider = WeekProvider()
+    body = await night(factory, provider, today=SATURDAY)  # the week again
+    assert body["acted"] is True and body["pinned_notes"] == 1
+    assert iso(3) not in provider.calls[0][0]
+    row, notes = await weather_notes(factory, 3)
+    assert notes == note and row.state == OutfitPlanState.PINNED
+    assert row.body["notes"].count(note[0]) == 1
+
+
+async def test_swapping_a_pinned_day_keeps_its_weather_note(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    await plan_the_week(factory)
+    await pin_day(factory, 3)
+    await seed_forecast(factory, 3, 10, 20)
+    await night(factory, WeekProvider())
+    row, note = await weather_notes(factory, 3)
+    current = next(g["id"] for g in row.body["lead"]["garments"] if g["slot"] == "top")
+    async with factory() as session:
+        other = (
+            await session.scalars(
+                select(Garment.id).where(
+                    Garment.category == GarmentCategory.TOP,
+                    Garment.id != uuid.UUID(current),
+                )
+            )
+        ).first()
+    async with week_client(factory, WeekProvider(), today=SATURDAY) as client:
+        swapped = await client.post(
+            f"/api/closet/plans/{(START + timedelta(days=3)).isoformat()}/swap",
+            json={"slot": "top", "garment_id": str(other)},
+        )
+    assert swapped.status_code == 200
+    row, kept = await weather_notes(factory, 3)
+    assert row.body["lead"]["swapped"] is True and kept == note
