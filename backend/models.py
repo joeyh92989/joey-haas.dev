@@ -1259,7 +1259,9 @@ class ClosetProfile(Base):
     Nothing here is dated. `weekly_occasions` and `weekly_bike` are seven
     entries, Monday first; the turn dates are `MM-DD`. `tag_budget` is the
     tag job's model calls per night; `plan_budget` (0035) the plan queue's;
-    `plan_day` (0037) the weekday the week starts on (Monday 0, Sunday 6).
+    `plan_day` (0037) the weekday the week starts on (Monday 0, Sunday 6);
+    `wears_before_wash` (0039) the wears each category takes before a piece
+    reads dirty, keyed by category (a missing key means never by itself).
     """
 
     __tablename__ = "closet_profile"
@@ -1307,6 +1309,9 @@ class ClosetProfile(Base):
     )
     plan_day: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, default=6, server_default="6"
+    )
+    wears_before_wash: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
     )
     updated_at: Mapped[datetime] = _updated_column()
 

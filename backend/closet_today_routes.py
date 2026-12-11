@@ -143,6 +143,7 @@ from closet_routes import (
     OCCASIONS,
     RANK_IMAGES_KEY,
     _image_url,
+    derived_dirty,
     garment_out,
     load_profile,
     owner_today,
@@ -513,7 +514,9 @@ class WoreIn(BaseModel):
 # --- reading the closet ------------------------------------------------------
 
 
-def _piece(row: Garment, last_worn: date | None, wears_30: int) -> closet.Piece:
+def _piece(
+    row: Garment, last_worn: date | None, wears_30: int, dirty: bool = False
+) -> closet.Piece:
     category = row.category.value
     return closet.Piece(
         id=str(row.id),
@@ -532,8 +535,9 @@ def _piece(row: Garment, last_worn: date | None, wears_30: int) -> closet.Piece:
         seasons=tuple(row.seasons or ()),
         last_worn=last_worn,
         wears_30=wears_30,
-        # The one place a piece is judged in the wash (story 4 widens it).
-        in_hamper=row.in_hamper_since is not None,
+        # The one place a piece is judged in the wash: put there by hand or
+        # derived from its wears (#832).
+        in_hamper=row.in_hamper_since is not None or dirty,
     )
 
 
@@ -590,7 +594,11 @@ async def load_pieces(
             select(GarmentImage.garment_id).where(GarmentImage.garment_id.in_(ids))
         )
     )
-    pieces = [_piece(row, *by_id.get(row.id, (None, 0))) for row in rows]
+    dirty = await derived_dirty(session, rows)
+    pieces = [
+        _piece(row, *by_id.get(row.id, (None, 0)), dirty=row.id in dirty)
+        for row in rows
+    ]
     return pieces, {str(row.id): row for row in rows}, {str(i) for i in photos}
 
 
@@ -1336,15 +1344,12 @@ def create_closet_today_router(
             pass  # no lock
         if not named:
             return False
-        return bool(
-            (
-                await session.scalars(
-                    select(Garment.id)
-                    .where(Garment.id.in_(named), Garment.in_hamper_since.is_not(None))
-                    .limit(1)
-                )
-            ).first()
-        )
+        rows = (
+            await session.scalars(select(Garment).where(Garment.id.in_(named)))
+        ).all()
+        if any(row.in_hamper_since is not None for row in rows):
+            return True
+        return bool(await derived_dirty(session, rows))
 
     async def names_turned_down(
         session: AsyncSession,
@@ -2653,9 +2658,10 @@ def create_closet_today_router(
                 plan.get("lock")
             ):
                 raise _unprocessable("That piece is turned down for that day")
-            if garment.in_hamper_since is not None and str(garment.id) != str(
-                plan.get("lock")
-            ):
+            if (
+                garment.in_hamper_since is not None
+                or garment.id in await derived_dirty(session, [garment])
+            ) and str(garment.id) != str(plan.get("lock")):
                 raise _unprocessable("That piece is in the wash")
             pieces, rows, photos = await load_pieces(session, day)
             pieces = closet.with_projection(

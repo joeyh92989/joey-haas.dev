@@ -63,6 +63,9 @@ class GarmentOut(BaseModel):
     # Laundry (#830): read-only here; only the hamper and laundry routes set them.
     in_hamper_since: datetime | None
     last_washed_on: date | None
+    # In the wash: put there by hand (`in_hamper_since`) or derived from the
+    # wears and the profile's `wears_before_wash` (#832). Read-only.
+    in_hamper: bool
 
 
 class GarmentCountsOut(BaseModel):
@@ -220,6 +223,7 @@ class ProfileOut(BaseModel):
     tag_budget: int
     plan_budget: int
     plan_day: int
+    wears_before_wash: dict[str, int]
     rank_images: bool
     occasions: list[str]
 
