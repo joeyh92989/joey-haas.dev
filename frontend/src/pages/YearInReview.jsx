@@ -16,6 +16,7 @@ import {
   DIARY_ROW,
   PHONE_TARGET,
   SECTION_H2,
+  SUB_HEAD,
   YEAR_CHIP,
   YEAR_COLUMNS,
   PAGE_WRAP,
@@ -39,6 +40,7 @@ import { useSnapshotThenLive } from '../lib/useSnapshotThenLive.js'
 import { ownerYear } from '../lib/formatDate.js'
 import { isoMonth } from '../lib/monthInReview.js'
 import { finishYears, yearInReview } from '../lib/yearInReview.js'
+import { yearHighlights } from '../lib/yearHighlights.js'
 import NotFound from './NotFound.jsx'
 import {
   itemPath,
@@ -114,6 +116,7 @@ export default function YearInReview() {
 
   const items = Array.isArray(data) ? data : []
   const review = yearInReview(items, year)
+  const highlights = yearHighlights(items, year)
   const years = finishYears(items)
   const most = Math.max(...review.byMonth, 1)
   const { versusCommunity: versus } = review
@@ -196,6 +199,81 @@ export default function YearInReview() {
               )}
             </StatTiles>
           </div>
+
+          <section
+            aria-labelledby="year-highlights"
+            className="year-highlights"
+          >
+            <h2 id="year-highlights" className={SECTION_H2}>
+              Highlights
+            </h2>
+            <h3 className={cx(SUB_HEAD, 'mt-4')}>Top finishes</h3>
+            <ol className={cx('year-top', DIARY)}>
+              {highlights.topFinishes.map((item) => (
+                <li
+                  key={item.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line-card pb-2 max-[700px]:[&_a]:inline-flex max-[700px]:[&_a]:min-h-11 max-[700px]:[&_a]:items-center"
+                >
+                  <Link to={itemPath(item)}>{item.title}</Link>
+                  <Rating rating={item.rating} />
+                </li>
+              ))}
+            </ol>
+            {highlights.favouriteTags.length > 0 && (
+              <>
+                <h3 className={cx(SUB_HEAD, 'mt-4')}>Favorite tags</h3>
+                <ul className="year-tags m-0 flex list-none flex-wrap gap-2 p-0">
+                  {highlights.favouriteTags.map((tag) => (
+                    <li
+                      key={tag.key}
+                      className="rounded-full border border-line-card px-3 py-1 text-sm text-foreground"
+                    >
+                      {tag.label}
+                      <span
+                        aria-hidden="true"
+                        className="text-muted-foreground"
+                      >
+                        {' '}
+                        ×{tag.count}
+                      </span>
+                      <span className="sr-only">
+                        {' '}
+                        in {plural(tag.count, 'finish', 'finishes')}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {highlights.biggest && (
+              <>
+                <h3 className={cx(SUB_HEAD, 'mt-4')}>Biggest game</h3>
+                <p className="prose">
+                  <Link to={itemPath(highlights.biggest)}>
+                    {highlights.biggest.title}
+                  </Link>
+                  : about {highlights.biggest.time_to_beat_hours}{' '}
+                  {highlights.biggest.time_to_beat_hours === 1
+                    ? 'hour'
+                    : 'hours'}{' '}
+                  to beat, by IGDB&rsquo;s estimate.
+                </p>
+              </>
+            )}
+            {highlights.takes.length > 0 && (
+              <>
+                <h3 className={cx(SUB_HEAD, 'mt-4')}>My takes</h3>
+                <ul className="year-takes m-0 grid max-w-[45rem] list-none gap-2 p-0">
+                  {highlights.takes.map((item) => (
+                    <li key={item.id}>
+                      <Link to={itemPath(item)}>{item.title}</Link>: &ldquo;
+                      {item.take}&rdquo;
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
 
           {/* Two columns at desktop widths: the months and the finishes
               beside the genres and the crowd; one column below that. */}

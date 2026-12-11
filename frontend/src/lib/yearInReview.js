@@ -19,7 +19,7 @@ export function ownedFinishes(items) {
 }
 
 /** One row per game: the first of each id. */
-function distinctGames(rows) {
+export function distinctGames(rows) {
   const seen = new Set()
   return rows.filter((row) => !seen.has(row.id) && seen.add(row.id))
 }
