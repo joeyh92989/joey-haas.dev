@@ -54,15 +54,15 @@ export function yearHighlights(items, year) {
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
     .slice(0, TOP_TAGS)
 
-  const biggest = games
-    .filter((row) => row.time_to_beat_hours != null)
-    .reduce(
-      (best, row) =>
-        best === null || row.time_to_beat_hours > best.time_to_beat_hours
-          ? row
-          : best,
-      null,
-    )
+  const biggest =
+    games
+      .filter((row) => row.time_to_beat_hours != null)
+      .sort(
+        (a, b) =>
+          b.time_to_beat_hours - a.time_to_beat_hours ||
+          a.title.localeCompare(b.title) ||
+          String(a.id).localeCompare(String(b.id)),
+      )[0] ?? null
 
   const takes = games.filter((row) => row.take?.trim())
 

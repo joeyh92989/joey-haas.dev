@@ -6,7 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-11
 
-- [2026 in review](/shelf/year/2026) now opens with a highlights strip: my top finishes, the tags I leaned on, the biggest game by IGDB's time-to-beat estimate, and a line for any game I wrote a take on.
+- [2026 in review](/shelf/year/2026) now opens with a highlights strip: my top finishes, the tags I leaned on, the biggest game by IGDB's time-to-beat estimate.
 
 ## 2026-12-10
 

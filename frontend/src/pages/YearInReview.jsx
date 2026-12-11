@@ -229,9 +229,16 @@ export default function YearInReview() {
                       className="rounded-full border border-line-card px-3 py-1 text-sm text-foreground"
                     >
                       {tag.label}
-                      <span className="text-muted-foreground">
+                      <span
+                        aria-hidden="true"
+                        className="text-muted-foreground"
+                      >
                         {' '}
                         ×{tag.count}
+                      </span>
+                      <span className="sr-only">
+                        {' '}
+                        in {plural(tag.count, 'finish', 'finishes')}
                       </span>
                     </li>
                   ))}

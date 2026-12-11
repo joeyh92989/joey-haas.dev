@@ -404,7 +404,7 @@ export function publicRoutes({
       ...page(
         `${spine.path}/year/${year}`,
         `${year} in review · ${spine.name}`,
-        `${count} ${count === 1 ? 'game' : 'games'} finished in ${year}: the months, the genres and every finish, from ${profile.name}’s ${spine.name}.`,
+        `${count} ${count === 1 ? 'game' : 'games'} finished in ${year}: the highlights, the months, the genres and every finish, from ${profile.name}’s ${spine.name}.`,
       ),
       slash: true,
       feed: SPINE_FEED,

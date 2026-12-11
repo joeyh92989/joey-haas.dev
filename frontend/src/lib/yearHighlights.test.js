@@ -93,6 +93,41 @@ describe('yearHighlights', () => {
     expect(takes.map((row) => [row.id, row.take])).toEqual([['a', 'Loved it.']])
   })
 
+  it('breaks a time-to-beat tie by title, then id', () => {
+    const tied = [
+      game('z', { title: 'Beta', time_to_beat_hours: 20 }),
+      game('y', { title: 'Alpha', time_to_beat_hours: 20 }),
+    ]
+    expect(yearHighlights(tied, 2026).biggest.id).toBe('y')
+    expect(yearHighlights([...tied].reverse(), 2026).biggest.id).toBe('y')
+    const same = [
+      game('b', { title: 'Same', time_to_beat_hours: 20 }),
+      game('a', { title: 'Same', time_to_beat_hours: 20 }),
+    ]
+    expect(yearHighlights(same, 2026).biggest.id).toBe('a')
+  })
+
+  it('counts a replay twice in tags', () => {
+    const replayed = game('a', {
+      tags: [{ group: 'play_style', tag: 'rpg' }],
+      finishes: ['2026-02-01', '2026-06-01'],
+      times_completed: 2,
+    })
+    expect(yearHighlights([replayed], 2026).favouriteTags).toEqual([
+      { key: 'rpg', label: 'RPG', count: 2 },
+    ])
+  })
+
+  it('ranks a replayed game by its latest finish in the year', () => {
+    const items = [
+      game('a', { rating: 8, finishes: ['2026-01-01', '2026-09-01'] }),
+      game('b', { rating: 8, finished_at: '2026-05-01' }),
+    ]
+    const { topFinishes } = yearHighlights(items, 2026)
+    expect(ids(topFinishes)).toEqual(['a', 'b'])
+    expect(topFinishes[0].finished_at).toBe('2026-09-01')
+  })
+
   it('is empty for a year with no finishes', () => {
     expect(yearHighlights([game('a')], 2024)).toEqual({
       topFinishes: [],
