@@ -180,10 +180,13 @@ RATE_LIMIT_STATUS = 429
 TOTAL_BUDGET_SECONDS = 150.0
 
 # The judgement walk's own budget (see JUDGEMENT_ORDER): no share split, each
-# request may use up to TIMEOUT, and a model gets one retry (timeout or
-# overload) before the walk moves down. S12 measured Flash LOW at 13.6 to 110s,
-# so a share of TOTAL_BUDGET_SECONDS would cut most answers off. Fast failures
-# (429 per day, 503, 404) move on at once, so later models can still answer.
+# request may use up to TIMEOUT. A timeout moves straight down the order, with
+# no retry: S12 measured Flash LOW answers at 13.6 to 110s, so a 120s timeout
+# means a hang, and retrying it would starve the models behind it. Only an
+# overload status (503 and kin) gets one same-model retry after
+# RETRY_DELAY_SECONDS. The budget therefore leaves a hung first model's
+# successor a full TIMEOUT. Fast failures (429 per day, 503, 404) move on at
+# once, so later models can still answer.
 JUDGEMENT_BUDGET_SECONDS = 2 * TIMEOUT + RETRY_DELAY_SECONDS
 
 # With the paid link behind it, Gemini gets the budget less this, and Haiku
@@ -464,21 +467,22 @@ class LLMProvider(Protocol):
 class WalkProfile:
     """One order's walk settings: the models, a level per model, and the time
     rules. ``share_spread`` None means no share split (each request may use
-    what is left of ``budget``); ``retry_each`` gives every model, not just the
-    last, one overload/timeout retry."""
+    what is left of ``budget``); ``retry_overload_each`` gives every model, not
+    just the last, one retry after an overload status. A timeout is never
+    retried under a profile: it moves down the order."""
 
     models: tuple[str, ...]
     levels: dict[str, str]
     budget: float
     share_spread: int | None = None
-    retry_each: bool = False
+    retry_overload_each: bool = False
 
 
 JUDGEMENT_PROFILE = WalkProfile(
     models=JUDGEMENT_ORDER,
     levels=JUDGEMENT_THINKING_LEVELS,
     budget=JUDGEMENT_BUDGET_SECONDS,
-    retry_each=True,
+    retry_overload_each=True,
 )
 
 
@@ -626,10 +630,10 @@ class GeminiProvider:
         unreachable: httpx2.HTTPError | None = None
 
         def gave_up(elapsed: float) -> LLMError:
+            hint = " — try again with fewer photos" if images else ""
             return ModelUnavailable(
                 f"Gave up after {elapsed:.0f}s across {tried} "
-                f"model{'s' if tried != 1 else ''} — try again with fewer "
-                "photos"
+                f"model{'s' if tried != 1 else ''}{hint}"
             )
 
         for index, model in enumerate(models):
@@ -649,10 +653,13 @@ class GeminiProvider:
                 share_ends = now + (budget - now) / min(models_left, spread)
             # Only the last model, with nothing behind it, waits out an
             # overload (see OVERLOAD_STATUSES), and then only once.
-            if profile is not None and profile.retry_each:
-                retries = OVERLOAD_RETRIES
+            if profile is not None and profile.retry_overload_each:
+                # A timeout is a hang here (see JUDGEMENT_BUDGET_SECONDS):
+                # straight down the order, never a retry.
+                retries, timeout_retries = OVERLOAD_RETRIES, 0
             else:
                 retries = OVERLOAD_RETRIES if models_left == 1 and final else 0
+                timeout_retries = retries
             levels = profile.levels if profile is not None else THINKING_LEVELS
             thinking_level = levels.get(model)
             retried = 0
@@ -687,7 +694,7 @@ class GeminiProvider:
                     logger.debug("gemini %s timed out: %s", model, error)
                     last_status, last_body, timed_out = 504, None, True
                     unreachable = None
-                    if retried < retries:
+                    if retried < timeout_retries:
                         await asyncio.sleep(RETRY_DELAY_SECONDS)
                         retried += 1
                         continue

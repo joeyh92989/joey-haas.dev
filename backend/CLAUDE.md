@@ -259,8 +259,9 @@ only while its item is public. Admin routes stay keyed by id.
   `TOTAL_BUDGET_SECONDS`). **Third order** (#559): `llm.JUDGEMENT_ORDER` (3.6, 3.5, 3.8, 3.7
   full Flash, then the two lites) via `build_judgement_provider(config)`: a bare `GeminiProvider`
   with `JUDGEMENT_PROFILE` (full models at LOW thinking, lites their own level; budget
-  `JUDGEMENT_BUDGET_SECONDS` = 2 x `TIMEOUT` + retry delay, no share split; one overload/timeout
-  retry on every model), never chained to Haiku. Pass a `CallTrace` and read `trace.answered_by`;
+  `JUDGEMENT_BUDGET_SECONDS` = 2 x `TIMEOUT` + retry delay, no share split; a timeout moves
+  straight down the order, only an overload status gets one same-model retry: S12's Flash LOW
+  answers ran up to 110 s, so 120 s is a hang and retrying it would starve the order), never chained to Haiku. Pass a `CallTrace` and read `trace.answered_by`;
   nothing answering raises `ModelUnavailable` and the caller keeps the work queued. No request
   counter protects 3.6 for it: the week step runs first in `nightly.yml` instead (#560).
   `JOB_MODEL_BUDGET_S` is gone. `GET /today` answers

@@ -1374,7 +1374,37 @@ async def test_the_judgement_provider_never_reaches_haiku(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_a_judgement_model_that_times_out_gets_one_retry_then_moves_on(
+async def test_a_judgement_model_that_hangs_moves_down_without_a_retry(monkeypatch):
+    first, second = JUDGEMENT_ORDER[:2]
+    # The timeout really consumes the full TIMEOUT on the fake clock.
+    calls, clock = _patch_models(
+        monkeypatch,
+        {
+            **dict.fromkeys(GEMINI_MODELS, _FakeResponse(200, OK)),
+            first: httpx2.ReadTimeout("slow"),
+        },
+        timeout_takes=TIMEOUT,
+    )
+
+    assert await _judge().complete_json("go", SCHEMA) == {"titles": ["Dune"]}
+    assert calls == [(first, TIMEOUT), (second, TIMEOUT)]
+    assert clock.now == TIMEOUT + 1.0
+
+
+class _Counting:
+    def __init__(self) -> None:
+        self.attempts: list[str] = []
+        self.used_up: list[str] = []
+
+    async def attempt(self, model: str) -> None:
+        self.attempts.append(model)
+
+    async def exhausted(self, model: str) -> None:
+        self.used_up.append(model)
+
+
+@pytest.mark.asyncio
+async def test_a_judgement_503_is_retried_once_then_moves_down_and_is_counted(
     monkeypatch,
 ):
     first, second = JUDGEMENT_ORDER[:2]
@@ -1382,20 +1412,43 @@ async def test_a_judgement_model_that_times_out_gets_one_retry_then_moves_on(
         monkeypatch,
         {
             **dict.fromkeys(GEMINI_MODELS, _FakeResponse(200, OK)),
-            first: httpx2.ReadTimeout("slow"),
+            first: _FakeResponse(503),
         },
-        timeout_takes=50.0,
     )
+    recorder = _Counting()
+    provider = build_judgement_provider(_config(gemini_api_key="k"), recorder=recorder)
 
-    assert await _judge().complete_json("go", SCHEMA) == {"titles": ["Dune"]}
-    assert calls == [(first, TIMEOUT), (first, TIMEOUT), (second, TIMEOUT)]
+    assert await provider.complete_json("go", SCHEMA) == {"titles": ["Dune"]}
+    assert [model for model, _ in calls] == [first, first, second]
+    assert recorder.attempts == [first, first, second]
+
+
+@pytest.mark.asyncio
+async def test_a_judgement_per_day_429_marks_the_model_used_up_without_a_retry(
+    monkeypatch,
+):
+    first, second = JUDGEMENT_ORDER[:2]
+    calls, _ = _patch_models(
+        monkeypatch,
+        {
+            **dict.fromkeys(GEMINI_MODELS, _FakeResponse(200, OK)),
+            first: _FakeResponse(429, _quota_body(PER_DAY)),
+        },
+    )
+    recorder = _Counting()
+    provider = build_judgement_provider(_config(gemini_api_key="k"), recorder=recorder)
+
+    assert await provider.complete_json("go", SCHEMA) == {"titles": ["Dune"]}
+    assert [model for model, _ in calls] == [first, second]
+    assert recorder.used_up == [first]
+    assert is_exhausted(first)
 
 
 @pytest.mark.asyncio
 async def test_the_judgement_budget_is_not_the_chains_150_seconds(monkeypatch):
-    first, second = JUDGEMENT_ORDER[:2]
-    # Each timeout takes 100s: the first model's retry ends at 200s, past
-    # TOTAL_BUDGET_SECONDS, and the next model still gets the 42s left.
+    first, second, third = JUDGEMENT_ORDER[:3]
+    # Every timeout takes 100s and is not retried: two of them pass 150s, and
+    # the third model still gets what is left of the judgement budget.
     calls, clock = _patch_models(
         monkeypatch,
         dict.fromkeys(GEMINI_MODELS, httpx2.ReadTimeout("slow")),
@@ -1407,10 +1460,29 @@ async def test_the_judgement_budget_is_not_the_chains_150_seconds(monkeypatch):
 
     assert calls == [
         (first, TIMEOUT),
-        (first, TIMEOUT),
-        (second, pytest.approx(JUDGEMENT_BUDGET_SECONDS - 200.0)),
+        (second, TIMEOUT),
+        (third, pytest.approx(JUDGEMENT_BUDGET_SECONDS - 200.0)),
     ]
     assert clock.now <= JUDGEMENT_BUDGET_SECONDS
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("images", "hint"), [([], False), ([JPEG], True)], ids=["no photos", "photos"]
+)
+async def test_the_gave_up_message_only_mentions_photos_when_there_were_some(
+    monkeypatch, images, hint
+):
+    _patch_models(
+        monkeypatch,
+        dict.fromkeys(GEMINI_MODELS, httpx2.ReadTimeout("slow")),
+        timeout_takes=100.0,
+    )
+
+    with pytest.raises(ModelUnavailable, match="Gave up") as raised:
+        await _judge().complete_json("go", SCHEMA, images)
+
+    assert ("fewer photos" in str(raised.value)) is hint
 
 
 @pytest.mark.asyncio

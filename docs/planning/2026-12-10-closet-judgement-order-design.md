@@ -40,8 +40,10 @@ flowchart LR
   measured gain); lites keep their own level. `THINKING_LEVELS` stays the default for the other two orders, so
   Today and intake are unchanged.
 - Time budget: the judgement walk gets `JUDGEMENT_BUDGET_SECONDS = 2 * TIMEOUT + RETRY_DELAY_SECONDS` and no
-  share split: the model being tried may use up to `TIMEOUT` per request, and one overload/timeout retry is
-  allowed on the same model before moving down. It is not capped at `TOTAL_BUDGET_SECONDS`. Fast failures
+  share split: the model being tried may use up to `TIMEOUT` per request. A timeout moves straight down the
+  order with no retry; only an overload status (503 and kin) gets one same-model retry. Why: S12's Flash LOW
+  answers ran up to 110 s, so a 120 s timeout means a hang, and retrying it would leave the rest of the order
+  no budget. It is not capped at `TOTAL_BUDGET_SECONDS`. Fast failures
   (429 per-day, 503, 404) move down the order at once, so a later model can still answer inside the budget.
 - No Haiku: a factory `build_judgement_provider()` returns a bare `GeminiProvider` with the judgement order,
   never wrapped in `ChainedProvider`, whatever `LLM_PAID_FALLBACK` says.
@@ -60,9 +62,10 @@ flowchart LR
   before any lite, so an exhausted 3.6 is not the end of the week.
 - **Order instead of a pinned model.** The probe pinned one model; production walks the order so one model's
   outage or quota does not drop the week to rule picks.
-- **Retry on the model being tried, not just the last.** The existing walk only retries the last model with
-  `final`. A Flash LOW timeout at 120 s is the expected failure, and a retry on the same model is what S12 asked
-  for; after it, the walk moves down.
+- **Overload retry on the model being tried, not just the last.** The existing walk only retries the last model
+  with `final`. An overload status (503 and kin) is worth one retry on the same model; a timeout is not: at 120 s
+  it is a hang (S12's Flash LOW answers ran up to 110 s), and retrying would starve the models behind it, so the
+  walk moves down.
 
 ## Open questions
 
@@ -81,7 +84,8 @@ None: no route, title or public field changes. No deploy effect until #560 calls
      (`_BodyClient` test).
    - A failing full model moves down; lite is reached only after the last full model failed; no Haiku call
      even with `LLM_PAID_FALLBACK` and a key set.
-   - A model that times out gets one retry with up to `TIMEOUT`, then the walk moves on; the overall budget is
+   - A model that times out moves the walk straight down (no retry); a 503 gets one retry on the same model, then
+     the walk moves on; the overall budget is
      `JUDGEMENT_BUDGET_SECONDS`, not `TOTAL_BUDGET_SECONDS` (`_patch_clock` test).
    - Every model failing raises `ModelUnavailable`; the answering model is available to the caller.
    - `TEXT_ORDER` / `VISION_ORDER` calls are byte-for-byte unchanged (existing tests still pass untouched).
