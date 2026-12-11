@@ -1,9 +1,13 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
 import { architecture } from '../content/architecture.js'
 import {
   ARCH,
   ARCH_BADGE,
+  ARCH_BADGE_ACTIVE,
   ARCH_CAPTION,
   ARCH_EDGE,
+  ARCH_EDGE_ACTIVE,
   ARCH_HEAD,
   ARCH_NAME,
   ARCH_NODE,
@@ -48,8 +52,12 @@ function Node({ x, y, w, h, name, sub, snapshot = false }) {
  * themes), in a `<figure>` whose caption carries the same facts as a numbered
  * list. The SVG is `role="img"`, so its children are presentational and the
  * list is the real text alternative. Words live in `content/architecture.js`.
+ * Steps match edges by index: hovering or focusing within a step lights its
+ * edge and badge (instant, so reduced motion needs nothing). The links live
+ * in the list, never in the SVG.
  */
 export default function ArchitectureFigure() {
+  const [active, setActive] = useState(null)
   return (
     <figure className={`arch ${ARCH}`}>
       <svg
@@ -77,7 +85,7 @@ export default function ArchitectureFigure() {
         {EDGES.map((edge, index) => (
           <path
             key={edge.d}
-            className={`arch__edge ${ARCH_EDGE}`}
+            className={`arch__edge ${ARCH_EDGE}${active === index ? ` arch__edge--active ${ARCH_EDGE_ACTIVE}` : ''}`}
             d={edge.d}
             markerEnd="url(#arch-head)"
             markerStart={edge.ends === 'both' ? 'url(#arch-head)' : undefined}
@@ -115,7 +123,10 @@ export default function ArchitectureFigure() {
           snapshot
         />
         {EDGES.map((edge, index) => (
-          <g key={edge.d} className={`arch__badge ${ARCH_BADGE}`}>
+          <g
+            key={edge.d}
+            className={`arch__badge ${ARCH_BADGE}${active === index ? ` arch__badge--active ${ARCH_BADGE_ACTIVE}` : ''}`}
+          >
             <circle cx={edge.at[0]} cy={edge.at[1]} r="10" />
             <text x={edge.at[0]} y={edge.at[1] + 4.5} textAnchor="middle">
               {index + 1}
@@ -126,9 +137,22 @@ export default function ArchitectureFigure() {
       <figcaption className={ARCH_CAPTION.figcaption}>
         <p>{architecture.caption}</p>
         <ol className={ARCH_CAPTION.list}>
-          {architecture.steps.map((step) => (
-            <li key={step} className={ARCH_CAPTION.item}>
-              {step}
+          {architecture.steps.map((step, index) => (
+            <li
+              key={step.text}
+              className={ARCH_CAPTION.item}
+              onMouseEnter={() => setActive(index)}
+              onMouseLeave={() => setActive(null)}
+              onFocus={() => setActive(index)}
+              onBlur={() => setActive(null)}
+            >
+              {step.text}
+              {step.see && (
+                <>
+                  {' '}
+                  <Link to={step.see.to}>See: {step.see.label}</Link>
+                </>
+              )}
             </li>
           ))}
         </ol>
