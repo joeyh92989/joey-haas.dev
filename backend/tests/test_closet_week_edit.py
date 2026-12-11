@@ -984,7 +984,9 @@ async def test_the_swap_answers_409_while_the_drain_holds_the_lock(
     started = asyncio.Event()
 
     class Slow(FakeProvider):
-        async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
+        async def complete_json(
+            self, prompt, schema, images=None, budget_seconds=None, trace=None
+        ):
             started.set()
             await gate.wait()
             return await super().complete_json(prompt, schema, images, budget_seconds)

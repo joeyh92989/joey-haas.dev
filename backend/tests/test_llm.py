@@ -1496,3 +1496,34 @@ async def test_the_chains_orders_keep_no_retry_on_a_model_with_others_behind_it(
         await GeminiProvider(api_key="k").complete_json("go", SCHEMA)
 
     assert calls == list(TEXT_ORDER[:-1]) + [TEXT_ORDER[-1]] * 2
+
+
+@pytest.mark.asyncio
+async def test_a_chained_trace_names_haiku_after_the_handoff(monkeypatch):
+    _patch_client(monkeypatch, [_FakeResponse(429, _quota_body(PER_DAY))])
+    trace = CallTrace(0)
+
+    await _chain(_FakeAnthropic()).complete_json("go", SCHEMA, trace=trace)
+
+    assert trace.answered_by == "claude-haiku-5-5"
+
+
+@pytest.mark.asyncio
+async def test_a_chained_trace_names_the_gemini_model_that_answered(monkeypatch):
+    _patch_client(monkeypatch, [_FakeResponse(200, OK)])
+    trace = CallTrace(0)
+
+    await _chain(_FakeAnthropic()).complete_json("go", SCHEMA, trace=trace)
+
+    assert trace.answered_by == TEXT_ORDER[0]
+
+
+@pytest.mark.asyncio
+async def test_the_anthropic_provider_fills_a_trace(monkeypatch):
+    monkeypatch.setitem(sys.modules, "anthropic", _FakeSDK())
+    provider = AnthropicProvider(api_key="k")
+    trace = CallTrace(0)
+
+    await provider.complete_json("go", SCHEMA, trace=trace)
+
+    assert trace.answered_by == provider.model

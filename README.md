@@ -1096,8 +1096,10 @@ keeps the snapshot within a day of production. It calls admin routes with
 
 1. wake the API (up to six minutes of retries);
 2. Play Next picks (`POST /api/picker/next`);
-3. the followed comics' issue lists (`POST /api/comics/refresh`), then the
-   forecast the Closet's Today reads (`POST /api/weather/refresh`), then
+3. the forecast the Closet's Today reads (`POST /api/weather/refresh`), then
+   the Closet's weekly baseline (`POST /api/closet/jobs/week`: on the night
+   before the Profile's plan day, the week in one model call), then the
+   followed comics' issue lists (`POST /api/comics/refresh`), then
    the Closet's tag queue, up to the Profile's tag budget
    (`POST /api/closet/jobs/tag`; see [Closet](#closet)), then the day's
    outfit plan (`POST /api/closet/jobs/plan`);

@@ -27,6 +27,15 @@
   bike, so Today paints from a stored row whichever chip is pressed; it
   then drains the plan queue (#558) on the same 270 s deadline, unless the
   night's model already failed (`queue.skipped`), and writes `plan.last_run`.
+- **The weekly baseline** (#560): `POST /jobs/week` (a job route, under
+  `job_lock`) acts only on the night before the profile's `plan_day`: the rule
+  week (`make_week`, `fill`), then one call on the judgement order
+  (`judgement_factory`, `closet_week.py`) for the days neither pinned nor worn,
+  each valid day stored as a model plan (`picked_by: "full"`), the others left
+  as their rule pick, `waiting`, no strike. It writes `week.last_run`.
+  Every plan body says how it was picked: `picked_by` `rules` | `quick` |
+  `full`, and model plans `answered_by`.
+
 - **The plan queue** (#558): a plan stored without a model answer is
   `waiting`; `POST /plans/queue/run` ("Try now" on Today, not a job route)
   gives the next waiting plan one model call under `job_lock`, 409 when busy.
@@ -114,6 +123,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import closet
 import closet_rank
 import closet_tag
+import closet_week
 import weather
 from closet_images import (
     LONG_EDGE,
@@ -140,11 +150,18 @@ from closet_schemas import (
     PlanJobOut,
     QueueRunTargetOut,
     TodayOut,
+    WeekJobOut,
     WoreOut,
 )
 from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
-from llm import Image, LLMError, LLMProvider, ModelUnavailable
+from llm import (
+    CallTrace,
+    Image,
+    LLMError,
+    LLMProvider,
+    ModelUnavailable,
+)
 from models import (
     ClosetDayOverride,
     ClosetSetting,
@@ -169,6 +186,7 @@ from recommendations_routes import _failure_note
 logger = logging.getLogger(__name__)
 
 PLAN_STATUS_KEY = "plan.last_run"
+WEEK_STATUS_KEY = "week.last_run"
 THUMB_EDGE = LONG_EDGE  # the grid rendition
 TRANSIENT_ID = "match"
 WEARS_WINDOW_DAYS = 30
@@ -177,8 +195,6 @@ OVERRIDE_DAYS_AHEAD = 14
 # POST /feedback takes today or a day up to this many days ahead: every day
 # the Week page can edit (#563; it was 7).
 FEEDBACK_DAYS_AHEAD = OVERRIDE_DAYS_AHEAD
-# GET /week: the page's week starts on this weekday (Monday is 0; Sunday).
-WEEK_START = 6  # #560 replaces this with profile.plan_day
 # GET /week answers a day from this many days back to OVERRIDE_DAYS_AHEAD ahead.
 WEEK_READ_BACK = 7
 WEEK_READ_AHEAD = OVERRIDE_DAYS_AHEAD
@@ -247,9 +263,10 @@ def owner_today() -> date:
     return datetime.now(OWNER_TZ).date()
 
 
-def week_span(day: date) -> date:
-    """The `WEEK_START` weekday on or before `day`: the first day of its week."""
-    return day - timedelta(days=(day.weekday() - WEEK_START) % 7)
+def week_span(day: date, plan_day: int) -> date:
+    """The `plan_day` weekday (profile; Monday is 0) on or before `day`: the
+    first day of its week."""
+    return day - timedelta(days=(day.weekday() - plan_day) % 7)
 
 
 def queue_fields(row: OutfitPlan | None) -> dict[str, str | None]:
@@ -802,10 +819,13 @@ def create_closet_today_router(
     provider_factory: Callable[[], LLMProvider] | None = None,
     lock: asyncio.Lock | None = None,
     today: Callable[[], date] = owner_today,
+    judgement_factory: Callable[[], LLMProvider] | None = None,
 ) -> APIRouter:
     """`provider_factory` builds the model per call, so a missing key falls
-    back to the template plan, never fails the boot. `today` is the owner's
-    day (Denver); tests pass their own."""
+    back to the template plan, never fails the boot. `judgement_factory` is the
+    week call's model (the judgement order, no paid fallback, #559); None: the
+    weekly job plans nothing and says so. `today` is the owner's day (Denver);
+    tests pass their own."""
     job_lock = lock or asyncio.Lock()
     wore_locks: dict[date, asyncio.Lock] = {}
 
@@ -837,6 +857,7 @@ def create_closet_today_router(
         with_images: tuple[str, list[Image]] | None = None,
         photos_used: list[bool] | None = None,
         deadline: float | None = None,
+        answered: list[str | None] | None = None,
     ) -> tuple[dict | None, str | None]:
         """One model call, or why there was none. Never raises.
 
@@ -855,7 +876,9 @@ def create_closet_today_router(
         timeout.
 
         `photos_used` gets True appended when the answer came from the call
-        with photos, so the plan can record whether it was ranked from them."""
+        with photos, so the plan can record whether it was ranked from them.
+        `answered` gets the answering model's id appended (None when the
+        provider cannot say)."""
         if provider_factory is None:
             return None, "No model is configured"
         if budget is not None:
@@ -870,18 +893,32 @@ def create_closet_today_router(
         async def call(*args: Any, **kwargs: Any) -> dict:
             """One model call, cut off at the deadline: the providers'
             timeouts are per phase, so only this bounds the whole call."""
-            if deadline is None:
-                return await provider.complete_json(*args, **kwargs)
-            left = deadline - time.monotonic()
+            trace = CallTrace(len(kwargs.get("images") or []))
+            kwargs["trace"] = trace
             try:
-                return await asyncio.wait_for(
-                    provider.complete_json(*args, budget_seconds=left, **kwargs),
-                    timeout=left,
-                )
-            except TimeoutError as error:
-                raise ModelUnavailable(
-                    "The model did not answer in time (run deadline)"
-                ) from error
+                if deadline is None:
+                    payload = await provider.complete_json(*args, **kwargs)
+                else:
+                    left = deadline - time.monotonic()
+                    try:
+                        payload = await asyncio.wait_for(
+                            provider.complete_json(
+                                *args, budget_seconds=left, **kwargs
+                            ),
+                            timeout=left,
+                        )
+                    except TimeoutError as error:
+                        raise ModelUnavailable(
+                            "The model did not answer in time (run deadline)"
+                        ) from error
+            except LLMError:
+                trace.log_failure()
+                raise
+            # A trace given to the provider is the caller's to log.
+            trace.log_answer(trace.answered_by or "gemini")
+            if answered is not None:
+                answered.append(trace.answered_by)
+            return payload
 
         if out_of_time():
             return None, JOB_SKIP_TIME
@@ -940,8 +977,19 @@ def create_closet_today_router(
         reserved: frozenset[str] = frozenset(),
         use_model: bool = True,
         read: closet.WeatherRead | None = None,
+        chosen: list[closet_rank.Outfit] | None = None,
+        answered_by: str | None = None,
+        collect: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """The plan's body for one day, occasion and bike; stores nothing.
+
+        `chosen` is the week call's validated outfits for this day (#560): no
+        model is called, the outfits are filled to three from the template
+        and the body says `picked_by: "full"` with `answered_by`. Every body
+        says how it was picked: `rules`, `quick` (the single-day call) or
+        `full` (the week call). `collect`, when given, is filled with what the
+        week call needs to ask about the day: `found`, `read`, `sentence`,
+        `turned_down`.
 
         `read` is a given weather read (What-if's, #564), used in place of the
         day's cached hours; every other caller leaves it None.
@@ -999,10 +1047,22 @@ def create_closet_today_router(
         found = closet.candidates(pieces, request, read)
         funnel = closet.funnel_out(closet.funnel(pieces, request, read, held=reserved))
         photos_used: list[bool] = []
+        answered: list[str | None] = []
         sent = window = 0
         sentence = closet.read_sentence(read, bike, f"{day:%B}")
+        if collect is not None:
+            collect.update(
+                found=found, read=read, sentence=sentence, turned_down=turned_down
+            )
         if not closet.template(found, recent):
             outfits, note = [], NOTHING_TO_WEAR
+        elif chosen is not None:
+            outfits = closet_rank.top_up(chosen, found, recent)
+            note = (
+                f"it chose {len(chosen)}; the template filled the rest"
+                if len(outfits) > len(chosen)
+                else None
+            )
         elif not use_model:
             outfits, note = closet.template(found, recent), None
         else:
@@ -1025,15 +1085,22 @@ def create_closet_today_router(
                 with_images,
                 photos_used,
                 deadline,
+                answered,
             )
             outfits, note = closet_rank.outcome(payload, note, found, recent)
         # Null when ranked from text (setting off, the template, the text-only
         # retry, or an answer that fell to the template); else the photos sent
         # and the pieces in the photo window (top four a slot) without one.
         by_model = bool(outfits) and outfits[0].ranked_by == "model"
+        if by_model and chosen is not None:
+            picked_by, model_id = "full", answered_by
+        elif by_model:
+            picked_by, model_id = "quick", (answered[0] if answered else None)
+        else:
+            picked_by, model_id = "rules", None
         photo_note = (
             {"sent": sent, "without": window - sent}
-            if photos_used and by_model
+            if photos_used and by_model and chosen is None
             else None
         )
         shaped = [_outfit_out(o, day, bike, photos, rows) for o in outfits]
@@ -1054,6 +1121,8 @@ def create_closet_today_router(
             "bike": bike,
             "planned_at": datetime.now(UTC).isoformat(),
             "ranked_by": outfits[0].ranked_by if outfits else "template",
+            "picked_by": picked_by,
+            **({"answered_by": model_id} if by_model else {}),
             "model_note": note,
             "weather": _weather_out(read, bike, day),
             "lead": shaped[0] if shaped else None,
@@ -1432,9 +1501,9 @@ def create_closet_today_router(
                 f"day must be from {WEEK_READ_BACK} days back to "
                 f"{WEEK_READ_AHEAD} days ahead"
             )
-        start = week_span(day)
-        last = start + timedelta(days=6)
         profile = profile_out(await load_profile(session))
+        start = week_span(day, profile["plan_day"])
+        last = start + timedelta(days=6)
         overrides = {
             r.day: r
             for r in await session.scalars(
@@ -1924,7 +1993,7 @@ def create_closet_today_router(
             session,
             profile,
             changed,
-            week_span(start) + timedelta(days=6),
+            week_span(start, profile["plan_day"]) + timedelta(days=6),
             after=start + timedelta(days=days - 1),
         )
         return {"days": out, "moved": moved, "queued": queued}
@@ -2290,11 +2359,13 @@ def create_closet_today_router(
                     mine = (await _body_day(session, target[0], after[2]))[0]
                     old = await _body_day(session, target[0], before[2])
                     if mine is not None and mine != old[0]:
+                        profile = profile_out(await load_profile(session))
                         moved = await follow_on(
                             session,
-                            profile_out(await load_profile(session)),
+                            profile,
                             [mine],
-                            week_span(target[0]) + timedelta(days=6),
+                            week_span(target[0], profile["plan_day"])
+                            + timedelta(days=6),
                             after=target[0],
                         )
             return {**result, "moved": moved}
@@ -2522,7 +2593,7 @@ def create_closet_today_router(
                     session,
                     profile,
                     [mine],
-                    week_span(day) + timedelta(days=6),
+                    week_span(day, profile["plan_day"]) + timedelta(days=6),
                     after=day,
                 )
                 if mine is not None and mine != before
@@ -2979,9 +3050,21 @@ def create_closet_today_router(
                 and kept.body.get("ranked_by") == "model"
                 and kept.queue_state == OutfitPlanQueue.WAITING
             )
-            if redo or (kept is not None and kept.state != OutfitPlanState.PROJECTED):
-                # A pinned or worn row is the owner's or the record: the
-                # nightly step plans around it, never over it (#557). A model
+            full = (
+                kept is not None
+                and kept.state == OutfitPlanState.PROJECTED
+                and kept.body.get("picked_by") == "full"
+            )
+            if (
+                redo
+                or full
+                or (kept is not None and kept.state != OutfitPlanState.PROJECTED)
+            ):
+                # The week job's full pick (#560) is kept as a pinned row is:
+                # re-planning it with the quick model would overwrite it, and a
+                # failed call would turn it into a rule pick. (Weather-driven
+                # re-plans are #561.) A pinned or worn row is the owner's or the record:
+                # the nightly step plans around it, never over it (#557). A model
                 # plan waiting again is a redo (#563): the drain below asks the
                 # model for it, and a failed call must leave the plan on screen,
                 # which a chip plan stored over it would not.
@@ -3052,6 +3135,204 @@ def create_closet_today_router(
         }
         await _write_status(session, summary)
         logger.info("closet plan: %s", summary)
+        return summary
+
+    # --- the weekly baseline (#560) -----------------------------------------
+
+    async def _write_week_status(
+        session: AsyncSession, summary: dict[str, Any]
+    ) -> None:
+        await session.execute(
+            insert(ClosetSetting)
+            .values(key=WEEK_STATUS_KEY, value=summary)
+            .on_conflict_do_update(
+                index_elements=[ClosetSetting.key],
+                set_={"value": summary, "updated_at": func.now()},
+            )
+        )
+        await session.commit()
+
+    @router.post("/jobs/week", response_model=WeekJobOut)
+    async def week_job(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+        """The nightly step that plans the week in one model call (#560).
+
+        It acts only on the night before the profile's `plan_day`: the rule
+        week for the seven days from that day (`fill`: pinned, worn and valid
+        stored days are kept), then one call on the judgement order for the
+        days that are neither pinned nor worn. Each valid answer is stored as
+        a `full` model plan; a day that did not hold up, or no answer at all
+        (an outage, no model), keeps its rule pick, waiting for the drain, and
+        earns no strike. Writes `week.last_run`; 409 when busy."""
+        if job_lock.locked():
+            raise HTTPException(status_code=409, detail="Planning is already running")
+        async with job_lock:
+            ran_at = datetime.now(UTC).isoformat()
+            try:
+                return await _plan_week(session, ran_at)
+            except Exception as error:
+                logger.exception("closet week job failed")
+                await session.rollback()
+                await _write_week_status(
+                    session,
+                    {
+                        "ran_at": ran_at,
+                        "acted": True,
+                        "ok": False,
+                        "days_full": 0,
+                        "days_rules": 0,
+                        "model": None,
+                        "note": f"{type(error).__name__}: {error}"[:300],
+                    },
+                )
+                raise
+
+    async def _plan_week(session: AsyncSession, ran_at: str) -> dict[str, Any]:
+        profile = profile_out(await load_profile(session))
+        start = today() + timedelta(days=1)
+        summary: dict[str, Any] = {
+            "ran_at": ran_at,
+            "acted": False,
+            "days_full": 0,
+            "days_rules": 0,
+            "model": None,
+            "call_failed": False,
+            "note": "Not the night before the planning day",
+        }
+        if start.weekday() != profile["plan_day"]:
+            await _write_week_status(session, summary)
+            return summary
+        summary["acted"] = True
+        summary["note"] = None
+        # The rule week is the base: `fill` keeps pinned, worn and valid stored
+        # days, so a failed call leaves exactly the week the queue drains.
+        week = await make_week(session, start, closet_week.WEEK_DAYS, "fill")
+        asked: list[closet_week.Day] = []
+        context: dict[date, dict[str, Any]] = {}
+        for entry in week["days"]:
+            plan = entry["plan"]
+            if entry["state"] != OutfitPlanState.PROJECTED.value or not plan.get(
+                "lead"
+            ):
+                continue  # pinned and worn are the owner's; no lead: no ranking
+            day, occasion, bike = entry["day"], entry["occasion"], entry["bike"]
+            row = await session.get(OutfitPlan, (day, occasion, bike))
+            lock_id = await kept_lock(session, row.body) if row is not None else None
+            projected = await _projection_before(session, profile, day)
+            collected: dict[str, Any] = {}
+            _, held = await plan_reserved(
+                session,
+                day,
+                occasion,
+                bike,
+                projected=projected,
+                reserved=await _later_pinned_tops(session, profile, day),
+                lock_id=lock_id,
+                use_model=False,
+                collect=collected,
+            )
+            found, read = collected["found"], collected["read"]
+            picks, images = await shortlist_images(session, found)
+            listed = closet_rank.numbered(found)
+            asked.append(
+                closet_week.Day(
+                    day=day,
+                    occasion=occasion,
+                    bike=bike,
+                    found=found,
+                    weather=(
+                        f"morning low {read.low}°F, afternoon high {read.high}°F. "
+                        f"{collected['sentence']}"
+                        if read.forecast
+                        else f"no forecast; a typical day is {read.low}°F to "
+                        f"{read.high}°F."
+                    ),
+                    turned_down=collected["turned_down"],
+                    thumbs={listed[i][1].id: image for i, image in zip(picks, images)},
+                    profile=profile,
+                    forecast_hours=len(read.hours),
+                    forecast=bool(read.forecast),
+                )
+            )
+            context[day] = {
+                "occasion": occasion,
+                "bike": bike,
+                "lock_id": lock_id,
+                "projected": projected,
+                "held": held,
+            }
+        # Done reading: no connection is held through the model call.
+        await session.commit()
+        verdicts: list[dict[str, Any]] = []
+        model: str | None = None
+        if not asked:
+            summary["note"] = "Nothing to rank: every day is pinned, worn or empty"
+        elif judgement_factory is None:
+            summary["note"] = "No model is configured"
+        else:
+            text, images, _ = closet_week.week_prompt(asked)
+            trace = CallTrace(len(images))
+            try:
+                provider: Any = judgement_factory()
+                payload = await provider.complete_json(
+                    text,
+                    closet_week.week_schema(len(asked)),
+                    images=images or None,
+                    trace=trace,
+                )
+                model = trace.answered_by
+                trace.log_answer(model or "gemini")
+                verdicts = closet_week.validate_week(payload, asked)
+            except LLMError as error:
+                trace.log_failure()
+                logger.warning("closet week model call failed: %s", error)
+                summary["note"] = _failure_note(str(error))
+                summary["call_failed"] = True
+            except Exception as error:  # a malformed answer must not stop the job
+                logger.exception("closet week answer unusable")
+                summary["note"] = (
+                    f"The model’s answer couldn’t be read ({type(error).__name__})"
+                )
+                summary["call_failed"] = True
+        days_full = changed = emptied = 0
+        for verdict, day in zip(verdicts, asked, strict=False):
+            if not verdict["ok"]:
+                continue
+            seen = context[day.day]
+            body = await make_plan(
+                session,
+                day.day,
+                seen["occasion"],
+                seen["bike"],
+                lock_id=seen["lock_id"],
+                projected=seen["projected"],
+                reserved=seen["held"],
+                use_model=False,
+                chosen=verdict["outfits"],
+                answered_by=model,
+            )
+            if body["lead"] is None:
+                emptied += 1  # nothing fits the day any more
+            # `auto`: a day pinned or worn during the call is the owner's.
+            elif await store(session, body, auto=True):
+                days_full += 1
+            else:
+                changed += 1
+        summary["model"] = model
+        summary["days_full"] = days_full
+        summary["days_rules"] = len(asked) - days_full - changed
+        notes = []
+        if changed:
+            noun = "day was" if changed == 1 else "days were"
+            notes.append(f"{changed} {noun} pinned or worn during the call")
+        if emptied:
+            noun = "day has" if emptied == 1 else "days have"
+            notes.append(f"{emptied} {noun} nothing that fits any more")
+        if notes:
+            summary["note"] = "; ".join(notes)
+        elif verdicts and not days_full:
+            summary["note"] = "No day of the answer held up"
+        await _write_week_status(session, summary)
+        logger.info("closet week: %s", {**summary, "note": summary["note"]})
         return summary
 
     # The week engine (#557) and its tests plan through this.

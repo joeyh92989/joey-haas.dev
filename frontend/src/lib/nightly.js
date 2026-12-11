@@ -124,6 +124,11 @@ export const JOB_INFO = {
     purpose: 'Plans tomorrow’s outfit from the closet and the forecast.',
     schedule: 'nightly',
   },
+  'closet-week': {
+    purpose:
+      'Plans the whole week in one model call the night before its planning day.',
+    schedule: 'nightly',
+  },
   'closet-opinions': {
     purpose: 'Writes a short opinion on each closet piece flagged for review.',
     schedule: 'sunday',
@@ -221,6 +226,34 @@ function planQueueNote(queue, base) {
   return parts.join('. ')
 }
 
+/** `n` days, in words. */
+function days(n) {
+  return `${n} ${n === 1 ? 'day' : 'days'}`
+}
+
+/**
+ * The week job's `week.last_run` (`{ran_at, acted, days_full, days_rules,
+ * model, note, ok?}`) as the `{at, state, note, ok}` shape `runRow` reads.
+ * A night that is not the one before the planning day (`acted: false`) is a
+ * recorded run, not a missing one.
+ *
+ * @param {{ran_at?: string, acted?: boolean, days_full?: number, days_rules?: number, note?: string|null, ok?: boolean, call_failed?: boolean}|null|undefined} run
+ */
+function weekRun(run) {
+  if (!run) return null
+  const base = { at: run.ran_at, ok: run.ok }
+  if (run.ok === false) return { ...base, state: 'failed', note: run.note }
+  if (!run.acted)
+    return { ...base, state: 'idle', note: run.note || 'Not planning night' }
+  const planned = `${days(run.days_full ?? 0)} ranked by the model, ${days(run.days_rules ?? 0)} by rules`
+  const note = run.note ? `${planned}. ${run.note}` : planned
+  // The run finished but the model call failed and no day was ranked: a
+  // warning (the jobs table's middle state), not an ok night.
+  if (run.call_failed && !run.days_full)
+    return { ...base, state: 'ok', degraded: true, note }
+  return { ...base, state: 'ok', note }
+}
+
 /**
  * A Closet job's row from its status summary (`{at, state, ok?,
  * note?}`, or null before its first run): `GET /api/closet/status`. The jobs write their summary on a failed run
@@ -262,6 +295,9 @@ function runRow(run, job, age) {
   // the model could not rank): say so rather than the schedule line.
   const base = run.note || job.quiet[run.state] || job.ok
   const summary = job.queueNote ? job.queueNote(run.queue, base) : base
+  if (run.degraded) {
+    return { ...row, summary, state: 'stale', stateWords: 'degraded' }
+  }
   return { ...row, summary, state: age(at, job.hours) }
 }
 
@@ -280,9 +316,9 @@ function runRow(run, job, age) {
  * @param {ReturnType<typeof lastNightly>} summary
  * @param {string|null} snapshotAt `fetched_at` from `/snapshot/meta.json`.
  * @param {number} [now] Milliseconds since the epoch.
- * @param {{weather?: object|null, tag?: object|null, plan?: object|null, opinion?: object|null}|null} [closet]
+ * @param {{weather?: object|null, tag?: object|null, plan?: object|null, week?: object|null, opinion?: object|null}|null} [closet]
  *   The Closet jobs' and the forecast's last runs from `GET /api/closet/status`;
- *   null leaves all four unknown.
+ *   null leaves all five unknown.
  * @param {{at?: string, state?: string, ok?: boolean, note?: string}|null} [intake]
  *   Intake's nightly run from `GET /api/intake/status`; null leaves it
  *   unknown.
@@ -382,6 +418,19 @@ export function nightlyJobs(
           template: 'Planned without the model',
         },
         queueNote: planQueueNote,
+      },
+      age,
+    ),
+    runRow(
+      weekRun(closet?.week),
+      {
+        key: 'closet-week',
+        label: 'Week plan',
+        runNow: '/admin/closet/week',
+        runWords: 'Open Week',
+        hours: STALE_HOURS,
+        ok: 'Week planned',
+        quiet: {},
       },
       age,
     ),

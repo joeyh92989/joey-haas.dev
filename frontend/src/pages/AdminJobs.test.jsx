@@ -97,6 +97,14 @@ function stubApi(routes = {}) {
         'weather.last_run': { at: ago(1.5), state: 'ok', hours: 156 },
         'tag.last_run': { at: ago(3), state: 'ok', ok: true },
         'plan.last_run': { at: ago(3), state: 'ok', ok: true },
+        'week.last_run': {
+          ran_at: ago(3),
+          acted: false,
+          days_full: 0,
+          days_rules: 0,
+          model: null,
+          note: 'Not the night before the planning day',
+        },
         'opinion.last_run': { at: ago(3), state: 'ok', ok: true },
       }),
     '/api/intake/status': () =>
@@ -152,22 +160,24 @@ describe('Admin Jobs', () => {
     renderAt()
     const panel = await screen.findByRole('region', { name: 'Nightly jobs' })
     const rows = await jobRows(panel)
-    expect(rows).toHaveLength(12)
+    expect(rows).toHaveLength(13)
     expect(rows[0]).toHaveTextContent('Sources refresh')
     expect(rows[0]).toHaveTextContent(/ok/)
     expect(rows[3]).toHaveTextContent('Forecast')
     expect(rows[4]).toHaveTextContent('Closet tags')
     expect(rows[5]).toHaveTextContent('Outfit plans')
-    expect(rows[6]).toHaveTextContent('Closet opinions')
-    expect(rows[7]).toHaveTextContent('Intake')
-    expect(rows[7]).toHaveTextContent('Nothing to read')
-    expect(rows[8]).toHaveTextContent('Comic refresh')
-    expect(rows[8]).toHaveTextContent('Followed series refreshed')
-    expect(rows[9]).toHaveTextContent('Comic issues')
-    expect(rows[9]).toHaveTextContent('Every series synced')
-    expect(rows[10]).toHaveTextContent('Comic tags')
-    expect(rows[10]).toHaveTextContent('Series tagged')
-    expect(rows[11]).toHaveTextContent('Public snapshot')
+    expect(rows[6]).toHaveTextContent('Week plan')
+    expect(rows[6]).toHaveTextContent('Not the night before the planning day')
+    expect(rows[7]).toHaveTextContent('Closet opinions')
+    expect(rows[8]).toHaveTextContent('Intake')
+    expect(rows[8]).toHaveTextContent('Nothing to read')
+    expect(rows[9]).toHaveTextContent('Comic refresh')
+    expect(rows[9]).toHaveTextContent('Followed series refreshed')
+    expect(rows[10]).toHaveTextContent('Comic issues')
+    expect(rows[10]).toHaveTextContent('Every series synced')
+    expect(rows[11]).toHaveTextContent('Comic tags')
+    expect(rows[11]).toHaveTextContent('Series tagged')
+    expect(rows[12]).toHaveTextContent('Public snapshot')
     expect(
       within(panel).getByRole('link', { name: 'Open Radar' }),
     ).toHaveAttribute('href', '/admin/radar')
@@ -184,7 +194,7 @@ describe('Admin Jobs', () => {
       within(panel).getByRole('link', { name: 'Open Intake' }),
     ).toHaveAttribute('href', '/admin/collection/add')
     expect(
-      within(rows[11]).queryByRole('link', { name: /Run now/ }),
+      within(rows[12]).queryByRole('link', { name: /Run now/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -232,7 +242,7 @@ describe('Admin Jobs', () => {
     renderAt()
     const panel = await screen.findByRole('region', { name: 'Nightly jobs' })
     const rows = await jobRows(panel)
-    expect(rows[9].querySelector('.job-last')).toHaveTextContent('Not yet')
+    expect(rows[10].querySelector('.job-last')).toHaveTextContent('Not yet')
   })
 
   it('lists the jobs once on the page', async () => {
@@ -275,7 +285,7 @@ describe('Admin Jobs', () => {
     })
     renderAt()
     const panel = await screen.findByRole('region', { name: 'Nightly jobs' })
-    const row = (await jobRows(panel))[8]
+    const row = (await jobRows(panel))[9]
     const before = fetch.mock.calls.filter(([url]) =>
       String(url).endsWith('/api/comics/status'),
     ).length
@@ -316,10 +326,10 @@ describe('Admin Jobs', () => {
     renderAt()
     const panel = await screen.findByRole('region', { name: 'Nightly jobs' })
     const rows = await jobRows(panel)
-    expect(rows[8]).toHaveTextContent(
+    expect(rows[9]).toHaveTextContent(
       'Failed: 1 of 3 series failed: Saga: HTTP 500',
     )
-    expect(rows[10]).toHaveTextContent('Failed: Tagging stopped: 429 quota')
+    expect(rows[11]).toHaveTextContent('Failed: Tagging stopped: 429 quota')
     expect(screen.getByText(/^nightly failed/)).toBeInTheDocument()
   })
 
@@ -338,8 +348,8 @@ describe('Admin Jobs', () => {
     const panel = await screen.findByRole('region', { name: 'Nightly jobs' })
     const rows = await jobRows(panel)
     expect(rows[3]).toHaveTextContent('Failed: NWS answered 503')
-    expect(rows[6]).toHaveTextContent('First run Sunday evening')
-    expect(rows[6]).toHaveTextContent('scheduled')
+    expect(rows[7]).toHaveTextContent('First run Sunday evening')
+    expect(rows[7]).toHaveTextContent('scheduled')
     expect(await screen.findByText(/^nightly failed/)).toBeInTheDocument()
   })
 
@@ -348,11 +358,12 @@ describe('Admin Jobs', () => {
     renderAt()
     const panel = await screen.findByRole('region', { name: 'Nightly jobs' })
     const rows = await jobRows(panel)
-    expect(rows).toHaveLength(12)
+    expect(rows).toHaveLength(13)
     expect(rows[3]).toHaveTextContent('unknown')
     expect(rows[4]).toHaveTextContent('unknown')
     expect(rows[5]).toHaveTextContent('unknown')
     expect(rows[6]).toHaveTextContent('unknown')
+    expect(rows[7]).toHaveTextContent('unknown')
     expect(rows[2]).toHaveTextContent(/ok/)
   })
 
@@ -442,8 +453,8 @@ describe('Admin Jobs', () => {
     renderAt()
     const panel = await screen.findByRole('region', { name: 'Nightly jobs' })
     const rows = await jobRows(panel)
-    expect(rows[11]).toHaveTextContent('No build time recorded')
-    expect(rows[11]).toHaveTextContent('unknown')
+    expect(rows[12]).toHaveTextContent('No build time recorded')
+    expect(rows[12]).toHaveTextContent('unknown')
     // An unknown job does not drag the headline down.
     expect(screen.getByText(/^nightly ok · /)).toBeInTheDocument()
   })
@@ -505,8 +516,8 @@ describe('Admin Jobs', () => {
     renderAt()
     const panel = await screen.findByRole('region', { name: 'Nightly jobs' })
     const rows = await jobRows(panel)
-    expect(rows[11]).toHaveTextContent('Rebuilt nightly')
-    expect(rows[11]).toHaveTextContent('stale')
+    expect(rows[12]).toHaveTextContent('Rebuilt nightly')
+    expect(rows[12]).toHaveTextContent('stale')
   })
 
   it('reads a status body with no sources as no jobs, not a stopped schedule', async () => {

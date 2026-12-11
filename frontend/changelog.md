@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-10
 
+- Closet: the whole week can now be planned in one go, the night before a day I choose (Sunday by default). Days it cannot plan that way keep their rule pick and wait in the nightly queue.
 - Shelf fixes: the [games](/shelf/games) grid now starts on the first screen, shelf headings are no longer in capitals, the [3D shelf](/shelf/3d) has the shelf's tabs and links its "In the room" games and overview, a game played on one day shows that day once, and a game page keeps its rating beside the title.
 
 ## 2026-12-07

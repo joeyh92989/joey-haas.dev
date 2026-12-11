@@ -53,7 +53,9 @@ class FakeProvider:
         self.calls: list[tuple[str, int]] = []
         self.budgets: list[float | None] = []
 
-    async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
+    async def complete_json(
+        self, prompt, schema, images=None, budget_seconds=None, trace=None
+    ):
         self.calls.append((prompt, len(images or [])))
         self.budgets.append(budget_seconds)
         item = self.answers.pop(0) if self.answers else None
@@ -762,7 +764,9 @@ class SlowProvider(FakeProvider):
         self.clock = clock
         self.spend = spend
 
-    async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
+    async def complete_json(
+        self, prompt, schema, images=None, budget_seconds=None, trace=None
+    ):
         try:
             return await super().complete_json(prompt, schema, images, budget_seconds)
         finally:
@@ -1171,7 +1175,9 @@ class ImageProvider(FakeProvider):
         super().__init__(*answers)
         self.sent: list[list] = []
 
-    async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
+    async def complete_json(
+        self, prompt, schema, images=None, budget_seconds=None, trace=None
+    ):
         self.sent.append(list(images or []))
         return await super().complete_json(prompt, schema, images, budget_seconds)
 
@@ -1443,7 +1449,9 @@ async def test_the_text_retry_is_skipped_when_the_deadline_ran_out(
     )
 
     class Slow(ImageProvider):
-        async def complete_json(self, prompt, schema, images=None, budget_seconds=None):
+        async def complete_json(
+            self, prompt, schema, images=None, budget_seconds=None, trace=None
+        ):
             self.sent.append(list(images or []))
             # The call uses up all but 1 s of the run's deadline.
             clock["now"] += closet_today_routes.JOB_DEADLINE_S - 1

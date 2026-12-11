@@ -458,7 +458,9 @@ def test_dates_with_a_weekday_match_by_their_leading_iso_date():
     assert probe.date_format_exact(good_answer(days)) is True
     assert probe.date_format_exact({}) is False
     # a date that merely contains digits after the day is not that day
+    # (an extra entry keeps the position fallback, which needs an exact count, off)
     answer["days"][0]["date"] = f"{days[0].day.isoformat()}7"
+    answer["days"].append({"date": "2027-01-01", "outfits": []})
     assert probe.validate_week(answer, days)[0]["ok"] is False
 
 
@@ -481,6 +483,8 @@ def test_every_day_missing_prints_what_the_answer_returned():
     answer = good_answer(days)
     for entry in answer["days"]:
         entry["date"] = "Day one"
+    # one entry more than days: the position fallback (exact count only) is off
+    answer["days"].append({"date": "Day one", "outfits": []})
     report = {
         "start": START.isoformat(),
         "week": probe.week_summary(days),
@@ -489,6 +493,6 @@ def test_every_day_missing_prints_what_the_answer_returned():
     }
     lines = probe.summary_lines(report)
     text = "\n".join(lines)
-    assert "answer returned 7 days, dates: ['Day one'" in text
+    assert "answer returned 8 days, dates: ['Day one'" in text
     assert "every day: the day is missing from the answer" in text
     assert "0/7 days pass" in text
