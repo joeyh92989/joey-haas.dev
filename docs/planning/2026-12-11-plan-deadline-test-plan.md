@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: fix (test only)
 mode: auto
 ---
