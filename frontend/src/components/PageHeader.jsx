@@ -13,6 +13,8 @@ import Kicker from './Kicker.jsx'
  * @param {import('react').ReactNode} [props.kicker] - A line above the h1.
  * @param {import('react').ReactNode} [props.lede] - A line below the h1.
  * @param {string} [props.ledeClassName] - Class for the lede paragraph.
+ * @param {import('react').ReactNode} [props.actions] - Controls beside the
+ *   h1 (the year page's Save card); they wrap under it on a narrow screen.
  * @param {string} [props.className] - Class for the header element.
  */
 export default function PageHeader({
@@ -21,13 +23,21 @@ export default function PageHeader({
   kicker,
   lede,
   ledeClassName = 'lede',
+  actions,
   className,
 }) {
   return (
     <header className={className ? `page-header ${className}` : 'page-header'}>
       {trail?.length > 0 && <Breadcrumb trail={trail} />}
       {kicker && <Kicker>{kicker}</Kicker>}
-      <h1>{title}</h1>
+      {actions ? (
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1>{title}</h1>
+          {actions}
+        </div>
+      ) : (
+        <h1>{title}</h1>
+      )}
       {lede && <p className={ledeClassName}>{lede}</p>}
     </header>
   )
