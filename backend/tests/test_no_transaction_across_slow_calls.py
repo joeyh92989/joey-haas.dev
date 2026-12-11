@@ -340,10 +340,9 @@ async def test_match_this_holds_no_transaction_through_the_tag_call(
 
     class Probe(closet_today.FakeProvider):
         async def complete_json(self, prompt, schema, images=None, **kwargs):
-            # Only the tag call (the one with the photo) is the slow call
-            # under test; the plan call after it is #645's other half.
-            if images:
-                rec.check()
+            # Both model calls: the tag call (#841's release) and the
+            # ranking call (make_plan commits before it).
+            rec.check()
             return await super().complete_json(prompt, schema, images, **kwargs)
 
     provider = Probe(
