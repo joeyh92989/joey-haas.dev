@@ -616,6 +616,7 @@ const labelOf = (key) => categoryLabel(key) ?? key
 /** The funnel's rules in the order closet.py's `RULES` runs them. */
 export const FUNNEL_RULES = [
   'turned_down',
+  'laundry',
   'held',
   'season',
   'formality',

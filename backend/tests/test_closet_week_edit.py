@@ -7,8 +7,9 @@ from __future__ import annotations
 import asyncio
 import copy
 import os
+import uuid
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -894,6 +895,7 @@ async def test_swapping_back_clears_the_record(sessionmaker_for_test):
         ("category", "top", 422),
         ("noslot", "mid", 422),
         ("turned_down", "top", 422),
+        ("hamper", "top", 422),
     ],
 )
 async def test_swap_refusals(sessionmaker_for_test, setup, slot, status):
@@ -915,6 +917,11 @@ async def test_swap_refusals(sessionmaker_for_test, setup, slot, status):
         lead["garments"] = [g for g in lead["garments"] if g["slot"] != "mid"]
         await edit_row(sessionmaker_for_test, 1, body={**row.body, "lead": lead})
         garment = ids["grey sweater"]
+    if setup == "hamper":
+        async with sessionmaker_for_test() as session:
+            piece = await session.get(Garment, uuid.UUID(unused))
+            piece.in_hamper_since = datetime(2026, 11, 9, 20, tzinfo=UTC)
+            await session.commit()
     async with edit_client(sessionmaker_for_test) as client:
         if setup == "turned_down":
             await client.post(
@@ -923,6 +930,8 @@ async def test_swap_refusals(sessionmaker_for_test, setup, slot, status):
             )
         response = await swap(client, offset, slot, garment)
     assert response.status_code == status, response.text
+    if setup == "hamper":
+        assert response.json()["detail"] == "That piece is in the wash"
     if status != 404:
         row = await row_on(sessionmaker_for_test, 1)
         assert "swaps" not in row.body["lead"]  # nothing was written

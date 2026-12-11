@@ -70,8 +70,8 @@
   `GET /candidates?day=` reads that day's forecast, feedback and projection.
   `GET /week?day=` (#562) is the read: the seven stored rows of the week holding
   `day` (Sunday first), each with its queue fields, notes and a `stale` label
-  (`inactive` or `turned_down`), plus the cached weather. It plans, stores and
-  deletes nothing, takes no `job_lock` and is not a job route.
+  (`inactive`, `laundry` or `turned_down`), plus the cached weather. It plans,
+  stores and deletes nothing, takes no `job_lock` and is not a job route.
   `GET /whatif` (#564) is What-if: `make_plan(use_model=False)` for a day, an
   occasion, a bike and optionally typed `low` and `high`, answered and stored
   nowhere. No model, no `store`, no `job_lock`, not a job route.
@@ -215,6 +215,8 @@ WEEK_DAYS_MAX = 7
 # The look-back the week engine seeds its projection from, in days.
 WEEK_LOOKBACK_MAX = 28
 UNPINNED_NOTE = "Unpinned: a piece is no longer in the closet"
+# A pinned plan on Today names a piece now in the wash (#829).
+LAUNDRY_UNPINNED_NOTE = "Unpinned: a piece is in the wash"
 # A pinned day's weather note (#561) is "12 degrees colder than when you pinned
 # this". The ending identifies it: a nightly run replaces it, every other
 # writer of a pinned day's notes keeps it.
@@ -534,6 +536,8 @@ def _piece(row: Garment, last_worn: date | None, wears_30: int) -> closet.Piece:
         seasons=tuple(row.seasons or ()),
         last_worn=last_worn,
         wears_30=wears_30,
+        # The one place a piece is judged in the wash (story 4 widens it).
+        in_hamper=row.in_hamper_since is not None,
     )
 
 
@@ -1310,6 +1314,42 @@ def create_closet_today_router(
             return True
         return bool(named) and await active_ids(session, named) != named
 
+    async def names_in_hamper(
+        session: AsyncSession, plan: dict[str, Any], lead_only: bool = False
+    ) -> bool:
+        """True when the plan names a piece now in the wash, other than its
+        own lock (the owner's choice). `lead_only` is for a pinned row, where
+        only the outfit the owner chose counts. A body that cannot be read is
+        left to `names_inactive`, which calls it stale first."""
+        try:
+            outfits = [plan.get("lead")]
+            if not lead_only:
+                outfits += plan.get("alternatives") or []
+            named = {
+                uuid.UUID(g["id"])
+                for outfit in outfits
+                if outfit
+                for g in outfit["garments"]
+                if not g.get("transient")
+            }
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return False
+        try:
+            named.discard(uuid.UUID(str(plan.get("lock"))))
+        except ValueError:
+            pass  # no lock
+        if not named:
+            return False
+        return bool(
+            (
+                await session.scalars(
+                    select(Garment.id)
+                    .where(Garment.id.in_(named), Garment.in_hamper_since.is_not(None))
+                    .limit(1)
+                )
+            ).first()
+        )
+
     async def names_turned_down(
         session: AsyncSession,
         plan: dict[str, Any],
@@ -1347,16 +1387,21 @@ def create_closet_today_router(
         session: AsyncSession, row: OutfitPlan | None, day: date, occasion: str
     ) -> dict[str, Any]:
         """What a stored row says about itself, read and never fixed: its
-        state, queue fields (`queue_fields`), notes, and `stale` (`inactive`
-        or `turned_down`, the tests `GET /today` plans again on). A worn row is
-        the day's record, so it is never stale, and a pinned one is stale only
-        when it names an inactive piece (`GET /today` unpins it then). Writes
-        nothing."""
+        state, queue fields (`queue_fields`), notes, and `stale`
+        (`inactive`, `laundry` or `turned_down`, the tests `GET /today` plans
+        again on). A worn row is the day's record, so it is never stale, and a
+        pinned one is stale only when it names an inactive piece or its lead
+        names one in the wash (`GET /today` unpins it then). Writes nothing."""
         body = dict(row.body) if row is not None else None
         stale = None
         if row is not None and row.state != OutfitPlanState.WORN:
             if await names_inactive(session, body):
                 stale = "inactive"
+            elif await names_in_hamper(
+                session, body, lead_only=row.state == OutfitPlanState.PINNED
+            ):
+                # pinned too: Week keeps it pinned and says so; /today unpins
+                stale = "laundry"
             elif row.state == OutfitPlanState.PROJECTED and (
                 await names_turned_down(session, body, day, occasion)
             ):
@@ -1483,11 +1528,16 @@ def create_closet_today_router(
         # choice: both are served as they are, never re-planned or deleted
         # here. The exception is a pinned plan naming a garment since deleted
         # or no longer active, which is unpinned and planned again (#557).
-        unpinned = (
-            row is not None
-            and row.state == OutfitPlanState.PINNED
-            and await names_inactive(session, plan)
+        pinned = row is not None and row.state == OutfitPlanState.PINNED
+        unpinned = pinned and await names_inactive(session, plan)
+        # A pinned plan naming a piece now in the wash is unpinned the same
+        # way, with its own note (#829).
+        washing = (
+            pinned
+            and not unpinned
+            and await names_in_hamper(session, plan, lead_only=True)
         )
+        unpinned = unpinned or washing
         if kept and not unpinned:
             return await answer(session, day, plan, False)
         # A plan naming a garment since deleted, packed, listed or gone, or
@@ -1497,6 +1547,7 @@ def create_closet_today_router(
         stale = plan is not None and (
             unpinned
             or await names_inactive(session, plan)
+            or (not pinned and await names_in_hamper(session, plan))
             or await names_turned_down(session, plan, day, occasion)
         )
         if stale:
@@ -1509,7 +1560,7 @@ def create_closet_today_router(
         plan = await make_plan(session, day, occasion, bike, lock_id=lock_id)
         if plan["lead"] is not None:
             if unpinned:
-                plan["notes"] = [UNPINNED_NOTE]
+                plan["notes"] = [LAUNDRY_UNPINNED_NOTE if washing else UNPINNED_NOTE]
             # This read plans a projected row. Unless it began by unpinning
             # one, it must not undo a pin or a wear made during the model
             # call: `auto` leaves such a row as it is, and it is served.
@@ -2565,9 +2616,10 @@ def create_closet_today_router(
         may replace). The queue fields stay as they were, so unpinning puts
         the row back as it was. 404 with no row, 409 when worn or while the
         planner holds `job_lock`, 422 for a day outside today..+14, a piece
-        that is not active, in another category, turned down for that day, or
-        a slot the lead does not have. Later days that now repeat the new
-        piece move (`moved`, see `follow_on`)."""
+        that is not active, in another category, turned down for that day,
+        in the wash (unless it is the plan's lock), or a slot the lead does not
+        have. Later days that now repeat the new piece move (`moved`, see
+        `follow_on`)."""
         _check_override_day(day)
         if job_lock.locked():
             raise HTTPException(status_code=409, detail="Planning is already running")
@@ -2605,6 +2657,10 @@ def create_closet_today_router(
                 plan.get("lock")
             ):
                 raise _unprocessable("That piece is turned down for that day")
+            if garment.in_hamper_since is not None and str(garment.id) != str(
+                plan.get("lock")
+            ):
+                raise _unprocessable("That piece is in the wash")
             pieces, rows, photos = await load_pieces(session, day)
             pieces = closet.with_projection(
                 pieces,

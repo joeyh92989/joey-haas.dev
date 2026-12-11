@@ -1076,6 +1076,12 @@ class Garment(Base):
     # A print, picture, slogan or large logo covers the front (#550). NULL is
     # "not known" and scores as plain.
     graphic: Mapped[bool | None] = mapped_column(Boolean)
+    # Laundry (migration 0038, #829): when the piece went in the hamper (NULL
+    # is clean) and the day it was last washed.
+    in_hamper_since: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_washed_on: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = _now_column()
     updated_at: Mapped[datetime] = _updated_column()
 

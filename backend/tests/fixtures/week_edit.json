@@ -160,6 +160,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -187,6 +191,10 @@
                 {
                   "count": 1,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 1,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -218,6 +226,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 1,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 1,
                   "low": 25,
@@ -247,6 +259,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -274,6 +290,10 @@
                 {
                   "count": 8,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 8,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -552,6 +572,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -579,6 +603,10 @@
                 {
                   "count": 1,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 1,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -610,6 +638,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 1,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 1,
                   "low": 25,
@@ -639,6 +671,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -666,6 +702,10 @@
                 {
                   "count": 8,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 8,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -944,6 +984,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -971,6 +1015,10 @@
                 {
                   "count": 1,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 1,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -1002,6 +1050,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 1,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 1,
                   "low": 25,
@@ -1031,6 +1083,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -1058,6 +1114,10 @@
                 {
                   "count": 8,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 8,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -1336,6 +1396,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -1363,6 +1427,10 @@
                 {
                   "count": 1,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 1,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -1394,6 +1462,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 1,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 1,
                   "low": 25,
@@ -1423,6 +1495,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -1450,6 +1526,10 @@
                 {
                   "count": 8,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 8,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -1736,6 +1816,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -1763,6 +1847,10 @@
                 {
                   "count": 1,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 1,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -1794,6 +1882,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 1,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 1,
                   "low": 25,
@@ -1823,6 +1915,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -1850,6 +1946,10 @@
                 {
                   "count": 8,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 8,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -2134,6 +2234,10 @@
               "rule": "turned_down"
             },
             {
+              "count": 2,
+              "rule": "laundry"
+            },
+            {
               "below": 50,
               "count": 2,
               "low": 25,
@@ -2161,6 +2265,10 @@
             {
               "count": 1,
               "rule": "turned_down"
+            },
+            {
+              "count": 1,
+              "rule": "laundry"
             },
             {
               "below": 50,
@@ -2192,6 +2300,10 @@
               "rule": "turned_down"
             },
             {
+              "count": 1,
+              "rule": "laundry"
+            },
+            {
               "below": 50,
               "count": 1,
               "low": 25,
@@ -2221,6 +2333,10 @@
               "rule": "turned_down"
             },
             {
+              "count": 2,
+              "rule": "laundry"
+            },
+            {
               "below": 50,
               "count": 2,
               "low": 25,
@@ -2248,6 +2364,10 @@
             {
               "count": 8,
               "rule": "turned_down"
+            },
+            {
+              "count": 8,
+              "rule": "laundry"
             },
             {
               "below": 50,
@@ -2592,6 +2712,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -2619,6 +2743,10 @@
                 {
                   "count": 1,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 1,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -2650,6 +2778,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 1,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 1,
                   "low": 25,
@@ -2679,6 +2811,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -2706,6 +2842,10 @@
                 {
                   "count": 8,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 8,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -3006,6 +3146,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -3033,6 +3177,10 @@
                 {
                   "count": 1,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 1,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -3064,6 +3212,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 1,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 1,
                   "low": 25,
@@ -3093,6 +3245,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -3120,6 +3276,10 @@
                 {
                   "count": 8,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 8,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -3425,6 +3585,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -3452,6 +3616,10 @@
                 {
                   "count": 1,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 1,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -3483,6 +3651,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 1,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 1,
                   "low": 25,
@@ -3512,6 +3684,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -3539,6 +3715,10 @@
                 {
                   "count": 8,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 8,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -3837,6 +4017,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -3864,6 +4048,10 @@
                 {
                   "count": 1,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 1,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
@@ -3895,6 +4083,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 1,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 1,
                   "low": 25,
@@ -3924,6 +4116,10 @@
                   "rule": "turned_down"
                 },
                 {
+                  "count": 2,
+                  "rule": "laundry"
+                },
+                {
                   "below": 50,
                   "count": 2,
                   "low": 25,
@@ -3951,6 +4147,10 @@
                 {
                   "count": 8,
                   "rule": "turned_down"
+                },
+                {
+                  "count": 8,
+                  "rule": "laundry"
                 },
                 {
                   "below": 50,
