@@ -51,3 +51,32 @@ Out: `h-entry`/`h-feed`, Webmention (#873), any visible change.
 ## Ship notes
 
 No migration. No smoke change (prerender writes head only).
+
+## Re-plan after the finish review (scope growth, auto)
+
+The Opus review parsed the rendered DOM: the markup is right, but it exists only after
+JavaScript runs. `index.html` serves an empty `#root` and the prerender writes the head
+only, so mf2py, Bridgy, IndieAuth and Mastodon's link check (none run JS) see no h-card
+and no rel=me. That leaves the issue's problem unsolved, so the fix joins this PR:
+
+1. **rel=me in the head of every prerendered page** (`<link rel="me" href=…>` for GitHub
+   and LinkedIn, read from `content/profile.js`, through `headTags`/`renderHead` in
+   `scripts/prerender-lib.mjs`), with a `prerender-lib.test.mjs` case.
+2. **A static h-card in `#root` for `/` and `/about` only**, written by the prerender:
+   `<div class="h-card" hidden>` holding `<a class="u-url u-uid p-name"
+   href="https://joey-haas.dev/">Joey Haas</a>`, the two profile links as `u-url` with
+   `rel="me"`, and on `/about` the photo as `u-photo` (its built asset URL, if the
+   prerender can resolve it; else leave it out). `hidden` because it would otherwise
+   flash before the app boots; `createRoot().render` replaces it (`main.jsx` uses
+   `createRoot`, not hydration). No email. Test that it is written for those two routes
+   only and that every other route's `#root` is unchanged.
+3. **The site's own URL in the client-side cards:** `<data className="u-url u-uid"
+   value="https://joey-haas.dev/" />` first inside both cards (from one constant, e.g.
+   `profile.siteUrl` if one exists, else add it).
+4. **Guard against Tailwind height classes inside a card:** a test asserting no class
+   matching `/^h-(?!card$)/` sits on or inside `.h-card` on Home and About (Tailwind's
+   `h-full` would parse as an mf2 root and capture properties), and a one-line note in
+   `frontend/CLAUDE.md`.
+
+Out (Joey's action, not code): set the GitHub profile's website to https://joey-haas.dev
+so the GitHub rel=me verifies; LinkedIn never emits rel=me and cannot verify.
