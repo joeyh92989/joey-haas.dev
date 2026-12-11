@@ -1,5 +1,10 @@
+import { Link } from 'react-router'
 import { shelf3dRail } from '../../content/shelf3d.js'
 import { figuresLine } from '../../lib/shelfFigures.js'
+
+// A phone target on each row's own item (docs/learnings.md, 2026-12-04).
+const LINK =
+  'inline-flex items-center underline underline-offset-2 max-[700px]:min-h-11'
 
 /**
  * The room's text without the rail (#778): what the TV, the console and the
@@ -11,16 +16,35 @@ import { figuresLine } from '../../lib/shelfFigures.js'
  * @param {{ title: string }|null} [props.playing] The game on the TV.
  * @param {{ title: string }|null} [props.cartridge] The game in the N64.
  * @param {object|null} [props.figures] `shelfFigures`'s result.
+ * @param {(game: object) => string} [props.linkFor] The game's page path; with
+ *   it the two game rows are links (#794).
  */
 export default function RoomFacts({
   playing = null,
   cartridge = null,
   figures = null,
+  linkFor = null,
 }) {
+  const gameValue = (game) =>
+    linkFor ? (
+      <Link to={linkFor(game)} className={LINK}>
+        {game.title}
+      </Link>
+    ) : (
+      game.title
+    )
   const rows = [
-    playing && [shelf3dRail.nowPlayingLabel, playing.title],
-    cartridge && [shelf3dRail.inConsoleLabel, cartridge.title],
-    figures && [shelf3dRail.board, figuresLine(figures)],
+    playing && [shelf3dRail.nowPlayingLabel, gameValue(playing)],
+    cartridge && [shelf3dRail.inConsoleLabel, gameValue(cartridge)],
+    figures && [
+      shelf3dRail.board,
+      <>
+        {figuresLine(figures)}{' '}
+        <Link to={shelf3dRail.overviewTo} className={LINK}>
+          {shelf3dRail.factsOverview}
+        </Link>
+      </>,
+    ],
   ].filter(Boolean)
   if (rows.length === 0) return null
   return (
@@ -33,7 +57,10 @@ export default function RoomFacts({
       </p>
       <dl className="m-0 flex flex-col gap-1 text-sm">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex flex-col sm:flex-row sm:gap-2">
+          <div
+            key={label}
+            className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2"
+          >
             <dt className="text-xs text-muted-foreground sm:text-sm">
               {label}
             </dt>

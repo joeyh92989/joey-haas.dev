@@ -376,3 +376,25 @@ async def test_description_and_entries_are_capped(sessionmaker_for_test):
         assert (
             await client.put(f"/api/lists/{made['id']}/entries", json={"entries": many})
         ).status_code == 422
+
+
+async def test_empty_public_list_skips_the_run_and_played_queries(
+    sessionmaker_for_test, monkeypatch
+):
+    import public
+
+    calls = []
+
+    async def _boom(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError("no query for a list with no public entries")
+
+    monkeypatch.setattr(public, "_run_dates", _boom)
+    monkeypatch.setattr(public, "_last_played", _boom)
+    (hidden,) = await _items(sessionmaker_for_test, ("Hidden", False, None))
+    async with client_for(sessionmaker_for_test) as client:
+        await _list(client, [hidden], title="Quiet")
+        page = await client.get("/api/public/lists/quiet")
+        assert page.status_code == 200, page.text
+        assert page.json()["entries"] == []
+    assert calls == []

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, useLocation } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { spine } from '../content/spine.js'
 import { hasComics, hasGames, hasLists } from '../lib/snapshotPresence.js'
 import { SPINE_TAB, SPINE_TAB_BADGE, SPINE_TABS } from './sharedClasses.js'
@@ -30,6 +30,7 @@ export default function SpineTabs({
   const { how } = spine.tabs
   const nav = useRef(null)
   const { pathname } = useLocation()
+  const on3d = pathname.replace(/\/$/, '') === '/shelf/3d'
   // Fade the left edge once the row is scrolled (#652).
   const [scrolled, setScrolled] = useState(false)
   // On a phone the row scrolls sideways; keep the current tab fully in view,
@@ -65,7 +66,17 @@ export default function SpineTabs({
       className={`spine-tabs ${SPINE_TABS}`}
       aria-label={`${spine.name} sections`}
     >
-      {games && (
+      {games && on3d && (
+        // The 3D shelf is a view of Games (#794): the tab reads as current.
+        <Link
+          className={`active ${SPINE_TAB}`}
+          to={spine.tabs.games.to}
+          aria-current="page"
+        >
+          {spine.tabs.games.label}
+        </Link>
+      )}
+      {games && !on3d && (
         <NavLink className={SPINE_TAB} to={spine.tabs.games.to}>
           {spine.tabs.games.label}
         </NavLink>

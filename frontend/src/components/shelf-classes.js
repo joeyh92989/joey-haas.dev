@@ -78,7 +78,8 @@ export const PRESSED_FILL =
 // old class name beside these as a hook for tests and e2e.
 
 /** The row above the toolbar: the links on the left, the search on the right. */
-export const SHELF_TOP = 'mb-4 flex flex-wrap items-center gap-x-6 gap-y-2'
+export const SHELF_TOP =
+  'mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 min-[701px]:mb-2'
 
 /** The links beside the search. A phone gets a 44px target (#276). */
 export const SHELF_LINKS =
@@ -96,7 +97,7 @@ export const SHELF_TOOLBAR = 'mb-6 flex flex-col gap-3'
 
 /** The labelled toolbar: rows between two rules. */
 export const SHELF_CONTROLS =
-  'm-0 mb-4 grid flex-col gap-2 border-y border-y-border py-3'
+  'm-0 mb-4 grid flex-col gap-2 border-y border-y-border py-3 min-[701px]:mb-3 min-[701px]:py-2'
 
 /** The unlabelled toolbar's second row: sort left, view right. */
 export const SHELF_TOOLBAR_ROW =
@@ -141,7 +142,7 @@ export const VIEW_LAB =
 
 /** The count line above a grid. */
 export const RESULTBAR =
-  'mt-3 mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2'
+  'mt-3 mb-4 min-[701px]:mt-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 min-[701px]:mb-2'
 
 /** The Show more row under a grid. */
 export const PAGER =

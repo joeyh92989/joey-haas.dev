@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-10
+
+- Shelf fixes: the [games](/shelf/games) grid now starts on the first screen, shelf headings are no longer in capitals, the [3D shelf](/shelf/3d) has the shelf's tabs and links its "In the room" games and overview, a game played on one day shows that day once, and a game page keeps its rating beside the title.
+
 ## 2026-12-07
 
 - The [3D shelf](/shelf/3d) is now a cozy bedroom: my games sit on a bookcase beside a TV, a lamp and an N64, and you can click a case to read about the game or open the box on the floor for my want list.

@@ -71,6 +71,8 @@ export const shelf3dRail = {
   inConsole: (title) => `${shelf3dRail.inConsoleLabel}: ${title}`,
   // The heading of the text block that stands in for the rail (#778).
   factsHeading: 'In the room',
+  // The link beside the tally board's figures in that block (#794).
+  factsOverview: 'Overview',
   back: 'Back to the room',
   // The tally board's action on the stage (#759): the cards page's Overview.
   openOverview: 'Open the overview',

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../components/ui/button.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
+import SpineHeader from '../components/SpineHeader.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import ResultBar from '../components/ResultBar.jsx'
 import ShelfToolbar from '../components/ShelfToolbar.jsx'
@@ -186,6 +187,7 @@ export default function Shelf3D() {
   )
   return (
     <section data-view-page="3d">
+      <SpineHeader />
       <PageHeader title="3D shelf" lede={shelf3dCopy.lede} />
       {!webgl && !room && !checking ? (
         fallback
@@ -807,6 +809,9 @@ function ShelfBody({
                   playing={playing}
                   cartridge={cartridge}
                   figures={figures}
+                  linkFor={(game) =>
+                    withFrom(itemPath(game), new URLSearchParams(shelf.search))
+                  }
                 />
               )}
               {room && touchy && !poster && !checking && (
