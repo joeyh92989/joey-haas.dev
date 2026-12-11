@@ -21,6 +21,7 @@ from analytics_routes import (
     create_track_router,
 )
 from auth import admin_identity, create_auth_router
+from closet_insights_routes import create_closet_insights_router
 from closet_review_routes import create_closet_review_router
 from closet_routes import create_closet_router
 from closet_today_routes import create_closet_today_router
@@ -232,6 +233,8 @@ app.include_router(
         lock=asyncio.Lock(),
     )
 )
+# Insights: wear, price and plan figures, read-only, no model call (#839).
+app.include_router(create_closet_insights_router(session_factory))
 # The provider is built per request rather than here, so an absent model key
 # is a failure of the import route alone rather than a service that will not
 # boot -- the same reasoning as the lazy source checks.
