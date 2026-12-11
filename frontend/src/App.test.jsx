@@ -185,6 +185,7 @@ const TITLES = [
   ['/shelf/42/58/', 'My Shelf · Joey Haas'],
   ['/shelf/comics', 'Comics · My Shelf'],
   ['/shelf/lists', 'Lists · My Shelf'],
+  ['/shelf/taste', 'Taste Match · My Shelf'],
   // A list page, before the list (or the snapshot's preview) has arrived.
   ['/shelf/lists/best', 'My Shelf · Joey Haas'],
   ['/shelf/intake', 'Try the intake · My Shelf'],

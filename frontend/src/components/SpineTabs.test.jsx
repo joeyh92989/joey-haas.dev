@@ -35,7 +35,15 @@ describe('SpineTabs', () => {
     renderTabs()
     expect(screen.queryByRole('link', { name: 'Comics' })).toBeNull()
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
-      ['Games', 'Lists', 'What’s next', 'Year in review', 'Tour', 'Daily game'],
+      [
+        'Games',
+        'Lists',
+        'What’s next',
+        'Year in review',
+        'Taste Match',
+        'Tour',
+        'Daily game',
+      ],
     )
   })
 
