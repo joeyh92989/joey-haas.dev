@@ -37,6 +37,9 @@ export const profile = {
   /** This site's repository: the footer, Projects and /spine link to it. */
   repo: 'https://github.com/joeyh92989/joey-haas.dev',
   linkedin: 'https://www.linkedin.com/in/haasjoseph/',
+  /** `rel` for the GitHub and LinkedIn links wherever they render, so the
+   *  profiles read as the same person (IndieWeb rel="me"). */
+  linkRel: 'me',
   /**
    * Rendered as the About page's Areas of expertise list, in this order.
    *

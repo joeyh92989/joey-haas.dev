@@ -16,7 +16,10 @@ export default function ContactLine({ downloadName }) {
       {profile.linkedin && (
         <>
           {' '}
-          or on <a href={profile.linkedin}>LinkedIn</a>
+          or on{' '}
+          <a href={profile.linkedin} rel={profile.linkRel} className="u-url">
+            LinkedIn
+          </a>
         </>
       )}
       . The full resume is a{' '}

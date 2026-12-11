@@ -34,6 +34,14 @@ describe('SiteFooter', () => {
     expect(footer.getByRole('link', { name: 'GitHub' })).toBeInTheDocument()
   })
 
+  it('marks GitHub and LinkedIn as rel=me', () => {
+    const footer = renderFooter(false)
+    for (const name of ['GitHub', 'LinkedIn']) {
+      const rel = footer.getByRole('link', { name }).getAttribute('rel')
+      expect(rel.split(' ')).toContain('me')
+    }
+  })
+
   it('offers sign-in when signed out', () => {
     const footer = renderFooter(false)
     expect(footer.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
