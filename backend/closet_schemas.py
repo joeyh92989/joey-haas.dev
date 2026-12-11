@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, Literal, NotRequired, TypedDict
 
 from pydantic import BaseModel, Field
@@ -69,6 +70,11 @@ class GarmentOut(BaseModel):
     # Wears since the last wash, for a piece whose category has a
     # `wears_before_wash` (#832); null otherwise. Read-only.
     wears_since_wash: int | None
+    # Price (#838), JSON strings like "12.50". `paid` is what the owner paid;
+    # `product_price` is the linked product's price. The effective price is
+    # `paid`, else `product_price`. Admin-only: no public payload carries them.
+    paid: Decimal | None
+    product_price: Decimal | None
 
 
 class GarmentCountsOut(BaseModel):

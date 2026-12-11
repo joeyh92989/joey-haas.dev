@@ -55,7 +55,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import closet
 import closet_opinion
-from closet_routes import derived_dirty, garment_out, load_profile, profile_out
+from closet_routes import (
+    derived_dirty,
+    garment_out,
+    load_profile,
+    product_prices,
+    profile_out,
+)
 from closet_schemas import (
     DecisionOut,
     DismissOut,
@@ -252,6 +258,7 @@ def create_closet_review_router(
         by_id = {h.id: h for h in held}
 
         dirty = await derived_dirty(session, rows.values())
+        prices = await product_prices(session, [row.id for row in rows.values()])
 
         def out(garment_id: str) -> GarmentOut:
             row = rows[garment_id]
@@ -261,6 +268,7 @@ def create_closet_review_router(
                 has_image=row.id in photos,
                 wears_12mo=by_id[garment_id].wears_12mo,
                 last_worn=by_id[garment_id].last_worn,
+                product_price=prices.get(row.id),
             )
 
         kept = await _kept_since(session, turn.on)

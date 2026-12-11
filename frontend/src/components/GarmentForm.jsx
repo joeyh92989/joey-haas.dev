@@ -71,6 +71,8 @@ export function formFrom(garment) {
     seasons: [...(garment.seasons ?? [])],
     notes: text(garment.notes),
     acquired_on: text(garment.acquired_on),
+    // What was paid, as the API's decimal string; '' is not recorded.
+    paid: text(garment.paid),
     // An untagged garment becomes active on its first save.
     status: garment.status === 'untagged' ? 'active' : garment.status,
     back_on: garment.back_on ? garment.back_on.slice(0, 7) : '',
@@ -93,6 +95,7 @@ export function bodyFrom(form) {
     material: blank(form.material.trim()),
     notes: blank(form.notes.trim()),
     acquired_on: blank(form.acquired_on),
+    paid: blank(form.paid.trim()),
     back_on:
       form.status === 'packed' && form.back_on ? `${form.back_on}-01` : null,
   }
@@ -348,6 +351,32 @@ export default function GarmentForm({ garment, onSave, onDelete, busy }) {
           onChange={(e) => set('acquired_on')(e.target.value)}
         />
       </label>
+
+      <div className={GARMENT_LABEL}>
+        <label className={GARMENT_LABEL}>
+          <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>
+            Price paid
+          </span>
+          <span className="flex items-center gap-2">
+            <span aria-hidden="true">$</span>
+            <input
+              className={`${field} flex-1`}
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="999999.99"
+              step="0.01"
+              value={form.paid}
+              placeholder={garment.product_price ?? ''}
+              aria-describedby="garment-paid-help"
+              onChange={(e) => set('paid')(e.target.value)}
+            />
+          </span>
+        </label>
+        <span id="garment-paid-help" className="text-sm">
+          The product price is used when this is blank.
+        </span>
+      </div>
 
       <label className={GARMENT_LABEL}>
         <span className={`garment-field-label ${GARMENT_FIELD_LABEL}`}>

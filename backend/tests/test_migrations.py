@@ -105,6 +105,7 @@ def _diff_against_models(connection) -> list:
     before_plan_day = version is not None and version < "0037"
     before_laundry = version is not None and version < "0038"
     before_thresholds = version is not None and version < "0039"
+    before_paid = version is not None and version < "0040"
     return [
         entry
         for entry in diff
@@ -123,7 +124,15 @@ def _diff_against_models(connection) -> list:
         and not (before_plan_day and _is_plan_day_addition(entry))
         and not (before_laundry and _is_laundry_addition(entry))
         and not (before_thresholds and _is_thresholds_addition(entry))
+        and not (before_paid and _is_paid_addition(entry))
     ]
+
+
+def _is_paid_addition(entry) -> bool:
+    """The autogenerate entries for 0040's garments.paid and wears index."""
+    if entry[0] == "add_column":
+        return entry[2] == "garments" and entry[3].name == "paid"
+    return entry[0] == "add_index" and entry[1].name == "ix_wears_worn_on"
 
 
 def _is_thresholds_addition(entry) -> bool:
@@ -3079,6 +3088,47 @@ async def test_0039_cycle_matches_the_models_and_existing_rows_read_no_threshold
     assert down.returncode == 0, down.stderr
     async with clean_database.connect() as connection:
         assert await _thresholds_column(connection) == 0
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0040: garments.paid and ix_wears_worn_on (#838). ---------------
+
+
+async def _paid_objects(connection) -> tuple[int, int]:
+    column = await connection.scalar(
+        text(
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_name = 'garments' AND column_name = 'paid'"
+        )
+    )
+    index = await connection.scalar(
+        text("SELECT count(*) FROM pg_indexes WHERE indexname = 'ix_wears_worn_on'")
+    )
+    return column, index
+
+
+@pytest.mark.asyncio
+async def test_0040_cycle_matches_the_models_and_existing_garments_are_unpriced(
+    clean_database,
+):
+    assert _alembic("upgrade", "0039").returncode == 0
+    async with clean_database.begin() as connection:
+        await connection.execute(
+            text("INSERT INTO garments (id, name) VALUES (gen_random_uuid(), 'tee')")
+        )
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.connect() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        assert await _paid_objects(connection) == (1, 1)
+        # Additive only: existing rows read "no price paid".
+        assert await connection.scalar(text("SELECT paid FROM garments")) is None
+    down = _alembic("downgrade", "0039")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert await _paid_objects(connection) == (0, 0)
         assert await connection.run_sync(_diff_against_models) == []
     again = _alembic("upgrade", "head")
     assert again.returncode == 0, again.stderr

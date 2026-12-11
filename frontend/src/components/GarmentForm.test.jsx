@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { bodyFrom, formFrom } from './GarmentForm.jsx'
+import '@testing-library/jest-dom'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import GarmentForm, { bodyFrom, formFrom } from './GarmentForm.jsx'
 
 const garment = {
   name: 'Navy oxford',
@@ -66,5 +69,57 @@ describe('GarmentForm state', () => {
       color_name: null,
       size: null,
     })
+  })
+})
+
+describe('GarmentForm price paid', () => {
+  const renderForm = (extra = {}) => {
+    const onSave = vi.fn().mockResolvedValue()
+    render(
+      <GarmentForm
+        garment={{ ...garment, status: 'active', ...extra }}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        busy={false}
+      />,
+    )
+    return onSave
+  }
+
+  it('reads paid as a string and sends a blank as null', () => {
+    expect(formFrom(garment).paid).toBe('')
+    expect(formFrom({ ...garment, paid: '30.00' }).paid).toBe('30.00')
+    expect(bodyFrom(formFrom(garment)).paid).toBeNull()
+    expect(bodyFrom({ ...formFrom(garment), paid: ' ' }).paid).toBeNull()
+    expect(bodyFrom(formFrom({ ...garment, paid: '30.00' })).paid).toBe('30.00')
+  })
+
+  it('shows the product price as the placeholder, and says what blank means', () => {
+    renderForm({ paid: null, product_price: '40.00' })
+    const input = screen.getByRole('spinbutton', { name: 'Price paid' })
+    expect(input).toHaveAttribute('placeholder', '40.00')
+    expect(input).toHaveValue(null)
+    expect(input).toHaveAccessibleDescription(
+      'The product price is used when this is blank.',
+    )
+  })
+
+  it('has no placeholder without a product', () => {
+    renderForm({ paid: null, product_price: null })
+    expect(
+      screen.getByRole('spinbutton', { name: 'Price paid' }),
+    ).toHaveAttribute('placeholder', '')
+  })
+
+  it('saves a blank as null and a typed value as the string', async () => {
+    const onSave = renderForm({ paid: null, product_price: '40.00' })
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.calls[0][0].paid).toBeNull()
+    await userEvent.type(
+      screen.getByRole('spinbutton', { name: 'Price paid' }),
+      '25.5',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.calls[1][0].paid).toBe('25.5')
   })
 })
