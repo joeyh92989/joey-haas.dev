@@ -592,4 +592,49 @@ describe('Daily practice', () => {
     await user.click(go)
     expect(await screen.findByText('Practice · Nov 10')).toBeInTheDocument()
   })
+  it('moves focus to the heading and scrolls up when the game changes', async () => {
+    const user = userEvent.setup()
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderPage(`/daily?day=${DAY}`)
+    await screen.findByText('Practice · Nov 11')
+    expect(scroll).not.toHaveBeenCalled()
+    expect(document.body).toHaveFocus()
+    await user.click(screen.getByRole('link', { name: 'Back to today’s game' }))
+    expect(await screen.findByText('Day 3 · Nov 12')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+    expect(scroll).toHaveBeenCalledWith(0, 0)
+    scroll.mockRestore()
+  })
+
+  it('drops the practice status line when going back to today', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderPage(`/daily?day=${DAY}`)
+    await screen.findByText('Practice · Nov 11')
+    await guess(user, practiceWrong(1)[0].title)
+    expect(screen.getByRole('status')).toHaveTextContent('Guess 1')
+    await user.click(screen.getByRole('link', { name: 'Back to today’s game' }))
+    await screen.findByText('Day 3 · Nov 12')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(screen.getByRole('combobox', { name: 'Your guess' })).toHaveValue('')
+  })
+
+  it('says the allowed range beside the date input and marks in-progress days', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(
+      ARCHIVE_KEY,
+      JSON.stringify({
+        days: { [DAY]: { guesses: [1], won: null, answer_id: null } },
+      }),
+    )
+    renderPage()
+    await screen.findByText('Day 3 · Nov 12')
+    await guess(user, answer().title)
+    expect(screen.getByLabelText('Pick a date')).toHaveAccessibleDescription(
+      'Nov 10 to Nov 11',
+    )
+    expect(
+      screen.getByRole('link', { name: 'Nov 11 · in progress' }),
+    ).toBeInTheDocument()
+  })
 })

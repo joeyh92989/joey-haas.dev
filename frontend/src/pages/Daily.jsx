@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import DailyResult from '../components/DailyResult.jsx'
 import GuessCombobox from '../components/GuessCombobox.jsx'
@@ -95,12 +95,32 @@ export default function Daily() {
   const [endedHere, setEndedHere] = useState(false)
   // The status line and the focus move belong to one day: a tab that rolls
   // over at Denver midnight starts the new day without the old one's line.
-  const [shownDay, setShownDay] = useState(today)
-  if (shownDay !== today) {
-    setShownDay(today)
+  // So does a switch between today and a practice day: the same page
+  // instance serves every `?day=`, so the game key (not `today` alone) scopes
+  // the status line, the focus move and the typed guess.
+  const gameKey = practiceIso ?? today
+  const [shownDay, setShownDay] = useState(gameKey)
+  if (shownDay !== gameKey) {
+    setShownDay(gameKey)
     setStatus('')
     setEndedHere(false)
+    setSharing(false)
   }
+  // A link to another game keeps this component mounted but unmounts the
+  // element that had focus, which would drop it to <body> mid-page: move it
+  // to the page heading and scroll to the top. Not on the first render.
+  const pageRef = useRef(null)
+  const lastKey = useRef(gameKey)
+  useEffect(() => {
+    if (lastKey.current === gameKey) return
+    lastKey.current = gameKey
+    const heading = pageRef.current?.querySelector('h1')
+    if (heading) {
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+    }
+    window.scrollTo(0, 0)
+  }, [gameKey])
 
   useEffect(() => {
     let cancelled = false
@@ -161,6 +181,8 @@ export default function Daily() {
   const rows = pick
     ? guessed.map((item) => ({
         title: item.title,
+        // Accepted limitation: when the recorded answer has left the pool the
+        // rows are re-graded against the current pick, not the vanished one.
         grades: grade(item, answerItem),
       }))
     : []
@@ -213,7 +235,7 @@ export default function Daily() {
   const grades = rows.map((row) => row.grades)
 
   return (
-    <section className={`daily ${DAILY}`}>
+    <section ref={pageRef} className={`daily ${DAILY}`}>
       <SpineHeader />
       <PageHeader
         title={copy.name}
@@ -263,6 +285,7 @@ export default function Daily() {
             )}
             {!over && (
               <GuessCombobox
+                key={gameKey}
                 pool={pool}
                 excludedIds={record.guesses}
                 guessNumber={rows.length + 1}
@@ -364,7 +387,7 @@ function PastDays({ today, archive }) {
             <Link to={`/daily?day=${day}`}>
               {copy.practice.pastDay(
                 dayLabel(day),
-                archiveRecord(archive, day).won !== null,
+                archiveRecord(archive, day),
               )}
             </Link>
           </li>
@@ -383,9 +406,13 @@ function PastDays({ today, archive }) {
           className={DAILY_PAST_INPUT}
           min={DAILY_EPOCH}
           max={days[0]}
+          aria-describedby="daily-past-range"
           value={picked}
           onChange={(event) => setPicked(event.target.value)}
         />
+        <span id="daily-past-range" className="muted">
+          {copy.practice.range(dayLabel(DAILY_EPOCH), dayLabel(days[0]))}
+        </span>
         <Button type="submit" variant="outline" disabled={!valid}>
           {copy.practice.go}
         </Button>

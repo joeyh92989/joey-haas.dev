@@ -68,7 +68,15 @@ export const daily = {
     back: 'Back to today’s game',
     finished: 'This practice day is finished.',
     pastTitle: 'Play a past day',
-    pastDay: (date, played) => `${date} · ${played ? 'played' : 'unplayed'}`,
+    pastDay: (date, record) =>
+      `${date} · ${
+        record.won !== null
+          ? 'played'
+          : record.guesses.length > 0
+            ? 'in progress'
+            : 'unplayed'
+      }`,
+    range: (from, to) => `${from} to ${to}`,
     pickLabel: 'Pick a date',
     go: 'Go',
   },
