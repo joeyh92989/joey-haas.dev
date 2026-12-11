@@ -118,6 +118,8 @@ games_title="$(curl -s -m 90 "$SITE_URL/shelf/games" | grep -o '<title>[^<]*</ti
 check_equals "GET /shelf/games has its own prerendered title" "$games_title" "<title>Games · My Shelf</title>"
 lists_title="$(curl -s -m 90 "$SITE_URL/shelf/lists" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/lists has its own prerendered title" "$lists_title" "<title>Lists · My Shelf</title>"
+taste_title="$(curl -s -m 90 "$SITE_URL/shelf/taste" | grep -o '<title>[^<]*</title>')"
+check_equals "GET /shelf/taste has its own prerendered title" "$taste_title" "<title>Taste Match · My Shelf</title>"
 shelf3d_title="$(curl -s -m 90 "$SITE_URL/shelf/3d" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/3d has its own prerendered title" "$shelf3d_title" "<title>3D shelf · My Shelf</title>"
 stats_title="$(curl -s -m 90 "$SITE_URL/stats" | grep -o '<title>[^<]*</title>')"

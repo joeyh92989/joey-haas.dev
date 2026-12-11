@@ -44,6 +44,7 @@ export const spine = {
     lists: { to: '/shelf/lists', label: 'Lists' },
     next: { to: '/shelf/next', label: 'What’s next' },
     year: { to: '/shelf/year', label: 'Year in review' },
+    taste: { to: '/shelf/taste', label: 'Taste Match' },
     how: { to: '/shelf/how', label: 'Tour' },
     daily: { to: '/daily', label: 'Daily game' },
   },

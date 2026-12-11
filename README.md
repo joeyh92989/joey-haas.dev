@@ -58,6 +58,7 @@ snapshot files and never call the API.
 | `/shelf/comics` | Comics | Public: every public comic series as a stacked cover with its run as lanes (owned, missing, not out yet, read), four figures, labelled filters (show, genre, form, publisher), sort and an Overview of charts; what is out this week lives on What's next. Reads `/api/public/comics` after painting `/snapshot/comics.json` |
 | `/shelf/how` | Tour | How the shelf is built |
 | `/shelf/year`, `/shelf/year/:year` | Year in review | The current year, or a given one, read live from `/api/public/diary` |
+| `/shelf/taste` | Taste Match | Pick 3 to 5 games from the shelf: an overlap score banded in words, a tag grid of who has which tag, and three more games that fit. Picks live in the URL (`?picks=a,b,c`); reads only `/snapshot/items.json`, no API call |
 | `/shelf/journal/:month` | Month in review | One month of the play journal |
 | `/shelf/:slug` | Item | (`:slug` is the item's readable slug, `/shelf/catherine-full-body/`; its id also works and redirects to the slug.) One game: cover, copy details, description, rating, time to beat, and similar items from the shelf. A comic series shows what's next, its run as lanes over a box of books, issues and bundles, and its collected editions instead |
 | `/shelf/:id/<n>` | Comic issue | One issue of a comic series, for a canonical number (digits, no leading zero, at most four). Served prerendered only at the slash form, `/shelf/<slug>/<n>/` |

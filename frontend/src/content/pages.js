@@ -14,6 +14,7 @@ import { intake } from './intake.js'
 import { profile } from './profile.js'
 import { shelf3dPage } from './shelf3d.js'
 import { spine } from './spine.js'
+import { tasteMatch } from './tasteMatch.js'
 
 const SITE_DESCRIPTION =
   'Joey Haas is a senior software engineer in Denver building payments and ledger systems, and My Shelf, a tracker for his physical game collection.'
@@ -86,6 +87,13 @@ export const STATIC_PAGES = [
     spine.lists.title,
     `${spine.lists.title} · ${spine.name}`,
     spine.lists.lede,
+  ),
+  row(
+    tasteMatch.path,
+    tasteMatch.title,
+    tasteMatch.headTitle,
+    tasteMatch.description,
+    ['overlap', 'compare', 'quiz'],
   ),
   row(
     '/now',

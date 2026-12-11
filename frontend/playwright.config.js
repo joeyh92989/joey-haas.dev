@@ -33,6 +33,7 @@ export default defineConfig({
     'home.spec.js',
     'prose.spec.js',
     'shelf-lists.spec.js',
+    'taste-match.spec.js',
     'shelf-cards-parity.spec.js',
     'shelf-chrome.spec.js',
     'detail.spec.js',

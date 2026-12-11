@@ -36,7 +36,7 @@ export const hasLists = presence.lists !== false
 export function hiddenPathsFor(p) {
   return [
     ...(p.comics === false ? ['/shelf/comics'] : []),
-    ...(p.games === false ? ['/shelf/games'] : []),
+    ...(p.games === false ? ['/shelf/games', '/shelf/taste'] : []),
     ...(p.lists === false ? ['/shelf/lists'] : []),
   ]
 }

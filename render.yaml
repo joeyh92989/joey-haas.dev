@@ -53,6 +53,9 @@ services:
         source: /shelf/lists
         destination: /shelf/lists/index.html
       - type: rewrite
+        source: /shelf/taste
+        destination: /shelf/taste/index.html
+      - type: rewrite
         source: /now
         destination: /now/index.html
       - type: rewrite

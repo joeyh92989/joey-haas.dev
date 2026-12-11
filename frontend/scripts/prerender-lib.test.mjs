@@ -154,6 +154,7 @@ describe('publicRoutes', () => {
       '/shelf/comics',
       '/shelf/intake',
       '/shelf/lists',
+      '/shelf/taste',
       '/now',
       '/colophon',
       '/stats',
@@ -181,6 +182,7 @@ describe('publicRoutes', () => {
     expect(routeAt(routes, '/shelf/how').title).toBe('Tour · My Shelf')
     expect(routeAt(routes, '/shelf/comics').title).toBe('Comics · My Shelf')
     expect(routeAt(routes, '/shelf/lists').title).toBe('Lists · My Shelf')
+    expect(routeAt(routes, '/shelf/taste').title).toBe('Taste Match · My Shelf')
     expect(routeAt(routes, '/shelf/intake').title).toBe(
       'Try the intake · My Shelf',
     )
@@ -214,7 +216,7 @@ describe('publicRoutes', () => {
 
   it('leaves out items without an id', () => {
     const bare = publicRoutes({ items: [{ title: 'No id' }] })
-    expect(bare).toHaveLength(15)
+    expect(bare).toHaveLength(16)
   })
 })
 
@@ -588,7 +590,7 @@ describe('noindex, sitemap and robots', () => {
 
   it('lists every route', () => {
     const xml = sitemap(publicRoutes({ items: [ITEM] }))
-    expect(xml.match(/<url>/g)).toHaveLength(15)
+    expect(xml.match(/<url>/g)).toHaveLength(16)
     expect(xml).toContain('<loc>https://joey-haas.dev/about</loc>')
   })
 })

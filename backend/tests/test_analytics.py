@@ -410,6 +410,12 @@ def test_the_lists_pages_are_counted_as_their_own_paths():
     assert normalise_path("/shelf/lists/Not_A_Slug") is None
 
 
+def test_the_taste_match_page_is_counted_as_its_own_path():
+    """`taste` is a reserved slug, so /shelf/taste is a page, not an item key (#861)."""
+    assert normalise_path("/shelf/taste") == "/shelf/taste"
+    assert normalise_path("/shelf/taste?picks=a,b,c") == "/shelf/taste"
+
+
 def test_the_dark_3d_shelf_page_is_counted_as_its_own_path():
     """`3d` is a reserved slug, so /shelf/3d is a page, not an item key."""
     assert normalise_path("/shelf/3d") == "/shelf/3d"

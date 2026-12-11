@@ -35,13 +35,22 @@ describe('SpineTabs', () => {
     renderTabs()
     expect(screen.queryByRole('link', { name: 'Comics' })).toBeNull()
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
-      ['Games', 'Lists', 'What’s next', 'Year in review', 'Tour', 'Daily game'],
+      [
+        'Games',
+        'Lists',
+        'What’s next',
+        'Year in review',
+        'Taste Match',
+        'Tour',
+        'Daily game',
+      ],
     )
   })
 
-  it('leaves Games out when told there are none', () => {
+  it('leaves Games and Taste Match out when told there are none', () => {
     renderTabs({ games: false })
     expect(screen.queryByRole('link', { name: 'Games' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Taste Match' })).toBeNull()
   })
 
   it('shows Comics when told to', () => {

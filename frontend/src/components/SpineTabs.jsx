@@ -5,7 +5,8 @@ import { hasComics, hasGames, hasLists } from '../lib/snapshotPresence.js'
 import { SPINE_TAB, SPINE_TAB_BADGE, SPINE_TABS } from './sharedClasses.js'
 
 /**
- * Games · Comics · Lists · What's next · Year in review · Tour · Daily game,
+ * Games · Comics · Lists · What's next · Year in review · Taste Match · Tour ·
+ * Daily game,
  * under the My Shelf name on each page (Spine Next spec, C13; Daily from the
  * daily puzzle spec, the one tab outside /shelf). Links, not ARIA tabs: each is its own
  * page with its own URL. Year in review stays current on every year's page.
@@ -96,6 +97,11 @@ export default function SpineTabs({
       <NavLink className={SPINE_TAB} to={spine.tabs.year.to}>
         {spine.tabs.year.label}
       </NavLink>
+      {games && (
+        <NavLink className={SPINE_TAB} to={spine.tabs.taste.to}>
+          {spine.tabs.taste.label}
+        </NavLink>
+      )}
       <NavLink className={SPINE_TAB} to={how.to}>
         {how.label}
         {how.badge && (

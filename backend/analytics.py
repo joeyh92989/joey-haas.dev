@@ -81,6 +81,7 @@ _EXACT_PATHS = frozenset(
         "/shelf/year",
         "/shelf/3d",
         "/shelf/lists",
+        "/shelf/taste",
     }
 )
 # An item's key in its URL: its id, or its slug (item_slugs.py; #479). A slug

@@ -18,6 +18,7 @@ const ComicVolume = lazy(() => import('./pages/ComicVolume.jsx'))
 const ComicIssue = lazy(() => import('./pages/ComicIssue.jsx'))
 const Daily = lazy(() => import('./pages/Daily.jsx'))
 const Games = lazy(() => import('./pages/Games.jsx'))
+const TasteMatch = lazy(() => import('./pages/TasteMatch.jsx'))
 const Lists = lazy(() => import('./pages/Lists.jsx'))
 const ShelfList = lazy(() => import('./pages/ShelfList.jsx'))
 const IntakeDemo = lazy(() => import('./pages/IntakeDemo.jsx'))
@@ -178,6 +179,7 @@ export default function App() {
         <Route path="shelf/lists" element={<Lists />} />
         <Route path="shelf/lists/:slug" element={<ShelfList />} />
         <Route path="shelf/how" element={<HowItWorks />} />
+        <Route path="shelf/taste" element={<TasteMatch />} />
         <Route path="shelf/year" element={<CurrentYear />} />
         <Route path="shelf/year/:year" element={<YearInReview />} />
         <Route path="shelf/journal/:month" element={<MonthInReview />} />
