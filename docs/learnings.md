@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-12-11 · lesson · A test that takes [0] from a query ordered on a non-unique column is a latent flake
+`test_closet_week_job.py` read "the" row as `rows(...)[0]`, ordered by `day` only, while the plan job writes several rows per day (one per occasion). Postgres returns tied rows in any order, so `main` went red on a frontend-only commit and the deploy was held. Read the row by its key (`day`, `occasion`, `bike`), or order by the full key; assert the tie exists so the test says why.
+PR #900
+
 ### 2026-12-11 · lesson · An invisible element is still a grid item
 An empty `<data>` added for microformats pushed About's grid down one row and reddened the visual baselines. Give such elements the `hidden` attribute; mf2 parsers still read them.
 PR #891
