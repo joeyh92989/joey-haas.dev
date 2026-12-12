@@ -73,7 +73,7 @@ Two branches. Stream A = #870 (`870-submissions-route`). Stream B = #871
 - `frontend/changelog.md`: one bullet under `## 2026-12-11` (rebase expected, learnings
   2026-12-11).
 
-### B4 (phase 2, after #870 merges). Admin routes and admin e2e
+### Task B4 (phase 2, after #870 merges). Admin routes and admin e2e
 - Rebase on `origin/main`. `backend/submissions_admin.py` per the contract, mounted in
   `main.py`; `tests/test_submissions_admin.py` (auth required for all three, ordering,
   decide + undo, 404, count).
