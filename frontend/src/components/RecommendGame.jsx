@@ -220,7 +220,7 @@ export default function RecommendGame() {
           <div className="flex flex-wrap items-center gap-3">
             <Button
               type="submit"
-              className="btn"
+              className="btn max-[700px]:min-h-11"
               disabled={status === 'sending'}
             >
               {status === 'sending' ? 'Sending…' : 'Send'}

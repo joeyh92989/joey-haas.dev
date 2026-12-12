@@ -119,9 +119,7 @@ def create_submissions_admin_router(
             # An unchanged row keeps its decided_at.
             row = (
                 await session.execute(
-                    select(PublicSubmission).where(
-                        PublicSubmission.id == submission_id
-                    )
+                    select(PublicSubmission).where(PublicSubmission.id == submission_id)
                 )
             ).scalar_one_or_none()
         if row is None:
