@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RecommendGame from './RecommendGame.jsx'
-import { WAKING } from '../content/status.js'
+import { ACTION_ERROR, SUBMIT_REJECTED, WAKING } from '../content/status.js'
 
 const json = (status, body) =>
   Promise.resolve(
@@ -59,8 +59,12 @@ describe('RecommendGame', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     await open()
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    await userEvent.click(screen.getByText('Recommend a game'))
-    await open()
+    const summary = screen.getByText('Recommend a game')
+    expect(summary.closest('details')).toHaveAttribute('open')
+    await userEvent.click(summary) // close
+    expect(summary.closest('details')).not.toHaveAttribute('open')
+    await userEvent.click(summary) // reopen
+    expect(summary.closest('details')).toHaveAttribute('open')
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -179,7 +183,7 @@ describe('RecommendGame', () => {
     await open()
     await fill()
     await send()
-    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(await screen.findByRole('alert')).toHaveTextContent(ACTION_ERROR)
     expect(posts).toHaveLength(2)
   })
 
@@ -189,9 +193,18 @@ describe('RecommendGame', () => {
     await open()
     await fill()
     await send()
-    expect(await screen.findByRole('alert')).toBeVisible()
+    expect(await screen.findByRole('alert')).toHaveTextContent(SUBMIT_REJECTED)
     expect(screen.getByLabelText(/^Game/)).toHaveValue('Hades')
     expect(posts).toHaveLength(1)
+  })
+
+  it('shows the fields copy on 413, not the unreachable copy', async () => {
+    route({ post: [[413, {}]] })
+    render(<RecommendGame />)
+    await open()
+    await fill()
+    await send()
+    expect(await screen.findByRole('alert')).toHaveTextContent(SUBMIT_REJECTED)
   })
 
   it('shows an error line on 5xx and on network failure, reusing request_id', async () => {

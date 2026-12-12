@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { adminCopy } from '../content/adminCopy.js'
 import AdminLayout from '../layouts/AdminLayout.jsx'
 import AdminSubmissions from './AdminSubmissions.jsx'
 
@@ -84,6 +85,68 @@ const decideCalls = (fetch) =>
 afterEach(() => vi.unstubAllGlobals())
 
 describe('AdminSubmissions', () => {
+  it('sets the badge from the count route after a decision and an undo', async () => {
+    let pending = 50 // more than the page lists: the list is capped
+    const fetch = stubApi({
+      decide: (id, status) => {
+        pending = status === 'pending' ? 50 : 49
+        return respond({
+          ...PENDING,
+          id,
+          status,
+          decided_at: status === 'pending' ? null : '2026-12-11T08:00:00Z',
+        })
+      },
+    })
+    const base = fetch.getMockImplementation()
+    fetch.mockImplementation(async (url, init) =>
+      String(url).endsWith('/api/submissions/count')
+        ? respond({ pending })
+        : base(url, init),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    const link = await screen.findByRole('link', { name: /^Submissions/ })
+    await waitFor(() =>
+      expect(link).toHaveAccessibleName('Submissions, 50 to review'),
+    )
+    const celeste = screen
+      .getByRole('heading', { name: 'Celeste' })
+      .closest('li')
+    await user.click(within(celeste).getByRole('button', { name: 'Approve' }))
+    await waitFor(() =>
+      expect(link).toHaveAccessibleName('Submissions, 49 to review'),
+    )
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(link).toHaveAccessibleName('Submissions, 50 to review'),
+    )
+  })
+
+  it('keeps the badge when the count read fails after a decision', async () => {
+    let fail = false
+    const fetch = stubApi()
+    const base = fetch.getMockImplementation()
+    fetch.mockImplementation(async (url, init) =>
+      String(url).endsWith('/api/submissions/count') && fail
+        ? respond({}, 500)
+        : base(url, init),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    const link = await screen.findByRole('link', { name: /^Submissions/ })
+    await waitFor(() =>
+      expect(link).toHaveAccessibleName('Submissions, 2 to review'),
+    )
+    fail = true
+    const celeste = screen
+      .getByRole('heading', { name: 'Celeste' })
+      .closest('li')
+    await user.click(within(celeste).getByRole('button', { name: 'Approve' }))
+    await screen.findByRole('status')
+    expect(link).toHaveAccessibleName('Submissions, 2 to review')
+  })
+
   it('lists pending rows first, each with Approve and Reject', async () => {
     stubApi()
     renderPage()
@@ -169,6 +232,38 @@ describe('AdminSubmissions', () => {
   })
 
   it('says so when a decision fails and keeps the row', async () => {
+    stubApi({ decide: () => respond({ detail: 'boom' }, 500) })
+    const user = userEvent.setup()
+    renderPage()
+    const celeste = (
+      await screen.findByRole('heading', { name: 'Celeste' })
+    ).closest('li')
+    await user.click(within(celeste).getByRole('button', { name: 'Approve' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      adminCopy.submissions.decideFailed,
+    )
+    expect(screen.getByRole('heading', { name: 'Celeste' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('says the same when the network fails', async () => {
+    stubApi({
+      decide: () => {
+        throw new TypeError('offline')
+      },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    const celeste = (
+      await screen.findByRole('heading', { name: 'Celeste' })
+    ).closest('li')
+    await user.click(within(celeste).getByRole('button', { name: 'Approve' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      adminCopy.submissions.decideFailed,
+    )
+  })
+
+  it('drops the row when the decision finds it gone (404)', async () => {
     stubApi({ decide: () => respond({ detail: 'Not found' }, 404) })
     const user = userEvent.setup()
     renderPage()
@@ -176,8 +271,11 @@ describe('AdminSubmissions', () => {
       await screen.findByRole('heading', { name: 'Celeste' })
     ).closest('li')
     await user.click(within(celeste).getByRole('button', { name: 'Approve' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not found')
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Celeste' })).toBeNull(),
+    )
+    expect(screen.getByRole('heading', { name: 'Dredge' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('shows an empty state when nothing was suggested', async () => {
@@ -199,22 +297,5 @@ describe('AdminSubmissions', () => {
     expect(
       await screen.findByRole('button', { name: /try again/i }),
     ).toBeInTheDocument()
-  })
-
-  it('keeps the Submissions badge in step with a decision', async () => {
-    stubApi()
-    const user = userEvent.setup()
-    renderPage()
-    const link = await screen.findByRole('link', { name: /^Submissions/ })
-    await waitFor(() =>
-      expect(link).toHaveAccessibleName('Submissions, 2 to review'),
-    )
-    const celeste = screen
-      .getByRole('heading', { name: 'Celeste' })
-      .closest('li')
-    await user.click(within(celeste).getByRole('button', { name: 'Approve' }))
-    await waitFor(() =>
-      expect(link).toHaveAccessibleName('Submissions, 1 to review'),
-    )
   })
 })

@@ -98,6 +98,7 @@ export const adminCopy = {
       `${status === 'approved' ? 'Approved' : 'Rejected'} ${title}`,
     undone: (title) => `Back to pending: ${title}`,
     readFailed: 'The suggestions couldn’t be read.',
+    decideFailed: 'That change couldn’t be saved. Try again.',
   },
   jobs: {
     caption: 'Nightly jobs: what each does, when it last ran and runs next',

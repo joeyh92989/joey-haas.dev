@@ -11,7 +11,7 @@ import {
 import { box } from '../components/siteAdminClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { EMPTY } from '../content/emptyStates.js'
-import { apiFetch, errorMessage } from '../lib/api.js'
+import { apiFetch } from '../lib/api.js'
 import { DAY } from '../lib/formatDate.js'
 import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
 
@@ -105,10 +105,19 @@ export default function AdminSubmissions() {
     return () => controller.abort()
   }, [attempt])
 
-  useEffect(() => {
-    if (rows)
-      setSubmissionsPending?.(rows.filter((r) => r.status === 'pending').length)
-  }, [rows, setSubmissionsPending])
+  // The badge counts from the server, not from this page's list, which is
+  // capped at 200 (the layout reads it once at sign-in). A failed read leaves the badge as it was.
+  const refreshBadge = useCallback(async () => {
+    try {
+      const response = await apiFetch('/api/submissions/count')
+      if (!response.ok) return
+      const body = await response.json()
+      if (typeof body?.pending === 'number')
+        setSubmissionsPending?.(body.pending)
+    } catch {
+      // Keep the last count.
+    }
+  }, [setSubmissionsPending])
 
   const retry = useCallback(() => {
     setError(null)
@@ -125,8 +134,15 @@ export default function AdminSubmissions() {
         headers: JSON_HEADERS,
         body: JSON.stringify({ status }),
       })
+      if (response.status === 404) {
+        // Gone already: drop the row rather than leave a dead button.
+        setRows((current) => current.filter((r) => r.id !== row.id))
+        setToast(null)
+        refreshBadge()
+        return
+      }
       if (!response.ok) {
-        setActionError(await errorMessage(response, { ownConflicts: true }))
+        setActionError(adminCopy.submissions.decideFailed)
         return
       }
       const updated = await response.json()
@@ -134,8 +150,9 @@ export default function AdminSubmissions() {
         ordered(current.map((r) => (r.id === updated.id ? updated : r))),
       )
       setToast(status === 'pending' ? null : { id: row.id, words })
+      refreshBadge()
     } catch {
-      setActionError(adminCopy.submissions.readFailed)
+      setActionError(adminCopy.submissions.decideFailed)
     } finally {
       setBusy(false)
     }

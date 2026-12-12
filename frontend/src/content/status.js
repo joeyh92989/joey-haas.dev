@@ -54,6 +54,10 @@ export const LOAD_ERROR = 'That didn’t load. Try again in a minute.'
 
 export const ACTION_ERROR = 'Couldn’t reach the server. Try again in a minute.'
 
+/** The server answered a send but refused its fields (413, 422). */
+export const SUBMIT_REJECTED =
+  'That didn’t go through. Check the fields and try again.'
+
 /** The label on the button that re-runs a failed read. */
 export const TRY_AGAIN = 'Try again'
 

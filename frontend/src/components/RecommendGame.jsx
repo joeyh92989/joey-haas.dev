@@ -1,8 +1,9 @@
+import { cn } from 'cn'
 import { useRef, useState } from 'react'
 import { apiFetch } from '../lib/api.js'
 import { useElapsed } from '../lib/useElapsed.js'
 import { SLOW_LOAD_AFTER_S } from '../lib/waits.js'
-import { ACTION_ERROR, WAKING } from '../content/status.js'
+import { ACTION_ERROR, SUBMIT_REJECTED, WAKING } from '../content/status.js'
 import { Button } from './ui/button.jsx'
 import { Input } from './ui/input.jsx'
 import { FIELD_LOOK } from './ui/field-classes.js'
@@ -14,7 +15,8 @@ const MESSAGE_MAX = 500
 const TOKEN_PATH = '/api/public/submissions/token'
 const POST_PATH = '/api/public/submissions'
 const LABEL = 'mb-1 block font-sans text-sm text-foreground'
-const TEXTAREA = FIELD_LOOK.replace('h-10 ', 'min-h-24 resize-y ')
+// `cn` lets the later classes win over FIELD_LOOK's fixed height.
+const TEXTAREA = cn(FIELD_LOOK, 'h-auto min-h-24 resize-y')
 
 async function fetchToken() {
   const response = await apiFetch(TOKEN_PATH, { cache: 'no-store' })
@@ -83,9 +85,11 @@ export default function RecommendGame() {
         request_id: requestId.current,
       })
       let response = await post(body())
+      let staleRetried = false
       if (response.status === 422) {
         const detail = await response.json().catch(() => ({}))
         if (detail?.detail === 'stale') {
+          staleRetried = true
           token.current = await fetchToken()
           response = await post(body())
         }
@@ -94,10 +98,14 @@ export default function RecommendGame() {
         setStatus('sent')
         requestId.current = null
         token.current = null
-        tokenAsked.current = false
         return
       }
-      setError(response.status === 429 ? CAPPED : ACTION_ERROR)
+      // The server answered: 429 is the cap, 5xx is a failure on its side,
+      // and anything else (413, a 422 that is not stale) is the fields.
+      // A stale answer on the retry is still a failed send.
+      if (response.status === 429) setError(CAPPED)
+      else if (response.status >= 500 || staleRetried) setError(ACTION_ERROR)
+      else setError(SUBMIT_REJECTED)
     } catch {
       setError(ACTION_ERROR)
     }
