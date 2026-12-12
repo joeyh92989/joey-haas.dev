@@ -48,6 +48,7 @@ from shelf_lists import create_shelf_lists_router
 from sources.metron import MetronClient
 from sources.registry import build_registry, configured_sources
 from submissions import create_submissions_router
+from submissions_admin import create_submissions_admin_router
 from version_route import create_version_router
 from weather_routes import create_weather_router
 
@@ -236,6 +237,7 @@ app.include_router(
 )
 # Insights: wear, price and plan figures, read-only, no model call (#839).
 app.include_router(create_closet_insights_router(session_factory))
+app.include_router(create_submissions_admin_router(session_factory))
 # The provider is built per request rather than here, so an absent model key
 # is a failure of the import route alone rather than a service that will not
 # boot -- the same reasoning as the lazy source checks.
