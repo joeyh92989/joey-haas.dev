@@ -155,7 +155,7 @@ describe('AdminShell on a desktop', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/admin/analytics', '/admin/jobs'])
+    ).toEqual(['/admin/analytics', '/admin/jobs', '/admin/site/submissions'])
   })
 
   it('marks Jobs and its area, never Home, on /admin/jobs', () => {
@@ -289,7 +289,7 @@ describe('AdminShell on a phone', () => {
       within(sub)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Analytics', 'Jobs'])
+    ).toEqual(['Analytics', 'Jobs', 'Submissions'])
   })
 
   it('marks only Profile among the segments on the profile page', () => {

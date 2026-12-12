@@ -151,6 +151,7 @@ const TITLES = [
   ['/admin', 'Home · Admin · Joey Haas'],
   ['/admin/analytics', 'Analytics · Admin · Joey Haas'],
   ['/admin/jobs', 'Jobs · Admin · Joey Haas'],
+  ['/admin/site/submissions', 'Submissions · Admin · Joey Haas'],
   ['/admin/shelf/games', 'Games · Admin · Joey Haas'],
   ['/admin/shelf/comics', 'Comics · Admin · Joey Haas'],
   ['/admin/lists', 'Lists · Admin · Joey Haas'],

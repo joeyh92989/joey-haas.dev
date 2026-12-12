@@ -87,14 +87,15 @@ describe('ADMIN_AREAS', () => {
   })
 })
 
-describe('Add pages', () => {
-  it("badge each area's Add page with its entries left to check", () => {
+describe('Badged pages', () => {
+  it("badge each area's Add page and Submissions with their counts", () => {
     const badged = ADMIN_AREAS.flatMap((area) =>
       area.pages.filter((page) => page.badge).map((page) => [area.key, page]),
     )
     expect(badged.map(([key, page]) => [key, page.to, page.badge])).toEqual([
       ['shelf', '/admin/collection/add', 'intake.shelf'],
       ['closet', '/admin/closet/add', 'intake.closet'],
+      ['site', '/admin/site/submissions', 'submissions'],
     ])
   })
 

@@ -37,6 +37,7 @@ function renderAt(path = '/admin') {
           <Route index element={<Page />} />
           <Route path="collection" element={<Page />} />
           <Route path="shelf/games" element={<Page />} />
+          <Route path="analytics" element={<Page />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -375,5 +376,49 @@ describe('AdminLayout intake badge', () => {
         within(pages).getByRole('link', { name: 'Add, 7 to check' }),
       ).toBeInTheDocument(),
     )
+  })
+})
+
+describe('AdminLayout submissions badge', () => {
+  const stub = (count) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        const path = String(url)
+        if (path.endsWith('/api/auth/me'))
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ email: 'a@b.c' }),
+          }
+        if (path.endsWith('/api/submissions/count')) return count()
+        return { ok: false, status: 404, json: async () => ({}) }
+      }),
+    )
+
+  it('shows the pending count on the Submissions page', async () => {
+    stub(() => ({ ok: true, status: 200, json: async () => ({ pending: 4 }) }))
+    renderAt('/admin/analytics')
+    await screen.findByTestId('page')
+    const pages = await screen.findByRole('navigation', {
+      name: 'Site & jobs pages',
+    })
+    await waitFor(() =>
+      expect(
+        within(pages).getByRole('link', { name: 'Submissions, 4 to review' }),
+      ).toBeInTheDocument(),
+    )
+  })
+
+  it('shows no badge when the count fails', async () => {
+    stub(() => ({ ok: false, status: 500, json: async () => ({}) }))
+    renderAt('/admin/analytics')
+    await screen.findByTestId('page')
+    const pages = await screen.findByRole('navigation', {
+      name: 'Site & jobs pages',
+    })
+    expect(
+      within(pages).getByRole('link', { name: 'Submissions' }),
+    ).toBeInTheDocument()
   })
 })

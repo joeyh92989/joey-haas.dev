@@ -84,6 +84,21 @@ export const adminCopy = {
     viewsPerDay: 'Views per day',
     visitors: 'visitors',
   },
+  submissions: {
+    title: 'Submissions',
+    description: 'Games visitors suggested. Nothing here is public.',
+    list: 'Submissions',
+    approve: 'Approve',
+    reject: 'Reject',
+    undo: 'Undo',
+    dismiss: 'Dismiss',
+    from: (name) => `from ${name}`,
+    decided: { approved: 'Approved', rejected: 'Rejected' },
+    toast: (status, title) =>
+      `${status === 'approved' ? 'Approved' : 'Rejected'} ${title}`,
+    undone: (title) => `Back to pending: ${title}`,
+    readFailed: 'The suggestions couldn’t be read.',
+  },
   jobs: {
     caption: 'Nightly jobs: what each does, when it last ran and runs next',
     change: 'Change',

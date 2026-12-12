@@ -1,0 +1,247 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router'
+import AdminPageHeader from '../components/AdminPageHeader.jsx'
+import EmptyState from '../components/EmptyState.jsx'
+import LoadState from '../components/LoadState.jsx'
+import { btn } from '../components/closetClasses.js'
+import {
+  CLOSET_TOAST,
+  CLOSET_TOAST_ACTS,
+} from '../components/closetReviewClasses.js'
+import { box } from '../components/siteAdminClasses.js'
+import { adminCopy } from '../content/adminCopy.js'
+import { EMPTY } from '../content/emptyStates.js'
+import { apiFetch, errorMessage } from '../lib/api.js'
+import { DAY } from '../lib/formatDate.js'
+import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' }
+
+/** Whether a failed read was refused for the session (401 or 403). */
+const refused = (response) =>
+  response?.status === 401 || response?.status === 403
+
+/** The route's order, kept after a local change: pending first, then newest. */
+function ordered(rows) {
+  return [...rows].sort((a, b) => {
+    const pendingFirst =
+      (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1)
+    if (pendingFirst) return pendingFirst
+    return String(b.created_at).localeCompare(String(a.created_at))
+  })
+}
+
+/** The day a row arrived, "Dec 10", in UTC like the stored stamp. */
+function day(stamp) {
+  const date = new Date(stamp)
+  return Number.isNaN(date.getTime()) ? '' : DAY.format(date)
+}
+
+/** The undo toast after a decision. Only the words are announced. */
+function UndoToast({ toast, busy, onUndo, onDismiss }) {
+  return (
+    <div className={`closet-toast ${CLOSET_TOAST}`}>
+      <span role="status">{toast.words}</span>
+      <span className={`closet-toast-acts ${CLOSET_TOAST_ACTS}`}>
+        <button
+          type="button"
+          className={btn('plain', 'sm')}
+          disabled={busy}
+          onClick={onUndo}
+        >
+          {adminCopy.submissions.undo}
+        </button>
+        <button
+          type="button"
+          className={btn('ghost', 'sm')}
+          onClick={onDismiss}
+        >
+          {adminCopy.submissions.dismiss}
+        </button>
+      </span>
+    </div>
+  )
+}
+
+/**
+ * `/admin/site/submissions`: what visitors suggested from the Shelf form,
+ * from `GET /api/submissions` (pending first). Approve and Reject are one
+ * POST each; the toast's Undo posts `pending`. Submitted text is a
+ * stranger's: it is only ever rendered as text. The Site area's badge
+ * follows each change through `setSubmissionsPending`.
+ */
+export default function AdminSubmissions() {
+  const context = useOutletContext() ?? {}
+  const setSubmissionsPending = context.setSubmissionsPending
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState(null)
+  const [ended, setEnded] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState(null)
+  const [toast, setToast] = useState(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    withDeadline(
+      async (signal) => {
+        const response = await apiFetch('/api/submissions', { signal })
+        if (!response.ok) throw response
+        return response.json()
+      },
+      { ms: READ_DEADLINE_MS, signal: controller.signal },
+    )
+      .then((body) => {
+        if (controller.signal.aborted) return
+        setRows(ordered(body.items))
+        setError(null)
+        setEnded(false)
+      })
+      .catch((failure) => {
+        if (controller.signal.aborted) return
+        setEnded(refused(failure))
+        setError(adminCopy.submissions.readFailed)
+      })
+    return () => controller.abort()
+  }, [attempt])
+
+  useEffect(() => {
+    if (rows)
+      setSubmissionsPending?.(rows.filter((r) => r.status === 'pending').length)
+  }, [rows, setSubmissionsPending])
+
+  const retry = useCallback(() => {
+    setError(null)
+    setAttempt((n) => n + 1)
+  }, [])
+
+  async function decide(row, status, words) {
+    if (busy) return
+    setBusy(true)
+    setActionError(null)
+    try {
+      const response = await apiFetch(`/api/submissions/${row.id}/decide`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ status }),
+      })
+      if (!response.ok) {
+        setActionError(await errorMessage(response, { ownConflicts: true }))
+        return
+      }
+      const updated = await response.json()
+      setRows((current) =>
+        ordered(current.map((r) => (r.id === updated.id ? updated : r))),
+      )
+      setToast(status === 'pending' ? null : { id: row.id, words })
+    } catch {
+      setActionError(adminCopy.submissions.readFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="grid gap-4" aria-busy={!rows && !error}>
+      <AdminPageHeader
+        title={adminCopy.submissions.title}
+        description={adminCopy.submissions.description}
+      />
+
+      <LoadState
+        loading={!rows && !error}
+        failed={!!error}
+        ended={ended}
+        message={error ?? undefined}
+        onRetry={retry}
+      />
+
+      {actionError && (
+        <p className="admin-error" role="alert">
+          {actionError}
+        </p>
+      )}
+
+      {toast && (
+        <UndoToast
+          toast={toast}
+          busy={busy}
+          onUndo={() =>
+            decide(
+              rows.find((r) => r.id === toast.id),
+              'pending',
+            )
+          }
+          onDismiss={() => setToast(null)}
+        />
+      )}
+
+      {rows && rows.length === 0 && (
+        <EmptyState
+          title={EMPTY.submissions.none}
+          line={EMPTY.submissions.line}
+        />
+      )}
+
+      {rows && rows.length > 0 && (
+        <ul
+          aria-label={adminCopy.submissions.list}
+          className="m-0 grid list-none gap-3 p-0"
+        >
+          {rows.map((row) => (
+            <li key={row.id} className={`${box} grid gap-2 p-4`}>
+              <h2 className="m-0 text-[1rem] font-semibold">{row.title}</h2>
+              <p className="muted m-0 text-[0.875rem]">
+                {[
+                  row.by_name && adminCopy.submissions.from(row.by_name),
+                  day(row.created_at),
+                  row.status !== 'pending' &&
+                    adminCopy.submissions.decided[row.status],
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              {row.message && (
+                <blockquote className="m-0 border-l-2 border-border pl-3 whitespace-pre-wrap">
+                  {row.message}
+                </blockquote>
+              )}
+              {row.status === 'pending' && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={btn('plain', 'sm')}
+                    disabled={busy}
+                    onClick={() =>
+                      decide(
+                        row,
+                        'approved',
+                        adminCopy.submissions.toast('approved', row.title),
+                      )
+                    }
+                  >
+                    {adminCopy.submissions.approve}
+                  </button>
+                  <button
+                    type="button"
+                    className={btn('ghost', 'sm')}
+                    disabled={busy}
+                    onClick={() =>
+                      decide(
+                        row,
+                        'rejected',
+                        adminCopy.submissions.toast('rejected', row.title),
+                      )
+                    }
+                  >
+                    {adminCopy.submissions.reject}
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}

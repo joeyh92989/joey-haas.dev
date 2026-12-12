@@ -53,6 +53,7 @@ export const ADMIN_ROUTES = [
   '/admin',
   '/admin/analytics',
   '/admin/jobs',
+  '/admin/site/submissions',
   '/admin/shelf/games',
   '/admin/shelf/comics',
   '/admin/lists',

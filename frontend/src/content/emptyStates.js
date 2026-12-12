@@ -13,6 +13,10 @@ export const EMPTY = {
     noViews: 'No views yet. The beacon is running. Check back tomorrow.',
     liveSince: (day) => `Live since ${day}.`,
   },
+  submissions: {
+    none: 'No suggestions yet.',
+    line: 'A suggestion from the Shelf form lands here.',
+  },
   closetReview: {
     nothing: (nextTurn) => `Nothing to decide. Next season turn: ${nextTurn}.`,
     skipped: (pieces) => `${pieces} skipped for next time.`,

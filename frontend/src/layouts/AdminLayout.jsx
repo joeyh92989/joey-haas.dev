@@ -83,6 +83,21 @@ async function loadIntakeCounts() {
   }
 }
 
+/**
+ * Suggestions waiting for a decision, for the Submissions page's badge. Null
+ * when the request fails, like the intake counts.
+ */
+async function loadSubmissionsPending() {
+  try {
+    const response = await apiFetch('/api/submissions/count')
+    if (!response.ok) return null
+    const body = await response.json()
+    return typeof body?.pending === 'number' ? body.pending : null
+  } catch {
+    return null
+  }
+}
+
 /** The Add pages' badges from the counts: nothing where nothing waits. */
 function intakeBadges(counts) {
   const badges = {}
@@ -115,7 +130,9 @@ const RELOAD_PATHS = ['/admin', '/admin/jobs']
  * after every read, so the area's badge follows each decision, and
  * `refreshIntakeCounts`, which a sitting calls after it changes what is
  * left to check, so the Add pages' badges follow it, and `refreshItems`,
- * which an add calls so the Shelf count follows it.
+ * which an add calls so the Shelf count follows it, and
+ * `setSubmissionsPending`, which Submissions calls with the pending count it
+ * last read, so the page's badge follows each decision.
  */
 export default function AdminLayout() {
   const context = useOutletContext()
@@ -127,6 +144,7 @@ export default function AdminLayout() {
   const [closetUntagged, setClosetUntagged] = useState(null)
   const [closetReview, setClosetReview] = useState(null)
   const [intakeCounts, setIntakeCounts] = useState(null)
+  const [submissionsPending, setSubmissionsPending] = useState(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const signOutBusy = useRef(false)
@@ -245,6 +263,18 @@ export default function AdminLayout() {
     }
   }, [signedIn, inAdd])
 
+  useEffect(() => {
+    // Once per sign-in; the Submissions page keeps it current.
+    if (!signedIn) return
+    let live = true
+    loadSubmissionsPending().then((count) => {
+      if (live && count !== null) setSubmissionsPending(count)
+    })
+    return () => {
+      live = false
+    }
+  }, [signedIn])
+
   /** Reloads the rows Home and the pages read. */
   function refreshItems() {
     loadItems().then((rows) => {
@@ -286,6 +316,7 @@ export default function AdminLayout() {
     setClosetUntagged(null)
     setClosetReview(null)
     setIntakeCounts(null)
+    setSubmissionsPending(null)
     itemsLoaded.current = false
     reviewLoaded.current = false
     signedOutHere.current = true
@@ -306,7 +337,17 @@ export default function AdminLayout() {
         onSignOut={signOut}
         signOutPending={signingOut}
         signOutFailed={signOutFailed}
-        pageBadges={intakeBadges(intakeCounts)}
+        pageBadges={{
+          ...intakeBadges(intakeCounts),
+          ...(submissionsPending
+            ? {
+                submissions: {
+                  value: submissionsPending,
+                  words: 'to review',
+                },
+              }
+            : {}),
+        }}
         badges={
           closetReview
             ? { closet: { value: closetReview, words: 'to review' } }
@@ -333,6 +374,7 @@ export default function AdminLayout() {
                 setClosetReview,
                 refreshIntakeCounts,
                 refreshItems,
+                setSubmissionsPending,
               }}
             />
           </Suspense>
