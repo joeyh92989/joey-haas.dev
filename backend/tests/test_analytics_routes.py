@@ -11,9 +11,9 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
+from analytics import MAX_BODY_BYTES
 from analytics_routes import (
     SummaryCache,
-    _read_capped,
     create_analytics_router,
     create_site_stats_router,
     create_track_router,
@@ -21,6 +21,7 @@ from analytics_routes import (
 from items import create_items_router
 from models import DailyStat, Item, ItemStatus, ItemType, PageView
 from origin_check import add_origin_check
+from request_body import read_capped
 
 pytestmark = pytest.mark.asyncio
 
@@ -223,8 +224,19 @@ async def test_the_body_is_read_no_further_than_the_cap():
                 pulled.append(n)
                 yield b"x" * 512
 
-    assert await _read_capped(Streaming()) is None
+    assert await read_capped(Streaming(), MAX_BODY_BYTES) is None
     assert len(pulled) == 3
+
+
+async def test_a_deeply_nested_body_still_answers_204_and_stores_nothing(
+    sessionmaker_for_test,
+):
+    request = beacon()
+    request["content"] = "[" * 1000
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.post("/api/track", **request)
+    assert response.status_code == 204
+    assert await rows(sessionmaker_for_test) == []
 
 
 async def test_a_database_failure_still_answers_204():

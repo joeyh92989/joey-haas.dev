@@ -11,7 +11,6 @@ import pytest
 from analytics import (
     ANALYTICS_LIVE_SINCE,
     MAX_BODY_BYTES,
-    DailyCap,
     Event,
     cap_key,
     client_ip,
@@ -176,34 +175,12 @@ def test_an_unknown_device_or_a_bad_body_is_dropped():
 # --- The daily cap. --------------------------------------------------------
 
 
-def test_the_cap_blocks_the_101st_view_and_resets_the_next_day():
-    cap = DailyCap()
-    assert all(cap.allow("k", DAY) for _ in range(100))
-    assert cap.allow("k", DAY) is False
-    assert cap.allow("other", DAY) is True
-    assert cap.allow("k", DAY + timedelta(days=1)) is True
-
-
 def test_an_ipv6_address_is_capped_as_its_64():
     salt = daily_salt("secret", DAY)
     one = cap_key(salt, "2001:db8:1:2::1")
     assert cap_key(salt, "2001:db8:1:2:ffff:ffff:ffff:ffff") == one
     assert cap_key(salt, "2001:db8:1:3::1") != one
     assert cap_key(salt, "not an ip") == cap_key(salt, "not an ip")
-
-
-def test_the_cap_stops_the_whole_site_at_its_daily_total():
-    cap = DailyCap(total=3)
-    assert all(cap.allow(key, DAY) for key in ("a", "b", "c"))
-    assert cap.allow("d", DAY) is False
-    assert cap.allow("d", DAY + timedelta(days=1)) is True
-
-
-def test_the_cap_refuses_new_keys_once_full():
-    cap = DailyCap(limit=5, max_keys=2)
-    assert cap.allow("a", DAY) and cap.allow("b", DAY)
-    assert cap.allow("c", DAY) is False
-    assert cap.allow("a", DAY) is True
 
 
 # --- The rollup and the summary. -------------------------------------------
@@ -506,3 +483,15 @@ def test_a_crawler_library_or_blank_agent_is_automated(ua):
 )
 def test_a_part_the_router_would_404_is_not_counted(part):
     assert normalise(body(path=f"{ITEM}/{part}")) is None
+
+
+def test_a_deeply_nested_body_is_dropped_not_raised():
+    assert normalise(b"[" * 1000) is None
+
+
+def test_a_recursion_error_while_parsing_is_dropped(monkeypatch):
+    def too_deep(raw):
+        raise RecursionError
+
+    monkeypatch.setattr("analytics.json.loads", too_deep)
+    assert normalise(b"[]") is None

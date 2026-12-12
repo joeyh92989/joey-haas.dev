@@ -421,6 +421,7 @@ rules (deploy order, invariants, tuning points); this is the map.
 | Metadata sources | `backend/sources/` | One adapter per API behind a common interface: IGDB (games), TMDB (films), Comic Vine (comics); BGG is stubbed until its API is usable again. Each keeps a snapshot on the item for the shelf and the pickers |
 | Photo import | `backend/importer.py`, `matching.py`, `llm.py` | A shelf photo goes to Gemini's model chain (Claude Haiku as the paid fallback when its key is set; see `llm.py`), the titles it reads are matched against a source, and confidence comes from string distance, never the model's say-so |
 | Public showcase | `backend/public.py`, `/shelf`, `/shelf/next` | Display fields only, for public rows only — never notes, cart IDs, raw source metadata or the catalogue. `test_public.py` pins the field lists |
+| Shared helpers | `backend/daily_cap.py`, `request_body.py` | `DailyCap`, the in-memory per-IP and site-wide daily cap that `/api/track` and the submissions route share; `read_capped`, which reads a request body and stops past a byte limit |
 | Play Next | `backend/picker.py`, `taste.py`, `facets.py`, `picker_items.py`, `strategies.py`, `public_picks.py`, `continuing.py`, `/admin/play-next` | Three picks from the owned backlog, scored against what was rated, loved and finished, with reasons; pinning one shows it on What's next (`/shelf/next`) as "Up next", and What's next's "Tonight" picks live from the same engine over public rows (games, plus Read next for comics and Watch next for movies), where the owner, signed in, can pin a pick, skip it, or start a comic or movie. While a game is being played, Tonight leads with it instead (a Continue card: playing since, journal hours and sessions, last played, stale after 21 quiet days) and the picks drop to a compact list; Wrap up finishes, pauses or abandons it with a rating, a line and the date |
 | Physical catalogue | `backend/physical_sources/`, `/admin/catalogue` | What exists physically and in which format: the r/NSCollectors registry (via the Sheets API), its Switch 1 sheet (about 4,500 titles in about 10,000 editions, bulk-matched to IGDB's Switch list), `switch2-tracker`, eleven boutique stores read from their public JSON endpoints, and IGDB's N64 list; rows are resolved to IGDB and collapsed to one format per game |
 | Radar | `backend/radar.py`, `/admin/radar` | Upcoming physical releases and open pre-orders from the catalogue, ranked by taste; Want adds the game as a public want, and registry-dated cartridges appear on What's next |
@@ -1051,6 +1052,21 @@ here first. The details:
   `/shelf*`; the pre-rename `/spine*` paths are dropped, since they only
   redirect to a `/shelf` page that is then counted. Views recorded before
   the rename keep their `/spine` path in `page_views` and `daily_stats`.
+- **`POST /api/public/submissions`** (`backend/submissions.py`) is the
+  site's one public write that stores visitor-written text: a suggested game
+  (`kind` `game`; title, optional name and message). The form first fetches
+  `GET /api/public/submissions/token`, a signed token whose age proves the
+  form was open at least three seconds. Guards, in order: a user agent that
+  names itself automated, a honeypot field that is filled, or a token under
+  three seconds old each get a silent 202 and store nothing; a body over
+  2 KB is 413; bad JSON, an unknown field, a forged or expired token, or text
+  with control, bidi or invalid characters is 422; more than 5 a day from
+  one IP (IPv6 as its /64) or 50 a day site-wide is 429 (in memory, reset at
+  UTC midnight, `backend/daily_cap.py`); a replayed `request_id` stores one
+  row; a database error is 503. The IP is stored only as a daily-salted HMAC
+  and no submitted text is logged. Nothing submitted is shown publicly: only
+  the admin queue reads the rows. Body reading is capped by
+  `backend/request_body.py`, shared with `/api/track`.
 - **A visitor** is `HMAC(salt, ip + "\n" + user agent)`, where the salt is
   derived from `SESSION_SECRET` and the UTC date, so it changes at midnight
   and the stored hashes do not join one day to the next. The salt is
@@ -1088,6 +1104,8 @@ detail and next models' field sets.
 | `GET /api/public/pick-for-me` | Pick for me on What's next: every size and mood combination's top four, precomputed (see below) |
 | `GET /api/public/comics` | `/shelf/comics`: public series with their runs, the shelf's figures, and `this_week` (the weeks ahead and the undated series under Later); never `issues_skipped`, a price or a store |
 | `GET /api/public/site-stats` | `/stats`: the analytics summary (`backend/analytics_routes.py`) for the last thirty days (`thirty`) and since launch (`all`), reduced for the public: a referrer host is named only when it is on `analytics.PUBLIC_REFERRER_DOMAINS` and has five visitors, every other host folds into `referrers_other`; a private item's page is never listed; no best-day referrer, lists capped at ten; cached for an hour on the cache the admin read shares, `Cache-Control: max-age=300` |
+| `GET /api/public/submissions/token` | The suggest-a-game form's signed token (`backend/submissions.py`); `Cache-Control: no-store`. Its age is checked on submit, never stored |
+| `POST /api/public/submissions` | A visitor suggests a game: `kind`, `title`, optional `by_name` and `message`, `website` (honeypot), `token`, `request_id`. 202 stored or silently dropped, 422 invalid, 413 over 2 KB, 429 over 5 a day per IP or 50 a day site-wide, 503 on a database error. The IP is stored only as a daily-salted HMAC; nothing submitted is shown publicly |
 
 Following a comic series is private (comics spec D5): no public model
 carries `following`, `test_public_outputs.py` forbids the key in `/next`, and

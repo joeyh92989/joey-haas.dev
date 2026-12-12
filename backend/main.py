@@ -47,6 +47,7 @@ from schema_check import verify_schema_is_current
 from shelf_lists import create_shelf_lists_router
 from sources.metron import MetronClient
 from sources.registry import build_registry, configured_sources
+from submissions import create_submissions_router
 from version_route import create_version_router
 from weather_routes import create_weather_router
 
@@ -250,6 +251,9 @@ app.include_router(
 app.include_router(create_public_router(session_factory))
 app.include_router(create_site_stats_router(session_factory, cache=summary_cache))
 app.include_router(create_track_router(session_factory, config.session_secret))
+# A visitor's game suggestion: guarded write, held for moderation, never
+# served back publicly.
+app.include_router(create_submissions_router(session_factory, config.session_secret))
 
 
 app.include_router(create_version_router())

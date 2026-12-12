@@ -1,0 +1,216 @@
+"""Public submissions: a visitor suggests a game (`POST /api/public/submissions`).
+
+The site's first unauthenticated route that stores visitor-written text, so
+the guards come first and nothing it stores is ever served back publicly:
+rows are read only by the admin routes. The form fetches a signed token
+(`GET /api/public/submissions/token`); its age proves the form was open for
+a few seconds. Order of checks and answers:
+
+1. A user agent that names itself automated: 202, nothing stored.
+2. A body over MAX_BODY_BYTES: 413. Not JSON, a bad or unknown field, or a
+   forged token: 422 "invalid". An expired or future token: 422 "stale".
+3. A filled honeypot or a token under MIN_AGE: 202, nothing stored.
+4. A request_id already stored: 202 (a retry or double-submit).
+5. The per-IP and site-wide daily caps: 429.
+6. INSERT ... ON CONFLICT (request_id) DO NOTHING: 202. A database error:
+   503 "unavailable", with only the error type logged.
+
+The IP is stored only as `cap_key(daily_salt(...))`, unlinkable after the UTC
+day. Neither the IP nor any submitted text is logged.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import unicodedata
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Request, Response
+from fastapi.responses import JSONResponse
+from itsdangerous import BadSignature, TimestampSigner
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from analytics import cap_key, client_ip, daily_salt, is_automated
+from daily_cap import DailyCap
+from models import PublicSubmission, SubmissionKind
+from request_body import read_capped
+
+logger = logging.getLogger(__name__)
+
+MAX_BODY_BYTES = 2048
+MIN_AGE = timedelta(seconds=3)
+MAX_AGE = timedelta(hours=24)
+DAILY_PER_IP = 5
+DAILY_TOTAL = 50
+MAX_TITLE = 120
+MAX_BY_NAME = 60
+MAX_MESSAGE = 500
+
+TOKEN_VALUE = "submission-form"
+# Distinct from the session cookie's salt, so one cannot stand in for the other.
+TOKEN_SALT = "submission-form"
+FIELDS = frozenset(
+    {"kind", "title", "by_name", "message", "website", "token", "request_id"}
+)
+
+# Bidi overrides and isolates can reorder text on the admin screen. Other Cf
+# characters stay: U+200D (ZWJ) joins emoji sequences.
+BIDI_CONTROLS = frozenset(
+    chr(code) for code in (*range(0x202A, 0x202F), *range(0x2066, 0x206A))
+)
+
+Clock = Callable[[], datetime]
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class _Signer(TimestampSigner):
+    """A TimestampSigner that reads the injected clock, so tests can freeze it."""
+
+    def __init__(self, secret: str, now: Clock) -> None:
+        super().__init__(secret, salt=TOKEN_SALT)
+        self._now = now
+
+    def get_timestamp(self) -> int:
+        return int(self._now().timestamp())
+
+
+def _text(
+    value: object, limit: int, *, required: bool, multiline: bool = False
+) -> str | None | bool:
+    """The cleaned text, None for an optional empty field, or False if invalid."""
+    if value is None and not required:
+        return None
+    if not isinstance(value, str):
+        return False
+    if multiline:
+        value = value.replace("\r\n", "\n")
+    value = value.strip()
+    try:
+        value.encode("utf-8")  # a lone surrogate would crash the insert
+    except UnicodeEncodeError:
+        return False
+    for char in value:
+        category = unicodedata.category(char)
+        if category == "Cs" or char in BIDI_CONTROLS:
+            return False
+        if category == "Cc" and not (multiline and char == "\n"):
+            return False
+    if len(value) > limit:
+        return False
+    if not value:
+        return False if required else None
+    return value
+
+
+def _invalid(detail: str = "invalid") -> JSONResponse:
+    return JSONResponse({"detail": detail}, status_code=422)
+
+
+def create_submissions_router(
+    factory: async_sessionmaker[AsyncSession],
+    secret: str,
+    now: Clock = _utc_now,
+) -> APIRouter:
+    """The token route and the guarded write. Unauthenticated: the gate is
+    the guards above."""
+    router = APIRouter(prefix="/api/public/submissions", tags=["public"])
+    cap = DailyCap(limit=DAILY_PER_IP, total=DAILY_TOTAL)
+    signer = _Signer(secret, now)
+
+    @router.get("/token")
+    async def token(response: Response) -> dict[str, str]:
+        response.headers["Cache-Control"] = "no-store"
+        return {"token": signer.sign(TOKEN_VALUE).decode()}
+
+    @router.post("", status_code=202, response_model=None)
+    async def submit(request: Request) -> Response:
+        accepted = JSONResponse({"ok": True}, status_code=202)
+        user_agent = request.headers.get("user-agent", "")
+        if is_automated(user_agent):
+            return accepted
+        raw = await read_capped(request, MAX_BODY_BYTES)
+        if raw is None:
+            return JSONResponse({"detail": "too large"}, status_code=413)
+        try:
+            data = json.loads(raw)
+        except (ValueError, UnicodeDecodeError, RecursionError):
+            return _invalid()
+        if not isinstance(data, dict) or not FIELDS.issuperset(data):
+            return _invalid()
+        if data.get("kind") != SubmissionKind.GAME.value:
+            return _invalid()
+        title = _text(data.get("title"), MAX_TITLE, required=True)
+        by_name = _text(data.get("by_name"), MAX_BY_NAME, required=False)
+        message = _text(
+            data.get("message"), MAX_MESSAGE, required=False, multiline=True
+        )
+        website = data.get("website")
+        if title is False or by_name is False or message is False:
+            return _invalid()
+        if website is not None and not isinstance(website, str):
+            return _invalid()
+        try:
+            request_id = uuid.UUID(str(data["request_id"]))
+        except (KeyError, ValueError):
+            return _invalid()
+        token_value = data.get("token")
+        if not isinstance(token_value, str):
+            return _invalid()
+        try:
+            value, issued = signer.unsign(token_value, return_timestamp=True)
+        except BadSignature:
+            return _invalid()
+        if value != TOKEN_VALUE.encode():
+            return _invalid()
+        current = now()
+        age = current - issued
+        if age < timedelta(0) or age > MAX_AGE:
+            return _invalid("stale")
+        if website or age < MIN_AGE:
+            return accepted
+
+        day = current.astimezone(UTC).date()
+        salt = daily_salt(secret, day)
+        ip = client_ip(request.headers, request.client.host if request.client else None)
+        ip_hash = cap_key(salt, ip)
+        try:
+            async with factory() as session:
+                known = await session.scalar(
+                    select(PublicSubmission.id).where(
+                        PublicSubmission.request_id == request_id
+                    )
+                )
+                if known is not None:
+                    return accepted
+                if not cap.allow(ip_hash, day):
+                    return JSONResponse({"detail": "limit"}, status_code=429)
+                # DO NOTHING covers the race the SELECT cannot: two concurrent
+                # POSTs with one request_id both pass it, and one insert loses.
+                await session.execute(
+                    insert(PublicSubmission)
+                    .values(
+                        kind=SubmissionKind.GAME,
+                        title=title,
+                        by_name=by_name,
+                        message=message,
+                        ip_hash=ip_hash,
+                        request_id=request_id,
+                    )
+                    .on_conflict_do_nothing(index_elements=["request_id"])
+                )
+                await session.commit()
+        except Exception as error:
+            # The type only: the row's text and the IP stay out of the log.
+            logger.warning("submission not stored: %s", type(error).__name__)
+            return JSONResponse({"detail": "unavailable"}, status_code=503)
+        return accepted
+
+    return router
