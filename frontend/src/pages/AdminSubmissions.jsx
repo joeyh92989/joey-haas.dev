@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -38,19 +38,22 @@ function day(stamp) {
 }
 
 /** The undo toast after a decision. Only the words are announced. */
-function UndoToast({ toast, busy, onUndo, onDismiss }) {
+function UndoToast({ toast, busy, undoRef, onUndo, onDismiss }) {
   return (
     <div className={`closet-toast ${CLOSET_TOAST}`}>
       <span role="status">{toast.words}</span>
       <span className={`closet-toast-acts ${CLOSET_TOAST_ACTS}`}>
-        <button
-          type="button"
-          className={btn('plain', 'sm')}
-          disabled={busy}
-          onClick={onUndo}
-        >
-          {adminCopy.submissions.undo}
-        </button>
+        {toast.id != null && (
+          <button
+            ref={undoRef}
+            type="button"
+            className={btn('plain', 'sm')}
+            disabled={busy}
+            onClick={onUndo}
+          >
+            {adminCopy.submissions.undo}
+          </button>
+        )}
         <button
           type="button"
           className={btn('ghost', 'sm')}
@@ -80,6 +83,12 @@ export default function AdminSubmissions() {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState(null)
   const [toast, setToast] = useState(null)
+  // Where focus goes after the next render: the clicked button unmounts, so
+  // a decision lands on the toast's Undo and an Undo on its row's Approve.
+  // Bumped, never set back, so one ask moves focus once.
+  const [focusAsk, setFocusAsk] = useState({ n: 0, to: null })
+  const undoRef = useRef(null)
+  const approveRefs = useRef({})
 
   useEffect(() => {
     const controller = new AbortController()
@@ -105,6 +114,12 @@ export default function AdminSubmissions() {
     return () => controller.abort()
   }, [attempt])
 
+  useEffect(() => {
+    if (!focusAsk.n) return
+    if (focusAsk.to === 'undo') undoRef.current?.focus()
+    else approveRefs.current[focusAsk.to]?.focus()
+  }, [focusAsk])
+
   // The badge counts from the server, not from this page's list, which is
   // capped at 200 (the layout reads it once at sign-in). A failed read leaves the badge as it was.
   const refreshBadge = useCallback(async () => {
@@ -118,6 +133,13 @@ export default function AdminSubmissions() {
       // Keep the last count.
     }
   }, [setSubmissionsPending])
+
+  // The layout reads the count once at sign-in; read it again with the list.
+  useEffect(() => {
+    if (rows) refreshBadge()
+    // Once per loaded list, not per local change (decisions refresh it).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows === null, attempt])
 
   const retry = useCallback(() => {
     setError(null)
@@ -155,7 +177,15 @@ export default function AdminSubmissions() {
       setRows((current) =>
         ordered(current.map((r) => (r.id === updated.id ? updated : r))),
       )
-      setToast(status === 'pending' ? null : { id: row.id, words })
+      setToast(
+        status === 'pending'
+          ? { words: adminCopy.submissions.undone(row.title) }
+          : { id: row.id, words },
+      )
+      setFocusAsk((ask) => ({
+        n: ask.n + 1,
+        to: status === 'pending' ? row.id : 'undo',
+      }))
       refreshBadge()
     } catch {
       setActionError(adminCopy.submissions.decideFailed)
@@ -189,12 +219,15 @@ export default function AdminSubmissions() {
         <UndoToast
           toast={toast}
           busy={busy}
-          onUndo={() =>
-            decide(
-              rows.find((r) => r.id === toast.id),
-              'pending',
-            )
-          }
+          undoRef={undoRef}
+          onUndo={() => {
+            const target = rows.find((r) => r.id === toast.id)
+            if (!target) {
+              setToast(null)
+              return
+            }
+            decide(target, 'pending')
+          }}
           onDismiss={() => setToast(null)}
         />
       )}
@@ -232,6 +265,10 @@ export default function AdminSubmissions() {
               {row.status === 'pending' && (
                 <div className="flex flex-wrap gap-2">
                   <button
+                    ref={(node) => {
+                      if (node) approveRefs.current[row.id] = node
+                      else delete approveRefs.current[row.id]
+                    }}
                     type="button"
                     className={btn('plain', 'sm')}
                     disabled={busy}

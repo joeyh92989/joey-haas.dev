@@ -12,6 +12,10 @@ import { randomUUID } from 'node:crypto'
 // 3.1 s, and reused for both rows (each needs its own request_id). Rows left
 // by other runs stay in the list, so the spec only asserts on its own unique
 // titles and on the pending count relative to where it started.
+//
+// Each run seeds 2 rows from one IP, and the public route's in-memory cap is
+// 5 per IP per day, so a third run against a long-lived local backend gets
+// 429: restart the backend. CI starts fresh.
 const BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
 const TOKEN_MIN_AGE_MS = 3100

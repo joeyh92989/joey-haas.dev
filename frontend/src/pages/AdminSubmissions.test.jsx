@@ -317,4 +317,56 @@ describe('AdminSubmissions', () => {
       await screen.findByRole('button', { name: /try again/i }),
     ).toBeInTheDocument()
   })
+
+  it("moves focus to Undo after a decision, then to the row's Approve after Undo", async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderPage()
+    const celeste = (
+      await screen.findByRole('heading', { name: 'Celeste' })
+    ).closest('li')
+    await user.click(within(celeste).getByRole('button', { name: 'Approve' }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus(),
+    )
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(
+        within(celeste).getByRole('button', { name: 'Approve' }),
+      ).toHaveFocus(),
+    )
+  })
+
+  it('announces the undo as a toast without an Undo button', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderPage()
+    const celeste = (
+      await screen.findByRole('heading', { name: 'Celeste' })
+    ).closest('li')
+    await user.click(within(celeste).getByRole('button', { name: 'Approve' }))
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      adminCopy.submissions.undone('Celeste'),
+    )
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('refreshes the badge once the list has loaded', async () => {
+    let calls = 0
+    const fetch = stubApi()
+    const base = fetch.getMockImplementation()
+    fetch.mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/api/submissions/count')) {
+        calls += 1
+        return respond({ pending: calls === 1 ? 1 : 9 })
+      }
+      return base(url, init)
+    })
+    renderPage()
+    const link = await screen.findByRole('link', { name: /^Submissions/ })
+    await waitFor(() =>
+      expect(link).toHaveAccessibleName('Submissions, 9 to review'),
+    )
+  })
 })

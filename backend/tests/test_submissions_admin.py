@@ -228,3 +228,17 @@ async def test_same_created_at_orders_by_id_desc(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
         items = (await client.get("/api/submissions")).json()["items"]
     assert [r["id"] for r in items] == [second, first]
+
+
+async def test_deciding_the_same_status_again_keeps_decided_at(sessionmaker_for_test):
+    row_id = await make(
+        sessionmaker_for_test, "Hades", status=SubmissionStatus.APPROVED, decided=True
+    )
+    async with client_for(sessionmaker_for_test) as client:
+        again = await client.post(
+            f"/api/submissions/{row_id}/decide", json={"status": "approved"}
+        )
+    assert again.status_code == 200
+    assert again.json()["status"] == "approved"
+    row = await stored(sessionmaker_for_test, row_id)
+    assert row.decided_at == BASE

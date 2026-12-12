@@ -106,11 +106,24 @@ def create_submissions_admin_router(
         row = (
             await session.execute(
                 update(PublicSubmission)
-                .where(PublicSubmission.id == submission_id)
+                .where(
+                    PublicSubmission.id == submission_id,
+                    PublicSubmission.status != body.status,
+                )
                 .values(status=body.status, decided_at=decided_at)
                 .returning(PublicSubmission)
             )
         ).scalar_one_or_none()
+        if row is None:
+            # Nothing changed: the status already matches, or the id is gone.
+            # An unchanged row keeps its decided_at.
+            row = (
+                await session.execute(
+                    select(PublicSubmission).where(
+                        PublicSubmission.id == submission_id
+                    )
+                )
+            ).scalar_one_or_none()
         if row is None:
             raise HTTPException(status_code=404, detail="No such submission")
         await session.commit()
