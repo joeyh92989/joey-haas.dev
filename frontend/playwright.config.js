@@ -34,6 +34,7 @@ export default defineConfig({
     'prose.spec.js',
     'shelf-lists.spec.js',
     'taste-match.spec.js',
+    'recommend.spec.js',
     'shelf-cards-parity.spec.js',
     'shelf-chrome.spec.js',
     'detail.spec.js',
