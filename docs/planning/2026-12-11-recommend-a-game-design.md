@@ -70,7 +70,8 @@ Unknown fields → 422. Order of checks and answers:
 4. Per-IP-hash cap (5 a day) or site-wide total (50 a day) → **429**.
 5. Insert with `ON CONFLICT (request_id) DO NOTHING` → **202** `{"ok": true}`. A replayed
    `request_id` answers 202 and stores nothing new, and does not count against the cap
-   twice (check for the row before the cap).
+   twice (check for the row before the cap). A database error → **503**
+   `{"detail": "unavailable"}`, nothing logged but the error type.
 
 `ip_hash` is `cap_key(daily_salt(secret, day), ip)`: unlinkable after the UTC day, the
 same reduction (IPv6 /64) as analytics.
@@ -101,6 +102,9 @@ Index on `(status, created_at)`.
   moderation cover that.
 - **Silent 202 for bot UA, honeypot, too fast** (my call): tells a script nothing. **429
   for caps**: a real person who hits it is told, and the copy says so.
+- **Reusing `is_automated` has a cost** (accepted for v1): a real visitor whose user
+  agent contains a crawler substring (some phones contain "bot") gets the silent 202 and
+  their suggestion is dropped.
 - **`request_id` column** (my call, beyond D1's column list): makes a double-submit or a
   retry after a cold-API timeout store one row. Additive.
 - **Caps in memory** (`DailyCap`, per process, as analytics): a restart resets them; the
@@ -133,8 +137,8 @@ story.
 
 ## Smoke check
 
-After #870 deploys: `curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type:
-application/json' -d '{}' https://api.joey-haas.dev/api/public/submissions` → `422`; the
+After #870 deploys: `curl -s -o /dev/null -w '%{http_code}' -X POST -A 'Mozilla/5.0' -H 'content-type:
+application/json' -d '{}' https://api.joey-haas.dev/api/public/submissions` → `422` (curl's own user agent would get the silent 202); the
 empty body stores nothing (no insert path is reached). #871: `/shelf/games` still returns
 its title.
 
