@@ -1,5 +1,13 @@
 # Learnings
 
+### 2026-12-11 · lesson · A re-raised DB error logs the visitor's text
+The submissions route logged only the error type and re-raised, but `errors.py` `json_errors` then logged the traceback, and SQLAlchemy's `DBAPIError` message carries the bound parameters. On a route that stores visitor text, answer 503 and do not re-raise; a test with a failing session asserts a marker title is absent from `caplog`.
+PR #902 · docs/planning/2026-12-11-recommend-a-game-design.md
+
+### 2026-12-11 · lesson · A "nothing leaks" probe must assert each probed route answered 200
+The submissions route's "nothing served back" test passed because `/api/public/diary` answers 422 without `?year`: an error body cannot leak anything. Assert the status of every probed path, or the test is vacuous. Likewise a smoke curl must send a browser UA, since `is_automated` silently answers curl's own UA.
+PR #902
+
 ### 2026-12-11 · lesson · A test that takes [0] from a query ordered on a non-unique column is a latent flake
 `test_closet_week_job.py` read "the" row as `rows(...)[0]`, ordered by `day` only, while the plan job writes several rows per day (one per occasion). Postgres returns tied rows in any order, so `main` went red on a frontend-only commit and the deploy was held. Read the row by its key (`day`, `occasion`, `bike`), or order by the full key; assert the tie exists so the test says why.
 PR #900
