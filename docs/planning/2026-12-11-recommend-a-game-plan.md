@@ -13,20 +13,20 @@ Two branches. Stream A = #870 (`870-submissions-route`). Stream B = #871
 
 ## Stream A — #870
 
-### A1. Shared daily cap
+### Task A1. Shared daily cap
 - Move `DailyCap` and its constants into `backend/daily_cap.py`; `analytics.py` imports
   it (keep `from analytics import DailyCap` working by import). Move its tests to
   `tests/test_daily_cap.py`.
 - Accept: analytics tests unchanged in behaviour and green; `ruff` clean.
 
-### A2. Model and migration 0041
+### Task A2. Model and migration 0041
 - `models.py`: `SubmissionKind`, `SubmissionStatus`, `PublicSubmission` (enum pattern of
   `OutfitPlanState`). `migrations/versions/0041_public_submissions.py` (additive, with a
   downgrade dropping table and both enum types). Bump `tests/test_schema_check.py` head to
   `"0041"`; add the 0041 cycle test in `tests/test_migrations.py`.
 - Accept: `pytest tests/test_migrations.py tests/test_schema_check.py` green.
 
-### A3. Public route with guards
+### Task A3. Public route with guards
 - `backend/submissions.py`: `create_submissions_router(factory, secret, now=...)`, token
   route and POST per the contract; mounted in `main.py` beside the track router.
 - `tests/test_submissions.py`: one test per guard (bot UA, body cap 413, bad JSON,
@@ -39,12 +39,12 @@ Two branches. Stream A = #870 (`870-submissions-route`). Stream B = #871
 - Seen failing first: remove each guard and watch its test fail (learnings 2026-11-18).
 - Accept: green; `ruff format`, `ruff check` clean.
 
-### A4. Learnings
+### Task A4. Learnings
 - `docs/learnings.md`: the #900 lesson (done, first commit).
 
 ## Stream B — #871
 
-### B1 (phase 1). Recommend form on /shelf
+### Task B1 (phase 1). Recommend form on /shelf
 - `frontend/src/components/RecommendGame.jsx` (+ test): a `<details>` "Recommend a game"
   in `Games.jsx` before the tabs. On first open, fetch the token. Fields: title, your name
   (optional), why (optional, 500 counter), a visually hidden honeypot `website` with
@@ -56,7 +56,7 @@ Two branches. Stream A = #870 (`870-submissions-route`). Stream B = #871
 - Copy is short and plain; run any visible string past the repo voice.
 - Accept: unit tests for each state with a mocked fetch; lint, `npm test`, build green.
 
-### B2 (phase 1). Admin page shell
+### Task B2 (phase 1). Admin page shell
 - `frontend/src/pages/AdminSubmissions.jsx` (+ test): list from `GET /api/submissions`,
   pending first, each row Approve / Reject; after a decision, an Undo toast posts
   `pending`. No `window.confirm`. Uses `siteAdminClasses`.
@@ -66,7 +66,7 @@ Two branches. Stream A = #870 (`870-submissions-route`). Stream B = #871
 - Accept: unit tests with mocked fetch built from the contract's shapes; lint, tests,
   build green.
 
-### B3 (phase 1). Public e2e and changelog
+### Task B3 (phase 1). Public e2e and changelog
 - `frontend/e2e/recommend.spec.js`: open the disclosure, fill, submit against
   `page.route` mocks for the token and POST (202, 429, stale-then-202), assert copy; axe
   on the open form. Honeypot not focusable.
