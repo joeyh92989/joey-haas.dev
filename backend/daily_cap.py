@@ -1,0 +1,49 @@
+"""A per-key daily cap held in memory (shared by analytics and submissions)."""
+
+from __future__ import annotations
+
+from datetime import date
+
+DAILY_CAP = 100
+# Views stored a day across every IP: far above a personal site's traffic,
+# and a ceiling on what a flood from many addresses can add to the table.
+DAILY_TOTAL = 5_000
+# Distinct IPs the cap remembers in a day. Past it, new IPs are refused
+# rather than evicting old ones, so memory stays bounded under a flood.
+CAP_KEYS = 10_000
+
+
+class DailyCap:
+    """At most `limit` accepted views per key and `total` across all keys
+    per UTC day, in memory.
+
+    Forgets everything at the first call of a new day. Holds at most
+    `max_keys` keys; a new key past that is refused.
+    """
+
+    def __init__(
+        self,
+        limit: int = DAILY_CAP,
+        max_keys: int = CAP_KEYS,
+        total: int = DAILY_TOTAL,
+    ) -> None:
+        self._limit = limit
+        self._max_keys = max_keys
+        self._total = total
+        self._day: date | None = None
+        self._counts: dict[str, int] = {}
+        self._allowed = 0
+
+    def allow(self, key: str, day: date) -> bool:
+        if day != self._day:
+            self._day = day
+            self._counts.clear()
+            self._allowed = 0
+        count = self._counts.get(key, 0)
+        if count >= self._limit or self._allowed >= self._total:
+            return False
+        if count == 0 and len(self._counts) >= self._max_keys:
+            return False
+        self._counts[key] = count + 1
+        self._allowed += 1
+        return True
