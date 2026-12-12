@@ -9,16 +9,26 @@ test.skip(!!process.env.E2E_BASE_URL, 'mocked API only')
 const TOKEN = '**/api/public/submissions/token'
 const POST = '**/api/public/submissions'
 
-/** Open the page, mock the token, and return the list of POST bodies. */
+// The mocks copy the server (backend/submissions.py): the token is its issue
+// time, and a POST with a token under 3 s old gets a silent 202 that stores
+// nothing. `posts` holds only what the server would have stored.
+const MIN_AGE_MS = 3000
+const SLOW = { timeout: 15_000 }
+
+/** Open the page, mock the token, and return the list of stored POST bodies. */
 async function setup(page, openRoute, answers) {
   const posts = []
   const queue = [...answers]
   await openRoute('/shelf/games')
   await page.route(TOKEN, (route) =>
-    route.fulfill({ json: { token: `tok-${posts.length}` } }),
+    route.fulfill({ json: { token: `tok-${Date.now()}` } }),
   )
   await page.route(POST, (route) => {
-    posts.push(route.request().postDataJSON())
+    const sent = route.request().postDataJSON()
+    const age = Date.now() - Number(String(sent.token).slice(4))
+    if (age < MIN_AGE_MS)
+      return route.fulfill({ status: 202, json: { ok: true } })
+    posts.push(sent)
     const [status, body] = queue.shift() ?? [202, { ok: true }]
     return route.fulfill({ status, json: body })
   })
@@ -39,7 +49,7 @@ test('a recommendation is sent and thanked', async ({ page, openRoute }) => {
   const posts = await setup(page, openRoute, [[202, { ok: true }]])
   await openForm(page)
   await fillAndSend(page)
-  await expect(page.getByText('Thanks — I read every one.')).toBeVisible()
+  await expect(page.getByText('Thanks — I read every one.')).toBeVisible(SLOW)
   expect(posts).toHaveLength(1)
   expect(posts[0]).toMatchObject({ kind: 'game', title: 'Hades', website: '' })
 })
@@ -53,7 +63,7 @@ test('the daily cap says to try again tomorrow and keeps the draft', async ({
   await fillAndSend(page)
   await expect(
     page.getByText('That’s enough for today. Try again tomorrow.'),
-  ).toBeVisible()
+  ).toBeVisible(SLOW)
   await expect(page.getByLabel('Game', { exact: true })).toHaveValue('Hades')
 })
 
@@ -67,7 +77,7 @@ test('a stale token is replaced and the retry keeps the request id', async ({
   ])
   await openForm(page)
   await fillAndSend(page)
-  await expect(page.getByText('Thanks — I read every one.')).toBeVisible()
+  await expect(page.getByText('Thanks — I read every one.')).toBeVisible(SLOW)
   expect(posts).toHaveLength(2)
   expect(posts[1].request_id).toBe(posts[0].request_id)
 })

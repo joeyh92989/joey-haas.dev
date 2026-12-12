@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiFetch } from '../lib/api.js'
 import { useElapsed } from '../lib/useElapsed.js'
 import { SLOW_LOAD_AFTER_S } from '../lib/waits.js'
@@ -14,9 +14,18 @@ const CAPPED = 'That’s enough for today. Try again tomorrow.'
 const MESSAGE_MAX = 500
 const TOKEN_PATH = '/api/public/submissions/token'
 const POST_PATH = '/api/public/submissions'
+// The server answers a silent 202 (and stores nothing) for a token younger
+// than 3 s, so a POST waits until the token is at least this old.
+const TOKEN_MIN_AGE_MS = 3100
 const LABEL = 'mb-1 block font-sans text-sm text-foreground'
 // `cn` lets the later classes win over FIELD_LOOK's fixed height.
 const TEXTAREA = cn(FIELD_LOOK, 'h-auto min-h-24 resize-y')
+
+/** Resolves once a token issued at `at` is old enough for the server. */
+function waitForAge(at) {
+  const wait = TOKEN_MIN_AGE_MS - (Date.now() - at)
+  return wait > 0 ? new Promise((resolve) => setTimeout(resolve, wait)) : null
+}
 
 async function fetchToken() {
   const response = await apiFetch(TOKEN_PATH, { cache: 'no-store' })
@@ -40,22 +49,41 @@ export default function RecommendGame() {
   const [website, setWebsite] = useState('')
   const [status, setStatus] = useState('idle') // idle | sending | sent
   const [error, setError] = useState('')
-  const token = useRef(null)
-  const tokenAsked = useRef(false)
+  // One shared token request (and when it resolved) for open and submit.
+  const tokenRequest = useRef(null)
   const requestId = useRef(null)
+  const statusLine = useRef(null)
   const seconds = useElapsed(status === 'sending')
 
+  function getToken() {
+    if (!tokenRequest.current) {
+      const request = fetchToken().then((value) => ({
+        value,
+        at: Date.now(),
+      }))
+      tokenRequest.current = request
+      request.catch(() => {
+        if (tokenRequest.current === request) tokenRequest.current = null
+      })
+    }
+    return tokenRequest.current
+  }
+
+  useEffect(() => {
+    if (status === 'sent') statusLine.current?.focus()
+  }, [status])
+
   function onToggle(event) {
-    if (!event.currentTarget.open || tokenAsked.current) return
-    tokenAsked.current = true
-    fetchToken().then(
-      (value) => {
-        token.current = value
-      },
-      () => {
-        // Submit asks again.
-      },
-    )
+    if (!event.currentTarget.open || tokenRequest.current) return
+    getToken().catch(() => {
+      // Submit asks again.
+    })
+  }
+
+  // Wait until the token is old enough, then post.
+  async function postWhenOld(token, build) {
+    await waitForAge(token.at)
+    return post(build(token.value))
   }
 
   async function post(body) {
@@ -69,42 +97,51 @@ export default function RecommendGame() {
 
   async function onSubmit(event) {
     event.preventDefault()
-    if (status === 'sending' || !title.trim()) return
+    if (status === 'sending') return
+    if (!title.trim()) {
+      setError(SUBMIT_REJECTED)
+      return
+    }
     setStatus('sending')
     setError('')
     requestId.current ??= crypto.randomUUID()
     try {
-      token.current ??= await fetchToken()
-      const body = () => ({
+      const build = (token) => ({
         kind: 'game',
         title: title.trim(),
         by_name: byName.trim(),
         message: message.trim(),
         website,
-        token: token.current,
+        token,
         request_id: requestId.current,
       })
-      let response = await post(body())
+      let response = await postWhenOld(await getToken(), build)
       let staleRetried = false
       if (response.status === 422) {
         const detail = await response.json().catch(() => ({}))
         if (detail?.detail === 'stale') {
           staleRetried = true
-          token.current = await fetchToken()
-          response = await post(body())
+          tokenRequest.current = null
+          response = await postWhenOld(await getToken(), build)
         }
       }
       if (response.status === 202) {
         setStatus('sent')
         requestId.current = null
-        token.current = null
+        tokenRequest.current = null
         return
       }
       // The server answered: 429 is the cap, 5xx is a failure on its side,
       // and anything else (413, a 422 that is not stale) is the fields.
       // A stale answer on the retry is still a failed send.
+      // 403 is the origin check refusing, not the fields.
       if (response.status === 429) setError(CAPPED)
-      else if (response.status >= 500 || staleRetried) setError(ACTION_ERROR)
+      else if (
+        response.status >= 500 ||
+        response.status === 403 ||
+        staleRetried
+      )
+        setError(ACTION_ERROR)
       else setError(SUBMIT_REJECTED)
     } catch {
       setError(ACTION_ERROR)
@@ -115,11 +152,19 @@ export default function RecommendGame() {
   return (
     <details className={`recommend-game ${NEXT_SKIP}`} onToggle={onToggle}>
       <summary className={NEXT_SKIP_SUMMARY}>Recommend a game</summary>
-      {status === 'sent' ? (
-        <p className="muted mt-2" role="status">
-          {SENT}
-        </p>
-      ) : (
+      <p
+        ref={statusLine}
+        className="muted mt-2 empty:hidden"
+        role="status"
+        tabIndex={-1}
+      >
+        {status === 'sent'
+          ? SENT
+          : status === 'sending' && seconds >= SLOW_LOAD_AFTER_S
+            ? WAKING
+            : ''}
+      </p>
+      {status !== 'sent' && (
         <form className="mt-2 grid max-w-[28rem] gap-3" onSubmit={onSubmit}>
           <div>
             <label className={LABEL} htmlFor="recommend-title">
@@ -180,11 +225,6 @@ export default function RecommendGame() {
             >
               {status === 'sending' ? 'Sending…' : 'Send'}
             </Button>
-            {status === 'sending' && seconds >= SLOW_LOAD_AFTER_S && (
-              <p className="muted" role="status">
-                {WAKING}
-              </p>
-            )}
           </div>
           {error && (
             <p className="muted" role="alert">

@@ -14,18 +14,30 @@ const json = (status, body) =>
   )
 
 let fetchMock
-let posts
+let posts // submissions the fake server stored
+let tokenCalls
+
+// The fake copies the server (backend/submissions.py): a token younger than
+// MIN_AGE answers a silent 202 and stores nothing.
+const MIN_AGE_MS = 3000
 
 function route(handlers) {
   // handlers.post is a list of [status, body] answered in order.
   const answers = [...handlers.post]
   let tokens = 0
+  const issued = {}
   fetchMock.mockImplementation((url, options = {}) => {
     if (String(url).endsWith('/api/public/submissions/token')) {
       tokens += 1
+      tokenCalls += 1
+      issued[`tok-${tokens}`] = Date.now()
       return json(200, { token: `tok-${tokens}` })
     }
-    posts.push(JSON.parse(options.body))
+    const sent = JSON.parse(options.body)
+    if (Date.now() - issued[sent.token] < MIN_AGE_MS) {
+      return json(202, { ok: true }) // silent: nothing stored
+    }
+    posts.push(sent)
     const [status, body] = answers.shift() ?? [202, { ok: true }]
     if (status === 'network') return Promise.reject(new TypeError('offline'))
     return json(status, body)
@@ -40,10 +52,18 @@ async function fill(title = 'Hades') {
   await userEvent.type(screen.getByLabelText(/^Game/), title)
 }
 
-const send = () => userEvent.click(screen.getByRole('button', { name: 'Send' }))
+// Click Send, then let the 3 s token-age wait (twice, for a stale retry) pass.
+const send = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(7000)
+  })
+}
 
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
   posts = []
+  tokenCalls = 0
   fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -119,7 +139,6 @@ describe('RecommendGame', () => {
   })
 
   it('says WAKING after 3 s of sending', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
     let release
     fetchMock.mockImplementation((url) => {
       if (String(url).endsWith('/token')) return json(200, { token: 't' })
@@ -130,7 +149,7 @@ describe('RecommendGame', () => {
     render(<RecommendGame />)
     await open()
     await fill()
-    await send()
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(screen.getByRole('button', { name: 'Sending…' })).toBeDisabled()
     expect(screen.queryByText(WAKING)).toBeNull()
     await act(async () => {
@@ -220,5 +239,113 @@ describe('RecommendGame', () => {
     await send()
     expect(await screen.findByText('Thanks — I read every one.')).toBeVisible()
     expect(new Set(posts.map((p) => p.request_id)).size).toBe(1)
+  })
+
+  it('waits out the token age before posting (open then submit at once)', async () => {
+    route({ post: [] })
+    render(<RecommendGame />)
+    await open()
+    await fill()
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500)
+    })
+    expect(
+      fetchMock.mock.calls.filter(([, o]) => o?.method === 'POST'),
+    ).toHaveLength(0)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700)
+    })
+    expect(await screen.findByText('Thanks — I read every one.')).toBeVisible()
+    expect(posts).toHaveLength(1)
+  })
+
+  it('waits again before the stale retry', async () => {
+    route({
+      post: [
+        [422, { detail: 'stale' }],
+        [202, { ok: true }],
+      ],
+    })
+    render(<RecommendGame />)
+    await open()
+    await fill()
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3200)
+    })
+    const sentPosts = () =>
+      fetchMock.mock.calls.filter(([, o]) => o?.method === 'POST').length
+    expect(sentPosts()).toBe(1) // first post out, stale answered, retry waiting
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500)
+    })
+    expect(sentPosts()).toBe(1)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700)
+    })
+    expect(await screen.findByText('Thanks — I read every one.')).toBeVisible()
+    expect(posts).toHaveLength(2)
+    expect(posts[1].token).toBe('tok-2')
+  })
+
+  it('shares one token fetch when the open fetch is still in flight', async () => {
+    let releaseToken
+    fetchMock.mockImplementation((url, options = {}) => {
+      if (String(url).endsWith('/token')) {
+        tokenCalls += 1
+        return new Promise((resolve) => {
+          releaseToken = () =>
+            resolve(new Response('{"token":"t"}', { status: 200 }))
+        })
+      }
+      posts.push(JSON.parse(options.body))
+      return json(202, { ok: true })
+    })
+    render(<RecommendGame />)
+    await open()
+    await fill()
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(tokenCalls).toBe(1)
+    await act(async () => releaseToken())
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3200)
+    })
+    expect(tokenCalls).toBe(1)
+    expect(posts).toHaveLength(1)
+  })
+
+  it('has a status line before anything is sent, and moves focus to the thanks', async () => {
+    route({ post: [[202, { ok: true }]] })
+    render(<RecommendGame />)
+    await open()
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+    await fill()
+    await send()
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status).toHaveTextContent('Thanks — I read every one.')
+    expect(status).toHaveFocus()
+  })
+
+  it('rejects a whitespace-only title with the fields copy', async () => {
+    route({ post: [] })
+    render(<RecommendGame />)
+    await open()
+    await userEvent.type(screen.getByLabelText(/^Game/), '   ')
+    await send()
+    expect(await screen.findByRole('alert')).toHaveTextContent(SUBMIT_REJECTED)
+    expect(
+      fetchMock.mock.calls.filter(([, o]) => o?.method === 'POST'),
+    ).toHaveLength(0)
+  })
+
+  it('shows the unreachable copy on 403, not the fields copy', async () => {
+    route({ post: [[403, {}]] })
+    render(<RecommendGame />)
+    await open()
+    await fill()
+    await send()
+    expect(await screen.findByRole('alert')).toHaveTextContent(ACTION_ERROR)
   })
 })
