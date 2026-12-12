@@ -36,6 +36,7 @@ const AdminLayout = lazy(() => import('./layouts/AdminLayout.jsx'))
 const Admin = lazy(() => import('./pages/Admin.jsx'))
 const AdminAnalytics = lazy(() => import('./pages/AdminAnalytics.jsx'))
 const AdminJobs = lazy(() => import('./pages/AdminJobs.jsx'))
+const AdminSubmissions = lazy(() => import('./pages/AdminSubmissions.jsx'))
 const AdminCatalogue = lazy(() => import('./pages/AdminCatalogue.jsx'))
 const AdminDiscover = lazy(() => import('./pages/AdminDiscover.jsx'))
 const AdminRadar = lazy(() => import('./pages/AdminRadar.jsx'))
@@ -225,6 +226,7 @@ export default function App() {
           <Route index element={<Admin />} />
           <Route path="analytics" element={<AdminAnalytics />} />
           <Route path="jobs" element={<AdminJobs />} />
+          <Route path="site/submissions" element={<AdminSubmissions />} />
           <Route path="shelf/games" element={<AdminCollection />} />
           <Route path="shelf/comics" element={<AdminComics />} />
           <Route path="lists" element={<AdminLists />} />

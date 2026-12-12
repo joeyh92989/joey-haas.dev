@@ -13,6 +13,7 @@ import NowPlaying from '../components/NowPlaying.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import PosterCard from '../components/PosterCard.jsx'
 import PosterGrid from '../components/PosterGrid.jsx'
+import RecommendGame from '../components/RecommendGame.jsx'
 import SpineCard from '../components/SpineCard.jsx'
 import SpineKey from '../components/SpineKey.jsx'
 import { Input } from '../components/ui/input.jsx'
@@ -333,6 +334,7 @@ export default function Games() {
         live={liveItems}
         onRetry={retry}
       />
+      <RecommendGame />
 
       <Tabs value={show} onValueChange={setShow}>
         <TabsList aria-label={copy.tabs.label}>

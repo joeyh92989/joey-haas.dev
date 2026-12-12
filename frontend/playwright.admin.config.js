@@ -32,6 +32,7 @@ export default defineConfig({
     'admin-closet.spec.js',
     'admin-site.spec.js',
     'admin-data.spec.js',
+    'admin-submissions.spec.js',
   ],
   forbidOnly: !!process.env.CI,
   // E2E_WORKERS sets the worker count (CI sets it on the 4-vCPU runner);
@@ -55,6 +56,7 @@ export default defineConfig({
         'admin-closet.spec.js',
         'admin-site.spec.js',
         'admin-data.spec.js',
+        'admin-submissions.spec.js',
       ],
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], storageState: AUTH_FILE },

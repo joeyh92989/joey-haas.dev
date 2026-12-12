@@ -9,7 +9,8 @@
  *   the item edit pages, which have not moved).
  * - `group`: a kicker heading the run of pages that share it (Shelf only).
  * - `badge`: the key of a pending count the layout loads (`intake.shelf`,
- *   `intake.closet`: entries left to check), shown beside the page and
+ *   `intake.closet`: entries left to check; `submissions`: suggestions
+ *   waiting for a decision), shown beside the page and
  *   read out as part of its name.
  *
  * `subnav` is the phone's segmented control for the area. An entry is a page
@@ -102,6 +103,11 @@ export const ADMIN_AREAS = [
     pages: [
       { to: '/admin/analytics', label: 'Analytics' },
       { to: '/admin/jobs', label: 'Jobs' },
+      {
+        to: '/admin/site/submissions',
+        label: 'Submissions',
+        badge: 'submissions',
+      },
     ],
   },
 ]
