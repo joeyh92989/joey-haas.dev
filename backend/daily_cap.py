@@ -5,16 +5,16 @@ from __future__ import annotations
 from datetime import date
 
 DAILY_CAP = 100
-# Views stored a day across every IP: far above a personal site's traffic,
-# and a ceiling on what a flood from many addresses can add to the table.
+# Events accepted a day across every key: far above a personal site's traffic,
+# and a ceiling on what a flood from many keys can add to the table.
 DAILY_TOTAL = 5_000
-# Distinct IPs the cap remembers in a day. Past it, new IPs are refused
+# Distinct keys the cap remembers in a day. Past it, new keys are refused
 # rather than evicting old ones, so memory stays bounded under a flood.
 CAP_KEYS = 10_000
 
 
 class DailyCap:
-    """At most `limit` accepted views per key and `total` across all keys
+    """At most `limit` accepted events per key and `total` across all keys
     per UTC day, in memory.
 
     Forgets everything at the first call of a new day. Holds at most

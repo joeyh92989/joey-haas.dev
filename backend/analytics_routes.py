@@ -71,12 +71,12 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-async def _read_capped(request: Request) -> bytes | None:
-    """The body, or None once it passes MAX_BODY_BYTES (read no further)."""
+async def _read_capped(request: Request, limit: int = MAX_BODY_BYTES) -> bytes | None:
+    """The body, or None once it passes `limit` bytes (read no further)."""
     body = bytearray()
     async for chunk in request.stream():
         body += chunk
-        if len(body) > MAX_BODY_BYTES:
+        if len(body) > limit:
             return None
     return bytes(body)
 

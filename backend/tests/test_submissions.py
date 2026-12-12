@@ -1,0 +1,439 @@
+"""The public submissions route and its guards (submissions.py)."""
+
+import json
+import uuid
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi import FastAPI
+from httpx2 import ASGITransport, AsyncClient
+from itsdangerous import TimestampSigner
+from sqlalchemy import func, select
+
+from analytics_routes import create_site_stats_router
+from models import PublicSubmission, SubmissionKind, SubmissionStatus
+from origin_check import add_origin_check
+from public import create_public_router
+from submissions import TOKEN_SALT, TOKEN_VALUE, create_submissions_router
+
+pytestmark = pytest.mark.asyncio
+
+SITE = "https://joey-haas.dev"
+SECRET = "test-session-secret"
+IP = "203.0.113.7"
+UA = "Mozilla/5.0 (Macintosh) Test"
+START = datetime(2026, 12, 11, 12, tzinfo=UTC)
+URL = "/api/public/submissions"
+
+
+class Clock:
+    def __init__(self, at: datetime = START) -> None:
+        self.at = at
+
+    def __call__(self) -> datetime:
+        return self.at
+
+    def advance(self, **delta) -> None:
+        self.at += timedelta(**delta)
+
+
+@asynccontextmanager
+async def client_for(factory, clock):
+    app = FastAPI()
+    app.include_router(create_submissions_router(factory, SECRET, now=clock))
+    app.include_router(create_public_router(factory))
+    app.include_router(create_site_stats_router(factory, now=clock))
+    add_origin_check(app, [SITE])
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        yield client
+
+
+async def fresh_token(client, clock, wait=10):
+    """A token from the route, then `wait` seconds of the form being open."""
+    token = (await client.get(f"{URL}/token")).json()["token"]
+    clock.advance(seconds=wait)
+    return token
+
+
+def payload(token, **fields):
+    body = {
+        "kind": "game",
+        "title": "Hades",
+        "token": token,
+        "request_id": str(uuid.uuid4()),
+    }
+    body.update(fields)
+    return body
+
+
+async def send(client, body, ip=IP, ua=UA, raw=None):
+    return await client.post(
+        URL,
+        content=raw if raw is not None else json.dumps(body),
+        headers={
+            "content-type": "application/json",
+            "origin": SITE,
+            "cf-connecting-ip": ip,
+            "user-agent": ua,
+        },
+    )
+
+
+async def count(factory) -> int:
+    async with factory() as session:
+        return await session.scalar(select(func.count(PublicSubmission.id)))
+
+
+async def only_row(factory) -> PublicSubmission:
+    async with factory() as session:
+        return (await session.scalars(select(PublicSubmission))).one()
+
+
+async def submit(client, clock, factory, expect_count, **fields):
+    """A well-formed submission with `fields` changed; returns the response."""
+    token = fields.pop("token", None) or await fresh_token(client, clock)
+    response = await send(client, payload(token, **fields))
+    assert await count(factory) == expect_count
+    return response
+
+
+# --- The token route. ------------------------------------------------------
+
+
+async def test_token_route_issues_a_signed_uncached_token(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await client.get(f"{URL}/token")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    signer = TimestampSigner(SECRET, salt=TOKEN_SALT)
+    assert signer.unsign(response.json()["token"]) == TOKEN_VALUE.encode()
+
+
+# --- The guards, in contract order. ---------------------------------------
+
+
+async def test_a_bot_user_agent_gets_202_and_stores_nothing(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        response = await send(client, payload(token), ua="Googlebot/2.1")
+    assert (response.status_code, response.json()) == (202, {"ok": True})
+    assert await count(sessionmaker_for_test) == 0
+
+
+async def test_an_oversized_body_is_413_and_stores_nothing(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        body = payload(token, message="x" * 2100)
+        response = await send(client, body)
+    assert response.status_code == 413
+    assert await count(sessionmaker_for_test) == 0
+
+
+async def test_a_body_that_is_not_json_is_422(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await send(client, None, raw="{nope")
+        listed = await send(client, None, raw="[1, 2]")
+    assert (response.status_code, response.json()) == (422, {"detail": "invalid"})
+    assert listed.status_code == 422
+    assert await count(sessionmaker_for_test) == 0
+
+
+async def test_an_unknown_field_is_422(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(
+            client, clock, sessionmaker_for_test, 0, status="approved"
+        )
+    assert (response.status_code, response.json()) == (422, {"detail": "invalid"})
+
+
+@pytest.mark.parametrize("kind", ["comic", "guestbook", "movie", None, 1])
+async def test_a_kind_other_than_game_is_422(sessionmaker_for_test, kind):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(client, clock, sessionmaker_for_test, 0, kind=kind)
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "title", ["", "   ", "x" * 121, "Ha\x00des", "Ha\x1bdes", "Ha\x85des", "a\nb", 7]
+)
+async def test_a_bad_title_is_422(sessionmaker_for_test, title):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(client, clock, sessionmaker_for_test, 0, title=title)
+    assert response.status_code == 422
+
+
+async def test_a_missing_title_is_422(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        body = payload(token)
+        del body["title"]
+        response = await send(client, body)
+    assert response.status_code == 422
+    assert await count(sessionmaker_for_test) == 0
+
+
+@pytest.mark.parametrize("by_name", ["x" * 61, "Jo\x07e", "Jo\ne"])
+async def test_a_bad_by_name_is_422(sessionmaker_for_test, by_name):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(
+            client, clock, sessionmaker_for_test, 0, by_name=by_name
+        )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("message", ["x" * 501, "a\x00b", "a\rb", "a\x9fb", ["x"]])
+async def test_a_bad_message_is_422(sessionmaker_for_test, message):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(
+            client, clock, sessionmaker_for_test, 0, message=message
+        )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("request_id", [None, "nope", 5])
+async def test_a_bad_request_id_is_422(sessionmaker_for_test, request_id):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(
+            client, clock, sessionmaker_for_test, 0, request_id=request_id
+        )
+    assert response.status_code == 422
+
+
+async def test_a_forged_token_is_422_invalid(sessionmaker_for_test):
+    clock = Clock()
+    forged = TimestampSigner("another-secret", salt=TOKEN_SALT)
+    wrong_salt = TimestampSigner(SECRET, salt="session")
+    async with client_for(sessionmaker_for_test, clock) as client:
+        for token in (
+            forged.sign(TOKEN_VALUE).decode(),
+            wrong_salt.sign(TOKEN_VALUE).decode(),
+            TimestampSigner(SECRET, salt=TOKEN_SALT).sign("other").decode(),
+            "garbage",
+        ):
+            response = await send(client, payload(token))
+            assert (response.status_code, response.json()) == (
+                422,
+                {"detail": "invalid"},
+            )
+    assert await count(sessionmaker_for_test) == 0
+
+
+async def test_a_token_older_than_a_day_is_422_stale(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock, wait=24 * 3600 + 1)
+        response = await send(client, payload(token))
+    assert (response.status_code, response.json()) == (422, {"detail": "stale"})
+    assert await count(sessionmaker_for_test) == 0
+
+
+async def test_a_token_from_the_future_is_422_stale(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = (await client.get(f"{URL}/token")).json()["token"]
+        clock.advance(seconds=-60)  # the server clock moved back
+        response = await send(client, payload(token))
+    assert (response.status_code, response.json()) == (422, {"detail": "stale"})
+    assert await count(sessionmaker_for_test) == 0
+
+
+async def test_a_token_just_inside_a_day_is_accepted(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock, wait=24 * 3600)
+        response = await send(client, payload(token))
+    assert response.status_code == 202
+    assert await count(sessionmaker_for_test) == 1
+
+
+async def test_a_filled_honeypot_gets_202_and_stores_nothing(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(
+            client, clock, sessionmaker_for_test, 0, website="https://spam.example"
+        )
+    assert (response.status_code, response.json()) == (202, {"ok": True})
+
+
+async def test_an_empty_honeypot_is_fine(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(client, clock, sessionmaker_for_test, 1, website="")
+    assert response.status_code == 202
+
+
+async def test_a_token_under_three_seconds_old_gets_202_and_stores_nothing(
+    sessionmaker_for_test,
+):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock, wait=2)
+        response = await send(client, payload(token))
+        assert (response.status_code, response.json()) == (202, {"ok": True})
+        assert await count(sessionmaker_for_test) == 0
+        # Exactly three seconds is old enough.
+        clock.advance(seconds=1)
+        response = await send(client, payload(token))
+    assert response.status_code == 202
+    assert await count(sessionmaker_for_test) == 1
+
+
+async def test_the_sixth_submission_from_one_address_is_429(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        for _ in range(5):
+            assert (await send(client, payload(token))).status_code == 202
+        response = await send(client, payload(token))
+        assert (response.status_code, response.json()) == (429, {"detail": "limit"})
+        assert await count(sessionmaker_for_test) == 5
+        # Another address is unaffected.
+        other = await send(client, payload(token), ip="203.0.113.8")
+    assert other.status_code == 202
+    assert await count(sessionmaker_for_test) == 6
+
+
+async def test_the_site_wide_total_is_429(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        for n in range(50):
+            ip = f"198.51.{n // 250}.{n % 250 + 1}"
+            assert (await send(client, payload(token), ip=ip)).status_code == 202
+        response = await send(client, payload(token), ip="192.0.2.1")
+    assert response.status_code == 429
+    assert await count(sessionmaker_for_test) == 50
+
+
+async def test_the_cap_resets_on_the_next_utc_day(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        for _ in range(5):
+            await send(client, payload(token))
+        assert (await send(client, payload(token))).status_code == 429
+        clock.advance(days=1)
+        token = await fresh_token(client, clock)
+        response = await send(client, payload(token))
+    assert response.status_code == 202
+    assert await count(sessionmaker_for_test) == 6
+
+
+async def test_a_replayed_request_id_stores_one_row_and_takes_one_slot(
+    sessionmaker_for_test,
+):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        same = payload(token)
+        for _ in range(8):  # more replays than the cap allows
+            assert (await send(client, same)).status_code == 202
+        assert await count(sessionmaker_for_test) == 1
+        # Four slots are left: the replays used only one.
+        for _ in range(4):
+            assert (await send(client, payload(token))).status_code == 202
+        assert (await send(client, payload(token))).status_code == 429
+    assert await count(sessionmaker_for_test) == 5
+
+
+# --- The stored row. -------------------------------------------------------
+
+
+async def test_the_happy_path_stores_the_normalised_row(sessionmaker_for_test):
+    clock = Clock()
+    request_id = uuid.uuid4()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(
+            client,
+            clock,
+            sessionmaker_for_test,
+            1,
+            title="  Hades  ",
+            by_name="  Joey ",
+            message=" line one\r\nline two\n\nline four ",
+            request_id=str(request_id),
+        )
+    assert (response.status_code, response.json()) == (202, {"ok": True})
+    row = await only_row(sessionmaker_for_test)
+    assert row.kind is SubmissionKind.GAME
+    assert row.title == "Hades"
+    assert row.by_name == "Joey"
+    assert row.message == "line one\nline two\n\nline four"
+    assert row.status is SubmissionStatus.PENDING
+    assert row.request_id == request_id
+    assert row.decided_at is None
+    assert len(row.ip_hash) == 32
+    assert IP not in row.ip_hash
+    assert IP not in "".join(str(v) for v in vars(row).values() if v is not row)
+
+
+async def test_empty_optional_fields_are_stored_as_null(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        await submit(client, clock, sessionmaker_for_test, 1, by_name="  ", message="")
+    row = await only_row(sessionmaker_for_test)
+    assert row.by_name is None
+    assert row.message is None
+
+
+async def test_the_ip_hash_is_the_daily_salted_cap_key_and_ipv6_shares_a_64(
+    sessionmaker_for_test,
+):
+    from analytics import cap_key, daily_salt
+
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        await send(client, payload(token), ip="2001:db8:1:2::1")
+        await send(client, payload(token), ip="2001:db8:1:2::ffff")
+    async with sessionmaker_for_test() as session:
+        hashes = set((await session.scalars(select(PublicSubmission.ip_hash))).all())
+    expected = cap_key(daily_salt(SECRET, START.date()), "2001:db8:1:2::1")
+    assert hashes == {expected}
+
+
+# --- Nothing submitted is served back. ------------------------------------
+
+
+async def test_no_public_read_returns_a_submitted_title(sessionmaker_for_test):
+    clock = Clock()
+    marker = "Zyxwv Unmistakable Title"
+    async with client_for(sessionmaker_for_test, clock) as client:
+        await submit(
+            client,
+            clock,
+            sessionmaker_for_test,
+            1,
+            title=marker,
+            by_name="Zyxwv Namer",
+            message="Zyxwv note",
+        )
+        paths = [
+            "/api/public/items",
+            "/api/public/diary",
+            "/api/public/stats",
+            "/api/public/next",
+            "/api/public/pick-for-me",
+            "/api/public/comics",
+            "/api/public/status",
+            "/api/public/comic-issues",
+            "/api/public/lists",
+            "/api/public/site-stats",
+        ]
+        for path in paths:
+            response = await client.get(path)
+            assert "Zyxwv" not in response.text, path
