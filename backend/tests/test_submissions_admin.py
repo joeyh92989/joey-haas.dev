@@ -211,3 +211,20 @@ async def test_count_is_pending_only(sessionmaker_for_test):
             f"/api/submissions/{first}/decide", json={"status": "rejected"}
         )
         assert (await client.get("/api/submissions/count")).json() == {"pending": 1}
+
+
+@pytest.mark.parametrize("raw", ["99999999999999", "0", "-1", "abc"])
+async def test_decide_out_of_range_or_malformed_id_is_422(sessionmaker_for_test, raw):
+    async with client_for(sessionmaker_for_test) as client:
+        r = await client.post(
+            f"/api/submissions/{raw}/decide", json={"status": "approved"}
+        )
+    assert r.status_code == 422
+
+
+async def test_same_created_at_orders_by_id_desc(sessionmaker_for_test):
+    first = await make(sessionmaker_for_test, "one", minutes=5)
+    second = await make(sessionmaker_for_test, "two", minutes=5)
+    async with client_for(sessionmaker_for_test) as client:
+        items = (await client.get("/api/submissions")).json()["items"]
+    assert [r["id"] for r in items] == [second, first]

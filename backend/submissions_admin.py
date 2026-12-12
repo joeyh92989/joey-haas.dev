@@ -16,15 +16,17 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from items import require_admin
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
 
 LIST_LIMIT = 200
+# The id column is an int4; a larger path value would make the driver raise.
+MAX_ID = 2**31 - 1
 
 
 class SubmissionOut(BaseModel):
@@ -93,19 +95,25 @@ def create_submissions_admin_router(
 
     @router.post("/{submission_id}/decide", response_model=SubmissionOut)
     async def decide(
-        submission_id: int,
         body: DecisionIn,
+        submission_id: int = Path(ge=1, le=MAX_ID),
         session: AsyncSession = Depends(get_session),
     ) -> PublicSubmission:
-        row = await session.get(PublicSubmission, submission_id)
-        if row is None:
-            raise HTTPException(status_code=404, detail="No such submission")
-        row.status = body.status
-        row.decided_at = (
+        # One statement: no read-then-write window for a row deleted between.
+        decided_at = (
             None if body.status == SubmissionStatus.PENDING else datetime.now(UTC)
         )
+        row = (
+            await session.execute(
+                update(PublicSubmission)
+                .where(PublicSubmission.id == submission_id)
+                .values(status=body.status, decided_at=decided_at)
+                .returning(PublicSubmission)
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="No such submission")
         await session.commit()
-        await session.refresh(row)
         return row
 
     return router
