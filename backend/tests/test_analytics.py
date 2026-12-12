@@ -483,3 +483,15 @@ def test_a_crawler_library_or_blank_agent_is_automated(ua):
 )
 def test_a_part_the_router_would_404_is_not_counted(part):
     assert normalise(body(path=f"{ITEM}/{part}")) is None
+
+
+def test_a_deeply_nested_body_is_dropped_not_raised():
+    assert normalise(b"[" * 1000) is None
+
+
+def test_a_recursion_error_while_parsing_is_dropped(monkeypatch):
+    def too_deep(raw):
+        raise RecursionError
+
+    monkeypatch.setattr("analytics.json.loads", too_deep)
+    assert normalise(b"[]") is None

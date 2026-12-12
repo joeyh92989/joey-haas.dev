@@ -12,7 +12,8 @@ a few seconds. Order of checks and answers:
 3. A filled honeypot or a token under MIN_AGE: 202, nothing stored.
 4. A request_id already stored: 202 (a retry or double-submit).
 5. The per-IP and site-wide daily caps: 429.
-6. INSERT ... ON CONFLICT (request_id) DO NOTHING: 202.
+6. INSERT ... ON CONFLICT (request_id) DO NOTHING: 202. A database error:
+   503 "unavailable", with only the error type logged.
 
 The IP is stored only as `cap_key(daily_salt(...))`, unlinkable after the UTC
 day. Neither the IP nor any submitted text is logged.
@@ -35,9 +36,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from analytics import cap_key, client_ip, daily_salt, is_automated
-from analytics_routes import _read_capped
 from daily_cap import DailyCap
 from models import PublicSubmission, SubmissionKind
+from request_body import read_capped
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,12 @@ TOKEN_VALUE = "submission-form"
 TOKEN_SALT = "submission-form"
 FIELDS = frozenset(
     {"kind", "title", "by_name", "message", "website", "token", "request_id"}
+)
+
+# Bidi overrides and isolates can reorder text on the admin screen. Other Cf
+# characters stay: U+200D (ZWJ) joins emoji sequences.
+BIDI_CONTROLS = frozenset(
+    chr(code) for code in (*range(0x202A, 0x202F), *range(0x2066, 0x206A))
 )
 
 Clock = Callable[[], datetime]
@@ -86,8 +93,15 @@ def _text(
     if multiline:
         value = value.replace("\r\n", "\n")
     value = value.strip()
+    try:
+        value.encode("utf-8")  # a lone surrogate would crash the insert
+    except UnicodeEncodeError:
+        return False
     for char in value:
-        if unicodedata.category(char) == "Cc" and not (multiline and char == "\n"):
+        category = unicodedata.category(char)
+        if category == "Cs" or char in BIDI_CONTROLS:
+            return False
+        if category == "Cc" and not (multiline and char == "\n"):
             return False
     if len(value) > limit:
         return False
@@ -122,12 +136,12 @@ def create_submissions_router(
         user_agent = request.headers.get("user-agent", "")
         if is_automated(user_agent):
             return accepted
-        raw = await _read_capped(request, MAX_BODY_BYTES)
+        raw = await read_capped(request, MAX_BODY_BYTES)
         if raw is None:
             return JSONResponse({"detail": "too large"}, status_code=413)
         try:
             data = json.loads(raw)
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             return _invalid()
         if not isinstance(data, dict) or not FIELDS.issuperset(data):
             return _invalid()
@@ -178,6 +192,8 @@ def create_submissions_router(
                     return accepted
                 if not cap.allow(ip_hash, day):
                     return JSONResponse({"detail": "limit"}, status_code=429)
+                # DO NOTHING covers the race the SELECT cannot: two concurrent
+                # POSTs with one request_id both pass it, and one insert loses.
                 await session.execute(
                     insert(PublicSubmission)
                     .values(
@@ -194,7 +210,7 @@ def create_submissions_router(
         except Exception as error:
             # The type only: the row's text and the IP stay out of the log.
             logger.warning("submission not stored: %s", type(error).__name__)
-            raise
+            return JSONResponse({"detail": "unavailable"}, status_code=503)
         return accepted
 
     return router

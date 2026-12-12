@@ -34,7 +34,6 @@ from analytics import (
     MAX_BODY_BYTES,
     RANGES,
     RETENTION_DAYS,
-    DailyCap,
     Stat,
     cap_key,
     client_ip,
@@ -48,10 +47,12 @@ from analytics import (
     visitor_hash,
 )
 from auth import session_admin
+from daily_cap import DailyCap
 from items import require_admin
 from misc_schemas import AdminSummaryOut, RollupOut
 from models import DailyStat, Item, PageView
 from public_outputs import PublicSiteStatsOut
+from request_body import read_capped
 
 logger = logging.getLogger(__name__)
 
@@ -69,16 +70,6 @@ Clock = Callable[[], datetime]
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
-
-
-async def _read_capped(request: Request, limit: int = MAX_BODY_BYTES) -> bytes | None:
-    """The body, or None once it passes `limit` bytes (read no further)."""
-    body = bytearray()
-    async for chunk in request.stream():
-        body += chunk
-        if len(body) > limit:
-            return None
-    return bytes(body)
 
 
 def _opted_out(request: Request) -> bool:
@@ -106,7 +97,7 @@ def create_track_router(
         # Before the cap, so a crawler spends none of an address's views.
         if is_automated(user_agent):
             return done
-        raw = await _read_capped(request)
+        raw = await read_capped(request, MAX_BODY_BYTES)
         event = normalise(raw) if raw is not None else None
         if event is None:
             return done

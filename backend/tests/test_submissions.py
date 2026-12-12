@@ -1,6 +1,8 @@
 """The public submissions route and its guards (submissions.py)."""
 
+import asyncio
 import json
+import logging
 import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -10,6 +12,7 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from itsdangerous import TimestampSigner
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 
 from analytics_routes import create_site_stats_router
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
@@ -424,7 +427,7 @@ async def test_no_public_read_returns_a_submitted_title(sessionmaker_for_test):
         )
         paths = [
             "/api/public/items",
-            "/api/public/diary",
+            "/api/public/diary?year=2026",
             "/api/public/stats",
             "/api/public/next",
             "/api/public/pick-for-me",
@@ -436,4 +439,122 @@ async def test_no_public_read_returns_a_submitted_title(sessionmaker_for_test):
         ]
         for path in paths:
             response = await client.get(path)
+            assert response.status_code == 200, path
             assert "Zyxwv" not in response.text, path
+
+
+# --- Failures and odd input. ----------------------------------------------
+
+
+async def test_a_database_error_is_503_and_logs_no_submitted_text(
+    sessionmaker_for_test, caplog
+):
+    marker = "Zyxwv Leaky Title"
+    clock = Clock()
+
+    class BrokenSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def scalar(self, *args, **kwargs):
+            return None
+
+        async def execute(self, statement, *args, **kwargs):
+            raise OperationalError(
+                "INSERT INTO public_submissions", {"title": marker}, Exception("down")
+            )
+
+        async def commit(self):
+            raise AssertionError("not reached")
+
+    def broken():
+        return BrokenSession()
+
+    caplog.set_level(logging.DEBUG)
+    async with client_for(broken, clock) as client:
+        token = await fresh_token(client, clock)
+        response = await send(client, payload(token, title=marker))
+    assert response.status_code == 503
+    assert response.json() == {"detail": "unavailable"}
+    assert marker not in caplog.text
+
+
+@pytest.mark.parametrize("field", ["title", "by_name", "message"])
+async def test_a_lone_surrogate_is_422_and_uses_no_cap_slot(
+    sessionmaker_for_test, field
+):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        body = payload(token, **{field: "bad \ud800 text"})
+        # json.dumps escapes the surrogate as \ud800, as a browser would send it.
+        assert (await send(client, body)).status_code == 422
+        assert await count(sessionmaker_for_test) == 0
+        for _ in range(5):  # all five slots are still free
+            assert (await send(client, payload(token))).status_code == 202
+    assert await count(sessionmaker_for_test) == 5
+
+
+@pytest.mark.parametrize("field", ["title", "by_name", "message"])
+@pytest.mark.parametrize("char", ["\u202e", "\u202a", "\u2066", "\u2069"])
+async def test_a_bidi_control_is_422(sessionmaker_for_test, field, char):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(
+            client, clock, sessionmaker_for_test, 0, **{field: f"ab{char}cd"}
+        )
+    assert response.status_code == 422
+
+
+async def test_an_emoji_zwj_sequence_is_stored(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await submit(
+            client,
+            clock,
+            sessionmaker_for_test,
+            1,
+            message="dev \U0001f469\u200d\U0001f4bb",
+        )
+    assert response.status_code == 202
+    assert (
+        await only_row(sessionmaker_for_test)
+    ).message == "dev \U0001f469\u200d\U0001f4bb"
+
+
+async def test_deeply_nested_json_is_422(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await send(client, None, raw="[" * 2000)
+    assert response.status_code == 422
+    assert response.json() == {"detail": "invalid"}
+    assert await count(sessionmaker_for_test) == 0
+
+
+async def test_two_concurrent_identical_posts_store_one_row(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        same = payload(token)
+        first, second = await asyncio.gather(send(client, same), send(client, same))
+    assert (first.status_code, second.status_code) == (202, 202)
+    assert await count(sessionmaker_for_test) == 1
+
+
+async def test_a_recursion_error_while_parsing_is_422(
+    sessionmaker_for_test, monkeypatch
+):
+    # A 2 KB body cannot reach RecursionError on Python 3.12 (the scanner's
+    # own limit is far deeper), so force the error json.loads can raise.
+    def too_deep(raw):
+        raise RecursionError
+
+    monkeypatch.setattr("submissions.json.loads", too_deep)
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        response = await send(client, None, raw="[]")
+    assert response.status_code == 422
+    assert await count(sessionmaker_for_test) == 0
