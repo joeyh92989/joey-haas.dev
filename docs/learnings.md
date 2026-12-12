@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-12-11 · lesson · Run the checks CI runs, over the whole tree, before a fix wave's push
+#903 went red twice on things a local pass missed: a fix-wave line `ruff format --check .` rejects (the fixer ran it on one file), and a new Send button 36 px high that `verify.spec.js`'s 44 px tap-target check on `/shelf/games` refuses. A new control on a public page runs `verify.spec.js -g "tap targets"`; a backend change runs `ruff format --check .` from `backend/`.
+PR #903
+
 ### 2026-12-11 · lesson · A re-raised DB error logs the visitor's text
 The submissions route logged only the error type and re-raised, but `errors.py` `json_errors` then logged the traceback, and SQLAlchemy's `DBAPIError` message carries the bound parameters. On a route that stores visitor text, answer 503 and do not re-raise; a test with a failing session asserts a marker title is absent from `caplog`.
 PR #902 · docs/planning/2026-12-11-recommend-a-game-design.md

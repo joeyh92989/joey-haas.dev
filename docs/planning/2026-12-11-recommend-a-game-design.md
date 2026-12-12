@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: architectural (first visitor-text write path, additive migration) + UI
 mode: auto
 ---
