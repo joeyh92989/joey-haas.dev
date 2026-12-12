@@ -246,6 +246,25 @@ describe('AdminSubmissions', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 
+  it.each([401, 403])(
+    'says the session ended when a decision is refused (%i)',
+    async (status) => {
+      stubApi({
+        decide: () => respond({ detail: 'Not authenticated' }, status),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      const celeste = (
+        await screen.findByRole('heading', { name: 'Celeste' })
+      ).closest('li')
+      await user.click(within(celeste).getByRole('button', { name: 'Approve' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Your session ended. Sign in again.',
+      )
+      expect(screen.queryByText(adminCopy.submissions.decideFailed)).toBeNull()
+    },
+  )
+
   it('says the same when the network fails', async () => {
     stubApi({
       decide: () => {

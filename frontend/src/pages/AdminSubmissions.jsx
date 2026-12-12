@@ -141,6 +141,12 @@ export default function AdminSubmissions() {
         refreshBadge()
         return
       }
+      if (refused(response)) {
+        // The session ended: say so (as the list read does), not "couldn't be saved".
+        setEnded(true)
+        setToast(null)
+        return
+      }
       if (!response.ok) {
         setActionError(adminCopy.submissions.decideFailed)
         return
