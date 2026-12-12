@@ -1767,3 +1767,53 @@ class ShelfListEntry(Base):
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class SubmissionKind(str, enum.Enum):
+    GAME = "game"
+    COMIC = "comic"
+    GUESTBOOK = "guestbook"
+
+
+class SubmissionStatus(str, enum.Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class PublicSubmission(Base):
+    """A visitor's suggestion or guestbook note (migration 0041), held for
+    moderation: nothing publishes until `status` is approved. `ip_hash` is the
+    daily-salted visitor hash, never a raw address. `request_id` is the
+    client's idempotency key, so a double-submit or a retry stores one row."""
+
+    __tablename__ = "public_submissions"
+    __table_args__ = (
+        Index("ix_public_submissions_status_created", "status", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[SubmissionKind] = _enum_column(
+        SubmissionKind, "submission_kind", nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    by_name: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    status: Mapped[SubmissionStatus] = mapped_column(
+        Enum(
+            SubmissionStatus,
+            name="submission_status",
+            values_callable=lambda e: [m.value for m in e],
+        ),
+        nullable=False,
+        default=SubmissionStatus.PENDING,
+        server_default=SubmissionStatus.PENDING.value,
+    )
+    ip_hash: Mapped[str] = mapped_column(String(32), nullable=False)
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), nullable=False, unique=True
+    )
+    created_at: Mapped[datetime] = _now_column()
+    decided_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

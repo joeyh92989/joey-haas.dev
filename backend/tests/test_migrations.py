@@ -106,6 +106,7 @@ def _diff_against_models(connection) -> list:
     before_laundry = version is not None and version < "0038"
     before_thresholds = version is not None and version < "0039"
     before_paid = version is not None and version < "0040"
+    before_submissions = version is not None and version < "0041"
     return [
         entry
         for entry in diff
@@ -125,7 +126,15 @@ def _diff_against_models(connection) -> list:
         and not (before_laundry and _is_laundry_addition(entry))
         and not (before_thresholds and _is_thresholds_addition(entry))
         and not (before_paid and _is_paid_addition(entry))
+        and not (before_submissions and _is_submissions_addition(entry))
     ]
+
+
+def _is_submissions_addition(entry) -> bool:
+    """The autogenerate entries for 0041's public_submissions table."""
+    if entry[0] == "add_table":
+        return entry[1].name == "public_submissions"
+    return entry[0] == "add_index" and entry[1].table.name == "public_submissions"
 
 
 def _is_paid_addition(entry) -> bool:
@@ -3129,6 +3138,57 @@ async def test_0040_cycle_matches_the_models_and_existing_garments_are_unpriced(
     assert down.returncode == 0, down.stderr
     async with clean_database.connect() as connection:
         assert await _paid_objects(connection) == (0, 0)
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0041: public_submissions (#870). -------------------------------
+
+
+async def _submission_objects(connection) -> tuple[int, int]:
+    table = await connection.scalar(
+        text(
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_name = 'public_submissions'"
+        )
+    )
+    types = await connection.scalar(
+        text(
+            "SELECT count(*) FROM pg_type "
+            "WHERE typname IN ('submission_kind', 'submission_status')"
+        )
+    )
+    return table, types
+
+
+@pytest.mark.asyncio
+async def test_0041_cycle_matches_the_models_and_defaults_to_pending(clean_database):
+    assert _alembic("upgrade", "0040").returncode == 0
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        assert await _submission_objects(connection) == (1, 2)
+        await connection.execute(
+            text(
+                "INSERT INTO public_submissions (kind, title, ip_hash, request_id) "
+                "VALUES ('game', 'Hades', 'abc', gen_random_uuid())"
+            )
+        )
+        row = (
+            await connection.execute(
+                text("SELECT status, decided_at, created_at FROM public_submissions")
+            )
+        ).one()
+        assert row.status == "pending"
+        assert row.decided_at is None
+        assert row.created_at is not None
+        await connection.execute(text("DELETE FROM public_submissions"))
+    down = _alembic("downgrade", "0040")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert await _submission_objects(connection) == (0, 0)
         assert await connection.run_sync(_diff_against_models) == []
     again = _alembic("upgrade", "head")
     assert again.returncode == 0, again.stderr
