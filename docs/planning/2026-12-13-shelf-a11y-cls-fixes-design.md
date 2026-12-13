@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: fix
 mode: auto
 ---
@@ -34,10 +34,15 @@ refactors; the year card; anything under `backend/`.
    focus-visible:outline-ring`, matching `FIELD_LOOK` / `buttonVariants`; copy the exact tokens
    those use) to `DAILY_PAST_INPUT`; `className="max-[700px]:min-h-11"` on the Go button.
 2. **#927** `role="alert"` on the missing paragraph.
-3. **#928** While `items === undefined`, render a placeholder that reserves the loaded layout's
-   height: a container with the same layout class and a `min-h` equal to the empty picker+result
-   layout at a 390 px viewport (measured, rounded up), holding the loading line. Desktop keeps
-   whatever height the same rule gives; it must not exceed the loaded layout.
+3. **#928** Real cause (measured with `layout-shift` entry sources): the one shift is
+   `RootLayout`'s one-line Suspense fallback ("Loading…") while the lazy `TasteMatch` chunk
+   loads, replaced by the whole page (the footer jumped from y=647 to y=1191 at 390 px). The
+   page's own loading state is rarely painted. Two reserves, both plain `min-h` steps:
+   - `App.jsx`: the `shelf/taste` route element gets its own `<Suspense>` with a one-line
+     fallback whose `min-h` steps (7 widths, breakpoints 340, 370, 540, 700, 860, 1070) stand in
+     for the header plus layout, tuned so the footer lands within a few px of the loaded page.
+   - `TasteMatch.jsx`: while `items === undefined` the loading line sits in a container whose
+     `min-h` (652 / 608 / 412 px at <700, <860, wider) matches the loaded layout.
 4. **#904** Replace `empty:hidden` with `empty:mt-0` so the empty line stays rendered (zero
    height: an empty `<p>` has no line box) and in the accessibility tree; no visual change.
 
@@ -45,6 +50,10 @@ refactors; the year card; anything under `backend/`.
 
 - My call: no mockup. Every change applies an existing design-system rule (44 px phone targets,
   the focus ring, alert for failures) or reserves space for content that already exists.
+- My call (#928): the route chunk is not imported eagerly (it would put the page in the entry
+  chunk, against `check-entry-chunk`); a route-level fallback reserves the height instead. The
+  heights are px steps because the header wraps with width; layout height changes at 700 px
+  (Tailwind's `max-[700px]` is strictly below 700), not 600 px as first assumed.
 - My call (#928): reserve height rather than draw skeleton shells. Same CLS result, less code, and
   no fake controls a screen reader could land on.
 - My call (#904): `empty:mt-0` keeps layout identical, so no visual baseline regeneration should be

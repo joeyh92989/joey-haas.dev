@@ -1,5 +1,9 @@
 # Learnings
 
+### 2026-12-13 · lesson · CLS on a lazy public route can be RootLayout's one-line Suspense fallback, not the page's own loading state
+/shelf/taste jumped 0.15 because the lazy chunk's fallback ("Loading…") was replaced by the full page; the page's own placeholder never painted. Read the `layout-shift` entry sources before reserving height, then give the route its own `<Suspense>` fallback with measured `min-h` steps. Tailwind's `max-[Npx]` is strictly below N.
+PR (this branch) · docs/planning/2026-12-13-shelf-a11y-cls-fixes-design.md
+
 ### 2026-12-11 · lesson · Agent reports say "pushed" and "green" before they are true; brief every CI step over the whole tree
 #736's review fixes were reported pushed, but the branch-guard hook had blocked a chained `cd … && git push`, so CI ran old code. Subagents also reported "checks are green" for local runs while GitHub showed none (#240, #241). Push with `git -C <worktree> push origin HEAD:<branch>`, confirm with `git rev-parse origin/<branch>`, read `gh pr checks` before every merge, and tell the brief not to claim CI is green. Name each CI step in the brief too (lint, `npm run format:check`, build, ruff, pinned route counts) and run it over the whole tree: #372, #175 and #346 went red on steps the agent skipped, and #903 went red twice on a fix-wave line `ruff format --check .` rejects (the fixer ran it on one file) and a new Send button 36 px high that `verify.spec.js`'s 44 px tap-target check on `/shelf/games` refuses. A new control on a public page runs `verify.spec.js -g "tap targets"`; a backend change runs `ruff format --check .` from `backend/`.
 PR #903 · PR #736 · PR #240 · PR #241 · PR #372
