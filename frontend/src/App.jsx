@@ -102,6 +102,32 @@ const EDITION_PART = /^ed-[1-9][0-9]{0,3}-[1-9][0-9]{0,3}(-[2-9][0-9]*)?$/
 const VOLUME_PART = /^vol-[1-9][0-9]{0,3}$/
 
 /**
+ * /shelf/taste with its own Suspense fallback, so RootLayout's one-line
+ * "Loading…" never paints for this route: the page's header and layout live
+ * in the lazy chunk, and the footer jumped ~550px when it arrived (#928). The
+ * min-h steps stand in for that header plus the layout, tuned against the
+ * loaded footer at each width; re-measure after a change to TasteMatch's
+ * header or layout. A component, not inline JSX, so its <Route> stays on one
+ * line for App.test.jsx's route count.
+ */
+function TasteMatchRoute() {
+  return (
+    <Suspense
+      fallback={
+        <p
+          className="muted min-h-[700px] max-[1070px]:min-h-[727px] max-[860px]:min-h-[920px] max-[700px]:min-h-[1000px] max-[540px]:min-h-[1056px] max-[370px]:min-h-[1112px] max-[340px]:min-h-[1138px]"
+          role="status"
+        >
+          Loading…
+        </p>
+      }
+    >
+      <TasteMatch />
+    </Suspense>
+  )
+}
+
+/**
  * /shelf/:id/:part: an issue's page for a canonical number, or a book's for a
  * canonical `ed-...` or `vol-...` slug, remounted per page. Anything else, a
  * leading zero or a stray suffix included, is NotFound rather than a second
@@ -183,29 +209,7 @@ export default function App() {
         <Route path="shelf/lists" element={<Lists />} />
         <Route path="shelf/lists/:slug" element={<ShelfList />} />
         <Route path="shelf/how" element={<HowItWorks />} />
-        <Route
-          path="shelf/taste"
-          element={
-            // Its own fallback, so RootLayout's one-line "Loading…" never
-            // paints for this route: the page's header and layout live in the
-            // lazy chunk, and the footer jumped ~550px when it arrived (#928).
-            // The min-h steps stand in for that header plus the layout, tuned
-            // against the loaded footer at each width; re-measure after a
-            // change to TasteMatch's header or layout.
-            <Suspense
-              fallback={
-                <p
-                  className="muted min-h-[700px] max-[1070px]:min-h-[727px] max-[860px]:min-h-[920px] max-[700px]:min-h-[1000px] max-[540px]:min-h-[1056px] max-[370px]:min-h-[1112px] max-[340px]:min-h-[1138px]"
-                  role="status"
-                >
-                  Loading…
-                </p>
-              }
-            >
-              <TasteMatch />
-            </Suspense>
-          }
-        />
+        <Route path="shelf/taste" element={<TasteMatchRoute />} />
         <Route path="shelf/year" element={<CurrentYear />} />
         <Route path="shelf/year/:year" element={<YearInReview />} />
         <Route path="shelf/journal/:month" element={<MonthInReview />} />
