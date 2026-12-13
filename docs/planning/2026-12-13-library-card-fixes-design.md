@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: fix
 mode: auto
 ---
@@ -71,8 +71,8 @@ download, under the epic's own entry).
 Files: `frontend/src/lib/libraryCard.js`, `frontend/src/lib/libraryCard.test.js`.
 
 Acceptance criteria:
-- A card for tags `[{group:'genre', tag:'rpg'}, {group:'setting', tag:'sci-fi'}]` (or whichever
-  groups hold those keys in `tagVocabulary.json`) draws their `tagWords` labels, not the keys; an
+- A card for tags `[{group:'play_style', tag:'rpg'}, {group:'setting', tag:'sci-fi'}]` (the game
+  vocabulary's groups for those keys) draws their `tagWords` labels, not the keys; an
   unknown key is drawn as itself.
 - On a maximal-content cover card, every take line's baseline is at or above
   `CARD_HEIGHT - PAD - 80`, and the last drawn take line ends with `…`.
