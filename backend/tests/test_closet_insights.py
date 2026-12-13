@@ -1,7 +1,7 @@
 """Closet insights (#839): the admin read route over wears, prices and stored plans."""
 
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -14,12 +14,14 @@ import closet_insights_routes
 import closet_routes
 from closet_insights_routes import create_closet_insights_router
 from models import (
+    ClosetDayOverride,
     Garment,
     GarmentCategory,
     GarmentProduct,
     GarmentProductSource,
     GarmentStatus,
     OutfitPlan,
+    OutfitPlanState,
     Wear,
 )
 
@@ -356,10 +358,26 @@ def body_with(
     return out
 
 
-async def plan(factory, days_ago, body, *, occasion="work", bike=False):
+async def plan(
+    factory,
+    days_ago,
+    body,
+    *,
+    occasion="work",
+    bike=False,
+    state=None,
+    planned_at=None,
+):
+    extra = {}
+    if state is not None:
+        extra["state"] = state
+    if planned_at is not None:
+        extra["planned_at"] = planned_at
     async with factory() as session:
         session.add(
-            OutfitPlan(day=ago(days_ago), occasion=occasion, bike=bike, body=body)
+            OutfitPlan(
+                day=ago(days_ago), occasion=occasion, bike=bike, body=body, **extra
+            )
         )
         await session.commit()
 
@@ -510,10 +528,10 @@ async def test_the_group_names_the_rule_that_cut_most_across_its_gaps(
 
 
 async def test_only_the_top_ten_gaps_are_listed(sessionmaker_for_test):
-    for n in range(12):
+    for n in range(12):  # one plan per day: a day counts once (#901)
         await plan(
             sessionmaker_for_test,
-            1,
+            n + 1,
             body_with(
                 occasion=f"occ{n:02d}",
                 slots={"top": {"stages": stages(("season", 0))}},
@@ -541,6 +559,70 @@ async def test_the_bands_are_derived_from_the_layer_rules():
         "50-61",
         "62+",
     ]
+
+
+# --- one plan per day (#901) ----------------------------------------------------
+
+
+def _short(low, occasion="work"):
+    return body_with(
+        low=low, occasion=occasion, slots={"top": {"stages": stages(("season", 1))}}
+    )
+
+
+async def _count(factory):
+    gaps = (await get(factory)).json()["gaps"]
+    return gaps["plans_read"], sum(g["count"] for g in gaps["rows"])
+
+
+async def test_an_override_that_flipped_the_bike_counts_only_the_effective_row(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        session.add(ClosetDayOverride(day=ago(1), occasion="work", bike=True))
+        await session.commit()
+    await plan(sessionmaker_for_test, 1, _short(40), occasion="work", bike=False)
+    await plan(sessionmaker_for_test, 1, _short(40), occasion="work", bike=True)
+    assert await _count(sessionmaker_for_test) == (1, 1)
+    rows = (await get(sessionmaker_for_test)).json()["gaps"]["rows"]
+    assert rows[0]["band"] == closet_insights_routes.band_for(40 - closet.BIKE_CHILL)
+
+
+async def test_a_worn_chip_row_wins_over_the_others(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:  # effective = work, no bike
+        session.add(ClosetDayOverride(day=ago(1), occasion="work", bike=False))
+        await session.commit()
+    await plan(sessionmaker_for_test, 1, _short(40), occasion="work")
+    await plan(
+        sessionmaker_for_test,
+        1,
+        _short(20, "dinner"),
+        occasion="dinner",
+        state=OutfitPlanState.WORN,
+    )
+    assert await _count(sessionmaker_for_test) == (1, 1)
+    rows = (await get(sessionmaker_for_test)).json()["gaps"]["rows"]
+    assert (rows[0]["occasion"], rows[0]["band"]) == ("dinner", "under 35")
+
+
+async def test_with_no_row_at_the_effective_key_the_latest_plan_counts_once(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        session.add(ClosetDayOverride(day=ago(1), occasion="weekend", bike=False))
+        await session.commit()
+    old = datetime(2026, 1, 1, tzinfo=UTC)
+    await plan(sessionmaker_for_test, 1, _short(40), occasion="work", planned_at=old)
+    await plan(
+        sessionmaker_for_test,
+        1,
+        _short(20, "dinner"),
+        occasion="dinner",
+        planned_at=old + timedelta(hours=1),
+    )
+    assert await _count(sessionmaker_for_test) == (1, 1)
+    rows = (await get(sessionmaker_for_test)).json()["gaps"]["rows"]
+    assert rows[0]["occasion"] == "dinner"
 
 
 # --- the query budget ------------------------------------------------------------
