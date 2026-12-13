@@ -183,6 +183,69 @@ describe('drawLibraryCard', () => {
   })
 })
 
+describe('drawLibraryCard fixes (#923, #924, #925)', () => {
+  const cover = { naturalWidth: 264, naturalHeight: 352 }
+  const fillTexts = (ctx) =>
+    ctx.calls.filter((c) => c[0] === 'fillText').map((c) => [c[1], c[3]])
+
+  it('draws tag labels, not keys, and keeps an unknown key as itself', () => {
+    const ctx = stubCtx()
+    const item = {
+      ...GAME,
+      tags: [
+        { group: 'play_style', tag: 'rpg' },
+        { group: 'setting', tag: 'sci-fi' },
+        { group: 'play_style', tag: 'not-a-tag' },
+      ],
+    }
+    drawLibraryCard(ctx, { item, theme: THEME, image: null })
+    expect(textsOf(ctx)).toContain('RPG · Sci-fi · not-a-tag')
+  })
+
+  it('keeps the take clear of the footer on a maximal cover card', () => {
+    const ctx = stubCtx()
+    const item = {
+      ...GAME,
+      title: 'Word '.repeat(30).trim(),
+      tags: [
+        { group: 'play_style', tag: 'rpg' },
+        { group: 'setting', tag: 'sci-fi' },
+        { group: 'play_style', tag: 'open-world' },
+        { group: 'tone', tag: 'cozy' },
+      ],
+      take: 'opinion '.repeat(60).trim(),
+    }
+    drawLibraryCard(ctx, { item, theme: THEME, image: cover })
+    const take = fillTexts(ctx).filter(([t]) => t.startsWith('opi'))
+    expect(take.length).toBeGreaterThan(0)
+    for (const [, y] of take)
+      expect(y).toBeLessThanOrEqual(CARD_HEIGHT - 72 - 80)
+    expect(take.at(-1)[0].endsWith('…')).toBe(true)
+  })
+
+  it('still draws a two-line take when there is room', () => {
+    const ctx = stubCtx()
+    const item = {
+      ...GAME,
+      platform: null,
+      year: null,
+      rating: null,
+      tags: [],
+      take: 'opinion '.repeat(60).trim(),
+    }
+    drawLibraryCard(ctx, { item, theme: THEME, image: cover })
+    const take = fillTexts(ctx).filter(([t]) => t.startsWith('opi'))
+    expect(take).toHaveLength(2)
+  })
+
+  it('falls back to the id in the footer when there is no slug', () => {
+    const ctx = stubCtx()
+    const item = { ...GAME, slug: undefined, id: 'abc' }
+    drawLibraryCard(ctx, { item, theme: THEME, image: null })
+    expect(textsOf(ctx)).toContain('joey-haas.dev/shelf/abc')
+  })
+})
+
 const IMG = { naturalWidth: 264, naturalHeight: 352 }
 const finish = (n, extra = {}) => ({
   title: `Game ${n}`,
