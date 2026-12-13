@@ -33,8 +33,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import closet
 import closet_routes
 from closet_insights_schemas import InsightsOut
+from closet_routes import load_profile, profile_out
+from closet_today_routes import effective
 from items import require_admin
-from models import Garment, GarmentProduct, GarmentStatus, OutfitPlan, Wear
+from models import (
+    ClosetDayOverride,
+    Garment,
+    GarmentProduct,
+    GarmentStatus,
+    OutfitPlan,
+    OutfitPlanState,
+    Wear,
+)
 
 TOP_N = 5
 GAP_ROWS = 10
@@ -277,17 +287,31 @@ def _half_up(total: int, count: int) -> int:
     return int((Decimal(total) / count).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
+def _one_per_day(day_rows: list[Any], key: tuple[str, bool]) -> Any:
+    """The row a day counts: worn, else at the effective key, else the latest
+    `planned_at` (the last also breaks ties among several worn rows)."""
+    worn = [r for r in day_rows if r.state == OutfitPlanState.WORN]
+    at_key = [r for r in day_rows if (r.occasion, r.bike) == key]
+    return max(worn or at_key or day_rows, key=lambda r: r.planned_at)
+
+
 async def read_gaps(session: AsyncSession, today: date) -> dict[str, Any]:
     """Short slots over the plans of the last 90 days (D3). A plan counts when
     its body has a funnel and a real forecast; the rest are `plans_skipped`
     (planned before #553, on the month's normals, or unreadable). Only the
     funnel, the low, the forecast flag and the occasion are selected. A bike
     plan is banded by the effective morning, `low - BIKE_CHILL`, as the picker
-    reads it (`closet.targets`)."""
+    reads it (`closet.targets`). A day can hold several rows (an override that
+    changed the key leaves the old one; every chip stores its own), so each day
+    counts once (#901): the worn row, else the one at the day's effective
+    (occasion, bike), else the latest `planned_at`."""
     weather = OutfitPlan.body["weather"]
     rows = (
         await session.execute(
             select(
+                OutfitPlan.day,
+                OutfitPlan.state,
+                OutfitPlan.planned_at,
                 OutfitPlan.occasion,
                 OutfitPlan.bike,
                 OutfitPlan.body["occasion"].label("body_occasion"),
@@ -300,6 +324,25 @@ async def read_gaps(session: AsyncSession, today: date) -> dict[str, Any]:
             )
         )
     ).all()
+    profile = profile_out(await load_profile(session))
+    overrides = {
+        o.day: o
+        for o in (
+            await session.scalars(
+                select(ClosetDayOverride).where(
+                    ClosetDayOverride.day > today - timedelta(days=GAP_DAYS),
+                    ClosetDayOverride.day <= today,
+                )
+            )
+        )
+    }
+    by_day: dict[date, list[Any]] = {}
+    for row in rows:
+        by_day.setdefault(row.day, []).append(row)
+    rows = [
+        _one_per_day(day_rows, effective(profile, overrides.get(day), day))
+        for day, day_rows in by_day.items()
+    ]
     read = skipped = 0
     groups: dict[tuple[str, str, str], dict[str, Any]] = {}
     for row in rows:
