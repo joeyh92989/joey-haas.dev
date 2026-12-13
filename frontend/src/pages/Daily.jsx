@@ -413,7 +413,12 @@ function PastDays({ today, archive }) {
         <span id="daily-past-range" className="muted">
           {copy.practice.range(dayLabel(DAILY_EPOCH), dayLabel(days[0]))}
         </span>
-        <Button type="submit" variant="outline" disabled={!valid}>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={!valid}
+          className="max-[700px]:min-h-11"
+        >
           {copy.practice.go}
         </Button>
       </form>

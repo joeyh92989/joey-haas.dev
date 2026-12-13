@@ -154,7 +154,7 @@ export default function RecommendGame() {
       <summary className={NEXT_SKIP_SUMMARY}>Recommend a game</summary>
       <p
         ref={statusLine}
-        className="muted mt-2 empty:hidden"
+        className="muted mt-2 empty:mt-0"
         role="status"
         tabIndex={-1}
       >
