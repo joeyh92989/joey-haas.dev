@@ -328,6 +328,18 @@ describe('RecommendGame', () => {
     expect(status).toHaveFocus()
   })
 
+  it('keeps the status line rendered while empty, not display:none (#904)', async () => {
+    route({ post: [] })
+    render(<RecommendGame />)
+    await open()
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+    // jsdom applies no Tailwind, so the guard is on the class: empty:hidden
+    // would take the line out of the accessibility tree while empty.
+    expect(status.className).not.toMatch(/empty:hidden/)
+    expect(status.className).toMatch(/empty:mt-0/)
+  })
+
   it('rejects a whitespace-only title with the fields copy', async () => {
     route({ post: [] })
     render(<RecommendGame />)

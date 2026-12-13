@@ -121,6 +121,13 @@ describe('TasteMatch page', () => {
     expect(screen.queryByRole('heading', { name: /^Your picks/ })).toBeNull()
   })
 
+  it('announces a missing snapshot as an alert (#927)', async () => {
+    renderAt('/shelf/taste', null)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /shelf is not available/,
+    )
+  })
+
   describe('empty', () => {
     it('invites three to five picks and shows nothing to compare', async () => {
       renderAt()

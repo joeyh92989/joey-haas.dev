@@ -374,11 +374,18 @@ export default function TasteMatch() {
       <SpineHeader />
       <PageHeader title={copy.title} lede={copy.lede} />
       {items === undefined ? (
-        <p className="mt-6 text-foreground" role="status">
-          {copy.loading}
-        </p>
+        // Reserve the loaded layout's height so the footer does not jump when
+        // the picker arrives (#928). Measured against the loaded page's footer
+        // (not the layout box, which sits 16px lower on a phone): 652px up to
+        // 699px wide, 608px up to 860px, 412px beyond. Re-measure if the
+        // layout changes.
+        <div className="mt-2 min-h-103 max-[860px]:min-h-152 max-[699px]:min-h-163">
+          <p className="mt-4 text-foreground" role="status">
+            {copy.loading}
+          </p>
+        </div>
       ) : items === null ? (
-        <p className="mt-6 text-foreground" role="status">
+        <p className="mt-6 text-foreground" role="alert">
           {copy.missing}
         </p>
       ) : (
