@@ -11,6 +11,8 @@
  * `renderLibraryCard`, which take their globals as arguments. Load it with
  * `import()` only, so its bytes stay out of every page chunk.
  */
+import { tagWords } from '../content/tags.js'
+import { itemKey } from './spinePaths.js'
 
 /** 4:5: fills a phone screen and is the common social portrait ratio. */
 export const CARD_WIDTH = 1080
@@ -20,6 +22,10 @@ const PAD = 72
 const COVER_W = 480
 const COVER_H = 640 // 3:4, the game cover ratio the item page uses.
 const ELLIPSIS = '…'
+const FOOTER_Y = CARD_HEIGHT - PAD - 24
+/** The lowest baseline the take may use: leaves clear air above the footer. */
+const TAKE_FLOOR = FOOTER_Y - 56
+const TAKE_STEP = 42
 
 /** The first family of a CSS font stack, unquoted: `'Inter', serif` -> Inter. */
 export function firstFamily(stack) {
@@ -118,8 +124,10 @@ function metaLine(item) {
 
 function tagList(item, limit) {
   return (item.tags ?? [])
-    .map((t) => t.tag)
-    .filter(Boolean)
+    .filter((t) => t.tag)
+    .map(
+      (t) => tagWords[item.type ?? 'game']?.[t.group]?.tags?.[t.tag] ?? t.tag,
+    )
     .slice(0, limit)
 }
 
@@ -242,12 +250,16 @@ export function drawLibraryCard(ctx, { item, theme, image }) {
   }
   if (item.take) {
     const takeFont = font(500, 30, theme.sans)
-    const lines = wrapText(measureWith(takeFont), item.take, innerW, 2)
+    // Only the lines whose baseline clears the footer; a cut take ends in '…'.
+    const maxLines = [y, y + TAKE_STEP].filter((b) => b <= TAKE_FLOOR).length
+    const lines = maxLines
+      ? wrapText(measureWith(takeFont), item.take, innerW, maxLines)
+      : []
     ctx.font = takeFont
     ctx.fillStyle = theme.text
     for (const line of lines) {
       ctx.fillText(line, cx, y)
-      y += 42
+      y += TAKE_STEP
     }
   }
 
@@ -256,11 +268,11 @@ export function drawLibraryCard(ctx, { item, theme, image }) {
   ctx.fillStyle = theme.text2
   const [footer] = wrapText(
     measureWith(ctx.font),
-    `joey-haas.dev/shelf/${item.slug}`,
+    `joey-haas.dev/shelf/${itemKey(item)}`,
     innerW,
     1,
   )
-  ctx.fillText(footer, cx, CARD_HEIGHT - PAD - 24)
+  ctx.fillText(footer, cx, FOOTER_Y)
 
   return hasCover ? 'cover' : 'coverless'
 }
