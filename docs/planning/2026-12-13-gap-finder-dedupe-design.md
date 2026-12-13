@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: fix
 mode: auto
 ---
@@ -35,7 +35,7 @@ Per day in the window keep exactly one row:
    (`closet_today_routes.py`, the rule the week view and Today use);
 3. else the row with the latest `planned_at`.
 
-Overrides for the window load in one extra query and the profile once, so the statement count
+Overrides for the window load in one extra query and the profile in another, so the statement count
 stays constant (the existing statement-count test is updated by the new constant, not removed).
 
 ```mermaid
