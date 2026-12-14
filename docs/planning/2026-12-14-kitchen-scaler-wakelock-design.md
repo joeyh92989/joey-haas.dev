@@ -109,3 +109,23 @@ Checked: `|0.375 − 1/3| = 0.0417`, so the old ±0.04 set rendered the cornbrea
 | 7 | Important | Glob path and `import: 'default'`; vacuous zero match | accepted |
 | 8 | Important | Validator gaps (null amount with max, duplicate step ids, Infinity, slug/filename) | accepted |
 | 9 | Minor | "Doesn't throw" can't catch bad values | accepted: output invariants asserted |
+
+Gate: final review (B-tier: 5+ code files) · `gemini-4-neon-high` · conversation `f6a378a9-9a9c-43ea-9d76-9ad9c2707a0a` ·
+verdict **fix first**. Every Important finding was checked against the code before acceptance; fixes in 0ef15156.
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| 1 | Important | Wake lock requests while hidden; a visible event during a pending request is dropped | accepted: no mount request when hidden; `pendingRetry` re-acquires on settle |
+| 2 | Important | A synchronous `request()` throw escapes and leaves `inFlight` stuck | accepted: try/catch, test |
+| 3 | Important | Checklist writes storage inside the state updater (StrictMode runs it twice) | accepted: write once outside the updater, StrictMode test |
+| 4 | Important | Three scaler tests pass with their rule deleted | accepted: discriminating cases added (15 g, 29 ml, ¼ cup, 1½ tsp, 1 kg) |
+| 5 | Important | Cornbread butter and sugar lack `gramsPerUnit` (metric shows ml) | accepted: 14.2 and 12.5 |
+| 6 | Important | Noodles: hot oil poured onto the wet sauce; "dried or fresh" weight | accepted: oil over aromatics first; "dried" |
+| 7 | Minor | StrictMode wake-lock test is weak | accepted: asserts two requests, `[true, false]` released |
+| 8 | Minor | Shipped-recipe test skips null amounts; `UNITS` duplicated | accepted |
+| 9 | Minor | `out()` unit typed `string` with a cast; negative `formatFraction` | accepted (type); noted (negative input, no caller) |
+| 10 | Minor | Herbs `scalable: false`; half an egg at 0.5x | accepted (herbs become a garnish); noted (egg) |
+
+Opus whole-branch review (stands in for the separate /code-review pass): approve, 3 Minor: promotion-after-rounding
+test gap (fixed with #4 above), checklist `write()` in the updater (fixed with #3), schema rejection tests assert only
+that an error came back (noted).
