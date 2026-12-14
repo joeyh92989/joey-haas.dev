@@ -102,7 +102,6 @@ function mockNext(state, picks = NO_PICKS) {
   // own `retry` keeps it.
   vi.mocked(useSnapshotThenLive).mockImplementation((name) => {
     // Called for both names on every render, in the same order.
-    // eslint-disable-next-line react-hooks/rules-of-hooks
     const [mine, setMine] = useState(state)
     if (name !== 'next') return picks
     if (state.retry) return state
