@@ -335,6 +335,63 @@ describe('AdminComic', () => {
     )
   })
 
+  it('relinking refreshes the issues through the comics route and syncs untouched fields', async () => {
+    const candidate = {
+      external_source: 'comicvine',
+      external_id: '555',
+      title: 'Waterworld Reboot',
+      year: 2001,
+      thumbnail_url: null,
+    }
+    const relinked = {
+      ...COMIC,
+      title: 'Waterworld Reboot',
+      external_id: '555',
+    }
+    let linked = false
+    const writes = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        const path = String(url)
+        const method = options.method ?? 'GET'
+        const ok = (body) => ({ ok: true, status: 200, json: async () => body })
+        if (method === 'GET') {
+          if (path.endsWith('/volumes')) return ok(books)
+          if (path.endsWith('/wall')) return ok(WALL)
+          if (path.includes('search-metadata')) return ok([candidate])
+          return ok(linked ? relinked : COMIC)
+        }
+        writes.push([method, path])
+        if (method === 'PATCH') linked = true
+        return ok(relinked)
+      }),
+    )
+    renderPage()
+    await userEvent.type(await screen.findByLabelText('Look up'), 'Waterworld')
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Waterworld Reboot/ }),
+    )
+    await waitFor(() =>
+      expect(writes.map((write) => write[1])).toContain(
+        '/api/comics/abc/refresh',
+      ),
+    )
+    expect(writes.map((write) => write[1])).not.toContain(
+      '/api/items/abc/refresh-metadata',
+    )
+    await waitFor(() =>
+      expect(screen.getByLabelText('Title')).toHaveValue('Waterworld Reboot'),
+    )
+  })
+
+  it('links each issue by the series slug, not its id', async () => {
+    stubApi({ item: { ...COMIC, slug: 'waterworld' } })
+    renderPage()
+    const link = await screen.findByRole('link', { name: /#1/ })
+    expect(link).toHaveAttribute('href', '/shelf/waterworld/1/')
+  })
+
   it('says so for a series not linked to Comic Vine', async () => {
     stubApi({ item: { ...COMIC, external_source: null, external_id: null } })
     renderPage()

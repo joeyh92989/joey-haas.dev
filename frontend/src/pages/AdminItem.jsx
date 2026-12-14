@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ITEM_DETAIL,
   ITEM_DETAIL_COVER,
@@ -250,6 +250,8 @@ export default function AdminItem() {
   const [runBusy, setRunBusy] = useState(false)
   const [savedAt, setSavedAt] = useState(null)
   const [relinking, setRelinking] = useState(false)
+  const [pinBusy, setPinBusy] = useState(false)
+  const pinGuard = useRef(false)
 
   /**
    * Returns rather than setting state, so the effect applies the result in a
@@ -460,8 +462,29 @@ export default function AdminItem() {
     setItem(updated)
   }
 
+  /**
+   * Pin and restore each re-read the item and apply it over the form, which
+   * closes over the item as of this render. Two overlapping would apply the
+   * older answer last, so one runs at a time.
+   */
+  async function guarded(task) {
+    if (pinGuard.current) return
+    pinGuard.current = true
+    setPinBusy(true)
+    try {
+      await task()
+    } finally {
+      pinGuard.current = false
+      setPinBusy(false)
+    }
+  }
+
   /** Pins (POST) or unpins (DELETE) this game as Up next. */
-  async function setPinned(method) {
+  function setPinned(method) {
+    return guarded(() => pinRequest(method))
+  }
+
+  async function pinRequest(method) {
     setError(null)
     try {
       const response = await apiFetch(pinPath(id, method), { method })
@@ -482,7 +505,11 @@ export default function AdminItem() {
   }
 
   /** Lets Play next suggest this game again, then re-reads the item. */
-  async function restoreToPlayNext() {
+  function restoreToPlayNext() {
+    return guarded(restoreRequest)
+  }
+
+  async function restoreRequest() {
     setError(null)
     try {
       const response = await apiFetch(`/api/picker/events/${id}/never`, {
@@ -604,6 +631,7 @@ export default function AdminItem() {
             <button
               type="button"
               className={SMALL}
+              disabled={pinBusy}
               onClick={() => setPinned('DELETE')}
             >
               {adminCopy.item.unpin}
@@ -614,6 +642,7 @@ export default function AdminItem() {
             <button
               type="button"
               className={SMALL}
+              disabled={pinBusy}
               onClick={() => setPinned('POST')}
             >
               {adminCopy.item.pinAsUpNext}
@@ -623,7 +652,12 @@ export default function AdminItem() {
         {item.play_next_excluded && (
           <p>
             <span className={MUTED}>{adminCopy.item.excludedFromPlayNext}</span>{' '}
-            <button type="button" className={SMALL} onClick={restoreToPlayNext}>
+            <button
+              type="button"
+              className={SMALL}
+              disabled={pinBusy}
+              onClick={restoreToPlayNext}
+            >
               {adminCopy.item.restore}
             </button>
           </p>
@@ -713,90 +747,92 @@ export default function AdminItem() {
               ))}
             </select>
 
-            <>
-              <label htmlFor="platform_id" className={LABEL}>
-                {adminCopy.item.platform}
-              </label>
-              <select
-                className={FIELD}
-                id="platform_id"
-                value={form.platform_id}
-                onChange={set('platform_id')}
-              >
-                <option value="">{adminCopy.item.unspecified}</option>
-                {PLATFORM_OPTIONS.map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+            {form.type === 'game' && (
+              <>
+                <label htmlFor="platform_id" className={LABEL}>
+                  {adminCopy.item.platform}
+                </label>
+                <select
+                  className={FIELD}
+                  id="platform_id"
+                  value={form.platform_id}
+                  onChange={set('platform_id')}
+                >
+                  <option value="">{adminCopy.item.unspecified}</option>
+                  {PLATFORM_OPTIONS.map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
 
-              <label htmlFor="physical_format" className={LABEL}>
-                {adminCopy.item.copyFormat}
-              </label>
-              <select
-                className={FIELD}
-                id="physical_format"
-                value={form.physical_format}
-                onChange={set('physical_format')}
-              >
-                <option value="">{adminCopy.item.notRecorded}</option>
-                {FORMAT_OPTIONS.map(([format, label]) => (
-                  <option key={format} value={format}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              {item.platform_id === SWITCH_2 && (
-                <RegistryLine item={item} onAdopted={applyServerItem} />
-              )}
+                <label htmlFor="physical_format" className={LABEL}>
+                  {adminCopy.item.copyFormat}
+                </label>
+                <select
+                  className={FIELD}
+                  id="physical_format"
+                  value={form.physical_format}
+                  onChange={set('physical_format')}
+                >
+                  <option value="">{adminCopy.item.notRecorded}</option>
+                  {FORMAT_OPTIONS.map(([format, label]) => (
+                    <option key={format} value={format}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                {item.platform_id === SWITCH_2 && (
+                  <RegistryLine item={item} onAdopted={applyServerItem} />
+                )}
 
-              {/* The code on a Switch 2 label decides the format; the server
+                {/* The code on a Switch 2 label decides the format; the server
                     refuses one that contradicts it. */}
-              <label htmlFor="cart_id" className={LABEL}>
-                {adminCopy.item.cartId}
-              </label>
-              <input
-                className={FIELD}
-                id="cart_id"
-                placeholder={adminCopy.item.cartIdPlaceholder}
-                value={form.cart_id}
-                onChange={set('cart_id')}
-              />
+                <label htmlFor="cart_id" className={LABEL}>
+                  {adminCopy.item.cartId}
+                </label>
+                <input
+                  className={FIELD}
+                  id="cart_id"
+                  placeholder={adminCopy.item.cartIdPlaceholder}
+                  value={form.cart_id}
+                  onChange={set('cart_id')}
+                />
 
-              <label htmlFor="region" className={LABEL}>
-                {adminCopy.item.region}
-              </label>
-              <input
-                className={FIELD}
-                id="region"
-                placeholder={adminCopy.item.regionPlaceholder}
-                maxLength={4}
-                value={form.region}
-                onChange={set('region')}
-              />
+                <label htmlFor="region" className={LABEL}>
+                  {adminCopy.item.region}
+                </label>
+                <input
+                  className={FIELD}
+                  id="region"
+                  placeholder={adminCopy.item.regionPlaceholder}
+                  maxLength={4}
+                  value={form.region}
+                  onChange={set('region')}
+                />
 
-              {CARTRIDGE_ERA_PLATFORMS.includes(Number(form.platform_id)) && (
-                <>
-                  <label htmlFor="completeness" className={LABEL}>
-                    {adminCopy.item.completeness}
-                  </label>
-                  <select
-                    className={FIELD}
-                    id="completeness"
-                    value={form.completeness}
-                    onChange={set('completeness')}
-                  >
-                    <option value="">{adminCopy.item.unspecified}</option>
-                    {COMPLETENESS_OPTIONS.map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              )}
-            </>
+                {CARTRIDGE_ERA_PLATFORMS.includes(Number(form.platform_id)) && (
+                  <>
+                    <label htmlFor="completeness" className={LABEL}>
+                      {adminCopy.item.completeness}
+                    </label>
+                    <select
+                      className={FIELD}
+                      id="completeness"
+                      value={form.completeness}
+                      onChange={set('completeness')}
+                    >
+                      <option value="">{adminCopy.item.unspecified}</option>
+                      {COMPLETENESS_OPTIONS.map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+              </>
+            )}
 
             <label htmlFor="acquired_at" className={LABEL}>
               {adminCopy.item.acquired}

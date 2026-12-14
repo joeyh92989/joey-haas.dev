@@ -258,13 +258,20 @@ export default function PlayNext() {
 
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), 3000)
+    // A read that is no longer the latest (a newer round, or the page gone)
+    // must not overwrite the list.
+    let cancelled = false
     fetchItems()
       .then((loaded) => {
+        if (cancelled) return
         setItems(loaded.items)
         setStatus(loaded.status)
       })
       .finally(() => clearTimeout(timer))
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [fetchItems, round])
 
   function retryLoad() {
@@ -664,7 +671,12 @@ export default function PlayNext() {
           </div>
           {picks.length > 0 && (
             <p className="play-next-reroll">
-              <button type="button" className={PLAY_BTN} onClick={reroll}>
+              <button
+                type="button"
+                className={PLAY_BTN}
+                disabled={busy}
+                onClick={reroll}
+              >
                 Reroll
               </button>
             </p>

@@ -2,6 +2,7 @@ import '@testing-library/jest-dom'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
+import { LOAD_ERROR } from '../content/status.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminDiscover, { emptyWords, rankingWords } from './AdminDiscover.jsx'
 import { adminCopy } from '../content/adminCopy.js'
@@ -460,5 +461,74 @@ describe('AdminDiscover', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('That didn’t load. Try again in a minute.')
     expect(document.body).not.toHaveTextContent('psycopg exploded')
+  })
+})
+
+// Generate's reload (#955).
+describe('generate and the reload after it (#955)', () => {
+  it('keeps a failed generate\u2019s error when the reload fails too', async () => {
+    let reads = 0
+    const calls = stubApi({
+      'POST /api/recommendations/generate': () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({ detail: 'Gemini is down' }),
+      }),
+      'GET /api/recommendations': () => {
+        reads += 1
+        if (reads > 1) return { ok: false, status: 500, json: async () => ({}) }
+        return { ok: true, status: 200, json: async () => DISCOVER }
+      },
+    })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Pick a' })
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: "Generate — uses one of today's Gemini requests",
+      }),
+    )
+    await waitFor(() => expect(reads).toBe(2))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', {
+          name: "Generate — uses one of today's Gemini requests",
+        }),
+      ).toBeEnabled(),
+    )
+    // The failed reload neither replaces the page nor the generate error.
+    expect(screen.getByRole('heading', { name: 'Pick a' })).toBeInTheDocument()
+    expect(screen.queryByText(LOAD_ERROR)).toBeNull()
+    expect(calls.length).toBeGreaterThan(0)
+  })
+
+  it('does not read again after the page is gone', async () => {
+    let release
+    stubApi({
+      'POST /api/recommendations/generate': () =>
+        new Promise((resolve) => {
+          release = () =>
+            resolve({
+              ok: true,
+              status: 200,
+              json: async () => ({
+                count: 1,
+                counts: { suggested: 1, dated_later: 0, digital: 0 },
+              }),
+            })
+        }),
+    })
+    const view = renderPage()
+    await screen.findByRole('heading', { name: 'Pick a' })
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: "Generate — uses one of today's Gemini requests",
+      }),
+    )
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    const before = fetch.mock.calls.length
+    view.unmount()
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(fetch.mock.calls.length).toBe(before)
   })
 })

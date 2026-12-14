@@ -1032,3 +1032,55 @@ describe('AdminItem playthroughs', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('AdminItem game-only fields (#971)', () => {
+  const GAME_ONLY = ['Platform', 'Copy format', 'Cart ID', 'Region']
+
+  it('shows the game-only fields on a game', async () => {
+    stubApi()
+    renderPage()
+    await screen.findByDisplayValue('Star Fox')
+    for (const label of GAME_ONLY) {
+      expect(screen.getByLabelText(new RegExp(label, 'i'))).toBeInTheDocument()
+    }
+  })
+
+  it.each(['movie', 'boardgame'])('hides them on a %s', async (type) => {
+    stubApi({ item: { ...ITEM, type } })
+    renderPage()
+    await screen.findByDisplayValue('Star Fox')
+    for (const label of GAME_ONLY) {
+      expect(screen.queryByLabelText(new RegExp(label, 'i'))).toBeNull()
+    }
+  })
+})
+
+describe('AdminItem pin and restore guards (#955)', () => {
+  it('ignores a second pin while the first is in flight', async () => {
+    const mock = stubApi()
+    const original = mock.getMockImplementation()
+    let release
+    mock.mockImplementation(async (url, options = {}) => {
+      if (String(url).includes('/pin')) {
+        await new Promise((resolve) => {
+          release = resolve
+        })
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ ...ITEM, pinned_at: '2026-09-23T20:00:00Z' }),
+        }
+      }
+      return original(url, options)
+    })
+    renderPage()
+    const pin = await screen.findByRole('button', { name: 'Pin as Up next' })
+    await userEvent.click(pin)
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    expect(pin).toBeDisabled()
+    await userEvent.click(pin)
+    release()
+    await screen.findByRole('button', { name: 'Unpin' })
+    expect(writeCalls(mock)).toHaveLength(1)
+  })
+})

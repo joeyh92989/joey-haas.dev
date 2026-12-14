@@ -345,6 +345,14 @@ describe('Comics', () => {
     expect(runTitles()).toHaveLength(4)
   })
 
+  it('moves focus to the search box when Clear filters removes itself (#958)', async () => {
+    mockComics({ data: COMICS, live: true, failed: false })
+    renderPage()
+    await userEvent.click(screen.getByRole('button', { name: /^Gaps/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByRole('searchbox')).toHaveFocus()
+  })
+
   it('keeps the run charts under an Overview heading', () => {
     mockComics({ data: COMICS, live: true, failed: false })
     renderPage()

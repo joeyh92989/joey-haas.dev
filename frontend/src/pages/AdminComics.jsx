@@ -55,9 +55,11 @@ import {
   bookFigures,
   chipCounts,
   filterComics,
+  kindSummary,
   publishersByCount,
   searchComics,
   sortComics,
+  titleQualifiers,
 } from '../lib/comics.js'
 import {
   activeFilterCount,
@@ -112,11 +114,14 @@ function asRow(item) {
   const run = item.comic_run ?? {}
   return {
     item_id: item.id,
+    item_slug: item.slug,
     title: item.title,
     publisher: item.creator,
     year: item.year,
     cover_url: item.cover_url,
     status: item.status,
+    // The run summary carries it once the API does; the public row has it.
+    caught_up: Boolean(run.caught_up),
     rating: item.rating,
     following: Boolean(item.following),
     wanted: item.owned_format === 'none',
@@ -271,6 +276,7 @@ export default function AdminComics() {
   const [publisher, setPublisher] = useState(null)
   const [picked, setPicked] = useState(() => noTags('comic'))
   const [query, setQuery] = useState('')
+  const searchField = useRef(null)
   const loadSeq = useRef(0)
   // After a delete, focus moves to the grid rather than falling to the body
   // (the Games page does the same).
@@ -304,17 +310,15 @@ export default function AdminComics() {
     setStatus(result.status)
   }, [fetchItems])
 
+  // The first read goes through load() too, so a slow one can never overwrite
+  // a newer reload; leaving the page invalidates whatever is in flight.
   useEffect(() => {
-    let live = true
-    fetchItems().then((result) => {
-      if (!live) return
-      setItems(result.items)
-      setStatus(result.status)
-    })
+    load()
+    const seq = loadSeq
     return () => {
-      live = false
+      seq.current += 1
     }
-  }, [fetchItems])
+  }, [load])
 
   /**
    * A write that reports its own failure in words and reloads on success.
@@ -329,14 +333,15 @@ export default function AdminComics() {
         setError(failure)
         return false
       }
+      // Busy until the reload lands, or a second click races it.
+      await load()
+      return true
     } catch {
       setError(ACTION_ERROR)
       return false
     } finally {
       setBusy(false)
     }
-    await load()
-    return true
   }
 
   function setPublic(row, isPublic) {
@@ -430,13 +435,12 @@ export default function AdminComics() {
         return
       }
       setRefreshResult(await response.json())
+      await load()
     } catch {
       setError(ACTION_ERROR)
-      return
     } finally {
       setRefreshing(false)
     }
-    await load()
   }
 
   const rows = items.filter((item) => item.type === 'comic').map(asRow)
@@ -582,6 +586,13 @@ export default function AdminComics() {
   // Numbered over every series, private included, so a filter never
   // renumbers; a number here can differ from the same series' public one.
   const numbers = catalogueNumbers(rows, (row) => row.item_id)
+  // The public page's card parity: same-title series carry what tells them
+  // apart, and a grid with volume or single-book lines reserves them.
+  const qualifiers = titleQualifiers(rows)
+  const reserve = rows.some((row) => {
+    const { kind, volumes } = kindSummary(row)
+    return volumes || kind === 'single_book'
+  })
   const publishers = publishersByCount(rows)
   const publisherOptions =
     publisher && !publishers.some((entry) => entry.publisher === publisher)
@@ -629,6 +640,8 @@ export default function AdminComics() {
   function clearAll() {
     changeFilters({})
     setQuery('')
+    // Clear filters unmounts itself; focus would fall to the body.
+    searchField.current?.focus()
   }
 
   return (
@@ -667,6 +680,7 @@ export default function AdminComics() {
           <label className={SHELF_BAR_SEARCH}>
             <span className="visually-hidden">{copy.search}</span>
             <Input
+              ref={searchField}
               type="search"
               placeholder={copy.search}
               value={query}
@@ -723,12 +737,14 @@ export default function AdminComics() {
           <PosterGrid
             items={visibleRows.map((row) => ({
               id: row.item_id,
+              slug: row.item_slug,
               type: 'comic',
               title: row.title,
               year: row.year,
               creator: row.publisher,
               cover_url: row.cover_url,
               status: row.status,
+              caught_up: row.caught_up,
               rating: row.rating,
               is_public: row.is_public,
               row,
@@ -745,8 +761,13 @@ export default function AdminComics() {
                 }
                 number={numbers.get(item.id)}
                 stacked
-                run={<ComicCardRun row={item.row} />}
-                statusLabels={copy.status}
+                run={<ComicCardRun row={item.row} reserve={reserve} />}
+                qualifier={
+                  qualifiers.size > 0
+                    ? (qualifiers.get(item.row.item_id) ?? '')
+                    : undefined
+                }
+                statusLabels={{ ...copy.status, caughtUp: copy.caughtUp }}
                 actions={() => (
                   <ComicActions
                     row={item.row}
