@@ -34,12 +34,6 @@ import {
 /** Got it and Skip take a whole issue number; "1.5" or "Annual" do not. */
 const WHOLE_NUMBER = /^\d+$/
 
-/** A 409's own words: errorMessage words every 409 as a running refresh. */
-async function detailOf(response, fallback) {
-  const body = await response.json().catch(() => null)
-  return typeof body?.detail === 'string' ? body.detail : fallback
-}
-
 /** The new-item form, prefilled from a Comic Vine volume (spec, section 4). */
 function ownLink(result) {
   if (result.item_id) {
@@ -118,11 +112,10 @@ function SeriesSearch({ onFollowChange }) {
       })
       if (!response.ok) {
         const fallback = `Couldn’t ${action} ${result.title}.`
-        setError(
-          response.status === 409
-            ? `${result.title}: ${await detailOf(response, fallback)}`
-            : await errorMessage(response),
-        )
+        // A 409 is the route's own answer, named for its series; anything
+        // else reads as errorMessage words it (conflictFallback is 409-only).
+        const why = await errorMessage(response, { conflictFallback: fallback })
+        setError(response.status === 409 ? `${result.title}: ${why}` : why)
         return null
       }
       return await response.json()
@@ -367,9 +360,9 @@ export default function AdminPullList() {
       )
       if (!response.ok) {
         setError(
-          response.status === 409
-            ? await detailOf(response, `Couldn’t ${action} ${name}.`)
-            : await errorMessage(response),
+          await errorMessage(response, {
+            conflictFallback: `Couldn’t ${action} ${name}.`,
+          }),
         )
         return
       }

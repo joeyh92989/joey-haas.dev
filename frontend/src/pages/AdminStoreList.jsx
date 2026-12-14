@@ -168,10 +168,11 @@ export default function AdminStoreList() {
         { method: 'POST' },
       )
       if (response.status === 409) {
-        // errorMessage words every 409 as a running refresh; here it is the
-        // suggestion's own answer ("Already on your shelf"), so it stays off.
-        const body = await response.json().catch(() => ({}))
-        setError(`${entry.title}: ${body.detail ?? 'already answered'}`)
+        // The suggestion's own answer ("Already on your shelf"), not the lock.
+        const why = await errorMessage(response, {
+          conflictFallback: 'already answered',
+        })
+        setError(`${entry.title}: ${why}`)
         return
       }
       if (!response.ok) {

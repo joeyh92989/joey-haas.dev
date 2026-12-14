@@ -439,14 +439,11 @@ export default function AdminCollection() {
       if (!response.ok) {
         // A 409 is the server explaining a rule, such as the favourites
         // cap, in words worth showing; anything else gets the generic line.
-        const detail =
+        setError(
           response.status === 409
-            ? await response
-                .json()
-                .then((payload) => payload?.detail)
-                .catch(() => null)
-            : null
-        setError(typeof detail === 'string' ? detail : failure)
+            ? await errorMessage(response, { conflictFallback: failure })
+            : failure,
+        )
         return
       }
     } catch {

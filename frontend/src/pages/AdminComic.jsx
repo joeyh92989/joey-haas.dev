@@ -32,7 +32,7 @@ import {
   SMALL,
   TEXTAREA,
 } from '../components/adminDataClasses.js'
-import { apiFetch } from '../lib/api.js'
+import { apiFetch, errorMessage } from '../lib/api.js'
 import { restoreSeries, setMark, toggleSkip } from '../lib/comicEdits.js'
 import { expandRanges } from '../lib/comics.js'
 import { itemPath } from '../lib/spinePaths.js'
@@ -263,11 +263,13 @@ export default function AdminComic() {
         body: JSON.stringify(changes),
       })
       if (!response.ok) {
-        const detail =
-          response.status === 409 || response.status === 422
-            ? await detailOf(response)
-            : null
-        setError(detail ?? 'Couldn’t save those changes.')
+        const fallback = 'Couldn’t save those changes.'
+        if (response.status === 409) {
+          setError(await errorMessage(response, { conflictFallback: fallback }))
+          return
+        }
+        const detail = response.status === 422 ? await detailOf(response) : null
+        setError(detail ?? fallback)
         return
       }
       const updated = await response.json()
