@@ -1,5 +1,9 @@
 ---
-status: planned
+type: spike-findings
+status: done
+issue: 911
+epic: 910
+pr: 920
 kind: UI / UX (new static public pages + Cook Mode)
 mode: gated
 ---
@@ -128,6 +132,23 @@ Decisions, validated schema, and prototype notes from spike #911. Line numbers a
 
 1. **Initial recipes:** Do you want to provide 3–5 of your own favorite recipes to seed `/kitchen`, or should we start with 3 clean starter recipes you can swap out later?
 2. **Navigation placement:** Should `Kitchen` live in the `More` menu (`navMore.js`) and footer (like `Now` and `Daily game`), or in the top-level primary nav bar?
+
+### D4 answers (auto run, 2026-12-14, my call)
+
+1. **Seed recipes:** start with 3 clean starter recipes (the three named in D2), written plainly so Joey can swap
+   in his own later; the format is the deliverable, not the recipes.
+2. **Navigation:** the `More` menu and the footer, like `Now` and `Daily game`. The primary nav stays as it is.
+
+## Second opinion
+
+Gate: spike findings · reviewer **Claude Opus 5.5** (the doc was written by Antigravity/Gemini, so the cross-model
+read is Claude's) · verdict **ship as is, with one correction**.
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| 1 | Important | The exit criteria ("validated JSON schema for 3 real recipes", "working serving scaler and Wake Lock micro-prototype") are met on paper only: the PR holds no recipe JSON, scaler or prototype | accepted: story 1 must ship the 3 recipes validated against the schema in a test, and story 2 the hook with its test suite; their acceptance criteria say so |
+| 2 | Minor | Claims checked on `main` (b305df5b+): `render.yaml` Permissions-Policy leaves `screen-wake-lock` unrestricted; `STATIC_PAGES`, `prerender-lib.mjs` `slash: true` (309, 344), `analytics.py` `_EXACT_PATHS`/`_PATTERNS` exist | noted: confirmed |
+| 3 | Minor | Metric rounding example "235 ml or 240 ml" is ambiguous; the rule (>= 100 to nearest 5) gives 235 | noted: story 1's tests pin 236.6 ml -> 235 ml |
 
 ## Stories (sub-issues of #910, in build order)
 
