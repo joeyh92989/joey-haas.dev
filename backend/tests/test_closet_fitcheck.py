@@ -8,7 +8,9 @@ replaced."""
 from __future__ import annotations
 
 import asyncio
+import base64
 import dataclasses
+import io
 import json
 import threading
 import time
@@ -21,6 +23,7 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from PIL import Image as PILImage
 from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -253,6 +256,7 @@ async def test_a_colour_the_product_does_not_offer_is_422(
     async with client_for(sessionmaker_for_test, provider) as client:
         response = await client.post(URL, json={"url": MULTI, "colour": "999"})
     assert response.status_code == 422
+    assert response.json()["detail"] == "That color is not one this link offers"
     assert network["fetch"] == [] and provider.calls == []
 
 
@@ -304,6 +308,8 @@ async def test_a_colour_with_no_image_is_no_photo(sessionmaker_for_test, network
     assert body["message"].startswith("Could not read the photo: ")
     assert (body["piece"], body["fits"], body["weather"]) == (None, [], None)
     assert body["colour"] == first["external_id"]
+    assert body["message"] == "Could not read the photo: this color has no picture"
+    assert body["photo"] is None
     assert provider.calls == []
 
 
@@ -315,7 +321,8 @@ async def test_a_product_with_no_colours_says_so_not_that_a_colour_has_no_pictur
         body = (await client.post(URL, json={"url": NOCOLOUR})).json()
     assert body["state"] == "no_photo"
     assert body["colour"] is None
-    assert body["message"] == "Could not read the photo: this link lists no colour"
+    assert body["message"] == "Could not read the photo: this link lists no color"
+    assert body["photo"] is None
     assert provider.calls == []
 
 
@@ -359,6 +366,7 @@ async def test_a_photo_that_cannot_be_fetched_is_no_photo_in_fixed_words(
         "Could not read the photo: the store's photo could not be fetched"
     )
     assert "404" not in body["message"]
+    assert body["photo"] is None
     # The original text and the host are logged, never the path.
     logged = " ".join(r.getMessage() for r in caplog.records)
     assert "the store answered 404" in logged and "cdn.test" in logged
@@ -385,6 +393,7 @@ async def test_an_image_that_cannot_be_decoded_is_no_photo(
         "Could not read the photo: the store's photo could not be read"
     )
     assert "Traceback" not in body["message"]
+    assert body["photo"] is None
     assert (body["piece"], body["fits"]) == (None, [])
     assert provider.calls == []
 
@@ -412,6 +421,7 @@ async def test_a_tag_that_fails_or_is_unusable_is_no_photo(
     assert body["message"].startswith("Could not read the photo: ")
     assert expected in body["message"]
     assert "GEMINI_API_KEY" not in body["message"]
+    assert body["photo"].startswith("data:image/webp;base64,")  # the decode worked
     assert (body["piece"], body["fits"], body["weather"]) == (None, [], None)
     assert body["colour"] == "11"
 
@@ -581,6 +591,42 @@ async def test_a_tagged_photo_is_read_with_the_stores_title_and_colour(
     assert [f["occasion"] for f in body["fits"]] == ["office", "weekend"]
     assert network["fetch"] == [RED]
     assert len(provider.calls) == 1 and provider.calls[0][1] == 1
+
+
+def _decoded(photo: str) -> bytes:
+    prefix = "data:image/webp;base64,"
+    assert photo.startswith(prefix)
+    return base64.b64decode(photo[len(prefix) :], validate=True)
+
+
+async def test_a_read_answers_a_small_webp_photo(sessionmaker_for_test, network):
+    async with client_for(sessionmaker_for_test, FakeProvider(tagged())) as client:
+        body = (await client.post(URL, json={"url": MULTI})).json()
+    assert body["state"] == "read"
+    assert len(body["photo"]) <= closet_fitcheck_routes.FIT_PHOTO_MAX_BYTES * 2
+    raw = _decoded(body["photo"])
+    assert len(raw) <= 24_000
+    with PILImage.open(io.BytesIO(raw)) as image:
+        assert image.format == "WEBP"
+        assert max(image.size) <= 160
+
+
+async def test_a_photo_over_the_byte_cap_is_sent_as_null(
+    sessionmaker_for_test, monkeypatch, caplog
+):
+    monkeypatch.setattr(closet_fitcheck_routes, "FIT_PHOTO_MAX_BYTES", 10)
+    caplog.set_level("INFO")
+    async with client_for(sessionmaker_for_test, FakeProvider(tagged())) as client:
+        body = (await client.post(URL, json={"url": MULTI})).json()
+    assert body["state"] == "read"
+    assert body["photo"] is None
+    assert any("photo not sent" in r.getMessage() for r in caplog.records)
+
+
+async def test_a_refused_link_has_no_photo(sessionmaker_for_test, network):
+    async with client_for(sessionmaker_for_test, FakeProvider()) as client:
+        body = (await client.post(URL, json={"url": REFUSED})).json()
+    assert (body["state"], body["photo"]) == ("refused", None)
 
 
 async def test_a_store_colour_that_names_no_family_keeps_the_models(

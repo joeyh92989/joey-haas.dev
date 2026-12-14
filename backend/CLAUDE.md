@@ -242,7 +242,13 @@ only while its item is public. Admin routes stay keyed by id.
   ("A fit check is already running; try again in a moment") checked before any network
   call; the photo decode runs behind a module-level `Semaphore(1)` (one at a time); the
   store's photo above `REMOTE_MAX_PIXELS` (16 MP, `make_thumbnail(max_pixels=)`) is refused
-  from its header and is `no_photo`. A fetch failure is the fixed fragment "the store's photo
+  from its header and is `no_photo`. `photo` (required, nullable) is the photo it read: the 400px
+  thumbnail shrunk with `closet_images.resize_webp` to `FIT_PHOTO_EDGE` (160px), sent as a
+  `data:image/webp;base64,` URL only when at most `FIT_PHOTO_MAX_BYTES` (24,000; else null and an
+  info log), because the CSP's `img-src` allows `data:` but not store hosts. It is set on `read`
+  and on a `no_photo` whose decode worked (tag failed); null on `refused`, fetch or decode
+  failure, no colour or no image. User-facing wording is American ("color"); code names keep
+  `colour`. A fetch failure is the fixed fragment "the store's photo
   could not be fetched" (the original text and host are logged); a `refused` message is the
   resolver's sentence about the owner's own link, kept as it is.
   Overlap and gap (#843), both `null` on `refused` and `no_photo`. `overlap`: the active pieces
