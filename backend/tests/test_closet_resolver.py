@@ -485,6 +485,16 @@ async def test_unsafe_links_are_kept_and_nothing_is_asked(url, code):
 
 
 @pytest.mark.asyncio
+async def test_a_malformed_link_is_invalid_and_never_raises():
+    found = await resolve("https://[bad")
+    assert found.code == "invalid"
+    assert found.product is None
+    assert found.message == (
+        "That is not a link that can be read; the link is kept as typed"
+    )
+
+
+@pytest.mark.asyncio
 async def test_a_host_that_resolves_privately_is_refused():
     async def private(host):
         return ["93.184.216.34", "10.0.0.5"]

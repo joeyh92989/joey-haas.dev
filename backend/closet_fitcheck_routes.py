@@ -59,6 +59,11 @@ def _reason(message: str | None) -> str:
     return text.strip()
 
 
+def _lower_first(text: str) -> str:
+    """A sentence as a fragment after `NO_PHOTO`."""
+    return text[:1].lower() + text[1:]
+
+
 def pick_colour(product: Product, wanted: str | None) -> Colour | None:
     """The colour asked for (None when the product does not offer it), else
     the first colour with an image, else the first colour; None when the
@@ -110,7 +115,9 @@ def occasions_for(week: list[str], piece: closet.Piece) -> list[str]:
 
 def typed_read(piece: closet.Piece) -> closet.WeatherRead:
     """Dry, typed, in the middle of the piece's warmth band."""
-    temp = BAND_MIDDLE[piece.warmth or 3]
+    if piece.warmth is None:
+        raise ValueError("a typed read needs the piece's warmth")
+    temp = BAND_MIDDLE[piece.warmth]
     return closet.WeatherRead(
         low=temp, high=temp, wet=False, snow=False, forecast=False, typed=True
     )
@@ -195,8 +202,10 @@ def create_closet_fitcheck_router(
         try:
             data = await fetch_image(image_url)
             thumbnail = await asyncio.to_thread(make_thumbnail, data)
-        except (ImageFetchError, ClosetImageError) as error:
+        except ImageFetchError as error:
             return None, str(error)
+        except ClosetImageError:
+            return None, "the store's photo could not be read"
         try:
             payload = await provider.complete_json(
                 closet_tag.build_prompt(1),
@@ -206,7 +215,7 @@ def create_closet_fitcheck_router(
             attributes = closet_tag.validate(payload, 1)[0].attributes
         except LLMError as error:
             logger.warning("closet fit-check tag failed: %s", error)
-            return None, _failure_note(str(error))
+            return None, _lower_first(_failure_note(str(error)))
         except closet_tag.TagBatchError:
             return None, "the model couldn’t tell what the photo shows"
         if attributes.get("warmth") is None or attributes.get("formality") is None:
@@ -260,11 +269,12 @@ def create_closet_fitcheck_router(
             colour=chosen.external_id if chosen else None,
         )
         if chosen is None or not chosen.image_url:
-            return {
-                **answer,
-                "state": "no_photo",
-                "message": f"{NO_PHOTO}this colour has no picture",
-            }
+            why = (
+                "this link lists no colour"
+                if chosen is None
+                else "this colour has no picture"
+            )
+            return {**answer, "state": "no_photo", "message": f"{NO_PHOTO}{why}"}
         attributes, why = await tag(provider, chosen.image_url)
         if attributes is None:
             return {**answer, "state": "no_photo", "message": f"{NO_PHOTO}{why}"}

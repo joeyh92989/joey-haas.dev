@@ -802,7 +802,14 @@ def normalise(url: str) -> str:
 async def resolve(url: str, *, fetcher: Fetcher | None = None) -> Resolution:
     """Reads one product link; see the module doc. Never raises for a store's
     behaviour. Pass a `fetcher` to share robots across several links."""
-    url = normalise(url)
+    try:
+        url = normalise(url)
+    except ValueError:  # urlsplit: "https://[bad"
+        return Resolution(
+            url.strip(),
+            code="invalid",
+            message="That is not a link that can be read; the link is kept as typed",
+        )
     try:
         async with asyncio.timeout(DEADLINE_SECONDS):
             if fetcher is not None:

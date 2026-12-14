@@ -272,3 +272,10 @@ async def test_a_malformed_redirect_location_is_an_image_error_not_a_crash():
                 resolver=public,
                 throttle=None,
             )
+
+
+@pytest.mark.asyncio
+async def test_a_host_that_cannot_be_idna_encoded_does_not_resolve():
+    # The default resolver: the IDNA error is raised before any lookup.
+    with pytest.raises(ImageFetchError, match="does not resolve"):
+        await seed_image.check_url("https://a..b.com/x.jpg")

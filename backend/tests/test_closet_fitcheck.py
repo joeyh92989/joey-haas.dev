@@ -52,6 +52,7 @@ DUER = "https://www.duer.com/products/no-sweat-athletic-taper-chestnut"
 MULTI = "https://small-brand.test/products/test-crew"
 NOIMG = "https://small-brand.test/products/no-image-first"
 NOCOLOUR = "https://small-brand.test/products/pattern"
+BADHOST = "https://small-brand.test/products/bad-photo-host"
 PIPE = "https://one-per-colour.test/products/shirt-cocoa"
 REFUSED = "https://refuses.test/products/x"
 RED = "https://cdn.test/red.jpg"
@@ -89,6 +90,11 @@ def answers() -> dict[str, cr.Product]:
         multi, colours=(dataclasses.replace(red, image_url=None), blue)
     )
     return {
+        NOCOLOUR: dataclasses.replace(multi, colours=()),
+        BADHOST: dataclasses.replace(
+            multi,
+            colours=(dataclasses.replace(red, image_url="https://a..b.com/x.jpg"),),
+        ),
         ML: parsed(recorded("marinelayer"), ML),
         DUER: parsed(recorded("duer"), DUER),
         MULTI: parsed(shopify(), MULTI),
@@ -289,6 +295,46 @@ async def test_a_colour_with_no_image_is_no_photo(sessionmaker_for_test, network
     assert provider.calls == []
 
 
+async def test_a_product_with_no_colours_says_so_not_that_a_colour_has_no_picture(
+    sessionmaker_for_test, network
+):
+    provider = FakeProvider(tagged())
+    async with client_for(sessionmaker_for_test, provider) as client:
+        body = (await client.post(URL, json={"url": NOCOLOUR})).json()
+    assert body["state"] == "no_photo"
+    assert body["colour"] is None
+    assert body["message"] == "Could not read the photo: this link lists no colour"
+    assert provider.calls == []
+
+
+async def test_a_malformed_product_link_is_refused_not_500(
+    sessionmaker_for_test, monkeypatch
+):
+    monkeypatch.setattr(closet_fitcheck_routes, "resolve", cr.resolve)
+    async with client_for(sessionmaker_for_test, FakeProvider()) as client:
+        response = await client.post(URL, json={"url": "https://[bad"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["state"] == "refused"
+    assert body["message"] == "That is not a link that can be read"
+
+
+async def test_a_photo_host_that_cannot_be_encoded_is_no_photo_not_500(
+    sessionmaker_for_test, monkeypatch
+):
+    monkeypatch.setattr(closet_fitcheck_routes, "fetch_image", fetch_image)
+    provider = FakeProvider(tagged())
+    async with client_for(sessionmaker_for_test, provider) as client:
+        response = await client.post(URL, json={"url": BADHOST})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["state"] == "no_photo"
+    assert (
+        body["message"] == "Could not read the photo: the photo's host does not resolve"
+    )
+    assert provider.calls == []
+
+
 async def test_a_photo_that_cannot_be_fetched_is_no_photo(
     sessionmaker_for_test, network
 ):
@@ -316,7 +362,9 @@ async def test_an_image_that_cannot_be_decoded_is_no_photo(
     body = response.json()
     assert response.status_code == 200
     assert body["state"] == "no_photo"
-    assert body["message"].startswith("Could not read the photo: ")
+    assert body["message"] == (
+        "Could not read the photo: the store's photo could not be read"
+    )
     assert "Traceback" not in body["message"]
     assert (body["piece"], body["fits"]) == (None, [])
     assert provider.calls == []
@@ -325,7 +373,7 @@ async def test_an_image_that_cannot_be_decoded_is_no_photo(
 @pytest.mark.parametrize(
     "answer, expected",
     [
-        (LLMError("GEMINI_API_KEY is not set"), "No model key is set"),
+        (LLMError("GEMINI_API_KEY is not set"), "no model key is set"),
         (LLMError("request timed out after 150s"), "did not answer in time"),
         ({"items": []}, "couldn’t tell what the photo shows"),
         ({"nonsense": True}, "couldn’t tell what the photo shows"),
@@ -411,14 +459,14 @@ async def test_a_tagged_photo_is_read_with_the_stores_title_and_colour(
 async def test_a_store_colour_that_names_no_family_keeps_the_models(
     sessionmaker_for_test, network
 ):
-    """`Cocoa` from the product's own title suffix, a family the keyword
-    table may or may not know: whichever it answers, the route agrees."""
-    family = colour_family("Cocoa")
+    """`Cocoa` from the product's own title suffix names no family, so the
+    model's stays."""
+    assert colour_family("Cocoa") is None  # the precondition: no family
     async with client_for(sessionmaker_for_test, FakeProvider(tagged())) as client:
         body = (await client.post(URL, json={"url": PIPE})).json()
     assert body["state"] == "read"
     assert body["piece"]["color_name"] == "Cocoa"
-    assert body["piece"]["primary_color"] == (family or "green")
+    assert body["piece"]["primary_color"] == "green"
 
 
 async def test_a_recorded_product_reads_with_its_own_colours(

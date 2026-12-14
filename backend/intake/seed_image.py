@@ -61,7 +61,7 @@ async def resolve(host: str) -> list[str]:
     loop = asyncio.get_running_loop()
     try:
         infos = await loop.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-    except OSError:
+    except (OSError, UnicodeError):  # UnicodeError: a host IDNA cannot encode
         raise ImageFetchError("the photo's host does not resolve") from None
     return sorted({str(info[4][0]) for info in infos})
 
