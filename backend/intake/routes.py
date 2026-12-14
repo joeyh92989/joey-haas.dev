@@ -305,7 +305,7 @@ def create_intake_router(
         sitting = await session.scalar(
             select(IntakeSitting)
             .where(IntakeSitting.id == sitting_id)
-            .with_for_update()
+            .with_for_update(key_share=True)  # FOR NO KEY UPDATE: child inserts proceed
             .execution_options(populate_existing=True)
         )
         if sitting is None:

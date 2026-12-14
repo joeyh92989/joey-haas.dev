@@ -452,3 +452,31 @@ async def test_the_switch_1_refresh_holds_no_transaction_through_igdb(
 
 
 _ = ItemStatus  # re-exported for readers of the seed helpers above
+
+
+async def test_the_photo_sitting_lock_is_for_no_key_update(sessionmaker_for_test):
+    """A photo or entry insert on the sitting takes FOR KEY SHARE through its
+    foreign key; a plain FOR UPDATE on the sitting would block it."""
+    from sqlalchemy import event
+
+    factory = sessionmaker_for_test
+    statements: list[str] = []
+    engine = factory.kw["bind"].sync_engine
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        async with intake_client(factory) as client:
+            sitting = await intake_photos._sitting(client)
+            response = await client.post(
+                f"/api/intake/sittings/{sitting['id']}/photos",
+                files=intake_photos._photo(),
+            )
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    assert response.status_code == 201, response.text
+    locks = [s for s in statements if "intake_sittings" in s and "FOR " in s]
+    assert locks, "the sitting was never locked"
+    assert all("FOR NO KEY UPDATE" in s for s in locks), locks
