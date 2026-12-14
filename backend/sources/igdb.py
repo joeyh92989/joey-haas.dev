@@ -27,6 +27,7 @@ from datetime import UTC, datetime
 
 import httpx2
 
+import http_pool
 from config import Config
 from models import ItemType
 from sources.base import (
@@ -52,6 +53,7 @@ COVER_SIZE = "t_cover_big"
 THUMBNAIL_SIZE = "t_cover_small"
 SEARCH_LIMIT = 10
 TIMEOUT = 15.0
+http_pool.register("igdb", timeout=TIMEOUT)
 
 # IGDB platform ids, resolved from its own /v4/platforms endpoint rather than
 # guessed. Keys are normalized -- lowercased, non-alphanumerics collapsed --
@@ -296,7 +298,7 @@ class IgdbSource:
     async def _fetch_token(self) -> str:
         client_id, client_secret = self._require_credentials()
         try:
-            async with httpx2.AsyncClient(timeout=TIMEOUT) as client:
+            async with http_pool.client_for("igdb") as client:
                 response = await client.post(
                     TOKEN_URL,
                     data={
@@ -346,7 +348,7 @@ class IgdbSource:
                 "Accept": "application/json",
             }
             try:
-                async with httpx2.AsyncClient(timeout=TIMEOUT) as client:
+                async with http_pool.client_for("igdb") as client:
                     response = await client.post(
                         f"{API_ROOT}/{endpoint}", content=body, headers=headers
                     )

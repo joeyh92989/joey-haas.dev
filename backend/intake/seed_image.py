@@ -24,6 +24,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx2
 
+import http_pool
 from physical_sources.base import HostThrottle
 from physical_sources.limits import USER_AGENT
 
@@ -32,6 +33,17 @@ MAX_REDIRECTS = 3
 # The whole fetch, redirects and body included.
 DEADLINE_SECONDS = 20.0
 TIMEOUT = httpx2.Timeout(8.0, connect=4.0)
+http_pool.register(
+    "seed_image",
+    timeout=TIMEOUT,
+    follow_redirects=False,
+    headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "image/*",
+        # The byte cap counts what is read; compression could hide a bomb.
+        "Accept-Encoding": "identity",
+    },
+)
 ALLOWED_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
 
 Resolver = Callable[[str], Awaitable[list[str]]]
@@ -115,39 +127,31 @@ async def fetch_image(
 
 
 async def _fetch(url, client, resolver, throttle) -> bytes:
-    own = client is None
-    http = client or httpx2.AsyncClient(
-        timeout=TIMEOUT,
-        follow_redirects=False,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "image/*",
-            # The byte cap counts what is read; compression could hide a bomb.
-            "Accept-Encoding": "identity",
-        },
-    )
-    try:
-        for _ in range(MAX_REDIRECTS + 1):
-            host = await check_url(url, resolver)
-            if throttle is not None:
-                await throttle.wait(host)
-            try:
-                async with http.stream("GET", url) as response:
-                    if response.is_redirect:
-                        location = response.headers.get("location")
-                        if not location:
-                            raise ImageFetchError("the photo address redirects nowhere")
-                        url = urljoin(url, location)
-                        continue
-                    return await _body(response)
-            except httpx2.HTTPError as error:
-                raise ImageFetchError(
-                    f"the photo could not be fetched ({type(error).__name__})"
-                ) from None
-        raise ImageFetchError("the photo address redirects too often")
-    finally:
-        if own:
-            await http.aclose()
+    if client is not None:
+        return await _fetch_with(client, url, resolver, throttle)
+    async with http_pool.client_for("seed_image") as http:
+        return await _fetch_with(http, url, resolver, throttle)
+
+
+async def _fetch_with(http, url, resolver, throttle) -> bytes:
+    for _ in range(MAX_REDIRECTS + 1):
+        host = await check_url(url, resolver)
+        if throttle is not None:
+            await throttle.wait(host)
+        try:
+            async with http.stream("GET", url) as response:
+                if response.is_redirect:
+                    location = response.headers.get("location")
+                    if not location:
+                        raise ImageFetchError("the photo address redirects nowhere")
+                    url = urljoin(url, location)
+                    continue
+                return await _body(response)
+        except httpx2.HTTPError as error:
+            raise ImageFetchError(
+                f"the photo could not be fetched ({type(error).__name__})"
+            ) from None
+    raise ImageFetchError("the photo address redirects too often")
 
 
 async def _body(response: httpx2.Response) -> bytes:

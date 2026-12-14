@@ -27,6 +27,7 @@ from datetime import date
 
 import httpx2
 
+import http_pool
 from comics import issue_number
 from config import Config
 from models import ItemType
@@ -65,6 +66,7 @@ VOLUME_FIELD_LIST = FIELD_LIST + "," + ",".join(VOLUME_TAG_KEYS)
 # A long run lists hundreds of characters; the first ones are its regulars.
 CV_TAG_LIMIT = 25
 TIMEOUT = 15.0
+http_pool.register("comicvine", timeout=TIMEOUT)
 
 # A series' latest issues, newest store date first: enough to cover the next
 # four weeks of solicitations, the most recent release and the released count
@@ -174,7 +176,7 @@ class ComicVineSource:
         await self._throttle.wait()
         query = {"api_key": key, "format": "json", "field_list": FIELD_LIST, **params}
         try:
-            async with httpx2.AsyncClient(timeout=TIMEOUT) as client:
+            async with http_pool.client_for("comicvine") as client:
                 response = await client.get(
                     f"{API_ROOT}{path}",
                     params=query,

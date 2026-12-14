@@ -180,6 +180,16 @@ class Item(Base):
             ),
         ),
         Index("ix_items_finished_at", "finished_at"),
+        # Public shelf reads: where is_public and type = ? (public.py rank and
+        # list queries).
+        Index("ix_items_public_type", "is_public", "type"),
+        # The pull list: where type = comic and following is true
+        # (comics_routes.py). Partial, so the few followed rows are all it holds.
+        Index(
+            "ix_items_following",
+            "following",
+            postgresql_where=text("following IS TRUE"),
+        ),
         # Partial so a row inserted by older code (no slug yet) stays out of it.
         Index(
             "ux_items_slug",
@@ -597,6 +607,8 @@ class PhysicalEdition(Base):
     __table_args__ = (
         UniqueConstraint("source", "source_ref", name="ux_physical_editions_source"),
         Index("ix_physical_editions_igdb_platform", "igdb_id", "platform_id"),
+        # The resolver's join to catalogue_matches on the title key (resolve.py).
+        Index("ix_physical_editions_title_platform", "title_normalized", "platform_id"),
         Index(
             "ix_physical_editions_live_platform_region",
             "platform_id",
@@ -656,6 +668,8 @@ class StoreListing(Base):
     __table_args__ = (
         UniqueConstraint("store", "variant_id", name="ux_store_listings_variant"),
         Index("ix_store_listings_igdb_platform", "igdb_id", "platform_id"),
+        # The resolver's join to catalogue_matches on the title key (resolve.py).
+        Index("ix_store_listings_title_platform", "title_normalized", "platform_id"),
         Index("ix_store_listings_store_availability", "store", "availability"),
     )
 
@@ -725,6 +739,12 @@ class CatalogueMatch(Base):
     """
 
     __tablename__ = "catalogue_matches"
+    __table_args__ = (
+        # Needs-match queue: where decided_by = pending (physical_routes.py).
+        Index("ix_catalogue_matches_decided_by", "decided_by"),
+        # The resolver's join and anti-join on igdb_id (resolve.py).
+        Index("ix_catalogue_matches_igdb", "igdb_id"),
+    )
 
     title_normalized: Mapped[str] = mapped_column(String(500), primary_key=True)
     platform_id: Mapped[int] = mapped_column(
@@ -1154,6 +1174,10 @@ class OutfitGarment(Base):
     """A garment in an outfit, in the slot it filled (migration 0014)."""
 
     __tablename__ = "outfit_garments"
+    __table_args__ = (
+        # The primary key leads with outfit_id; deleting a garment cascades here.
+        Index("ix_outfit_garments_garment", "garment_id"),
+    )
 
     outfit_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -1174,6 +1198,8 @@ class Wear(Base):
     __table_args__ = (
         UniqueConstraint("garment_id", "worn_on", name="ux_wears_garment_day"),
         Index("ix_wears_worn_on", "worn_on"),
+        # ON DELETE SET NULL from outfits: deleting an outfit finds its wears.
+        Index("ix_wears_outfit", "outfit_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -1209,6 +1235,11 @@ class OutfitPlan(Base):
     a row stored without a model answer waits; an answer sets none."""
 
     __tablename__ = "outfit_plans"
+    __table_args__ = (
+        # The model queue and the pin/projection sweeps filter on state and
+        # queue_state (closet_today_routes.py).
+        Index("ix_outfit_plans_state_queue_day", "state", "queue_state", "day"),
+    )
 
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     occasion: Mapped[str] = mapped_column(String(20), primary_key=True)
@@ -1499,7 +1530,12 @@ class IntakeEntry(Base):
     the untagged garment its upload created and is deleted with it."""
 
     __tablename__ = "intake_entries"
-    __table_args__ = (Index("ix_intake_entries_sitting", "sitting_id"),)
+    __table_args__ = (
+        Index("ix_intake_entries_sitting", "sitting_id"),
+        # SET NULL from intake_photos and CASCADE from garments.
+        Index("ix_intake_entries_photo", "photo_id"),
+        Index("ix_intake_entries_garment", "garment_id"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -1774,6 +1810,8 @@ class ShelfListEntry(Base):
     __tablename__ = "shelf_list_entries"
     __table_args__ = (
         UniqueConstraint("list_id", "position", name="shelf_list_entries_position"),
+        # The item side of the cascade: deleting an item finds its entries.
+        Index("ix_shelf_list_entries_item", "item_id"),
     )
 
     list_id: Mapped[uuid.UUID] = mapped_column(

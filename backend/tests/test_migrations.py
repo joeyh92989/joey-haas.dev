@@ -107,6 +107,7 @@ def _diff_against_models(connection) -> list:
     before_thresholds = version is not None and version < "0039"
     before_paid = version is not None and version < "0040"
     before_submissions = version is not None and version < "0041"
+    before_hot_indexes = version is not None and version < "0042"
     return [
         entry
         for entry in diff
@@ -127,7 +128,29 @@ def _diff_against_models(connection) -> list:
         and not (before_thresholds and _is_thresholds_addition(entry))
         and not (before_paid and _is_paid_addition(entry))
         and not (before_submissions and _is_submissions_addition(entry))
+        and not (before_hot_indexes and _is_hot_index_addition(entry))
     ]
+
+
+HOT_INDEXES = {
+    "ix_items_public_type",
+    "ix_items_following",
+    "ix_shelf_list_entries_item",
+    "ix_intake_entries_photo",
+    "ix_intake_entries_garment",
+    "ix_catalogue_matches_decided_by",
+    "ix_catalogue_matches_igdb",
+    "ix_physical_editions_title_platform",
+    "ix_store_listings_title_platform",
+    "ix_outfit_garments_garment",
+    "ix_wears_outfit",
+    "ix_outfit_plans_state_queue_day",
+}
+
+
+def _is_hot_index_addition(entry) -> bool:
+    """The autogenerate entries for 0042's twelve indexes."""
+    return entry[0] == "add_index" and entry[1].name in HOT_INDEXES
 
 
 def _is_submissions_addition(entry) -> bool:
@@ -3189,6 +3212,45 @@ async def test_0041_cycle_matches_the_models_and_defaults_to_pending(clean_datab
     assert down.returncode == 0, down.stderr
     async with clean_database.connect() as connection:
         assert await _submission_objects(connection) == (0, 0)
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0042: additive hot-path indexes (#981). ------------------------
+
+
+async def _hot_index_names(connection) -> set[str]:
+    rows = await connection.execute(
+        text("SELECT indexname FROM pg_indexes WHERE indexname = ANY(:names)"),
+        {"names": sorted(HOT_INDEXES)},
+    )
+    return {row[0] for row in rows}
+
+
+@pytest.mark.asyncio
+async def test_0042_cycle_adds_only_indexes_and_matches_the_models(clean_database):
+    assert _alembic("upgrade", "0041").returncode == 0
+    async with clean_database.connect() as connection:
+        tables_before = await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        )
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.connect() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        assert await _hot_index_names(connection) == HOT_INDEXES
+        # Additive: no column was added, dropped or renamed.
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM information_schema.columns")
+            )
+            == tables_before
+        )
+    down = _alembic("downgrade", "0041")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert await _hot_index_names(connection) == set()
         assert await connection.run_sync(_diff_against_models) == []
     again = _alembic("upgrade", "head")
     assert again.returncode == 0, again.stderr

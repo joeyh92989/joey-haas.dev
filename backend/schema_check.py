@@ -17,6 +17,7 @@ safe only because migrations here are additive (see migrations/README.md).
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 from pathlib import Path
 
@@ -73,14 +74,26 @@ def _script_directory() -> ScriptDirectory:
     return ScriptDirectory.from_config(AlembicConfig(str(alembic_ini)))
 
 
+@functools.cache
+def _scan_migrations() -> tuple[str | None, frozenset[str]]:
+    """(head, every revision id) from one walk of migrations/versions.
+
+    Cached: the directory cannot change while the process runs, and the walk
+    imports every migration module, which is slow on a cold start.
+    """
+    script_directory = _script_directory()
+    known = frozenset(script.revision for script in script_directory.walk_revisions())
+    return script_directory.get_current_head(), known
+
+
 def known_revisions() -> set[str]:
     """Every revision id in migrations/versions."""
-    return {script.revision for script in _script_directory().walk_revisions()}
+    return set(_scan_migrations()[1])
 
 
 def code_head_revision() -> str | None:
     """The head revision recorded in migrations/versions."""
-    return _script_directory().get_current_head()
+    return _scan_migrations()[0]
 
 
 def _read_revision(connection) -> str | None:

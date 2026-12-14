@@ -18,6 +18,7 @@ import logging
 
 import httpx2
 
+import http_pool
 from config import Config
 from models import ItemType
 from sources.base import (
@@ -39,6 +40,7 @@ POSTER_SIZE = "w342"
 THUMBNAIL_SIZE = "w185"
 SEARCH_LIMIT = 10
 TIMEOUT = 10.0
+http_pool.register("tmdb", timeout=TIMEOUT)
 
 # The one-line version, for the intake tiles' status text.
 SHORT_REASON = "Needs a TMDB_API_TOKEN on the API; movies are off until it is set."
@@ -75,7 +77,7 @@ class TmdbSource:
         await self._throttle.wait()
         headers = {"Authorization": f"Bearer {token}", "accept": "application/json"}
         try:
-            async with httpx2.AsyncClient(timeout=TIMEOUT) as client:
+            async with http_pool.client_for("tmdb") as client:
                 response = await client.get(
                     f"{API_ROOT}{path}", params=params, headers=headers
                 )

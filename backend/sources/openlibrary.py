@@ -27,6 +27,7 @@ from dataclasses import dataclass
 
 import httpx2
 
+import http_pool
 from sources.base import (
     SourceError,
     SourceRateLimited,
@@ -44,6 +45,7 @@ USER_AGENT = (
     "joey-haas.dev-tracker/1.0 (personal portfolio project; https://joey-haas.dev)"
 )
 TIMEOUT = 10.0
+http_pool.register("openlibrary", timeout=TIMEOUT)
 
 _THROTTLE = Throttle(min_interval=1.0)
 
@@ -189,7 +191,7 @@ async def lookup(isbn: str) -> IsbnBook | None:
     isbn13 = normalize_isbn(isbn)
     await _THROTTLE.wait()
     try:
-        async with httpx2.AsyncClient(timeout=TIMEOUT) as client:
+        async with http_pool.client_for("openlibrary") as client:
             response = await client.get(
                 API_URL,
                 params={

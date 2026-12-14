@@ -543,12 +543,14 @@ class _ModelClient:
     async def __aexit__(self, *_):
         return False
 
-    async def post(self, url, **_kwargs):
+    async def post(self, url, **kwargs):
+        # The attempt's timeout rides on the request (the client is shared).
+        timeout = kwargs.get("timeout", self._timeout)
         model = url.split("/models/")[-1].split(":")[0]
-        self._calls.append((model, self._timeout))
+        self._calls.append((model, timeout))
         outcome = self._outcomes[model]
         if isinstance(outcome, Exception):
-            self._clock.now += min(self._timeout_takes, self._timeout)
+            self._clock.now += min(self._timeout_takes, timeout)
             raise outcome
         self._clock.now += 1.0
         return outcome

@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 
 import httpx2
 
+import http_pool
 from comic_contents import MAX_ISSUE_TEXT, MAX_SERIES, Entry
 from sources.base import (
     SourceError,
@@ -59,6 +60,7 @@ USER_AGENT = (
     "joey-haas.dev-tracker/1.0 (personal portfolio project; https://joey-haas.dev)"
 )
 TIMEOUT = 15.0
+http_pool.register("metron", timeout=TIMEOUT)
 # Never sleep longer than this for a burst window to reopen; past it the call
 # fails as rate limited and the owner clicks again.
 MAX_BACKOFF_SECONDS = 10.0
@@ -315,7 +317,7 @@ class MetronClient:
             raise SourceNotConfigured(SOURCE_NAME, "METRON_TOKEN is not set")
         await self._pace()
         try:
-            async with httpx2.AsyncClient(timeout=TIMEOUT) as client:
+            async with http_pool.client_for("metron") as client:
                 response = await client.get(
                     f"{API_ROOT}{path}",
                     params=params,
