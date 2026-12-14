@@ -660,8 +660,9 @@ describe('ADMIN_ROUTES', () => {
 describe('SITE_URL', () => {
   it('is the profile’s site URL, without its trailing slash', () => {
     expect(profile.siteUrl).toBe('https://joey-haas.dev/')
-    expect(routeUrl({ path: '/about' })).toBe(
-      `${profile.siteUrl.replace(/\/$/, '')}/about`,
+    expect(routeUrl({ path: '/about' })).toBe('https://joey-haas.dev/about')
+    expect(routeUrl({ path: '/shelf/x', slash: true })).toBe(
+      'https://joey-haas.dev/shelf/x/',
     )
   })
 })

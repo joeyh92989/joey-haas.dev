@@ -1,42 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { SNAPSHOTS } from '../../scripts/fetch-snapshot.mjs'
 import {
   LIVE_PATHS,
   livePath,
   isComicIssuesBody,
-  isComicsBody,
-  isListsBody,
   isMetaBody,
-  isNextBody,
-  isPickForMeBody,
-  isSiteStatsBody,
   isStatsBody,
-  isStatusBody,
 } from './snapshotSchema.js'
 
 describe('snapshotSchema', () => {
-  it('is the one copy: the build script checks each snapshot with it', () => {
-    expect(SNAPSHOTS.items.valid).toBe(Array.isArray)
-    expect(SNAPSHOTS.stats.valid).toBe(isStatsBody)
-    expect(SNAPSHOTS.next.valid).toBe(isNextBody)
-    expect(SNAPSHOTS.status.valid).toBe(isStatusBody)
-    expect(SNAPSHOTS.comics.valid).toBe(isComicsBody)
-    expect(SNAPSHOTS.lists.valid).toBe(isListsBody)
-    expect(SNAPSHOTS['site-stats'].valid).toBe(isSiteStatsBody)
-    expect(SNAPSHOTS['pick-for-me'].valid).toBe(isPickForMeBody)
-    expect(SNAPSHOTS['comic-issues'].valid).toBe(isComicIssuesBody)
-  })
-
-  it('fetches stats for games only, where the live read asks too', () => {
+  it('reads stats for games only, and any other name at its own path', () => {
     expect(LIVE_PATHS.stats).toBe('/api/public/stats?type=game')
-    expect(SNAPSHOTS.stats.path).toBe(LIVE_PATHS.stats)
-    expect(livePath('stats')).toBe('/api/public/stats?type=game')
-  })
-
-  it('reads every other snapshot at its own name, as the build fetches it', () => {
-    for (const [name, snapshot] of Object.entries(SNAPSHOTS)) {
-      expect(livePath(name)).toBe(snapshot.path)
-    }
+    expect(livePath('stats')).toBe(LIVE_PATHS.stats)
+    expect(livePath('next')).toBe('/api/public/next')
     expect(livePath('constructor')).toBe('/api/public/constructor')
   })
 

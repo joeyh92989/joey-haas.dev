@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -41,7 +42,24 @@ describe('isEntryPoint', () => {
     ).toBe(false)
   })
 
-  it('reads node’s started file by default', () => {
-    expect(isEntryPoint(pathToFileURL(script).href)).toBe(false)
+  it('reads node’s started file by default: true when run, false when imported', () => {
+    const helper = new URL('./entry-point.mjs', import.meta.url).href
+    fs.writeFileSync(
+      script,
+      `import { isEntryPoint } from ${JSON.stringify(helper)}\nconsole.log(isEntryPoint(import.meta.url))\n`,
+    )
+    const run = (args) =>
+      execFileSync(process.execPath, args, {
+        encoding: 'utf8',
+        timeout: 20000,
+      }).trim()
+    expect(run([script])).toBe('true')
+    expect(
+      run([
+        '--input-type=module',
+        '-e',
+        `await import(${JSON.stringify(pathToFileURL(script).href)})`,
+      ]),
+    ).toBe('false')
   })
 })

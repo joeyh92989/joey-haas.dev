@@ -237,8 +237,8 @@ step.
 - `fetch-snapshot.test.mjs` runs `fetchSnapshot` against a stubbed API and a
   temporary folder: that nothing runs without an API URL, that bodies are
   written verbatim, and what a failed wake or a malformed body leaves behind.
-- `node-imports.test.mjs` loads `prerender-lib.mjs`, `fetch-snapshot.mjs` and
-  `build-search-index.mjs` in a child `node` process: they import `src/` modules
+- `node-imports.test.mjs` loads `prerender-lib.mjs`, `fetch-snapshot.mjs`,
+  `build-search-index.mjs` and the other scripts using `entry-point.mjs` in a child `node` process: they import `src/` modules
   (`adminAreas.js`, `snapshotSchema.js`, content), and Vitest would hide one that only
   loads through Vite.
 - `render-headers.test.mjs` reads `render.yaml` and checks the static site's
