@@ -274,3 +274,16 @@ Plan gate · Gemini (Antigravity `agy-call.sh plan`) · conversation `9c20accf-c
 | 8 | Whitespace url, empty colour, url null on refused | Minor | accepted: strip and bound, echo the resolver's url |
 | 9 | Hamper clear not explicit; derived dirty untested | Minor | accepted: stated, both tested |
 | 10 | Null formality would fit every occasion; null warmth defaulted to 3 (D1 says never guess) | Minor | accepted: either null is `no_photo`; the warmth default dropped |
+
+### Final review (B-tier: 7 code files)
+
+Gemini final review: **skipped (quota, resets 2026-12-14T20:36Z)** (agy exit 5, five-hour quota at 5%).
+Claude's own reviews gated instead.
+
+## Finish review
+
+| Review | Verdict | Findings and disposition |
+|---|---|---|
+| Whole-branch (opus) | Ready with fixes | Important: a malformed `url` (`https://[bad`) raised in `closet_resolver.resolve`'s `normalise`, outside its `try`, so a 500 (fixed: `invalid` refusal, test through the real resolver). Minor: the decode-failure and no-colour wording, the `warmth or 3` default, a hedged fallback test (all fixed). |
+| `/code-review high` | 2 important, 3 nits | The same `normalise` 500 (fixed). An image host that cannot be IDNA-encoded raised `UnicodeError` in `seed_image.resolve`, so a 500 (fixed: caught as `ImageFetchError`, test with the default resolver). Nits: a test that bypassed the real resolver (a real-resolver case added), and the same two wording nits (fixed). |
+| Security (SSRF) | No finding beyond the two above | The pasted link goes only through `closet_resolver.resolve` (`check_url`, `Fetcher`: https, `seed_image._public` on every resolved address, hand-followed redirects, robots, byte cap), and the image URL taken from the third-party page goes only through `seed_image.fetch_image` (the same rule, re-checked on every redirect hop). No other client touches either URL. The route is admin-only (`require_admin`) and origin-checked, makes one model call per request and does bounded work (3 occasions). Messages carry no raw exception text. DNS rebinding remains the accepted limit already recorded in `backend/CLAUDE.md`. |
