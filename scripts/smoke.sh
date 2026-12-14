@@ -592,10 +592,6 @@ check_equals "GET /shelf/<id> (nested deep link)" \
   "$(http_status "$SITE_URL/shelf/00000000-0000-0000-0000-000000000000")" \
   "200"
 
-check_equals "POST /api/import/photos unauthenticated" \
-  "$(curl -s -o /dev/null -m 90 -w '%{http_code}' -X POST "$API_URL/api/import/photos")" \
-  "401"
-
 # 401 rather than 404 proves the route exists and is gated. A 404 here would
 # mean the bulk publish endpoint is silently absent, which looks identical
 # from the browser to a permissions problem.

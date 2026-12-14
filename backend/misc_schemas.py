@@ -73,38 +73,3 @@ class RollupOut(BaseModel):
 
     days: int
     deleted: int
-
-
-class ImportCandidateOut(TypedDict):
-    """`importer._candidate_json`; publisher and issue_count only when the
-    source knows them (Comic Vine)."""
-
-    external_source: str
-    external_id: str
-    title: str
-    year: int | None
-    thumbnail_url: str | None
-    publisher: NotRequired[str]
-    issue_count: NotRequired[int]
-
-
-class ImportRowOut(BaseModel):
-    """One detection, resolved or not (`importer._resolve_one`)."""
-
-    index: int
-    detected_title: str
-    media_type: str
-    detected_year: int | None
-    detected_platform: str | None
-    platform_id: int | None
-    status: str
-    confidence: str
-    reason: str | None
-    match: ImportCandidateOut | None
-    candidates: list[ImportCandidateOut]
-
-
-class ImportPhotosOut(BaseModel):
-    """POST /api/import/photos."""
-
-    detections: list[ImportRowOut]
