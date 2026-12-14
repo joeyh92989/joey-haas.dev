@@ -435,7 +435,7 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
   the start of a row is `--ok` for a plus and `--warn` for a warning, and the
   title repeats the meaning in words, so colour never carries it alone. A row
   with nothing to open is a static line with no button and no caret. The group
-  has no `overflow-hidden`, so the inset focus ring is never clipped.
+  has no `overflow-hidden`, so the focus ring is never clipped.
 
 ## Experience timeline
 

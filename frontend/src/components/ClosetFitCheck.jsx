@@ -5,6 +5,7 @@ import { apiFetch, errorMessage } from '../lib/api.js'
 import {
   colourName,
   fill,
+  fitsOk,
   fitsTitle,
   gapBody,
   gapMatchLine,
@@ -50,6 +51,7 @@ import {
   FIT_PROD_TITLE,
   FIT_RESULT,
   FIT_ROW,
+  FIT_ROW_NONE,
   FIT_ROW_OK,
   FIT_ROW_WARN,
   FIT_SKELETON,
@@ -69,6 +71,9 @@ const copy = adminCopy.closetToday
 
 /** Sample outfits drawn per occasion. */
 const SAMPLES = 3
+
+/** The server's cap on a link (URL_MAX in closet_fitcheck_schemas.py). */
+const URL_MAX = 2000
 
 /** The colour a chip's dot shows for the chosen colour: the piece's own hex,
  *  else its family's --gc-* ground, else the neutral one. */
@@ -92,7 +97,8 @@ function dotLook(piece) {
 function VerdictRow({ id, tone, title, summary, children }) {
   const bodyId = useId()
   const [open, setOpen] = useState(false)
-  const bar = tone === 'ok' ? FIT_ROW_OK : tone === 'warn' ? FIT_ROW_WARN : ''
+  const bar =
+    tone === 'ok' ? FIT_ROW_OK : tone === 'warn' ? FIT_ROW_WARN : FIT_ROW_NONE
   return (
     <div className={`fit-row ${FIT_ROW} ${bar}`} data-row={id}>
       <h4 className="m-0">
@@ -185,10 +191,19 @@ function GapBody({ gap }) {
 function Verdict({ answer }) {
   const askId = useId()
   const { fits, overlap, gap } = answer
-  const fillOccasions = gap?.matches
-    .filter((m) => m.fills)
-    .map((m) => occasionName(m.occasion).toLowerCase())
-    .join(', ')
+  const names = (list) =>
+    [...new Set(list.map((m) => occasionName(m.occasion).toLowerCase()))].join(
+      ', ',
+    )
+  const gapSummary = gap
+    ? gap.matches.length > 0
+      ? names(
+          gap.matches.some((m) => m.fills)
+            ? gap.matches.filter((m) => m.fills)
+            : gap.matches,
+        )
+      : gapRead(gap.plans_read)
+    : ''
   return (
     <>
       <h3 id={askId} className={FIT_ASK}>
@@ -197,7 +212,7 @@ function Verdict({ answer }) {
       <div role="group" aria-labelledby={askId} className={FIT_VERDICT}>
         <VerdictRow
           id="fits"
-          tone={fits.length ? 'ok' : null}
+          tone={fitsOk(answer) ? 'ok' : null}
           title={fitsTitle(answer)}
           summary={fits
             .map((f) => occasionName(f.occasion).toLowerCase())
@@ -222,9 +237,7 @@ function Verdict({ answer }) {
             id="gap"
             tone={gap.fills ? 'ok' : null}
             title={gapTitle(gap)}
-            summary={
-              gap.matches.length > 0 ? fillOccasions : gapRead(gap.plans_read)
-            }
+            summary={gapSummary}
           >
             {gap.matches.length > 0 && <GapBody gap={gap} />}
           </VerdictRow>
@@ -368,6 +381,7 @@ export default function ClosetFitCheck() {
             inputMode="url"
             autoComplete="off"
             className="tap-phone"
+            maxLength={URL_MAX}
             value={url}
             readOnly={Boolean(pending)}
             aria-invalid={invalid || undefined}
@@ -397,7 +411,12 @@ export default function ClosetFitCheck() {
               type="button"
               className={`${btn('plain', 'sm')} ${FIT_BUSY}`}
               aria-disabled={pending ? 'true' : undefined}
-              onClick={() => run(alert.retry)}
+              onClick={() => {
+                if (busy.current) return
+                // The alert (and this button) unmount as the retry starts.
+                document.getElementById(fieldId)?.focus()
+                run(alert.retry)
+              }}
             >
               {copy.tryAgain}
             </button>
@@ -410,16 +429,19 @@ export default function ClosetFitCheck() {
           {!recheck && (
             <div className={FIT_PROD}>
               <span className={FIT_THUMB}>
-                {chosen?.image_url ? (
-                  <img src={chosen.image_url} alt="" />
+                {answer.piece ? (
+                  <Picture
+                    piece={answer.piece}
+                    className="block h-full w-full"
+                  />
                 ) : (
                   copy.noPhotoThumb
                 )}
               </span>
-              <span className={FIT_PROD_TEXT}>
+              <div className={FIT_PROD_TEXT}>
                 <h3 className={FIT_PROD_TITLE}>{answer.title}</h3>
                 {meta && <span className={GARMENT_STAT}>{meta}</span>}
-              </span>
+              </div>
             </div>
           )}
           {colours.length > 1 && (

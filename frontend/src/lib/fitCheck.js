@@ -72,7 +72,9 @@ export function colourName(colour) {
  * Brand, price, category, warmth and formality, null parts dropped; null
  * with no piece.
  *
- * @param {{brand: string|null, price?: string|null, currency: string|null,
+ * The price is the chosen colour's (the answer carries none of its own).
+ *
+ * @param {{brand: string|null, currency: string|null,
  *   piece: {category: string, warmth: number|null, formality: number|null}|null,
  *   colours?: {external_id: string, price: string|null}[], colour?: string|null}} answer
  */
@@ -84,7 +86,7 @@ export function metaLine(answer) {
     answer.colours?.[0]
   const parts = [
     answer.brand,
-    priceLine(answer.price ?? chosen?.price, answer.currency),
+    priceLine(chosen?.price, answer.currency),
     categoryLabel(piece.category) ?? piece.category,
   ]
   const [w, f] = [piece.warmth, piece.formality]
@@ -110,12 +112,28 @@ export function judgedOnLine(weather) {
 /**
  * The Fits row's title: "Fits 2 occasions", else the server's message.
  *
- * @param {{fits: unknown[], message: string|null}} answer
+ * @param {{fits: {outfits: unknown[]}[], message: string|null}} answer
  */
 export function fitsTitle(answer) {
-  const n = answer.fits.length
-  if (n === 0) return answer.message || copy.fitsNone
+  const total = answer.fits.length
+  if (total === 0) return answer.message || copy.fitsNone
+  const n = answer.fits.filter((fit) => fit.outfits.length > 0).length
+  if (n === 0) {
+    return fill(total === 1 ? copy.fitsNoOutfits : copy.fitsNoOutfitsPlural, {
+      n: total,
+    })
+  }
   return fill(n === 1 ? copy.fitsTitle : copy.fitsTitlePlural, { n })
+}
+
+/**
+ * Whether the Fits row earns the ok bar: some occasion has an outfit to wear
+ * it in.
+ *
+ * @param {{fits: {outfits: unknown[]}[]}} answer
+ */
+export function fitsOk(answer) {
+  return answer.fits.some((fit) => fit.outfits.length > 0)
 }
 
 /**
@@ -227,16 +245,18 @@ export function topStageLine(stage, occasion) {
  * What a screen reader hears after a read: the title, then each block's
  * answer, a hidden block left out.
  *
- * @param {{title: string|null, fits: unknown[], overlap: {key: object|null, count: number}|null,
+ * @param {{title: string|null, message: string|null, fits: {outfits: unknown[]}[], overlap: {key: object|null, count: number}|null,
  *   gap: {fills: boolean, matches: unknown[]}|null}} answer
  */
 export function readSummary(answer) {
-  const parts = []
-  if (answer.overlap) parts.push(overlapTitle(answer.overlap).toLowerCase())
-  if (answer.gap) parts.push(gapTitle(answer.gap).toLowerCase())
+  const parts = [fitsTitle(answer)]
+  if (answer.overlap) parts.push(overlapTitle(answer.overlap))
+  if (answer.gap) parts.push(gapTitle(answer.gap))
+  const lower = (/** @type {string} */ text) =>
+    text.charAt(0).toLowerCase() + text.slice(1)
+  if (!answer.title) return parts.map((p, i) => (i ? lower(p) : p)).join(', ')
   return fill(copy.readSummary, {
-    title: answer.title ?? '',
-    n: answer.fits.length,
-    answers: parts.map((part) => `, ${part}`).join(''),
+    title: answer.title,
+    answers: parts.map(lower).join(', '),
   })
 }

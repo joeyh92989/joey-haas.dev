@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import { unringed } from './focus-ring.js'
 import { mockCloset } from './closet-mocks.js'
+import { NO_PHOTO, URL0 } from '../src/testing/fitCheckFixture.js'
 
 // The Closet area (#535, slice 2): every route with filled data, at the four
 // review widths, in both themes. Desktop project only (viewport is set here).
@@ -107,10 +108,9 @@ for (const size of WIDTHS.filter((s) => [390, 1280].includes(s.width))) {
 // Sheets and revealed controls, opened first, then every control in them is
 // ringed. A sheet is the only thing on screen that takes focus, so it is the
 // scope; the revealed rows are in the page.
-const LINK = 'https://shop.example.com/products/oxford-shirt'
 async function checkLink(page) {
   const sheet = page.getByRole('dialog')
-  await sheet.getByLabel('Product link').fill(LINK)
+  await sheet.getByLabel('Product link').fill(URL0)
   await sheet.getByRole('button', { name: 'Check it' }).click()
 }
 const never = async (page) => {
@@ -1269,11 +1269,7 @@ for (const size of WIDTHS.filter((s) => [390, 1280].includes(s.width))) {
       }
       // The no_photo colour: its message shows, the chips stay.
       await sheet.getByRole('button', { name: 'Olive' }).click()
-      await expect(
-        sheet.getByText(
-          'The photo for this color could not be read. Try another color.',
-        ),
-      ).toBeVisible()
+      await expect(sheet.getByText(NO_PHOTO.message)).toBeVisible()
       await expect(sheet.getByRole('button', { name: 'Sky' })).toBeVisible()
       await expect(
         sheet.getByRole('button', { name: 'Olive' }),

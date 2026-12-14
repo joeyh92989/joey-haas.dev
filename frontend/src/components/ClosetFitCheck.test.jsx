@@ -146,12 +146,15 @@ describe('ClosetFitCheck pending', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const slow = held(json(READ))
     const calls = stub(slow.promise)
-    const { unmount } = render(<ClosetFitCheck />)
+    const { unmount, container } = render(<ClosetFitCheck />)
     await user.type(field(), URL0)
     await user.click(checkBtn())
     unmount()
     expect(calls[0].signal.aborted).toBe(true)
     await act(async () => slow.release())
+    expect(container).toBeEmptyDOMElement()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByRole('heading', { name: copy.question })).toBeNull()
     expect(error).not.toHaveBeenCalled()
     error.mockRestore()
   })
@@ -189,14 +192,25 @@ describe('ClosetFitCheck read', () => {
     }
     expect(screen.queryByText(/Pairs with/)).not.toBeInTheDocument()
     expect(status()).toHaveTextContent(
-      'Oxford shirt: fits 2, you own 2 like it, fills a gap',
+      'Oxford shirt: fits 2 occasions, you own 2 like it, fills a gap',
     )
   })
 
-  it('uses the colour photo as the thumbnail', async () => {
+  it('draws the piece colour as the thumbnail, never the store photo', async () => {
     const user = userEvent.setup()
     await read(user)
-    expect(document.querySelector('img[src$="oxford-sky.jpg"]')).toBeTruthy()
+    expect(document.querySelector('img[src*="shop.example.com"]')).toBeNull()
+    const thumb = document.querySelector('.outfit-board-pic')
+    expect(thumb.style.backgroundColor).not.toBe('')
+  })
+
+  it('falls back to the colour family, then to the neutral ground', async () => {
+    const user = userEvent.setup()
+    const piece = { ...READ.piece, primary_hex: null, primary_color: 'navy' }
+    await read(user, { ...READ, piece })
+    expect(document.querySelector('.outfit-board-pic').dataset.family).toBe(
+      'navy',
+    )
   })
 
   it('opens Fits: pairs, relaxed steps and sample outfits', async () => {
@@ -322,9 +336,9 @@ describe('ClosetFitCheck read', () => {
 
   it('shows no sample rows when outfits is empty', async () => {
     const user = userEvent.setup()
-    const fits = [{ ...READ.fits[1] }]
+    const fits = [{ ...READ.fits[1], outfits: [] }]
     await read(user, { ...READ, fits })
-    await user.click(row(/Fits 1 occasion/))
+    await user.click(row(/Suits 1 occasion/))
     expect(screen.getByText('Pairs with 9 bottoms.')).toBeInTheDocument()
     expect(document.querySelectorAll('.outfit-swatches')).toHaveLength(0)
   })
@@ -414,7 +428,8 @@ describe('ClosetFitCheck colour chips', () => {
     expect(
       screen.queryByRole('heading', { name: copy.question }),
     ).not.toBeInTheDocument()
-    expect(document.querySelector('img[src$="oxford-olive.jpg"]')).toBeTruthy()
+    expect(document.querySelector('img[src*="shop.example.com"]')).toBeNull()
+    expect(screen.getByText(copy.noPhotoThumb)).toBeInTheDocument()
   })
 
   it('falls back to the colour title and spells color in American', async () => {
@@ -580,5 +595,73 @@ describe('ClosetFitCheck review fixes', () => {
     const user = userEvent.setup()
     await read(user, { ...READ, overlap: overlap(0, { key: null }) })
     expect(screen.getByText(copy.overlapNoKeyBody)).toBeInTheDocument()
+  })
+
+  it('puts exactly one side colour on a row', async () => {
+    const user = userEvent.setup()
+    await read(user)
+    const warn = document.querySelector('[data-row=overlap]').className
+    expect(warn).toContain('border-l-(--warn)')
+    expect(warn).not.toContain('border-l-transparent')
+    const ok = document.querySelector('[data-row=fits]').className
+    expect(ok).toContain('border-l-(--ok)')
+    expect(ok).not.toContain('border-l-transparent')
+    await user.click(screen.getByRole('button', { name: 'Olive' }))
+  })
+
+  it('has a neutral bar for a row with no tone', async () => {
+    const user = userEvent.setup()
+    await read(user, { ...READ, overlap: overlap(1) })
+    expect(document.querySelector('[data-row=overlap]').className).toContain(
+      'border-l-transparent',
+    )
+  })
+
+  it('moves focus into the form when Try again runs', async () => {
+    const user = userEvent.setup()
+    stub(json({ detail: 'Too many checks.' }, 429), json(READ))
+    const { container } = render(<ClosetFitCheck />)
+    await check(user)
+    await user.click(await screen.findByRole('button', { name: copy.tryAgain }))
+    expect(
+      container.querySelector('form').contains(document.activeElement),
+    ).toBe(true)
+    await screen.findByRole('heading', { name: copy.question })
+  })
+
+  it('caps the link at the server limit', () => {
+    stub(json(READ))
+    render(<ClosetFitCheck />)
+    expect(field()).toHaveAttribute('maxlength', '2000')
+  })
+
+  it('titles Fits without outfits plainly and with a neutral bar', async () => {
+    const user = userEvent.setup()
+    const fits = READ.fits.map((f) => ({ ...f, outfits: [] }))
+    await read(user, { ...READ, fits })
+    expect(
+      screen.getByText('Suits 2 occasions, but nothing to wear it with yet'),
+    ).toBeInTheDocument()
+    expect(document.querySelector('[data-row=fits]').className).toContain(
+      'border-l-transparent',
+    )
+    expect(status()).toHaveTextContent(
+      'Oxford shirt: suits 2 occasions, but nothing to wear it with yet,',
+    )
+  })
+
+  it('counts only occasions that have an outfit', async () => {
+    const user = userEvent.setup()
+    const fits = [READ.fits[0], { ...READ.fits[1], outfits: [] }]
+    await read(user, { ...READ, fits })
+    expect(screen.getByText('Fits 1 occasion')).toBeInTheDocument()
+  })
+
+  it('summarises a gap that would not fill by its occasions', async () => {
+    const user = userEvent.setup()
+    const base = gap()
+    const matches = base.matches.map((m) => ({ ...m, fills: false }))
+    await read(user, { ...READ, gap: gap({ fills: false, matches }) })
+    expect(row(/A gap it would not fill/)).toHaveTextContent('office, date')
   })
 })

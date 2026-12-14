@@ -185,14 +185,6 @@ function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
         >
           {adminCopy.closetToday.fromCloset}
         </button>
-        <button
-          type="button"
-          className={`${btn()} ${PRESSED}`}
-          aria-pressed={mode === 'link'}
-          onClick={() => switchMode('link')}
-        >
-          {adminCopy.closetToday.fromLink}
-        </button>
         <label className={`${btn()} ${FILE_PICK}`}>
           {adminCopy.closetToday.fromPhoto}
           <input
@@ -203,6 +195,14 @@ function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
             onChange={pickPhoto}
           />
         </label>
+        <button
+          type="button"
+          className={`${btn()} ${PRESSED}`}
+          aria-pressed={mode === 'link'}
+          onClick={() => switchMode('link')}
+        >
+          {adminCopy.closetToday.fromLink}
+        </button>
       </div>
       {error && (
         <p className="admin-error" role="alert">

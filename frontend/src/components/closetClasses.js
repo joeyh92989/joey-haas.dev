@@ -473,7 +473,7 @@ export const FIT_RESULT = 'grid grid-cols-[minmax(0,1fr)] gap-3'
 export const FIT_PROD =
   'grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 min-[701px]:grid-cols-[4.5rem_minmax(0,1fr)]'
 export const FIT_THUMB =
-  'flex aspect-[4/5] items-center justify-center overflow-hidden rounded-md border border-border bg-muted text-center font-mono text-[0.75rem] leading-tight text-muted-foreground [&_img]:h-full [&_img]:w-full [&_img]:object-cover'
+  'flex aspect-[4/5] items-center justify-center overflow-hidden rounded-md border border-border bg-muted text-center font-mono text-[0.75rem] leading-tight text-muted-foreground'
 export const FIT_PROD_TEXT = 'grid min-w-0 gap-1'
 export const FIT_PROD_TITLE =
   'm-0 font-display text-[1.125rem] font-medium [overflow-wrap:anywhere]'
@@ -490,7 +490,9 @@ export const FIT_ASK = 'mt-1 mb-0 font-display text-[1.125rem] font-medium'
  *  has no `overflow-hidden`, so a focus ring is never clipped. */
 export const FIT_VERDICT = 'rounded-md border border-border'
 export const FIT_ROW =
-  'border-t border-t-border border-l-[3px] border-l-transparent first:rounded-t-md first:border-t-0 last:rounded-b-md'
+  'border-t border-t-border border-l-[3px] first:rounded-t-md first:border-t-0 last:rounded-b-md'
+/** Exactly one side colour goes on a row: none, ok or warn. */
+export const FIT_ROW_NONE = 'border-l-transparent'
 export const FIT_ROW_OK = 'border-l-(--ok)'
 export const FIT_ROW_WARN = 'border-l-(--warn)'
 export const FIT_HEAD =

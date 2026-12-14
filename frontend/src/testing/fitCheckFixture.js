@@ -129,7 +129,16 @@ export const READ = {
     {
       occasion: 'date',
       pairs: [{ slot: 'bottom', count: 9, relaxed: [] }],
-      outfits: [],
+      outfits: [
+        {
+          garments: [
+            tile('top', 't1', 'this shirt', { transient: true }),
+            tile('bottom', 'b2', 'dark jeans', { primary_hex: '#222233' }),
+          ],
+          reason: null,
+          ranked_by: 'rules',
+        },
+      ],
     },
   ],
   overlap: overlap(2),
@@ -139,7 +148,7 @@ export const READ = {
 export const NO_PHOTO = {
   ...READ,
   state: 'no_photo',
-  message: 'The photo for this color could not be read. Try another color.',
+  message: 'Could not read the photo: this colour has no picture',
   piece: null,
   weather: null,
   fits: [],

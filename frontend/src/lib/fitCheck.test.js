@@ -109,6 +109,21 @@ describe('fitsTitle', () => {
   })
 })
 
+describe('fitsTitle with no outfits', () => {
+  it('counts only occasions with an outfit, else says so', () => {
+    const none = READ.fits.map((f) => ({ ...f, outfits: [] }))
+    expect(fitsTitle({ ...READ, fits: none })).toBe(
+      'Suits 2 occasions, but nothing to wear it with yet',
+    )
+    expect(fitsTitle({ ...READ, fits: [none[0]] })).toBe(
+      'Suits 1 occasion, but nothing to wear it with yet',
+    )
+    expect(fitsTitle({ ...READ, fits: [READ.fits[0], none[1]] })).toBe(
+      'Fits 1 occasion',
+    )
+  })
+})
+
 describe('pairsLine', () => {
   it('lists the slots with their counts and notes relaxed steps', () => {
     expect(pairsLine(READ.fits[0].pairs)).toBe(
@@ -162,12 +177,17 @@ describe('gap lines', () => {
 describe('readSummary', () => {
   it('joins the title and the three answers', () => {
     expect(readSummary(READ)).toBe(
-      'Oxford shirt: fits 2, you own 2 like it, fills a gap',
+      'Oxford shirt: fits 2 occasions, you own 2 like it, fills a gap',
+    )
+  })
+  it('drops the title prefix when the title is null', () => {
+    expect(readSummary({ ...READ, title: null })).toBe(
+      'Fits 2 occasions, you own 2 like it, fills a gap',
     )
   })
   it('drops a hidden block', () => {
     expect(readSummary({ ...READ, overlap: null, gap: null })).toBe(
-      'Oxford shirt: fits 2',
+      'Oxford shirt: fits 2 occasions',
     )
   })
 })

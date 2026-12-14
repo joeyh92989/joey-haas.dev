@@ -130,6 +130,10 @@ Screens and states, top to bottom:
 
 ## Decisions and tradeoffs
 
+- **No store photo (CSP).** The production `img-src` (`render.yaml`) allows no store hosts, so the
+  product's `image_url` would be blocked and show an empty box. The thumbnail draws the tagged
+  piece's colour instead (`primary_hex`, else the `--gc-*` family, else neutral). Widening the CSP
+  is a production setting change; a served thumbnail is a follow-up.
 - **Answer inside the sheet (my call).** The plan card stays untouched. Turning a fit check into a
   plan would make the owner think they were planning, when they are only deciding whether to buy.
 - **Label "From a link" (my call).** It matches "From the closet" and "From a photo". The issue's
