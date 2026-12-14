@@ -47,7 +47,7 @@ from comics import (
     plan_mark_range,
     pull_weeks,
     read_to_of,
-    row_run,
+    run_for_items,
     series_from_row,
     sync_marks,
     volume_counts,
@@ -177,10 +177,10 @@ class MarkBody(BaseModel):
     to: Annotated[int, Field(ge=1, le=MAX_ISSUE)] | None = None
 
 
-def _state(item: Item, held: list[dict]) -> dict:
+def _state(item: Item, run: dict) -> dict:
     """A row's comic state after a write, for the page to redraw in place.
-    `held` is the owned volumes' `held_ranges`; the routes pass it through
-    `_state_of`, so the run counts owned volumes (#326)."""
+    `run` is the item's `run_for_items` entry, so the run counts owned volumes
+    (#326) and `caught_up` rests on the same inputs as the admin list."""
     return {
         "item_id": str(item.id),
         "title": item.title,
@@ -190,19 +190,14 @@ def _state(item: Item, held: list[dict]) -> dict:
         "following": item.following,
         "issues_owned": item.issues_owned,
         "issues_skipped": item.issues_skipped,
-        "comic_run": row_run(
-            item.issues_owned,
-            item.issues_skipped,
-            held,
-            item.read_to,
-            item.source_metadata,
-        ),
+        "comic_run": run,
     }
 
 
 async def _state_of(session: AsyncSession, item: Item) -> dict:
     """`_state` over the item's owned volumes."""
-    return _state(item, held_ranges(await load_holds(session, item.id)))
+    holds = {item.id: await load_holds(session, item.id)}
+    return _state(item, (await run_for_items(session, [item], holds))[item.id])
 
 
 async def _follow_read_to(
@@ -1213,13 +1208,8 @@ def create_comics_router(
         own = next((i for i in items if i.id == volume.item_id), None)
         run = None
         if own is not None:
-            run = row_run(
-                own.issues_owned,
-                own.issues_skipped,
-                held_ranges(await load_holds(session, own.id)),
-                own.read_to,
-                own.source_metadata,
-            )
+            holds = {own.id: await load_holds(session, own.id)}
+            run = (await run_for_items(session, [own], holds))[own.id]
         await session.commit()
         await session.refresh(volume)
         return {

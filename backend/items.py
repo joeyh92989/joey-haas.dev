@@ -29,9 +29,9 @@ from comics import (
     RangeError,
     apply_comic_fields,
     held_ranges,
-    issues_read_many,
     load_holds_many,
-    row_run,
+    read_numbers_many,
+    run_for_items,
     sync_marks,
     title_shape,
 )
@@ -1090,19 +1090,15 @@ def create_items_router(
             return
         comic_ids = [i.id for i in items if i.type == ItemType.COMIC]
         holds = await load_holds_many(session, comic_ids)
-        read_marks = await issues_read_many(session, comic_ids) if comic_ids else {}
+        read = await read_numbers_many(session, comic_ids)
+        comics = [i for i in items if i.type == ItemType.COMIC]
+        runs = await run_for_items(session, comics, holds, read)
         for item in items:
             item.comic_run = (
                 {
-                    **row_run(
-                        item.issues_owned,
-                        item.issues_skipped,
-                        held_ranges(holds[item.id]),
-                        item.read_to,
-                        item.source_metadata,
-                    ),
+                    **runs[item.id],
                     **title_shape(holds[item.id], item.issues_owned),
-                    "issues_read": read_marks[item.id],
+                    "issues_read": len(read[item.id]),
                 }
                 if item.type == ItemType.COMIC
                 else None
