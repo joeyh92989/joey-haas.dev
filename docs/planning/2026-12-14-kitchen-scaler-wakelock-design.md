@@ -1,8 +1,9 @@
 ---
 type: design
-status: active
+status: done
 issue: [1054, 1055]
 epic: 910
+pr: 1058
 kind: feature / fix (pure frontend libs, no UI yet)
 mode: auto
 ---
