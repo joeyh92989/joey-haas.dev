@@ -1031,8 +1031,9 @@ def row_run(
 async def read_numbers_many(
     session: AsyncSession, item_ids: Iterable[object]
 ) -> dict[object, set[int]]:
-    """The owned issue numbers carrying a read mark, per title (every asked id
-    is a key): the series page's own definition of its read count."""
+    """The issue numbers carrying a read mark, per title (every asked id is a
+    key), in one query. A mark is one (title, number): the count is the same
+    "issues read" as `issues_read_many`."""
     from sqlalchemy import select
 
     from models import ComicIssue
@@ -1043,7 +1044,6 @@ async def read_numbers_many(
         rows = await session.execute(
             select(ComicIssue.item_id, ComicIssue.number).where(
                 ComicIssue.item_id.in_(ids),
-                ComicIssue.owned.is_(True),
                 ComicIssue.read.is_(True),
             )
         )
@@ -1053,12 +1053,17 @@ async def read_numbers_many(
 
 
 async def run_for_items(
-    session: AsyncSession, items: Sequence, holds: dict[object, list[VolumeHold]]
+    session: AsyncSession,
+    items: Sequence,
+    holds: dict[object, list[VolumeHold]],
+    read: dict[object, set[int]] | None = None,
 ) -> dict[object, dict]:
     """`row_run` for each comic row, every caller on the same inputs: the
     stored status, the read marks and the owned and read volumes. `holds` is
-    `load_holds_many`'s answer."""
-    read = await read_numbers_many(session, [item.id for item in items])
+    `load_holds_many`'s answer; `read` is `read_numbers_many`'s, when the
+    caller already has it."""
+    if read is None:
+        read = await read_numbers_many(session, [item.id for item in items])
     return {
         item.id: row_run(
             item.issues_owned,
