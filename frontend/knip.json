@@ -3,8 +3,9 @@
   "entry": [
     "src/main.jsx",
     "src/**/*.test.{js,jsx}",
-    "scripts/**/*.{mjs,js}",
-    "e2e/**/*.{js,mjs}",
+    "scripts/project-heroes.mjs",
+    "scripts/closet/stitchfix-export.console.js",
+    "e2e/tools/**/*.mjs",
     "playwright*.config.js",
     "vite-plugin-*.js"
   ],

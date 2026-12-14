@@ -72,6 +72,13 @@ export default [
     files: ['src/**/*.{js,jsx}'],
     rules: {
       ...jsxA11y.flatConfigs.recommended.rules,
+      // Link and NavLink render anchors but take `to`, not `href`. anchor-has-content
+      // is not extended to them: it flags every `render={<Link to=... />}`, whose
+      // content the Button supplies.
+      'jsx-a11y/anchor-is-valid': [
+        'error',
+        { components: ['Link', 'NavLink'], specialLink: ['to'] },
+      ],
       // The explicit roles are deliberate: Safari's VoiceOver drops list
       // semantics from `list-style: none` lists, and the grid-styled job tables
       // (display: grid on thead/tbody/tr/td) lose their table semantics the
@@ -98,9 +105,9 @@ export default [
     settings: {
       'jsx-a11y': {
         // Button is the shared button wrapper. Link and NavLink are deliberately
-        // not mapped: the plugin reads `href`, react-router takes `to`, so a
-        // mapped Link is flagged as a non-interactive anchor when it has an
-        // onClick and as an empty anchor in `render={<Link to=... />}`.
+        // not mapped (see anchor-is-valid above): the plugin reads `href`, react-router
+        // takes `to`, so a mapped Link is flagged as a non-interactive anchor when it
+        // has an onClick and as an empty anchor in `render={<Link to=... />}`.
         components: {
           Button: 'button',
         },

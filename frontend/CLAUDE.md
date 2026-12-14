@@ -20,16 +20,26 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   too, but the config is not `strict` yet; write it as if it were. No file is converted to
   TypeScript just for this. Detail: `docs/planning/2026-12-13-frontend-typing-lint-spike.md`.
 - **Accessibility lint (#1011).** `eslint.config.js` applies `eslint-plugin-jsx-a11y` recommended at
-  `error` to `src`. `Button` is mapped to `button`; `Link`/`NavLink` are not (the plugin reads
-  `href`, react-router takes `to`, so a mapped Link false-positives). Explicit `role="list"` on
-  `ul`/`ol` and cell/row roles on grid-styled tables are allowed by rule options (Safari drops the
-  semantics otherwise). Anything else: fix the markup, or a line-scoped `eslint-disable-next-line`
-  with a reason (focusable scroll regions, combobox options driven by `aria-activedescendant`).
+  `error` to `src`. `Button` is mapped to `button`. `Link`/`NavLink` are not mapped (the plugin reads
+  `href`, react-router takes `to`, so a mapped Link false-positives), but `anchor-is-valid` is told
+  about them (`components`, `specialLink: ['to']`). Known gap: `anchor-has-content` is not extended to
+  them, because it flags every `render={<Link to=... />}` (content comes from the Button), so an empty
+  `<Link>` is not caught. Explicit `role="list"` on `ul`/`ol` and cell/row roles on grid-styled
+  tables are allowed by rule options (Safari drops the semantics otherwise). Anything else: fix the
+  markup, or a line-scoped `eslint-disable-next-line` with a reason. Today's 16 disables (15 files)
+  are of four kinds: focusable scroll regions (axe scrollable-region-focusable); chart bars that
+  are `role="img"` + `tabIndex={0}` by design, named by `aria-label` (pinned in `Games.test.jsx`);
+  combobox/listbox options whose keys are handled on the input or listbox
+  (`aria-activedescendant`); and wrappers that only observe bubbling events (dialog, menu, drawer,
+  radiogroup with roving tabIndex).
   The plugin declares an ESLint ^9 peer range; `overrides` in `package.json` pins it to our ESLint 10.
 - **Dead code (#1012).** `npm run knip` (CI step, needs `VITE_DAILY_SALT`) fails on unused files and
-  dependencies and only reports unused exports (`knip.json`, `rules`; gating them is #1013). A
-  hand-run tool under `e2e/tools` or `scripts` is covered by the entry globs, so it is not "unused".
-  `shadcn`, `tailwindcss` and `tw-animate-css` are used from `src/tailwind.css`, which knip does not
+  dependencies and only reports unused exports (`knip.json`, `rules`; gating them is #1013). Entries
+  are explicit: app, tests, `e2e/tools/**`, the hand-run `scripts/project-heroes.mjs` and
+  `scripts/closet/stitchfix-export.console.js`, Playwright configs and vite plugins. Specs, `scripts/`
+  run by npm, and their imports come from knip's plugins, so a dead helper under `e2e/` or
+  `scripts/` is flagged; a new hand-run tool must be added to `entry`.
+   `shadcn`, `tailwindcss` and `tw-animate-css` are used from `src/tailwind.css`, which knip does not
   follow, hence `ignoreDependencies`. `lucide-react` was removed (no import); `components.json`
   still names it, and `shadcn add` installs it again if a component needs it.
 - Inside `.h-card` (Home hero, About) never use a Tailwind class that is an mf2 root name (`h-full`, `h-auto`, `h-screen`: `h-` + letters only); mf2 would parse it as a second root. `h-9`, `h-24` and `h-auto!` are safe (#866, `test-mf2.js`).
