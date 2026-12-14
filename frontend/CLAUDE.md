@@ -19,6 +19,19 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   it, and `jsconfig.json` has none either). A new `.ts`/`.tsx` file is allowed and is checked
   too, but the config is not `strict` yet; write it as if it were. No file is converted to
   TypeScript just for this. Detail: `docs/planning/2026-12-13-frontend-typing-lint-spike.md`.
+- **Accessibility lint (#1011).** `eslint.config.js` applies `eslint-plugin-jsx-a11y` recommended at
+  `error` to `src`. `Button` is mapped to `button`; `Link`/`NavLink` are not (the plugin reads
+  `href`, react-router takes `to`, so a mapped Link false-positives). Explicit `role="list"` on
+  `ul`/`ol` and cell/row roles on grid-styled tables are allowed by rule options (Safari drops the
+  semantics otherwise). Anything else: fix the markup, or a line-scoped `eslint-disable-next-line`
+  with a reason (focusable scroll regions, combobox options driven by `aria-activedescendant`).
+  The plugin declares an ESLint ^9 peer range; `overrides` in `package.json` pins it to our ESLint 10.
+- **Dead code (#1012).** `npm run knip` (CI step, needs `VITE_DAILY_SALT`) fails on unused files and
+  dependencies and only reports unused exports (`knip.json`, `rules`; gating them is #1013). A
+  hand-run tool under `e2e/tools` or `scripts` is covered by the entry globs, so it is not "unused".
+  `shadcn`, `tailwindcss` and `tw-animate-css` are used from `src/tailwind.css`, which knip does not
+  follow, hence `ignoreDependencies`. `lucide-react` was removed (no import); `components.json`
+  still names it, and `shadcn add` installs it again if a component needs it.
 - Inside `.h-card` (Home hero, About) never use a Tailwind class that is an mf2 root name (`h-full`, `h-auto`, `h-screen`: `h-` + letters only); mf2 would parse it as a second root. `h-9`, `h-24` and `h-auto!` are safe (#866, `test-mf2.js`).
 - Plain CSS in `frontend/src/styles/` and Tailwind utilities on the components (the old `index.css` is gone, #536). No CSS framework unless deliberately
   added. Design tokens are CSS variables declared twice: dark values on

@@ -17,7 +17,8 @@
     "typecheck": "tsc -p tsconfig.check.json && echo \"typecheck ok: $(grep -rl '^// @ts-check' src | wc -l | tr -d ' ') files tagged with // @ts-check\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "doctor": "node scripts/doctor.mjs"
+    "doctor": "node scripts/doctor.mjs",
+    "knip": "knip"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -29,7 +30,6 @@
     "@zxing/library": "0.23.0",
     "class-variance-authority": "^0.7.1",
     "cn": "0.5.2",
-    "lucide-react": "^1.77.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router": "^8.5.3",
