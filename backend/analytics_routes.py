@@ -42,7 +42,6 @@ from analytics import (
     is_public_referrer,
     normalise,
     range_start,
-    rollup_day,
     summarise,
     visitor_hash,
 )
