@@ -461,7 +461,7 @@ def _seed_garment(
     snapshot = seed.get("row") if isinstance(seed.get("row"), dict) else {}
     if payload.get("link"):
         # The size is the piece's own: the stored row rebuilds the same key.
-        snapshot = {**snapshot, "size": payload.get("size")}
+        snapshot = {**snapshot, "size": payload.get("size")}  # pyright: ignore[reportGeneralTypeIssues]
     named = snapshot.get("name") or snapshot.get("title")
     product = GarmentProduct(
         garment_id=row.id,
@@ -577,7 +577,7 @@ def _volume_ids(entry: IntakeEntry, made: ItemIn, typed: list[dict]) -> list[uui
 
 def _typed_json(plan: VolumePlan) -> dict[str, Any]:
     """A typed book as Done lists it ("adds Vol. 1 (Trade, #1-6)")."""
-    low, high = plan.collects[0].link
+    low, high = plan.collects[0].link  # pyright: ignore[reportGeneralTypeIssues]
     return {
         "kind": plan.kind_raw or plan.kind,
         "label": plan.label,

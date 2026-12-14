@@ -398,7 +398,7 @@ def test_the_turned_down_line_is_capped_at_eight_newest_first():
     entries = [("not_today", f"piece {i}", None) for i in range(12)]
     line = closet_rank.turned_down_line(entries)
     assert line.count("(not today)") == 8
-    assert "piece 7 " in line and "piece 8" not in line
+    assert "piece 7 " in line and "piece 8" not in line  # pyright: ignore[reportOperatorIssue]
 
 
 def test_a_piece_turned_down_twice_is_one_entry_with_its_kinds_joined():

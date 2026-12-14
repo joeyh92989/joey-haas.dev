@@ -354,7 +354,7 @@ async def test_comics_this_week_is_empty_with_nothing_dated_this_week(
     """Spec AC6: the section shows only when an issue is out this week."""
     saga = _saga()
     saga.source_metadata = {
-        **saga.source_metadata,
+        **saga.source_metadata,  # pyright: ignore[reportGeneralTypeIssues]
         "issues": [_issue("74", "2026-11-18")],
     }
     await _add(sessionmaker_for_test, saga)

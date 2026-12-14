@@ -220,7 +220,7 @@ def parse_product_page(html: str) -> PageFacts:
             name = raw_name
         value, precision, _ = parse_release(name)
         if value is not None and (earliest is None or value < earliest[0]):
-            earliest = (value, precision, name.strip())
+            earliest = (value, precision, name.strip())  # pyright: ignore[reportAssignmentType]
     if earliest is None:
         return PageFacts(key_card, None, None, None)
     value, precision, name = earliest

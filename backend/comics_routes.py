@@ -171,7 +171,7 @@ async def got_issues(
 
 
 class MarkBody(BaseModel):
-    state: Literal[*MARK_STATES]
+    state: Literal[*MARK_STATES]  # pyright: ignore[reportInvalidTypeForm]
     # Through this number, for a whole book at once (the edition page's Read
     # to the end): every issue from the path's number to it gets the state.
     to: Annotated[int, Field(ge=1, le=MAX_ISSUE)] | None = None

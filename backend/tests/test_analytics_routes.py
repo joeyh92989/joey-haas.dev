@@ -115,7 +115,9 @@ async def test_the_stored_row_holds_no_ip_and_no_user_agent(sessionmaker_for_tes
         await client.post("/api/track", **beacon(ITEM, ref="News.Example.com"))
     (row,) = await rows(sessionmaker_for_test)
     stored = " ".join(
-        str(getattr(row, column)) for column in PageView.__table__.columns
+        str(getattr(row, column))
+        # ColumnCollection iterates Columns, so .keys() is needed for the names.
+        for column in PageView.__table__.columns.keys()  # noqa: SIM118
     )
     assert IP not in stored and "203.0.113" not in stored
     assert "Mozilla" not in stored and "Macintosh" not in stored

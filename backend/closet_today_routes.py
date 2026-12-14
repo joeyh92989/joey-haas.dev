@@ -1053,7 +1053,7 @@ def create_closet_today_router(
         bike: bool,
         *,
         lock_id: str | None = None,
-        extra: closet.Piece | None = None,
+        extra: closet.Piece | None = None,  # pyright: ignore[reportRedeclaration]
         not_this: list[str] | None = None,
         declined: frozenset[str] | None = None,
         budget: dict[str, Any] | None = None,

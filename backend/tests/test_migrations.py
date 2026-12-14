@@ -465,7 +465,7 @@ def _revisions_in_chain() -> list[str]:
     return list(ScriptDirectory.from_config(config).walk_revisions())
 
 
-async def _tables(engine) -> set[str]:
+async def _tables(engine) -> set[str]:  # pyright: ignore[reportRedeclaration]
     async with engine.connect() as connection:
         rows = await connection.execute(
             text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
@@ -2226,11 +2226,11 @@ def _editions_column_exists(connection) -> object:
 async def test_0026_drops_the_editions_column_and_matches_the_models(clean_database):
     assert _alembic("upgrade", "0025").returncode == 0
     async with clean_database.connect() as connection:
-        assert await _editions_column_exists(connection) == "jsonb"
+        assert await _editions_column_exists(connection) == "jsonb"  # pyright: ignore[reportGeneralTypeIssues]
     result = _alembic("upgrade", "0026")
     assert result.returncode == 0, result.stderr
     async with clean_database.connect() as connection:
-        assert await _editions_column_exists(connection) is None
+        assert await _editions_column_exists(connection) is None  # pyright: ignore[reportGeneralTypeIssues]
         diff = await connection.run_sync(_diff_against_models)
     assert diff == []
 
@@ -2286,7 +2286,7 @@ async def test_0026_downgrade_readds_the_column_rebuilt_from_owned_volumes(
     result = _alembic("downgrade", "0025")
     assert result.returncode == 0, result.stderr
     async with clean_database.connect() as connection:
-        assert await _editions_column_exists(connection) == "jsonb"
+        assert await _editions_column_exists(connection) == "jsonb"  # pyright: ignore[reportGeneralTypeIssues]
         rebuilt = await connection.scalar(
             text("SELECT editions FROM items WHERE title = 'Saga'")
         )

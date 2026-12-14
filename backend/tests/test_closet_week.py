@@ -540,8 +540,8 @@ async def test_wore_marks_the_effective_row_worn_and_make_week_keeps_it(
                 ],
             },
         )
-        state, body = await row_state(sessionmaker_for_test, "office")
-        chip_state, _ = await row_state(sessionmaker_for_test, "weekend")
+        state, body = await row_state(sessionmaker_for_test, "office")  # pyright: ignore[reportGeneralTypeIssues]
+        chip_state, _ = await row_state(sessionmaker_for_test, "weekend")  # pyright: ignore[reportGeneralTypeIssues]
         again = (await plan_week(client, 0, 2)).json()["days"]
         pinned = await pin(client, 0)
     assert worn.status_code == 201

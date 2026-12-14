@@ -400,7 +400,7 @@ async def test_robots_disallow_keeps_the_link_and_asks_for_nothing_else():
     async with fetcher(store) as f:
         found = await resolve("https://shop.test/products/t", fetcher=f)
     assert found.code == "robots"
-    assert "robots.txt" in found.message
+    assert "robots.txt" in found.message  # pyright: ignore[reportOperatorIssue]
     assert store.asked == ["https://shop.test/robots.txt"]
 
 

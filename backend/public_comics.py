@@ -636,7 +636,7 @@ async def read_marks_by_item(
         )
         .group_by(ComicIssue.item_id)
     )
-    return dict(rows)
+    return {item_id: count for item_id, count in rows}  # noqa: C416 -- a Result has keys(); dict(rows) would read it as a mapping
 
 
 async def owned_volumes_of(

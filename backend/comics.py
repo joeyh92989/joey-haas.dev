@@ -446,7 +446,7 @@ async def issues_read_many(
         .where(ComicIssue.item_id.in_(ids), ComicIssue.read.is_(True))
         .group_by(ComicIssue.item_id)
     )
-    counts.update(dict(rows))
+    counts.update({item_id: n for item_id, n in rows})  # noqa: C416 -- a Result has keys(); dict(rows) would read it as a mapping
     return counts
 
 

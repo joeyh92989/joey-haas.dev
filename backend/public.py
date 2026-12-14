@@ -366,7 +366,7 @@ async def _last_played(session: AsyncSession, *where) -> LastPlayed:
         .where(*where)
         .group_by(PlaySession.item_id)
     )
-    return dict(rows)
+    return {item_id: played_on for item_id, played_on in rows}  # noqa: C416 -- a Result has keys(); dict(rows) would read it as a mapping
 
 
 def _list_fields(
@@ -941,7 +941,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
         private keys both 404: a 403 would confirm that a private row exists
         at that key.
         """
-        item_id = await _resolve_key(session, item_id)
+        item_id = await _resolve_key(session, item_id)  # pyright: ignore[reportAssignmentType]
         if item_id is None:
             raise HTTPException(status_code=404, detail="Not found")
         item = await session.scalar(

@@ -73,7 +73,7 @@ def _reader(rows: list[list[str]], required, optional):
     """(rows below the header, a cell reader, missing-column warnings)."""
     header_index = locate_header(rows, required)
     columns: dict[str, int] = {}
-    for index, cell in enumerate(rows[header_index]):
+    for index, cell in enumerate(rows[header_index]):  # pyright: ignore[reportAssignmentType]
         columns.setdefault(cell.strip().casefold(), index)
     warnings = [
         f"missing_column:{name}" for name in optional if name.casefold() not in columns

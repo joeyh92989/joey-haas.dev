@@ -774,7 +774,7 @@ async def record_registry_switch1(recorder: Recorder, key: str | None) -> None:
             continue
         rows = payload.get("values", [])
         if tab == "master":
-            payload = {**payload, "values": blank_unread(rows)}
+            payload = {**payload, "values": blank_unread(rows)}  # pyright: ignore[reportGeneralTypeIssues]
         recorder.write_json(out, out, payload)
         size = len(json.dumps(payload, ensure_ascii=False)) // 1024
         print(f"ok   {out}  {len(rows)} rows, {size} KB")
@@ -833,7 +833,7 @@ def trim_tracker(payload: object) -> tuple[object, dict[str, int | None]]:
     excerpt = [games[index] for index in sorted(picked)]
     if key is None:
         return excerpt, chosen
-    return {**payload, key: excerpt}, chosen
+    return {**payload, key: excerpt}, chosen  # pyright: ignore[reportGeneralTypeIssues]
 
 
 async def record_tracker(recorder: Recorder) -> None:

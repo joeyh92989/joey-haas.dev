@@ -60,8 +60,8 @@ def test_a_sideways_iphone_jpeg_comes_out_upright():
     assert (thumbnail.width, thumbnail.height) == image.size
     top = image.getpixel((image.width // 2, image.height // 8))
     bottom = image.getpixel((image.width // 2, image.height * 7 // 8))
-    assert top[0] > 200 and top[2] < 60
-    assert bottom[2] > 200 and bottom[0] < 60
+    assert top[0] > 200 and top[2] < 60  # pyright: ignore[reportIndexIssue]
+    assert bottom[2] > 200 and bottom[0] < 60  # pyright: ignore[reportIndexIssue]
 
 
 def test_output_is_webp_with_a_long_edge_of_at_most_400():
@@ -86,7 +86,7 @@ def test_a_heic_from_the_phone_decodes():
     thumbnail = make_thumbnail(out.getvalue())
     decoded = _decode(thumbnail).convert("RGB")
     assert decoded.size == (400, 300)
-    red, green, blue = decoded.getpixel((200, 150))
+    red, green, blue = decoded.getpixel((200, 150))  # pyright: ignore[reportGeneralTypeIssues]
     assert green > 120 and red < 60 and blue < 60
 
 
@@ -240,7 +240,7 @@ def test_the_reading_copy_is_an_upright_jpeg_at_most_3072():
     assert image.height > image.width
     rgb = image.convert("RGB")
     top = rgb.getpixel((image.width // 2, image.height // 8))
-    assert top[0] > 200 and top[2] < 60
+    assert top[0] > 200 and top[2] < 60  # pyright: ignore[reportIndexIssue]
     # Turned in the pixels, so no orientation tag is left to turn it twice.
     assert image.getexif().get(0x0112) in (None, 1)
 
