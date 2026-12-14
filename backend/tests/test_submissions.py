@@ -353,6 +353,88 @@ async def test_a_replayed_request_id_stores_one_row_and_takes_one_slot(
     assert await count(sessionmaker_for_test) == 5
 
 
+class CountingFactory:
+    """Wraps a session factory and counts how often a session is opened."""
+
+    def __init__(self, factory):
+        self.factory = factory
+        self.opened = 0
+
+    def __call__(self):
+        self.opened += 1
+        return self.factory()
+
+
+async def test_a_capped_address_is_refused_before_any_database_session(
+    sessionmaker_for_test,
+):
+    clock = Clock()
+    counting = CountingFactory(sessionmaker_for_test)
+    async with client_for(counting, clock) as client:
+        token = await fresh_token(client, clock)
+        for _ in range(5):
+            assert (await send(client, payload(token))).status_code == 202
+        opened = counting.opened
+        for _ in range(3):  # fresh request ids, so no replay can answer them
+            response = await send(client, payload(token))
+            assert (response.status_code, response.json()) == (
+                429,
+                {"detail": "limit"},
+            )
+    assert counting.opened == opened
+    assert await count(sessionmaker_for_test) == 5
+
+
+async def test_a_replay_from_a_capped_address_is_still_202_without_a_session(
+    sessionmaker_for_test,
+):
+    clock = Clock()
+    counting = CountingFactory(sessionmaker_for_test)
+    async with client_for(counting, clock) as client:
+        token = await fresh_token(client, clock)
+        first = payload(token)
+        assert (await send(client, first)).status_code == 202
+        for _ in range(4):
+            assert (await send(client, payload(token))).status_code == 202
+        assert (await send(client, payload(token))).status_code == 429
+        opened = counting.opened
+        assert (await send(client, first)).status_code == 202
+    assert counting.opened == opened
+
+
+async def test_a_database_failure_does_not_spend_the_daily_allowance(
+    sessionmaker_for_test,
+):
+    clock = Clock()
+    down = {"on": True}
+
+    class FailingSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def scalar(self, *args, **kwargs):
+            return None
+
+        async def execute(self, *args, **kwargs):
+            raise OperationalError("INSERT", {}, Exception("down"))
+
+    def factory():
+        return FailingSession() if down["on"] else sessionmaker_for_test()
+
+    async with client_for(factory, clock) as client:
+        token = await fresh_token(client, clock)
+        for _ in range(8):  # more failures than the cap allows
+            assert (await send(client, payload(token))).status_code == 503
+        down["on"] = False
+        for _ in range(5):
+            assert (await send(client, payload(token))).status_code == 202
+        assert (await send(client, payload(token))).status_code == 429
+    assert await count(sessionmaker_for_test) == 5
+
+
 # --- The stored row. -------------------------------------------------------
 
 

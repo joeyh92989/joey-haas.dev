@@ -451,6 +451,8 @@ async def test_a_refusal_is_a_kept_link_with_a_sentence(status, words):
     [
         ("http://shop.test/products/t", "not_https"),
         ("https://user:pw@shop.test/products/t", "not_https"),
+        ("https://:@shop.test/products/t", "not_https"),
+        ("https://@shop.test/products/t", "not_https"),
         ("https://shop.test:8443/products/t", "not_https"),
         ("https://127.0.0.1/products/t", "private_address"),
         ("https://169.254.169.254/latest/meta-data", "private_address"),

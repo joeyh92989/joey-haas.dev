@@ -521,23 +521,31 @@ class GeminiProvider:
             return self._profile.models
         return VISION_ORDER if images else TEXT_ORDER
 
+    @staticmethod
+    def _image_parts(images: list[Image]) -> list[dict]:
+        """The request's inline image parts. Base64 of a few megabytes is
+        slow, so a walk builds these once and reuses them per attempt."""
+        return [
+            {
+                "inline_data": {
+                    "mime_type": image.media_type,
+                    "data": base64.b64encode(image.data).decode("ascii"),
+                }
+            }
+            for image in images
+        ]
+
     def _build_body(
         self,
         prompt: str,
         schema: dict,
         images: list[Image],
         thinking_level: str | None = None,
+        image_parts: list[dict] | None = None,
     ) -> dict:
-        parts: list[dict] = [{"text": prompt}]
-        for image in images:
-            parts.append(
-                {
-                    "inline_data": {
-                        "mime_type": image.media_type,
-                        "data": base64.b64encode(image.data).decode("ascii"),
-                    }
-                }
-            )
+        if image_parts is None:
+            image_parts = self._image_parts(images)
+        parts: list[dict] = [{"text": prompt}, *image_parts]
         generation_config: dict = {
             "responseMimeType": "application/json",
             "responseSchema": to_gemini_schema(schema),
@@ -636,6 +644,12 @@ class GeminiProvider:
                 f"model{'s' if tried != 1 else ''}{hint}"
             )
 
+        # Encoded once, off the event loop: the retries and the fallback
+        # models below change only the thinking level (#967).
+        image_parts = (
+            await asyncio.to_thread(self._image_parts, images) if images else []
+        )
+
         for index, model in enumerate(models):
             now = trace.elapsed()
             if now > budget:
@@ -678,7 +692,9 @@ class GeminiProvider:
                 if first:
                     tried += 1
                     first = False
-                body = self._build_body(prompt, schema, images, thinking_level)
+                body = self._build_body(
+                    prompt, schema, images, thinking_level, image_parts
+                )
                 try:
                     async with httpx2.AsyncClient(timeout=allowed) as client:
                         if self._recorder is not None:

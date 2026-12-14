@@ -624,3 +624,73 @@ async def test_a_clear_during_a_build_is_not_overwritten_by_the_stale_body():
     # The in-flight caller still gets its body, but nothing is kept.
     assert (await pending) == {"v": "stale"}
     assert (await cache.get("k", fresh)) == {"v": "fresh"}
+
+
+# --- The rollup aggregates in SQL; site-stats loads once (#948). -----------
+
+
+@asynccontextmanager
+async def _statements(factory):
+    """Every SQL statement the factory's engine runs, lower-cased."""
+    from sqlalchemy import event
+
+    engine = factory.kw["bind"].sync_engine
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, *args):
+        seen.append(" ".join(statement.lower().split()))
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+
+async def test_the_rollup_never_selects_raw_page_view_rows(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    today = date(2026, 10, 20)
+    for visitor, path, ref in (
+        ("a", "/", ""),
+        ("a", "/about", None),
+        ("b", "/", "x.io"),
+    ):
+        await _view(
+            factory, today - timedelta(days=1), path=path, visitor=visitor, ref=ref
+        )
+    clock = Clock(datetime(2026, 10, 20, 0, 17, tzinfo=UTC))
+    async with client_for(factory, clock, signed_in=True) as client:
+        async with _statements(factory) as seen:
+            await client.post("/api/analytics/rollup", headers={"origin": SITE})
+
+    reads = [s for s in seen if s.startswith("select") and "from page_views" in s]
+    assert reads
+    # Every read of the raw table is a GROUP BY: no row-per-view fetch.
+    assert all("group by" in s or "distinct" in s for s in reads), reads
+    async with factory() as session:
+        stats = {
+            (row.dimension, row.value): (row.views, row.visitors)
+            for row in (await session.scalars(select(DailyStat))).all()
+        }
+    assert stats[("total", "")] == (3, 2)
+    assert stats[("path", "/")] == (2, 2)
+    assert stats[("path", "/about")] == (1, 1)
+    assert stats[("device", "desktop")] == (3, 2)
+    # A NULL referrer is a later view in a visit and has no referrer row.
+    assert stats[("referrer", "")] == (1, 1)
+    assert stats[("referrer", "x.io")] == (1, 1)
+    assert sum(1 for dim, _ in stats if dim == "referrer") == 2
+
+
+async def test_site_stats_reads_daily_stats_once(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    today = date(2026, 10, 20)
+    await _view(factory, today, visitor="a")
+    async with client_for(factory) as client:
+        async with _statements(factory) as seen:
+            response = await client.get("/api/public/site-stats")
+
+    assert response.status_code == 200
+    assert sum("from daily_stats" in s for s in seen) == 1
+    body = response.json()
+    assert body["thirty"]["views"] == body["all"]["views"] == 1

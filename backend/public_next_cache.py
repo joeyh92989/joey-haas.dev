@@ -124,14 +124,19 @@ class PublicNextCache(Generic[Body]):
         build. The fingerprint is read outside the lock, so a hit never
         waits on a rebuild; concurrent misses build once.
 
-        The build runs after the fingerprint is read, so a body is never
-        older than its key: a write landing in between only costs one more
-        rebuild on the next request.
+        The fingerprint is read again once the lock is held, so a request
+        that queued behind a newer build never overwrites its key. The build
+        runs after that read, so a body is never older than its key: a write
+        landing in between only costs one more rebuild on the next request.
         """
         key = await next_fingerprint(session, now)
         if key == self._key:
             return self._body
         async with self._lock:
+            # A request that queued here may hold a fingerprint a newer build
+            # has since replaced: read it again, so a stale one never rebuilds
+            # or overwrites the newer key (#944).
+            key = await next_fingerprint(session, now)
             if key != self._key:
                 self._body = await build(session, now)
                 self._key = key

@@ -81,6 +81,18 @@ def test_local_frontend_on_another_port_allows_both():
     assert allowed_origins(config) == ["http://localhost:4173", "http://localhost:5173"]
 
 
+def test_a_host_that_only_starts_with_localhost_gets_no_dev_origin():
+    # A prefix match granted the dev origin to these (#957).
+    for url in ("http://localhost.example.com", "http://localhost@evil.example"):
+        config = load_config({**COMPLETE, "FRONTEND_URL": url})
+        assert allowed_origins(config) == [url]
+
+
+def test_the_production_shaped_frontend_url_loads_with_one_origin():
+    config = load_config({**COMPLETE, "FRONTEND_URL": "https://joey-haas.dev"})
+    assert allowed_origins(config) == ["https://joey-haas.dev"]
+
+
 def test_database_urls_are_read():
     config = load_config(COMPLETE)
     assert config.database_url == "postgresql://u:p@host-pooler.neon.tech/neondb"

@@ -694,6 +694,38 @@ class _BodyClient(_FakeClient):
 
 
 @pytest.mark.asyncio
+async def test_images_are_encoded_once_however_many_attempts_the_walk_makes(
+    monkeypatch,
+):
+    """Retries and fallback models rebuild the body, not the base64 (#967)."""
+    encoded: list[bytes] = []
+    real = base64.b64encode
+
+    def counting(data):
+        encoded.append(data)
+        return real(data)
+
+    monkeypatch.setattr("llm.base64.b64encode", counting)
+    monkeypatch.setattr("llm.RETRY_DELAY_SECONDS", 0)
+    calls: list[str] = []
+    bodies: list[dict] = []
+    monkeypatch.setattr(
+        "llm.httpx2.AsyncClient",
+        lambda **_: _BodyClient([_FakeResponse(503)], calls, bodies),
+    )
+
+    with pytest.raises(LLMError):
+        await GeminiProvider(api_key="k").complete_json("go", SCHEMA, [JPEG, JPEG])
+
+    assert len(bodies) > 1  # several attempts were sent
+    assert len(encoded) == 2  # one encode per image, not per attempt
+    for body in bodies:
+        parts = body["contents"][0]["parts"]
+        sent = [part["inline_data"]["data"] for part in parts if "inline_data" in part]
+        assert [base64.b64decode(data) for data in sent] == [JPEG.data, JPEG.data]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("images", "order"), [([], TEXT_ORDER), ([JPEG], VISION_ORDER)]
 )

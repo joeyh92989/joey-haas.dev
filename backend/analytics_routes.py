@@ -26,7 +26,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import delete, distinct, select
+from sqlalchemy import delete, distinct, func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from analytics import (
@@ -42,7 +42,6 @@ from analytics import (
     is_public_referrer,
     normalise,
     range_start,
-    rollup_day,
     summarise,
     visitor_hash,
 )
@@ -168,39 +167,43 @@ async def _raw_stats(
     skip: set[date] | None = None,
 ) -> list[Stat]:
     """Stat rows computed from raw views, for `days` or from `since` on,
-    leaving out the days in `skip` in SQL rather than after loading them."""
-    query = select(
-        PageView.day,
-        PageView.path,
-        PageView.referrer_host,
-        PageView.device,
-        PageView.visitor_hash,
-    )
-    if days is not None:
-        query = query.where(PageView.day.in_(days))
-    if since is not None:
-        query = query.where(PageView.day >= since)
-    if skip:
-        query = query.where(PageView.day.not_in(skip))
-    grouped: dict[date, list[tuple]] = {}
-    for day, *view in (await session.execute(query)).all():
-        grouped.setdefault(day, []).append(tuple(view))
-    return [stat for day, views in grouped.items() for stat in rollup_day(day, views)]
+    leaving out the days in `skip` in SQL rather than after loading them.
+
+    Counted by the database, one GROUP BY per dimension (the same rows as
+    analytics.rollup_day): only the grouped counts reach Python, never the
+    raw views, so a night's memory does not grow with the traffic (#948).
+    """
+    stats: list[Stat] = []
+    for dimension, value, only in (
+        ("total", literal_column("''"), None),
+        ("path", PageView.path, None),
+        # Only a view that carried a referrer; a NULL is a later view.
+        ("referrer", PageView.referrer_host, PageView.referrer_host.is_not(None)),
+        ("device", PageView.device, None),
+    ):
+        query = select(
+            PageView.day,
+            value,
+            func.count(),
+            func.count(distinct(PageView.visitor_hash)),
+        ).group_by(PageView.day, *([] if dimension == "total" else [value]))
+        if only is not None:
+            query = query.where(only)
+        if days is not None:
+            query = query.where(PageView.day.in_(days))
+        if since is not None:
+            query = query.where(PageView.day >= since)
+        if skip:
+            query = query.where(PageView.day.not_in(skip))
+        for day, name, views, visitors in (await session.execute(query)).all():
+            stats.append(Stat(day, dimension, name, views, visitors))
+    return stats
 
 
-async def load_summary(
-    session: AsyncSession,
-    span: str,
-    today: date,
-    *,
-    fold_referrers_below: int = 0,
-    keep_referrer: Callable[[str], bool] | None = None,
-    keep_path: Callable[[str], bool] | None = None,
-) -> dict:
-    """analytics.summarise over the range `span` ending `today`. Rolled-up
-    days come from daily_stats; any day not rolled up yet (today, or a
-    night the job missed) is counted from raw rows."""
-    start = range_start(span, today)
+async def load_stats(session: AsyncSession, start: date, today: date) -> list[Stat]:
+    """Every Stat row from `start` through `today`: rolled-up days from
+    daily_stats, and any day not rolled up yet (today, or a night the job
+    missed) counted from raw rows."""
     rolled = (
         await session.scalars(
             select(DailyStat).where(DailyStat.day >= start, DailyStat.day <= today)
@@ -212,8 +215,43 @@ async def load_summary(
     ]
     done = {stat.day for stat in stats}
     pending = await _raw_stats(session, None, since=start, skip=done)
+    return [*stats, *pending]
+
+
+async def load_summaries(
+    session: AsyncSession,
+    spans: list[str],
+    today: date,
+    **reductions,
+) -> dict[str, dict]:
+    """analytics.summarise for each of `spans`, from one load of the widest
+    range, so two spans cost one read of daily_stats and the raw views."""
+    starts = {span: range_start(span, today) for span in spans}
+    stats = await load_stats(session, min(starts.values()), today)
+    return {
+        span: summarise(
+            [stat for stat in stats if stat.day >= start],
+            start,
+            today,
+            **reductions,
+        )
+        for span, start in starts.items()
+    }
+
+
+async def load_summary(
+    session: AsyncSession,
+    span: str,
+    today: date,
+    *,
+    fold_referrers_below: int = 0,
+    keep_referrer: Callable[[str], bool] | None = None,
+    keep_path: Callable[[str], bool] | None = None,
+) -> dict:
+    """analytics.summarise over the range `span` ending `today`."""
+    start = range_start(span, today)
     return summarise(
-        [*stats, *pending],
+        await load_stats(session, start, today),
         start,
         today,
         fold_referrers_below=fold_referrers_below,
@@ -275,10 +313,10 @@ def create_site_stats_router(
                 "keep_referrer": is_public_referrer,
                 "keep_path": await public_path_filter(session),
             }
-            return {
-                "thirty": await load_summary(session, "30d", today, **reductions),
-                "all": await load_summary(session, "all", today, **reductions),
-            }
+            summaries = await load_summaries(
+                session, ["30d", "all"], today, **reductions
+            )
+            return {"thirty": summaries["30d"], "all": summaries["all"]}
 
         response.headers["Cache-Control"] = "public, max-age=300"
         return await cache.get(
@@ -338,7 +376,7 @@ def create_analytics_router(
         days = list(
             (
                 await session.scalars(
-                    select(distinct(PageView.day)).where(PageView.day < today)
+                    select(PageView.day).distinct().where(PageView.day < today)
                 )
             ).all()
         )
