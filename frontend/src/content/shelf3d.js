@@ -53,6 +53,20 @@ const games = (n) => (n === 1 ? '1 game' : `${n} games`)
 /** The lamp switch (#854): the button's label and the proxy's hover name. */
 export const shelf3dLamp = { label: 'Lamp' }
 
+/** The N64's games, as the data names the platform (`platform` filter value, #855). */
+export const N64_PLATFORM = 'Nintendo 64'
+
+/**
+ * The CRT's Daily card (#855), painted on the screen when nothing is being
+ * played: canvas text, so short and in capitals where the "now playing"
+ * layout uses capitals.
+ */
+export const shelf3dCrt = {
+  kicker: 'TODAY’S DAILY',
+  title: 'Guess the game in six',
+  caption: 'DAILY GAME',
+}
+
 export const shelf3dRail = {
   label: 'Zoom to a place in the room',
   gamesGroup: 'Games',
@@ -71,6 +85,13 @@ export const shelf3dRail = {
   inConsoleLabel: 'In the console',
   nowPlaying: (title) => `${shelf3dRail.nowPlayingLabel}: ${title}`,
   inConsole: (title) => `${shelf3dRail.inConsoleLabel}: ${title}`,
+  // Nothing is being played (#855): the TV shows the Daily instead.
+  nothingOn: 'Nothing on;',
+  todaysDaily: 'today’s Daily',
+  nothingOnNote: () => `${shelf3dRail.nothingOn} ${shelf3dRail.todaysDaily}`,
+  // The TV's action on the stage while nothing is played, and the N64's (#855).
+  openDaily: 'Open today’s Daily',
+  showN64: 'Show N64 games',
   // The heading of the text block that stands in for the rail (#778).
   factsHeading: 'In the room',
   // The link beside the tally board's figures in that block (#794).

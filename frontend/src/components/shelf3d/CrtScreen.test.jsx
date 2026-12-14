@@ -40,6 +40,7 @@ vi.mock('./SelectionContext.jsx', () => ({
 import CrtScreen, {
   isSoftwareRenderer,
   activeGame,
+  paintDaily,
   paintIdle,
   paintNowPlaying,
   platformLine,
@@ -154,6 +155,108 @@ describe('paintIdle', () => {
     paintIdle(g)
     expect(g.fillRect.mock.calls.length).toBeGreaterThan(7)
     expect(g.texts).toEqual([])
+  })
+})
+
+describe('paintDaily', () => {
+  it('writes the Daily card’s three lines and draws the little board', () => {
+    const g = fakeContext()
+    paintDaily(g)
+    expect(g.texts).toEqual(
+      expect.arrayContaining(['TODAY’S DAILY', 'DAILY GAME']),
+    )
+    expect(g.texts.join(' ')).toContain('Guess the game')
+    // the backdrop and 24 blocks (four columns, six guesses), at the least
+    expect(g.fillRect.mock.calls.length).toBeGreaterThan(24)
+  })
+})
+
+/** A game the Daily can use: every column it grades has a value. */
+const poolGame = {
+  id: 'p',
+  title: 'Pool Game',
+  type: 'game',
+  status: 'finished',
+  platform: 'Nintendo 64',
+  year: 1998,
+  genres: ['Shooter'],
+  time_to_beat_hours: 12,
+}
+
+describe('CrtScreen with nothing playing (#855)', () => {
+  it('paints the Daily card when the Daily has a pool, the bars when it has none', () => {
+    const g = fakeContext()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(g)
+    render(<CrtScreen items={[poolGame]} onDaily={vi.fn()} />)
+    expect(g.texts).toContain('TODAY’S DAILY')
+    const bars = fakeContext()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(bars)
+    render(<CrtScreen items={[items[0]]} onDaily={vi.fn()} />)
+    expect(bars.texts).toEqual([])
+  })
+
+  it('repaints the Daily card when the pool arrives after the bars', () => {
+    const g = fakeContext()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(g)
+    const { rerender } = render(<CrtScreen items={[items[0]]} />)
+    expect(g.texts).not.toContain('TODAY’S DAILY')
+    rerender(<CrtScreen items={[items[0], poolGame]} />)
+    expect(g.texts).toContain('TODAY’S DAILY')
+  })
+
+  it('opens the Daily on a click, with the pointer cursor on hover', () => {
+    const onDaily = vi.fn()
+    const { container } = render(
+      <CrtScreen items={[poolGame]} onDaily={onDaily} />,
+    )
+    const el = container.querySelector('primitive')
+    fireEvent.pointerOver(el)
+    expect(document.body.style.cursor).toBe('pointer')
+    fireEvent.click(el)
+    expect(onDaily).toHaveBeenCalledTimes(1)
+    expect(select).not.toHaveBeenCalled()
+  })
+
+  it('ignores a drag that ends on the screen', () => {
+    const onDaily = vi.fn()
+    const { container } = render(
+      <CrtScreen items={[poolGame]} onDaily={onDaily} />,
+    )
+    const el = container.querySelector('primitive')
+    reactProps(el).onClick({ delta: 12, stopPropagation: vi.fn() })
+    expect(onDaily).not.toHaveBeenCalled()
+  })
+
+  it('opens the Daily whatever the search hides (the card is not a game)', () => {
+    const onDaily = vi.fn()
+    const { container } = render(
+      <CrtScreen items={[poolGame]} matched={new Set()} onDaily={onDaily} />,
+    )
+    fireEvent.click(container.querySelector('primitive'))
+    expect(onDaily).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes no click without onDaily, or with an empty pool', () => {
+    const { container, unmount } = render(<CrtScreen items={[poolGame]} />)
+    expect(
+      reactProps(container.querySelector('primitive')).onClick,
+    ).toBeUndefined()
+    unmount()
+    const onDaily = vi.fn()
+    const empty = render(<CrtScreen items={[items[0]]} onDaily={onDaily} />)
+    expect(
+      reactProps(empty.container.querySelector('primitive')).onClick,
+    ).toBeUndefined()
+  })
+
+  it('keeps selecting the Playing game when one is on', () => {
+    const onDaily = vi.fn()
+    const { container } = render(
+      <CrtScreen items={[poolGame, ...items]} onDaily={onDaily} />,
+    )
+    fireEvent.click(container.querySelector('primitive'))
+    expect(select).toHaveBeenCalledWith('b')
+    expect(onDaily).not.toHaveBeenCalled()
   })
 })
 

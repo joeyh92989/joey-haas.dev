@@ -57,6 +57,9 @@ import { useRoomCovers } from './useRoomCovers.js'
  * (`HitProxies`' action proxy); `lampInBar` leaves the toggle to the page (the
  * zoomed view's bar, where the corner is taken); `RoomMotion` fades the light to `lampOn`.
  *
+ * CRT Daily (#855): `onDaily()` opens the Daily; with nothing playing and a
+ * Daily pool, the CRT shows the Daily card and a click on it calls this.
+ *
  * `dimFinished` is the toolbar's Dim finished: finished cases dim on the shelf.
  *
  * Tally board (#759): `figures` is `shelfFigures`'s result for the tally board
@@ -92,6 +95,7 @@ export default function RoomScene({
   lampOn = undefined,
   onLamp = undefined,
   lampInBar = false,
+  onDaily = undefined,
 }) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
@@ -203,6 +207,7 @@ export default function RoomScene({
             figures={figures}
             wantCounts={wantCounts}
             covers={covers}
+            onDaily={onDaily}
           />
           <WantTap stage={stage} active={staged && onWant != null} />
           <RoomBricks theme={tokens.theme} items={items} plan={plan} />

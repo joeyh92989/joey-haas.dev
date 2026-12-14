@@ -68,6 +68,7 @@ export function cartridgeGame(items) {
  *   The want box's games per bay (`room/buildWantBox.js`); null draws a few cases a bay and dashes.
  * @param {{ get: Function }} [props.covers] The room's one cover cache
  *   (`useRoomCovers`), for the cartridge label and the TV; decoded images.
+ * @param {() => void} [props.onDaily] Opens the Daily: the idle CRT's click (#855).
  */
 export default function RoomProps({
   theme,
@@ -77,6 +78,7 @@ export default function RoomProps({
   figures = null,
   wantCounts = null,
   covers,
+  onDaily = undefined,
 }) {
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
@@ -211,6 +213,7 @@ export default function RoomProps({
       numbers={numbers}
       covers={covers}
       matched={matched}
+      onDaily={onDaily}
     />
   )
 }
