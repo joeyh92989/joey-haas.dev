@@ -33,17 +33,18 @@ Each contract the build scripts and the app share has one home:
    script keeps `SNAPSHOTS` (paths, `required`).
 2. **`isEntryPoint` takes the caller's `import.meta.url`** (and, for tests, the started file, defaulting to
    `process.argv[1]`): the copies compare `process.argv[1]` with their own module URL, so a shared helper must be
-   told whose URL to compare. `livePath(name)` (a `LIVE_PATHS` entry, else `/api/public/<name>`, own keys only)
+   told whose URL to compare.
+3. **`livePath(name)` (a `LIVE_PATHS` entry, else `/api/public/<name>`, own keys only)
    replaces `useSnapshotThenLive`'s inline lookup; `LIVE_PATHS` names the nightly compare's shell copy.
-5. **The build loads `src/` modules in plain Node** (`adminAreas.js` is new to that list): a test loads
+4. **The build loads `src/` modules in plain Node** (`adminAreas.js` is new to that list): a test loads
    `prerender-lib.mjs`, `fetch-snapshot.mjs` and `build-search-index.mjs` in a child `node`, since Vitest's
    transform would hide a JSX or `@/` import; `frontend/CLAUDE.md` states the constraint.
-3. **`ADMIN_ROUTES` = the `to` of every `ADMIN_AREAS` page, plus `UNLISTED_ADMIN_ROUTES` kept in
+5. **`ADMIN_ROUTES` = the `to` of every `ADMIN_AREAS` page, plus `UNLISTED_ADMIN_ROUTES` kept in
    `prerender-lib.mjs`** (`/admin/closet/insights`). Not `also`: Games' `also` is `/admin/collection`, a prefix
    for the item pages, not a page. The existing test that compares `ADMIN_ROUTES` with `App.jsx`'s admin routes
    stays the guard. `adminAreas.js` is **not edited** (lane I, #844, works in the closet admin); its header comment
    ("keep in step with ... `ADMIN_ROUTES`") stays true.
-4. **Order:** `ADMIN_ROUTES` order changes (area order). Nothing reads its order: the prerender writes one file per
+6. **Order:** `ADMIN_ROUTES` order changes (area order). Nothing reads its order: the prerender writes one file per
    route. The test compares sorted lists.
 
 Out of scope: the snapshot JSON shapes, prerendered HTML, `adminAreas.js`, the query-client stories (#1076 and
@@ -56,7 +57,7 @@ All in `frontend/`.
 1. **`src/lib/snapshotSchema.js`** + `snapshotSchema.test.js`: each validator accepts a minimal good body and
    rejects the cases the two copies' tests cover today (moved where they test the predicate itself);
    `LIVE_PATHS.stats`; `useSnapshotThenLive('stats')` asks for `?type=game`. Then `snapshot.js` and `fetch-snapshot.mjs` import it (delete the copies and their
-   "keep in step" comments), `useSnapshotThenLive.js` imports `LIVE_PATHS`. Accept:
+   "keep in step" comments), `useSnapshotThenLive.js` imports `livePath`. Accept:
    `npx vitest run src/lib/snapshot src/lib/useSnapshotThenLive scripts/fetch-snapshot.test.mjs`.
 2. **`scripts/entry-point.mjs`** + `entry-point.test.mjs` (true for the started file, through a symlink; false
    for another module or a missing `argv[1]`); all five scripts import it. Accept:
@@ -105,3 +106,36 @@ were applied on top before the plan was committed.
 | 7 | Entry-point tests mutate `process.argv` | Minor | accepted: optional `entry` parameter, `// @vitest-environment node` |
 | 8 | App.jsx guard regex skips multi-line `<Route>`; doc updates conditional | Minor | docs accepted (both updated); the regex: rejected, unchanged by this refactor and out of scope |
 | 9 | Accept lacks `docs-index.py check`; the `SITE_URL` test passes if hard-coded | Minor | check accepted; the test: noted, the two values are equal by design, the test pins the link |
+
+## Finish review
+
+- **Preflight:** `format:check`, `lint`, `typecheck`, `knip`, full `npm test`, `docs-index.py check` green. The
+  build's pages are identical to `origin/main`, both offline (93-line listing) and with a fixture-seeded snapshot
+  (76 routes, 276 lines). `check-entry-chunk.mjs` output is unchanged. `doctor.mjs`, `sync-print-tokens.mjs --check`
+  and `check-entry-chunk.mjs` still run when started.
+- **Opus whole-branch review:** no Critical or Important findings. Every validator is character-identical to
+  main. `ADMIN_ROUTES` holds the same 21 routes. `SITE_URL` resolves to the same value. Minor: the
+  `adminAreas.js` header comment is stale (deferred: lane I, #844, may edit that file; reported to the
+  coordinator). Insights is named both in `UNLISTED_ADMIN_ROUTES` and in Review's `also` (noted: the App.jsx test
+  catches drift).
+- **`/code-review high`:** no bugs, six nits, all accepted except the `adminAreas.js` comment (deferred as above):
+  - `backend/CLAUDE.md` now points at `snapshotSchema.js`;
+  - the `SITE_URL` test asserts literal URLs;
+  - the entry guard is tested end to end in a child `node`, true when run and false when imported;
+  - the `SNAPSHOTS` wiring tests moved to `fetch-snapshot.test.mjs`, so `src/` tests no longer import a script;
+  - `node-imports.test.mjs` covers all six importable scripts, with a timeout.
+
+### Second opinion (final review)
+
+Gate: final review. B-tier because the diff changes 5+ code files. Model: Gemini (Antigravity). Conversation
+`ababd51c-277d-4972-8e1b-c554640450a8`. Verdict: fix first. No `denied_actions`. It reviewed the diff from before
+the `/code-review` fixes.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | The default-argument entry test only asserts false | Important | accepted (already fixed after `/code-review`): child-process test, true when run |
+| 2 | `snapshotSchema.js` validators untyped under `@ts-check` | Important | accepted: `isObject` is a type guard; each validator is `@type {(body: unknown) => boolean}` |
+| 3 | Wiring tests incomplete | Important | accepted: `SNAPSHOTS` key list pinned; `isValidSnapshot` refuses a bad stats or meta body and `comic-issues`. The other validators keep their cases in `snapshot.test.js` and `fetch-snapshot.test.mjs`, unchanged |
+| 4 | node-imports misses three scripts | Minor | accepted (already fixed) |
+| 5 | Use `livePath` for every `SNAPSHOTS` path; `LIVE_PATHS` in the entry chunk | Minor | rejected: the explicit paths keep the fetch table readable, and a test pins `livePath(name) === SNAPSHOTS[name].path` for every entry. Named imports leave `LIVE_PATHS` out of the entry chunk (`snapshot.js` does not import it) |
+| 6 | Plan numbering, Task 1 wording, `profile.siteUrl` comment | Minor | accepted |

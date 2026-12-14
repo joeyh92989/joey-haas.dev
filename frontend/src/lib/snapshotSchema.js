@@ -28,10 +28,18 @@ export function livePath(name) {
     : `/api/public/${name}`
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, any>}
+ */
 const isObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
-/** The stats body: the Games page reads keys of both maps. */
+/**
+ * The stats body: the Games page reads keys of both maps.
+ *
+ * @type {(body: unknown) => boolean}
+ */
 export const isStatsBody = (body) =>
   isObject(body) &&
   'total' in body &&
@@ -50,6 +58,7 @@ const NEXT_LISTS = [
   'later',
   'not_on_cartridge',
 ]
+/** @type {(body: unknown) => boolean} */
 export const isNextBody = (body) =>
   isObject(body) &&
   isObject(body.tonight) &&
@@ -59,12 +68,17 @@ export const isNextBody = (body) =>
 
 /** The status strip's body (spine tour). */
 const STATUS_COUNTS = ['titles', 'platforms', 'stores_watched', 'listings']
+/** @type {(body: unknown) => boolean} */
 export const isStatusBody = (body) =>
   isObject(body) &&
   (body.refreshed_at === null || typeof body.refreshed_at === 'string') &&
   STATUS_COUNTS.every((key) => Number.isInteger(body[key]))
 
-/** The comics shelf's body (/shelf/comics). */
+/**
+ * The comics shelf's body (/shelf/comics).
+ *
+ * @type {(body: unknown) => boolean}
+ */
 export const isComicsBody = (body) =>
   isObject(body) &&
   Array.isArray(body.series) &&
@@ -73,7 +87,11 @@ export const isComicsBody = (body) =>
   Array.isArray(body.this_week.weeks) &&
   Array.isArray(body.this_week.later)
 
-/** The lists index (/shelf/lists): public lists with their count and covers. */
+/**
+ * The lists index (/shelf/lists): public lists with their count and covers.
+ *
+ * @type {(body: unknown) => boolean}
+ */
 export const isListsBody = (body) =>
   Array.isArray(body) &&
   body.every(
@@ -90,17 +108,21 @@ export const isListsBody = (body) =>
  * the lists the page draws.
  */
 const SUMMARY_LISTS = ['series', 'pages', 'referrers', 'devices']
+/** @type {(body: unknown) => boolean} */
 const isSummary = (body) =>
   isObject(body) &&
   Number.isInteger(body.views) &&
   Number.isInteger(body.visitors) &&
   SUMMARY_LISTS.every((key) => Array.isArray(body[key]))
+/** @type {(body: unknown) => boolean} */
 export const isSiteStatsBody = (body) =>
   isObject(body) && isSummary(body.thirty) && isSummary(body.all)
 
 /**
  * Pick for me's table (Pick for me spec): the games it names and every
  * combination's list.
+ *
+ * @type {(body: unknown) => boolean}
  */
 export const isPickForMeBody = (body) =>
   isObject(body) &&
@@ -113,6 +135,8 @@ export const isPickForMeBody = (body) =>
  * book-first #335): one row per public series. Only the prerender reads it,
  * for link-preview heads. `volumes` is optional so a build against an API from
  * before it shipped still passes; when present it is an array.
+ *
+ * @type {(body: unknown) => boolean}
  */
 export const isComicIssuesBody = (body) =>
   Array.isArray(body) &&
@@ -128,6 +152,8 @@ export const isComicIssuesBody = (body) =>
 /**
  * When the snapshot was fetched, for the Dashboard's jobs panel. Written by
  * scripts/fetch-snapshot.mjs beside the others, not fetched from the API.
+ *
+ * @type {(body: unknown) => boolean}
  */
 export const isMetaBody = (body) =>
   isObject(body) &&

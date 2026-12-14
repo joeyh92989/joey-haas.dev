@@ -537,6 +537,20 @@ describe('fetchSnapshot', () => {
 })
 
 describe('SNAPSHOTS and snapshotSchema.js', () => {
+  it('checks every snapshot it fetches, and no other', () => {
+    expect(Object.keys(SNAPSHOTS).sort()).toEqual([
+      'comic-issues',
+      'comics',
+      'items',
+      'lists',
+      'next',
+      'pick-for-me',
+      'site-stats',
+      'stats',
+      'status',
+    ])
+  })
+
   it('is the one copy: the build script checks each snapshot with it', () => {
     expect(SNAPSHOTS.items.valid).toBe(Array.isArray)
     expect(SNAPSHOTS.stats.valid).toBe(isStatsBody)
