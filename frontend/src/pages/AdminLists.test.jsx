@@ -57,7 +57,10 @@ describe('AdminLists', () => {
     expect(
       screen.getByRole('link', { name: 'Draft' }).closest('li'),
     ).toHaveTextContent('1 game · Private')
-    expect(document.title).toBe('Lists · Admin · Joey Haas')
+    // The title is set in an effect: it can land after the content does.
+    await waitFor(() =>
+      expect(document.title).toBe('Lists · Admin · Joey Haas'),
+    )
   })
 
   it('says there are none yet', async () => {

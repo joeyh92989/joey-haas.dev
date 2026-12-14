@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axeViolations } from '../lib/axe.test-util.js'
@@ -113,7 +113,8 @@ describe('ShelfList', () => {
       'href',
       '/shelf/lists',
     )
-    expect(document.title).toBe('Best of 2026 · My Shelf')
+    // The title is set in an effect: it can land after the content does.
+    await waitFor(() => expect(document.title).toBe('Best of 2026 · My Shelf'))
     expect(screen.getByText('4 games, in order')).toBeInTheDocument()
   })
 

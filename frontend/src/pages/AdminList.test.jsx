@@ -147,7 +147,10 @@ describe('AdminList', () => {
     ])
     expect(screen.getByLabelText('Note for Alpha')).toHaveValue('First')
     expect(screen.getByText(copy.notPublic)).toBeInTheDocument()
-    expect(document.title).toBe('Best of 2026 · Admin · Joey Haas')
+    // The title is set in an effect: it can land after the content does.
+    await waitFor(() =>
+      expect(document.title).toBe('Best of 2026 · Admin · Joey Haas'),
+    )
   })
 
   it('moves a game up and down, announces it and keeps focus on the button', async () => {

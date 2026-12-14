@@ -175,14 +175,17 @@ describe('Item opened from a list (from=list:<slug>)', () => {
   it('collapses to the plain page when the list cannot be read', async () => {
     stubWalk({ ok: false, status: 404, json: async () => ({}) })
     await renderReady({ search: FROM })
-    await waitFor(() => expect(screen.queryByText(/ of 5/)).toBeNull())
-    expect(screen.queryByText(/^In:/)).toBeNull()
-    // The list is gone: the crumb falls back to Games, not a 404 (#792).
-    expect(screen.queryByRole('link', { name: 'Lists' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Games' })).toHaveAttribute(
+    // While the list read is pending the crumb is the optimistic Lists one
+    // and "of 5" is absent too, so only the Games crumb proves the read has
+    // failed. Wait on it, then check the rest.
+    expect(await screen.findByRole('link', { name: 'Games' })).toHaveAttribute(
       'href',
       '/shelf/games',
     )
+    expect(screen.queryByText(/ of 5/)).toBeNull()
+    expect(screen.queryByText(/^In:/)).toBeNull()
+    // The list is gone: the crumb falls back to Games, not a 404 (#792).
+    expect(screen.queryByRole('link', { name: 'Lists' })).toBeNull()
   })
 
   it('still reads a Games from as before', async () => {
