@@ -76,11 +76,23 @@ only while its item is public. Admin routes stay keyed by id.
   view: a wear or feedback another request writes mid-run is not seen by later days of
   that run, but plan rows are kept current (`set_plan` / `drop_plan` after every write).
   A day or range outside what was loaded raises `ValueError`. `store()` upserts with
-  `RETURNING` and returns the stored row (None when `auto` skipped a pinned or worn row).
-  `make_week` re-reads a row `FOR UPDATE` before any write that is not `store` (#1123's
-  `make_week` half) and skips it when the row went worn or changed state. Parity with the
-  per-day loaders is pinned by `tests/test_closet_snapshot.py`; the module is data
-  access, not on the purity list.
+  `RETURNING` and returns the stored row, or None when nothing was written (`auto` skipped
+  a pinned or worn row, or `skip_worn` found the row worn, at its locked read or in the
+  upsert's conflict `WHERE`). `make_week` re-reads a row `FOR UPDATE` before any write
+  that is not `store` and skips it when the row went worn or changed; a day worn or
+  changed after the snapshot is reported as it now is and counted for later days.
+  `make_week(used=…)` hands back the snapshot's profile, which `_plan_week` ranks and
+  weather-checks with. Parity with the per-day loaders is pinned by
+  `tests/test_closet_snapshot.py`; the module is data access, not on the purity list.
+- **Plan writers vs a concurrent Wore this (#1123).** Wore this marks today's row worn
+  under `wore_lock(day)`, not `job_lock`, so every other writer of a plan row either holds
+  the row `FOR UPDATE` or uses `store(skip_worn=True)`: the week planner, `follow_on` with
+  a snapshot, and `GET /today`'s unpin path (which also deletes a stale row only with a
+  state guard and serves the row a wore left). The queue drain reads each row
+  `FOR UPDATE` before and after its model call and rolls back on every early `continue`.
+  Left as is: `follow_on` without a snapshot and `_weather_check` touch only days after
+  today, so they can race a wore only across midnight. `PATCH /profile` takes no lock: it
+  writes no plan row, and every reader acts on one read of the pattern.
 - **Review's flags are data; the model only comments.** The cull is
   `closet.flags_for` / `closet.deck` (pure): unworn, condition, rare,
   duplicate, and out of season only while a season turn is open, each
