@@ -785,3 +785,157 @@ def test_the_colour_tag_beats_the_title_suffix():
     )
     assert product is not None
     assert [c.name for c in product.colours] == ["Sand"]
+
+
+# --- review fix round: guards, malformed links, caps --------------------------
+
+
+class Recorder:
+    def __init__(self):
+        self.asked: list[str] = []
+
+    async def __call__(self, host):
+        self.asked.append(host)
+        return ["93.184.216.34"]
+
+
+@pytest.mark.asyncio
+async def test_the_host_resolved_is_the_idna_2008_host_the_client_connects_to():
+    recorder = Recorder()
+    parsed = await cr.check_url("https://straße.example/products/x", recorder)
+    assert recorder.asked == ["xn--strae-oqa.example"]
+    assert parsed.raw_host == b"xn--strae-oqa.example"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://a.example\\@b.example/products/x",
+        "https://shop.test\\.evil.test/products/x",
+        "https://shop.test/products/a\x01b",
+        "https://shop.test/products/a\x7fb",
+    ],
+)
+async def test_backslash_and_control_characters_are_refused_before_dns(url):
+    recorder = Recorder()
+    with pytest.raises(cr.LinkError):
+        await cr.check_url(url, recorder)
+    assert recorder.asked == []
+
+
+@pytest.mark.asyncio
+async def test_the_client_is_handed_the_parsed_url():
+    targets = []
+
+    class Spy(httpx2.AsyncClient):
+        def stream(self, method, url, **kw):
+            targets.append(url)
+            return super().stream(method, url, **kw)
+
+    store = Store({})
+    spy = Spy(transport=httpx2.MockTransport(store), follow_redirects=False)
+    async with Fetcher(client=spy, resolver=public, throttle=None) as f:
+        await f.get("https://straße.example/p", "text/html")
+    assert targets and all(isinstance(t, httpx2.URL) for t in targets)
+    assert store.asked[0].startswith("https://xn--strae-oqa.example/")
+
+
+@pytest.mark.asyncio
+async def test_a_host_with_empty_labels_is_a_refusal_with_the_real_resolver():
+    # No monkeypatch of the resolver: getaddrinfo rejects "a..b.com" itself.
+    found = await resolve("https://a..b.com/products/x")
+    assert found.product is None
+    assert found.code is not None and found.message
+
+
+@pytest.mark.asyncio
+async def test_resolve_host_turns_an_idna_error_into_a_link_error():
+    with pytest.raises(cr.LinkError):
+        await cr.resolve_host("a..b.com")
+
+
+@pytest.mark.parametrize("url", ["https://[bad", "https://[bad/products/x"])
+def test_the_url_helpers_never_raise_on_an_unparsable_link(url):
+    assert cr.source_for(url) == "link"
+    assert cr.name_from_link(url) == "link"
+    assert cr.item_ref(url, "c0") == "|c0"
+    assert cr.shopify_handle(url) is None
+    assert cr.link_variant(url) is None
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_redirect_target_is_a_link_error_not_a_crash():
+    store = Store({"/p": (302, "text/html", "", {"location": "https://[bad"})})
+    async with fetcher(store) as f:
+        with pytest.raises(cr.LinkError):
+            await f.get("https://shop.test/p", "text/html")
+
+
+@pytest.mark.asyncio
+async def test_a_transport_failure_sentence_names_no_exception_class(caplog):
+    def boom(request):
+        raise httpx2.ConnectError("down")
+
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(boom))
+    async with Fetcher(client=client, resolver=public, throttle=None) as f:
+        with (
+            caplog.at_level("WARNING", logger="closet_resolver"),
+            pytest.raises(cr.LinkError) as caught,
+        ):
+            await f.get("https://shop.test/secret?token=1", "text/html", own_site=False)
+    assert caught.value.message == "The store could not be reached; the link is kept"
+    assert "ConnectError" in caplog.text and "shop.test" in caplog.text
+    assert "secret" not in caplog.text and "token" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["224.0.0.1", "ff02::1", "0.0.0.0", "::", "240.0.0.1", "::ffff:224.0.0.1"],
+)
+def test_multicast_reserved_and_unspecified_are_not_public(address):
+    from intake.seed_image import _public
+
+    assert not _public(address)
+
+
+def test_variants_beyond_the_cap_are_ignored_and_the_parse_is_fast():
+    many = cr.MAX_VARIANTS * 8
+    payload = shopify()
+    payload["product"]["options"] = [{"name": "Color"}, {"name": "Size"}]
+    payload["product"]["variants"] = [
+        {
+            "id": i,
+            "option1": "Red",
+            "option2": f"S{i}",
+            "price": "40.00",
+            "available": i % 2 == 0,
+        }
+        for i in range(many)
+    ]
+    product = parse_shopify_json(payload, "https://shop.test/products/t")
+    assert product is not None and len(product.colours) == 1
+    # Only the first MAX_VARIANTS were read; sizes are cut at MAX_SIZES anyway.
+    assert len(product.colours[0].sizes) <= cr.MAX_SIZES
+
+
+def test_a_colour_only_past_the_variant_cap_is_not_read():
+    payload = shopify()
+    payload["product"]["variants"] = [
+        {"id": i, "option1": "Red", "option2": "S", "price": "1"}
+        for i in range(cr.MAX_VARIANTS)
+    ] + [{"id": 9999, "option1": "Purple", "option2": "S", "price": "1"}]
+    product = parse_shopify_json(payload, "https://shop.test/products/t")
+    assert product is not None
+    assert [c.name for c in product.colours] == ["Red"]
+
+
+def test_nested_offers_stop_at_the_depth_limit():
+    deep: dict = {"price": "9"}
+    for _ in range(cr.MAX_OFFER_DEPTH + 3):
+        deep = {"offers": deep}
+    assert cr._ld_offers(deep) == []
+    shallow: dict = {"price": "9"}
+    for _ in range(2):
+        shallow = {"offers": shallow}
+    assert cr._ld_offers(shallow) == [{"price": "9"}]

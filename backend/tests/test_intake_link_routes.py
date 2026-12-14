@@ -634,3 +634,25 @@ async def test_a_colour_in_the_title_after_a_pipe_is_the_pieces_colour(
     assert payload["name"] == "The Classic Short-Sleeve Shirt in Linen | Cocoa"
     # Verbatim; "Cocoa" names no family in the keyword table, so Check asks.
     assert payload["color_name"] == "Cocoa" and "primary_color" not in payload
+
+
+@pytest.mark.asyncio
+async def test_an_unparsable_paste_is_counted_as_not_a_link_not_a_500(
+    sessionmaker_for_test,
+):
+    async with client_for(sessionmaker_for_test) as client:
+        sitting_id = await start(client)
+        response = await paste(client, sitting_id, ["https://[bad", ML])
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert (body["read"], body["not_links"]) == (1, 1)
+
+
+def test_a_kept_link_draft_for_an_unparsable_address_does_not_raise():
+    resolution = cr.Resolution(
+        "https://[bad", code="invalid", message="That is not a link"
+    )
+    payload, candidates = link_import.draft(resolution, datetime.now(UTC))
+    assert candidates == []
+    assert payload["link"]["state"] == "kept"
+    assert payload["seed"]["source"] == "link"

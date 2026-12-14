@@ -258,7 +258,11 @@ async def import_links(
     held_links = len(seen)
     wanted: list[str] = []
     for text in urls:
-        link = normalise(text)
+        try:
+            link = normalise(text)
+        except ValueError:  # urlsplit: "https://[bad"
+            result.not_links += 1
+            continue
         if (
             not link.lower().startswith(("http://", "https://"))
             or " " in link

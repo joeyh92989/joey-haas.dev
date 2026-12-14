@@ -91,7 +91,7 @@ async def test_only_image_types_are_taken():
 @pytest.mark.asyncio
 async def test_a_failing_status_is_worded():
     async with client(lambda r: httpx2.Response(404)) as http:
-        with pytest.raises(ImageFetchError, match="404"):
+        with pytest.raises(ImageFetchError, match="did not send the photo"):
             await fetch_image(
                 "https://img.example.test/a",
                 client=http,
@@ -279,3 +279,128 @@ async def test_a_host_that_cannot_be_idna_encoded_does_not_resolve():
     # The default resolver: the IDNA error is raised before any lookup.
     with pytest.raises(ImageFetchError, match="does not resolve"):
         await seed_image.check_url("https://a..b.com/x.jpg")
+
+
+# --- review fix round: one parser for the guard and the client ----------------
+
+
+class Recorder:
+    """A resolver that records the host it was asked about."""
+
+    def __init__(self, addresses=("93.184.216.34",)):
+        self.asked: list[str] = []
+        self.addresses = list(addresses)
+
+    async def __call__(self, host):
+        self.asked.append(host)
+        return self.addresses
+
+
+@pytest.mark.asyncio
+async def test_the_host_resolved_is_the_idna_2008_host_the_client_connects_to():
+    recorder = Recorder()
+    parsed = await check_url("https://straße.example/x.jpg", recorder)
+    # CPython's own codec would have said "strasse.example" (IDNA 2003).
+    assert recorder.asked == ["xn--strae-oqa.example"]
+    assert parsed.raw_host == b"xn--strae-oqa.example"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://a.example\\@b.example/x.jpg",
+        "https://img.example.test\\.evil.test/x.jpg",
+        "https://img.example.test/a\x01b",
+        "https://img.example.test/a\x7fb",
+        "https://img.example.test/a\tb",
+        "https://[bad/x.jpg",
+    ],
+)
+async def test_backslash_and_control_characters_are_refused_before_dns(url):
+    recorder = Recorder()
+    with pytest.raises(ImageFetchError, match="not a valid URL"):
+        await check_url(url, recorder)
+    assert recorder.asked == []
+
+
+@pytest.mark.asyncio
+async def test_the_client_is_handed_the_parsed_url_not_the_raw_string():
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        return ok(b"abc")(request)
+
+    targets: list = []
+
+    class Spy(httpx2.AsyncClient):
+        def stream(self, method, url, **kw):
+            targets.append(url)
+            return super().stream(method, url, **kw)
+
+    async with Spy(
+        transport=httpx2.MockTransport(handler), follow_redirects=False
+    ) as http:
+        await fetch_image(
+            "https://straße.example/a.jpg",
+            client=http,
+            resolver=public,
+            throttle=None,
+        )
+    assert [type(t) for t in targets] == [httpx2.URL]
+    assert seen == ["https://xn--strae-oqa.example/a.jpg"]
+
+
+@pytest.mark.asyncio
+async def test_an_explicit_443_is_allowed():
+    recorder = Recorder()
+    await check_url("https://img.example.test:443/a.jpg", recorder)
+    assert recorder.asked == ["img.example.test"]
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["224.0.0.1", "ff02::1", "0.0.0.0", "::", "240.0.0.1", "::ffff:224.0.0.1"],
+)
+def test_multicast_reserved_and_unspecified_addresses_are_not_public(address):
+    assert not seed_image._public(address)
+
+
+@pytest.mark.asyncio
+async def test_a_transport_failure_is_generic_and_the_class_name_is_logged(caplog):
+    def boom(request):
+        raise httpx2.ConnectError("down")
+
+    async with client(boom) as http:
+        with (
+            caplog.at_level("WARNING", logger="intake.seed_image"),
+            pytest.raises(ImageFetchError) as caught,
+        ):
+            await fetch_image(
+                "https://img.example.test/secret/path?token=1",
+                client=http,
+                resolver=public,
+                throttle=None,
+            )
+    assert str(caught.value) == "the photo could not be fetched"
+    assert "ConnectError" in caplog.text
+    assert "img.example.test" in caplog.text
+    assert "secret" not in caplog.text and "token" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_a_status_is_logged_not_echoed(caplog):
+    async with client(lambda r: httpx2.Response(503)) as http:
+        with (
+            caplog.at_level("WARNING", logger="intake.seed_image"),
+            pytest.raises(ImageFetchError) as caught,
+        ):
+            await fetch_image(
+                "https://img.example.test/a",
+                client=http,
+                resolver=public,
+                throttle=None,
+            )
+    assert str(caught.value) == "the store did not send the photo"
+    assert "503" in caplog.text
