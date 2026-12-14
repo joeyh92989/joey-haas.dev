@@ -261,6 +261,7 @@ nightly job) are not from a browser page and pass to the usual auth check.
 ```sh
 cd backend && ./.venv/bin/pytest
 cd backend && ./.venv/bin/ruff format --check . && ./.venv/bin/ruff check .
+cd backend && PATH="$PWD/.venv/bin:$PATH" pyright
 
 cd frontend && npm test
 cd frontend && npm run format:check && npm run lint
@@ -845,7 +846,7 @@ Every pull request runs two jobs, which must both pass before it can merge:
 
 | Job | Runs |
 |---|---|
-| `backend` | passes when `backend-tests` (format, lint, `pytest` without the migration tests, then `pip-audit`) and `backend-migrations` (`tests/test_migrations.py`, on its own Postgres) both pass; a red `backend` means open one of those two |
+| `backend` | passes when `backend-tests` (format, lint, `pyright`, `pytest` without the migration tests, then `pip-audit`) and `backend-migrations` (`tests/test_migrations.py`, on its own Postgres) both pass; a red `backend` means open one of those two |
 | `frontend` | `npm test`, `npm run build`, then `npm audit --audit-level=high` |
 
 Audits fail on high and critical advisories only. Moderate and low are reported

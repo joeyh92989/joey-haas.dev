@@ -1,0 +1,142 @@
+# Backend
+
+The FastAPI service behind joey-haas.dev: the admin API, the public read API,
+and the nightly job endpoints. Public page content is static and ships in the
+frontend bundle, so nothing here is on a visitor's critical path.
+
+The root [README](../README.md) covers the whole project (deploy, the shelf,
+Closet, intake, smoke tests). This file is the backend's own front door.
+[CLAUDE.md](CLAUDE.md) holds the conventions and the long design notes; read it
+before changing anything non-trivial.
+
+## Local setup
+
+Python 3.12 (the version `render.yaml` and CI use; macOS system Python is 3.9
+and cannot install the dependency set).
+
+```sh
+cd backend
+"$(brew --prefix)/opt/python@3.12/bin/python3.12" -m venv .venv   # first time only
+source .venv/bin/activate
+pip install -r requirements-dev.txt -c constraints.txt
+cp env.example .env        # then fill in the required values
+uvicorn main:app --reload  # http://localhost:8000
+```
+
+`constraints.txt` is a full `pip freeze`; see the root README's
+"Dependency pins" for how to regenerate it. A Postgres is needed for the app and
+the tests; see the root README's "Database" section.
+
+## Environment variables
+
+Names only. `env.example` explains each one; never commit values.
+
+Required (the app refuses to boot without them, `config.py`):
+
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (admin sign-in)
+- `SESSION_SECRET`
+- `ADMIN_EMAIL`
+- `FRONTEND_URL`
+- `DATABASE_URL` (pooled), `DATABASE_URL_DIRECT` (for Alembic)
+
+Optional (each one only switches a feature off when absent):
+
+- `ADMIN_GOOGLE_SUB` (pins the admin to one Google account id)
+- `TMDB_API_TOKEN`, `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`, `COMICVINE_API_KEY`,
+  `METRON_TOKEN`, `BGG_TOKEN`, `GOOGLE_SHEETS_API_KEY` (metadata sources)
+- `LLM_PROVIDER`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `LLM_PAID_FALLBACK`
+- `JOB_TOKEN` (the nightly workflow's bearer token)
+- `ENABLE_DOCS` (serves `/docs`; always on for a localhost frontend)
+- `E2E_TEST_LOGIN` (local browser tests only; an auth bypass, refused unless
+  `FRONTEND_URL` is localhost)
+
+Test-only: `TEST_DATABASE_URL`, and `CI` (turns an unreachable test database
+into a hard error).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    main[main.py<br/>app, middleware, routers] --> routes[*_routes.py<br/>HTTP layer]
+    routes --> domain[domain modules<br/>comics, closet, picker, formats, ...]
+    routes --> db[(Postgres<br/>models.py, db.py)]
+    routes --> sources[sources/, physical_sources/<br/>external metadata]
+    routes --> llm[llm.py<br/>Gemini, Claude fallback]
+    intake[intake/<br/>photo import] --> db
+```
+
+- `main.py` builds the one engine, the source registry and the app, adds the
+  middleware (sessions, CORS, origin check, public cache, JSON errors) and
+  mounts every router. It checks the schema is current before serving
+  (`schema_check.py`).
+- Each feature is a `create_*_router(session_factory, ...)` function in a
+  `*_routes.py` (or `items.py`, `auth.py`, ...) module. Routers take their
+  dependencies as arguments, so tests build small apps around one router.
+- Domain logic lives in plain modules the routes call (`comics.py`, `closet.py`,
+  `picker.py`, `formats.py`, `taste.py`, ...). Most are pure functions.
+- `models.py` holds every SQLAlchemy model; `migrations/` is Alembic.
+- Subpackage READMEs: [intake/](intake/README.md),
+  [sources/](sources/README.md), [physical_sources/](physical_sources/README.md),
+  [migrations/](migrations/README.md), [scripts/](scripts/README.md).
+- The single source of "today" on the server is `playthroughs.server_today()`
+  (the UTC day); route code takes the clock from there so tests can freeze it.
+
+## Commands
+
+Run from `backend/` with the venv active.
+
+| Task | Command |
+|---|---|
+| Tests (one `pytest` per checkout at a time) | `pytest` |
+| Parallel, as CI runs it | `pytest -q -n 4 --ignore=tests/test_migrations.py` |
+| Migration tests (alone, they rebuild the schema) | `pytest tests/test_migrations.py` |
+| Format check / apply | `ruff format --check .` / `ruff format .` |
+| Lint / autofix | `ruff check .` / `ruff check --fix .` |
+| Type check | `pyright` |
+| New migration | `alembic revision -m "describe the change"` |
+| Review migration SQL | `alembic upgrade head --sql` |
+| Apply / confirm | `alembic upgrade head` / `alembic current` |
+
+Migrations run by hand against `DATABASE_URL_DIRECT`; see the root README's
+"Running a migration" and [migrations/README.md](migrations/README.md).
+
+## Tooling config
+
+Everything lives in [pyproject.toml](pyproject.toml): Ruff (`E F I B UP ASYNC
+DTZ SIM C4 RUF`), pytest and pyright. There is no `[project]` table; the
+backend is deployed from `requirements.txt`, not built as a package.
+
+### Ruff notes
+
+- `RUF001`-`RUF003` are off: the text-normalising code and its fixtures contain
+  en dashes, curly quotes and fullwidth letters on purpose.
+- `UP042` is off: `class X(str, Enum)` to `StrEnum` changes `str()` and
+  `format()` of the members, which would change serialised output.
+- `DTZ005` and `DTZ011` are off under `scripts/` and `tests/` only. Production
+  code that needs the host's day says so with a `noqa` and a reason.
+- `B008` treats FastAPI's `Depends`, `Query`, `File` and friends as immutable
+  defaults, which is how they are meant to be used.
+
+### Type checking
+
+`pyright` runs in CI (`backend-tests`, after Lint) and needs the venv active so
+it can resolve the installed packages.
+
+- Mode: `basic` over all of `backend/`; `strict` on `formats.py`.
+- `comics.py`, `closet.py` and `picker.py` stay at `basic` for now. Strict on
+  them reports about 300 findings (mostly unknown types flowing out of
+  untyped lambdas and dicts, and `PickerItem` not satisfying the `Tagged`
+  protocol), which is more than a modest typing pass. Next step: type them one
+  file at a time and add each to `strict` in `pyproject.toml`.
+- Switched off for now: `reportArgumentType`, `reportAttributeAccessIssue`,
+  `reportCallIssue`, `reportReturnType` and the `reportOptional*` rules.
+  They flag about 300 places where SQLAlchemy's Optional and column types
+  disagree with the plain values the code passes. Next step: switch one back
+  on, fix its findings, repeat.
+- A handful of remaining findings carry a `# pyright: ignore[rule]` on the line.
+
+## Tests worth knowing
+
+`tests/test_rest_response_models.py` builds the OpenAPI document from the real
+`main.app` and fails when a mounted route has no response model and is not in
+its allowlist, so a new unmodelled route cannot slip through.
