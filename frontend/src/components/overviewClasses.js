@@ -82,7 +82,7 @@ export const BAR_COUNT = 'text-right text-muted-foreground tabular-nums'
 /** A stat card's heading (the favourites, Now playing and every card). A
  *  heading is sentence case (docs/design-system.md), so there is no
  *  `uppercase` here; the tiny mono labels (`kicker`, `dt`) keep theirs. */
-export const STAT_HEAD = 'mt-0 mb-2 text-[0.9375rem] font-semibold'
+export const STAT_HEAD = 'mt-0 mb-2 font-sans text-[0.9375rem] font-semibold'
 
 /** The overview's row of cards. */
 export const SHELF_STATS =

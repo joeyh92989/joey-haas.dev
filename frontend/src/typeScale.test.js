@@ -54,6 +54,21 @@ export function smallSizes(text) {
   return found
 }
 
+/** The h1-h3 (and `Heading`) tags whose classes carry a heavy weight but not
+ *  `font-sans`. `consts` maps a constant's name to its class string. */
+function fauxBoldHeadings(text, consts) {
+  const hits = []
+  for (const m of text.matchAll(
+    /<(h[1-3]|Heading)\b[^>]*?className=(?:"([^"]*)"|\{(\w+)\})/g,
+  )) {
+    const classes = m[2] ?? consts[m[3]] ?? ''
+    if (/(?<![\w-])font-(semibold|bold)(?![\w-])/.test(classes)) {
+      if (!/(?<![\w-])font-sans(?![\w-])/.test(classes)) hits.push(m[0])
+    }
+  }
+  return hits
+}
+
 describe('type scale', () => {
   it('flags a small size under a responsive or state prefix, not a pseudo decoration', () => {
     expect(smallSizes('max-[700px]:text-[0.6875rem]')).toEqual([
@@ -177,5 +192,42 @@ describe('type scale', () => {
       }
     }
     expect(small).toEqual([])
+  })
+
+  // #1031: the same rule for Tailwind classes. A `font-semibold` or
+  // `font-bold` on an h1-h3 (or the local `Heading` alias) that is not
+  // `font-sans` is faux-bold Source Serif 4. Resolves `className={NAME}` to the
+  // `export const NAME = '...'` it names.
+  it('puts no font-semibold or font-bold on a serif h1-h3 in src', () => {
+    const SRC = dirname(fileURLToPath(import.meta.url))
+    const files = (dir) =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const path = join(dir, e.name)
+        if (e.isDirectory()) return files(path)
+        return /\.jsx?$/.test(e.name) && !/\.test\./.test(e.name) ? [path] : []
+      })
+    const all = files(SRC).map((path) => ({
+      path,
+      text: readFileSync(path, 'utf8'),
+    }))
+    expect(
+      fauxBoldHeadings('<h2 className="m-0 font-semibold">x</h2>', {}),
+    ).toHaveLength(1)
+    expect(
+      fauxBoldHeadings('<h2 className="font-sans font-semibold">x</h2>', {}),
+    ).toEqual([])
+    expect(
+      fauxBoldHeadings('<Heading className={HEAD}>x</Heading>', {
+        HEAD: 'mt-0 font-bold',
+      }),
+    ).toHaveLength(1)
+    const consts = {}
+    for (const { text } of all)
+      for (const m of text.matchAll(/const (\w+) =\s*(['`])([^'`]*)\2/g))
+        consts[m[1]] = m[3]
+    const bad = all.flatMap(({ path, text }) =>
+      fauxBoldHeadings(text, consts).map((h) => `${relative(SRC, path)}: ${h}`),
+    )
+    expect(bad).toEqual([])
   })
 })
