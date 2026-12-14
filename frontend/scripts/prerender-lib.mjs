@@ -4,6 +4,7 @@
  * robots.txt. No file or network access here, so tests drive them directly.
  */
 import { STATIC_PAGES } from '../src/content/pages.js'
+import { kitchen } from '../src/content/kitchen.js'
 import { profile } from '../src/content/profile.js'
 import { spine } from '../src/content/spine.js'
 import {
@@ -14,6 +15,7 @@ import {
 import { MIN_POOL, dailyPool } from '../src/lib/daily.js'
 import { finishDates, finishRows } from '../src/lib/finishes.js'
 import { clip } from '../src/lib/clip.js'
+import { recipePath } from '../src/lib/kitchen.js'
 import { isHiddenPath } from '../src/lib/snapshotPresence.js'
 import {
   issuePath,
@@ -236,6 +238,9 @@ export function itemLabels(items) {
  * @param {object[]} [input.lists] The lists snapshot: one row per public
  *   list. Each gets a head at `/shelf/lists/<slug>/`, on the catch-all like
  *   an item page. Absent or empty adds no pages.
+ * @param {object[]} [input.recipes] The recipe files (src/content/recipes).
+ *   Each gets a head at `/kitchen/<slug>/`, on the catch-all like an item
+ *   page. Absent or empty adds no pages.
  * @param {string[]} [input.hidden] Static paths whose page has nothing on it
  *   (#183): marked `noindex`, so the head says so and the sitemap skips them.
  * @returns {{path: string, title: string, description: string,
@@ -247,6 +252,7 @@ export function publicRoutes({
   items,
   comicIssues = [],
   lists = [],
+  recipes = [],
   hidden = [],
 }) {
   const page = (path, title, description) => ({
@@ -345,6 +351,22 @@ export function publicRoutes({
       image: first
         ? { url: first, alt: `Cover of the first game on ${list.title}` }
         : DEFAULT_IMAGE,
+    })
+  }
+  // One page per recipe, from the committed recipe files: the slash form
+  // only, like an item page, so no render.yaml rule per recipe.
+  for (const recipe of Array.isArray(recipes) ? recipes : []) {
+    if (typeof recipe?.slug !== 'string' || !recipe.title) continue
+    routes.push({
+      ...page(
+        recipePath(recipe.slug).slice(0, -1),
+        kitchen.recipeHeadTitle(recipe.title),
+        clip(
+          recipe.summary ||
+            `${recipe.title}, a recipe from ${profile.name}’s kitchen.`,
+        ),
+      ),
+      slash: true,
     })
   }
   // Issue and volume pages of public comic series (the old `ed-*` edition

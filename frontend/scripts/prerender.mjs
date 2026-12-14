@@ -77,6 +77,23 @@ async function write(route, html) {
   await fs.writeFile(file, html, 'utf8')
 }
 
+/**
+ * The recipe files the /kitchen pages are built from (the app reads them with
+ * import.meta.glob, which Node lacks). Committed content, not a snapshot: a
+ * file that does not parse fails the build.
+ */
+async function readRecipes() {
+  const dir = path.join(here, '..', 'src', 'content', 'recipes')
+  const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.json'))
+  return Promise.all(
+    files
+      .sort()
+      .map(async (f) =>
+        JSON.parse(await fs.readFile(path.join(dir, f), 'utf8')),
+      ),
+  )
+}
+
 const shell = await fs.readFile(path.join(dist, 'index.html'), 'utf8')
 const items = await readList('items.json', 'item pages')
 const comicIssues = await readList('comic-issues.json', 'issue pages')
@@ -91,6 +108,7 @@ const routes = publicRoutes({
   items,
   comicIssues,
   lists,
+  recipes: await readRecipes(),
   // An empty page stays routable but is noindex and out of the sitemap.
   hidden: hiddenPathsFor(snapshotPresence(path.join(dist, 'snapshot'))),
 })

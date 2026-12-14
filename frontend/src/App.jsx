@@ -16,6 +16,8 @@ const ComicVolume = lazy(() => import('./pages/ComicVolume.jsx'))
 const ComicIssue = lazy(() => import('./pages/ComicIssue.jsx'))
 const Daily = lazy(() => import('./pages/Daily.jsx'))
 const Games = lazy(() => import('./pages/Games.jsx'))
+const Kitchen = lazy(() => import('./pages/Kitchen.jsx'))
+const KitchenRecipe = lazy(() => import('./pages/KitchenRecipe.jsx'))
 const TasteMatch = lazy(() => import('./pages/TasteMatch.jsx'))
 const Lists = lazy(() => import('./pages/Lists.jsx'))
 const ShelfList = lazy(() => import('./pages/ShelfList.jsx'))
@@ -166,6 +168,8 @@ export default function App() {
         <Route path="colophon" element={<Colophon />} />
         <Route path="stats" element={<Stats />} />
         <Route path="daily" element={<Daily />} />
+        <Route path="kitchen" element={<Kitchen />} />
+        <Route path="kitchen/:slug" element={<KitchenRecipe />} />
         <Route path="shelf" element={<ShelfRedirect />} />
         <Route path="shelf/daily" element={<Navigate to="/daily" replace />} />
         <Route path="shelf/games" element={<Games />} />

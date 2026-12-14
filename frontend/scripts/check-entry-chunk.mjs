@@ -77,6 +77,8 @@ export const PUBLIC_CHUNKS = [
   'HowItWorks',
   'IntakeDemo',
   'Item',
+  'Kitchen',
+  'KitchenRecipe',
   'Lists',
   'MonthInReview',
   'Next',

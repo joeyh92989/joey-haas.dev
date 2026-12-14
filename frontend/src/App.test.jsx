@@ -146,6 +146,12 @@ const TITLES = [
   ['/colophon', 'Colophon · Joey Haas'],
   ['/stats', 'Stats · Joey Haas'],
   ['/daily', 'Daily game · My Shelf'],
+  ['/kitchen', 'Kitchen · Joey Haas'],
+  // A recipe at the slash form every link uses.
+  [
+    '/kitchen/cast-iron-skillet-cornbread/',
+    'Cast-Iron Skillet Cornbread · Kitchen · Joey Haas',
+  ],
   ['/shelf/games', 'Games · My Shelf'],
   ['/shelf/3d', '3D shelf · My Shelf'],
   ['/nonsense-path', 'Not found · Joey Haas'],

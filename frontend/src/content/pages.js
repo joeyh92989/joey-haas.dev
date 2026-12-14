@@ -11,6 +11,7 @@
 import { clip } from '../lib/clip.js'
 import { daily } from './daily.js'
 import { intake } from './intake.js'
+import { kitchen } from './kitchen.js'
 import { profile } from './profile.js'
 import { shelf3dPage } from './shelf3d.js'
 import { spine } from './spine.js'
@@ -118,6 +119,10 @@ export const STATIC_PAGES = [
   row(daily.path, daily.title, daily.headTitle, daily.description, [
     'puzzle',
     'guess',
+  ]),
+  row(kitchen.path, kitchen.title, kitchen.headTitle, kitchen.description, [
+    'recipes',
+    'cooking',
   ]),
 ]
 
