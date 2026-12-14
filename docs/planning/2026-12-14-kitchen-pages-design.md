@@ -19,8 +19,7 @@ decided what they do. This story builds the two pages.
 ## Scope
 
 **In:** the index page, the recipe page, the components they use, their words, their class module, the
-print rules in `print.css`, the design-system rule for them, and unit tests (behaviour plus axe in both
-themes).
+print rules in `print.css`, the design-system rule for them, and unit tests (behaviour plus axe per DOM state; contrast in both themes is a browser check, below).
 
 **Out (#1057 owns it):** route registration in `App.jsx`, `App.test.jsx` `TITLES`, `STATIC_PAGES`, prerender
 rows, `render.yaml`, `check-entry-chunk.mjs` `PUBLIC_CHUNKS`, `analytics.py`, nav and footer, the changelog
@@ -332,3 +331,42 @@ verdict **fix first**. Each claim was checked against the code (`frontend/CLAUDE
 | 8 | Important | Index links lack the trailing slash the prerendered detail routes need | accepted: `recipePath(slug)` → `/kitchen/<slug>/` |
 | 9 | Important | jsdom theme loops test nothing (no CSS, contrast off) | accepted: one axe run per DOM state; contrast in both themes is the finish-review browser run now and #1057's `a11y.spec.js` in CI, stated in Scope |
 | 10 | Minor | `FilterChips` drops `data-print`; `unitWord` input and plurals; `minutes(0)`; ASCII apostrophe; index not rewritten | accepted: wrapper div, `unitWord` rules spelled out (pinches, ranges, decimals, null), "0 min", curly apostrophe, `docs-index.py write` in Task 6 |
+
+Gate: final review (B-tier: 5+ code files) · Gemini through Antigravity · conversation
+`2cd4d99b-621e-4b14-9158-1d792ed4bbe7` · verdict **fix first**. It ran after the Opus review and was told that
+review's findings. Every claim was checked against the code and the browser screenshots before acceptance.
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| 1 | Important | Unticked step text is already `--text-2` (body), so the ticked colour changes nothing; print inks only ticked steps | accepted: unticked `text-foreground`, ticked `text-muted-foreground` + line-through; both print in ink |
+| 2 | Important | `first:mt-0` zeroes every group head (each group is its own first child) | accepted: one wrapper spaces the groups (seen in the screenshots: "Wet" sat flush) |
+| 3 | Important | Section `h2`s are bare, not the prose section head | accepted: `PROSE_H2` (seen in the screenshots) |
+| 4 | Important | Notes lose their bullets under Preflight | accepted: a real bulleted list |
+| 5 | Important | Card title link draws the global link ring and the card ring together | accepted: `outline-none` on the link, as `CARD_LINK` |
+| 6 | Important | `PageHeader` and lede have no spacing on either page | accepted: header and lede spacing as Daily and Lists (seen in the screenshots) |
+| 7 | Important | Amount and item, step label, timer and text run together as text ("1 cupall-purpose flour") | accepted: real spaces between the parts |
+| 8 | Minor | Long words can overflow the Cook mode step and the page | accepted: `min-w-0` and `overflow-wrap:anywhere` |
+| 9 | Minor | Timer mark says "75 min" where the tiles say "1 hr 15 min"; duplicated strings; scale labels coupled by index | accepted (timer via `minutes`, factors and labels in one structure); noted (duplicate class strings, kept as area names) |
+| 10 | Minor | Lede is a three-part list; `group: ""` vs null; Scope line still said "axe in both themes" | accepted: new lede, `""` normalised, Scope line corrected |
+
+## Finish review
+
+- **Opus whole-branch review** (before the fix wave): ready **with fixes**, no Critical. Important: Start over lost
+  focus when it disabled itself (fixed: `aria-disabled`, stays focusable, tested); Cook mode was named three
+  times (fixed: one name, on the button); the browser results were not recorded (this section). Minor: the
+  progress status line mounted with Cook mode (fixed: always mounted); fragile test queries (fixed); long
+  checkbox names (kept: the step text names its box, as the spec says); `yieldWord` singular only at "1" (kept:
+  no current recipe reaches it); two inline class strings (kept).
+- **Browser check** (temporary uncommitted routes in `App.jsx`, Vite dev, Chromium through Playwright,
+  `@axe-core/playwright` with WCAG 2.1 A/AA tags and colour contrast on; reverted before commit): axe **clean**
+  on the index and on the recipe page in Cook mode with a step ticked, at 390px and 1280px, in light and dark
+  (8 runs). No visible control on the phone under 44px. Print emulation hides the controls, status lines,
+  breadcrumb and checkboxes and keeps the "Step N" numbering. The wake-lock note showed, as expected in
+  headless Chromium. Screenshots are outside the repo. **After the fix wave** the
+  same run found the recipe page failing to render: the wave imported `PROSE_LIST` from `shelfClasses.js`, where
+  it does not live. Vitest resolves a missing named import to `undefined` and the page is not in the build yet,
+  so every gate stayed green; fixed (import from `sharedClasses.js`) with a test that fails on an `undefined`
+  class. The rerun is clean in all 8 runs (one transient contrast hit on the Cook mode chip, measured
+  mid-transition with the mouse over it, did not reproduce once the transition settled), and the screenshots
+  show the fixed spacing, section heads, bullets and step colours. The same blind spot applies to #1057 until
+  the routes land; its e2e runs will cover it.

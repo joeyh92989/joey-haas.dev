@@ -267,6 +267,11 @@ describe('KitchenRecipe', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: 'Notes' }),
     ).toBeInTheDocument()
+    // A class constant imported from the wrong module is undefined in Vitest
+    // and only fails in the browser: the notes keep their bullets.
+    const notes = screen.getByText(/overmix/).closest('ul')
+    expect(notes.className).toContain('list-disc')
+    expect(document.querySelector('[class~="undefined"]')).toBeNull()
     cleanup()
     renderRecipe(CHICKPEAS)
     expect(screen.queryByRole('heading', { name: 'Notes' })).toBeNull()

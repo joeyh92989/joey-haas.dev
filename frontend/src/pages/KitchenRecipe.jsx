@@ -17,9 +17,9 @@ import {
 } from '../components/kitchenClasses.js'
 import { PAGE_WRAP } from '../components/detailClasses.js'
 import { PROSE_H2 } from '../components/proseClasses.js'
+import { PROSE_LIST } from '../components/sharedClasses.js'
 import {
   CTL_LABEL,
-  PROSE_LIST,
   CTL_ROW_WIDE,
   PRESSED_FILL,
 } from '../components/shelfClasses.js'
