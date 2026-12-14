@@ -31,6 +31,18 @@ from picker_routes import to_picker_item
 
 
 @dataclass(frozen=True)
+class PrivateGame:
+    """A private game as the public side may hold it: its title (the taste
+    scans reasons for it) and the identity the Already own exception matches
+    on. Nothing else of the row (#1009)."""
+
+    title: str
+    external_source: str | None
+    external_id: str | None
+    platform_id: int | None
+
+
+@dataclass(frozen=True)
 class NextData:
     """Everything next_list needs from the database, loaded once."""
 
@@ -38,7 +50,7 @@ class NextData:
     taste: PublicTaste
     public_games: list[Item]
     generated_at: dict[str, datetime | None]
-    private_games: list[Item] = field(default_factory=list)
+    private_games: list[PrivateGame] = field(default_factory=list)
 
 
 def _candidate(row: Recommendation) -> NextCandidate:
@@ -188,7 +200,7 @@ def taste_sparing_owned(data: NextData, shown: list[Recommendation]) -> PublicTa
         if _identity(row) in owned:
             rendered.setdefault(_identity(row), set()).add(_title_key(row.title))
 
-    def is_spared(item: Item) -> bool:
+    def is_spared(item: Item | PrivateGame) -> bool:
         if item.external_source is None or item.external_id is None:
             return False
         return any(

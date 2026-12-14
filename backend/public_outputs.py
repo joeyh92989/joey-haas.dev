@@ -17,7 +17,6 @@ import uuid
 from datetime import UTC, date, datetime
 
 from pydantic import BaseModel
-from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from continuing import ContinuingCard, build_continuing, hours_to_beat
@@ -38,46 +37,18 @@ from next_list import (
     public_reasons_for,
     sections,
 )
-from next_load import catalogue_times, load_next, taste_sparing_owned
+from next_load import taste_sparing_owned
 from picker import JUST_FINISHED_WINDOW
 from picker_items import PickerItem
 from picker_routes import to_picker_item
-from public_comics import (
-    PublicComicIssue,
-    _publisher,
-    comic_weeks,
-    public_comic_items,
-    public_holds,
-)
-from public_picks import PublicPick, PublicSets, public_picks
+from public_comics import PublicComicIssue, _publisher, comic_weeks
+from public_next_inputs import load_public_next_inputs
+from public_picks import PublicPick, PublicSets, build_public_sets
 from sources.igdb import IGDB_URL_PREFIX
 from strategies import strategy_for
 
 # The statuses a pinned game can lead Tonight from as Up next.
 PICKABLE = (ItemStatus.BACKLOG, ItemStatus.ACTIVE, ItemStatus.PAUSED)
-
-
-async def last_finish(session: AsyncSession, public: bool = False) -> Item | None:
-    """The owned game finished most recently: picker's last_finish over every
-    row, so the public side can tell when the game Change of pace was
-    measured against is one it cannot see, or over public rows only, for
-    the chip. A NULL owned_format counts as owned, as picker counts it."""
-    conditions = [
-        Item.type == ItemType.GAME,
-        or_(Item.owned_format.is_(None), Item.owned_format != OwnedFormat.NONE),
-        Item.status == ItemStatus.FINISHED,
-        Item.finished_at.is_not(None),
-    ]
-    if public:
-        conditions.append(Item.is_public.is_(True))
-    return (
-        await session.execute(
-            select(Item)
-            .where(*conditions)
-            .order_by(Item.finished_at.desc(), Item.title.desc())
-            .limit(1)
-        )
-    ).scalar_one_or_none()
 
 
 def _igdb_url(metadata: dict) -> str | None:
@@ -393,7 +364,9 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
     list, and the store sections, built by next_list in public mode from
     the rows frozen to the latest batch (spec, S9)."""
     today = now.astimezone(UTC).date()
-    data = await load_next(session, public=True)
+    inputs = await load_public_next_inputs(session, now)
+    store = inputs.store
+    data = store.data
     # The games in hand, first: a Continue card leads Tonight, so its game
     # is neither a pick nor Up next (it is already the answer to "tonight").
     continuing = await build_continuing(session, data.public_games, today)
@@ -402,7 +375,14 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
     # last *public* finish, so it is never withheld: withholding it when a
     # later finish is private would tell the page that one exists. The
     # public game pool leaves out Active, so a game in hand is never a pick.
-    sets = await public_picks(session, now)
+    played = build_public_sets(inputs.picks.items, inputs.picks.never, today)
+    sets = PublicSets(
+        game=played["game"],
+        comic=played["comic"],
+        movie=played["movie"],
+        profile=inputs.picks.items,
+        rows=inputs.picks.rows,
+    )
     built = sections(data.candidates, today, public=True)
     taste = taste_sparing_owned(
         data,
@@ -420,8 +400,8 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
         and item.status in PICKABLE
     ]
     up_next = max(pinned, key=lambda item: item.pinned_at, default=None)
-    comics = await public_comic_items(session)
-    comic_held = await public_holds(session, comics)
+    comics = store.comics
+    comic_held = store.comic_held
     wanted = sorted(
         # Wanted is "no copy owned", as public.py derives it.
         (
@@ -435,7 +415,7 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
             item.title,
         ),
     )
-    catalogue = await catalogue_times(session)
+    catalogue = store.catalogue
     return PublicNextOut(
         generated_at=PublicNextGenerated(
             catalogue=_utc_day(catalogue["stores_at"]),
@@ -446,7 +426,7 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
             continuing=continuing,
             up_next=_tonight_card(up_next, []) if up_next else None,
             picks=[_pick_card(sets, pick) for pick in sets.game],
-            last_finish=_last_finish(await last_finish(session, public=True), today),
+            last_finish=_last_finish(store.last_finish, today),
             read_next=[_pick_card(sets, pick) for pick in sets.comic],
             watch_next=[_pick_card(sets, pick) for pick in sets.movie],
         ),

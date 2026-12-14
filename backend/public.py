@@ -448,11 +448,65 @@ def _is_linked(item: Item, other: Item) -> bool:
     )
 
 
-def similar_in_collection(item: Item, candidates: list[Item]) -> list[Item]:
+@dataclass(frozen=True)
+class SimilarCandidate:
+    """A public item as the similar strip reads it: the card's fields, the
+    rating and title it sorts on, the link fields, and only the two snapshot
+    keys it matches on (`genres`, `similar_games`). Never the rest of
+    `source_metadata` (#1010)."""
+
+    id: uuid.UUID
+    slug: str | None
+    type: ItemType
+    title: str
+    cover_url: str | None
+    rating: int | None
+    external_source: str | None
+    external_id: str | None
+    source_metadata: dict
+
+
+async def _similar_candidates(
+    session: AsyncSession, item: Item
+) -> list[SimilarCandidate]:
+    """Every other public item, as a column projection: the strip needs a few
+    fields and two snapshot keys, so the snapshot is not read whole."""
+    metadata = Item.source_metadata
+    rows = await session.execute(
+        select(
+            Item.id,
+            Item.slug,
+            Item.type,
+            Item.title,
+            Item.cover_url,
+            Item.rating,
+            Item.external_source,
+            Item.external_id,
+            metadata["genres"],
+            metadata["similar_games"],
+        ).where(Item.is_public.is_(True), Item.id != item.id)
+    )
+    return [
+        SimilarCandidate(
+            *row[:8],
+            source_metadata={
+                key: value
+                for key, value in (("genres", row[8]), ("similar_games", row[9]))
+                if value is not None
+            },
+        )
+        for row in rows
+    ]
+
+
+def similar_in_collection(
+    item: Item, candidates: Sequence[SimilarCandidate | Item]
+) -> list[SimilarCandidate | Item]:
     """Other public items linked to this one, or sharing two genres.
 
-    Pure over rows already loaded. Rating descending with unrated last, then
-    title; capped for the strip.
+    Pure over candidates already loaded (`SimilarCandidate`s from
+    `_similar_candidates`, or whole rows). Rating descending with unrated
+    last, then title; capped for the strip.
     """
     genres = set(_string_list((item.source_metadata or {}).get("genres")))
     matches = []
@@ -491,7 +545,7 @@ def _start_fields(item: Item, dates: _Runs | None) -> dict:
 
 def _to_public_detail(
     item: Item,
-    similar: list[Item],
+    similar: Sequence[SimilarCandidate | Item],
     today: date | None = None,
     runs: RunDates | None = None,
     played: LastPlayed | None = None,
@@ -894,9 +948,9 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
         )
         if item is None:
             raise HTTPException(status_code=404, detail="Not found")
-        # Only a hit pays for the whole public set, which feeds the similar strip.
-        result = await session.execute(select(Item).where(Item.is_public.is_(True)))
-        public_items = list(result.scalars())
+        # Only a hit pays for the other public items, which feed the similar
+        # strip, and only as the few columns it reads.
+        public_items = await _similar_candidates(session, item)
         runs = await _run_dates(session, Item.id == item.id)
         played = await _last_played(session, Item.id == item.id)
         read_marks = None

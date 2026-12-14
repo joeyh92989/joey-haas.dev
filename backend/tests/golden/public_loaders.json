@@ -1,0 +1,1690 @@
+{
+ "/api/public/next": {
+  "generated_at": {
+   "catalogue": "2026-09-28",
+   "radar": "2026-09-28",
+   "discover": "2026-09-28"
+  },
+  "tonight": {
+   "continuing": [
+    {
+     "item_id": "00000000-0000-0000-0000-000000000002",
+     "type": "game",
+     "title": "Beta Run",
+     "cover_url": "http://covers/2",
+     "platform": "Nintendo Switch 2",
+     "time_to_beat_hours": 12.0,
+     "playthrough": 1,
+     "playing_since": null,
+     "last_played_on": null,
+     "journal_hours": null,
+     "sessions": 0,
+     "stale": false
+    }
+   ],
+   "up_next": {
+    "item_id": "00000000-0000-0000-0000-000000000007",
+    "item_slug": "pinned-pal",
+    "type": "game",
+    "title": "Pinned Pal",
+    "cover_url": "http://covers/7",
+    "platform": "Nintendo Switch 2",
+    "reasons": [],
+    "slot_label": null,
+    "size": {
+     "unit": "hours",
+     "value": 17.0
+    },
+    "progress": null
+   },
+   "picks": [
+    {
+     "item_id": "00000000-0000-0000-0000-000000000001",
+     "item_slug": "alpha-quest",
+     "type": "game",
+     "title": "Alpha Quest",
+     "cover_url": "http://covers/1",
+     "platform": "Nintendo Switch 2",
+     "reasons": [
+      "Roguelike, across my shelf: Gamma Tale, Epsilon Edge"
+     ],
+     "slot_label": "Best fit",
+     "size": {
+      "unit": "hours",
+      "value": 11.0
+     },
+     "progress": null
+    },
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "item_slug": "linked-game",
+     "type": "game",
+     "title": "Linked Game",
+     "cover_url": "http://covers/10",
+     "platform": "Nintendo Switch 2",
+     "reasons": [
+      "Something different from Gamma Tale: Puzzle, not Roguelike",
+      "IGDB lists it beside Epsilon Edge, which I rated 7"
+     ],
+     "slot_label": "Change of pace",
+     "size": null,
+     "progress": null
+    },
+    {
+     "item_id": "00000000-0000-0000-0000-000000000004",
+     "item_slug": "delta-drift",
+     "type": "game",
+     "title": "Delta Drift",
+     "cover_url": "http://covers/4",
+     "platform": "Nintendo Switch 2",
+     "reasons": [
+      "Indie, across my shelf: Gamma Tale, Epsilon Edge"
+     ],
+     "slot_label": null,
+     "size": {
+      "unit": "hours",
+      "value": 14.0
+     },
+     "progress": null
+    }
+   ],
+   "last_finish": {
+    "item_id": "00000000-0000-0000-0000-000000000003",
+    "item_slug": "gamma-tale",
+    "title": "Gamma Tale",
+    "cover_url": "http://covers/3",
+    "finished_at": "2026-09-23",
+    "time_to_beat_hours": 13.0,
+    "rating": 9
+   },
+   "read_next": [
+    {
+     "item_id": "00000000-0000-0000-0000-000000000016",
+     "item_slug": "backlog-comic",
+     "type": "comic",
+     "title": "Backlog Comic",
+     "cover_url": "http://covers/22",
+     "platform": "Image",
+     "reasons": [],
+     "slot_label": "Best fit",
+     "size": {
+      "unit": "issues",
+      "value": 5.0
+     },
+     "progress": {
+      "read": 0,
+      "of": 5
+     }
+    }
+   ],
+   "watch_next": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000001f",
+     "item_slug": "backlog-movie",
+     "type": "movie",
+     "title": "Backlog Movie",
+     "cover_url": "http://covers/31",
+     "platform": null,
+     "reasons": [
+      "Indie, across my shelf: A Movie"
+     ],
+     "slot_label": "Best fit",
+     "size": null,
+     "progress": null
+    }
+   ]
+  },
+  "wanted": [
+   {
+    "title": "Wanted Soon",
+    "platform": "Nintendo Switch 2",
+    "physical_format": null,
+    "release_date": "2026-11-07",
+    "release_precision": null,
+    "cover_url": "http://covers/6",
+    "igdb_url": null,
+    "reasons": [],
+    "top_pick": false,
+    "new": false,
+    "item_id": "00000000-0000-0000-0000-000000000006",
+    "item_slug": "wanted-soon",
+    "type": "game",
+    "shelf_format": null
+   },
+   {
+    "title": "Wanted One",
+    "platform": "Nintendo Switch 2",
+    "physical_format": null,
+    "release_date": null,
+    "release_precision": null,
+    "cover_url": "http://covers/5",
+    "igdb_url": null,
+    "reasons": [],
+    "top_pick": false,
+    "new": false,
+    "item_id": "00000000-0000-0000-0000-000000000005",
+    "item_slug": "wanted-one",
+    "type": "game",
+    "shelf_format": null
+   }
+  ],
+  "buy_now": [],
+  "preorders": [
+   {
+    "title": "First Cart",
+    "platform": "Nintendo Switch 2",
+    "physical_format": "game_card",
+    "release_date": "2026-10-29",
+    "release_precision": "day",
+    "cover_url": null,
+    "igdb_url": null,
+    "reasons": [],
+    "top_pick": false,
+    "new": false,
+    "item_id": null,
+    "item_slug": null,
+    "type": "game",
+    "shelf_format": null
+   },
+   {
+    "title": "Second Cart",
+    "platform": "Switch",
+    "physical_format": "game_card",
+    "release_date": "2026-10-30",
+    "release_precision": "day",
+    "cover_url": null,
+    "igdb_url": null,
+    "reasons": [],
+    "top_pick": false,
+    "new": false,
+    "item_id": null,
+    "item_slug": null,
+    "type": "game",
+    "shelf_format": null
+   },
+   {
+    "title": "Answered Wanted",
+    "platform": "Nintendo Switch 2",
+    "physical_format": "game_card",
+    "release_date": "2026-10-31",
+    "release_precision": "day",
+    "cover_url": null,
+    "igdb_url": null,
+    "reasons": [],
+    "top_pick": false,
+    "new": false,
+    "item_id": null,
+    "item_slug": null,
+    "type": "game",
+    "shelf_format": null
+   },
+   {
+    "title": "Owned Answer",
+    "platform": "Nintendo Switch 2",
+    "physical_format": "game_card",
+    "release_date": "2026-11-18",
+    "release_precision": "day",
+    "cover_url": null,
+    "igdb_url": null,
+    "reasons": [],
+    "top_pick": false,
+    "new": false,
+    "item_id": null,
+    "item_slug": null,
+    "type": "game",
+    "shelf_format": null
+   }
+  ],
+  "later": [],
+  "not_on_cartridge": [],
+  "comics_this_week": []
+ },
+ "/api/public/pick-for-me": {
+  "generated_on": "2026-09-28",
+  "weights": {
+   "affinity": 35,
+   "similarity": 20,
+   "quality": 15,
+   "length_fit": 15
+  },
+  "games": {
+   "00000000-0000-0000-0000-000000000001": {
+    "item_id": "00000000-0000-0000-0000-000000000001",
+    "item_slug": "alpha-quest",
+    "title": "Alpha Quest",
+    "cover_url": "http://covers/1",
+    "platform": "Nintendo Switch 2",
+    "time_to_beat_hours": 11.0,
+    "igdb_url": "https://www.igdb.com/games/g1",
+    "reasons": [
+     "Roguelike, across my shelf: Gamma Tale, Epsilon Edge"
+    ]
+   },
+   "00000000-0000-0000-0000-00000000000a": {
+    "item_id": "00000000-0000-0000-0000-00000000000a",
+    "item_slug": "linked-game",
+    "title": "Linked Game",
+    "cover_url": "http://covers/10",
+    "platform": "Nintendo Switch 2",
+    "time_to_beat_hours": null,
+    "igdb_url": null,
+    "reasons": [
+     "IGDB lists it beside Epsilon Edge, which I rated 7"
+    ]
+   },
+   "00000000-0000-0000-0000-000000000004": {
+    "item_id": "00000000-0000-0000-0000-000000000004",
+    "item_slug": "delta-drift",
+    "title": "Delta Drift",
+    "cover_url": "http://covers/4",
+    "platform": "Nintendo Switch 2",
+    "time_to_beat_hours": 14.0,
+    "igdb_url": "https://www.igdb.com/games/g4",
+    "reasons": [
+     "Indie, across my shelf: Gamma Tale, Epsilon Edge"
+    ]
+   }
+  },
+  "combos": {
+   "any|": [
+    {
+     "item_id": "00000000-0000-0000-0000-000000000001",
+     "score": 54.6,
+     "terms": {
+      "affinity": 68.2,
+      "similarity": 0.0,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    },
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    },
+    {
+     "item_id": "00000000-0000-0000-0000-000000000004",
+     "score": 50.8,
+     "terms": {
+      "affinity": 59.1,
+      "similarity": 0.0,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "any|action": [],
+   "any|brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "any|chaotic": [],
+   "any|cozy": [],
+   "any|creepy": [],
+   "any|story": [],
+   "any|action+brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "any|action+chaotic": [],
+   "any|action+cozy": [],
+   "any|action+creepy": [],
+   "any|action+story": [],
+   "any|brainy+chaotic": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "any|brainy+cozy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "any|brainy+creepy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "any|brainy+story": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "any|chaotic+cozy": [],
+   "any|chaotic+creepy": [],
+   "any|chaotic+story": [],
+   "any|cozy+creepy": [],
+   "any|cozy+story": [],
+   "any|creepy+story": [],
+   "short|": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    },
+    {
+     "item_id": "00000000-0000-0000-0000-000000000001",
+     "score": 39.8,
+     "terms": {
+      "affinity": 68.2,
+      "similarity": 0.0,
+      "quality": 50.0,
+      "length_fit": 16.7
+     }
+    },
+    {
+     "item_id": "00000000-0000-0000-0000-000000000004",
+     "score": 33.2,
+     "terms": {
+      "affinity": 59.1,
+      "similarity": 0.0,
+      "quality": 50.0,
+      "length_fit": 0.0
+     }
+    }
+   ],
+   "short|action": [],
+   "short|brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "short|chaotic": [],
+   "short|cozy": [],
+   "short|creepy": [],
+   "short|story": [],
+   "short|action+brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "short|action+chaotic": [],
+   "short|action+cozy": [],
+   "short|action+creepy": [],
+   "short|action+story": [],
+   "short|brainy+chaotic": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "short|brainy+cozy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "short|brainy+creepy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "short|brainy+story": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "short|chaotic+cozy": [],
+   "short|chaotic+creepy": [],
+   "short|chaotic+story": [],
+   "short|cozy+creepy": [],
+   "short|cozy+story": [],
+   "short|creepy+story": [],
+   "medium|": [
+    {
+     "item_id": "00000000-0000-0000-0000-000000000001",
+     "score": 54.6,
+     "terms": {
+      "affinity": 68.2,
+      "similarity": 0.0,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    },
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    },
+    {
+     "item_id": "00000000-0000-0000-0000-000000000004",
+     "score": 50.8,
+     "terms": {
+      "affinity": 59.1,
+      "similarity": 0.0,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "medium|action": [],
+   "medium|brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "medium|chaotic": [],
+   "medium|cozy": [],
+   "medium|creepy": [],
+   "medium|story": [],
+   "medium|action+brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "medium|action+chaotic": [],
+   "medium|action+cozy": [],
+   "medium|action+creepy": [],
+   "medium|action+story": [],
+   "medium|brainy+chaotic": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "medium|brainy+cozy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "medium|brainy+creepy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "medium|brainy+story": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "medium|chaotic+cozy": [],
+   "medium|chaotic+creepy": [],
+   "medium|chaotic+story": [],
+   "medium|cozy+creepy": [],
+   "medium|cozy+story": [],
+   "medium|creepy+story": [],
+   "long|": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    },
+    {
+     "item_id": "00000000-0000-0000-0000-000000000004",
+     "score": 48.5,
+     "terms": {
+      "affinity": 59.1,
+      "similarity": 0.0,
+      "quality": 50.0,
+      "length_fit": 86.7
+     }
+    },
+    {
+     "item_id": "00000000-0000-0000-0000-000000000001",
+     "score": 45.1,
+     "terms": {
+      "affinity": 68.2,
+      "similarity": 0.0,
+      "quality": 50.0,
+      "length_fit": 46.7
+     }
+    }
+   ],
+   "long|action": [],
+   "long|brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "long|chaotic": [],
+   "long|cozy": [],
+   "long|creepy": [],
+   "long|story": [],
+   "long|action+brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "long|action+chaotic": [],
+   "long|action+cozy": [],
+   "long|action+creepy": [],
+   "long|action+story": [],
+   "long|brainy+chaotic": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "long|brainy+cozy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "long|brainy+creepy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "long|brainy+story": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "long|chaotic+cozy": [],
+   "long|chaotic+creepy": [],
+   "long|chaotic+story": [],
+   "long|cozy+creepy": [],
+   "long|cozy+story": [],
+   "long|creepy+story": []
+  }
+ },
+ "/api/public/lists": [
+  {
+   "slug": "list-1",
+   "title": "List 1",
+   "description": "d",
+   "count": 2,
+   "covers": [
+    "http://covers/2",
+    "http://covers/1"
+   ]
+  },
+  {
+   "slug": "list-3",
+   "title": "List 3",
+   "description": null,
+   "count": 1,
+   "covers": [
+    "http://covers/1"
+   ]
+  },
+  {
+   "slug": "list-4",
+   "title": "List 4",
+   "description": null,
+   "count": 0,
+   "covers": []
+  },
+  {
+   "slug": "list-5",
+   "title": "List 5",
+   "description": null,
+   "count": 0,
+   "covers": []
+  }
+ ],
+ "/api/public/lists/list-1": {
+  "slug": "list-1",
+  "title": "List 1",
+  "description": "d",
+  "entries": [
+   {
+    "position": 1,
+    "entry_note": "n1",
+    "item": {
+     "id": "00000000-0000-0000-0000-000000000002",
+     "slug": "beta-run",
+     "type": "game",
+     "title": "Beta Run",
+     "year": null,
+     "creator": null,
+     "cover_url": "http://covers/2",
+     "status": "active",
+     "rating": null,
+     "favorite": false,
+     "finished_at": null,
+     "genres": [
+      "Platformer",
+      "Indie"
+     ],
+     "tags": [],
+     "community_score": null,
+     "platforms": [],
+     "created_at": "2026-08-01T00:00:00Z",
+     "wanted": false,
+     "release_date": null,
+     "platform": "Nintendo Switch 2",
+     "physical_format": null,
+     "disc_format": null,
+     "completeness": null,
+     "time_to_beat_hours": 12,
+     "pinned": false,
+     "playing_since": null,
+     "paused_on": null,
+     "finishes": [],
+     "times_completed": 0,
+     "last_played_on": "2026-09-27",
+     "take": null
+    }
+   },
+   {
+    "position": 2,
+    "entry_note": "n3",
+    "item": {
+     "id": "00000000-0000-0000-0000-000000000001",
+     "slug": "alpha-quest",
+     "type": "game",
+     "title": "Alpha Quest",
+     "year": null,
+     "creator": null,
+     "cover_url": "http://covers/1",
+     "status": "backlog",
+     "rating": null,
+     "favorite": false,
+     "finished_at": null,
+     "genres": [
+      "Roguelike",
+      "Indie"
+     ],
+     "tags": [],
+     "community_score": null,
+     "platforms": [],
+     "created_at": "2026-08-01T00:00:00Z",
+     "wanted": false,
+     "release_date": null,
+     "platform": "Nintendo Switch 2",
+     "physical_format": null,
+     "disc_format": null,
+     "completeness": null,
+     "time_to_beat_hours": 11,
+     "pinned": false,
+     "playing_since": null,
+     "paused_on": null,
+     "finishes": [],
+     "times_completed": 0,
+     "last_played_on": null,
+     "take": null
+    }
+   }
+  ]
+ },
+ "/api/public/lists/list-3": {
+  "slug": "list-3",
+  "title": "List 3",
+  "description": null,
+  "entries": [
+   {
+    "position": 1,
+    "entry_note": null,
+    "item": {
+     "id": "00000000-0000-0000-0000-000000000001",
+     "slug": "alpha-quest",
+     "type": "game",
+     "title": "Alpha Quest",
+     "year": null,
+     "creator": null,
+     "cover_url": "http://covers/1",
+     "status": "backlog",
+     "rating": null,
+     "favorite": false,
+     "finished_at": null,
+     "genres": [
+      "Roguelike",
+      "Indie"
+     ],
+     "tags": [],
+     "community_score": null,
+     "platforms": [],
+     "created_at": "2026-08-01T00:00:00Z",
+     "wanted": false,
+     "release_date": null,
+     "platform": "Nintendo Switch 2",
+     "physical_format": null,
+     "disc_format": null,
+     "completeness": null,
+     "time_to_beat_hours": 11,
+     "pinned": false,
+     "playing_since": null,
+     "paused_on": null,
+     "finishes": [],
+     "times_completed": 0,
+     "last_played_on": null,
+     "take": null
+    }
+   }
+  ]
+ },
+ "/api/public/lists/list-4": {
+  "slug": "list-4",
+  "title": "List 4",
+  "description": null,
+  "entries": []
+ },
+ "/api/public/lists/list-5": {
+  "slug": "list-5",
+  "title": "List 5",
+  "description": null,
+  "entries": []
+ },
+ "/api/public/items/00000000-0000-0000-0000-000000000001": {
+  "id": "00000000-0000-0000-0000-000000000001",
+  "slug": "alpha-quest",
+  "type": "game",
+  "title": "Alpha Quest",
+  "year": null,
+  "creator": null,
+  "cover_url": "http://covers/1",
+  "status": "backlog",
+  "rating": null,
+  "favorite": false,
+  "finished_at": null,
+  "genres": [
+   "Roguelike",
+   "Indie"
+  ],
+  "tags": [],
+  "community_score": null,
+  "platforms": [],
+  "created_at": "2026-08-01T00:00:00Z",
+  "wanted": false,
+  "release_date": null,
+  "platform": "Nintendo Switch 2",
+  "physical_format": null,
+  "disc_format": null,
+  "completeness": null,
+  "time_to_beat_hours": 11,
+  "pinned": false,
+  "playing_since": null,
+  "paused_on": null,
+  "finishes": [],
+  "times_completed": 0,
+  "last_played_on": null,
+  "take": null,
+  "description": null,
+  "community_votes": null,
+  "started_at": null,
+  "similar_in_collection": [
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "slug": "gamma-tale",
+    "type": "game",
+    "title": "Gamma Tale",
+    "cover_url": "http://covers/3"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000009",
+    "slug": "epsilon-edge",
+    "type": "game",
+    "title": "Epsilon Edge",
+    "cover_url": "http://covers/9"
+   },
+   {
+    "id": "00000000-0000-0000-0000-00000000001f",
+    "slug": "backlog-movie",
+    "type": "movie",
+    "title": "Backlog Movie",
+    "cover_url": "http://covers/31"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000007",
+    "slug": "pinned-pal",
+    "type": "game",
+    "title": "Pinned Pal",
+    "cover_url": "http://covers/7"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "slug": "wanted-one",
+    "type": "game",
+    "title": "Wanted One",
+    "cover_url": "http://covers/5"
+   }
+  ],
+  "themes": [],
+  "time_to_beat": {
+   "hastily": null,
+   "normally": 11.0,
+   "completely": null,
+   "count": null
+  },
+  "comic": null,
+  "shelf_number": 1,
+  "play_days": [],
+  "lists": [
+   {
+    "slug": "list-1",
+    "title": "List 1",
+    "position": 2,
+    "count": 2,
+    "entry_note": "n3"
+   },
+   {
+    "slug": "list-3",
+    "title": "List 3",
+    "position": 1,
+    "count": 1,
+    "entry_note": null
+   }
+  ]
+ },
+ "/api/public/items/00000000-0000-0000-0000-000000000002": {
+  "id": "00000000-0000-0000-0000-000000000002",
+  "slug": "beta-run",
+  "type": "game",
+  "title": "Beta Run",
+  "year": null,
+  "creator": null,
+  "cover_url": "http://covers/2",
+  "status": "active",
+  "rating": null,
+  "favorite": false,
+  "finished_at": null,
+  "genres": [
+   "Platformer",
+   "Indie"
+  ],
+  "tags": [],
+  "community_score": null,
+  "platforms": [],
+  "created_at": "2026-08-01T00:00:00Z",
+  "wanted": false,
+  "release_date": null,
+  "platform": "Nintendo Switch 2",
+  "physical_format": null,
+  "disc_format": null,
+  "completeness": null,
+  "time_to_beat_hours": 12,
+  "pinned": false,
+  "playing_since": null,
+  "paused_on": null,
+  "finishes": [],
+  "times_completed": 0,
+  "last_played_on": "2026-09-27",
+  "take": null,
+  "description": null,
+  "community_votes": null,
+  "started_at": null,
+  "similar_in_collection": [
+   {
+    "id": "00000000-0000-0000-0000-00000000001e",
+    "slug": "a-movie",
+    "type": "movie",
+    "title": "A Movie",
+    "cover_url": "http://covers/30"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "slug": "delta-drift",
+    "type": "game",
+    "title": "Delta Drift",
+    "cover_url": "http://covers/4"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000008",
+    "slug": "refused-rogue",
+    "type": "game",
+    "title": "Refused Rogue",
+    "cover_url": "http://covers/8"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000006",
+    "slug": "wanted-soon",
+    "type": "game",
+    "title": "Wanted Soon",
+    "cover_url": "http://covers/6"
+   }
+  ],
+  "themes": [],
+  "time_to_beat": {
+   "hastily": null,
+   "normally": 12.0,
+   "completely": null,
+   "count": null
+  },
+  "comic": null,
+  "shelf_number": 2,
+  "play_days": [
+   "2026-09-26",
+   "2026-09-27"
+  ],
+  "lists": [
+   {
+    "slug": "list-1",
+    "title": "List 1",
+    "position": 1,
+    "count": 2,
+    "entry_note": "n1"
+   }
+  ]
+ },
+ "/api/public/items/00000000-0000-0000-0000-000000000003": {
+  "id": "00000000-0000-0000-0000-000000000003",
+  "slug": "gamma-tale",
+  "type": "game",
+  "title": "Gamma Tale",
+  "year": null,
+  "creator": null,
+  "cover_url": "http://covers/3",
+  "status": "finished",
+  "rating": 9,
+  "favorite": false,
+  "finished_at": "2026-09-23",
+  "genres": [
+   "Roguelike",
+   "Indie"
+  ],
+  "tags": [],
+  "community_score": null,
+  "platforms": [],
+  "created_at": "2026-08-01T00:00:00Z",
+  "wanted": false,
+  "release_date": null,
+  "platform": "Nintendo Switch 2",
+  "physical_format": null,
+  "disc_format": null,
+  "completeness": null,
+  "time_to_beat_hours": 13,
+  "pinned": false,
+  "playing_since": null,
+  "paused_on": null,
+  "finishes": [],
+  "times_completed": 0,
+  "last_played_on": null,
+  "take": null,
+  "description": null,
+  "community_votes": null,
+  "started_at": null,
+  "similar_in_collection": [
+   {
+    "id": "00000000-0000-0000-0000-000000000009",
+    "slug": "epsilon-edge",
+    "type": "game",
+    "title": "Epsilon Edge",
+    "cover_url": "http://covers/9"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "slug": "alpha-quest",
+    "type": "game",
+    "title": "Alpha Quest",
+    "cover_url": "http://covers/1"
+   },
+   {
+    "id": "00000000-0000-0000-0000-00000000001f",
+    "slug": "backlog-movie",
+    "type": "movie",
+    "title": "Backlog Movie",
+    "cover_url": "http://covers/31"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000007",
+    "slug": "pinned-pal",
+    "type": "game",
+    "title": "Pinned Pal",
+    "cover_url": "http://covers/7"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "slug": "wanted-one",
+    "type": "game",
+    "title": "Wanted One",
+    "cover_url": "http://covers/5"
+   }
+  ],
+  "themes": [],
+  "time_to_beat": {
+   "hastily": null,
+   "normally": 13.0,
+   "completely": null,
+   "count": null
+  },
+  "comic": null,
+  "shelf_number": 3,
+  "play_days": [],
+  "lists": []
+ },
+ "/api/public/items/00000000-0000-0000-0000-000000000005": {
+  "id": "00000000-0000-0000-0000-000000000005",
+  "slug": "wanted-one",
+  "type": "game",
+  "title": "Wanted One",
+  "year": null,
+  "creator": null,
+  "cover_url": "http://covers/5",
+  "status": "backlog",
+  "rating": null,
+  "favorite": false,
+  "finished_at": null,
+  "genres": [
+   "Roguelike",
+   "Indie"
+  ],
+  "tags": [],
+  "community_score": null,
+  "platforms": [],
+  "created_at": "2026-08-01T00:00:00Z",
+  "wanted": true,
+  "release_date": null,
+  "platform": "Nintendo Switch 2",
+  "physical_format": null,
+  "disc_format": null,
+  "completeness": null,
+  "time_to_beat_hours": 15,
+  "pinned": false,
+  "playing_since": null,
+  "paused_on": null,
+  "finishes": [],
+  "times_completed": 0,
+  "last_played_on": null,
+  "take": null,
+  "description": null,
+  "community_votes": null,
+  "started_at": null,
+  "similar_in_collection": [
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "slug": "gamma-tale",
+    "type": "game",
+    "title": "Gamma Tale",
+    "cover_url": "http://covers/3"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000009",
+    "slug": "epsilon-edge",
+    "type": "game",
+    "title": "Epsilon Edge",
+    "cover_url": "http://covers/9"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "slug": "alpha-quest",
+    "type": "game",
+    "title": "Alpha Quest",
+    "cover_url": "http://covers/1"
+   },
+   {
+    "id": "00000000-0000-0000-0000-00000000001f",
+    "slug": "backlog-movie",
+    "type": "movie",
+    "title": "Backlog Movie",
+    "cover_url": "http://covers/31"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000007",
+    "slug": "pinned-pal",
+    "type": "game",
+    "title": "Pinned Pal",
+    "cover_url": "http://covers/7"
+   }
+  ],
+  "themes": [],
+  "time_to_beat": {
+   "hastily": null,
+   "normally": 15.0,
+   "completely": null,
+   "count": null
+  },
+  "comic": null,
+  "shelf_number": 5,
+  "play_days": [],
+  "lists": []
+ },
+ "/api/public/items/00000000-0000-0000-0000-000000000009": {
+  "id": "00000000-0000-0000-0000-000000000009",
+  "slug": "epsilon-edge",
+  "type": "game",
+  "title": "Epsilon Edge",
+  "year": null,
+  "creator": null,
+  "cover_url": "http://covers/9",
+  "status": "finished",
+  "rating": 7,
+  "favorite": false,
+  "finished_at": "2025-08-24",
+  "genres": [
+   "Roguelike",
+   "Indie"
+  ],
+  "tags": [],
+  "community_score": null,
+  "platforms": [],
+  "created_at": "2026-08-01T00:00:00Z",
+  "wanted": false,
+  "release_date": null,
+  "platform": "Nintendo Switch 2",
+  "physical_format": null,
+  "disc_format": null,
+  "completeness": null,
+  "time_to_beat_hours": 19,
+  "pinned": false,
+  "playing_since": null,
+  "paused_on": null,
+  "finishes": [],
+  "times_completed": 0,
+  "last_played_on": null,
+  "take": null,
+  "description": null,
+  "community_votes": null,
+  "started_at": null,
+  "similar_in_collection": [
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "slug": "gamma-tale",
+    "type": "game",
+    "title": "Gamma Tale",
+    "cover_url": "http://covers/3"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "slug": "alpha-quest",
+    "type": "game",
+    "title": "Alpha Quest",
+    "cover_url": "http://covers/1"
+   },
+   {
+    "id": "00000000-0000-0000-0000-00000000001f",
+    "slug": "backlog-movie",
+    "type": "movie",
+    "title": "Backlog Movie",
+    "cover_url": "http://covers/31"
+   },
+   {
+    "id": "00000000-0000-0000-0000-00000000000a",
+    "slug": "linked-game",
+    "type": "game",
+    "title": "Linked Game",
+    "cover_url": "http://covers/10"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000007",
+    "slug": "pinned-pal",
+    "type": "game",
+    "title": "Pinned Pal",
+    "cover_url": "http://covers/7"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "slug": "wanted-one",
+    "type": "game",
+    "title": "Wanted One",
+    "cover_url": "http://covers/5"
+   }
+  ],
+  "themes": [],
+  "time_to_beat": {
+   "hastily": null,
+   "normally": 19.0,
+   "completely": null,
+   "count": null
+  },
+  "comic": null,
+  "shelf_number": 9,
+  "play_days": [],
+  "lists": []
+ },
+ "/api/public/items/00000000-0000-0000-0000-00000000000a": {
+  "id": "00000000-0000-0000-0000-00000000000a",
+  "slug": "linked-game",
+  "type": "game",
+  "title": "Linked Game",
+  "year": null,
+  "creator": null,
+  "cover_url": "http://covers/10",
+  "status": "backlog",
+  "rating": null,
+  "favorite": false,
+  "finished_at": null,
+  "genres": [
+   "Puzzle"
+  ],
+  "tags": [],
+  "community_score": null,
+  "platforms": [],
+  "created_at": "2026-08-01T00:00:00Z",
+  "wanted": false,
+  "release_date": null,
+  "platform": "Nintendo Switch 2",
+  "physical_format": null,
+  "disc_format": null,
+  "completeness": null,
+  "time_to_beat_hours": null,
+  "pinned": false,
+  "playing_since": null,
+  "paused_on": null,
+  "finishes": [],
+  "times_completed": 0,
+  "last_played_on": null,
+  "take": null,
+  "description": null,
+  "community_votes": null,
+  "started_at": null,
+  "similar_in_collection": [
+   {
+    "id": "00000000-0000-0000-0000-000000000009",
+    "slug": "epsilon-edge",
+    "type": "game",
+    "title": "Epsilon Edge",
+    "cover_url": "http://covers/9"
+   }
+  ],
+  "themes": [],
+  "time_to_beat": null,
+  "comic": null,
+  "shelf_number": 10,
+  "play_days": [],
+  "lists": []
+ },
+ "/api/public/items/00000000-0000-0000-0000-000000000014": {
+  "id": "00000000-0000-0000-0000-000000000014",
+  "slug": "saga",
+  "type": "comic",
+  "title": "Saga",
+  "year": null,
+  "creator": null,
+  "cover_url": "http://covers/20",
+  "status": "active",
+  "rating": null,
+  "favorite": false,
+  "finished_at": null,
+  "genres": [
+   "Sci-Fi"
+  ],
+  "tags": [],
+  "community_score": null,
+  "platforms": [],
+  "created_at": "2026-08-01T00:00:00Z",
+  "wanted": false,
+  "release_date": null,
+  "platform": null,
+  "physical_format": null,
+  "disc_format": null,
+  "completeness": null,
+  "time_to_beat_hours": null,
+  "pinned": false,
+  "playing_since": null,
+  "paused_on": null,
+  "finishes": [],
+  "times_completed": 0,
+  "last_played_on": null,
+  "take": null,
+  "description": null,
+  "community_votes": null,
+  "started_at": null,
+  "similar_in_collection": [],
+  "themes": [],
+  "time_to_beat": null,
+  "comic": {
+   "publisher": "Image",
+   "owned_text": "1\u20138",
+   "released": 8,
+   "ongoing": false,
+   "run_state": "complete",
+   "missing": 0,
+   "segments": [
+    {
+     "kind": "owned",
+     "length": 8
+    }
+   ],
+   "read_to": 3,
+   "read": 3,
+   "status": "active",
+   "caught_up": false,
+   "read_next": 4,
+   "issue_count": null,
+   "editions": [
+    {
+     "kind": "trade",
+     "label": "Volume One",
+     "from_issue": 1,
+     "to_issue": 6
+    }
+   ],
+   "next_issue": null,
+   "shelf_format": null,
+   "as_of": null,
+   "kind": "both",
+   "volumes": [
+    {
+     "slug": "vol-1",
+     "label": "Volume One",
+     "kind": "trade",
+     "line_number": null,
+     "cover_url": null,
+     "read": false
+    }
+   ],
+   "volumes_owned": 1,
+   "slots": []
+  },
+  "shelf_number": 1,
+  "play_days": [],
+  "lists": []
+ },
+ "/api/public/items/00000000-0000-0000-0000-000000000016": {
+  "id": "00000000-0000-0000-0000-000000000016",
+  "slug": "backlog-comic",
+  "type": "comic",
+  "title": "Backlog Comic",
+  "year": null,
+  "creator": null,
+  "cover_url": "http://covers/22",
+  "status": "backlog",
+  "rating": null,
+  "favorite": false,
+  "finished_at": null,
+  "genres": [
+   "Sci-Fi"
+  ],
+  "tags": [],
+  "community_score": null,
+  "platforms": [],
+  "created_at": "2026-08-01T00:00:00Z",
+  "wanted": false,
+  "release_date": null,
+  "platform": null,
+  "physical_format": null,
+  "disc_format": null,
+  "completeness": null,
+  "time_to_beat_hours": null,
+  "pinned": false,
+  "playing_since": null,
+  "paused_on": null,
+  "finishes": [],
+  "times_completed": 0,
+  "last_played_on": null,
+  "take": null,
+  "description": null,
+  "community_votes": null,
+  "started_at": null,
+  "similar_in_collection": [],
+  "themes": [],
+  "time_to_beat": null,
+  "comic": {
+   "publisher": "Image",
+   "owned_text": "1\u20135",
+   "released": 5,
+   "ongoing": false,
+   "run_state": "complete",
+   "missing": 0,
+   "segments": [
+    {
+     "kind": "owned",
+     "length": 5
+    }
+   ],
+   "read_to": null,
+   "read": 0,
+   "status": "backlog",
+   "caught_up": false,
+   "read_next": 1,
+   "issue_count": null,
+   "editions": [],
+   "next_issue": null,
+   "shelf_format": null,
+   "as_of": null,
+   "kind": "run",
+   "volumes": [],
+   "volumes_owned": 0,
+   "slots": []
+  },
+  "shelf_number": 2,
+  "play_days": [],
+  "lists": []
+ },
+ "/api/public/items/00000000-0000-0000-0000-00000000001e": {
+  "id": "00000000-0000-0000-0000-00000000001e",
+  "slug": "a-movie",
+  "type": "movie",
+  "title": "A Movie",
+  "year": null,
+  "creator": null,
+  "cover_url": "http://covers/30",
+  "status": "finished",
+  "rating": null,
+  "favorite": false,
+  "finished_at": "2026-09-19",
+  "genres": [
+   "Platformer",
+   "Indie"
+  ],
+  "tags": [],
+  "community_score": null,
+  "platforms": [],
+  "created_at": "2026-08-01T00:00:00Z",
+  "wanted": false,
+  "release_date": null,
+  "platform": null,
+  "physical_format": null,
+  "disc_format": null,
+  "completeness": null,
+  "time_to_beat_hours": 40,
+  "pinned": false,
+  "playing_since": null,
+  "paused_on": null,
+  "finishes": [],
+  "times_completed": 0,
+  "last_played_on": null,
+  "take": null,
+  "description": null,
+  "community_votes": null,
+  "started_at": null,
+  "similar_in_collection": [
+   {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "slug": "beta-run",
+    "type": "game",
+    "title": "Beta Run",
+    "cover_url": "http://covers/2"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "slug": "delta-drift",
+    "type": "game",
+    "title": "Delta Drift",
+    "cover_url": "http://covers/4"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000008",
+    "slug": "refused-rogue",
+    "type": "game",
+    "title": "Refused Rogue",
+    "cover_url": "http://covers/8"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000006",
+    "slug": "wanted-soon",
+    "type": "game",
+    "title": "Wanted Soon",
+    "cover_url": "http://covers/6"
+   }
+  ],
+  "themes": [],
+  "time_to_beat": {
+   "hastily": null,
+   "normally": 40.0,
+   "completely": null,
+   "count": null
+  },
+  "comic": null,
+  "shelf_number": 1,
+  "play_days": [],
+  "lists": []
+ }
+}

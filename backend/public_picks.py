@@ -16,7 +16,8 @@ events dated before today's UTC midnight, and the UTC day:
 Nothing here reads a shown, skipped or pinned event, so using Play Next
 changes nothing on the public page; finishing a game does, in the same
 refetch that changes the Just finished chip. Pick for me
-(public_pick_for_me.py) reads the same inputs through load_public_inputs.
+(public_pick_for_me.py) reads the same inputs, loaded once for both by
+public_next_inputs.load_public_next_inputs.
 
 Slots on the public page (spec, "Slots on the public page"): Best fit is the
 top pick; Change of pace is the second, diverse game pick, labelled only
@@ -30,14 +31,10 @@ private data and are never public. Anything else stands unlabelled.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from comics import held_ranges, load_holds_many
 from facets import facets_of
-from models import Item, ItemType, PickAction, PickEvent
+from models import Item
 from picker import (
     LANE_TERMS,
     MAX_REASONS,
@@ -56,8 +53,6 @@ from picker import (
     score_pool,
 )
 from picker_items import PickerItem
-from picker_routes import load_play_records, to_picker_item
-from public_comics import read_marks_by_item
 from strategies import PUBLIC, strategy_for
 
 # How many picks each lane publishes (spec, "Tonight on /shelf/next").
@@ -92,48 +87,6 @@ class PublicSets:
     movie: list[PublicPick]
     profile: list[PickerItem]
     rows: dict[str, Item]
-
-
-async def load_public_inputs(session: AsyncSession, now: datetime) -> PublicInputs:
-    """Public rows of every type, their play records, and the nevers dated
-    before today's UTC midnight (a refusal shows tomorrow, not as it
-    happens, so the page cannot be watched for it)."""
-    rows = list(
-        (await session.execute(select(Item).where(Item.is_public.is_(True)))).scalars()
-    )
-    if not rows:
-        return PublicInputs(rows={}, items=[], never=frozenset())
-    ids = [row.id for row in rows]
-    plays = await load_play_records(session, ids)
-    midnight = datetime.combine(now.astimezone(UTC).date(), time.min, tzinfo=UTC)
-    never = (
-        await session.execute(
-            select(PickEvent.item_id).where(
-                PickEvent.item_id.in_(ids),
-                PickEvent.action == PickAction.NEVER,
-                PickEvent.created_at < midnight,
-            )
-        )
-    ).scalars()
-    marks = await read_marks_by_item(
-        session, [row.id for row in rows if row.type == ItemType.COMIC]
-    )
-    holds = await load_holds_many(
-        session, [row.id for row in rows if row.type == ItemType.COMIC]
-    )
-    return PublicInputs(
-        rows={str(row.id): row for row in rows},
-        items=[
-            to_picker_item(
-                row,
-                play=plays.get(row.id),
-                read_marks=marks.get(row.id, 0),
-                held=held_ranges(holds.get(row.id)),
-            )
-            for row in rows
-        ],
-        never=frozenset(str(item_id) for item_id in never),
-    )
 
 
 def public_pool(items: list[PickerItem], never: frozenset[str], item_type: str):
@@ -235,26 +188,11 @@ def build_public_sets(
     }
 
 
-async def public_picks(session: AsyncSession, now: datetime) -> PublicSets:
-    """The live public set."""
-    inputs = await load_public_inputs(session, now)
-    sets = build_public_sets(inputs.items, inputs.never, now.astimezone(UTC).date())
-    return PublicSets(
-        game=sets["game"],
-        comic=sets["comic"],
-        movie=sets["movie"],
-        profile=inputs.items,
-        rows=inputs.rows,
-    )
-
-
 __all__ = [
     "LANE_SIZES",
     "PublicInputs",
     "PublicPick",
     "PublicSets",
     "build_public_sets",
-    "load_public_inputs",
-    "public_picks",
     "public_pool",
 ]
