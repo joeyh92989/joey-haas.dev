@@ -29,7 +29,15 @@ export const PROP_BOXES = {
   board: [10.67, 2.45, 11.2, 10.97, 4.35, 13.8],
   // The want box on the floor (`buildWantBox.js`): its turned footprint squared off.
   want: wantBounds(),
+  // The bedside lamp: its shade and stem over the side table (`buildProps`).
+  lamp: [-8.0, 4.1, 2.0, -4.2, 8.3, 5.9],
 }
+
+/**
+ * The proxies that act in place instead of zooming: a click calls `onAction`,
+ * keeps the hover and never moves the camera. They are not `targets.js` ids.
+ */
+export const ACTION_PROXIES = new Set(['lamp'])
 
 /**
  * The proxies: `[{ id, boxes }]`, one per prop.
@@ -129,14 +137,22 @@ export function createLabel(getLabel) {
  * they test without a canvas. The nearest proxy takes the event
  * (`stopPropagation`), so nothing behind it is hovered or picked. A hover
  * shows the name label and sets the pointer cursor; a click clears them and
- * calls `onTarget`, a drag (`delta` over 4 px) does nothing.
+ * calls `onTarget`, a drag (`delta` over 4 px) does nothing. An action proxy
+ * (`ACTION_PROXIES`) calls `onAction(id)` instead and leaves the hover as it
+ * is, so the cursor and the label stay under a pointer that has not moved.
  *
  * @param {object} options
  * @param {Record<string, string>} options.labels
  * @param {() => HTMLElement|null} options.getLabel
  * @param {(id: string) => void} options.onTarget
+ * @param {(id: string) => void} [options.onAction]
  */
-export function createProxyHandlers({ labels, getLabel, onTarget }) {
+export function createProxyHandlers({
+  labels,
+  getLabel,
+  onTarget,
+  onAction = undefined,
+}) {
   const label = createLabel(getLabel)
   let hovered = null
   // Counts pointer moves over a proxy, so a deferred "out" can tell whether
@@ -174,6 +190,10 @@ export function createProxyHandlers({ labels, getLabel, onTarget }) {
       if (id == null) return
       e.stopPropagation()
       if (e.delta > DRAG_PX) return
+      if (ACTION_PROXIES.has(id)) {
+        onAction?.(id)
+        return
+      }
       clear()
       onTarget(id)
     },

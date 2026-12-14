@@ -84,6 +84,13 @@ describe('the room page: poster routing', () => {
     expect(container.querySelector('figure')).toBeNull()
   })
 
+  it('has no Lamp toggle on the poster, only with the live room (#854)', () => {
+    gl.ok = false
+    mount()
+    expect(screen.queryByRole('button', { name: 'Lamp' })).toBeNull()
+    expect(scene.props).toBeNull()
+  })
+
   it('shows the poster and the list when there is no WebGL', () => {
     gl.ok = false
     mount()

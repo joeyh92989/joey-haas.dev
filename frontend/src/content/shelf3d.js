@@ -50,6 +50,9 @@ export const shelf3dCopy = {
 // what the scene shows as pictures.
 const games = (n) => (n === 1 ? '1 game' : `${n} games`)
 
+/** The lamp switch (#854): the button's label and the proxy's hover name. */
+export const shelf3dLamp = { label: 'Lamp' }
+
 export const shelf3dRail = {
   label: 'Zoom to a place in the room',
   gamesGroup: 'Games',
@@ -106,6 +109,7 @@ export function shelf3dHoverLabels() {
     n64: shelf3dRail.n64,
     board: shelf3dRail.board,
     want: shelf3dRail.want,
+    lamp: shelf3dLamp.label,
   }
 }
 

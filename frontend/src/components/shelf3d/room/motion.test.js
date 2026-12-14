@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { THEMES } from './lighting.js'
+import { LAMP_OFF, THEMES, lampLevels } from './lighting.js'
 import {
   MOTES,
   breathAt,
@@ -118,5 +118,97 @@ describe('createLightMotion', () => {
     expect(() =>
       createLightMotion().apply(new THREE.Scene(), THEMES.dark, 1),
     ).not.toThrow()
+  })
+
+  describe('the lamp switch', () => {
+    function lampRig() {
+      const r = rig()
+      const bulb = new THREE.Mesh(
+        new THREE.BufferGeometry(),
+        new THREE.MeshBasicMaterial(),
+      )
+      bulb.name = 'bulb'
+      r.scene.add(bulb)
+      return { ...r, bulb }
+    }
+
+    it('writes the off levels at lamp 0 and the on levels at lamp 1, in both themes', () => {
+      for (const key of ['dark', 'light']) {
+        const theme = THEMES[key]
+        const { scene, lamp, shade, bulb } = lampRig()
+        const motion = createLightMotion()
+        motion.apply(scene, theme, 0, 0, 0)
+        const off = lampLevels(theme, false)
+        expect(lamp.intensity).toBe(off.lampI)
+        expect(shade.material.emissiveIntensity).toBe(off.shade)
+        const offBulb = bulb.material.color.r
+        motion.apply(scene, theme, 0, 0, 1)
+        const on = lampLevels(theme, true)
+        expect(lamp.intensity).toBe(on.lampI)
+        expect(shade.material.emissiveIntensity).toBe(on.shade)
+        expect(bulb.material.color.r).toBeGreaterThan(offBulb)
+        expect(bulb.material.color.r).toBeCloseTo(Math.max(0.5, on.bulb))
+      }
+    })
+
+    it('blends linearly between off and on, then breathes', () => {
+      const { scene, lamp, shade } = lampRig()
+      createLightMotion().apply(scene, THEMES.light, 3.1, 0, 0.5)
+      const on = lampLevels(THEMES.light, true)
+      expect(lamp.intensity).toBeCloseTo(on.lampI * 0.5 * breathAt(3.1))
+      expect(shade.material.emissiveIntensity).toBeCloseTo(
+        ((on.shade + LAMP_OFF.shade) / 2) * breathAt(3.1),
+      )
+    })
+
+    it('keeps the theme default when lamp is not passed', () => {
+      const dark = lampRig()
+      createLightMotion().apply(dark.scene, THEMES.dark, 0)
+      expect(dark.lamp.intensity).toBe(THEMES.dark.lampI)
+      const light = lampRig()
+      createLightMotion().apply(light.scene, THEMES.light, 0)
+      expect(light.lamp.intensity).toBe(0)
+      expect(light.shade.material.emissiveIntensity).toBe(THEMES.light.shade)
+    })
+
+    it('writes the PointLight, not the prop group named lamp, after the lighting group is re-added', () => {
+      const { scene, lamp } = lampRig()
+      const prop = new THREE.Group()
+      prop.name = 'lamp'
+      scene.add(prop)
+      const motion = createLightMotion()
+      motion.apply(scene, THEMES.dark, 0, 0, 1)
+      scene.remove(lamp)
+      const fresh = new THREE.PointLight()
+      fresh.name = 'lamp'
+      scene.add(fresh)
+      motion.apply(scene, THEMES.dark, 0, 0, 1)
+      expect(fresh.intensity).toBe(THEMES.dark.lampI)
+      expect(prop.intensity).toBeUndefined()
+    })
+
+    it('drops a light whose whole group was removed (a theme flip)', () => {
+      const { scene, lamp } = lampRig()
+      const group = new THREE.Group()
+      scene.remove(lamp)
+      group.add(lamp)
+      scene.add(group)
+      const motion = createLightMotion()
+      motion.apply(scene, THEMES.dark, 0, 0, 1)
+      scene.remove(group)
+      const fresh = new THREE.PointLight()
+      fresh.name = 'lamp'
+      scene.add(fresh)
+      lamp.intensity = -1
+      motion.apply(scene, THEMES.dark, 0, 0, 1)
+      expect(fresh.intensity).toBe(THEMES.dark.lampI)
+      expect(lamp.intensity).toBe(-1)
+    })
+
+    it('never touches visible', () => {
+      const { scene, lamp, shade, bulb } = lampRig()
+      createLightMotion().apply(scene, THEMES.dark, 1, 0, 0)
+      for (const o of [lamp, shade, bulb]) expect(o.visible).toBe(true)
+    })
   })
 })

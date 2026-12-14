@@ -100,6 +100,12 @@
 | 2026-12-14 | [Closet fit check: overlap and gap blocks (#843, epic #812)](2026-12-14-closet-fit-check-blocks-plan.md) | plan | done | #843 | #812 |
 | 2026-12-14 | [Closet fit check: fit-check route (#842, epic #812)](2026-12-14-closet-fit-check-route-plan.md) | plan | done | #842 | #812 |
 
+### Epic #820
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-14 | [3D bedroom: lamp switch](2026-12-14-lamp-switch-design.md) | design | done | #854 | #820 |
+
 ### Epic #910
 
 | Date | Title | Type | Status | Issue | Epic |
