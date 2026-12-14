@@ -219,11 +219,12 @@ only while its item is public. Admin routes stay keyed by id.
   DELETE is 204 and gives no body) and answers 409 "This day is already worn" for a worn
   one. `POST /week/plan` takes 1-7 days, runs under `job_lock` and answers 409 when
   busy, and commits per day: a failed run leaves earlier days stored and a re-run
-  converges. `POST /plans/{day}/pin`: 404 with no row, 409 when worn. None of these
+  converges. `POST /plans/{day}/pin` (#936): 422 outside today..+14, 409 while `job_lock` is held or when worn, 404 with no row; it takes `job_lock`, like swap, and reads the row `FOR UPDATE`. None of these
   routes is in `JOB_ROUTES`. **`GET /week?day=` (#562) is the read-only week:** seven
   days from the Sunday of `day` (`week_span`, `WEEK_START`; day within 7 back to 14
   ahead, else 422), each day's stored row under `effective()`'s key with `read_row`'s
   state, queue fields (`queue_fields`, shared with `answer()`), notes and `stale`
+  (the three stale tests run over `week_facts`, one garments select, one `derived_dirty` and one feedback select for the week, not per row, #937)
   (`inactive`, `laundry` or `turned_down`, never fixed here; a worn row is never stale), plus the
   weather. A worn row also carries `worn`: its `worn_garments` (de-duplicated, in order) resolved into the plan's tile shape
   (`qualifier` null, `transient` false; a deleted garment has no tile; a garment with

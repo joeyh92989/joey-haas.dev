@@ -107,6 +107,7 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
@@ -844,33 +845,51 @@ def _weather_out(read: closet.WeatherRead, bike: bool, day: date) -> dict[str, A
 
 
 async def shortlist_images(
-    session: AsyncSession, found: closet.Candidates
+    session: AsyncSession,
+    found: closet.Candidates,
+    cache: dict[str, bytes | None] | None = None,
 ) -> tuple[list[int], list[Image]]:
     """The numbers and thumbnails to send with the ranking prompt, in the
     order they are sent. A photo that cannot be shrunk is left out, its
-    piece ranked from text; so is anything past the byte budget."""
+    piece ranked from text; so is anything past the byte budget. `cache`
+    (id to its thumbnail, None when it cannot be shrunk) is shared across the
+    days of one weekly run, so a piece's photo is read and resized once."""
+    cache = {} if cache is None else cache
     listed = closet_rank.numbered(found)
     ids = {piece.id for _, piece in listed if not piece.transient}
     if not ids:
         return [], []
-    stored = dict(
-        (
-            await session.execute(
-                select(GarmentImage.garment_id, GarmentImage.webp).where(
-                    GarmentImage.garment_id.in_([uuid.UUID(i) for i in ids])
+    missing = [uuid.UUID(i) for i in ids if i not in cache]
+    stored = (
+        dict(
+            (
+                await session.execute(
+                    select(GarmentImage.garment_id, GarmentImage.webp).where(
+                        GarmentImage.garment_id.in_(missing)
+                    )
                 )
-            )
-        ).all()
+            ).all()
+        )
+        if missing
+        else {}
     )
-    have = {str(k) for k in stored}
+    for gid in missing:
+        if gid not in stored:
+            cache[str(gid)] = None  # no photo
+    have = {str(k) for k in stored} | {i for i in ids if cache.get(i) is not None}
     sized: dict[int, bytes] = {}
     for index in closet_rank.image_picks(found, have):
-        try:
-            sized[index] = await asyncio.to_thread(
-                resize_webp, stored[uuid.UUID(listed[index][1].id)], THUMB_EDGE
-            )
-        except Exception:  # one bad photo must not cost the rest
-            logger.warning("closet rank image %s unreadable", listed[index][1].id)
+        piece_id = listed[index][1].id
+        if piece_id not in cache:
+            try:
+                cache[piece_id] = await asyncio.to_thread(
+                    resize_webp, stored[uuid.UUID(piece_id)], THUMB_EDGE
+                )
+            except Exception:  # one bad photo must not cost the rest
+                logger.warning("closet rank image %s unreadable", piece_id)
+                cache[piece_id] = None
+        if cache[piece_id] is not None:
+            sized[index] = cache[piece_id]
     kept = closet_rank.within_budget(
         list(sized), {i: len(data) for i, data in sized.items()}
     )
@@ -1384,29 +1403,163 @@ def create_closet_today_router(
             return None
         return str(lock) if lock in await active_ids(session, {lock}) else None
 
+    @dataclass
+    class WeekFacts:
+        """What `read_row` needs from the database for a run of rows, read once
+        (#937): the garments the rows name, which of them read as in the
+        hamper, and the piece feedback that could apply to the days."""
+
+        garments: dict[uuid.UUID, Garment]
+        dirty: set[uuid.UUID]
+        feedback: list[GarmentFeedback]
+
+    def _named_ids(
+        plan: dict[str, Any], *, lead_only: bool = False
+    ) -> set[uuid.UUID] | None:
+        """The non-transient garment ids a stored body names (its lead only,
+        or with its alternatives); None when the body cannot be read."""
+        try:
+            outfits = [plan.get("lead")]
+            if not lead_only:
+                outfits += plan.get("alternatives") or []
+            return {
+                uuid.UUID(g["id"])
+                for outfit in outfits
+                if outfit
+                for g in outfit["garments"]
+                if not g.get("transient")
+            }
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return None
+
+    async def week_facts(
+        session: AsyncSession, rows: list[OutfitPlan | None], first: date, last: date
+    ) -> WeekFacts:
+        """The garments, hamper state and feedback for `rows` in constant
+        queries: one garments select, `derived_dirty` once (a profile read and
+        one grouped wears query), one feedback select."""
+        named: set[uuid.UUID] = set()
+        for row in rows:
+            if row is not None and row.state != OutfitPlanState.WORN:
+                named |= _named_ids(row.body) or set()
+        garments = (
+            {
+                g.id: g
+                for g in await session.scalars(
+                    select(Garment).where(Garment.id.in_(named))
+                )
+            }
+            if named
+            else {}
+        )
+        feedback = list(
+            await session.scalars(
+                select(GarmentFeedback).where(
+                    GarmentFeedback.day.between(first, last)
+                    | (GarmentFeedback.kind == GarmentFeedbackKind.NEVER_FOR_OCCASION)
+                )
+            )
+        )
+        return WeekFacts(
+            garments, await derived_dirty(session, garments.values()), feedback
+        )
+
+    def _facts_inactive(facts: WeekFacts, plan: dict[str, Any]) -> bool:
+        named = _named_ids(plan, lead_only=False)
+        if named is None:
+            return True
+        return any(
+            (g := facts.garments.get(i)) is None or g.status != GarmentStatus.ACTIVE
+            for i in named
+        )
+
+    def _facts_in_hamper(
+        facts: WeekFacts, plan: dict[str, Any], lead_only: bool
+    ) -> bool:
+        named = _named_ids(plan, lead_only=lead_only)
+        if not named:
+            return False
+        try:
+            named.discard(uuid.UUID(str(plan.get("lock"))))
+        except ValueError:
+            pass  # no lock
+        return any(
+            i in facts.dirty
+            or (g := facts.garments.get(i)) is not None
+            and g.in_hamper_since is not None
+            for i in named
+        )
+
+    def _facts_turned_down(
+        facts: WeekFacts, plan: dict[str, Any], day: date, occasion: str
+    ) -> bool:
+        turned = {
+            str(f.garment_id)
+            for f in facts.feedback
+            if f.day == day
+            or (
+                f.kind == GarmentFeedbackKind.NEVER_FOR_OCCASION
+                and f.occasion == occasion
+            )
+        }
+        turned.discard(str(plan.get("lock")))
+        if not turned:
+            return False
+        outfits = [plan.get("lead"), *(plan.get("alternatives") or [])]
+        return any(
+            g["id"] in turned
+            for outfit in outfits
+            if outfit
+            for g in outfit["garments"]
+            if not g.get("transient")
+        )
+
     async def read_row(
-        session: AsyncSession, row: OutfitPlan | None, day: date, occasion: str
+        session: AsyncSession,
+        row: OutfitPlan | None,
+        day: date,
+        occasion: str,
+        facts: WeekFacts | None = None,
     ) -> dict[str, Any]:
         """What a stored row says about itself, read and never fixed: its
         state, queue fields (`queue_fields`), notes, and `stale`
         (`inactive`, `laundry` or `turned_down`, the tests `GET /today` plans
         again on). A worn row is the day's record, so it is never stale, and a
         pinned one is stale only when it names an inactive piece or its lead
-        names one in the wash (`GET /today` unpins it then). Writes nothing."""
+        names one in the wash (`GET /today` unpins it then). Writes nothing.
+        `facts` (`week_facts`) answers the three tests from memory instead of
+        asking the database per row."""
         body = dict(row.body) if row is not None else None
         stale = None
         if row is not None and row.state != OutfitPlanState.WORN:
-            if await names_inactive(session, body):
+            pinned = row.state == OutfitPlanState.PINNED
+            if facts is None:
+                inactive = await names_inactive(session, body)
+                hamper = not inactive and await names_in_hamper(
+                    session, body, lead_only=pinned
+                )
+                turned = (
+                    not inactive
+                    and not hamper
+                    and not pinned
+                    and await names_turned_down(session, body, day, occasion)
+                )
+            else:
+                inactive = _facts_inactive(facts, body)
+                hamper = not inactive and _facts_in_hamper(facts, body, pinned)
+                turned = (
+                    not inactive
+                    and not hamper
+                    and not pinned
+                    and _facts_turned_down(facts, body, day, occasion)
+                )
+            # pinned: Week keeps it pinned and says so; /today unpins it. A
+            # pinned row is the owner's choice, so /today serves it as is.
+            if inactive:
                 stale = "inactive"
-            elif await names_in_hamper(
-                session, body, lead_only=row.state == OutfitPlanState.PINNED
-            ):
-                # pinned too: Week keeps it pinned and says so; /today unpins
+            elif hamper:
                 stale = "laundry"
-            elif row.state == OutfitPlanState.PROJECTED and (
-                await names_turned_down(session, body, day, occasion)
-            ):
-                # a pinned row is the owner's choice: /today serves it as is
+            elif turned:
                 stale = "turned_down"
         return {
             "state": row.state.value if row is not None else None,
@@ -1637,6 +1790,7 @@ def create_closet_today_router(
             keyed.append(
                 (d, override, occasion, bike, stored_rows.get((d, occasion, bike)))
             )
+        facts = await week_facts(session, [k[4] for k in keyed], start, last)
         worn = await worn_tiles_for(session, [k[4] for k in keyed])
         for (d, override, occasion, bike, row), tiles in zip(keyed, worn, strict=True):
             usual_occasion, usual_bike = defaults_for(profile, d)
@@ -1644,7 +1798,7 @@ def create_closet_today_router(
                 {
                     **_day_out(profile, d, override),
                     "usual": {"occasion": usual_occasion, "bike": usual_bike},
-                    **await read_row(session, row, d, occasion),
+                    **await read_row(session, row, d, occasion, facts),
                     "plan": dict(row.body) if row is not None else None,
                     "worn": tiles,
                     "weather": _weather_out(closet.read_weather(hours, d), bike, d),
@@ -2528,30 +2682,43 @@ def create_closet_today_router(
     async def pin_plan(
         day: date, body: PinIn, session: AsyncSession = Depends(get_session)
     ) -> dict[str, Any]:
-        """Pin the day's plan so a re-plan keeps it, or unpin it."""
-        occasion, bike = effective(
-            profile_out(await load_profile(session)),
-            await load_override(session, day),
-            day,
-        )
-        row = await session.get(OutfitPlan, (day, occasion, bike))
-        if row is None:
-            raise HTTPException(status_code=404, detail="No plan for that day")
-        if row.state == OutfitPlanState.WORN:
-            raise HTTPException(status_code=409, detail="That outfit was worn")
-        row.state = OutfitPlanState.PINNED if body.pinned else OutfitPlanState.PROJECTED
-        if not body.pinned and any(
-            is_weather_note(n) for n in row.body.get("notes") or []
-        ):
-            # "than when you pinned this" is about the pin: it goes with it.
-            row.body = _without_weather_notes(row.body)
-        await session.commit()
-        return {
-            "day": day,
-            "occasion": occasion,
-            "bike": bike,
-            "state": row.state.value,
-        }
+        """Pin the day's plan so a re-plan keeps it, or unpin it. 422 for a day
+        outside today..+14, 409 while the planner holds `job_lock` or when the
+        outfit was worn; the row is read `FOR UPDATE` (`swap_plan` reads it plain)."""
+        _check_override_day(day)
+        if job_lock.locked():
+            raise HTTPException(status_code=409, detail="Planning is already running")
+        async with job_lock:
+            occasion, bike = effective(
+                profile_out(await load_profile(session)),
+                await load_override(session, day),
+                day,
+            )
+            row = await session.get(
+                OutfitPlan,
+                (day, occasion, bike),
+                with_for_update=True,
+                populate_existing=True,
+            )
+            if row is None:
+                raise HTTPException(status_code=404, detail="No plan for that day")
+            if row.state == OutfitPlanState.WORN:
+                raise HTTPException(status_code=409, detail="That outfit was worn")
+            row.state = (
+                OutfitPlanState.PINNED if body.pinned else OutfitPlanState.PROJECTED
+            )
+            if not body.pinned and any(
+                is_weather_note(n) for n in row.body.get("notes") or []
+            ):
+                # "than when you pinned this" is about the pin: it goes with it.
+                row.body = _without_weather_notes(row.body)
+            await session.commit()
+            return {
+                "day": day,
+                "occasion": occasion,
+                "bike": bike,
+                "state": row.state.value,
+            }
 
     @router.get("/candidates", response_model=CandidatesOut)
     async def candidates(
@@ -2961,7 +3128,7 @@ def create_closet_today_router(
                 ),
             )
         try:
-            data = read_capped(photo.file, photo.size)
+            data = await asyncio.to_thread(read_capped, photo.file, photo.size)
             return await asyncio.to_thread(make_thumbnail, data)
         except ClosetImageError as error:
             too_large = "too large" in str(error)
@@ -3064,11 +3231,12 @@ def create_closet_today_router(
         ids = [g.id for g in body.garments]
         if len(set(ids)) != len(ids):
             raise _unprocessable("A garment can be worn once per outfit")
-        await require_active(session, ids)
         # Two Wore this at once would each find no earlier outfit and both
         # write one: the day's replace-the-first is serialised in-process
-        # (one web worker), which needs no migration.
+        # (one web worker), which needs no migration. The lock comes first so
+        # a waiting request holds no transaction (#965).
         async with wore_lock(day):
+            await require_active(session, ids)
             return await _record_wore(session, day, body)
 
     async def _record_wore(session: AsyncSession, day: date, body: WoreIn) -> dict:
@@ -3346,6 +3514,7 @@ def create_closet_today_router(
         given, collects each stored day's projection, for `follow_on`."""
         asked: list[closet_week.Day] = []
         context: dict[date, dict[str, Any]] = {}
+        thumbs: dict[str, bytes | None] = {}  # one resize per piece per run
         for day, occasion, bike in keys:
             row = await session.get(OutfitPlan, (day, occasion, bike))
             lock_id = await kept_lock(session, row.body) if row is not None else None
@@ -3363,7 +3532,7 @@ def create_closet_today_router(
                 collect=collected,
             )
             found, read = collected["found"], collected["read"]
-            picks, images = await shortlist_images(session, found)
+            picks, images = await shortlist_images(session, found, thumbs)
             listed = closet_rank.numbered(found)
             asked.append(
                 closet_week.Day(
