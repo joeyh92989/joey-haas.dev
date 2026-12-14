@@ -46,7 +46,7 @@ export default function SiteMast({
       <div className="wrap mast-row flex h-[60px] items-center gap-6 max-[700px]:h-[54px] max-[700px]:gap-3 max-[384px]:gap-2">
         <Link
           to="/"
-          className="brand flex flex-none items-center gap-3 font-bold text-foreground hover:no-underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring max-[700px]:min-h-11 max-[384px]:gap-2"
+          className="brand flex flex-none items-center gap-3 font-bold text-foreground hover:no-underline focus-ring tap-phone max-[384px]:gap-2"
         >
           {/* Mono 500: the 600 cut of JetBrains Mono is not loaded (main.jsx). */}
           <span

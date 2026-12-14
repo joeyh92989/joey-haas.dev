@@ -11,7 +11,7 @@
 /** A bare button in Play next's cards and Up next: a small outline button. The
  *  hover is a plain `:hover` (the old rule also applied on touch). */
 export const PLAY_BTN =
-  'cursor-pointer whitespace-nowrap rounded-[8px] border border-border bg-card px-2 py-1 text-foreground [font-family:inherit] [font-style:inherit] [font-weight:inherit] [line-height:inherit] [font-size:var(--fs-13)] [&:hover:not(:disabled)]:border-(--accent) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) disabled:cursor-default disabled:opacity-50'
+  'cursor-pointer whitespace-nowrap rounded-[8px] border border-border bg-card px-2 py-1 text-foreground [font-family:inherit] [font-style:inherit] [font-weight:inherit] [line-height:inherit] [font-size:var(--fs-13)] [&:hover:not(:disabled)]:border-(--accent) focus-ring disabled:cursor-default disabled:opacity-50'
 
 /** The nudge to rate a few games. */
 export const SHELF_NUDGE =

@@ -70,3 +70,14 @@ same element, as the old rule did when it sat in the lowest layer. Keep that whe
 adding to it: a bare selector would beat the caller's own utilities. Tailwind
 emits an `@utility` only when its name is in the source, so a name built at
 run time (`cover-${type}`) needs a literal somewhere (`CoverImage`'s `RATIO`).
+
+The last three in the file are the exception to the `:where()` rule (#994):
+`focus-ring` (2px solid `--accent`, 2px off, on `:focus-visible`), `tap-phone`
+(`min-height: 2.75rem` at 700px and below) and `tap-tablet` (the same up to
+900px, for the admin shell and the intake flow). Each stands in for the
+Tailwind utilities it replaced, so it is a plain rule that ties with a sibling
+`min-h-*` and sorts after it; a `:where()` rule would lose. The breakpoints
+are inclusive, as the legacy rules were (Tailwind's `max-[700px]:` is strictly
+below). `components/ui/` strings and a ring at another offset or colour keep
+the long utilities, because `cn`'s merge does not know these names.
+`src/utilityPrimitives.test.js` pins them and fails on a repeated copy.

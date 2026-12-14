@@ -88,7 +88,7 @@ export const INTAKE_CHECKONE_SOURCE =
   'grid gap-2 min-w-0 [overflow-wrap:anywhere]'
 
 export const INTAKE_OPTION =
-  '[&>span]:min-w-0 [&>span]:[overflow-wrap:anywhere] items-center bg-(--surface) border border-(--line) rounded-(--radius) cursor-pointer grid gap-3 grid-cols-[auto_2.5rem_minmax(0,1fr)] py-2 px-3 [&.selected]:bg-(--accent-soft) [&.selected]:border-(--accent) [&:focus-within]:outline-2 [&:focus-within]:outline-solid [&:focus-within]:outline-(--accent) [&:focus-within]:outline-offset-2 max-[900px]:min-h-11'
+  '[&>span]:min-w-0 [&>span]:[overflow-wrap:anywhere] items-center bg-(--surface) border border-(--line) rounded-(--radius) cursor-pointer grid gap-3 grid-cols-[auto_2.5rem_minmax(0,1fr)] py-2 px-3 [&.selected]:bg-(--accent-soft) [&.selected]:border-(--accent) [&:focus-within]:outline-2 [&:focus-within]:outline-solid [&:focus-within]:outline-(--accent) [&:focus-within]:outline-offset-2 tap-tablet'
 
 export const INTAKE_ROW =
   '[&>div]:min-w-0 [&>div]:[overflow-wrap:anywhere] items-center border-b border-b-(--line) grid gap-4 grid-cols-[2rem_minmax(0,1fr)_minmax(0,12rem)_auto] py-2 [.intake-rows_li:last-child_&]:[border-bottom:0] max-[900px]:grid-cols-[2rem_minmax(0,1fr)_auto]'

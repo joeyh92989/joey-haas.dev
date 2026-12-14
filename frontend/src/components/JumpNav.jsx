@@ -15,7 +15,7 @@ const NAV =
 const LIST =
   'm-0 flex list-none gap-4 overflow-x-auto px-1 py-2 text-[0.875rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [@media(max-width:700px)]:pr-8 [@media(max-width:700px)]:[-webkit-mask-image:linear-gradient(to_right,var(--mask-opaque)_calc(100%_-_2rem),transparent)] [@media(max-width:700px)]:[mask-image:linear-gradient(to_right,var(--mask-opaque)_calc(100%_-_2rem),transparent)] [@media(max-width:700px)]:data-[scrolled]:[-webkit-mask-image:linear-gradient(to_right,transparent,var(--mask-opaque)_2rem,var(--mask-opaque)_calc(100%_-_2rem),transparent)] [@media(max-width:700px)]:data-[scrolled]:[mask-image:linear-gradient(to_right,transparent,var(--mask-opaque)_2rem,var(--mask-opaque)_calc(100%_-_2rem),transparent)]'
 const LINK =
-  'block rounded-[4px] whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring [@media(max-width:700px)]:min-h-11 [@media(max-width:700px)]:leading-[2.75rem]'
+  'block rounded-[4px] whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-ring tap-phone [@media(max-width:700px)]:leading-[2.75rem]'
 
 /**
  * What's next's "On this page" row: a link to each section that renders,

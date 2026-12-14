@@ -37,9 +37,8 @@ export const SPINE_NAME =
   'font-sans text-(--text) text-[length:var(--fs-28)] leading-[1.2] font-medium'
 
 const TAP =
-  '[@media(max-width:700px)]:inline-flex [@media(max-width:700px)]:items-center [@media(max-width:700px)]:min-h-11'
-const RING =
-  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--accent) focus-visible:outline-offset-2'
+  '[@media(max-width:700px)]:inline-flex [@media(max-width:700px)]:items-center tap-phone'
+const RING = 'focus-ring'
 
 /** The shelf's name is a link: it keeps the text colour and the phone height. */
 export const SPINE_NAME_LINK = `text-inherit ${RING} ${TAP}`

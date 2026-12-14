@@ -141,7 +141,7 @@ export default function SearchDialog({ open, onClose }) {
             type="button"
             variant="quiet"
             size="sm"
-            className="max-[700px]:min-h-11"
+            className="tap-phone"
             onClick={close}
           >
             Close

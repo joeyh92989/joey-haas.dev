@@ -43,7 +43,7 @@ describe('intake styles', () => {
 
   it('gives the add bar, drawer and Clothes Check 44px targets on a phone', () => {
     // The buttons say it themselves (ibtn, #535); no rule of the block does.
-    expect(ibtn('plain')).toContain('max-[900px]:min-h-11')
+    expect(ibtn('plain')).toContain('tap-tablet')
   })
 
   it('draws the public demo in tokens, with its spine text on --sunken', () => {

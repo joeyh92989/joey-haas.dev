@@ -1773,7 +1773,7 @@ describe('AdminCollection add form feedback (#489)', () => {
 // primitives for the header and nudge controls, and the Input for search.
 describe('AdminCollection look (#532 b)', () => {
   const RING = 'focus-visible:outline-solid'
-  const PHONE_TARGET = 'max-[700px]:min-h-11'
+  const PHONE_TARGET = 'tap-phone'
 
   it('draws each game as a record card numbered over the whole shelf', async () => {
     stubApi()

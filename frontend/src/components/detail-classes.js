@@ -62,7 +62,7 @@ export const CHIP_GROW =
 /** A small "do" control in a detail page's head or owner box: the button at
  *  the small size, 44px tall on a phone (the legacy `.btn.sm` rule is not
  *  applied to a migrated button). */
-export const PHONE_TARGET = 'max-[700px]:min-h-11'
+export const PHONE_TARGET = 'tap-phone'
 
 /** The previous or next link under a book page: a block with an inset
  *  keyboard ring, since the strip it sits in may clip. */

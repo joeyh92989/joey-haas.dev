@@ -207,7 +207,7 @@ function WrapUpForm({ subject, onClose, onBusy, onDone }) {
         </div>
         <button
           type="button"
-          className={`${btn('ghost', 'sm')} max-[900px]:min-h-11`}
+          className={`${btn('ghost', 'sm')} tap-tablet`}
           aria-label={copy.close}
           disabled={busy}
           onClick={onClose}
@@ -298,7 +298,7 @@ function WrapUpForm({ subject, onClose, onBusy, onDone }) {
         <span className={`wrap-sheet-acts ${WRAP_ACTS}`}>
           <button
             type="button"
-            className={`${btn('ghost')} max-[900px]:min-h-11`}
+            className={`${btn('ghost')} tap-tablet`}
             disabled={busy}
             onClick={() => save(false)}
           >
@@ -306,7 +306,7 @@ function WrapUpForm({ subject, onClose, onBusy, onDone }) {
           </button>
           <button
             type="button"
-            className={`${btn('primary')} max-[900px]:min-h-11`}
+            className={`${btn('primary')} tap-tablet`}
             disabled={busy}
             onClick={() => save(true)}
           >

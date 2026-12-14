@@ -18,8 +18,7 @@ import { DAY_YEAR } from '../lib/formatDate.js'
 
 /** A title link's phone target (#702): the
  *  44px lives here. */
-const PHONE_LINK =
-  'max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center'
+const PHONE_LINK = 'max-[700px]:inline-flex tap-phone max-[700px]:items-center'
 
 /**
  * Projects list. Reads static content — deliberately makes no API call, so

@@ -7,11 +7,11 @@ import { buttonVariants } from './ui/button-variants.js'
 const COPY = gameSheet
 const BUTTON = cx(
   buttonVariants({ variant: 'outline', size: 'sm' }),
-  'max-[700px]:min-h-11',
+  'tap-phone',
 )
 
 /** The strip's height, held while the shelf loads so nothing below moves. */
-export const NEIGHBOURS_HEIGHT = 'min-h-9 max-[700px]:min-h-11'
+export const NEIGHBOURS_HEIGHT = 'min-h-9 tap-phone'
 
 /**
  * Previous and next game in the list this one was opened from, with the

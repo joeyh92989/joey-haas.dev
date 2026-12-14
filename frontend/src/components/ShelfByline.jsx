@@ -5,7 +5,7 @@ import Breadcrumb from './Breadcrumb.jsx'
 const LINE =
   'm-0 mb-3 flex flex-wrap items-baseline gap-x-2 text-[0.8125rem] text-muted-foreground'
 const SITE =
-  'text-muted-foreground max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center'
+  'text-muted-foreground max-[700px]:inline-flex tap-phone max-[700px]:items-center'
 
 /**
  * The one-line byline on every shelf page (#470): whose shelf it is, and a

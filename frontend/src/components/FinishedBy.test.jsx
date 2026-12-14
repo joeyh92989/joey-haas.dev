@@ -104,6 +104,6 @@ describe('FinishedBy', () => {
   it('gives row links the phone hit height (#791)', () => {
     show()
     const link = within(screen.getByRole('tabpanel')).getAllByRole('link')[0]
-    expect(link).toHaveClass('max-[700px]:min-h-11')
+    expect(link).toHaveClass('tap-phone')
   })
 })

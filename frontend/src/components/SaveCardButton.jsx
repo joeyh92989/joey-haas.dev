@@ -76,7 +76,7 @@ export default function SaveCardButton({ draw, fileName, className }) {
             variant: state === 'failed' ? 'outline' : 'quiet',
             size: 'sm',
           }),
-          'max-[700px]:min-h-11 aria-disabled:cursor-progress aria-disabled:hover:border-muted-foreground aria-disabled:hover:bg-transparent',
+          'tap-phone aria-disabled:cursor-progress aria-disabled:hover:border-muted-foreground aria-disabled:hover:bg-transparent',
           className,
         )}
         data-state={state}

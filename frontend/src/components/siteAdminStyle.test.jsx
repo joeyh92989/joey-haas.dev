@@ -61,7 +61,7 @@ describe('Site pages and the legacy look', () => {
 const RING = 'focus-visible:outline-ring'
 // #276: a phone tap target is 44px; the legacy rule that said so no longer
 // reaches a utility-styled control.
-const TAP = 'max-[700px]:min-h-11'
+const TAP = 'tap-phone'
 
 describe('controls carry the Button look', () => {
   it('RangeControl buttons draw the ring and mark the pressed one', () => {

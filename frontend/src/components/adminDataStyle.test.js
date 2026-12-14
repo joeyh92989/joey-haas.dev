@@ -89,6 +89,6 @@ describe('admin data pages and the legacy look', () => {
 
   it('every field takes a 44px phone target', () => {
     for (const look of [FIELD, FIELD_AUTO, FIELD_CELL])
-      expect(look).toContain('max-[700px]:min-h-11')
+      expect(look).toContain('tap-phone')
   })
 })

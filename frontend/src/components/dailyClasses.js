@@ -78,7 +78,7 @@ export const DAILY_RESULT_ACTS = 'mt-2 flex flex-wrap gap-2'
 export const DAILY_PAST =
   'grid gap-2 [border-top:1px_solid_var(--line-card)] pt-4 [font-size:var(--fs-14)] [&_h2]:m-0 [&_h2]:[font-size:var(--fs-16)] [&_ul]:m-0 [&_ul]:flex [&_ul]:list-none [&_ul]:flex-wrap [&_ul]:gap-x-4 [&_ul]:gap-y-1 [&_ul]:p-0 [&_form]:flex [&_form]:flex-wrap [&_form]:items-center [&_form]:gap-2 max-[700px]:[&_a]:inline-flex max-[700px]:[&_a]:min-h-11 max-[700px]:[&_a]:items-center'
 export const DAILY_PAST_INPUT =
-  'rounded-(--radius) border border-(--line-strong) bg-(--sunken) px-3 py-1.5 text-foreground outline-none [font-family:inherit] [font-size:var(--fs-14)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring max-[700px]:min-h-11'
+  'rounded-(--radius) border border-(--line-strong) bg-(--sunken) px-3 py-1.5 text-foreground outline-none [font-family:inherit] [font-size:var(--fs-14)] focus-ring tap-phone'
 export const DAILY_PRACTICE_NOTE =
   'm-0 text-muted-foreground [font-size:var(--fs-14)]'
 export const DAILY_YESTERDAY =
@@ -108,7 +108,7 @@ export const MONTH_NAV = 'mt-2'
 export const MONTH_INDEX =
   'mt-4 mb-2 grid max-w-[45rem] grid-cols-[repeat(12,1fr)] max-[700px]:grid-cols-6 list-none [border-block:1px_solid_var(--line)] p-0'
 const MONTH_CELL =
-  'grid justify-items-center border-b-2 px-0 pt-2 pb-1 leading-[1.3] [font-size:var(--fs-12)] max-[700px]:min-h-11 max-[700px]:content-center'
+  'grid justify-items-center border-b-2 px-0 pt-2 pb-1 leading-[1.3] [font-size:var(--fs-12)] tap-phone max-[700px]:content-center'
 export const MONTH_CELL_PLAIN = `${MONTH_CELL} border-b-transparent text-(--text-3)`
 export const MONTH_CELL_LINK = `${MONTH_CELL} border-b-transparent text-accent-text`
 /** The current month: its rule is the accent. */

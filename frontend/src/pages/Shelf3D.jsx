@@ -722,7 +722,7 @@ function ShelfBody({
             name="q"
             type="search"
             placeholder={games.search}
-            className="max-[700px]:min-h-11"
+            className="tap-phone"
             value={shelf.query}
             onChange={(event) => shelf.setQuery(event.target.value)}
           />

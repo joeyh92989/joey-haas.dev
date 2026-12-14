@@ -486,7 +486,7 @@ describe('AdminClosetToday', () => {
       renderPage()
       await screen.findByText('navy oxford')
       const button = screen.getByRole('button', { name: 'Try now' })
-      expect(button.className).toContain('max-[700px]:min-h-11')
+      expect(button.className).toContain('tap-phone')
     })
 
     it.each(['none', 'running', 'failed'])(

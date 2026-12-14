@@ -70,14 +70,14 @@ describe('the strings', () => {
       'SWAP_CANCEL',
       'TEXT_LINK',
     ]) {
-      expect(home[name], name).toContain('max-[700px]:min-h-11')
+      expect(home[name], name).toContain('tap-phone')
     }
     expect(home.SWAP_CHOICE).toContain('min-h-11')
   })
 
   it('draws the design ring on panel and table links', () => {
     expect(home.PANEL_ACTION).toContain('[&_a]:focus-visible:outline-solid')
-    expect(home.TEXT_LINK).toContain('focus-visible:outline-solid')
+    expect(home.TEXT_LINK).toContain('focus-ring')
   })
 
   it('marks a disabled button by more than colour', () => {
@@ -138,7 +138,7 @@ describe('Panel and AreaCard', () => {
       expect(region).toHaveClass('rounded-md', 'border-border', 'bg-card')
     }
     expect(screen.getByRole('link', { name: /^Today/ })).toHaveClass(
-      'max-[700px]:min-h-11',
+      'tap-phone',
     )
   })
 })
@@ -164,12 +164,10 @@ describe('JobStatusRow', () => {
     )
     const button = screen.getByRole('button', { name: /Run now/ })
     // An outlined button (#676), so a run reads apart from the Open link.
-    expect(button).toHaveClass('max-[700px]:min-h-11', 'border')
+    expect(button).toHaveClass('tap-phone', 'border')
     expect(button).not.toHaveClass('text-accent-text')
     expect(button.className).not.toMatch(/\bjob-run-button\b.*\bbtn\b/)
-    expect(screen.getByRole('link', { name: /Open/ })).toHaveClass(
-      'max-[700px]:min-h-11',
-    )
+    expect(screen.getByRole('link', { name: /Open/ })).toHaveClass('tap-phone')
   })
 })
 
@@ -231,7 +229,7 @@ describe('SwapSheet', () => {
     )
     for (const button of within(dialog).getAllByRole('button')) {
       expect(button, button.textContent).not.toHaveClass('chip', 'btn')
-      expect(button.className, button.textContent).toMatch(/min-h-11/)
+      expect(button.className, button.textContent).toMatch(/min-h-11|tap-phone/)
     }
     // The chosen slot is pressed by more than colour: a heavier word.
     const top = within(dialog).getByRole('button', { name: 'Top' })

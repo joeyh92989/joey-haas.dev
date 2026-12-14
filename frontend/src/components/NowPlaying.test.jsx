@@ -112,7 +112,7 @@ describe('NowPlaying bundle (#706)', () => {
       </MemoryRouter>,
     )
     const button = screen.getByRole('button', { name: /Hollow/ })
-    expect(button).toHaveClass('max-[700px]:min-h-11')
+    expect(button).toHaveClass('tap-phone')
     await userEvent.click(button)
     expect(onWrapUp).toHaveBeenCalledTimes(1)
   })

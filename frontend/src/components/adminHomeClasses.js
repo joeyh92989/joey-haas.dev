@@ -12,7 +12,7 @@ import { btn } from './closetClasses.js'
 // so the sheet's order cannot decide (`classCollisions.test.js`).
 
 // #276: 44px tall on a phone.
-const TAP = 'max-[700px]:min-h-11'
+const TAP = 'tap-phone'
 
 /** The page header: title and description at the left, status or controls at
  *  the right, a hairline under both. */
@@ -74,7 +74,7 @@ export const HEAD_STATUS = 'flex flex-wrap items-center gap-x-3 gap-y-2'
 /** The nightly headline as a link (Home to Jobs): underlined, 24px tall (44px on a phone, the margin taking back the extra height),
  *  the underline in the words' own colour, the ring. */
 export const HEAD_STATUS_LINK =
-  'inline-flex min-h-6 items-center text-muted-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring max-[700px]:-my-2.5 max-[700px]:min-h-11'
+  'inline-flex min-h-6 items-center text-muted-foreground underline underline-offset-4 hover:no-underline focus-ring max-[700px]:-my-2.5 tap-phone'
 
 /** A link in running chrome ("Today →", "Jobs →"): the accent link, 24px
  *  tall on a desktop and 44px on a phone. */
@@ -233,7 +233,7 @@ export const TD_WHEN = `${TD} font-mono text-xs text-muted-foreground min-[701px
 
 /** A link in a table cell: the item's name, underlined in the accent. */
 export const TEXT_LINK =
-  'inline-block py-1 text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 outline-none hover:no-underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring max-[700px]:min-h-11 max-[700px]:py-3'
+  'inline-block py-1 text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 outline-none hover:no-underline focus-ring tap-phone max-[700px]:py-3'
 
 /** The swap sheet. */
 export const SWAP_BODY = 'grid gap-3 p-4'
@@ -244,7 +244,7 @@ export const SWAP_SLOTS = 'flex flex-wrap gap-2'
 
 export const SWAP_LIST = 'm-0 grid list-none gap-2 p-0'
 
-export const SWAP_CHOICE = `flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-md border border-border bg-card p-2 text-left font-sans text-base text-foreground transition-colors hover:border-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring`
+export const SWAP_CHOICE = `flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-md border border-border bg-card p-2 text-left font-sans text-base text-foreground transition-colors hover:border-foreground focus-ring`
 
 export const SWAP_CHOICE_TEXT = 'grid min-w-0 gap-0.5 [overflow-wrap:anywhere]'
 

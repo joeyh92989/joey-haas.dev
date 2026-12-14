@@ -82,7 +82,7 @@ export default function NowPlaying({ items, linkFor, onWrapUp }) {
                 type="button"
                 className={cx(
                   buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'max-[700px]:min-h-11',
+                  'tap-phone',
                   'now-playing-wrap',
                   NOW_PLAYING_WRAP,
                 )}

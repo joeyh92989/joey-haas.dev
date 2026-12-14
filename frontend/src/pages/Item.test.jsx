@@ -517,7 +517,7 @@ describe('Item', () => {
     stubItem()
     await renderReady()
     const more = screen.getByRole('button', { name: 'More' })
-    expect(more).toHaveClass('max-[700px]:min-h-11')
+    expect(more).toHaveClass('tap-phone')
     await userEvent.click(more)
     // Unclamped, the text fits by definition; Less must stay.
     overflowing(false)

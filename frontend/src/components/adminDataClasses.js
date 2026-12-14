@@ -14,12 +14,11 @@ import { ACTION, ARMED, DANGER } from './adminShelfClasses.js'
 
 export { btn, chipBtn, PRESSED, ACTION, ARMED, DANGER }
 
-const TAP = 'max-[700px]:min-h-11'
+const TAP = 'tap-phone'
 // Tab scrolls a control that was off screen flush to the viewport edge, which
 // would cut its 4px ring: 16px of scroll margin keeps it whole.
 const SCROLL = 'scroll-my-4'
-const RING =
-  'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring'
+const RING = 'outline-none focus-ring'
 
 /** A text field, select or date input: the Input look with a phone target. */
 export const FIELD = `${FIELD_LOOK} ${TAP} ${SCROLL}`
@@ -45,7 +44,7 @@ export const FORM_GRID =
 
 /** A form's label: small and muted, the field's name. */
 export const LABEL =
-  'text-[0.8125rem] text-muted-foreground max-[700px]:flex max-[700px]:min-h-11 max-[700px]:items-center'
+  'text-[0.8125rem] text-muted-foreground max-[700px]:flex tap-phone max-[700px]:items-center'
 
 /** A form's own note or message, across both columns. */
 export const FORM_NOTE = 'col-span-full m-0 text-sm text-muted-foreground'
@@ -55,7 +54,7 @@ export const FORM_ACTIONS =
   'col-span-full mt-2 flex flex-wrap items-center gap-2'
 
 /** A text button in the flow of a sentence (Undo, Cancel). */
-export const LINK_BTN = `inline-flex min-h-6 cursor-pointer items-center border-0 bg-transparent p-0 font-sans text-sm text-accent-text underline underline-offset-4 hover:no-underline ${RING} max-[700px]:min-h-11`
+export const LINK_BTN = `inline-flex min-h-6 cursor-pointer items-center border-0 bg-transparent p-0 font-sans text-sm text-accent-text underline underline-offset-4 hover:no-underline ${RING} tap-phone`
 
 /** A panel: Card's shell with its heading strip, as the cover wall draws it. */
 export { PANEL, PANEL_HEAD }
@@ -96,7 +95,7 @@ export const ANSWER = `${buttonVariants({ variant: 'outline', size: 'lg' })} min
 
 /** The status line that takes focus when the last answered row leaves. */
 export const STATUS_LINE =
-  'min-h-6 text-muted-foreground outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring'
+  'min-h-6 text-muted-foreground outline-none focus-ring'
 
 /** A small button inside a row or a panel (44px on a phone). */
 export const SMALL = `${ACTION} ${SCROLL}`
@@ -108,7 +107,7 @@ export const PRIMARY = `${btn('primary', 'sm')} ${SCROLL}`
 export const PLAIN = SMALL
 
 /** A search hit that is a whole-row button (the Comic Vine link picker). */
-export const HIT = `${RING} max-[700px]:min-h-11`
+export const HIT = `${RING} tap-phone`
 
 /** A quiet button beside the primary one (Cancel). */
 export const GHOST = `${btn('ghost', 'sm')} ${SCROLL}`

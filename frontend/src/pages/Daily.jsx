@@ -417,7 +417,7 @@ function PastDays({ today, archive }) {
           type="submit"
           variant="outline"
           disabled={!valid}
-          className="max-[700px]:min-h-11"
+          className="tap-phone"
         >
           {copy.practice.go}
         </Button>

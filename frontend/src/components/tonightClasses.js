@@ -39,7 +39,7 @@ export const NEXT_SECTION_HEAD = 'flex flex-wrap items-center gap-x-4 gap-y-1'
 /** "Not on cartridge": a details, closed by default. */
 export const NEXT_SKIP = `${SCROLL_CLEAR} mt-8 [border-top:1px_solid_var(--line)] pt-2`
 export const NEXT_SKIP_SUMMARY =
-  'cursor-pointer rounded-[4px] py-2 text-foreground font-sans [font-size:var(--fs-18)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
+  'cursor-pointer rounded-[4px] py-2 text-foreground font-sans [font-size:var(--fs-18)] focus-ring'
 /** A paragraph that is a direct child of the details. */
 export const NEXT_SKIP_P = 'mt-1 max-w-[min(45rem,68ch)]'
 

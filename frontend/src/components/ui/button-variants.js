@@ -70,5 +70,5 @@ export const buttonVariants = cva(
  * @returns {string} Class names.
  */
 export function mastButton(variant = 'quiet') {
-  return `${buttonVariants({ variant, size: 'sm' })} max-[700px]:min-h-11 max-[700px]:px-2 max-[700px]:text-xs max-[384px]:px-1`
+  return `${buttonVariants({ variant, size: 'sm' })} tap-phone max-[700px]:px-2 max-[700px]:text-xs max-[384px]:px-1`
 }

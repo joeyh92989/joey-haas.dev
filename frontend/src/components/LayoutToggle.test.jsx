@@ -53,6 +53,6 @@ describe('LayoutToggle', () => {
       expect(link).toHaveClass(cls)
       expect(sibling).toHaveClass(cls)
     }
-    expect(link.className).toContain('min-h-11')
+    expect(link.className).toContain('tap-phone')
   })
 })

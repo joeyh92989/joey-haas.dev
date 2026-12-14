@@ -78,9 +78,7 @@ describe('Shelf3D shelf3dRoom flag', () => {
     expect(links.className).toMatch(/max-\[700px\]:\[&_a\]:min-w-11/)
     // SHELF_LINKS already sets the 44 px height under 700 px.
     expect(links.className).toMatch(/max-\[700px\]:\[&_a\]:min-h-11/)
-    expect(screen.getByRole('searchbox').className).toMatch(
-      /max-\[700px\]:min-h-11/,
-    )
+    expect(screen.getByRole('searchbox').className).toMatch(/tap-phone/)
   })
 
   it('renders the room for a signed-out visitor (flag on)', () => {

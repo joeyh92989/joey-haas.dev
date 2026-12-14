@@ -58,7 +58,7 @@ describe('#598 follow-ups', () => {
     )
     const link = screen.getByRole('link', { name: /In stores now/ })
     const classes = tokens(link.className)
-    expect(classes).toContain('[@media(max-width:700px)]:min-h-11')
+    expect(classes).toContain('tap-phone')
     expect(classes).toContain('[@media(max-width:700px)]:leading-[2.75rem]')
     // A flex box would collapse the space at the start of the count's span.
     expect(classes.filter((c) => /:flex$/.test(c))).toEqual([])

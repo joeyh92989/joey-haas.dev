@@ -50,7 +50,7 @@ export const FILE_PICK =
 
 /** A button in the intake row ("Show them", "Tag now"): 44px up to 900px, as
  *  `.intake-waiting .btn` said (the shell's phone layout). */
-export const PHONE_ROW = 'max-[900px]:min-h-11'
+export const PHONE_ROW = 'tap-tablet'
 
 // ---- Garment tiles, Today and the outfit board (#536, slice D5) -----------
 // The look the `.garment-*`, `.today-*`, `.outfit-*` rules used to draw. The
@@ -182,7 +182,7 @@ export const ROW_NAME =
 /** Swap and Build around: 44px tall on a phone. */
 export const ROW_ACTS = 'mt-1 flex flex-wrap gap-1'
 export const ROW_BTN =
-  'max-[700px]:min-h-11 @max-[700px]:min-h-11 [.admin-app-phone_&]:min-h-11'
+  'tap-phone @max-[700px]:min-h-11 [.admin-app-phone_&]:min-h-11'
 /**
  * The Week page's rows (`data-acts="beside"`): Swap is its own grid item, under
  * the text on a wide ledger and beside the name once the ledger (or the
@@ -207,7 +207,7 @@ export const ROW_ANSWER_BTN =
   'whitespace-normal! max-[700px]:px-1 max-[700px]:text-[0.75rem] max-[700px]:leading-[1.25] @max-[700px]:min-h-11 @max-[700px]:px-1 @max-[700px]:text-[0.75rem] @max-[700px]:leading-[1.25] [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:px-1 [.admin-app-phone_&]:text-[0.75rem] [.admin-app-phone_&]:leading-[1.25]'
 /** Undo, in the status line: a 44px target on a phone. */
 export const ROW_UNDO =
-  'max-[700px]:min-h-11 max-[700px]:min-w-11 @max-[700px]:min-h-11 @max-[700px]:min-w-11 [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:min-w-11'
+  'tap-phone max-[700px]:min-w-11 @max-[700px]:min-h-11 @max-[700px]:min-w-11 [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:min-w-11'
 /** The qualifier under a row's usage line ("in for the ..."): mono, muted. */
 export const ROW_IN_FOR = `${GARMENT_STAT}`
 /** The status line under a row: marked by the highlighter bar. */
@@ -308,7 +308,7 @@ export const WEEK_DAY =
 /** A day's header button: the whole row, date, what, look and state. Stacks
  *  under 860px (date and state, then what, then look). */
 export const WEEK_DAY_BUTTON =
-  "group/day grid min-h-14 w-full grid-cols-[5.5rem_16.5rem_minmax(8rem,1fr)_auto] items-center gap-x-4 gap-y-[0.35rem] px-4 py-[0.7rem] text-left [grid-template-areas:'date_what_look_st'] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring @max-[860px]:min-h-11 @max-[860px]:grid-cols-[minmax(0,1fr)_minmax(0,auto)] @max-[860px]:px-3 @max-[860px]:[grid-template-areas:'date_st'_'what_what'_'look_look']"
+  "group/day grid min-h-14 w-full grid-cols-[5.5rem_16.5rem_minmax(8rem,1fr)_auto] items-center gap-x-4 gap-y-[0.35rem] px-4 py-[0.7rem] text-left [grid-template-areas:'date_what_look_st'] focus-ring @max-[860px]:min-h-11 @max-[860px]:grid-cols-[minmax(0,1fr)_minmax(0,auto)] @max-[860px]:px-3 @max-[860px]:[grid-template-areas:'date_st'_'what_what'_'look_look']"
 export const WEEK_DATE =
   '[grid-area:date] grid min-w-0 leading-[1.2] @max-[860px]:flex @max-[860px]:items-baseline @max-[860px]:gap-x-2 @max-[860px]:pe-2'
 export const WEEK_DATE_TEXT =
