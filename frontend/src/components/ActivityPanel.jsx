@@ -2,7 +2,7 @@ import { gameSheet } from '../content/gameSheet.js'
 import { cx } from '../lib/cx.js'
 import { activityOf } from '../lib/gameActivity.js'
 import { DAY_YEAR } from '../lib/formatDate.js'
-import { CAPTION, PANEL_HEAD } from './detailClasses.js'
+import { CAPTION, DETAIL_PANEL_HEAD } from './detailClasses.js'
 import { FACTS_PANEL } from './FactsRail.jsx'
 
 const COPY = gameSheet.activity
@@ -49,7 +49,7 @@ export default function ActivityPanel({ item, className }) {
       className={cx('item-activity', FACTS_PANEL, className)}
       aria-labelledby="item-activity-heading"
     >
-      <h2 id="item-activity-heading" className={PANEL_HEAD}>
+      <h2 id="item-activity-heading" className={DETAIL_PANEL_HEAD}>
         {COPY.heading}
       </h2>
       <dl className="item-activity-figures m-0 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-4 gap-y-3">

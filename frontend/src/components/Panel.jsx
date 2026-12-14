@@ -1,9 +1,9 @@
 import { useId } from 'react'
 import {
-  PANEL,
+  HOME_PANEL,
   PANEL_ACTION,
   PANEL_BODY,
-  PANEL_HEAD,
+  HOME_PANEL_HEAD,
   PANEL_TITLE,
 } from './adminHomeClasses.js'
 
@@ -21,8 +21,8 @@ import {
 export default function Panel({ title, action, className, children }) {
   const id = useId()
   return (
-    <section className={`panel ${PANEL}`} aria-labelledby={id}>
-      <header className={`panel-head ${PANEL_HEAD} ${PANEL_ACTION}`}>
+    <section className={`panel ${HOME_PANEL}`} aria-labelledby={id}>
+      <header className={`panel-head ${HOME_PANEL_HEAD} ${PANEL_ACTION}`}>
         <h2 id={id} className={PANEL_TITLE}>
           {title}
         </h2>

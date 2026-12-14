@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { cx } from '../lib/cx.js'
 import { listPath } from '../lib/spinePaths.js'
 import { gameSheet } from '../content/gameSheet.js'
-import { CAPTION, PANEL_HEAD } from './detailClasses.js'
+import { CAPTION, DETAIL_PANEL_HEAD } from './detailClasses.js'
 import { LIST_LINK } from './shelfListClasses.js'
 import { FACTS_PANEL } from './FactsRail.jsx'
 
@@ -22,7 +22,7 @@ export default function OnTheseLists({ lists, className }) {
       className={cx('item-lists', FACTS_PANEL, className)}
       aria-labelledby="item-lists-heading"
     >
-      <h2 id="item-lists-heading" className={PANEL_HEAD}>
+      <h2 id="item-lists-heading" className={DETAIL_PANEL_HEAD}>
         {gameSheet.lists.heading}
       </h2>
       <ul className="m-0 flex list-none flex-col p-0">

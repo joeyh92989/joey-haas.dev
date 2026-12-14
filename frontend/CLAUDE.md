@@ -72,7 +72,8 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   holds one area: add a constant to the module that already draws that
   page rather than a new 10-line file, and put what a public and an admin page
   both need in `sharedClasses.js`, never an admin module. The same constant
-  name in two modules means two different looks (`PANEL`, `TABLE`, `TH`);
+  name in two modules with different values fails `classCollisions.test.js` (#1041): a
+  look gets an area-named constant (`DETAIL_PANEL`, `HOME_PANEL`, `JOBS_TABLE`, `DATA_TABLE`);
   say which in its doc line. The paper palette in `styles/print.css` is
   generated from `tokens.css` (`node scripts/sync-print-tokens.mjs`).
 - `Sheet` is the one modal dialog shell: a native `<dialog>` opened with
@@ -202,7 +203,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   an arbitrary `[font:inherit]` sorts after the size utilities and resets
   them to the parent's.
   Admin Home, Jobs and the page header (#535, slice 5) take theirs from
-  `components/adminHomeClasses.js` (`PRIMARY`, `PLAIN`, `LINK`, `LINK_BUTTON`,
+  `components/adminHomeClasses.js` (`HOME_PRIMARY`, `HOME_PLAIN`, `LINK`, `HOME_LINK_BUTTON`,
   the panel, area card, job row and Jobs table strings, and the swap sheet's):
   44px phone targets, a disabled button in the page colours with a dashed
   outline (`CALM`, never the look's 55% opacity), and a stacked Jobs table on a
@@ -267,8 +268,8 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   and a search for the literal finds nothing.
   The admin Shelf data and edit pages (Sources, Store list, item and comic edit,
   a book's page; #535) take the same looks from `components/adminDataClasses.js`
-  (`FIELD`, `FORM_GRID`, `LABEL`, `CHECKBOX`, the table strings, `LINK_BTN`,
-  `HIT`, and `SMALL`/`PRIMARY`/`PLAIN`/`GHOST` buttons on `btn()`), with `Panel`
+  (`FIELD`, `FORM_GRID`, `LABEL`, `DATA_CHECKBOX`, the table strings, `LINK_BTN`,
+  `HIT`, and `SMALL`/`FORM_PRIMARY`/`FORM_PLAIN`/`GHOST` buttons on `btn()`), with `Panel`
   for a titled panel. The components only those pages
   use (`BooksPanel`, `CollectsEditor`, `MetronFind`, `EditionLinkPicker`,
   `PlayJournal`, `TagPicker`, the editable playthrough controls) are on them

@@ -24,11 +24,11 @@ export const DETAIL_BELOW =
 /** A section as a panel: Card's shell with 16px inside and body type at 16px
  *  (a Card sets 14). The wall and book panels keep `.item-card`, which
  *  matches it. */
-export const PANEL =
+export const DETAIL_PANEL =
   'mb-4 flex flex-col overflow-hidden rounded-md border border-border bg-card p-4 text-[1rem] text-card-foreground'
 
 /** A panel's `h2`: a serif with a hairline under it, as a record card's strip. */
-export const PANEL_HEAD =
+export const DETAIL_PANEL_HEAD =
   'mb-3 border-b border-line-card pb-2 font-heading text-lg leading-tight font-medium tracking-normal text-foreground normal-case'
 
 /** A mono caption: a source line, a fact label. Muted, never faded. */
@@ -40,7 +40,7 @@ export const SOURCE_LINE =
 
 /** A link inside running text: underlined, since the accent is too close to
  *  body text to mark a link alone. */
-export const TEXT_LINK =
+export const RUNNING_TEXT_LINK =
   'text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 hover:no-underline'
 
 /** The facts list of an issue or a book: label and value in two columns. */
@@ -107,7 +107,7 @@ export const YEAR_CHIP =
 
 /** A sub-section's `h2` on an issue or book page (neighbours, what a book
  *  collects): smaller than a section head, no rule. */
-export const SUB_HEAD =
+export const DETAIL_SUB_HEAD =
   'mt-8 mb-3 font-heading text-lg leading-tight font-medium text-foreground'
 
 /** The owner's box on an issue or book page: dashed, so it reads as a tool
@@ -127,11 +127,11 @@ export const PAGE_WRAP = '[overflow-wrap:anywhere]'
 
 /** A detail section's top rule and its small uppercase heading. */
 export const SECTION_BOX = 'mt-4 border-t border-t-(--line) pt-4'
-export const SECTION_HEAD =
+export const DETAIL_SECTION_HEAD =
   '[:where(&_h2)]:text-[0.8125rem] [:where(&_h2)]:tracking-[0.04em] [:where(&_h2)]:uppercase'
 
 /** The status control and the runs table under it. */
-export const ITEM_PLAYTHROUGHS = `${SECTION_BOX} ${SECTION_HEAD} [:where(&_h2)]:mb-2`
+export const ITEM_PLAYTHROUGHS = `${SECTION_BOX} ${DETAIL_SECTION_HEAD} [:where(&_h2)]:mb-2`
 
 /** Positioned, so an absolutely placed visually-hidden header label is
  *  clipped by this scroller and cannot widen the page. Scroll padding keeps a
@@ -143,3 +143,11 @@ export const PLAYTHROUGHS_TABLE =
   'w-full border-collapse text-[0.8125rem] [:where(&_th)]:border-b [:where(&_th)]:border-b-(--line) [:where(&_th)]:py-2 [:where(&_th)]:pr-2 [:where(&_th)]:pl-0 [:where(&_th)]:text-left [:where(&_th)]:whitespace-nowrap [:where(&_td)]:border-b [:where(&_td)]:border-b-(--line) [:where(&_td)]:py-2 [:where(&_td)]:pr-2 [:where(&_td)]:pl-0 [:where(&_td)]:text-left [:where(&_td)]:whitespace-nowrap [:where(&_th)]:font-medium [:where(&_th)]:text-(--text-3) [:where(&_.mono)]:font-mono'
 
 export const PLAYTHROUGHS_NOTE = 'mt-2 text-[0.8125rem]'
+
+/** The issue and volume pages' body: a 300px cover column and the record,
+ *  one column on a phone. `comic-issue-main` stays a hook for tests and e2e. */
+export const ISSUE_MAIN =
+  'comic-issue-main grid grid-cols-[300px_minmax(0,1fr)] items-start gap-5 max-[640px]:grid-cols-[minmax(0,1fr)]'
+
+/** The row of pills under an issue or volume's title. */
+export const ISSUE_PILLS = 'comic-issue-pills m-0 flex flex-wrap gap-2'

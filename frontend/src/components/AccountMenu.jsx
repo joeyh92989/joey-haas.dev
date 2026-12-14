@@ -16,7 +16,7 @@ import {
   ACCT_WHO_EMAIL,
   ACCT_WHO_LABEL,
   AREA_LABEL,
-  MARK,
+  RAIL_MARK,
   accountPill,
   accountRail,
   accountRow,
@@ -99,7 +99,7 @@ export default function AccountMenu({
         aria-label={`${adminCopy.shell.account}, ${email}`}
         onClick={() => setOpen((value) => !value)}
       >
-        <span className={MARK} aria-hidden="true">
+        <span className={RAIL_MARK} aria-hidden="true">
           {adminCopy.shell.mark}
         </span>
         {rail ? (

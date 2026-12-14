@@ -34,7 +34,7 @@ import { ACTION_ERROR, WAKING } from '../content/status.js'
 import LoadState from '../components/LoadState.jsx'
 import {
   ARMED,
-  CHECKBOX,
+  DATA_CHECKBOX,
   DANGER,
   FIELD,
   FIELD_AUTO,
@@ -42,11 +42,11 @@ import {
   FORM_GRID,
   LABEL,
   MUTED,
-  PRIMARY,
+  FORM_PRIMARY,
   SMALL,
   TEXTAREA,
 } from '../components/adminDataClasses.js'
-import { TEXT_LINK } from '../components/detailClasses.js'
+import { RUNNING_TEXT_LINK } from '../components/detailClasses.js'
 import { itemPath } from '../lib/spinePaths.js'
 
 // A comic has its own page (`AdminComic`), so it is not offered here.
@@ -557,7 +557,7 @@ export default function AdminItem() {
     <AdminPageHeader
       title={state === 'ready' && item ? item.title : 'Item'}
       description={
-        <Link className={TEXT_LINK} to={adminListPath(item?.type)}>
+        <Link className={RUNNING_TEXT_LINK} to={adminListPath(item?.type)}>
           ← Back to {item?.type === 'comic' ? 'Comics' : 'Games'}
         </Link>
       }
@@ -581,7 +581,7 @@ export default function AdminItem() {
         {header}
         <p className="admin-error" role="alert">
           {adminCopy.item.notSignedIn}{' '}
-          <Link className={TEXT_LINK} to="/admin">
+          <Link className={RUNNING_TEXT_LINK} to="/admin">
             {adminCopy.item.goToAdmin}
           </Link>
           .
@@ -917,7 +917,7 @@ export default function AdminItem() {
               {adminCopy.item.favorite}
             </label>
             <input
-              className={CHECKBOX}
+              className={DATA_CHECKBOX}
               id="favorite"
               type="checkbox"
               checked={form.favorite}
@@ -928,7 +928,7 @@ export default function AdminItem() {
               {adminCopy.item.isPublic}
             </label>
             <input
-              className={CHECKBOX}
+              className={DATA_CHECKBOX}
               id="is_public"
               type="checkbox"
               checked={form.is_public}
@@ -937,7 +937,7 @@ export default function AdminItem() {
             {item.is_public && (
               <>
                 <span aria-hidden="true" className="hidden min-[560px]:block" />
-                <Link className={TEXT_LINK} to={itemPath(item)}>
+                <Link className={RUNNING_TEXT_LINK} to={itemPath(item)}>
                   {adminCopy.publish.viewPublic}
                 </Link>
               </>
@@ -954,7 +954,7 @@ export default function AdminItem() {
             )}
 
             <div className={FORM_ACTIONS}>
-              <button type="submit" className={PRIMARY} disabled={saving}>
+              <button type="submit" className={FORM_PRIMARY} disabled={saving}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
               <ShelfConfirm

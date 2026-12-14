@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { PANEL_HEAD } from './detailClasses.js'
+import { DETAIL_PANEL_HEAD } from './detailClasses.js'
 import { spine } from '../content/spine.js'
 import { volumePath } from '../lib/spinePaths.js'
 import CoverImage from './CoverImage.jsx'
@@ -39,7 +39,7 @@ export default function SingleBookCard({ comic, series }) {
         <CoverImage src={book.cover_url} type="comic" alt="" />
       </div>
       <div className={`single-book-text ${SINGLE_BOOK_TEXT}`}>
-        <h2 id="item-book" className={PANEL_HEAD}>
+        <h2 id="item-book" className={DETAIL_PANEL_HEAD}>
           {BOOKS.single.title}
         </h2>
         <p className="single-book-name">

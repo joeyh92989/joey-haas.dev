@@ -88,7 +88,7 @@ export const RAIL_NAV = 'grid justify-items-center gap-2'
 
 /** The monogram, as the public masthead draws it: an outlined square, mono 500
  *  (the 600 cut is not loaded). */
-export const MARK =
+export const RAIL_MARK =
   'grid size-8 place-items-center rounded-[4px] border border-foreground bg-transparent font-mono text-[0.75rem] leading-[normal] font-medium text-foreground'
 
 export const AREA_ICON = 'text-base leading-[1.2]'
@@ -144,12 +144,12 @@ export const ACCT_RAIL = 'mb-2'
 export const ACCT_CARET = 'flex-none text-[color:var(--text-3)]'
 export const ACCT_CARET_UP = '[transform:rotate(180deg)]'
 
-const PANEL =
+const ACCT_PANEL_BASE =
   'absolute z-50 rounded-[var(--radius)] border border-line-card bg-card p-2 text-left text-muted-foreground motion-safe:[&:not([hidden])]:animate-[acct-in_0.12s_ease-out]'
 /** The rail's panel opens to its right, 13.5rem wide. */
-export const ACCT_PANEL_RAIL = `${PANEL} top-0 left-[calc(100%+0.5rem)] w-54`
+export const ACCT_PANEL_RAIL = `${ACCT_PANEL_BASE} top-0 left-[calc(100%+0.5rem)] w-54`
 /** The phone's opens below the button. */
-export const ACCT_PANEL_PHONE = `${PANEL} top-[calc(100%+6px)] left-0 w-[min(18rem,calc(100vw-2rem))]`
+export const ACCT_PANEL_PHONE = `${ACCT_PANEL_BASE} top-[calc(100%+6px)] left-0 w-[min(18rem,calc(100vw-2rem))]`
 export const ACCT_WHO =
   'mx-0 mt-0 mb-2 grid border-b border-b-line-card px-3 pt-1 pb-3 leading-[1.4]'
 export const ACCT_WHO_LABEL = 'text-[0.75rem] text-[color:var(--text-3)]'
@@ -171,11 +171,6 @@ export const GATE_TITLE = 'mb-3 text-[1.5rem]'
 // ---- The Site admin pages' controls (was siteAdminClasses.js, #995) ---------
 // Drawn from the Button and Card looks (#535, slice 3). Plain strings: no Base
 // UI and no `cn`, so any of them can take one.
-
-/** A choice that can be pressed: the filter chip's look. The pressed one is
- *  marked by its border, weight and bar as well as its fill. #276: 44px tall
- *  on a phone; a utility has to say it itself, on every size. */
-export const chipBtn = `${buttonVariants({ variant: 'chip', size: 'chip' })} tap-phone`
 
 /**
  * A box of content: Card's surface (1px outline, 6px radius, the card

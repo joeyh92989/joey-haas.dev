@@ -17,8 +17,8 @@ import {
   LABEL,
   LINK_BTN,
   MUTED,
-  PLAIN,
-  PRIMARY,
+  FORM_PLAIN,
+  FORM_PRIMARY,
   chipBtn,
   TEXTAREA,
 } from '../components/adminDataClasses.js'
@@ -44,7 +44,7 @@ import {
   replaceVolume,
   toFacts,
 } from '../lib/volumeEdits.js'
-import { TEXT_LINK } from '../components/detailClasses.js'
+import { RUNNING_TEXT_LINK } from '../components/detailClasses.js'
 import {
   ADMIN_COMIC_HEAD,
   ADMIN_VOLUME_BODY,
@@ -220,7 +220,7 @@ export default function AdminComicVolume() {
         {load === 'unauthorized' && (
           <p className="admin-error" role="alert">
             {COPY.signIn}{' '}
-            <Link className={TEXT_LINK} to="/admin">
+            <Link className={RUNNING_TEXT_LINK} to="/admin">
               {COPY.adminHome}
             </Link>
             .
@@ -552,7 +552,11 @@ export default function AdminComicVolume() {
             {errorFor('description')}
 
             <div className={FORM_ACTIONS}>
-              <button type="submit" className={PRIMARY} disabled={savingFacts}>
+              <button
+                type="submit"
+                className={FORM_PRIMARY}
+                disabled={savingFacts}
+              >
                 {savingFacts ? COPY.facts.saving : COPY.facts.save}
               </button>
               {factsSaved && (
@@ -628,7 +632,7 @@ export default function AdminComicVolume() {
               </select>
               <button
                 type="submit"
-                className={PLAIN}
+                className={FORM_PLAIN}
                 disabled={busy || target === ''}
               >
                 {busy ? COPY.move.moving : COPY.move.submit}
@@ -657,7 +661,7 @@ export default function AdminComicVolume() {
         {volume.owned && volume.title.is_public && (
           <p>
             <Link
-              className={PLAIN}
+              className={FORM_PLAIN}
               to={volumePath(volume.title.slug ?? volume.item_id, volume.slug)}
             >
               {COPY.viewPublic}

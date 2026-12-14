@@ -63,8 +63,8 @@ import {
   DETAIL_HEAD,
   DETAIL_HEADING,
   ITEM_PLAYTHROUGHS,
-  PANEL,
-  PANEL_HEAD,
+  DETAIL_PANEL,
+  DETAIL_PANEL_HEAD,
   PHONE_TARGET,
   PLAYTHROUGHS_NOTE,
   SECTION_H2,
@@ -553,10 +553,10 @@ function ComicCards({
 
       {withIssues && model.held > 0 && (
         <section
-          className={cx('item-card', ITEM_CARD_TOP, PANEL)}
+          className={cx('item-card', ITEM_CARD_TOP, DETAIL_PANEL)}
           aria-labelledby="item-run"
         >
-          <h2 id="item-run" className={PANEL_HEAD}>
+          <h2 id="item-run" className={DETAIL_PANEL_HEAD}>
             {kind === 'both' ? BOOKS.issues : SERIES.runCard}
           </h2>
           {!spans.short && (
@@ -599,10 +599,10 @@ function ComicCards({
 
       {!withBooks && comic.editions.length > 0 && (
         <section
-          className={cx('item-card', ITEM_CARD_TOP, PANEL)}
+          className={cx('item-card', ITEM_CARD_TOP, DETAIL_PANEL)}
           aria-labelledby="item-editions"
         >
-          <h2 id="item-editions" className={PANEL_HEAD}>
+          <h2 id="item-editions" className={DETAIL_PANEL_HEAD}>
             {SERIES.editions}
           </h2>
           <ul className="item-editions m-0 grid list-none gap-2 p-0">
@@ -626,10 +626,10 @@ function ComicCards({
 
       {description && (
         <section
-          className={cx('item-card', ITEM_CARD_TOP, PANEL)}
+          className={cx('item-card', ITEM_CARD_TOP, DETAIL_PANEL)}
           aria-labelledby="item-about"
         >
-          <h2 id="item-about" className={PANEL_HEAD}>
+          <h2 id="item-about" className={DETAIL_PANEL_HEAD}>
             {SERIES.about}
           </h2>
           <p className="item-description m-0 mb-1 max-w-[min(45rem,68ch)]">
@@ -1033,7 +1033,7 @@ function GameSheet({
               className={cx('item-about', FACTS_PANEL)}
               aria-labelledby="item-about-heading"
             >
-              <h2 id="item-about-heading" className={PANEL_HEAD}>
+              <h2 id="item-about-heading" className={DETAIL_PANEL_HEAD}>
                 About
               </h2>
               <Description

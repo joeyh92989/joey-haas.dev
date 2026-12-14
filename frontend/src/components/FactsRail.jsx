@@ -1,10 +1,11 @@
 import { Link } from 'react-router'
 import { cx } from '../lib/cx.js'
+import { PHONE_LINK } from './sharedClasses.js'
 import { badgeVariants } from './ui/badge-variants.js'
-import { CAPTION, CHIP_GROW, PANEL_HEAD } from './detailClasses.js'
+import { CAPTION, CHIP_GROW, DETAIL_PANEL_HEAD } from './detailClasses.js'
 
 /**
- * PANEL (detailClasses.js) without its bottom margin: the grid spaces it.
+ * DETAIL_PANEL (detailClasses.js) without its bottom margin: the grid spaces it.
  * `m-0` also beats base.css's `section + section` top margin, which would push
  * the rail 2rem below About's top.
  */
@@ -16,8 +17,7 @@ export const FACTS_PANEL =
  * underlined in the accent as the site's links are, and a 44px target on a
  * phone. The chip's outline stays on the `li`.
  */
-const CHIP_LINK =
-  'text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring max-[700px]:inline-flex tap-phone max-[700px]:items-center'
+const CHIP_LINK = `text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring ${PHONE_LINK}`
 
 /** One row of the rail: a mono label and its value, a hairline between rows. */
 function Row({ label, className, children }) {
@@ -66,7 +66,7 @@ export default function FactsRail({
       className={cx('item-facts-panel', FACTS_PANEL, className)}
       aria-labelledby="item-facts-heading"
     >
-      <h2 id="item-facts-heading" className={PANEL_HEAD}>
+      <h2 id="item-facts-heading" className={DETAIL_PANEL_HEAD}>
         Facts
       </h2>
       <dl className="item-facts m-0">

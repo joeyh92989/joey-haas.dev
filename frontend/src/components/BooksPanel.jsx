@@ -11,8 +11,8 @@ import CoverImage from './CoverImage.jsx'
 import LoadState from './LoadState.jsx'
 import Panel from './Panel.jsx'
 import StatePill from './StatePill.jsx'
-import { FIELD, LABEL, MUTED, PLAIN } from './adminDataClasses.js'
-import { TEXT_LINK } from './detailClasses.js'
+import { FIELD, LABEL, MUTED, FORM_PLAIN } from './adminDataClasses.js'
+import { RUNNING_TEXT_LINK } from './detailClasses.js'
 import {
   ADMIN_BOOK,
   ADMIN_BOOKS,
@@ -34,7 +34,10 @@ function BookRow({ itemId, book }) {
         <CoverImage src={book.cover_url} type="comic" alt="" />
       </span>
       <span className={`admin-book-text ${ADMIN_BOOK_TEXT}`}>
-        <Link className={TEXT_LINK} to={adminVolumePath(itemId, book.slug)}>
+        <Link
+          className={RUNNING_TEXT_LINK}
+          to={adminVolumePath(itemId, book.slug)}
+        >
           {book.label}
         </Link>
         <span className={`${MUTED} admin-book-facts ${ADMIN_BOOK_FACTS}`}>
@@ -52,7 +55,10 @@ function BookRow({ itemId, book }) {
           <span className={`${MUTED} admin-book-facts ${ADMIN_BOOK_FACTS}`}>
             {COPY.noContents}
             {' · '}
-            <Link className={TEXT_LINK} to={adminVolumePath(itemId, book.slug)}>
+            <Link
+              className={RUNNING_TEXT_LINK}
+              to={adminVolumePath(itemId, book.slug)}
+            >
               {COPY.findContents}{' '}
               <span className="visually-hidden">
                 {COPY.findContentsFor(book.label)}
@@ -223,7 +229,7 @@ export default function BooksPanel({ itemId }) {
             )}
           </div>
         </div>
-        <button type="submit" className={PLAIN} disabled={adding}>
+        <button type="submit" className={FORM_PLAIN} disabled={adding}>
           {adding ? COPY.add.adding : COPY.add.submit}
         </button>
         {general && (

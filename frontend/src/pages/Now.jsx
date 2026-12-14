@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NOW_FINISHED, NOW_RSS } from '../components/sharedClasses.js'
 import { Link } from 'react-router'
 import RecordCard from '../components/RecordCard.jsx'
-import { PROSE_H1, SECTION_HEAD } from '../components/proseClasses.js'
+import { PROSE_H1, PROSE_SECTION_HEAD } from '../components/proseClasses.js'
 import PosterCard from '../components/PosterCard.jsx'
 import PosterGrid from '../components/PosterGrid.jsx'
 import AgainTag from '../components/AgainTag.jsx'
@@ -121,7 +121,7 @@ export default function Now() {
 
       {playing.length > 0 && (
         <section className="mt-10" aria-labelledby="now-playing">
-          <h2 id="now-playing" className={SECTION_HEAD}>
+          <h2 id="now-playing" className={PROSE_SECTION_HEAD}>
             Playing
           </h2>
           {playing.length === 1 ? (
@@ -142,7 +142,7 @@ export default function Now() {
           no hours. */}
       {paused.length > 0 && (
         <section className="mt-10" aria-labelledby="now-paused">
-          <h2 id="now-paused" className={SECTION_HEAD}>
+          <h2 id="now-paused" className={PROSE_SECTION_HEAD}>
             Paused
           </h2>
           <ul
@@ -165,7 +165,7 @@ export default function Now() {
 
       {upNext && (
         <section className="mt-10" aria-labelledby="now-up-next">
-          <h2 id="now-up-next" className={SECTION_HEAD}>
+          <h2 id="now-up-next" className={PROSE_SECTION_HEAD}>
             {isPick ? spine.next.sections.tonight : 'Up next'}
           </h2>
           <RecordCard className="max-w-[45rem]">
@@ -186,7 +186,7 @@ export default function Now() {
 
       {finished.length > 0 && (
         <section className="mt-10" aria-labelledby="now-finished">
-          <h2 id="now-finished" className={SECTION_HEAD}>
+          <h2 id="now-finished" className={PROSE_SECTION_HEAD}>
             Recently finished
           </h2>
           <ul

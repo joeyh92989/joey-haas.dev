@@ -54,7 +54,7 @@ export const SELECT = cn(
 )
 
 /** A native checkbox: sized, with the same ring as every other control. */
-export const CHECKBOX =
+export const SHELF_CHECKBOX =
   'size-4 cursor-pointer accent-primary outline-none focus-ring'
 
 /**

@@ -82,11 +82,11 @@ export const LINK = `${buttonVariants({ variant: 'link', size: 'bare' })} min-h-
 
 /** A panel: Card's surface (1px outline, 6px radius, the card colour),
  *  without Card's flex layout or its clipping overflow. */
-export const PANEL =
+export const HOME_PANEL =
   'min-w-0 rounded-md border border-border bg-card text-card-foreground'
 
 /** A panel's header bar: the heading and an optional link. */
-export const PANEL_HEAD =
+export const HOME_PANEL_HEAD =
   'flex items-center justify-between gap-3 border-b border-line-card px-4 py-3'
 
 /** A panel's heading: the serif, as a detail page's panels. */
@@ -138,11 +138,11 @@ export const CALM =
   'disabled:pointer-events-auto! disabled:cursor-not-allowed disabled:border-dashed disabled:border-border! disabled:bg-secondary! disabled:text-muted-foreground! disabled:opacity-100! disabled:hover:brightness-100'
 
 /** Home's primary and plain small buttons. */
-export const PRIMARY = `${btn('primary', 'sm')} ${CALM}`
-export const PLAIN = `${btn('plain', 'sm')} ${CALM}`
+export const HOME_PRIMARY = `${btn('primary', 'sm')} ${CALM}`
+export const HOME_PLAIN = `${btn('plain', 'sm')} ${CALM}`
 
 /** A button that looks like its neighbour link ("Change", "Run now"). */
-export const LINK_BUTTON = `${LINK} disabled:pointer-events-auto! disabled:cursor-not-allowed disabled:aria-busy:cursor-progress! disabled:text-muted-foreground! disabled:no-underline disabled:opacity-100! disabled:hover:no-underline`
+export const HOME_LINK_BUTTON = `${LINK} disabled:pointer-events-auto! disabled:cursor-not-allowed disabled:aria-busy:cursor-progress! disabled:text-muted-foreground! disabled:no-underline disabled:opacity-100! disabled:hover:no-underline`
 
 /**
  * The jobs table: six columns (job, what it does, last run, next run, status,
@@ -204,7 +204,7 @@ export const JOB_NOTE = 'mt-3 text-[0.8125rem] text-muted-foreground'
 /** The Jobs table: three short columns on the automatic layout, so spare
  *  width goes to each in proportion to its words and none is left empty.
  *  Words wrap, and a long one breaks, so it fits 320px without a scroller. */
-export const TABLE = 'w-full border-collapse text-sm max-[700px]:block'
+export const JOBS_TABLE = 'w-full border-collapse text-sm max-[700px]:block'
 
 /** On a phone the table is stacked: the item over the change and the time, so
  *  no column is squeezed to a few letters. The head is read by assistive tech
@@ -216,23 +216,23 @@ export const TBODY = 'max-[700px]:block'
 export const TR =
   'group/row max-[700px]:grid max-[700px]:grid-cols-[minmax(0,1fr)_auto] max-[700px]:gap-x-3 max-[700px]:border-b max-[700px]:border-line-card max-[700px]:py-2 max-[700px]:last:border-b-0'
 
-export const TH =
+export const JOBS_TH =
   'border-b border-line-card px-3 py-2 text-left font-mono text-xs font-semibold tracking-wider text-muted-foreground uppercase'
 
-export const TD =
+export const JOBS_TD =
   'border-b border-line-card px-3 py-2 text-left group-last/row:border-b-0 max-[700px]:border-b-0 max-[700px]:px-0 max-[700px]:py-1'
 
 /** The item cell takes the whole row on a phone. */
 /** Item and change words may break anywhere, so a long one cannot widen the table. */
-export const TD_WORDS = `${TD} [overflow-wrap:anywhere]`
+export const TD_WORDS = `${JOBS_TD} [overflow-wrap:anywhere]`
 
 export const TD_ITEM = `${TD_WORDS} max-[700px]:col-span-full`
 
 /** The time stays on one line where there is room. */
-export const TD_WHEN = `${TD} font-mono text-xs text-muted-foreground min-[701px]:whitespace-nowrap`
+export const TD_WHEN = `${JOBS_TD} font-mono text-xs text-muted-foreground min-[701px]:whitespace-nowrap`
 
 /** A link in a table cell: the item's name, underlined in the accent. */
-export const TEXT_LINK =
+export const JOBS_TEXT_LINK =
   'inline-block py-1 text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 outline-none hover:no-underline focus-ring tap-phone max-[700px]:py-3'
 
 /** The swap sheet. */

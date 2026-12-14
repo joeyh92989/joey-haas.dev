@@ -8,9 +8,10 @@ import {
   FORM_ACTIONS,
   LABEL,
   MUTED,
-  PRIMARY,
+  FORM_PRIMARY,
 } from '../components/adminDataClasses.js'
-import { TEXT_LINK } from '../components/detailClasses.js'
+import { RUNNING_TEXT_LINK } from '../components/detailClasses.js'
+import { PHONE_LINK } from '../components/sharedClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { ACTION_ERROR } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
@@ -76,7 +77,7 @@ export default function AdminLists() {
         <div className={FORM_ACTIONS}>
           <button
             type="submit"
-            className={PRIMARY}
+            className={FORM_PRIMARY}
             disabled={busy || !title.trim()}
           >
             {busy ? copy.creating : copy.create}
@@ -106,7 +107,7 @@ export default function AdminLists() {
                 className="admin-list-row flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-border bg-card px-4 py-3 tap-phone"
               >
                 <Link
-                  className={`${TEXT_LINK} font-medium max-[700px]:inline-flex tap-phone max-[700px]:items-center`}
+                  className={`${RUNNING_TEXT_LINK} font-medium ${PHONE_LINK}`}
                   to={`/admin/lists/${list.id}`}
                 >
                   {list.title}

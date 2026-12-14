@@ -444,3 +444,13 @@ export const PROFILE_DAY =
   'grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 [&_label]:inline-flex [&_label]:items-center [&_label]:gap-2 max-[700px]:[&_label]:min-h-11'
 /** "Rank outfits from photos" sits apart from the numbers above it. */
 export const PROFILE_RANK = 'col-span-full mt-1 border-t border-line-card pt-3'
+
+// ---- Insights (AdminClosetInsights) -----------------------------------------
+
+/** A note under a figure or a list: small, quiet. */
+export const INSIGHT_NOTE = 'm-0 mt-3 text-[0.8125rem] text-(color:--text-3)'
+/** Two columns from the tablet width, one under it. */
+export const INSIGHT_PAIR = 'grid min-w-0 gap-4 md:grid-cols-2'
+/** The big figure: the serif at 40px. */
+export const INSIGHT_FIGURE =
+  'm-0 font-heading text-[2.5rem] leading-none font-medium tabular-nums'

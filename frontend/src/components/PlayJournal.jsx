@@ -9,7 +9,13 @@ import { ACTION_ERROR } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import { localToday } from '../lib/statusMoves.js'
 import { DAY_YEAR as DAY } from '../lib/formatDate.js'
-import { FIELD, LABEL, LINK_BTN, MUTED, PRIMARY } from './adminDataClasses.js'
+import {
+  FIELD,
+  LABEL,
+  LINK_BTN,
+  MUTED,
+  FORM_PRIMARY,
+} from './adminDataClasses.js'
 
 function shown(isoDate) {
   const [year, month, day] = isoDate.split('-').map(Number)
@@ -136,7 +142,7 @@ export default function PlayJournal({ itemId, type }) {
           maxLength={2000}
           onChange={(event) => setNote(event.target.value)}
         />
-        <button type="submit" className={PRIMARY} disabled={saving}>
+        <button type="submit" className={FORM_PRIMARY} disabled={saving}>
           {saving ? 'Logging…' : 'Log a session'}
         </button>
       </form>

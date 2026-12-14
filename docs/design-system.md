@@ -278,9 +278,9 @@ the cover beside a `PageHeader` (kicker, title, one muted line), under the
 the page sideways (`PAGE_WRAP` on each page's root). A game's and a comic
 title's status line is a `StatusMark` with its word (green for playing, ink for
 finished); an issue's and a book's state stays a `StatePill`. Sections are
-panels (`PANEL`: Card's shell, 6px radius, 1px outline, no shadow, body text
+panels (`DETAIL_PANEL`: Card's shell, 6px radius, 1px outline, no shadow, body text
 at 16px) with a serif 18px heading over a hairline, never upper-case: the
-wall, books and single-book panels take the same heading (`PANEL_HEAD`), so
+wall, books and single-book panels take the same heading (`DETAIL_PANEL_HEAD`), so
 the comic title page reads as one set of panels (the admin comic page shares
 those three components and so takes it too). What's next is three `RecordCard`s with no number (a catalogue
 number is for collections), and tags and platforms are badge-look chips that
@@ -298,7 +298,7 @@ breaks a long word, the owner's Edit link sits to the right and drops under
 the trail when it does not fit). `Breadcrumb` and `PageHeader` are eager files.
 
 Written in the shared `@utility` classes of `styles/utilities.css` (#536 G3), shared with the admin twins: `CoverWall`, `BookWall`,
-`SingleBookCard` (their panel box, `.item-card`, now 6px like `PANEL`),
+`SingleBookCard` (their panel box, `.item-card`, now 6px like `DETAIL_PANEL`),
 `StatTile`, `PlaythroughTable`, `StatePill`, `MonthIndex`, `.edition-neighbour`
 (the admin book page) and the chips' CSS (`PlayNext`).
 
@@ -315,7 +315,7 @@ holding several links (a project) links only its title. Facts and the
 contents list are record cards with no number. Tags, tech, toolbox and
 certification chips are `TagList`, on the badge's look from
 `ui/badge-variants.js`, which an eager page takes instead of `Badge` (Base UI and `cn` stay out of the entry
-chunk). A section's `h2` is the serif with a 1px rule (`SECTION_HEAD`).
+chunk). A section's `h2` is the serif with a 1px rule (`PROSE_SECTION_HEAD`).
 
 A drawn diagram on a prose page is a `<figure>` like `ArchitectureFigure`
 (Colophon): an inline SVG drawn with tokens, `role="img"` with an

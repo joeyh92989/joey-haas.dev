@@ -3,14 +3,14 @@ import { Link } from 'react-router'
 import { volume as COPY } from '../content/adminVolume.js'
 import { collectBody, draftBody } from '../lib/volumeEdits.js'
 import ConfirmDelete from './ConfirmDelete.jsx'
-import { TEXT_LINK } from './detailClasses.js'
+import { RUNNING_TEXT_LINK } from './detailClasses.js'
 import {
   FIELD,
   GHOST,
   LABEL,
   LINK_BTN,
   MUTED,
-  PRIMARY,
+  FORM_PRIMARY,
   SMALL,
   TEXTAREA,
 } from './adminDataClasses.js'
@@ -206,7 +206,7 @@ function EntryForm({ index, entry, titles, busy, onSave, onCancel }) {
         </p>
       )}
       <div className={`admin-collect-actions ${ADMIN_COLLECT_ACTIONS}`}>
-        <button type="submit" className={PRIMARY} disabled={busy}>
+        <button type="submit" className={FORM_PRIMARY} disabled={busy}>
           {busy ? C.saving : C.save}
         </button>
         <button type="button" className={GHOST} onClick={onCancel}>
@@ -231,7 +231,7 @@ function EntryRow({ entry, index, last, busy, onEdit, onMove, onRemove }) {
           <span className={`admin-collect-link ${ADMIN_COLLECT_LINK}`}>
             {C.linkedTo}{' '}
             <Link
-              className={TEXT_LINK}
+              className={RUNNING_TEXT_LINK}
               to={`/admin/shelf/comics/${encodeURIComponent(link.item_id)}`}
             >
               {link.title}

@@ -12,7 +12,7 @@ import { ownerYear } from '../lib/formatDate.js'
 import { localToday } from '../lib/statusMoves.js'
 import AdminLayout from '../layouts/AdminLayout.jsx'
 import Admin from './Admin.jsx'
-import { PRIMARY } from '../components/adminHomeClasses.js'
+import { HOME_PRIMARY } from '../components/adminHomeClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 
 vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
@@ -521,7 +521,7 @@ describe('Admin Home', () => {
     await within(shelf).findByRole('button', { name: /Log tonight/ })
     const primaries = screen
       .getAllByRole('button')
-      .filter((button) => button.className === PRIMARY)
+      .filter((button) => button.className === HOME_PRIMARY)
     expect(primaries.map((button) => button.textContent)).toEqual([
       adminCopy.dashboard.woreThis,
     ])

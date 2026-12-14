@@ -24,7 +24,7 @@ import {
   TabsTrigger,
 } from '../components/ui/tabs.jsx'
 import WantList, { wantTotal } from '../components/WantList.jsx'
-import { SECTION_HEAD } from '../components/proseClasses.js'
+import { PROSE_SECTION_HEAD } from '../components/proseClasses.js'
 import {
   ATTRIBUTION,
   DISCLOSURE,
@@ -470,7 +470,7 @@ export default function Games() {
                 id="overview"
                 aria-labelledby="overview-title"
               >
-                <h2 id="overview-title" className={SECTION_HEAD}>
+                <h2 id="overview-title" className={PROSE_SECTION_HEAD}>
                   {copy.overview}
                 </h2>
                 <FavoritesRow

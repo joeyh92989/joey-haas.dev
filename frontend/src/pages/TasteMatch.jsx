@@ -23,7 +23,7 @@ import {
   LAYOUT,
   LAYOUT_ARRIVED,
   LINE,
-  LINK_BUTTON,
+  MATCH_LINK_BUTTON,
   METER,
   METER_FILL,
   METHOD,
@@ -35,11 +35,11 @@ import {
   RESULTS,
   RESULT_ROW,
   SECTION_COUNT,
-  SECTION_HEAD,
+  MATCH_SECTION_HEAD,
   SLOT,
   SLOTS,
   SLOT_EMPTY,
-  STATUS_LINE,
+  MATCH_STATUS_LINE,
   WAIT,
 } from '../components/tasteMatchClasses.js'
 import { FIELD_LOOK } from '../components/ui/fieldClasses.js'
@@ -183,7 +183,7 @@ export default function TasteMatch() {
 
   const picksSection = (
     <section key="picks" aria-labelledby="taste-picks">
-      <h2 id="taste-picks" className={SECTION_HEAD}>
+      <h2 id="taste-picks" className={MATCH_SECTION_HEAD}>
         {copy.picks.heading}
         <span className={SECTION_COUNT}>
           {copy.picks.count(count, copy.max)}
@@ -215,7 +215,7 @@ export default function TasteMatch() {
         ))}
       </ul>
       <div className={ADD}>
-        <p className={STATUS_LINE}>
+        <p className={MATCH_STATUS_LINE}>
           {copy.picks.status(count, copy.min, copy.max)}
         </p>
         <div hidden={full}>
@@ -263,7 +263,7 @@ export default function TasteMatch() {
           )}
           <button
             type="button"
-            className={LINK_BUTTON}
+            className={MATCH_LINK_BUTTON}
             aria-expanded={browsing}
             onClick={() => setBrowsing((b) => !b)}
           >
@@ -278,7 +278,7 @@ export default function TasteMatch() {
 
   const resultSection = (
     <section key="result" aria-labelledby="taste-result">
-      <h2 id="taste-result" className={SECTION_HEAD}>
+      <h2 id="taste-result" className={MATCH_SECTION_HEAD}>
         {copy.result.heading}
       </h2>
       {arrival && (

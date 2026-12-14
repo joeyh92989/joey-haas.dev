@@ -32,7 +32,7 @@ import {
   ARMED,
   ARMED_NEUTRAL,
   CHECK_LABEL,
-  CHECKBOX,
+  SHELF_CHECKBOX,
   DANGER,
   PHONE_TARGET,
   TOGGLE,
@@ -192,7 +192,7 @@ function ComicActions({ row, onFollow, onPublish, onDelete, onRedo }) {
         <label className={CHECK_LABEL}>
           <input
             type="checkbox"
-            className={CHECKBOX}
+            className={SHELF_CHECKBOX}
             checked={row.is_public}
             aria-label={`Public: ${row.title}`}
             onChange={(event) => onPublish(row, event.target.checked)}

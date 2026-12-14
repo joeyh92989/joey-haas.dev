@@ -14,13 +14,13 @@ export const LAYOUT =
 export const LAYOUT_ARRIVED =
   'mt-2 grid items-start gap-12 [grid-template-columns:minmax(0,1fr)_minmax(0,21rem)] max-[860px]:block'
 
-export const SECTION_HEAD =
+export const MATCH_SECTION_HEAD =
   'mt-8 mb-3 flex items-baseline justify-between border-b border-foreground pb-2 font-heading text-[1.25rem]'
 export const SECTION_COUNT =
   'font-mono text-xs font-normal tracking-wide text-muted-foreground uppercase'
-export const SUB_HEAD = 'mt-5 mb-3 font-heading text-[1.125rem]'
+export const MATCH_SUB_HEAD = 'mt-5 mb-3 font-heading text-[1.125rem]'
 
-export const STATUS_LINE = 'm-0 mb-3 text-sm text-foreground'
+export const MATCH_STATUS_LINE = 'm-0 mb-3 text-sm text-foreground'
 export const HINT = 'm-0 mt-2 text-[0.8125rem] text-muted-foreground'
 
 // ---- Your picks ------------------------------------------------------------
@@ -46,7 +46,7 @@ export const RESULT_ROW = 'border-t border-(--line-card) first:border-t-0'
 export const OPTION = `grid min-h-13 w-full cursor-pointer grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-0 bg-transparent px-3 py-1 text-left hover:bg-(--sunken) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--accent) max-[700px]:min-h-14`
 export const OPTION_ADD =
   'rounded-md border border-foreground px-2 py-1 text-[0.8125rem] font-medium text-foreground'
-export const LINK_BUTTON = `mt-3 cursor-pointer border-0 bg-transparent p-0 text-accent-text underline underline-offset-[0.18em] ${RING} tap-phone`
+export const MATCH_LINK_BUTTON = `mt-3 cursor-pointer border-0 bg-transparent p-0 text-accent-text underline underline-offset-[0.18em] ${RING} tap-phone`
 
 // ---- The result ------------------------------------------------------------
 
@@ -79,7 +79,8 @@ export const CELL =
   'h-8 min-w-11 p-0 text-center max-[860px]:w-8 max-[860px]:min-w-8'
 export const CELL_COUNT =
   'h-8 pr-2 pl-3 max-[860px]:pr-0 max-[860px]:pl-1 text-right font-mono text-xs whitespace-nowrap text-muted-foreground'
-export const MARK = 'inline-block size-3 rounded-xs bg-foreground align-middle'
+export const MATCH_MARK =
+  'inline-block size-3 rounded-xs bg-foreground align-middle'
 /** A tag every pick has: tinted, with an accent bar on its label. */
 export const ROW_ALL =
   '[&>*]:bg-(--accent-soft) [&>th]:font-semibold [&>th]:text-foreground [&>th]:shadow-[inset_3px_0_0_var(--accent)] [&>.count]:text-foreground'

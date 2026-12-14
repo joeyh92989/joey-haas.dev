@@ -14,7 +14,7 @@ import { localToday } from '../lib/statusMoves.js'
 import { ACTION_ERROR, LOAD_ERROR } from '../content/status.js'
 import { adminCopy } from '../content/adminCopy.js'
 import {
-  CHECKBOX,
+  SHELF_CHECKBOX,
   CHECK_ROW,
   headBtn,
   PHONE_LINK,
@@ -315,7 +315,7 @@ export default function AdminRadar() {
       <div className={`radar-header ${RADAR_HEADER}`}>
         <label className={CHECK_ROW}>
           <input
-            className={CHECKBOX}
+            className={SHELF_CHECKBOX}
             type="checkbox"
             checked={keyCards}
             onChange={(event) => setKeyCards(event.target.checked)}

@@ -18,7 +18,7 @@ import {
   DIARY_ROW,
   PHONE_TARGET,
   SECTION_H2,
-  SUB_HEAD,
+  DETAIL_SUB_HEAD,
   YEAR_CHIP,
   YEAR_COLUMNS,
   PAGE_WRAP,
@@ -225,7 +225,7 @@ export default function YearInReview() {
             <h2 id="year-highlights" className={SECTION_H2}>
               Highlights
             </h2>
-            <h3 className={cx(SUB_HEAD, 'mt-4')}>Top finishes</h3>
+            <h3 className={cx(DETAIL_SUB_HEAD, 'mt-4')}>Top finishes</h3>
             <ol className={cx('year-top', DIARY)}>
               {highlights.topFinishes.map((item) => (
                 <li
@@ -239,7 +239,7 @@ export default function YearInReview() {
             </ol>
             {highlights.favouriteTags.length > 0 && (
               <>
-                <h3 className={cx(SUB_HEAD, 'mt-4')}>Favorite tags</h3>
+                <h3 className={cx(DETAIL_SUB_HEAD, 'mt-4')}>Favorite tags</h3>
                 <ul className="year-tags m-0 flex list-none flex-wrap gap-2 p-0">
                   {highlights.favouriteTags.map((tag) => (
                     <li
@@ -265,7 +265,7 @@ export default function YearInReview() {
             )}
             {highlights.biggest && (
               <>
-                <h3 className={cx(SUB_HEAD, 'mt-4')}>Biggest game</h3>
+                <h3 className={cx(DETAIL_SUB_HEAD, 'mt-4')}>Biggest game</h3>
                 <p className="prose">
                   <Link to={itemPath(highlights.biggest)}>
                     {highlights.biggest.title}
@@ -280,7 +280,7 @@ export default function YearInReview() {
             )}
             {highlights.takes.length > 0 && (
               <>
-                <h3 className={cx(SUB_HEAD, 'mt-4')}>My takes</h3>
+                <h3 className={cx(DETAIL_SUB_HEAD, 'mt-4')}>My takes</h3>
                 <ul className="year-takes m-0 grid max-w-[45rem] list-none gap-2 p-0">
                   {highlights.takes.map((item) => (
                     <li key={item.id}>

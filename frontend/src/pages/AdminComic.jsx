@@ -19,7 +19,7 @@ import { ACTION_ERROR, WAKING } from '../content/status.js'
 import LoadState from '../components/LoadState.jsx'
 import {
   ARMED,
-  CHECKBOX,
+  DATA_CHECKBOX,
   DANGER,
   FIELD,
   FIELD_AUTO,
@@ -27,8 +27,8 @@ import {
   FORM_GRID,
   LABEL,
   MUTED,
-  PLAIN,
-  PRIMARY,
+  FORM_PLAIN,
+  FORM_PRIMARY,
   SMALL,
   TEXTAREA,
 } from '../components/adminDataClasses.js'
@@ -40,7 +40,7 @@ import { kindWord } from '../lib/titleKind.js'
 import { setStatus as postStatus, statusMoves } from '../lib/statusMoves.js'
 import { adminListPath } from '../lib/shelf.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
-import { TEXT_LINK } from '../components/detailClasses.js'
+import { RUNNING_TEXT_LINK } from '../components/detailClasses.js'
 import {
   ADMIN_COMIC_ADD,
   ADMIN_COMIC_COLS,
@@ -394,7 +394,7 @@ export default function AdminComic() {
   ]
   const ready = state === 'ready' && item
   const viewOnSite = ready && item.is_public && (
-    <Link className={PLAIN} to={itemPath(item)}>
+    <Link className={FORM_PLAIN} to={itemPath(item)}>
       {COPY.viewOnSite}
     </Link>
   )
@@ -421,7 +421,7 @@ export default function AdminComic() {
         {header}
         <p className="admin-error" role="alert">
           {adminCopy.comic.notSignedIn}{' '}
-          <Link className={TEXT_LINK} to="/admin">
+          <Link className={RUNNING_TEXT_LINK} to="/admin">
             {adminCopy.comic.goToAdmin}
           </Link>
           .
@@ -561,7 +561,7 @@ export default function AdminComic() {
                 {adminCopy.comic.favorite}
               </label>
               <input
-                className={CHECKBOX}
+                className={DATA_CHECKBOX}
                 id="favorite"
                 type="checkbox"
                 checked={form.favorite}
@@ -572,7 +572,7 @@ export default function AdminComic() {
                 {adminCopy.comic.following}
               </label>
               <input
-                className={CHECKBOX}
+                className={DATA_CHECKBOX}
                 id="following"
                 type="checkbox"
                 checked={form.following}
@@ -583,7 +583,7 @@ export default function AdminComic() {
                 {adminCopy.comic.isPublic}
               </label>
               <input
-                className={CHECKBOX}
+                className={DATA_CHECKBOX}
                 id="is_public"
                 type="checkbox"
                 checked={form.is_public}
@@ -613,7 +613,11 @@ export default function AdminComic() {
               />
 
               <div className={FORM_ACTIONS}>
-                <button type="submit" className={PRIMARY} disabled={saving}>
+                <button
+                  type="submit"
+                  className={FORM_PRIMARY}
+                  disabled={saving}
+                >
                   {saving ? 'Saving…' : COPY.save}
                 </button>
                 {savedAt && (
@@ -661,7 +665,7 @@ export default function AdminComic() {
               />
               <button
                 type="submit"
-                className={PLAIN}
+                className={FORM_PLAIN}
                 disabled={adding || addNumber === ''}
               >
                 {COPY.add}
@@ -746,7 +750,7 @@ export default function AdminComic() {
 
       <p className={`item-attribution ${ITEM_ATTRIBUTION} muted`}>
         {spine.comics.attribution.before}{' '}
-        <a className={TEXT_LINK} href={COMIC_VINE}>
+        <a className={RUNNING_TEXT_LINK} href={COMIC_VINE}>
           {spine.comics.attribution.label}
         </a>
         {spine.comics.attribution.after}
