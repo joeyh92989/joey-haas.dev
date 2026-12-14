@@ -1,10 +1,11 @@
 ---
 type: plan
-status: active
+status: done
 issue: 842
 epic: 812
 kind: feature (admin read route)
 mode: auto
+pr: 1126
 ---
 
 # Closet fit check: fit-check route (#842, epic #812)
