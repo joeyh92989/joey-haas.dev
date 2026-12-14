@@ -11,7 +11,8 @@ Four, not three: the page shows three and leaves out Tonight's lead, so a
 combination whose top three holds the lead still fills the row.
 
 What it may not carry: anything private. The profile and the pool are public
-rows, read through public_picks.load_public_inputs, so Tonight's lanes and
+rows, read through public_next_inputs.load_public_next_inputs (the loader
+/next shares), so Tonight's lanes and
 this table rank from the same inputs and the same game pool; the score
 leaves out waiting (acquired_at), jitter and staleness (the owner's pick
 events). A "never" counts only once it is dated before today's
@@ -27,8 +28,9 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from picker import PICKER_WEIGHTS, PUBLIC_TERMS, public_pick_table
+from public_next_inputs import load_public_next_inputs
 from public_outputs import _hours, _igdb_url
-from public_picks import load_public_inputs, public_pool
+from public_picks import public_pool
 
 
 class PublicPickCard(BaseModel):
@@ -69,7 +71,7 @@ async def load_pick_for_me(session: AsyncSession, now: datetime) -> PublicPickFo
     public rows with their play records as the profile, and the game lane's
     public pool, less the nevers dated before midnight, as the pool."""
     today = now.astimezone(UTC).date()
-    inputs = await load_public_inputs(session, now)
+    inputs = (await load_public_next_inputs(session, now, store=False)).picks
     pool = public_pool(inputs.items, inputs.never, "game")
     rows = {item.id: inputs.rows[item.id] for item in pool}
     table = public_pick_table(inputs.items, pool, today)
