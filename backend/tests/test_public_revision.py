@@ -224,7 +224,9 @@ async def test_a_bulk_statement_bumps_once(engine, sessionmaker_for_test):
 
 
 async def test_the_counter_comes_back_if_its_row_is_gone(engine):
-    """A TRUNCATE of every table (the suite's reset) removes the seed row."""
+    """A deleted counter row comes back at rev 1 on the next write. (The
+    suite's TRUNCATE ... CASCADE also empties it, but the AFTER TRUNCATE
+    triggers recreate it at once; this test covers the DELETE path.)"""
     async with engine.begin() as connection:
         await connection.execute(text("DELETE FROM public_revision"))
     async with engine.begin() as connection:
@@ -297,3 +299,57 @@ async def test_the_fingerprint_is_the_day_and_the_revision(
     async with sessionmaker_for_test() as session:
         key = await next_fingerprint(session, NOW)
     assert key == (NOW.date(), await _rev(engine))
+
+
+async def test_the_bodies_read_only_tables_the_triggers_cover(
+    engine, sessionmaker_for_test
+):
+    """The coverage guard: record every statement `load_public_next` and
+    `load_pick_for_me` run on seeded data and check each table they read is
+    covered by a trigger (or is `pick_events`, whose rows are read only for
+    days before today's UTC midnight, so the day in the key carries them). A
+    table either body starts reading without a trigger would serve stale."""
+    import re
+
+    from models import Base, PickEvent
+    from public_outputs import load_public_next
+    from public_pick_for_me import load_pick_for_me
+
+    item_id = uuid.uuid4()
+    async with sessionmaker_for_test() as session:
+        session.add(_item())
+        session.add(
+            Item(
+                id=item_id,
+                type=ItemType.COMIC,
+                title="Saga",
+                status=ItemStatus.BACKLOG,
+                is_public=True,
+            )
+        )
+        await session.flush()
+        volume_id = uuid.uuid4()
+        session.add_all(_rows_for(item_id, volume_id).values())
+        await session.commit()
+
+    statements: list[str] = []
+
+    @event.listens_for(engine.sync_engine, "before_cursor_execute")
+    def _record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    async with sessionmaker_for_test() as session:
+        await load_public_next(session, NOW)
+    async with sessionmaker_for_test() as session:
+        await load_pick_for_me(session, NOW)
+
+    known = set(Base.metadata.tables)
+    read = {
+        name
+        for statement in statements
+        for name in re.findall(r'(?:FROM|JOIN)\s+"?(\w+)"?', statement)
+        if name in known
+    }
+    allowed = set(PUBLIC_REVISION_TABLES) | {PickEvent.__tablename__}
+    assert {"items", "recommendations"} <= read, "the recorder saw nothing"
+    assert read <= allowed, f"read without a trigger: {sorted(read - allowed)}"

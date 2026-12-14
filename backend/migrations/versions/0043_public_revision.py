@@ -44,7 +44,7 @@ FUNCTION = """
 CREATE OR REPLACE FUNCTION public_revision_bump() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-    INSERT INTO public_revision (id, rev, bumped_txid)
+    INSERT INTO public.public_revision (id, rev, bumped_txid)
     VALUES (1, 1, txid_current())
     ON CONFLICT (id) DO UPDATE
     SET rev = public_revision.rev + 1, bumped_txid = txid_current()
@@ -56,6 +56,11 @@ $$
 
 
 def upgrade() -> None:
+    # CREATE TRIGGER takes SHARE ROW EXCLUSIVE on a hot table: fail fast rather
+    # than queue every write behind the migration (or deadlock with a
+    # transaction writing the tables in the other order). A failure here fails
+    # the deploy; rerun it.
+    op.execute("SET LOCAL lock_timeout = '5s'")
     op.create_table(
         "public_revision",
         sa.Column("id", sa.SmallInteger(), autoincrement=False, nullable=False),
@@ -79,6 +84,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("SET LOCAL lock_timeout = '5s'")
     for table in reversed(TABLES):
         op.execute(f"DROP TRIGGER public_revision_truncate ON {table}")
         op.execute(f"DROP TRIGGER public_revision_row ON {table}")

@@ -1241,6 +1241,14 @@ only while its item is public. Admin routes stay keyed by id.
   Tonight's comic read marks are covered because their tables are. The old
   xmin digest is kept as `legacy_fingerprint` until a rollback is no longer
   needed. A restored "never" shows at the next UTC midnight.
+  `test_the_bodies_read_only_tables_the_triggers_cover` records the SQL both
+  loaders run and fails if either reads a table outside the tuple (plus
+  `pick_events`). **Never delete the `public_revision` row**: `rev` would
+  restart and could repeat a key a cache still holds (the upsert recreates it
+  at 1 after a TRUNCATE, which is why the suite's reset is safe). Migration
+  0043 sets `lock_timeout = '5s'`, because CREATE TRIGGER locks a hot table; a
+  timeout fails the deploy fast and Deploy API can be rerun. **Roll back code
+  first, then downgrade**: new code on a downgraded schema returns 500.
 
 ## Shelf lists and the take (migration 0036)
 

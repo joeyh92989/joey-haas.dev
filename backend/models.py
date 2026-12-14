@@ -1916,14 +1916,17 @@ class PublicRevision(Base):
     bumped_txid: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
-# The bump. An upsert, so a row lost to a test's TRUNCATE comes back instead
-# of the bump silently doing nothing. `WHERE bumped_txid IS DISTINCT FROM
-# txid_current()` skips the second and later calls in one transaction.
+# The bump. An upsert, so a missing row comes back instead of the bump
+# silently doing nothing (the table is schema-qualified so a caller's
+# search_path cannot redirect it). Never delete the row on purpose: rev would
+# restart and could repeat a key a cache still holds.
+# `WHERE bumped_txid IS DISTINCT FROM txid_current()` skips the second and
+# later calls in one transaction.
 PUBLIC_REVISION_FUNCTION = """
 CREATE OR REPLACE FUNCTION public_revision_bump() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-    INSERT INTO public_revision (id, rev, bumped_txid)
+    INSERT INTO public.public_revision (id, rev, bumped_txid)
     VALUES (1, 1, txid_current())
     ON CONFLICT (id) DO UPDATE
     SET rev = public_revision.rev + 1, bumped_txid = txid_current()
