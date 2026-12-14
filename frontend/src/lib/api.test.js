@@ -32,4 +32,30 @@ describe('errorMessage', () => {
     )
     expect(await errorMessage(answer(500))).toBe('The server answered 500')
   })
+
+  it("reads a 409's string detail, else the caller's fallback (#1077)", async () => {
+    const opts = { conflictFallback: 'That changed elsewhere.' }
+    expect(
+      await errorMessage(answer(409, { detail: 'Not in the closet' }), opts),
+    ).toBe('Not in the closet')
+    expect(await errorMessage(answer(409, { detail: { a: 1 } }), opts)).toBe(
+      'That changed elsewhere.',
+    )
+    expect(await errorMessage(answer(409, {}), opts)).toBe(
+      'That changed elsewhere.',
+    )
+    expect(await errorMessage(answer(409), opts)).toBe(
+      'That changed elsewhere.',
+    )
+  })
+
+  it('leaves every other status to the usual reading (#1077)', async () => {
+    const opts = { conflictFallback: 'fallback' }
+    expect(await errorMessage(answer(422, { detail: 'Bad range' }), opts)).toBe(
+      'Bad range',
+    )
+    expect(await errorMessage(answer(500), opts)).toBe(
+      'The server answered 500',
+    )
+  })
 })

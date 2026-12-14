@@ -34,15 +34,10 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' }
  * catalogue lock `errorMessage` names them for: they say the garment moved
  * on, or that the undo is gone.
  */
-async function refusal(response) {
-  if (response.status !== 409) return errorMessage(response)
-  try {
-    const body = await response.json()
-    if (typeof body.detail === 'string') return body.detail
-  } catch {
-    // Not JSON; the generic words below.
-  }
-  return 'That changed elsewhere. Reload the page.'
+function refusal(response) {
+  return errorMessage(response, {
+    conflictFallback: 'That changed elsewhere. Reload the page.',
+  })
 }
 
 /** "2 pieces" or "1 piece". */

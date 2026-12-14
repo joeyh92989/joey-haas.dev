@@ -16,15 +16,8 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' }
  * 409 for the catalogue lock; the laundry's 409s say a piece is not in the
  * closet, or that the undo is gone, and the route words them.
  */
-export async function laundryRefusal(response) {
-  if (response.status !== 409) return errorMessage(response)
-  try {
-    const body = await response.json()
-    if (typeof body.detail === 'string') return body.detail
-  } catch {
-    // Not JSON; the generic words below.
-  }
-  return copy.changedElsewhere
+export function laundryRefusal(response) {
+  return errorMessage(response, { conflictFallback: copy.changedElsewhere })
 }
 
 /** `POST` (in) or `DELETE` (out) `/garments/{id}/hamper`. */
