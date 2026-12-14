@@ -39,7 +39,33 @@ const sized = lines.flatMap((text, index) => {
   ]
 })
 
+/** Tailwind `text-[...]` sizes under 12px in a source text. Only an `after:`
+ *  or `before:` decoration is exempt: a breakpoint or state variant is still
+ *  readable text. */
+export function smallSizes(text) {
+  const found = []
+  for (const m of text.matchAll(/(?<![\w-])text-\[([\d.]+)(rem|px)\]/g)) {
+    const px = Number(m[1]) * (m[2] === 'rem' ? 16 : 1)
+    if (px >= 12) continue
+    const before = text.slice(Math.max(0, m.index - 7), m.index)
+    if (/(?:^|[^\w-])(?:after|before):$/.test(before)) continue
+    found.push(m[0])
+  }
+  return found
+}
+
 describe('type scale', () => {
+  it('flags a small size under a responsive or state prefix, not a pseudo decoration', () => {
+    expect(smallSizes('max-[700px]:text-[0.6875rem]')).toEqual([
+      'text-[0.6875rem]',
+    ])
+    expect(smallSizes('hover:text-[11px] text-[0.5rem]')).toHaveLength(2)
+    expect(smallSizes('after:text-[0.5rem] before:text-[9px]')).toEqual([])
+    expect(
+      smallSizes('max-[700px]:after:text-[0.5rem] text-[0.75rem]'),
+    ).toEqual([])
+  })
+
   it('defines the --fs steps on :root', () => {
     for (const step of STEPS) {
       expect(css).toMatch(new RegExp(`--fs-${step}: [0-9.]+rem;`))
@@ -129,8 +155,9 @@ describe('type scale', () => {
   })
 
   // #941: Tailwind arbitrary sizes in the JS class modules and components
-  // were never read, so 11px notes shipped. A variant prefix (`after:`) marks
-  // a decoration whose name is carried elsewhere; the intake demo's drawn
+  // were never read, so 11px notes shipped. An `after:` or `before:` prefix
+  // marks a decoration whose name is carried elsewhere (any other prefix, a
+  // breakpoint or a state, is still readable text); the intake demo's drawn
   // spines are the one drawing exempt by file (intakeStyles.test.js pins them).
   it('has no readable Tailwind text size under 12px in src', () => {
     const SRC = dirname(fileURLToPath(import.meta.url))
@@ -145,9 +172,8 @@ describe('type scale', () => {
     for (const path of files(SRC)) {
       if (DRAWN.has(path.split('/').pop())) continue
       const text = readFileSync(path, 'utf8')
-      for (const m of text.matchAll(/(?<![\w:-])text-\[([\d.]+)(rem|px)\]/g)) {
-        const px = Number(m[1]) * (m[2] === 'rem' ? 16 : 1)
-        if (px < 12) small.push(`${relative(SRC, path)}: ${m[0]}`)
+      for (const hit of smallSizes(text)) {
+        small.push(`${relative(SRC, path)}: ${hit}`)
       }
     }
     expect(small).toEqual([])
