@@ -282,3 +282,41 @@ Plan gate: Gemini via Antigravity, conversation `1d73b4ef-e58d-4b4d-926a-49aa271
 Verdict **fix first**, 10 findings, all accepted. They are
 folded in above as changes 1-10; finding 6's index point is accepted as "drop the index".
 No denied actions.
+
+## Execution notes
+
+- Two sonnet tasks. Task 1 (migration, models, CRUD) had a sonnet task review: approved,
+  with minors carried into the fix wave. Task 2 (apply) had no separate task review; the
+  Opus whole-branch review read it in full.
+- `GET /looks` takes 4 statements, not 2: `in_wash` (change 9) needs `derived_dirty`'s
+  profile read and its grouped wear count. The count is still constant in the number of
+  looks, and a test pins it.
+- When a look's piece is missing after `load_pieces`, apply answers 422 "The {slot} is not
+  available".
+
+## Finish review
+
+- **Opus whole-branch review:** approve with minor.
+  - It read apply next to `swap_plan` in full: same guards in the same order, same piece
+    checks, same notes and `follow_on`.
+  - No lock cycle against Wore this, swap, look PATCH/DELETE, the garment routes or
+    laundry.
+  - Migration purely additive, with an empty model diff at 0044. It reverted the
+    alternatives clear and two tests failed.
+  - Important: no `backend/CLAUDE.md` entry (fixed, F2).
+  - Minors: a PATCH-versus-garment-delete deadlock that would surface as a 500 (fixed,
+    F3); the column assertion in the migration test (F5); the missing-piece 422 untested
+    (F5); the Task 1 carry-overs (F4, F5).
+- **`/code-review high`:**
+  - Important: apply left the replaced plan's metadata in place (`shared_top`, `short`,
+    the model note), so the UI would describe an outfit the planner never chose. Fixed, F1.
+  - Nits: `look_id` is not restored when a swap goes back to the look. **Rejected**:
+    `look_id` is documented as a hint (F2), and #837 orders by `looks.last_applied_on`, not
+    by plan bodies.
+  - Nits fixed: strict write types giving list-shaped 422s (F4); no module docs (F2); a
+    PATCH category race (F3).
+- **Gemini final review:** **skipped, quota.** The five-hour quota was at 4% against a 10%
+  minimum, resetting 2026-12-15T01:36Z. The plan gate's ten findings were all folded in
+  before building.
+- **`/security-review`:** not run. These are admin-only routes behind `require_admin` with
+  no new auth, secret or deploy surface; 401 when signed out is tested on every route.

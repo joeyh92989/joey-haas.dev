@@ -367,6 +367,35 @@ async def test_a_stale_alternative_is_cleared_and_the_day_stays_pinned(
     assert entry["plan"]["lead"]["look_id"] == look_id
 
 
+# --- the replaced plan's metadata ----------------------------------------------
+
+POOL_KEYS = ("shared_top", "short", "relaxed", "footnote", "model_note")
+
+
+async def test_apply_drops_what_describes_the_replaced_outfit(sessionmaker_for_test):
+    factory = sessionmaker_for_test
+    _, look_id = await ready(factory)
+    row = await row_on(factory, 0)
+    stale = {
+        "shared_top": True,
+        "short": {"top": 1},
+        "relaxed": {"top": ["formality"]},
+        "footnote": {"active": 3, "fit": 1, "skipped_recent": 0},
+        "model_note": "Picked for the cold morning",
+    }
+    await edit_row(factory, 0, body={**row.body, **stale})
+    async with edit_client(factory) as client:
+        applied = await apply(client, 0, look_id)
+        today = (await client.get("/api/closet/today")).json()
+    assert applied.status_code == 200
+    for key in POOL_KEYS:
+        assert key not in applied.json()["plan"]
+        assert key not in today["plan"]
+        assert key not in (await row_on(factory, 0)).body
+    kept = today["plan"]
+    assert kept["lead"]["look_id"] == look_id and "weather" in kept
+
+
 # --- notes ----------------------------------------------------------------------
 
 

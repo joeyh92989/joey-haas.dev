@@ -3381,6 +3381,8 @@ def create_closet_today_router(
                 "look_id": str(look.id),
             }
             plan["alternatives"] = []
+            for stale in ("shared_top", "short", "relaxed", "footnote", "model_note"):
+                plan.pop(stale, None)  # they describe the outfit that was replaced
             if lock not in {str(g) for g in slots.values()}:
                 plan["lock"] = None
             mine, tops = await _body_day(session, day, plan)
