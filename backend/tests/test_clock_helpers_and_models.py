@@ -17,10 +17,11 @@ CLOCK_FILES = [
     "comics_routes.py",
     "closet_routes.py",
     "closet_today_routes.py",
-    "picker_routes.py",
-    "journal_routes.py",
-    "public.py",
 ]
+# #1037: these read the day from `playthroughs.server_today()`. public.py keeps
+# `datetime.now(OWNER_TZ)` for the owner's calendar year, so it is checked for
+# the UTC day only.
+UTC_DAY_FILES = ["picker_routes.py", "journal_routes.py", "public.py"]
 NO_CONTENT_FILES = ["closet_today_routes.py", "shelf_lists.py"]
 
 
@@ -74,10 +75,16 @@ def test_no_direct_clock_calls_in_routes(path):
             continue
         for node in ast.walk(fn):
             if isinstance(node, ast.Call) and (
-                _is_date_today(node) or _is_now_owner_tz(node) or _is_now_utc_date(node)
+                _is_date_today(node) or _is_now_owner_tz(node)
             ):
                 bad.append((fn.name, node.lineno))
     assert not bad, f"use the shared clock helper, not a direct call: {bad}"
+
+
+@pytest.mark.parametrize("path", UTC_DAY_FILES)
+def test_no_direct_utc_day_in_routes(path):
+    bad = [c.lineno for c in _calls(path) if _is_now_utc_date(c)]
+    assert not bad, f"use playthroughs.server_today(), not now(UTC).date(): {bad}"
 
 
 @pytest.mark.parametrize("path", NO_CONTENT_FILES)
