@@ -30,6 +30,7 @@ from comics import (
     expand,
     held_ranges,
     load_holds,
+    load_holds_many,
     next_issue,
     own_editions,
     parse_ranges,
@@ -527,12 +528,33 @@ async def _linkable_numbers(
     deliberately not read: it changes no public body, so it must not change a
     link either. A title missing from the result is not linkable at all."""
     out: dict[uuid.UUID, list[int]] = {}
-    for item_id in sorted(item_ids, key=str):
-        item = await _public_comic(session, item_id)
-        if item is None:
-            continue
-        series = series_of(item, held_ranges(await load_holds(session, item.id)))
-        rows = await load_issues(session, item.id, include_stubs=True)
+    if not item_ids:
+        return out
+    items = {
+        item.id: item
+        for item in await session.scalars(
+            select(Item).where(
+                Item.id.in_(list(item_ids)),
+                Item.type == ItemType.COMIC,
+                Item.is_public.is_(True),
+            )
+        )
+    }
+    if not items:
+        return out
+    holds = await load_holds_many(session, list(items))
+    issues: dict[uuid.UUID, list[ComicIssue]] = {i: [] for i in items}
+    for row in await session.scalars(
+        select(ComicIssue)
+        .where(ComicIssue.item_id.in_(list(items)))
+        .options(defer(ComicIssue.description))
+        .order_by(ComicIssue.number)
+    ):
+        issues[row.item_id].append(row)
+    for item_id in sorted(items, key=str):
+        item = items[item_id]
+        series = series_of(item, held_ranges(holds[item_id]))
+        rows = issues[item_id]
         held = _held(series, rows)
         pages = set(
             _page_numbers(held, series.run().released, _upcoming(series, today))
@@ -575,15 +597,19 @@ async def build_volume_page(
     if item is None:
         return None
     result = await session.scalars(
-        select(ComicVolume).where(
-            ComicVolume.item_id == item.id, ComicVolume.owned.is_(True)
-        )
+        select(ComicVolume)
+        .where(ComicVolume.item_id == item.id, ComicVolume.owned.is_(True))
+        .options(defer(ComicVolume.description))
     )
     line = sorted(result, key=_line_order)
     index = next((i for i, v in enumerate(line) if v.slug == slug), None)
     if index is None:
         return None
     volume = line[index]
+    # The neighbours are read without their descriptions; this one is wanted.
+    description = await session.scalar(
+        select(ComicVolume.description).where(ComicVolume.id == volume.id)
+    )
     entries = list(
         await session.scalars(
             select(ComicVolumeCollect)
@@ -622,7 +648,7 @@ async def build_volume_page(
             line_number=volume.line_number,
             isbn=volume.isbn,
             pages=volume.pages,
-            description=_paragraphs(volume.description),
+            description=_paragraphs(description),
             cover_url=volume.cover_url,
             large_url=volume.large_url,
             owned=volume.owned,
@@ -663,9 +689,9 @@ async def load_comic_index(
     volumes: dict[uuid.UUID, list[ComicVolume]] = {item.id: [] for item in items}
     if items:
         for volume in await session.scalars(
-            select(ComicVolume).where(
-                ComicVolume.item_id.in_(list(volumes)), ComicVolume.owned.is_(True)
-            )
+            select(ComicVolume)
+            .where(ComicVolume.item_id.in_(list(volumes)), ComicVolume.owned.is_(True))
+            .options(defer(ComicVolume.description))
         ):
             volumes[volume.item_id].append(volume)
     ranges = await public_holds(session, items)
