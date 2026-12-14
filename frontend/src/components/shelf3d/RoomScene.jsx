@@ -30,7 +30,7 @@ import { parseQuality, useQuality } from './useQuality.js'
  * bedroom at dusk (dark) or in the afternoon (light), lit by a striped sun
  * through the window blinds, with the bookcase and every game's case on it
  * (`RoomCases`), and the props (`RoomProps`: TV, CRT, N64, lamp). Takes `items` (all games in order), `numbers` and `matched`
- * from the page; the page's `layout` and `preset` props are not used. Must sit inside a
+ * from the page; Must sit inside a
  * `SelectionProvider`: a click on empty space deselects. A lost WebGL context
  * replaces the canvas with a reload line. Heavy: import it only from the lazy
  * Shelf3D page. It fills its parent, which sets the canvas shape.
@@ -66,6 +66,7 @@ import { parseQuality, useQuality } from './useQuality.js'
  */
 export default function RoomScene({
   items,
+  plan = null,
   numbers,
   matched,
   quality = NO_QUERY,
@@ -175,7 +176,7 @@ export default function RoomScene({
             wantCounts={wantCounts}
           />
           <WantTap stage={stage} active={staged && onWant != null} />
-          <RoomBricks theme={tokens.theme} items={items} />
+          <RoomBricks theme={tokens.theme} items={items} plan={plan} />
           <RoomCamera stage={stage} />
           <HitProxies
             active={!phone && target == null && onTarget != null}
@@ -186,6 +187,7 @@ export default function RoomScene({
           {/* After the camera: a shown case reads the camera's final pose. */}
           <RoomCases
             items={items}
+            plan={plan}
             numbers={numbers}
             matched={matched}
             focus={focus}

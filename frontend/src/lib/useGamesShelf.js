@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { tagMoreLabels } from '../content/tags.js'
 import { spine } from '../content/spine.js'
@@ -22,9 +22,13 @@ import { useSnapshotThenLive } from './useSnapshotThenLive.js'
 const copy = spine.shelf
 const DIM_PREF = 'shelf.public.dim'
 const NO_ITEMS = []
+const NO_TOGGLES = []
 const NO_GAME_FILTER = { ...NO_FILTER, ...noTags('game') }
 // More play styles than a row holds: the commonest show, the rest open.
 const TAG_LIMITS = { play_style: 8 }
+
+// A game I no longer own that I never played: a want, not part of the grid.
+const isWant = (item) => item.wanted && item.status === 'backlog'
 
 /**
  * The games shelf's data and pipeline, shared by every view of it: the
@@ -59,15 +63,23 @@ export function useGamesShelf({ ownedOnly = false } = {}) {
   const itemsRead = useSnapshotThenLive('items')
   const statsRead = useSnapshotThenLive('stats')
   const allItems = itemsRead.data ?? NO_ITEMS
-  const games = allItems.filter((item) => item.type === 'game')
+  const games = useMemo(
+    () => allItems.filter((item) => item.type === 'game'),
+    [allItems],
+  )
   // A game I no longer own (`wanted`: owned_format none) is one of two things.
   // Played (status not backlog) it stays in the Owned grid, marked "No longer
   // own", since it is still part of my history. Unplayed it is a want, and
   // belongs to the Want list. The 3D bookcase holds only what I own.
-  const isWant = (item) => item.wanted && item.status === 'backlog'
-  const ownedItems = games.filter((item) => !item.wanted)
-  const items = ownedOnly ? ownedItems : games.filter((item) => !isWant(item))
-  const wantedItems = games.filter(isWant)
+  const ownedItems = useMemo(
+    () => games.filter((item) => !item.wanted),
+    [games],
+  )
+  const items = useMemo(
+    () => (ownedOnly ? ownedItems : games.filter((item) => !isWant(item))),
+    [ownedOnly, ownedItems, games],
+  )
+  const wantedItems = useMemo(() => games.filter(isWant), [games])
   const stats = statsRead.data
   const failed = itemsRead.failed
   const liveItems = itemsRead.live
@@ -130,7 +142,13 @@ export function useGamesShelf({ ownedOnly = false } = {}) {
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [urlText])
 
-  const dimPref = readShelfPref(DIM_PREF, false)
+  // The stored preference changes only with a choice of `dim`, so it is read
+  // again then, not on every render.
+  const dimPref = useMemo(
+    () => readShelfPref(DIM_PREF, false),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dim],
+  )
   const carried = writeShelfParams(searchParams, { ...state, dimPref })
   useEffect(() => {
     // The newest URL this hook has asked for, or the one on screen.
@@ -142,42 +160,50 @@ export function useGamesShelf({ ownedOnly = false } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, filters, sort, seed, dim, game, at, show])
 
-  const statusCounts = countBy(items, 'status')
   // Numbered over every game, wanted ones included, so filtering never
   // renumbers a card and the number matches the item page's `shelf_number`.
-  const numbers = catalogueNumbers(games)
-  const groups = [
-    {
-      key: 'status',
-      label: copy.groupStatus,
-      options: STATUS_ORDER.map((status) => ({
-        value: status,
-        label: STATUS_LABEL[status],
-        count: statusCounts[status] ?? 0,
-      })),
-    },
-  ]
-  // Curated tags, not IGDB's raw genres: a chip that matches more than half
-  // the shelf narrows nothing, so it is left out (lib/tags.js).
-  groups.push(
-    ...tagChipGroups('game', items, {
-      maxShare: MAX_SHARE,
-      limit: TAG_LIMITS,
-      selected: filters,
-      moreLabel: tagMoreLabels,
-    }),
-  )
-  const platforms = platformGroup(items)
-  if (platforms) groups.push(platforms)
-  const decades = decadeGroup(items)
-  if (decades) groups.push(decades)
-  const studios = studioGroup(items)
-  if (studios) groups.push(studios)
-  const toggles = []
+  const numbers = useMemo(() => catalogueNumbers(games), [games])
+  const groups = useMemo(() => {
+    const statusCounts = countBy(items, 'status')
+    const built = [
+      {
+        key: 'status',
+        label: copy.groupStatus,
+        options: STATUS_ORDER.map((status) => ({
+          value: status,
+          label: STATUS_LABEL[status],
+          count: statusCounts[status] ?? 0,
+        })),
+      },
+    ]
+    // Curated tags, not IGDB's raw genres: a chip that matches more than half
+    // the shelf narrows nothing, so it is left out (lib/tags.js).
+    built.push(
+      ...tagChipGroups('game', items, {
+        maxShare: MAX_SHARE,
+        limit: TAG_LIMITS,
+        selected: filters,
+        moreLabel: tagMoreLabels,
+      }),
+    )
+    const platforms = platformGroup(items)
+    if (platforms) built.push(platforms)
+    const decades = decadeGroup(items)
+    if (decades) built.push(decades)
+    const studios = studioGroup(items)
+    if (studios) built.push(studios)
+    return built
+  }, [items, filters])
   // Every game in the current order, no search or filter: the 3D shelf lays
   // out all of them and dims the ones `visible` leaves out.
-  const ordered = sortItems(items, sort.value, sort.direction, seed)
-  const visible = listFromState(items, { query, filters, sort, seed })
+  const ordered = useMemo(
+    () => sortItems(items, sort.value, sort.direction, seed),
+    [items, sort, seed],
+  )
+  const visible = useMemo(
+    () => listFromState(items, { query, filters, sort, seed }),
+    [items, query, filters, sort, seed],
+  )
   const filtered =
     query.trim() !== '' ||
     Object.keys(NO_FILTER).some((key) => filters[key] !== NO_FILTER[key]) ||
@@ -218,7 +244,7 @@ export function useGamesShelf({ ownedOnly = false } = {}) {
     at,
     setAt,
     groups,
-    toggles,
+    toggles: NO_TOGGLES,
     visible,
     ordered,
     filtered,

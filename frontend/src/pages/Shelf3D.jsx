@@ -97,7 +97,11 @@ export default function Shelf3D() {
       (software && quality.pinned === null))
   const [stage, aspect] = useElementAspect()
   const [preset, setPreset] = useState(null)
-  const counts = presetCounts(ordered)
+  // The flat scene's camera presets and layout: the room does not read either.
+  const counts = useMemo(
+    () => (room ? NO_COUNTS : presetCounts(ordered)),
+    [room, ordered],
+  )
   // The layout holds every game in the current sort, whatever the search and
   // filters say, so a search dims cases in place and never moves one. Keyed on
   // what the layout reads, not on `ordered`'s identity (a fresh array every
@@ -106,9 +110,9 @@ export default function Shelf3D() {
     .map((i) => [i.id, i.platform, i.disc_format, i.status, i.favorite].join())
     .join('|')
   const layout = useMemo(
-    () => layoutShelf(ordered, { aspect }),
+    () => (room ? null : layoutShelf(ordered, { aspect })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [layoutKey, aspect],
+    [room, layoutKey, aspect],
   )
   // The lit cases. A new Set only when the matching ids change, so the memoised
   // scene does not re-render on a hover.
@@ -246,6 +250,7 @@ function WantSource({ room, children }) {
 }
 
 const NO_SECTIONS = []
+const NO_COUNTS = { all: 0, playing: 0, favorites: 0 }
 const NO_ENTRIES = []
 const STAGE_ID = 'shelf3d-stage'
 const LIST_ID = 'shelf3d-list'
@@ -445,7 +450,7 @@ function ShelfBody({
       document.getElementById(STAGE_ID)
     to?.focus()
     wantFocus.current = null
-  })
+  }, [wantShown])
   // Browsing the shelf takes the view away from the room: the want sheet would
   // sit over the bookcase and the pick bar, so it closes (as a pick closes it).
   const closeWantSheet = useCallback(() => setWantOpen(false), [setWantOpen])
@@ -528,8 +533,8 @@ function ShelfBody({
               >
                 {room ? (
                   <RoomScene
-                    layout={layout}
                     items={zoomOff ? ordered : roomItems}
+                    plan={zoomOff ? null : plan}
                     target={target}
                     onTarget={zoomOff ? undefined : pickTarget}
                     sections={sections}

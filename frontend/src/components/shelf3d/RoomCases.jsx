@@ -232,6 +232,8 @@ export function createCaseHandlers({
  * @param {'dark'|'light'} [props.theme] The site theme (the key light's strength).
  * @param {{ current: { amount: number, dist: number } }} [props.focus] Where the
  *   show view's focus pull is written for the post-processing pass (`FocusPull`).
+ * @param {ReturnType<typeof planBookcase>|null} [props.plan] The page's plan for
+ *   these `items`; without it the cases plan their own.
  * @param {ReturnType<import('./useStage.js').createStage>} [props.stage] The
  *   phone stages (#745): the plan and the shelf's bounds are written to it for
  *   the camera, and touch taps on the cases go through it.
@@ -244,6 +246,7 @@ export function createCaseHandlers({
  */
 function RoomCases({
   items,
+  plan: given = null,
   numbers = NO_NUMBERS,
   matched = null,
   dimFinished = false,
@@ -259,8 +262,12 @@ function RoomCases({
   const { hoveredId, selectedId } = useShelfSelectionState()
   const actions = useShelfSelectionActions()
   const key = artKey(items, numbers)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const plan = useMemo(() => planBookcase(items), [key])
+  const own = useMemo(
+    () => (given ? null : planBookcase(items)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [given, key],
+  )
+  const plan = given ?? own
 
   const [rig, setRig] = useState(null)
 

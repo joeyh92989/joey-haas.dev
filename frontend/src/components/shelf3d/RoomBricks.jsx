@@ -15,12 +15,20 @@ import { buildRugBuild } from './room/buildRugBuild.js'
  * cleanup, mount. The canvas renders on demand, so it asks for a frame after
  * mounting. Nothing here is pickable or animates.
  *
- * @param {{ theme?: 'dark'|'light', items?: Array }} props
+ * @param {{ theme?: 'dark'|'light', items?: Array, plan?: object|null }} props
  */
-export default function RoomBricks({ theme = 'dark', items }) {
+export default function RoomBricks({
+  theme = 'dark',
+  items,
+  plan: given = null,
+}) {
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
-  const plan = useMemo(() => (items ? planBookcase(items) : null), [items])
+  const own = useMemo(
+    () => (!given && items ? planBookcase(items) : null),
+    [given, items],
+  )
+  const plan = given ?? own
   const z = plan?.shelfZ
   const topY = plan?.shelfH
   const width = plan?.width
