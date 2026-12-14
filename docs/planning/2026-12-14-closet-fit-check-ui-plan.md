@@ -426,3 +426,9 @@ The finish findings were fixed in `9b5dfb0a`. Task 2's focus-ring state found an
 | 11 | A 429 on a new link clears the old answer, against screen 10 (Opus) | Minor | kept as a deviation: the old answer belongs to another link; a chip re-check still restores it |
 | 12 | The backend's messages say "colour" (Opus) | Minor | out of scope (no backend change in #844): follow-up #1136 |
 | 13 | Dead `answer.price` branch; weak unmount test; a duplicated e2e URL; "inset" in the design-system wording (Opus) | Minor | accepted |
+| 14 | Screenshots: Try again butted against the busy message (screenshot pass) | Minor | accepted: the alert is a wrapping flex row with a gap (`f2df7a8b`) |
+| 15 | Screenshots: "Most often cut by: fits Office" read wrong (screenshot pass) | Minor | accepted: the Insights page's own `cutMost` wording, `“fits Office” cut the most: about 4 pieces a plan.` |
+
+Screenshots: `scratchpad/lane-i-844-shots/` (session scratch, not committed). Five states (link
+empty, read shut, read open, no_photo, busy) at 390 and 1280, dark and light. They match direction
+A apart from the deliberate changes above: the mode order, the colour thumbnail and the cut wording.
