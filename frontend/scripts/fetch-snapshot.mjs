@@ -302,29 +302,42 @@ export async function fetchSnapshot({
     log(`snapshot: ${apiUrl} did not wake in time; building without one`)
     return 'failed'
   }
+  // All snapshots at once: the API is awake, so nothing is gained by queueing.
+  // Each fetch settles to an outcome, and the outcomes are read in the table's
+  // order below, so a required failure and the log lines read as they did when
+  // this ran one at a time.
+  const outcomes = await Promise.all(
+    Object.entries(SNAPSHOTS).map(async ([name, snapshot]) => {
+      try {
+        const text = await getTextWithRetry(
+          fetchImpl,
+          `${apiUrl}${snapshot.path}`,
+          sleep,
+        )
+        const body = JSON.parse(text)
+        if (!snapshot.valid(body)) {
+          throw new Error(`${snapshot.path} returned an unexpected shape`)
+        }
+        return { name, snapshot, body, text }
+      } catch (error) {
+        return { name, snapshot, error }
+      }
+    }),
+  )
   const bodies = {}
   const texts = {}
-  for (const [name, snapshot] of Object.entries(SNAPSHOTS)) {
-    try {
-      const text = await getTextWithRetry(
-        fetchImpl,
-        `${apiUrl}${snapshot.path}`,
-        sleep,
-      )
-      const body = JSON.parse(text)
-      if (!snapshot.valid(body)) {
-        throw new Error(`${snapshot.path} returned an unexpected shape`)
-      }
+  for (const { name, snapshot, body, text, error } of outcomes) {
+    if (!error) {
       bodies[name] = body
       texts[name] = text
-    } catch (error) {
-      if (snapshot.required) {
-        await clearSnapshotFiles(outDir)
-        log(`snapshot: ${error.message}; building without one`)
-        return 'failed'
-      }
-      log(`snapshot: ${error.message}; leaving ${name} out`)
+      continue
     }
+    if (snapshot.required) {
+      await clearSnapshotFiles(outDir)
+      log(`snapshot: ${error.message}; building without one`)
+      return 'failed'
+    }
+    log(`snapshot: ${error.message}; leaving ${name} out`)
   }
   texts[META] = JSON.stringify({ fetched_at: new Date(now()).toISOString() })
   const tmpPaths = []
