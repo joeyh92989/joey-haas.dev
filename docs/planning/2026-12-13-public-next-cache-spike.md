@@ -19,14 +19,14 @@ are never changing, so a "cache hit" is not cheap and cost grows with the librar
 
 A miss is also wasteful. Measured by reading the code (not by profiling):
 
-| Step | File | Reads |
-|---|---|---|
-| `load_next(public=True)` | `next_load.py:107` | `recommendations` (frozen-batch scan, then the rows, then `max(generated_at)` once per kind), all `GAME` `Item` rows (public and private, for taste) |
-| `build_continuing` | `continuing.py` | open runs and journal for the public games |
-| `public_picks` -> `load_public_inputs` | `public_picks.py:96` | every public `Item`, plays, nevers, comic read marks, `load_holds_many` |
-| `public_comic_items` | `public_comics.py:708` | public comic `Item` rows again |
-| `public_holds` | `public_comics.py:699` | `load_holds_many` again |
-| `last_finish`, `catalogue_times` | `public_outputs.py:60`, `next_load.py:207` | one more `Item` and one `CatalogueRun` read |
+| Step                                   | File                                       | Reads                                                                                                                                                |
+| -------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load_next(public=True)`               | `next_load.py:107`                         | `recommendations` (frozen-batch scan, then the rows, then `max(generated_at)` once per kind), all `GAME` `Item` rows (public and private, for taste) |
+| `build_continuing`                     | `continuing.py`                            | open runs and journal for the public games                                                                                                           |
+| `public_picks` -> `load_public_inputs` | `public_picks.py:96`                       | every public `Item`, plays, nevers, comic read marks, `load_holds_many`                                                                              |
+| `public_comic_items`                   | `public_comics.py:708`                     | public comic `Item` rows again                                                                                                                       |
+| `public_holds`                         | `public_comics.py:699`                     | `load_holds_many` again                                                                                                                              |
+| `last_finish`, `catalogue_times`       | `public_outputs.py:60`, `next_load.py:207` | one more `Item` and one `CatalogueRun` read                                                                                                          |
 
 `load_pick_for_me` calls `load_public_inputs` on its own, so `/next` and
 `/pick-for-me` rebuild the same inputs separately on the same visit.
@@ -189,15 +189,15 @@ needed; the migration is additive, so code from before it keeps running against 
 
 ## Risks
 
-| Risk | Mitigation |
-|---|---|
+| Risk                                                                       | Mitigation                                                                                                                                                               |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Trigger misses a table the bodies read, then a changed row is served stale | One contract test lists every table the two bodies query and asserts a trigger exists on each; keep the existing per-table fingerprint tests, rewritten to assert a bump |
-| Schema differs between tests (`create_all`) and production (Alembic) | Attach trigger DDL to metadata so `create_all` installs it; one test asserts the migration and the metadata DDL agree |
-| Revision row lock queues writers | Single row, short transactions today; measure; fallback is a deferred constraint trigger |
-| A new migration number collides with another open PR | Take the next free number at implementation time and rebase |
-| Shared loader leaks a private game title into a body | Loader carries titles only for private games; existing private-key walk in `tests/test_public_outputs.py` plus a new test |
-| Behaviour drift between `/next` and `/pick-for-me` after the loader | Parity test on a fixture: old loaders and new loader produce identical bodies before the old ones are deleted |
-| Triggers fire on the nightly refresh | Statement-level, so one bump per statement; a story acceptance criterion measures the catalogue refresh |
+| Schema differs between tests (`create_all`) and production (Alembic)       | Attach trigger DDL to metadata so `create_all` installs it; one test asserts the migration and the metadata DDL agree                                                    |
+| Revision row lock queues writers                                           | Single row, short transactions today; measure; fallback is a deferred constraint trigger                                                                                 |
+| A new migration number collides with another open PR                       | Take the next free number at implementation time and rebase                                                                                                              |
+| Shared loader leaks a private game title into a body                       | Loader carries titles only for private games; existing private-key walk in `tests/test_public_outputs.py` plus a new test                                                |
+| Behaviour drift between `/next` and `/pick-for-me` after the loader        | Parity test on a fixture: old loaders and new loader produce identical bodies before the old ones are deleted                                                            |
+| Triggers fire on the nightly refresh                                       | Statement-level, so one bump per statement; a story acceptance criterion measures the catalogue refresh                                                                  |
 
 Uncertainty: I did not profile production. The issue's counts (16 subqueries, 14 scans)
 match the code; per-miss and per-view query counts above come from reading it. Whether
@@ -214,6 +214,7 @@ All sub-issues of #960; labels `perf-backend`.
 subqueries that scan seven tables.
 
 **Acceptance criteria**
+
 - [ ] Additive Alembic migration (next free number) adds `public_revision` and
       statement-level `INSERT/UPDATE/DELETE/TRUNCATE` triggers on `items`,
       `recommendations`, `playthroughs`, `play_sessions`, `comic_issues`, `comic_volumes`,
@@ -241,6 +242,7 @@ subqueries that scan seven tables.
 twice, and `/pick-for-me` repeats the public-input load.
 
 **Acceptance criteria**
+
 - [ ] A `PublicNextInputs` frozen dataclass and one `load_public_next_inputs(session, now)`;
       `load_public_next` and `load_pick_for_me` use it and no longer call `load_next`,
       `public_picks`, `public_comic_items` or `public_holds` separately.
@@ -263,6 +265,7 @@ sectioning logic.
 about ten queries in sequence; list loaders load whole `Item` rows for a cover URL.
 
 **Acceptance criteria**
+
 - [ ] The similar strip is computed from a column projection of the other public items;
       the response is unchanged (existing tests plus one comparing old and new output on a
       fixture with linked items and shared genres).

@@ -27,12 +27,12 @@ A scratch copy of `frontend/` at `a14a6bfa` (the repo checkout was not touched, 
 committed). Versions resolved from npm on 2026-12-14: `typescript` 7.0.2,
 `eslint-plugin-jsx-a11y` 6.10.2, `knip` 6.56.0.
 
-| Check | Result |
-|---|---|
-| `eslint-plugin-jsx-a11y` recommended, on `src/` (tests included) | **38 violations in 24 files**, all `jsx-a11y/*`. `no-redundant-roles` 12, `no-noninteractive-tabindex` 9, `no-interactive-element-to-noninteractive-role` 7, `click-events-have-key-events` 3, `img-redundant-alt` 2, `interactive-supports-focus` 2, `no-noninteractive-element-interactions` 2, `no-static-element-interactions` 1. Lint wall time about 9 s for `src/` with the plugin loaded |
-| `knip` default config, `VITE_DAILY_SALT` set | 14 unused files, **142 unused exports** (59 in `src/components`, 41 in `src/lib`, the rest in `e2e/` and `scripts/`), 1 unused dependency (`lucide-react`, no import anywhere in `src`, `scripts` or `e2e`), 1 unused devDependency (`sharp`, imported only by `scripts/project-heroes.mjs`, itself reported unused), 1 duplicate export. About 1 s |
-| `tsc --noEmit`, `allowJs` + `checkJs`, `strict: false`, tests excluded | `src/lib`: 373 errors in 60 of 110 non-test files. `src/lib` + `components` + `layouts`: 1,224 errors in 186 files. All of `src`: 1,461 errors in 224 files. 0.2 to 0.6 s |
-| Same, TypeScript 7 defaults (strict on) | `src/lib`: 1,934 errors, 1,214 of them `TS7006` implicit-any parameters. All of `src`: 6,990 |
+| Check                                                                  | Result                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `eslint-plugin-jsx-a11y` recommended, on `src/` (tests included)       | **38 violations in 24 files**, all `jsx-a11y/*`. `no-redundant-roles` 12, `no-noninteractive-tabindex` 9, `no-interactive-element-to-noninteractive-role` 7, `click-events-have-key-events` 3, `img-redundant-alt` 2, `interactive-supports-focus` 2, `no-noninteractive-element-interactions` 2, `no-static-element-interactions` 1. Lint wall time about 9 s for `src/` with the plugin loaded |
+| `knip` default config, `VITE_DAILY_SALT` set                           | 14 unused files, **142 unused exports** (59 in `src/components`, 41 in `src/lib`, the rest in `e2e/` and `scripts/`), 1 unused dependency (`lucide-react`, no import anywhere in `src`, `scripts` or `e2e`), 1 unused devDependency (`sharp`, imported only by `scripts/project-heroes.mjs`, itself reported unused), 1 duplicate export. About 1 s                                              |
+| `tsc --noEmit`, `allowJs` + `checkJs`, `strict: false`, tests excluded | `src/lib`: 373 errors in 60 of 110 non-test files. `src/lib` + `components` + `layouts`: 1,224 errors in 186 files. All of `src`: 1,461 errors in 224 files. 0.2 to 0.6 s                                                                                                                                                                                                                        |
+| Same, TypeScript 7 defaults (strict on)                                | `src/lib`: 1,934 errors, 1,214 of them `TS7006` implicit-any parameters. All of `src`: 6,990                                                                                                                                                                                                                                                                                                     |
 
 Notes on these numbers:
 
@@ -48,8 +48,7 @@ Notes on these numbers:
   is annotation work, not bugs. I did not triage individual errors, so I cannot say how
   many are real defects; the `BookWall.jsx` `slug` errors are an example of the pattern.
 - **Peer dependency conflict:** `eslint-plugin-jsx-a11y@6.10.2` (the latest tag, last
-  published 2026-11-16) declares `eslint` peer `^3 || ... || ^9`. This repo is on ESLint
-  10. `npm i -D eslint-plugin-jsx-a11y` fails with `ERESOLVE`; with `--legacy-peer-deps`
+  published 2026-11-16) declares `eslint` peer `^3 || ... || ^9`. This repo is on ESLint 10. `npm i -D eslint-plugin-jsx-a11y` fails with `ERESOLVE`; with `--legacy-peer-deps`
   it installs and the recommended ruleset ran correctly under ESLint 10 in my scratch
   copy. CI runs `npm ci`, so the repo would need either an `overrides` entry for the
   plugin's `eslint` peer or `legacy-peer-deps=true` in `.npmrc` (the second weakens every
@@ -69,6 +68,7 @@ Notes on these numbers:
 (or list them under `include`). Start with the files that already pass: about 50 of the
 110 non-test files in `src/lib` have zero errors in the non-strict run. Ratchet by adding
 files, never by editing existing code in bulk.
+
 - Cost: one dev dependency (`typescript`), a `tsconfig.check.json`, one CI step of well
   under a second to a few seconds on this scope. No build or test change; Vite and Vitest
   ignore it.
@@ -79,6 +79,7 @@ files, never by editing existing code in bulk.
 
 **B. Incremental TypeScript.** `tsconfig.json` with `allowJs: true`, `strict: true`; new
 and refactored files become `.ts`/`.tsx`; `.jsx` pages are not converted in bulk.
+
 - Cost: `typescript` plus `@types/react`, `@types/node`, a `tsc` CI step, Vite/Vitest
   already handle `.ts`/`.tsx`. ESLint needs `typescript-eslint` to parse `.ts` (a second
   new dependency, with its own ESLint 10 peer range to verify). Conventions (`strict`,
@@ -153,15 +154,15 @@ rewrite").
 
 ## Risks
 
-| Risk | Mitigation |
-|---|---|
-| jsx-a11y peer range excludes ESLint 10 | `overrides` for the plugin's peer, pin the version, note it in the README; revisit when the plugin updates or if `typescript-eslint`-style ESLint 10 support appears |
-| a11y "fixes" change behavior or break e2e axe runs | Fix per rule in separate commits, run `npm test` and the e2e a11y spec; where `tabIndex` on a scroll region is deliberate, disable that line with a reason |
-| knip false positives (dynamic imports, prerender scripts, Vite plugins) | Declare entries in `knip.json`; review each deletion; gate files and deps before exports |
-| The `typecheck` allowlist stalls and gives a false sense of coverage | Report the checked-file count in the CI step output; the story for growing it is separate |
-| TypeScript 7 differs from tooling expectations (`baseUrl` removed, strict default) | Use `paths` only, set options explicitly in `tsconfig.check.json` rather than relying on defaults |
-| `typescript-eslint` ESLint 10 support unverified | Not needed for A; verify before approving the option-B story |
-| `knip` needs `VITE_DAILY_SALT` | Set it in the CI step as the build step does |
+| Risk                                                                               | Mitigation                                                                                                                                                           |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| jsx-a11y peer range excludes ESLint 10                                             | `overrides` for the plugin's peer, pin the version, note it in the README; revisit when the plugin updates or if `typescript-eslint`-style ESLint 10 support appears |
+| a11y "fixes" change behavior or break e2e axe runs                                 | Fix per rule in separate commits, run `npm test` and the e2e a11y spec; where `tabIndex` on a scroll region is deliberate, disable that line with a reason           |
+| knip false positives (dynamic imports, prerender scripts, Vite plugins)            | Declare entries in `knip.json`; review each deletion; gate files and deps before exports                                                                             |
+| The `typecheck` allowlist stalls and gives a false sense of coverage               | Report the checked-file count in the CI step output; the story for growing it is separate                                                                            |
+| TypeScript 7 differs from tooling expectations (`baseUrl` removed, strict default) | Use `paths` only, set options explicitly in `tsconfig.check.json` rather than relying on defaults                                                                    |
+| `typescript-eslint` ESLint 10 support unverified                                   | Not needed for A; verify before approving the option-B story                                                                                                         |
+| `knip` needs `VITE_DAILY_SALT`                                                     | Set it in the CI step as the build step does                                                                                                                         |
 
 I did not verify `typescript-eslint`'s ESLint 10 peer range or the plugin's behavior on
 every file; the 38 count is one run of the recommended preset on `src/` only (not `e2e/`
@@ -192,6 +193,7 @@ All sub-issues of #964; labels `code-hygiene`.
 **Problem.** No static accessibility check; 38 existing violations in 24 files.
 
 **Acceptance criteria**
+
 - [ ] `eslint-plugin-jsx-a11y` pinned, with an `overrides` entry for its ESLint peer range;
       `npm ci` succeeds clean.
 - [ ] `jsxA11y.flatConfigs.recommended` applied to `src/**/*.{js,jsx}`, with
@@ -212,6 +214,7 @@ the 24 files the plugin reports.
 files are unused today.
 
 **Acceptance criteria**
+
 - [ ] `knip` pinned, `knip.json` declares the entries (`e2e/**`, `scripts/**`, Playwright
       configs, vite plugins, test files) so reported items are real.
 - [ ] `npm run knip` runs with `VITE_DAILY_SALT` set; CI step added to `frontend-checks`.
@@ -231,6 +234,7 @@ Python tooling.
 **Problem.** Once dead exports are removed, nothing stops them returning.
 
 **Acceptance criteria**
+
 - [ ] After #996 lands, `knip` fails on unused exports, or on any count above a recorded
       baseline that can only decrease.
 - [ ] Intentional exports (public test helpers) are marked in config, not ignored globally.
@@ -246,6 +250,7 @@ Blocked by story 2 and #996.
 unnoticed.
 
 **Acceptance criteria**
+
 - [ ] `typescript` added; `frontend/tsconfig.check.json` with `allowJs`, `checkJs: false`,
       `noEmit`, `paths` for `@/*` (no `baseUrl`; `jsconfig.json` `baseUrl` removed and the
       editor/Vite alias confirmed), explicit options not defaults.
@@ -268,6 +273,7 @@ props, `typescript-eslint`.
 (`lib` must not import UI) are unenforced and already broken twice.
 
 **Acceptance criteria**
+
 - [ ] ESLint `no-restricted-imports` patterns forbid `src/lib/**` importing `components/`
       or `pages/`, and `src/components/**` importing `pages/`; the two current violations
       (`lib/intake.js`, `components/FlaggedRoute.jsx`) are fixed or listed as explicit
