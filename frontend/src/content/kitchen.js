@@ -18,7 +18,7 @@ export function recipeBySlug(slug) {
 
 export const kitchen = {
   title: 'Kitchen',
-  lede: 'Recipes I cook from, with a scale, a unit switch and a cook mode.',
+  lede: 'Recipes I cook at home, scaled and converted on the page.',
   headTitle: 'Kitchen · Joey Haas',
   recipeHeadTitle: (/** @type {string} */ title) =>
     `${title} · Kitchen · Joey Haas`,
@@ -31,7 +31,11 @@ export const kitchen = {
   scaleLabel: 'Scale',
   unitsLabel: 'Units',
   cookModeLabel: 'Cook mode',
-  scales: ['0.5×', '1×', '2×'],
+  scales: [
+    { factor: 0.5, label: '0.5×' },
+    { factor: 1, label: '1×' },
+    { factor: 2, label: '2×' },
+  ],
   imperial: 'Imperial',
   metric: 'Metric',
   wakeLockNote: 'Your browser couldn’t keep the screen awake.',
@@ -39,7 +43,6 @@ export const kitchen = {
     `${done} of ${total} steps done`,
   startOver: 'Start over',
   step: (/** @type {number} */ n) => `Step ${n}`,
-  timer: (/** @type {number} */ min) => `${min} min`,
   ingredients: 'Ingredients',
   steps: 'Steps',
   notes: 'Notes',

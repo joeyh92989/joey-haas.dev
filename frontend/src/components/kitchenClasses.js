@@ -4,9 +4,11 @@
 /** The ingredients list: no bullets, no indent. */
 export const KITCHEN_LIST = 'm-0 list-none p-0'
 
+/** The ingredient groups, spaced apart. */
+export const KITCHEN_GROUPS = 'grid gap-6'
+
 /** An ingredient group's `h3`: the serif, a step under the section head. */
-export const KITCHEN_GROUP_HEAD =
-  'mt-6 mb-1 font-heading text-lg font-medium first:mt-0'
+export const KITCHEN_GROUP_HEAD = 'm-0 mb-1 font-heading text-lg font-medium'
 
 /** One ingredient row: amount column, then the item (the `/now` ledger row). */
 export const KITCHEN_ING_ROW =
@@ -25,8 +27,13 @@ export const KITCHEN_STEP_LIST = 'm-0 list-none p-0'
 /** One step: a hairline under it, spaced like a ledger row. */
 export const KITCHEN_STEP_ROW = 'border-b border-line-card py-3'
 
-/** A checked step: the words in `--text-2` with a line-through, on the `li`. */
-export const KITCHEN_STEP_DONE = 'text-muted-foreground line-through'
+/** A step's text colour by state, on the `li`: ink until ticked, then
+ *  `--text-2` with a line-through (the body is `--text-2`, so the open state
+ *  names its colour). */
+export const KITCHEN_STEP_STATE = {
+  open: 'text-foreground',
+  done: 'text-muted-foreground line-through',
+}
 
 /** The "Step N" and timer line above a step's text. */
 export const KITCHEN_STEP_MARKS =
@@ -59,7 +66,7 @@ export const KITCHEN_CARD_TITLE =
 
 /** The title link: underlined in the accent, `::after` makes the card the target. */
 export const KITCHEN_CARD_LINK =
-  "text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-ring"
+  "outline-none text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-ring"
 
 /** The card summary: muted, no outer margin. */
 export const KITCHEN_CARD_SUMMARY = 'm-0 text-muted-foreground'
@@ -77,5 +84,16 @@ export const KITCHEN_STATUS = 'muted mt-2 mb-0'
 export const KITCHEN_PROGRESS_BAR =
   'mb-2 flex flex-wrap items-center justify-between gap-3'
 
-/** The notes list: plain bullets in the reading column. */
-export const KITCHEN_NOTES = 'pl-5'
+/** The Start over button while there is nothing to clear: it stays focusable. */
+export const KITCHEN_DISABLED =
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-55'
+
+/** The page header's room below the title block. */
+export const KITCHEN_HEADER = 'mb-6'
+
+/** The header's lede: a gap under the h1, reading width. */
+export const KITCHEN_LEDE =
+  'm-0 mt-2 max-w-[min(45rem,68ch)] text-muted-foreground'
+
+/** The Cook mode step content: shrinks and breaks a long word. */
+export const KITCHEN_COOK_CONTENT = 'min-w-0 flex-1 [overflow-wrap:anywhere]'

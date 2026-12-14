@@ -8,6 +8,7 @@ import RecipeSteps from './RecipeSteps.jsx'
 const STEPS = [
   { id: 'heat', text: 'Heat the oven.' },
   { id: 'bake', text: 'Bake until golden.', timerMin: 22 },
+  { id: 'rest', text: 'Rest.', timerMin: 75 },
 ]
 
 describe('RecipeSteps', () => {
@@ -23,12 +24,43 @@ describe('RecipeSteps', () => {
     expect(screen.getByText('Step 1')).toBeInTheDocument()
     expect(screen.getByText('Step 2')).toBeInTheDocument()
     expect(screen.getByText('22 min')).toBeInTheDocument()
-    expect(screen.getAllByText(/min$/)).toHaveLength(1)
+    expect(screen.getAllByText(/min$/)).toHaveLength(2)
+    expect(screen.getByText('1 hr 15 min')).toBeInTheDocument()
     expect(screen.getByText('Bake until golden.')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).toBeNull()
-    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
     expect(container.querySelector('ol.kitchen-steps')).not.toBeNull()
-    expect(container.querySelectorAll('li.kitchen-step')).toHaveLength(2)
+    expect(container.querySelectorAll('li.kitchen-step')).toHaveLength(3)
+  })
+
+  it('separates label, timer and text with whitespace', () => {
+    const { container } = render(
+      <RecipeSteps
+        steps={STEPS}
+        cook={false}
+        checked={new Set()}
+        onToggle={() => {}}
+      />,
+    )
+    expect(container.querySelectorAll('li')[1].textContent).toMatch(
+      /^Step 2 22 min Bake until golden\.$/,
+    )
+  })
+
+  it('colours unticked step text foreground and ticked muted', () => {
+    const { container } = render(
+      <RecipeSteps
+        steps={STEPS}
+        cook
+        checked={new Set(['bake'])}
+        onToggle={() => {}}
+      />,
+    )
+    const [heat, bake] = container.querySelectorAll('li.kitchen-step')
+    expect(heat).toHaveClass('text-foreground')
+    expect(heat).not.toHaveClass('text-muted-foreground', 'line-through')
+    expect(bake).toHaveClass('text-muted-foreground', 'line-through')
+    expect(bake).not.toHaveClass('text-foreground')
   })
 
   it('names each Cook mode checkbox by its step text and keeps label and mark', () => {

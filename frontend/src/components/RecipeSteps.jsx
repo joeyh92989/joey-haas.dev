@@ -1,11 +1,13 @@
 import { kitchen } from '../content/kitchen.js'
+import { minutes } from '../lib/kitchen.js'
 import {
   KITCHEN_CHECKBOX,
+  KITCHEN_COOK_CONTENT,
   KITCHEN_COOK_ROW,
-  KITCHEN_STEP_DONE,
   KITCHEN_STEP_LIST,
   KITCHEN_STEP_MARKS,
   KITCHEN_STEP_ROW,
+  KITCHEN_STEP_STATE,
   KITCHEN_STEP_TEXT,
 } from './kitchenClasses.js'
 
@@ -28,15 +30,20 @@ export default function RecipeSteps({ steps, cook, checked, onToggle }) {
           <span className={KITCHEN_STEP_MARKS}>
             <span>{kitchen.step(i + 1)}</span>
             {step.timerMin != null && (
-              <span>{kitchen.timer(step.timerMin)}</span>
+              <>
+                {' '}
+                <span>{minutes(step.timerMin)}</span>
+              </>
             )}
           </span>
         )
         if (!cook) {
           return (
-            <li key={step.id} className={`kitchen-step ${KITCHEN_STEP_ROW}`}>
-              {marks}
-              <p className={KITCHEN_STEP_TEXT}>{step.text}</p>
+            <li
+              key={step.id}
+              className={`kitchen-step ${KITCHEN_STEP_ROW} ${KITCHEN_STEP_STATE.open}`}
+            >
+              {marks} <p className={KITCHEN_STEP_TEXT}>{step.text}</p>
             </li>
           )
         }
@@ -44,7 +51,7 @@ export default function RecipeSteps({ steps, cook, checked, onToggle }) {
         return (
           <li
             key={step.id}
-            className={`kitchen-step ${KITCHEN_STEP_ROW}${done ? ` kitchen-step-done ${KITCHEN_STEP_DONE}` : ''}`}
+            className={`kitchen-step ${KITCHEN_STEP_ROW}${done ? ` kitchen-step-done ${KITCHEN_STEP_STATE.done}` : ` ${KITCHEN_STEP_STATE.open}`}`}
           >
             <label className={KITCHEN_COOK_ROW}>
               <input
@@ -53,9 +60,8 @@ export default function RecipeSteps({ steps, cook, checked, onToggle }) {
                 checked={done}
                 onChange={() => onToggle(step.id)}
               />
-              <span>
-                {marks}
-                <span className="block">{step.text}</span>
+              <span className={KITCHEN_COOK_CONTENT}>
+                {marks} <span className="block">{step.text}</span>
               </span>
             </label>
           </li>

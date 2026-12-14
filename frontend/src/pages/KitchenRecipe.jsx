@@ -9,12 +9,17 @@ import { Card } from '../components/ui/card.jsx'
 import {
   KITCHEN_CHIPS,
   KITCHEN_CONTROLS,
-  KITCHEN_NOTES,
+  KITCHEN_DISABLED,
+  KITCHEN_HEADER,
+  KITCHEN_LEDE,
   KITCHEN_PROGRESS_BAR,
   KITCHEN_STATUS,
 } from '../components/kitchenClasses.js'
+import { PAGE_WRAP } from '../components/detailClasses.js'
+import { PROSE_H2 } from '../components/proseClasses.js'
 import {
   CTL_LABEL,
+  PROSE_LIST,
   CTL_ROW_WIDE,
   PRESSED_FILL,
 } from '../components/shelfClasses.js'
@@ -25,7 +30,6 @@ import { usePageTitle } from '../lib/usePageTitle.js'
 import { useWakeLock } from '../lib/useWakeLock.js'
 import NotFound from './NotFound.jsx'
 
-const FACTORS = [0.5, 1, 2]
 const SYSTEMS = [
   { value: 'imperial', label: kitchen.imperial },
   { value: 'metric', label: kitchen.metric },
@@ -92,8 +96,10 @@ function RecipeView({ recipe }) {
   const makes = servingsAt(recipe.servings, factor)
 
   return (
-    <section className="kitchen">
+    <section className={`kitchen ${PAGE_WRAP}`}>
       <PageHeader
+        className={KITCHEN_HEADER}
+        ledeClassName={KITCHEN_LEDE}
         trail={[
           { label: kitchen.breadcrumbRoot, to: '/kitchen' },
           { label: title },
@@ -112,9 +118,13 @@ function RecipeView({ recipe }) {
       </StatTiles>
       <Card className={KITCHEN_CONTROLS} data-print="hide">
         <ChipRow label={kitchen.scaleLabel}>
-          {FACTORS.map((f, i) => (
-            <Chip key={f} pressed={factor === f} onClick={() => setFactor(f)}>
-              {kitchen.scales[i]}
+          {kitchen.scales.map((s) => (
+            <Chip
+              key={s.factor}
+              pressed={factor === s.factor}
+              onClick={() => setFactor(s.factor)}
+            >
+              {s.label}
             </Chip>
           ))}
         </ChipRow>
@@ -129,44 +139,51 @@ function RecipeView({ recipe }) {
             </Chip>
           ))}
         </ChipRow>
-        <ChipRow label={kitchen.cookModeLabel}>
-          <Chip
-            pressed={cook}
-            onClick={() => setCook((on) => !on)}
-            className={PRESSED_FILL}
-          >
+        <div className={CTL_ROW_WIDE}>
+          <span aria-hidden="true" className={CTL_LABEL}>
             {kitchen.cookModeLabel}
-          </Chip>
-        </ChipRow>
+          </span>
+          <div className={KITCHEN_CHIPS}>
+            <Chip
+              pressed={cook}
+              onClick={() => setCook((on) => !on)}
+              className={PRESSED_FILL}
+            >
+              {kitchen.cookModeLabel}
+            </Chip>
+          </div>
+        </div>
       </Card>
       <p role="status" className={KITCHEN_STATUS} data-print="hide">
         {cook && (!supported || error) ? kitchen.wakeLockNote : ''}
       </p>
 
-      <h2>{kitchen.ingredients}</h2>
+      <h2 className={PROSE_H2}>{kitchen.ingredients}</h2>
       <IngredientList
         ingredients={recipe.ingredients}
         factor={/** @type {0.5 | 1 | 2} */ (factor)}
         system={/** @type {'imperial' | 'metric'} */ (system)}
       />
 
-      <h2>{kitchen.steps}</h2>
-      {cook && (
-        <div className={KITCHEN_PROGRESS_BAR} data-print="hide">
-          <p role="status" className="m-0">
-            {kitchen.progress(done, steps.length)}
-          </p>
+      <h2 className={PROSE_H2}>{kitchen.steps}</h2>
+      <div className={KITCHEN_PROGRESS_BAR} data-print="hide">
+        <p role="status" className="m-0">
+          {cook ? kitchen.progress(done, steps.length) : ''}
+        </p>
+        {cook && (
           <Button
             variant="outline"
             size="sm"
-            className="tap-phone"
-            disabled={done === 0}
-            onClick={reset}
+            className={`tap-phone ${KITCHEN_DISABLED}`}
+            aria-disabled={done === 0}
+            onClick={() => {
+              if (done > 0) reset()
+            }}
           >
             {kitchen.startOver}
           </Button>
-        </div>
-      )}
+        )}
+      </div>
       <RecipeSteps
         steps={steps}
         cook={cook}
@@ -176,8 +193,8 @@ function RecipeView({ recipe }) {
 
       {recipe.notes?.length > 0 && (
         <>
-          <h2>{kitchen.notes}</h2>
-          <ul className={KITCHEN_NOTES}>
+          <h2 className={PROSE_H2}>{kitchen.notes}</h2>
+          <ul role="list" className={PROSE_LIST}>
             {recipe.notes.map((n) => (
               <li key={n}>{n}</li>
             ))}

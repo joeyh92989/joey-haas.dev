@@ -50,6 +50,8 @@ const flush = () => act(async () => {})
 const chip = (name) => screen.getByRole('button', { name })
 const flourRow = () => screen.getByText('all-purpose flour').closest('li')
 const cookToggle = () => chip('Cook mode')
+const makesTile = () => screen.getByText('Makes').parentElement
+const wakeStatus = () => screen.getByText(/couldn’t keep the screen awake/)
 
 beforeEach(() => {
   sessionStorage.clear()
@@ -78,12 +80,12 @@ describe('KitchenRecipe', () => {
     renderRecipe()
     expect(chip('1×')).toHaveAttribute('aria-pressed', 'true')
     expect(flourRow()).toHaveTextContent('1 cup')
-    expect(screen.getByText('8')).toBeInTheDocument()
+    expect(within(makesTile()).getByText('8')).toBeInTheDocument()
     fireEvent.click(chip('2×'))
     expect(chip('2×')).toHaveAttribute('aria-pressed', 'true')
     expect(chip('1×')).toHaveAttribute('aria-pressed', 'false')
     expect(flourRow()).toHaveTextContent('2 cups')
-    expect(screen.getByText('16')).toBeInTheDocument()
+    expect(within(makesTile()).getByText('16')).toBeInTheDocument()
   })
 
   it('keeps the pressed chip pressed when pressed again', () => {
@@ -104,8 +106,33 @@ describe('KitchenRecipe', () => {
 
   it('names each chip row by its visible label', () => {
     renderRecipe()
-    for (const name of ['Scale', 'Units', 'Cook mode'])
+    for (const name of ['Scale', 'Units'])
       expect(screen.getByRole('group', { name })).toBeInTheDocument()
+  })
+
+  it('announces Cook mode once: the button carries the name, no group', () => {
+    renderRecipe()
+    expect(screen.queryByRole('group', { name: 'Cook mode' })).toBeNull()
+    expect(screen.getAllByText('Cook mode')).toHaveLength(2)
+    const label = screen
+      .getAllByText('Cook mode')
+      .find((el) => el.tagName !== 'BUTTON')
+    expect(label).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('mounts the progress status before Cook mode turns on', async () => {
+    renderRecipe()
+    const before = screen.getAllByRole('status')
+    expect(before).toHaveLength(2)
+    expect(before.every((el) => el.textContent === '')).toBe(true)
+    fireEvent.click(cookToggle())
+    await flush()
+    const after = screen.getAllByRole('status')
+    expect(after).toHaveLength(2)
+    expect(before.every((el) => after.includes(el))).toBe(true)
+    expect(
+      after.some((el) => /^0 of \d+ steps done$/.test(el.textContent)),
+    ).toBe(true)
   })
 
   it('Cook mode toggles, shows checkboxes and holds the wake lock', async () => {
@@ -119,7 +146,10 @@ describe('KitchenRecipe', () => {
       recipeBySlug(CORN).steps.length,
     )
     expect(request).toHaveBeenCalledWith('screen')
-    expect(screen.getByRole('button', { name: 'Start over' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Start over' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
   })
 
   it('releases the sentinel when Cook mode goes off', async () => {
@@ -162,10 +192,15 @@ describe('KitchenRecipe', () => {
     )
     renderRecipe()
     await flush()
-    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    const startOver = screen.getByRole('button', { name: 'Start over' })
+    startOver.focus()
+    fireEvent.click(startOver)
     expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked()
     expect(sessionStorage.getItem(`kitchen:steps:${CORN}`)).toBeNull()
-    expect(screen.getByRole('button', { name: 'Start over' })).toBeDisabled()
+    expect(startOver).toHaveAttribute('aria-disabled', 'true')
+    expect(document.activeElement).toBe(startOver)
+    fireEvent.click(startOver)
+    expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked()
   })
 
   it('does not count a stale stored step id', async () => {
@@ -184,13 +219,10 @@ describe('KitchenRecipe', () => {
   it('says so when there is no wake lock, and Cook mode still works', async () => {
     delete navigator.wakeLock
     renderRecipe()
-    const status = () => screen.getAllByRole('status')[0]
-    expect(status()).toBeEmptyDOMElement()
+    expect(screen.queryByText(/couldn’t keep the screen awake/)).toBeNull()
     fireEvent.click(cookToggle())
     await flush()
-    expect(status()).toHaveTextContent(
-      'Your browser couldn’t keep the screen awake.',
-    )
+    expect(wakeStatus()).toHaveAttribute('role', 'status')
     expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0)
   })
 
@@ -243,7 +275,7 @@ describe('KitchenRecipe', () => {
   it('reads 1 bowl for the noodles at 0.5x', () => {
     renderRecipe(NOODLES)
     fireEvent.click(chip('0.5×'))
-    const makes = screen.getByText('Makes').closest('div, dl > *')
+    const makes = makesTile()
     expect(within(makes).getByText('1')).toBeInTheDocument()
     expect(within(makes).getByText('bowl')).toBeInTheDocument()
   })

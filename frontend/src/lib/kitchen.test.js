@@ -103,10 +103,11 @@ describe('ingredientGroups', () => {
     const b = { group: 'Wet', item: 'b' }
     const c = { group: 'Dry', item: 'c' }
     const d = { item: 'd' }
-    expect(ingredientGroups([a, b, c, d])).toEqual([
+    const e = { group: '', item: 'e' }
+    expect(ingredientGroups([a, b, c, d, e])).toEqual([
       { group: 'Dry', items: [a, c] },
       { group: 'Wet', items: [b] },
-      { group: null, items: [d] },
+      { group: null, items: [d, e] },
     ])
   })
 })

@@ -92,7 +92,7 @@ export function ingredientGroups(ingredients) {
   /** @type {Map<string | null, T[]>} */
   const groups = new Map()
   for (const ing of ingredients) {
-    const key = ing.group ?? null
+    const key = ing.group || null
     const items = groups.get(key)
     if (items) items.push(ing)
     else groups.set(key, [ing])

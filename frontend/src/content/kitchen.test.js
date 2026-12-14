@@ -28,7 +28,6 @@ describe('kitchen words', () => {
     )
     expect(kitchen.progress(2, 4)).toBe('2 of 4 steps done')
     expect(kitchen.step(3)).toBe('Step 3')
-    expect(kitchen.timer(22)).toBe('22 min')
     expect(kitchen.startOver).toBe('Start over')
   })
 })

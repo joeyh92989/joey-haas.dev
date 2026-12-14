@@ -85,7 +85,7 @@ describe('IngredientList', () => {
     const lemon = harissa.ingredients.find((i) => i.unit === 'whole')
     const li = row(lemon.item)
     expect(li.firstElementChild).toHaveTextContent(/^1$/)
-    expect(li).toHaveTextContent(`1${lemon.item}`)
+    expect(li).toHaveTextContent(`1 ${lemon.item}`)
     expect(row('chickpeas')).toHaveTextContent(
       'chickpeas, 15 oz, drained and patted dry',
     )
@@ -122,6 +122,17 @@ describe('IngredientList', () => {
       />,
     )
     expect(screen.queryByRole('heading')).toBeNull()
+  })
+
+  it('spaces the groups apart in one wrapper', () => {
+    const { container } = render(
+      <IngredientList ingredients={FIXTURE} factor={1} system="imperial" />,
+    )
+    const heads = screen.getAllByRole('heading', { level: 3 })
+    expect(heads[0].parentElement.parentElement).toBe(
+      heads[1].parentElement.parentElement,
+    )
+    expect(container.querySelector('h3.first\\:mt-0')).toBeNull()
   })
 
   it('carries the print hook and has no axe violations', async () => {

@@ -9,7 +9,9 @@ import {
   KITCHEN_CARD_LINK,
   KITCHEN_CARD_SUMMARY,
   KITCHEN_CARD_TITLE,
+  KITCHEN_HEADER,
   KITCHEN_INDEX_LIST,
+  KITCHEN_LEDE,
 } from '../components/kitchenClasses.js'
 import { kitchen, recipes } from '../content/kitchen.js'
 import { minutes, recipePath, tagCounts, tagWord } from '../lib/kitchen.js'
@@ -30,7 +32,12 @@ export default function Kitchen() {
 
   return (
     <section className="kitchen">
-      <PageHeader title={kitchen.title} lede={kitchen.lede} />
+      <PageHeader
+        className={KITCHEN_HEADER}
+        title={kitchen.title}
+        lede={kitchen.lede}
+        ledeClassName={KITCHEN_LEDE}
+      />
       <div data-print="hide">
         <FilterChips
           labelled
