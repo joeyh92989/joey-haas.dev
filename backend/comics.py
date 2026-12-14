@@ -759,31 +759,6 @@ async def sync_marks(
     return MarksResult(len(plan), added, changed, removed)
 
 
-def mark_mismatches(
-    rows: Iterable[tuple[int, bool, bool, bool]],
-    issues_owned: str | None,
-    issues_skipped: str | None,
-    editions: Sequence[dict] | None,
-    read_to: int | None,
-) -> list[int]:
-    """The numbers where the stored marks `rows` ((number, owned, read,
-    skipped) of every row of the series) disagree with what the ranges say
-    (`editions` is the owned volumes' `held_ranges`),
-    worked out from `series_from_row` as the readers do rather than from
-    `mark_plan`, so the two derivations check each other."""
-    series = series_from_row(
-        0, "", None, issues_owned, issues_skipped, editions, read_to, None, True, False
-    )
-    # Read is per book from 5c, so only ownership and skips are compared,
-    # and a read mark on a book that is not owned (a stray) is a mismatch.
-    expected = {n: (True, False, False) for n in series.owned}
-    expected.update({n: (False, True, False) for n in series.skipped - series.owned})
-    stored = {n: (o, s, r and not o) for n, o, r, s in rows if o or r or s}
-    return sorted(
-        n for n in expected.keys() | stored.keys() if expected.get(n) != stored.get(n)
-    )
-
-
 # --- One book's mark (5c) ----------------------------------------------------
 
 MARK_STATES = ("missing", "owned", "read")

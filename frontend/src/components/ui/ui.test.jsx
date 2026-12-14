@@ -9,7 +9,6 @@ import { buttonVariants } from './button-variants.js'
 import { CARD_SHELL } from './card-classes.js'
 import { Card, CardContent, CardHeader, CardTitle } from './card.jsx'
 import { Input } from './input.jsx'
-import { Separator } from './separator.jsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs.jsx'
 
 // jsdom has no stylesheet for utilities, so these pin the look by class: the
@@ -196,15 +195,6 @@ describe('Tabs', () => {
     expect(cls).toContain('after:h-[3px]')
     expect(cls).toContain('after:bg-primary')
     expect(cls).not.toMatch(GENERATED_LOOK)
-  })
-})
-
-describe('Separator', () => {
-  it('is a 1px rule on the line colour', () => {
-    render(<Separator data-testid="rule" />)
-    const rule = screen.getByTestId('rule')
-    expect(rule.className).toContain('bg-border')
-    expect(rule).toHaveAttribute('role', 'separator')
   })
 })
 
