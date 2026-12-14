@@ -59,8 +59,8 @@ export const THEMES = {
  */
 export const LAMP_LIGHT_ON = { lampI: 30, shade: 0.85, bulb: 1.4 }
 
-/** The lamp's levels when it is off, in both themes. */
-const LAMP_OFF = { lampI: 0, shade: 0, bulb: 0.1 }
+/** The lamp's levels when it is off, in both themes (the light theme's own look). */
+export const LAMP_OFF = { lampI: 0, shade: 0.12, bulb: 0.1 }
 
 /**
  * The lamp's `{ lampI, shade, bulb }` for a `THEMES` entry: on is the theme's
@@ -72,9 +72,9 @@ export function lampLevels(theme, lampOn) {
   return { lampI: theme.lampI, shade: theme.shade, bulb: theme.bulb }
 }
 
-/** The theme's own lamp values: what the room was before the switch existed. */
-export function themeLamp(theme) {
-  return { lampI: theme.lampI, shade: theme.shade, bulb: theme.bulb }
+/** The lamp's fade scalar when nothing was chosen: dark is on (1), light is off (0). */
+export function lampDefault(theme) {
+  return theme.lampI > 0 ? 1 : 0
 }
 
 /** Sets the bulb's (unlit, not tone-mapped) colour from its `bulb` level. */

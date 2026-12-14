@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { LAMP_LIGHT_ON, THEMES, lampLevels } from './lighting.js'
+import { LAMP_LIGHT_ON, LAMP_OFF, THEMES, lampLevels } from './lighting.js'
 import {
   MOTES,
   breathAt,
@@ -157,7 +157,7 @@ describe('createLightMotion', () => {
       const on = lampLevels(THEMES.light, true)
       expect(lamp.intensity).toBeCloseTo(on.lampI * 0.5 * breathAt(3.1))
       expect(shade.material.emissiveIntensity).toBeCloseTo(
-        on.shade * 0.5 * breathAt(3.1),
+        ((on.shade + LAMP_OFF.shade) / 2) * breathAt(3.1),
       )
     })
 

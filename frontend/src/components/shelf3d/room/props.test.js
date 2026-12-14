@@ -139,7 +139,9 @@ describe('buildProps', () => {
       Math.max(0.5, lampLevels(THEMES.dark, true).bulb),
     )
     built.setTheme(THEMES.light)
-    expect(bulb.material.color.r).toBeCloseTo(Math.max(0.5, THEMES.light.bulb))
+    expect(bulb.material.color.r).toBeCloseTo(
+      Math.max(0.5, lampLevels(THEMES.light, false).bulb),
+    )
   })
 
   it('has no screen mesh: that is CrtScreen, the only pick target', () => {

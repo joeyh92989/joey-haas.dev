@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   KEY_INTENSITY,
   LAMP_LIGHT_ON,
+  LAMP_OFF,
   THEMES,
   buildKeyLight,
   lampLevels,
@@ -19,9 +20,10 @@ describe('lampLevels', () => {
     for (const theme of [THEMES.dark, THEMES.light]) {
       expect(lampLevels(theme, false)).toEqual({
         lampI: 0,
-        shade: 0,
+        shade: 0.12,
         bulb: 0.1,
       })
+      expect(LAMP_OFF).toEqual(lampLevels(theme, false))
     }
   })
 })

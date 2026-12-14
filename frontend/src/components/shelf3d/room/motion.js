@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { lampLevels, setBulbColor, themeLamp } from './lighting.js'
+import { lampDefault, lampLevels, setBulbColor } from './lighting.js'
 import { makeCanvas, rng } from './tracker.js'
 
 /**
@@ -109,7 +109,7 @@ export function tvFlickerAt(t) {
  * `show` (0 to 1) is the show view's pull: the TV light dims as it grows.
  * `lamp` (0 to 1) is the switch's fade position: 0 is the off levels, 1 the
  * on levels (`lampLevels`), blended linearly, then the lamp light and shade
- * breathe. Left out, the theme's own values are written (dark on, light off, as before the switch). Intensities
+ * breathe. It defaults to `lampDefault(theme)` (dark on, light off), the room as it was before the switch. Intensities
  * only, never `visible`, so no shader recompiles.
  */
 export function createLightMotion() {
@@ -131,23 +131,16 @@ export function createLightMotion() {
   }
   const byName = (name) => (o) => o.name === name
   return {
-    apply(scene, theme, t, show = 0, lamp) {
+    apply(scene, theme, t, show = 0, lamp = lampDefault(theme)) {
       // the lamp's light shares its name with the prop group, so match isLight
       const light = find(
         scene,
         'lampLight',
         (o) => o.isLight && o.name === 'lamp',
       )
-      let mix
-      if (lamp === undefined) {
-        // no switch position: the theme's own values (dark on, light off)
-        const own = themeLamp(theme)
-        mix = (k) => own[k]
-      } else {
-        const on = lampLevels(theme, true)
-        const off = lampLevels(theme, false)
-        mix = (k) => off[k] + (on[k] - off[k]) * lamp
-      }
+      const on = lampLevels(theme, true)
+      const off = lampLevels(theme, false)
+      const mix = (k) => off[k] + (on[k] - off[k]) * lamp
       if (light) light.intensity = mix('lampI') * breathAt(t)
       const shade = find(scene, 'shade', byName('shade'))
       if (shade?.material) {
