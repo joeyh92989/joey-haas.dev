@@ -5,8 +5,11 @@ import {
   createLightMotion,
   createMotes,
 } from './room/motion.js'
-import { themeFor } from './room/lighting.js'
+import { lampDefault, themeFor } from './room/lighting.js'
 import { useRoomTicker } from './useRoomTicker.js'
+
+/** Seconds the lamp takes to fade fully on or off. */
+const LAMP_FADE = 0.25
 
 /**
  * The room's idle motion, all on one clock: dust motes drifting through the
@@ -23,13 +26,20 @@ import { useRoomTicker } from './useRoomTicker.js'
  * @param {boolean} props.still Reduced motion or a software renderer.
  * @param {{ current: { amount: number } }} props.focus The show view's pull;
  *   it dims the TV light while a case is shown.
+ * @param {boolean} [props.lampOn] The lamp switch (#854); the theme's own
+ *   default (on in dark, off in light) when absent. The lamp's light, shade and
+ *   bulb fade to it over `LAMP_FADE` seconds, one `useFrame` step at a time
+ *   (a frame is requested only while it moves), and snap under `still`.
  */
-export default function RoomMotion({ theme, still, focus }) {
+export default function RoomMotion({ theme, still, focus, lampOn }) {
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
   const canvas = useThree((s) => s.gl.domElement)
   const def = themeFor(theme)
   const [lights] = useState(createLightMotion)
+  const goal = (lampOn ?? lampDefault(def) === 1) ? 1 : 0
+  // The fade position, 0..1; it starts at the goal, so there is no fade on first paint.
+  const lamp = useRef(goal)
   // Built and disposed in the same effect, so StrictMode's setup, cleanup,
   // setup never renders a disposed instance. Null until the first effect.
   const motes = useRef(null)
@@ -53,10 +63,25 @@ export default function RoomMotion({ theme, still, focus }) {
     invalidate()
   }, [still, invalidate])
 
-  useFrame((state) => {
+  // A switch needs one frame to start its fade (or to snap, when still).
+  useEffect(() => {
+    invalidate()
+  }, [goal, invalidate])
+
+  useFrame((state, delta) => {
     const t = still ? 0 : state.clock.elapsedTime
     motes.current?.update(t)
-    lights.apply(scene, def, t, focus.current.amount)
+    if (still) lamp.current = goal
+    else if (lamp.current !== goal) {
+      const step = delta / LAMP_FADE
+      lamp.current =
+        goal > lamp.current
+          ? Math.min(goal, lamp.current + step)
+          : Math.max(goal, lamp.current - step)
+      // Still moving: ask for the next frame, as the camera does.
+      if (lamp.current !== goal) state.invalidate()
+    }
+    lights.apply(scene, def, t, focus.current.amount, lamp.current)
   }, FOCUS_PRIORITY)
   return null
 }

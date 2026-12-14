@@ -47,7 +47,7 @@ import {
   SHELF_SEARCH,
   SHELF_TOP,
 } from '../components/shelfClasses.js'
-import { SHELF_SORTS, writeShelfPref } from '../lib/shelf.js'
+import { SHELF_SORTS, readShelfPref, writeShelfPref } from '../lib/shelf.js'
 import { matchSet } from '../lib/shelf3dMatch.js'
 import { shelfFigures } from '../lib/shelfFigures.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
@@ -55,12 +55,24 @@ import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion.js'
 import { useElementAspect } from '../lib/useElementAspect.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
+import { useThemeTokens } from '../lib/useThemeTokens.js'
 import { hasWebGL, isSoftwareGL } from '../lib/webgl.js'
 import { cn } from '../lib/utils.js'
 import { useCanvasReady } from '../lib/useCanvasReady.js'
 import { itemKey, itemPath } from '../lib/spinePaths.js'
 import { withFrom } from '../lib/shelfFrom.js'
 import { carriedSearch, viewLinkClick } from '../lib/viewSwitch.js'
+
+const LAMP_KEY = 'shelf.public.room.lamp'
+
+/**
+ * The stored lamp choice (#854): `'on'` and `'off'` are choices, anything else
+ * (nothing stored, garbage, a throwing storage) is no choice, `null`.
+ */
+function readLampOverride() {
+  const stored = readShelfPref(LAMP_KEY, '')
+  return stored === 'on' ? true : stored === 'off' ? false : null
+}
 
 /** The 3D shelf (#708). */
 export default function Shelf3D() {
@@ -83,6 +95,16 @@ export default function Shelf3D() {
   const poster =
     !webgl || quality.poster || tooSlow || (software && quality.pinned === null)
   const [stage] = useElementAspect()
+  // The bedroom lamp (#854): until it is switched it follows the theme (on in
+  // dark, off in light, flipping with it); a switch is kept in storage, and
+  // when storage throws it still holds for the visit.
+  const { theme } = useThemeTokens()
+  const [lampOverride, setLampOverride] = useState(readLampOverride)
+  const lampOn = lampOverride ?? theme === 'dark'
+  const onLamp = useCallback(() => {
+    setLampOverride(!lampOn)
+    writeShelfPref(LAMP_KEY, lampOn ? 'off' : 'on')
+  }, [lampOn])
   // The lit cases. A new Set only when the matching ids change, so the memoised
   // scene does not re-render on a hover.
   const visibleKey = visible.map((i) => i.id).join('|')
@@ -185,6 +207,8 @@ export default function Shelf3D() {
                 fallback={fallback}
                 wantOpen={wantOpen}
                 setWantOpen={setWantOpen}
+                lampOn={lampOn}
+                onLamp={onLamp}
               />
             </SelectionProvider>
           </RoomWantProvider>
@@ -226,6 +250,8 @@ function ShelfBody({
   fallback,
   wantOpen,
   setWantOpen,
+  lampOn,
+  onLamp,
 }) {
   const { selectedId, select, deselect } = useShelfSelection()
   const navigate = useNavigate()
@@ -469,6 +495,8 @@ function ShelfBody({
                   onWant={openWant}
                   wantOpen={wantShown}
                   staged={zoomOff}
+                  lampOn={lampOn}
+                  onLamp={onLamp}
                   quality={quality}
                   onPoster={onPoster}
                 />

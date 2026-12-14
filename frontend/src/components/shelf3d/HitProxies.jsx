@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useShelfSelectionState } from './SelectionContext.jsx'
 import {
@@ -9,7 +9,7 @@ import {
 
 /**
  * The whole-room view's clickable props (#757): invisible boxes over the TV,
- * the console and the tally board (`room/hitProxies.js`). Hovering one shows
+ * the console, the tally board and the lamp (`room/hitProxies.js`). Hovering one shows
  * its name above the pointer, with a pointer cursor; a click calls
  * `onTarget(id)` and does not deselect (R3F only calls the canvas's
  * `onPointerMissed` when nothing with a handler was hit, and a proxy is one).
@@ -22,9 +22,11 @@ import {
  * @param {object} props
  * @param {Record<string, string>} props.labels Hover text by proxy id.
  * @param {(id: string) => void} props.onTarget
+ * @param {(id: string) => void} [props.onAction] An action proxy's click (the
+ *   lamp): it switches in place, with no zoom and no deselect, and the hover stays.
  * @param {{ current: HTMLElement|null }} props.labelRef
  */
-function Proxies({ labels, onTarget, labelRef }) {
+function Proxies({ labels, onTarget, onAction = undefined, labelRef }) {
   const [group] = useState(() => new THREE.Group())
   const entries = useMemo(() => proxyEntries(), [])
 
@@ -33,6 +35,14 @@ function Proxies({ labels, onTarget, labelRef }) {
     return built.dispose
   }, [entries, group])
 
+  // The callbacks change with the page's state (the lamp's `onAction` with
+  // every switch): the handlers read them from refs, so the hover is not reset.
+  const targetRef = useRef(onTarget)
+  const actionRef = useRef(onAction)
+  useEffect(() => {
+    targetRef.current = onTarget
+    actionRef.current = onAction
+  })
   // `getLabel` reads the ref when an event fires, never in render.
   const handlers = useMemo(
     () =>
@@ -40,9 +50,10 @@ function Proxies({ labels, onTarget, labelRef }) {
       createProxyHandlers({
         labels,
         getLabel: () => labelRef?.current ?? null,
-        onTarget,
+        onTarget: (id) => targetRef.current?.(id),
+        onAction: (id) => actionRef.current?.(id),
       }),
-    [labels, labelRef, onTarget],
+    [labels, labelRef],
   )
   // Leaving the view (a click, a selection) leaves nothing hovered behind.
   useEffect(() => handlers.clear, [handlers])

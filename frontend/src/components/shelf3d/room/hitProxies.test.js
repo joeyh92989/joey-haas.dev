@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import * as proxies from './hitProxies.js'
 import {
+  ACTION_PROXIES,
   PROP_BOXES,
   buildHitProxies,
   createLabel,
@@ -14,8 +15,14 @@ import { VIEWS, WANT_AT } from './targets.js'
 const entries = proxyEntries()
 
 describe('proxyEntries', () => {
-  it('has a proxy for the TV, the console, the tally board and the want box only', () => {
-    expect(entries.map((e) => e.id)).toEqual(['tv', 'n64', 'board', 'want'])
+  it('has a proxy for the TV, the console, the tally board, the want box and the lamp only', () => {
+    expect(entries.map((e) => e.id)).toEqual([
+      'tv',
+      'n64',
+      'board',
+      'want',
+      'lamp',
+    ])
     expect(entries.map((e) => e.id)).toEqual(Object.keys(PROP_BOXES))
   })
 
@@ -96,6 +103,12 @@ describe('the proxies are hit by a ray and never drawn', () => {
     expect(proxyIdOf(hit(WANT_AT.x, 1.0, WANT_AT.z)[0].object)).toBe('want')
   })
 
+  it('finds the lamp, an action proxy, over the side table', () => {
+    expect(proxyIdOf(hit(-6.1, 6.2, 4.0)[0].object)).toBe('lamp')
+    expect(ACTION_PROXIES.has('lamp')).toBe(true)
+    expect(ACTION_PROXIES.has('tv')).toBe(false)
+  })
+
   it('misses the empty floor', () => {
     expect(hit(8.2, 0.2, 13.5)).toEqual([])
   })
@@ -125,10 +138,12 @@ describe('createProxyHandlers', () => {
   function setup() {
     const label = document.createElement('div')
     const onTarget = vi.fn()
+    const onAction = vi.fn()
     const handlers = createProxyHandlers({
-      labels: { n64: 'N64' },
+      labels: { n64: 'N64', lamp: 'Lamp' },
       getLabel: () => label,
       onTarget,
+      onAction,
     })
     const ev = (extra = {}) => ({
       object: { userData: { proxyId: 'n64' } },
@@ -137,7 +152,7 @@ describe('createProxyHandlers', () => {
       delta: 0,
       ...extra,
     })
-    return { label, onTarget, handlers, ev }
+    return { label, onTarget, onAction, handlers, ev }
   }
 
   it('a hover takes the event, shows the label above the pointer, and sets the cursor', () => {
@@ -225,6 +240,36 @@ describe('createProxyHandlers', () => {
     handlers.onClick(e)
     expect(e.stopPropagation).toHaveBeenCalled()
     expect(onTarget).toHaveBeenCalledWith('n64')
+  })
+
+  it('a lamp click calls onAction, not onTarget, and keeps the hover', () => {
+    const { handlers, ev, onTarget, onAction, label } = setup()
+    const lamp = () => ({ object: { userData: { proxyId: 'lamp' } } })
+    handlers.onPointerMove(ev(lamp()))
+    const e = ev(lamp())
+    handlers.onClick(e)
+    expect(e.stopPropagation).toHaveBeenCalled()
+    expect(onAction).toHaveBeenCalledWith('lamp')
+    expect(onTarget).not.toHaveBeenCalled()
+    expect(document.body.style.cursor).toBe('pointer')
+    expect(label.style.display).toBe('block')
+  })
+
+  it('a click on a target still clears the hover and calls onTarget, not onAction', () => {
+    const { handlers, ev, onTarget, onAction, label } = setup()
+    handlers.onPointerMove(ev())
+    handlers.onClick(ev())
+    expect(onTarget).toHaveBeenCalledWith('n64')
+    expect(onAction).not.toHaveBeenCalled()
+    expect(label.style.display).toBe('none')
+  })
+
+  it('a drag over the lamp does not switch it', () => {
+    const { handlers, ev, onAction } = setup()
+    handlers.onClick(
+      ev({ object: { userData: { proxyId: 'lamp' } }, delta: 9 }),
+    )
+    expect(onAction).not.toHaveBeenCalled()
   })
 
   it('a drag is not a click', () => {

@@ -92,4 +92,89 @@ describe('RoomMotion', () => {
     expect(state.invalidate).toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
   })
+
+  describe('the lamp switch', () => {
+    const rig = () => {
+      const lighting = buildLighting(THEMES.dark)
+      state.scene.add(lighting.group)
+      return { lighting, lamp: state.scene.getObjectByName('lamp') }
+    }
+    const tick = (delta) =>
+      frame.fn(
+        { clock: { elapsedTime: 0 }, invalidate: state.invalidate },
+        delta,
+      )
+    const mount = (props) => (
+      <RoomMotion theme="dark" focus={focus} {...props} />
+    )
+
+    it('starts at its goal: an off lamp is dark from the first frame, with no fade', () => {
+      const { lighting, lamp } = rig()
+      render(mount({ still: false, lampOn: false }))
+      state.invalidate.mockClear()
+      tick(0.016)
+      expect(lamp.intensity).toBe(0)
+      expect(state.invalidate).not.toHaveBeenCalled()
+      lighting.dispose()
+    })
+
+    it('steps toward the goal by delta over 0.25 s, asking for a frame while it moves', () => {
+      const { lighting, lamp } = rig()
+      const { rerender } = render(mount({ still: false, lampOn: true }))
+      rerender(mount({ still: false, lampOn: false }))
+      state.invalidate.mockClear()
+      tick(0.1)
+      const first = lamp.intensity
+      expect(first).toBeGreaterThan(0)
+      expect(first).toBeLessThan(THEMES.dark.lampI)
+      expect(state.invalidate).toHaveBeenCalledTimes(1)
+      tick(0.1)
+      expect(lamp.intensity).toBeLessThan(first)
+      expect(state.invalidate).toHaveBeenCalledTimes(2)
+      tick(0.1)
+      expect(lamp.intensity).toBe(0)
+      state.invalidate.mockClear()
+      tick(0.1)
+      expect(state.invalidate).not.toHaveBeenCalled()
+      lighting.dispose()
+    })
+
+    it('fades back up when turned on again', () => {
+      const { lighting, lamp } = rig()
+      const { rerender } = render(mount({ still: false, lampOn: false }))
+      rerender(mount({ still: false, lampOn: true }))
+      tick(0.1)
+      expect(lamp.intensity).toBeGreaterThan(0)
+      expect(lamp.intensity).toBeLessThan(THEMES.dark.lampI)
+      tick(0.5)
+      expect(lamp.intensity).toBeCloseTo(THEMES.dark.lampI, 5)
+      lighting.dispose()
+    })
+
+    it('snaps when still, with no stepping and no extra frame requests', () => {
+      const { lighting, lamp } = rig()
+      const { rerender } = render(mount({ still: true, lampOn: true }))
+      rerender(mount({ still: true, lampOn: false }))
+      state.invalidate.mockClear()
+      tick(0.016)
+      expect(lamp.intensity).toBe(0)
+      expect(state.invalidate).not.toHaveBeenCalled()
+      lighting.dispose()
+    })
+
+    it('asks for a frame when the switch changes', () => {
+      const { rerender } = render(mount({ still: true, lampOn: true }))
+      state.invalidate.mockClear()
+      rerender(mount({ still: true, lampOn: false }))
+      expect(state.invalidate).toHaveBeenCalled()
+    })
+
+    it('with no lampOn, follows the theme: on in dark', () => {
+      const { lighting, lamp } = rig()
+      render(mount({ still: true }))
+      tick(0.016)
+      expect(lamp.intensity).toBe(THEMES.dark.lampI)
+      lighting.dispose()
+    })
+  })
 })

@@ -9,6 +9,7 @@ import { useThemeTokens } from '../../lib/useThemeTokens.js'
 import { isSoftwareGL } from '../../lib/webgl.js'
 import { Button } from '../ui/button.jsx'
 import HitProxies from './HitProxies.jsx'
+import LampToggle from './LampToggle.jsx'
 import RoomBricks from './RoomBricks.jsx'
 import RoomCamera from './RoomCamera.jsx'
 import RoomCases from './RoomCases.jsx'
@@ -50,6 +51,11 @@ import { useRoomCovers } from './useRoomCovers.js'
  * case's section. Without `onTarget` the room has no clickable places and a
  * case click selects.
  *
+ * Lamp switch (#854): `lampOn` is the page's lamp state and `onLamp()` flips
+ * it. With `onLamp`, a Lamp toggle shows over the live canvas on every
+ * viewport (`LampToggle`), and on a desktop a click on the lamp does the same
+ * (`HitProxies`' action proxy); `RoomMotion` fades the light to `lampOn`.
+ *
  * `dimFinished` is the toolbar's Dim finished: finished cases dim on the shelf.
  *
  * Tally board (#759): `figures` is `shelfFigures`'s result for the tally board
@@ -82,6 +88,8 @@ export default function RoomScene({
   onWant = undefined,
   wantOpen = false,
   staged = false,
+  lampOn = undefined,
+  onLamp = undefined,
 }) {
   const tokens = useThemeTokens()
   const { deselect } = useShelfSelectionActions()
@@ -169,7 +177,12 @@ export default function RoomScene({
             reduced={reduced}
             onFrame={onFrame}
           />
-          <RoomMotion theme={tokens.theme} still={still} focus={focus} />
+          <RoomMotion
+            theme={tokens.theme}
+            still={still}
+            focus={focus}
+            lampOn={lampOn}
+          />
           <RoomProps
             theme={tokens.theme}
             items={items}
@@ -186,6 +199,7 @@ export default function RoomScene({
             active={!phone && target == null && onTarget != null}
             labels={labels}
             onTarget={onTarget}
+            onAction={onLamp}
             labelRef={labelRef}
           />
           {/* After the camera: a shown case reads the camera's final pose. */}
@@ -213,6 +227,7 @@ export default function RoomScene({
         style={{ display: 'none' }}
         className="pointer-events-none absolute left-0 top-0 z-[5] max-w-[70%] overflow-hidden text-ellipsis whitespace-nowrap rounded-sm border border-border bg-background/90 px-2 py-0.5 font-sans [font-size:var(--fs-13)] text-foreground"
       />
+      {onLamp && <LampToggle on={lampOn ?? false} onToggle={onLamp} />}
       <RoomStageUi
         stage={stage}
         view={view}
