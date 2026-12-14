@@ -34,6 +34,7 @@ from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
     Session,
+    defer,
     mapped_column,
     object_session,
 )
@@ -1481,6 +1482,18 @@ class IntakePhoto(Base):
     updated_at: Mapped[datetime] = _updated_column()
 
 
+def photo_blobs_deferred(*keep: str) -> tuple:
+    """Loader options for a read that needs a photo's metadata, not its image
+    bytes (#943): `reading_jpeg` runs to 1-2 MB a photo. Name the blob a route
+    does serve (`"thumb_webp"`) to leave it loaded. Per query rather than on
+    the mapping, so no async lazy load can ever fire on an unloaded column."""
+    return tuple(
+        defer(getattr(IntakePhoto, name))
+        for name in ("reading_jpeg", "thumb_webp")
+        if name not in keep
+    )
+
+
 class IntakeEntry(Base):
     """One thing read from a photo or typed in. A garment entry points at
     the untagged garment its upload created and is deleted with it."""
@@ -1722,6 +1735,14 @@ def _fill_item_slug(mapper, connection, target: Item) -> None:
 
 @event.listens_for(Session, "after_flush_postexec")
 def _forget_pending_slugs(session, flush_context) -> None:
+    session.info.pop("pending_item_slugs", None)
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _forget_pending_slugs_on_rollback(session, previous_transaction) -> None:
+    """A flush that fails never reaches `after_flush_postexec`; its rolled-back
+    slugs would stay marked taken for the rest of the session (#968). Fires for
+    savepoint rollbacks too."""
     session.info.pop("pending_item_slugs", None)
 
 

@@ -852,30 +852,52 @@ def plan_mark(
     number held only in an owned volume (`editions` is its `held_ranges`) can't
     go missing from a cover; the refusal names the volume. A number held by a
     single and by a volume is one issue."""
+    return plan_mark_range(
+        issues_owned, issues_skipped, editions, reads, number, number, state
+    )
+
+
+def plan_mark_range(
+    issues_owned: str | None,
+    issues_skipped: str | None,
+    editions: Sequence[dict] | None,
+    reads: Iterable[int],
+    first: int,
+    last: int,
+    state: str,
+) -> MarkChange:
+    """`plan_mark` over every number from `first` to `last`, in one pass: the
+    range text is parsed once, each number applied to the sets, and the text
+    formatted once (#969). Each number is judged on its own, so the first one
+    a volume holds refuses a `missing` for the whole range, as a tap would."""
     if state not in MARK_STATES:
         raise MarkRefused(f"State is one of {', '.join(MARK_STATES)}")
     singles = expand(parse_ranges(issues_owned))
     skipped = expand(parse_ranges(issues_skipped))
-    in_edition = number in edition_issues(editions)
+    in_editions = edition_issues(editions)
     read_set = set(reads)
+    numbers = range(first, last + 1)
     if state == "missing":
-        if in_edition and number not in singles:
-            holder = next(e for e in editions or [] if e["from"] <= number <= e["to"])
-            where = holder.get("label") or holder.get("slug") or "a volume"
-            raise MarkRefused(f"In {where}. Edit the volume to change it.")
-        singles.discard(number)
+        for number in numbers:
+            if number in in_editions and number not in singles:
+                holder = next(
+                    e for e in editions or [] if e["from"] <= number <= e["to"]
+                )
+                where = holder.get("label") or holder.get("slug") or "a volume"
+                raise MarkRefused(f"In {where}. Edit the volume to change it.")
+        span = set(numbers)
+        singles -= span
         # Still held through an edition: it stays read if it was.
-        if not in_edition:
-            read_set.discard(number)
+        read_set -= span - in_editions
     else:
-        if not in_edition:
-            singles.add(number)
-        skipped.discard(number)
+        span = set(numbers)
+        singles |= span - in_editions
+        skipped -= span
         if state == "read":
-            read_set.add(number)
+            read_set |= span
         else:
-            read_set.discard(number)
-    held = singles | edition_issues(editions)
+            read_set -= span
+    held = singles | in_editions
     read_set &= held
     return MarkChange(
         issues_owned=format_ranges(singles) or None,

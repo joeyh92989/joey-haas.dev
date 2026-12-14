@@ -46,7 +46,7 @@ from comics import (
     mark_mismatches,
     owned_set,
     parse_ranges,
-    plan_mark,
+    plan_mark_range,
     pull_weeks,
     read_to_of,
     row_run,
@@ -648,11 +648,15 @@ def create_comics_router(
         if body.to is not None and body.to < number:
             raise HTTPException(status_code=422, detail="To runs from the number up")
         try:
-            owned, skipped = item.issues_owned, item.issues_skipped
-            for each in range(number, (body.to or number) + 1):
-                change = plan_mark(owned, skipped, held, reads, each, body.state)
-                owned, skipped = change.issues_owned, change.issues_skipped
-                reads = set(change.reads)
+            change = plan_mark_range(
+                item.issues_owned,
+                item.issues_skipped,
+                held,
+                reads,
+                number,
+                body.to or number,
+                body.state,
+            )
         except MarkRefused as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
         body_fields: dict = {
@@ -1225,31 +1229,10 @@ def create_comics_router(
         changes = body.model_dump(exclude_none=True)
         if not changes:
             raise HTTPException(status_code=422, detail="Send owned or read")
-        # Items first, in id order, then the volume: the order the sibling
-        # routes lock in. The volume is peeked unlocked to learn which items.
-        peek = await session.get(ComicVolume, volume_id)
-        if peek is None:
-            raise HTTPException(status_code=404, detail="No such volume")
-        linked = await session.scalars(
-            select(ComicVolumeCollect.item_id).where(
-                ComicVolumeCollect.volume_id == volume_id,
-                ComicVolumeCollect.item_id.is_not(None),
-                ComicVolumeCollect.from_number.is_not(None),
-                ComicVolumeCollect.to_number.is_not(None),
-            )
-        )
-        touched = sorted({peek.item_id, *linked}, key=str)
-        items = []
-        for each in touched:
-            row = await session.get(Item, each, with_for_update=True)
-            if row is not None and row.type == ItemType.COMIC:
-                items.append(row)
-        volume = await session.get(
-            ComicVolume, volume_id, with_for_update=True, populate_existing=True
-        )
-        if volume is None:
-            await session.commit()
-            raise HTTPException(status_code=404, detail="No such volume")
+        # Items first, in id order, then the volume, re-checked after the
+        # locks (409 when it moved or was relinked meanwhile).
+        volume, locked = await _lock_volume(session, volume_id)
+        items = list(locked.values())
         read_changed = "read" in changes and changes["read"] != volume.read
         for field, value in changes.items():
             setattr(volume, field, value)
@@ -1337,16 +1320,19 @@ def create_comics_router(
         peek = await session.get(ComicVolume, volume_id)
         if peek is None:
             raise HTTPException(status_code=404, detail="No such volume")
+        # Plain values: `peek` is the same identity-mapped object the locked
+        # re-read below refreshes, so its attributes would follow a move.
+        peeked_item = peek.item_id
         linked = await _linked_ids(session, volume_id)
-        items = await _lock_titles(session, {peek.item_id, *linked, *extra})
+        items = await _lock_titles(session, {peeked_item, *linked, *extra})
         volume = await session.get(
             ComicVolume, volume_id, with_for_update=True, populate_existing=True
         )
         if volume is None:
             await session.commit()
             raise HTTPException(status_code=404, detail="No such volume")
-        if volume.item_id != peek.item_id or not (
-            await _linked_ids(session, volume_id) <= set(items) | {None}
+        if volume.item_id != peeked_item or not (
+            await _linked_ids(session, volume_id) <= {peeked_item, *linked, *extra}
         ):
             await session.rollback()
             raise HTTPException(
@@ -1381,6 +1367,8 @@ def create_comics_router(
 
     async def _view(session: AsyncSession, volume: ComicVolume) -> dict:
         title = await session.get(Item, volume.item_id)
+        if title is None:
+            raise HTTPException(status_code=404, detail="No such volume")
         rows = (
             await session.execute(
                 select(ComicVolumeCollect, Item)
@@ -1678,6 +1666,8 @@ def create_comics_router(
         if volume is None:
             raise HTTPException(status_code=404, detail="No such volume")
         title = await session.get(Item, volume.item_id)
+        if title is None:
+            raise HTTPException(status_code=404, detail="No such volume")
         existing = list(
             await session.scalars(
                 select(ComicVolumeCollect).where(
@@ -1983,6 +1973,8 @@ def create_comics_router(
         if volume is None:
             raise HTTPException(status_code=404, detail="No such volume")
         title = await session.get(Item, volume.item_id)
+        if title is None:
+            raise HTTPException(status_code=404, detail="No such volume")
         count = await session.scalar(
             select(func.count())
             .select_from(ComicVolumeCollect)

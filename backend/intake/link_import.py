@@ -52,6 +52,7 @@ from models import (
     IntakeEntryState,
     IntakePhoto,
     IntakeSitting,
+    photo_blobs_deferred,
 )
 
 # Links read in one request: they are read together, so the page waits for
@@ -404,7 +405,9 @@ async def choose_colour(
             chosen["image_error"] = payload["image_error"]
     entry.payload = chosen
     if changed and entry.photo_id is not None:
-        photo = await session.get(IntakePhoto, entry.photo_id)
+        photo = await session.get(
+            IntakePhoto, entry.photo_id, options=photo_blobs_deferred()
+        )
         entry.photo_id = None
         if photo is not None:
             await session.delete(photo)

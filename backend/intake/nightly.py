@@ -125,10 +125,12 @@ def _waiting_photos():
 
 
 async def _next_sitting(session: AsyncSession) -> uuid.UUID | None:
-    photo = await session.scalar(
-        _waiting_photos().order_by(IntakePhoto.created_at, IntakePhoto.id).limit(1)
+    return await session.scalar(
+        _waiting_photos()
+        .with_only_columns(IntakePhoto.sitting_id)
+        .order_by(IntakePhoto.created_at, IntakePhoto.id)
+        .limit(1)
     )
-    return photo.sitting_id if photo is not None else None
 
 
 async def _waiting(session: AsyncSession) -> int:

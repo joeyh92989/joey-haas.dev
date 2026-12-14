@@ -506,3 +506,66 @@ def test_non_ascii_digits_are_refused_not_crashed_on():
     with pytest.raises(RangeError):
         canonical("²")
     assert issue_number("١٢") is None
+
+
+# --- plan_mark_range (#969) ------------------------------------------------
+
+BOOK = {"kind": "TPB", "label": "Book 1", "from": 3, "to": 4}
+
+
+@pytest.mark.parametrize("state", ["owned", "read", "missing"])
+def test_range_mark_matches_tapping_each_number(state):
+    from comics import MarkRefused, plan_mark, plan_mark_range
+
+    owned, skipped, reads = "1,5–6", "2,9", {1, 3, 5}
+    try:
+        for each in range(1, 8):
+            change = plan_mark(owned, skipped, [BOOK], reads, each, state)
+            owned, skipped = change.issues_owned, change.issues_skipped
+            reads = set(change.reads)
+        expected = change
+    except MarkRefused:
+        expected = None
+    if expected is None:
+        with pytest.raises(MarkRefused):
+            plan_mark_range("1,5–6", "2,9", [BOOK], {1, 3, 5}, 1, 7, state)
+    else:
+        got = plan_mark_range("1,5–6", "2,9", [BOOK], {1, 3, 5}, 1, 7, state)
+        assert got == expected
+
+
+def test_range_mark_without_a_volume_matches_tapping_each_number():
+    from comics import plan_mark, plan_mark_range
+
+    owned, skipped, reads = "1,5–6", "2,9", {1, 3, 5}
+    for each in range(2, 8):
+        change = plan_mark(owned, skipped, None, reads, each, "missing")
+        owned, skipped, reads = (
+            change.issues_owned,
+            change.issues_skipped,
+            set(change.reads),
+        )
+    got = plan_mark_range("1,5–6", "2,9", None, {1, 3, 5}, 2, 7, "missing")
+    assert got == change
+    assert got.issues_owned == "1"
+
+
+def test_range_mark_parses_the_text_once_not_per_number(monkeypatch):
+    import comics
+
+    calls = []
+    real = comics.parse_ranges
+    monkeypatch.setattr(
+        comics, "parse_ranges", lambda text: calls.append(text) or real(text)
+    )
+    change = comics.plan_mark_range("1–10", None, None, set(), 1, 3000, "read")
+    assert change.issues_owned == "1–3000"
+    assert len(change.reads) == 3000
+    assert len(calls) <= 2
+
+
+def test_range_mark_missing_is_refused_where_a_volume_holds_a_number():
+    from comics import MarkRefused, plan_mark_range
+
+    with pytest.raises(MarkRefused, match="Book 1"):
+        plan_mark_range(None, None, [BOOK], set(), 1, 6, "missing")
