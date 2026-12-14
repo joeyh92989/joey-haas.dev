@@ -308,7 +308,8 @@ describe('one name, one look (#1041)', () => {
   })
 
   it('writes the phone link once, in sharedClasses.js', () => {
-    const LITERAL = 'max-[700px]:inline-flex tap-phone max-[700px]:items-center'
+    const LITERAL =
+      '[@media(max-width:700px)]:inline-flex tap-phone [@media(max-width:700px)]:items-center'
     const holders = []
     const scan = (dir) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
