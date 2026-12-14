@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 
+import playthroughs
 import public
 from models import ComicShelfFormat, Item, ItemStatus, ItemType, OwnedFormat
 from public import create_public_router
@@ -85,6 +86,7 @@ def clock(monkeypatch):
             return NOW.astimezone(tz) if tz else NOW
 
     monkeypatch.setattr(public, "datetime", FrozenDatetime)
+    monkeypatch.setattr(playthroughs, "server_today", lambda: NOW.date())
 
 
 @asynccontextmanager

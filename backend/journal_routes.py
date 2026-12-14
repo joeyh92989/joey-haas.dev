@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+import playthroughs
 from items import require_admin
 from models import Item, PlaySession
 
@@ -93,7 +94,7 @@ def create_journal_router(factory: async_sessionmaker[AsyncSession]) -> APIRoute
         happened. "Future" allows one day past UTC's today, because the page
         sends the owner's local date, which runs ahead of UTC east of it."""
         await _item(session, item_id)
-        today = datetime.now(UTC).date()
+        today = playthroughs.server_today()
         played_on = payload.played_on or today
         if played_on > today + timedelta(days=1):
             raise HTTPException(

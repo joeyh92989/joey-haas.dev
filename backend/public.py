@@ -26,6 +26,7 @@ from sqlalchemy import String, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import item_slugs
+import playthroughs
 from comics import VolumeHold, held_ranges, load_holds
 from formats import KEY_CARD_PLATFORMS
 from models import (
@@ -566,7 +567,7 @@ def _to_public_detail(
     comic = (
         comic_detail(
             item,
-            today or datetime.now(UTC).date(),
+            today or playthroughs.server_today(),
             read_marks,
             owned_volumes=owned_volumes,
             held=held,
@@ -852,7 +853,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
     ) -> PublicComicsOut:
         """/shelf/comics: public series, their stats and the weeks ahead.
         A series that is only followed is private and never listed (D5)."""
-        return await load_public_comics(session, datetime.now(UTC).date())
+        return await load_public_comics(session, playthroughs.server_today())
 
     @router.get("/status", response_model=PublicStatusOut)
     async def public_status(
@@ -872,7 +873,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
     ) -> list[PublicComicIndex]:
         """The build's list of issue and edition pages (their link-preview
         heads): public series only, numbers that have a page, no state."""
-        return await load_comic_index(session, datetime.now(UTC).date())
+        return await load_comic_index(session, playthroughs.server_today())
 
     @router.get("/items/{item_id}/issues", response_model=PublicWall)
     async def public_wall(
@@ -880,7 +881,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
     ) -> PublicWall:
         """The cover wall of one public comic series: its issues and editions."""
         wall = await build_wall(
-            session, await _resolve_key(session, item_id), datetime.now(UTC).date()
+            session, await _resolve_key(session, item_id), playthroughs.server_today()
         )
         if wall is None:
             raise HTTPException(status_code=404, detail="Not found")
@@ -900,7 +901,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
             session,
             await _resolve_key(session, item_id),
             int(number),
-            datetime.now(UTC).date(),
+            playthroughs.server_today(),
         )
         if page is None:
             raise HTTPException(status_code=404, detail="Not found")
@@ -922,7 +923,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
             session,
             await _resolve_key(session, item_id),
             slug,
-            datetime.now(UTC).date(),
+            playthroughs.server_today(),
         )
         if page is None:
             raise HTTPException(status_code=404, detail="Not found")

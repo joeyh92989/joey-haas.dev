@@ -13,6 +13,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select, update
 from starlette.middleware.sessions import SessionMiddleware
 
+import playthroughs
 import public
 from continuing import STALE_DAYS, ContinuingCard
 from models import (
@@ -90,6 +91,7 @@ def clock(monkeypatch):
             return frozen["now"].astimezone(tz) if tz else frozen["now"]
 
     monkeypatch.setattr(public, "datetime", FrozenDatetime)
+    monkeypatch.setattr(playthroughs, "server_today", lambda: frozen["now"].date())
 
     def move_to(when: datetime) -> None:
         frozen["now"] = when

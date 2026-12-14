@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+import playthroughs
 from comics import held_ranges, load_holds_many, owned_set, read_state
 from continuing import ContinuingCard, build_continuing
 from facets import snapshot_tags
@@ -262,7 +263,7 @@ def create_picker_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
             yield session
 
     def _today_midnight() -> datetime:
-        return datetime.combine(datetime.now(UTC).date(), time.min, tzinfo=UTC)
+        return datetime.combine(playthroughs.server_today(), time.min, tzinfo=UTC)
 
     @router.post("/next", response_model=PickNextOut)
     async def pick_next(
@@ -413,7 +414,7 @@ def create_picker_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
                 )
             ).scalars()
         )
-        cards = await build_continuing(session, rows, datetime.now(UTC).date())
+        cards = await build_continuing(session, rows, playthroughs.server_today())
         return ContinuingOut(cards=cards)
 
     @router.get("/skipped-today", response_model=SkippedTodayOut)

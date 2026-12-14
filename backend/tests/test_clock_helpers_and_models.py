@@ -17,6 +17,9 @@ CLOCK_FILES = [
     "comics_routes.py",
     "closet_routes.py",
     "closet_today_routes.py",
+    "picker_routes.py",
+    "journal_routes.py",
+    "public.py",
 ]
 NO_CONTENT_FILES = ["closet_today_routes.py", "shelf_lists.py"]
 
@@ -47,6 +50,18 @@ def _is_now_owner_tz(call: ast.Call) -> bool:
     )
 
 
+def _is_now_utc_date(call: ast.Call) -> bool:
+    """`datetime.now(UTC).date()`: the day the shared helper already returns."""
+    f = call.func
+    inner = f.value if isinstance(f, ast.Attribute) and f.attr == "date" else None
+    return (
+        isinstance(inner, ast.Call)
+        and isinstance(inner.func, ast.Attribute)
+        and inner.func.attr == "now"
+        and any(isinstance(a, ast.Name) and a.id == "UTC" for a in inner.args)
+    )
+
+
 @pytest.mark.parametrize("path", CLOCK_FILES)
 def test_no_direct_clock_calls_in_routes(path):
     allowed = {("closet_routes.py", "owner_today")}
@@ -59,7 +74,7 @@ def test_no_direct_clock_calls_in_routes(path):
             continue
         for node in ast.walk(fn):
             if isinstance(node, ast.Call) and (
-                _is_date_today(node) or _is_now_owner_tz(node)
+                _is_date_today(node) or _is_now_owner_tz(node) or _is_now_utc_date(node)
             ):
                 bad.append((fn.name, node.lineno))
     assert not bad, f"use the shared clock helper, not a direct call: {bad}"
