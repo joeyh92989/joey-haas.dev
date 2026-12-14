@@ -137,10 +137,12 @@ function evaluate(statement, own = {}) {
   for (const m of statement.matchAll(/\$\{(\w+)\}/g)) {
     if (typeof own[m[1]] === 'string') parts.push(own[m[1]])
     else if (typeof siteAdmin[m[1]] === 'string') parts.push(siteAdmin[m[1]])
+    else if (typeof closet[m[1]] === 'string') parts.push(closet[m[1]])
   }
   for (const m of statement.matchAll(/\b([A-Z][A-Z_]{3,})\b/g)) {
     if (typeof own[m[1]] === 'string') parts.push(own[m[1]])
     else if (typeof CONSTANTS[m[1]] === 'string') parts.push(CONSTANTS[m[1]])
+    else if (typeof closet[m[1]] === 'string') parts.push(closet[m[1]])
   }
   return parts
 }

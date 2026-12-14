@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
+import { cn } from '../lib/utils.js'
 import {
   OCCASION_LABELS,
   outfitReason,
@@ -472,7 +473,7 @@ export default function ClosetWhatIf() {
               <button
                 key={value}
                 type="button"
-                className={`${chipBtn} ${PRESSED} ${WEEK_TAP}`}
+                className={cn(chipBtn, PRESSED, WEEK_TAP)}
                 aria-pressed={(state.occasion ?? body?.occasion) === value}
                 disabled={first}
                 onClick={() => update({ occasion: value })}
@@ -484,7 +485,7 @@ export default function ClosetWhatIf() {
           <div className={WEEK_CONTROL_ROW}>
             <button
               type="button"
-              className={`${chipBtn} ${PRESSED} ${WEEK_TAP}`}
+              className={cn(chipBtn, PRESSED, WEEK_TAP)}
               aria-pressed={state.bike ?? body?.bike ?? false}
               disabled={first}
               onClick={() =>
