@@ -1670,6 +1670,47 @@ describe('AdminClosetToday', () => {
         expect(within(card()).getByText('grey tee')).toBeInTheDocument()
       })
 
+      it('holds the page busy while it reads whether the piece is already in the hamper (#940)', async () => {
+        let release
+        const held = new Promise((resolve) => {
+          release = resolve
+        })
+        const calls = stub(
+          washRoutes({
+            'GET /api/closet/garments/t1': async () => {
+              await held
+              return json({ id: 't1', in_hamper: false })
+            },
+          }),
+        )
+        renderPage()
+        await screen.findByText('navy oxford')
+        await press('Needs wash, navy oxford')
+        // The read is in flight: every other action must already be locked.
+        await waitFor(() =>
+          expect(
+            within(card()).getByRole('button', {
+              name: 'Needs wash, navy oxford',
+            }),
+          ).toBeDisabled(),
+        )
+        const wear = within(card()).getByRole('button', {
+          name: adminCopy.closetToday.woreThis,
+        })
+        expect(wear).toBeDisabled()
+        await userEvent.click(wear)
+        expect(
+          calls.some(
+            (c) =>
+              c.method !== 'GET' && c.path !== '/api/closet/garments/t1/hamper',
+          ),
+        ).toBe(false)
+        release()
+        expect(
+          await within(card()).findByText('Swapped the top: it needs a wash.'),
+        ).toBeInTheDocument()
+      })
+
       it('Undo takes it back out of the hamper and plans again', async () => {
         const calls = stub(washRoutes())
         renderPage()
