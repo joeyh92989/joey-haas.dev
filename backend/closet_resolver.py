@@ -32,6 +32,7 @@ import hashlib
 import html
 import ipaddress
 import json
+import logging
 import re
 import socket
 from collections.abc import Awaitable, Callable
@@ -46,6 +47,8 @@ from intake.seed_image import _public
 from physical_sources.base import HostThrottle
 from physical_sources.courtesy import Robots, allowed, robots_for
 from physical_sources.limits import MAX_PRICE, USER_AGENT
+
+logger = logging.getLogger(__name__)
 
 MAX_BYTES = 3 * 1024 * 1024
 MAX_REDIRECTS = 3
@@ -803,6 +806,10 @@ async def resolve(url: str, *, fetcher: Fetcher | None = None) -> Resolution:
             url, code="timeout", message="The store took too long; the link is kept"
         )
     except Exception:  # noqa: BLE001  one odd link must never fail a paste
+        # Host only: the path and query can carry a token.
+        logger.warning(
+            "closet_resolver failed for %s", urlsplit(url).hostname, exc_info=True
+        )
         return Resolution(
             url,
             code="unreadable",
