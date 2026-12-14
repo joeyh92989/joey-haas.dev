@@ -37,6 +37,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from db import release_transaction
 from items import require_admin
 from models import (
     CatalogueGame,
@@ -495,6 +496,8 @@ def create_physical_router(
             robots = await robots_for(config.domain, client, throttle)
             if config.adapter == "shopify":
                 skip = await recently_checked_handles(session, key)
+                # No transaction across the store walk (#942).
+                await release_transaction(session)
                 products, errors = await shopify.list_products(
                     config, client, robots, throttle, html_skip=skip
                 )
@@ -510,6 +513,8 @@ def create_physical_router(
     async def refresh_editions(session, source: str, load) -> tuple:
         async def work(run):
             previous = await previous_rows_seen(session, source)
+            # No transaction across the sheet or tracker request (#942).
+            await release_transaction(session)
             try:
                 rows, warnings = await load()
             except PhysicalSourceError as error:

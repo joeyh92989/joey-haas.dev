@@ -258,6 +258,9 @@ async def ingest_switch1(
         session, rows, title_rows
     )
     result.matched = len(matched)
+    # The write phase is committed before the IGDB game fetches, so no
+    # transaction waits on them (#942); fill_games commits again per batch.
+    await session.commit()
     try:
         result.games_fetched = await fill_games(session, igdb, sorted(set(matched)))
     except SourceRateLimited:

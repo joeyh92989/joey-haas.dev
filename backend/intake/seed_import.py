@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet_images import ClosetImageError, make_garment_image
 from closet_routes import GarmentFields
+from db import release_transaction
 from intake.kinds import REGISTRY
 from intake.seed_file import (
     ParsedSeed,
@@ -327,6 +328,8 @@ async def fetch_pending(
     meanwhile is kept (only the server's own keys are written)."""
     batch = (await pending_entries(session, sitting_id))[:limit]
     urls = [(entry.payload["seed"]["image_url"]) for entry in batch]
+    # No transaction across the downloads and decodes (#942).
+    await release_transaction(session)
     answers = await asyncio.gather(*(_fetch_one(url) for url in urls))
     changed = []
     for entry, url, (photo, error) in zip(batch, urls, answers, strict=True):

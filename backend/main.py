@@ -12,6 +12,7 @@ import logging
 import httpx2
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
 from analytics_routes import (
@@ -254,7 +255,11 @@ app.include_router(create_submissions_router(session_factory, config.session_sec
 app.include_router(create_version_router())
 
 
-@app.get("/api/health")
-def health() -> dict:
+class HealthOut(BaseModel):
+    status: str
+
+
+@app.get("/api/health", response_model=HealthOut)
+async def health() -> HealthOut:
     """Liveness probe. Target of scripts/smoke.sh."""
-    return {"status": "ok"}
+    return HealthOut(status="ok")

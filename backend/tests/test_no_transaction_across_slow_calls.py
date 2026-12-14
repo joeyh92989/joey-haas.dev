@@ -27,6 +27,7 @@ from models import (
     RecommendationStatus,
 )
 from sources import openlibrary
+from sources.base import SourceError
 from tests import test_closet_today as closet_today
 from tests import test_comics_routes as comics
 from tests import test_discover_routes as discover
@@ -243,13 +244,18 @@ async def test_follow_holds_no_transaction_through_comic_vine(sessionmaker_for_t
             rec.check()
             return await super().fetch_issues(external_id)
 
+        async def fetch_issue_page(self, volume_id, offset):
+            # The first issue sync, after the follow committed (#942).
+            rec.check()
+            raise SourceError("comicvine", "no pages in tests")
+
     async with comics.client_for(rec, Probe({comics.VOLUME: comics.SAGA_ISSUES})) as c:
         response = await c.post(
             "/api/comics/follow", json={"external_id": comics.VOLUME}
         )
     assert response.status_code == 200
     rec.assert_released()
-    assert len(rec.held_during_calls) >= 2
+    assert len(rec.held_during_calls) >= 3
 
 
 async def test_a_series_added_during_follow_is_409_not_a_duplicate(
