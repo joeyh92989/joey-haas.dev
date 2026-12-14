@@ -31,12 +31,15 @@ import { cartridgeGame } from '../components/shelf3d/RoomProps.jsx'
 import RoomSceneView from '../components/shelf3d/RoomScene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
 import {
+  N64_PLATFORM,
   shelf3dCopy,
   shelf3dHoverLabels,
   shelf3dPage,
   shelf3dRail,
 } from '../content/shelf3d.js'
 import { spine } from '../content/spine.js'
+import { daily } from '../content/daily.js'
+import { dailyPool } from '../lib/daily.js'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
 import { parseQuality } from '../components/shelf3d/useQuality.js'
 import {
@@ -44,6 +47,7 @@ import {
   useShelfSelection,
 } from '../components/shelf3d/SelectionContext.jsx'
 import {
+  PRESSED_FILL,
   SHELF_LINKS,
   SHELF_SEARCH,
   SHELF_TOP,
@@ -292,6 +296,39 @@ function ShelfBody({
     [roomItems, plan],
   )
   const cartridge = useMemo(() => cartridgeGame(roomItems) ?? null, [roomItems])
+  // Nothing playing (#855): the TV shows the Daily when the Daily has a pool
+  // (the strip's rule for its Daily link). The CRT opens it only where a click
+  // on the screen means that: no case shown, and zoomed on the TV or on a
+  // staged canvas. Elsewhere (a game's or the want list's sheet to dismiss,
+  // another zoom) it takes none.
+  const dailyReady = useMemo(
+    () => playing == null && dailyPool(roomItems).length > 0,
+    [playing, roomItems],
+  )
+  const openDaily = useCallback(() => navigate(daily.path), [navigate])
+  const crtDaily =
+    dailyReady &&
+    selectedId == null &&
+    !wantOpen &&
+    (zoomOff || target === 'tv')
+      ? openDaily
+      : undefined
+  // The N64's "Show N64 games" (#855): a toggle on the page's platform filter,
+  // offered while an owned game is on the N64. Every other filter is kept.
+  const hasN64 = useMemo(
+    () => roomItems.some((item) => item.platform === N64_PLATFORM),
+    [roomItems],
+  )
+  const n64Shown = shelf.filters?.platform === N64_PLATFORM
+  const { filters, setFilters } = shelf
+  const toggleN64 = useCallback(
+    () =>
+      setFilters({
+        ...filters,
+        platform: n64Shown ? null : N64_PLATFORM,
+      }),
+    [filters, setFilters, n64Shown],
+  )
   // The tally board's and the rail's numbers: the cards page's own function.
   const { stats } = shelf
   const figures = useMemo(() => (stats ? shelfFigures(stats) : null), [stats])
@@ -499,6 +536,7 @@ function ShelfBody({
                   lampOn={lampOn}
                   onLamp={onLamp}
                   lampInBar={railed && target != null}
+                  onDaily={crtDaily}
                   quality={quality}
                   onPoster={onPoster}
                 />
@@ -684,6 +722,7 @@ function ShelfBody({
               target={target}
               onTarget={pickTarget}
               playing={playing}
+              daily={dailyReady}
               cartridge={cartridge}
               figures={figures}
               extraRoomEntries={wantEntries}
@@ -696,7 +735,7 @@ function ShelfBody({
             <div data-stage-box className="relative">
               {stageBlock}
               {railed && target != null && (
-                <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
+                <div className="pointer-events-none absolute left-3 right-3 top-3 z-10 flex flex-wrap items-center gap-2 [&>*]:pointer-events-auto">
                   <Button
                     type="button"
                     variant="outline"
@@ -707,6 +746,29 @@ function ShelfBody({
                     {shelf3dRail.back}
                   </Button>
                   <LampToggle on={lampOn} onToggle={onLamp} floating={false} />
+                  {target === 'tv' && dailyReady && (
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      className="bg-background/90"
+                      nativeButton={false}
+                      render={<Link to={daily.path} />}
+                    >
+                      {shelf3dRail.openDaily}
+                    </Button>
+                  )}
+                  {target === 'n64' && hasN64 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      aria-pressed={n64Shown}
+                      className={cn('bg-background/90', PRESSED_FILL)}
+                      onClick={toggleN64}
+                    >
+                      {shelf3dRail.showN64}
+                    </Button>
+                  )}
                   {target === 'board' && (
                     <Button
                       variant="outline"
@@ -727,7 +789,9 @@ function ShelfBody({
             {!railed && (
               <RoomFacts
                 playing={playing}
+                daily={dailyReady}
                 cartridge={cartridge}
+                n64={hasN64 ? { pressed: n64Shown, onToggle: toggleN64 } : null}
                 figures={figures}
                 linkFor={(game) =>
                   withFrom(itemPath(game), new URLSearchParams(shelf.search))

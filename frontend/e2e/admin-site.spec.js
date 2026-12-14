@@ -405,14 +405,14 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     cover_url: cover,
     tags: [],
   }))
-  async function load(page, query, more = []) {
+  async function load(page, query, more = [], edit = (item) => item) {
     const fixture = JSON.parse(
       readFileSync(
         resolve(import.meta.dirname, 'fixtures/snapshot/items.json'),
         'utf8',
       ),
     )
-    const items = [...fixture, ...n64, ...more]
+    const items = [...fixture, ...n64, ...more].map(edit)
     await page.route('**/snapshot/items.json', (route) =>
       route.fulfill({ json: items }),
     )
@@ -424,6 +424,43 @@ test.describe('3D shelf zoom rail on a desktop', () => {
       name: 'Zoom to a place in the room',
     })
   }
+
+  // #855: with nothing played the TV offers the Daily, and the N64 zoom
+  // filters the shelf to its games. The fixture's Playing games are put back.
+  test('3D shelf zoom: the idle TV offers the Daily, the N64 shows its games', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    const rail = await load(page, '', [], (item) =>
+      item.status === 'active' ? { ...item, status: 'backlog' } : item,
+    )
+    await expect(rail).toBeVisible({ timeout: 30_000 })
+    const tv = rail.getByRole('button', { name: /^TV/ })
+    await expect(tv).toContainText('Nothing on; today’s Daily')
+    await tv.click()
+    await expect(page).toHaveURL(/[?&]at=tv\b/)
+    await expect(
+      page.getByRole('link', { name: 'Open today’s Daily' }),
+    ).toHaveAttribute('href', '/daily')
+
+    await rail.getByRole('button', { name: /^Console/ }).click()
+    await expect(page).toHaveURL(/[?&]at=n64\b/)
+    await expect(
+      page.getByRole('link', { name: 'Open today’s Daily' }),
+    ).toHaveCount(0)
+    const toggle = page.getByRole('button', { name: 'Show N64 games' })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const count = page.locator('.resultbar .result strong')
+    await expect(count).not.toContainText(' of ')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(page).toHaveURL(/[?&]platform=Nintendo(\+|%20)64\b/)
+    await expect(count).toHaveText(/^7 of \d+ games$/)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await expect(page).not.toHaveURL(/[?&]platform=/)
+    await expect(count).not.toContainText(' of ')
+  })
 
   test('3D shelf zoom: rail to N64, the cartridge game, Escape, and at= in the URL', async ({
     page,
@@ -655,7 +692,9 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(
       page.getByRole('button', { name: 'Back to the room' }),
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Show' })).toBeVisible({
+    await expect(
+      page.getByRole('button', { name: 'Show', exact: true }),
+    ).toBeVisible({
       timeout: 30_000,
     })
     expect(second).not.toBe(first)
@@ -945,7 +984,7 @@ test.describe('3D shelf on a phone', () => {
       throw new Error('no case answered a tap')
     }).toPass({ timeout: 25_000 })
     await expect(bar).toContainText(/No\. \d{3}/)
-    await page.getByRole('button', { name: 'Show' }).tap()
+    await page.getByRole('button', { name: 'Show', exact: true }).tap()
     const shown = page.locator('[aria-labelledby="shelf3d-drawer-title"]')
     await expect(shown).toBeVisible()
     // The sheet is a fixed bottom sheet over the page: close it, so the swipe
@@ -1076,7 +1115,7 @@ test.describe('3D shelf on a phone', () => {
       }
       throw new Error('no case answered a tap')
     }).toPass({ timeout: 25_000 })
-    await page.getByRole('button', { name: 'Show' }).tap()
+    await page.getByRole('button', { name: 'Show', exact: true }).tap()
     const sheet = page.locator('[aria-labelledby="shelf3d-drawer-title"]')
     await expect(sheet).toBeVisible()
     const sheetBox = await sheet.boundingBox()

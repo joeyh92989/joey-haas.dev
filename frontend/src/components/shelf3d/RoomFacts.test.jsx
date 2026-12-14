@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import RoomFacts from './RoomFacts.jsx'
 
 afterEach(cleanup)
@@ -73,5 +73,79 @@ describe('RoomFacts', () => {
       'href',
       '/shelf/games#overview',
     )
+  })
+
+  it('says the TV shows today’s Daily, with the link, when nothing is played (#855)', () => {
+    render(
+      <MemoryRouter>
+        <RoomFacts daily cartridge={{ title: 'Body Harvest' }} />
+      </MemoryRouter>,
+    )
+    const block = screen.getByRole('region', { name: 'In the room' })
+    expect(block).toHaveTextContent('Now playing')
+    expect(block).toHaveTextContent('Nothing on; today’s Daily')
+    expect(screen.getByRole('link', { name: 'today’s Daily' })).toHaveAttribute(
+      'href',
+      '/daily',
+    )
+  })
+
+  it('names the game, not the Daily, while one is played', () => {
+    render(
+      <MemoryRouter>
+        <RoomFacts daily playing={{ title: 'Celeste' }} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('link', { name: 'today’s Daily' })).toBeNull()
+    expect(screen.getByRole('region')).toHaveTextContent('Celeste')
+  })
+
+  it('offers Show N64 games beside the console’s game, as a toggle (#855)', () => {
+    const onToggle = vi.fn()
+    const { rerender } = render(
+      <MemoryRouter>
+        <RoomFacts
+          cartridge={{ title: 'Body Harvest' }}
+          n64={{ pressed: false, onToggle }}
+        />
+      </MemoryRouter>,
+    )
+    const toggle = screen.getByRole('button', { name: 'Show N64 games' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    // A 44 px target: the facts show on phones and touch screens.
+    expect(toggle).toHaveClass('min-h-11')
+    fireEvent.click(toggle)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    rerender(
+      <MemoryRouter>
+        <RoomFacts
+          cartridge={{ title: 'Body Harvest' }}
+          n64={{ pressed: true, onToggle }}
+        />
+      </MemoryRouter>,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Show N64 games' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('has no N64 toggle without n64', () => {
+    render(
+      <MemoryRouter>
+        <RoomFacts cartridge={{ title: 'Body Harvest' }} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('button', { name: 'Show N64 games' })).toBeNull()
+  })
+
+  it('keeps the N64 toggle when no N64 game has a cover for the cartridge', () => {
+    render(
+      <MemoryRouter>
+        <RoomFacts n64={{ pressed: false, onToggle: vi.fn() }} />
+      </MemoryRouter>,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Show N64 games' }),
+    ).toBeInTheDocument()
   })
 })

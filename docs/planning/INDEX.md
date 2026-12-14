@@ -105,6 +105,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-14 | [3D bedroom: CRT Daily fallback and N64 filter](2026-12-14-crt-daily-n64-plan.md) | plan | done | #855 | #820 |
 | 2026-12-14 | [3D bedroom: lamp switch](2026-12-14-lamp-switch-design.md) | design | done | #854 | #820 |
 
 ### Epic #910

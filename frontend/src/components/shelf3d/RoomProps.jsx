@@ -1,7 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { shelf3dCartridgeFallback } from '../../content/shelf3d.js'
+import {
+  N64_PLATFORM,
+  shelf3dCartridgeFallback,
+} from '../../content/shelf3d.js'
 import CrtScreen from './CrtScreen.jsx'
 import { CAMERA_DISTANCE } from './RoomCamera.jsx'
 import { buildN64 } from './room/buildN64.js'
@@ -32,7 +35,7 @@ const playedOn = (item) =>
  */
 export function cartridgeGame(items) {
   const n64 = (items ?? []).filter(
-    (item) => item.platform === 'Nintendo 64' && item.cover_url,
+    (item) => item.platform === N64_PLATFORM && item.cover_url,
   )
   const latest = n64
     .filter((item) => playedOn(item))
@@ -68,6 +71,7 @@ export function cartridgeGame(items) {
  *   The want box's games per bay (`room/buildWantBox.js`); null draws a few cases a bay and dashes.
  * @param {{ get: Function }} [props.covers] The room's one cover cache
  *   (`useRoomCovers`), for the cartridge label and the TV; decoded images.
+ * @param {() => void} [props.onDaily] Opens the Daily: the idle CRT's click (#855).
  */
 export default function RoomProps({
   theme,
@@ -77,6 +81,7 @@ export default function RoomProps({
   figures = null,
   wantCounts = null,
   covers,
+  onDaily = undefined,
 }) {
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
@@ -211,6 +216,7 @@ export default function RoomProps({
       numbers={numbers}
       covers={covers}
       matched={matched}
+      onDaily={onDaily}
     />
   )
 }

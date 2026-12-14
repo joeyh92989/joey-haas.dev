@@ -1,5 +1,11 @@
 import '@testing-library/jest-dom'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import RoomRail from './RoomRail.jsx'
 
@@ -147,5 +153,24 @@ describe('RoomRail', () => {
       expect(b.tagName).toBe('BUTTON')
       expect(b).toHaveAttribute('type', 'button')
     }
+  })
+
+  it('says the TV shows the Daily when nothing is played and the Daily can be (#855)', () => {
+    setup({ playing: null, daily: true })
+    expect(screen.getByRole('button', { name: /^TV/ })).toHaveTextContent(
+      'Nothing on; today’s Daily',
+    )
+  })
+
+  it('has no TV note with nothing played and no Daily, and the game’s while one is on', () => {
+    setup({ playing: null, daily: false })
+    expect(screen.getByRole('button', { name: /^TV/ })).toHaveTextContent(
+      /^TV$/,
+    )
+    cleanup()
+    setup({ daily: true })
+    expect(screen.getByRole('button', { name: /^TV/ })).toHaveTextContent(
+      'Now playing: Hades',
+    )
   })
 })

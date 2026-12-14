@@ -1,6 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
+import { N64_PLATFORM, shelf3dCrt } from '../../content/shelf3d.js'
+import { dailyPool } from '../../lib/daily.js'
 import { isMatched } from '../../lib/shelf3dMatch.js'
 import { padNumber } from '../../lib/spineText.js'
 import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
@@ -31,7 +33,7 @@ export function activeGame(items) {
 export function platformLine(item) {
   const platform = item.platform ?? ''
   if (platform === 'Nintendo Switch 2') return 'SWITCH 2'
-  if (platform === 'Nintendo 64') return 'CARTRIDGE'
+  if (platform === N64_PLATFORM) return 'CARTRIDGE'
   if (platform.startsWith('Nintendo Switch')) return 'SWITCH'
   return platform.toUpperCase().slice(0, 16)
 }
@@ -153,6 +155,61 @@ export function paintIdle(g) {
   }
 }
 
+/**
+ * The screen when nothing is being played and the Daily can be (#855): an
+ * original card in the "now playing" palette. A little board on the left (the
+ * Daily's four graded columns by its six guesses, the first rows lit as if a
+ * game were under way) and on the right "TODAY'S DAILY", "Guess the game in
+ * six" and "DAILY GAME". No day number: nothing here changes at midnight.
+ *
+ * @param {CanvasRenderingContext2D} g
+ */
+export function paintDaily(g) {
+  const { w: W, h: H } = SCREEN_PX
+  g.fillStyle = '#141228'
+  g.fillRect(0, 0, W, H)
+  // The board: 4 columns by 6 rows; the first two rows graded, the third half.
+  const cell = 24
+  const gap = 5
+  const bx = 26
+  const by = Math.round((H - (6 * cell + 5 * gap)) / 2)
+  const graded = [
+    ['#ffb48f', '#cfd4ff', '#ffb48f', 'rgba(255,255,255,.28)'],
+    ['#ffb48f', '#ffb48f', '#cfd4ff', '#ffb48f'],
+    ['#cfd4ff', 'rgba(255,255,255,.28)', null, null],
+  ]
+  for (let row = 0; row < 6; row++) {
+    for (let col = 0; col < 4; col++) {
+      g.fillStyle = graded[row]?.[col] ?? 'rgba(255,255,255,.1)'
+      g.fillRect(bx + col * (cell + gap), by + row * (cell + gap), cell, cell)
+    }
+  }
+  const tx = bx + 4 * cell + 3 * gap + 24
+  const tw = W - tx - 14
+  g.textAlign = 'left'
+  g.textBaseline = 'alphabetic'
+  g.fillStyle = '#ffb48f'
+  g.font = MONO(13)
+  g.fillText(shelf3dCrt.kicker, tx, 62)
+  g.fillRect(tx, 70, tw, 2)
+  g.fillStyle = '#ffffff'
+  g.font = SANS(21)
+  const lines = []
+  let line = ''
+  for (const word of shelf3dCrt.title.split(' ')) {
+    const next = line ? `${line} ${word}` : word
+    if (g.measureText(next).width > tw && line) {
+      lines.push(line)
+      line = word
+    } else line = next
+  }
+  lines.push(line)
+  lines.slice(0, 4).forEach((l, i) => g.fillText(l, tx, 100 + i * 25))
+  g.fillStyle = '#cfd4ff'
+  g.font = MONO(12)
+  g.fillText(shelf3dCrt.caption, tx, 196)
+}
+
 const VERTEX =
   'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'
 
@@ -208,9 +265,10 @@ export function tickCrt(material, elapsed, reduced) {
   material.uniforms.still.value = reduced ? 1 : 0
 }
 
-/** Paints the game (or the idle bars) onto the screen's canvas and flags the texture. */
-function paintScreen(screen, game, number, image, invalidate) {
+/** Paints the game (or the Daily card, or the idle bars) onto the screen's canvas and flags the texture. */
+function paintScreen(screen, game, number, image, daily, invalidate) {
   if (game) paintNowPlaying(screen.context, game, number, image)
+  else if (daily) paintDaily(screen.context)
   else paintIdle(screen.context)
   screen.texture.needsUpdate = true
   invalidate?.()
@@ -249,7 +307,9 @@ function createScreen() {
  * The CRT's screen, the one interactive prop in the room: the Playing game's
  * cover on an original "now playing" layout behind the CRT shader. Clicking
  * it selects that game (the drawer opens); the pointer cursor shows on hover.
- * With no Playing game it shows colour bars and does nothing on click.
+ * With no Playing game it shows the Daily card when the Daily has a pool
+ * (#855), and a click calls `onDaily` (the page opens `/daily`); with no pool
+ * either, colour bars, and a click does nothing.
  * The flicker stops under `prefers-reduced-motion`.
  *
  * Mount inside the `Canvas` and a `SelectionProvider`. `items` is the whole
@@ -261,13 +321,25 @@ function createScreen() {
  * @param {Set<*>|null} [props.matched] - Ids the search leaves lit (null: all). A Playing game
  *   that is not matched keeps its picture but takes no click and no cursor.
  * @param {{ get: (id: *, url: string) => Promise<* | null> }} [props.covers] Resolves a decoded image.
+ * @param {() => void} [props.onDaily] Opens the Daily: the idle screen's click.
  */
-export default function CrtScreen({ items, numbers, covers, matched = null }) {
+export default function CrtScreen({
+  items,
+  numbers,
+  covers,
+  matched = null,
+  onDaily = undefined,
+}) {
   const { select } = useShelfSelectionActions()
   const reduced = usePrefersReducedMotion()
   const invalidate = useThree((s) => s.invalidate)
   const software = useThree((s) => isSoftwareRenderer(s.gl.getContext?.()))
   const game = useMemo(() => activeGame(items), [items])
+  // The Daily card, when nothing is played and the Daily has games to pick from.
+  const daily = useMemo(
+    () => !game && dailyPool(items ?? []).length > 0,
+    [game, items],
+  )
   // Built and disposed in the same effect, so StrictMode's setup, cleanup,
   // setup never renders a disposed screen. Null until the first effect.
   const [screen, setScreen] = useState(null)
@@ -296,7 +368,7 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
     const run = { cancelled: false, image: null }
     const paint = () => {
       if (!run.cancelled)
-        paintScreen(screen, game, number, run.image, invalidate)
+        paintScreen(screen, game, number, run.image, daily, invalidate)
     }
     paint()
     if (game && covers && cover) {
@@ -315,7 +387,17 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
     }
     // `game` is covered by its id, title and cover; the rest are the inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, covers, invalidate, gameId, title, cover, platform, number])
+  }, [
+    screen,
+    covers,
+    invalidate,
+    gameId,
+    title,
+    cover,
+    platform,
+    number,
+    daily,
+  ])
 
   // Reduced motion, or a CPU-drawn canvas: one still frame. The flicker's
   // frames come from the room's one ticker (`RoomMotion`), which also stops there.
@@ -329,7 +411,9 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
     invalidate()
   }, [screen, still, invalidate])
 
-  const clickable = Boolean(game) && isMatched(matched, gameId)
+  // The Daily card is not a game: a search does not take its click away.
+  const opensDaily = daily && onDaily != null
+  const clickable = (Boolean(game) && isMatched(matched, gameId)) || opensDaily
   useEffect(() => {
     if (clickable) return undefined
     if (document.body.style.cursor === 'pointer')
@@ -344,14 +428,15 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
     [],
   )
 
-  // No handlers when idle or hidden by a search: the screen is then not a
-  // pointer target at all, so a click on it still reaches `onPointerMissed`.
+  // No handlers when idle (bars) or hidden by a search: the screen is then not
+  // a pointer target at all, so a click on it still reaches `onPointerMissed`.
   const handlers = clickable
     ? {
         onClick: (event) => {
           if (event.delta > 4) return
           event.stopPropagation?.()
-          select(gameId)
+          if (game) select(gameId)
+          else onDaily()
         },
         onPointerOver: (event) => {
           event.stopPropagation?.()

@@ -48,6 +48,8 @@ function RailButton({ id, current, onPick, label, count, note }) {
  * @param {string|null} props.target The camera's target id, or null for the whole room.
  * @param {(id: string|null) => void} props.onTarget Called with an id, or null for the whole room.
  * @param {{ title: string }|null} [props.playing] The game on the TV.
+ * @param {boolean} [props.daily] With nothing playing, the TV shows the Daily
+ *   (#855): its note says so (the link is the TV zoom's stage action).
  * @param {{ title: string }|null} [props.cartridge] The game in the N64.
  * @param {object|null} [props.figures] `shelfFigures`'s result: the tally board's note.
  * @param {Array<{ id: string, label: string, count?: number, note?: string|null }>} [props.extraRoomEntries] More Room entries, after the Tally board (the Want list).
@@ -57,6 +59,7 @@ export default function RoomRail({
   target,
   onTarget,
   playing = null,
+  daily = false,
   cartridge = null,
   figures = null,
   extraRoomEntries = [],
@@ -66,7 +69,11 @@ export default function RoomRail({
     {
       id: 'tv',
       label: shelf3dRail.tv,
-      note: playing ? shelf3dRail.nowPlaying(playing.title) : null,
+      note: playing
+        ? shelf3dRail.nowPlaying(playing.title)
+        : daily
+          ? shelf3dRail.nothingOnNote()
+          : null,
     },
     {
       id: 'n64',
