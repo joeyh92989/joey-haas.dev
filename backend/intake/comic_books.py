@@ -180,9 +180,14 @@ def typed_books(payload: dict[str, Any] | None) -> list[dict[str, Any]]:
                 f"A book's label is 1-{BOOK_LABEL_MAX} characters.", "books"
             )
         low, high = row.get("from"), row.get("to")
-        if not all(isinstance(n, int) and not isinstance(n, bool) for n in (low, high)):
+        if (
+            not isinstance(low, int)
+            or isinstance(low, bool)
+            or not isinstance(high, int)
+            or isinstance(high, bool)
+        ):
             raise BookEditError(f"{label}: collects needs two issue numbers.", "books")
-        if not (1 <= low <= MAX_ISSUE and 1 <= high <= MAX_ISSUE):  # pyright: ignore[reportOperatorIssue]
+        if not (1 <= low <= MAX_ISSUE and 1 <= high <= MAX_ISSUE):
             raise BookEditError(
                 f"{label}: issue numbers run 1 to {MAX_ISSUE}.", "books"
             )

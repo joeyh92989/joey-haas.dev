@@ -906,8 +906,11 @@ async def _require_favorite_slots(session: AsyncSession, adding: int) -> None:
     """
     if adding <= 0:
         return
-    current = await session.scalar(
-        select(func.count()).select_from(Item).where(Item.favorite.is_(True))
+    current = (
+        await session.scalar(
+            select(func.count()).select_from(Item).where(Item.favorite.is_(True))
+        )
+        or 0
     )
     if current + adding > FAVORITES_LIMIT:
         raise HTTPException(status_code=409, detail=FAVORITES_FULL)

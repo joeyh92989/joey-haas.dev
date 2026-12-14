@@ -80,8 +80,10 @@ async def test_four_waterworld_photos_are_four_entries_with_their_numbers(
     assert [e.payload["issue_number"] for e in entries] == [1, 2, 3, 4]
     assert {e.payload["number_source"] for e in entries} == {"read"}
     assert {e.kind for e in entries} == {"comic"}
-    assert {e.chosen["external_id"] for e in entries} == {"4050-1"}
+    assert all(e.chosen is not None for e in entries)
+    assert {e.chosen["external_id"] for e in entries if e.chosen} == {"4050-1"}
     # the match carries the volume's issue count for the run check
+    assert entries[0].chosen is not None
     assert entries[0].chosen["issue_count"] == 4
 
 
@@ -227,6 +229,7 @@ async def test_a_trailing_story_title_is_searched_again_without_it(
         "Waterworld Children of Leviathan",
     ]
     [entry] = await _entries(sessionmaker_for_test, sitting_id)
+    assert entry.chosen is not None
     assert entry.chosen["external_id"] == "4050-1"
     assert entry.payload["detected_title"] == title  # as read
     assert entry.payload["issue_number"] == 4

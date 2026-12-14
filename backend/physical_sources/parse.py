@@ -520,6 +520,8 @@ def platforms_in(text: str | None) -> list[tuple[int | None, str]]:
     """Every platform named in `text`, in order, each once: [(id, label)]."""
     found: list[tuple[int | None, str]] = []
     for match in _PLATFORM.finditer(_MARKS.sub("", text or "")):
+        if match.lastgroup is None:  # every alternative is a named group
+            continue
         index = int(match.lastgroup[1:])
         platform = PLATFORMS[index][1:]
         if platform not in found:

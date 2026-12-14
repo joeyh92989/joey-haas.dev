@@ -106,7 +106,9 @@ async def test_refresh_upserts_the_hours_and_records_the_run(
     # The recording is days old, so its earliest hours may already be dropped;
     # the second run upserted rather than duplicating.
     assert 0 < count <= periods
-    assert (await _setting(sessionmaker_for_test, STATUS_KEY))["state"] == "ok"
+    stored = await _setting(sessionmaker_for_test, STATUS_KEY)
+    assert stored is not None
+    assert stored["state"] == "ok"
 
 
 async def test_refresh_drops_hours_more_than_two_days_old(sessionmaker_for_test):
@@ -139,6 +141,7 @@ async def test_a_failed_refresh_is_a_502_and_recorded(sessionmaker_for_test):
         response = await client.post("/api/weather/refresh")
     assert response.status_code == 502
     status = await _setting(sessionmaker_for_test, STATUS_KEY)
+    assert status is not None
     assert status["state"] == "failed"
     assert "503" in status["note"]
 

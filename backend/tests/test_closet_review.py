@@ -365,7 +365,9 @@ async def test_opinion_job_sends_only_flagged_pieces(sessionmaker_for_test):
     assert run["state"] == "ok" and run["opinions"] == 1 and run["flagged"] == 3
     assert body["deck"][0]["opinion"] == "Too loud for your quiet palette."
     assert body["opinion_batch_on"] == DAY.isoformat()
-    assert (await setting(sessionmaker_for_test, "opinion.last_run"))["state"] == "ok"
+    stored = await setting(sessionmaker_for_test, "opinion.last_run")
+    assert stored is not None
+    assert stored["state"] == "ok"
 
 
 async def test_opinion_failure_keeps_the_last_batch_and_the_deck(sessionmaker_for_test):
@@ -618,9 +620,11 @@ async def test_a_failed_opinion_job_records_it_and_keeps_the_batch(
         with pytest.raises(RuntimeError):
             await client.post("/api/closet/jobs/opinion")
     status = await setting(sessionmaker_for_test, "opinion.last_run")
+    assert status is not None
     assert status["state"] == "failed" and status["ok"] is False
     assert "prompt exploded" in status["note"]
     batch = await setting(sessionmaker_for_test, "opinion.batch")
+    assert batch is not None
     assert batch["opinions"] and batch["batch_on"] == DAY.isoformat()
 
 

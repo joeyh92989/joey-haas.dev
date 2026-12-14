@@ -542,6 +542,7 @@ async def test_a_transport_error_never_leaks_the_api_key(monkeypatch):
             return False
 
         async def get(self, url, params=None, headers=None):
+            assert params is not None
             raise httpx2.ConnectError(f"failed {url}?api_key={params['api_key']}")
 
     monkeypatch.setattr("sources.comicvine.httpx2.AsyncClient", lambda **_: _Boom())

@@ -131,6 +131,7 @@ async def test_a_settled_week_is_never_replanned(sessionmaker_for_test):
         assert (summary["acted"], summary["replanned"]) == (False, 0)
         assert summary["pinned_notes"] == 0
     saved = await status(sessionmaker_for_test)
+    assert saved is not None
     assert (saved["replanned"], saved["pinned_notes"]) == (0, 0)
     assert all(r.body["picked_by"] == "full" for r in await rows(sessionmaker_for_test))
 

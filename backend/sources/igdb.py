@@ -229,7 +229,8 @@ def parse_upcoming(rows: list[dict], platform_ids: frozenset[int]) -> list[dict]
             continue
         if game.get("game_type", 0) not in UPCOMING_GAME_TYPES:
             continue
-        hypes = game.get("hypes") if isinstance(game.get("hypes"), int) else 0
+        raw_hypes = game.get("hypes")
+        hypes = raw_hypes if isinstance(raw_hypes, int) else 0
         if hypes < UPCOMING_MIN_HYPES or not isinstance(game.get("id"), int):
             continue
         if not (game.get("name") or "").strip():

@@ -324,7 +324,11 @@ def _last_finish(last: Item | None, today: date) -> PublicLastFinish | None:
     """The chip: the latest public finish, or None when it is older than the
     window. Never None because a later finish is private: the chip's absence
     would then hint at that game."""
-    if last is None or today - last.finished_at > JUST_FINISHED_WINDOW:  # pyright: ignore[reportOperatorIssue]
+    if (
+        last is None
+        or last.finished_at is None
+        or today - last.finished_at > JUST_FINISHED_WINDOW
+    ):
         return None
     return PublicLastFinish(
         item_id=last.id,

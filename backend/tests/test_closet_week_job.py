@@ -149,6 +149,7 @@ async def test_not_the_night_before_plan_day_only_writes_status(
     assert provider.calls == []
     assert await rows(sessionmaker_for_test) == []
     saved = await status(sessionmaker_for_test)
+    assert saved is not None
     assert saved["acted"] is False and saved["note"]
     assert set(saved) == {
         "ran_at",
@@ -191,7 +192,9 @@ async def test_planning_night_makes_one_call_and_stores_the_week_as_full(
         assert row.body["answered_by"] == MODEL
         assert row.queue_state == OutfitPlanQueue.NONE
         assert row.queue_attempts == 0
-    assert (await status(sessionmaker_for_test))["days_full"] == 7
+    stored = await status(sessionmaker_for_test)
+    assert stored is not None
+    assert stored["days_full"] == 7
 
 
 async def test_a_partial_answer_keeps_the_valid_days_and_queues_the_rest(
@@ -244,7 +247,9 @@ async def test_no_answer_leaves_the_rule_week_queued_with_no_strikes(
         assert row.body["picked_by"] == "rules"
         assert row.queue_state == OutfitPlanQueue.WAITING
         assert row.queue_attempts == 0
-    assert (await status(sessionmaker_for_test))["note"] == body["note"]
+    stored = await status(sessionmaker_for_test)
+    assert stored is not None
+    assert stored["note"] == body["note"]
 
 
 async def test_no_judgement_model_is_the_rule_week(sessionmaker_for_test):
@@ -541,6 +546,7 @@ async def test_a_moved_day_is_replanned_and_a_quiet_one_is_not(
         d: b for d, b in before.items() if d != moved
     }
     saved = await status(factory)
+    assert saved is not None
     assert (saved["replanned"], saved["pinned_notes"]) == (1, 0)
 
 
@@ -677,7 +683,9 @@ async def test_a_pinned_day_gets_a_note_and_is_not_changed(sessionmaker_for_test
     assert {k: v for k, v in row.body.items() if k != "notes"} == pinned
     worn_row, worn_notes = await weather_notes(factory, 4)
     assert worn_row.body == worn and worn_notes == []
-    assert (await status(factory))["pinned_notes"] == 1
+    stored = await status(factory)
+    assert stored is not None
+    assert stored["pinned_notes"] == 1
 
 
 async def test_a_newer_weather_note_replaces_the_older_and_a_warmer_day_says_so(
@@ -894,7 +902,9 @@ async def test_a_night_with_pinned_notes_only_reads_that_alone(
     await seed_forecast(factory, 3, 10, 20)
     body = await night(factory, WeekProvider())
     assert (body["pinned_notes"], body["moved"], body["note"]) == (1, 0, None)
-    assert (await status(factory))["note"] is None
+    stored = await status(factory)
+    assert stored is not None
+    assert stored["note"] is None
 
 
 async def test_moves_that_did_not_hold_up_are_counted_as_moved(sessionmaker_for_test):
