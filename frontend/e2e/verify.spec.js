@@ -50,9 +50,13 @@ test.describe('tap targets at 400px (#276)', () => {
     }) => {
       await page.setViewportSize(PHONE)
       await openRoute(path, 'dark')
-      // Lazy pages: wait for their controls, not RootLayout's loading line.
-      if (path === '/shelf/games' || path.startsWith('/kitchen'))
+      if (path === '/shelf/games')
         await expect(page.locator('.chip').first()).toBeVisible()
+      // Lazy pages: measure the page, not RootLayout's loading line.
+      if (path.startsWith('/kitchen')) {
+        await expect(page.locator('h1').first()).toBeVisible()
+        await expect(page.locator('[data-route-loading]')).toHaveCount(0)
+      }
       const small = await page.evaluate((floor) => {
         const sel =
           'header a, header button, nav a, nav button, .hero-actions a, .chip, button, .shelf-links a, .section-head a, .project-links a, .spine-tabs a'
@@ -86,16 +90,15 @@ test('Cook mode rows and Start over are at least 44px high at 400px (#1057)', as
   await openRoute(sampleRecipe().path, 'dark')
   await page.getByRole('button', { name: 'Cook mode' }).click()
   await page.getByRole('checkbox').first().check()
-  const heights = await page.evaluate(() =>
-    [
-      ...document.querySelectorAll('.kitchen-step label'),
-      ...[...document.querySelectorAll('button')].filter(
-        (b) => b.textContent.trim() === 'Start over',
-      ),
-    ].map((el) => Math.round(el.getBoundingClientRect().height)),
+  const rows = await page.$$eval('.kitchen-step label', (labels) =>
+    labels.map((el) => el.getBoundingClientRect().height),
   )
-  expect(heights.length).toBeGreaterThan(1)
-  expect(heights.filter((h) => h < 44)).toEqual([])
+  expect(rows.length).toBeGreaterThan(0)
+  expect(rows.filter((h) => h < 44)).toEqual([])
+  const startOver = page.getByRole('button', { name: 'Start over' })
+  await expect(startOver).toHaveCount(1)
+  const box = await startOver.boundingBox()
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
 })
 
 test.describe('no sideways scroll at 390px (#475, #482)', () => {

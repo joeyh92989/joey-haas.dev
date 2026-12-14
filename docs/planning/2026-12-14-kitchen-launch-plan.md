@@ -122,3 +122,33 @@ No `denied_actions`.
 | 8 | design-system Kitchen and Masthead lines go stale | Minor | accepted |
 | 9 | `pageTitles` source for recipes unspecified; `more-menu.spec.js` list | Minor | accepted |
 | 10 | Run `recipeSchema.test.js` and knip after the split | Minor | accepted |
+
+## Finish review
+
+- **Preflight:** `format:check`, `lint`, `typecheck`, `knip`, full `npm test` (395 files, 5702 tests), build (20 routes
+  prerendered; `dist/kitchen/index.html` and one `dist/kitchen/<slug>/index.html` per recipe, each with its own
+  title and a slash canonical; all four in `sitemap.xml`), `check-entry-chunk.mjs`, backend `ruff` and
+  `test_analytics.py` green. `pyright` reports only the existing "pytest could not be resolved" (the same on main).
+  Local e2e skipped: port 4173 was held by another process; CI runs smoke, a11y and verify.
+- **Whole-branch review (Opus):** no Critical or Important findings. Minor: visual baselines (expected, see Smoke
+  check); the prerender did not validate recipes (accepted: `readRecipes` runs `validateRecipe`, so a bad file fails
+  the build); analytics counts any well-formed slug (noted: same as `/shelf/lists/<slug>`).
+- **Screenshots** (desktop 1280 and Pixel 5, dark): the index, a recipe, Cook mode with a ticked step, the More panel,
+  the phone sheet's More group and the footer. Kitchen sits after Daily game in both; More is underlined on the
+  kitchen pages.
+
+### Second opinion (final review)
+
+Gate: final review (B-tier: `render.yaml`). Model: Gemini (Antigravity). Conversation
+`f9abb8bd-e120-4172-b329-b7b9a5334770`. Verdict: fix first. No `denied_actions`.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | Cook mode axe run can catch the chip's colour transition half-way | Important | accepted: that test emulates reduced motion (`base.css` makes transitions instant) |
+| 2 | `violationsOn` can audit RootLayout's loading line on a lazy page | Important | accepted: it also waits for `[data-route-loading]` to be gone (every route) |
+| 3 | Cook mode tap test merged rows and Start over, rounded heights | Important | accepted: separate assertions, Start over count 1, unrounded heights |
+| 4 | `publicRoutes` accepts an empty or odd slug | Important | rejected: `readRecipes` now runs `validateRecipe`, whose slug grammar fails the build first |
+| 5 | smoke.sh sitemap regex matches `/kitchen//`; canonical vs `$SITE_URL` | Minor | regex accepted (one non-empty segment); canonical rejected: the existing item checks use `$SITE_URL` the same way |
+| 6 | Recipe smoke test skips the `data-theme` check | Minor | accepted |
+| 7 | No test that More marks Kitchen on a nested recipe path | Minor | accepted: `MoreMenu.test.jsx` case; `more-menu.spec.js` comment |
+| 8 | Tap-target wait on `.chip` depends on the tag count | Minor | accepted: kitchen paths wait for the `h1` and no loading line |

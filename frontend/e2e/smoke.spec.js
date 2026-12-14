@@ -40,6 +40,7 @@ for (const theme of THEMES) {
       page.getByRole('heading', { level: 1, name: recipe.title }),
     ).toBeVisible()
     await expect(page).toHaveTitle(`${recipe.title} · Kitchen · Joey Haas`)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     if (testInfo.project.name === 'phone') {
       const overflow = await page.evaluate(
         () =>

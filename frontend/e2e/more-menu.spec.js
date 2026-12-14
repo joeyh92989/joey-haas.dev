@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.js'
 
 // The masthead's More (desktop) and the phone sheet's More group (#471):
-// Now, Stats, Daily game and Colophon are reachable from the menu.
+// Now, Stats, Daily game, Kitchen and Colophon are reachable from the menu.
 
 test('More opens from the masthead and reaches Stats', async ({
   page,

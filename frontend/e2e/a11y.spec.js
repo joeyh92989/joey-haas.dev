@@ -17,6 +17,8 @@ const isKnown = (route, ruleId) =>
 /** Runs axe (WCAG 2 A/AA) on the rendered page and returns its violations. */
 async function violationsOn(page) {
   await expect(page.locator('h1, main').first()).toBeVisible()
+  // A lazy page shows RootLayout's loading line first; audit the page itself.
+  await expect(page.locator('[data-route-loading]')).toHaveCount(0)
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa'])
     .analyze()
@@ -59,6 +61,9 @@ for (const theme of THEMES) {
     openRoute,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'desktop project only')
+    // The Cook mode chip's fill change is a colour transition: with reduced
+    // motion it is instant, so axe never measures a half-way colour.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await openRoute(sampleRecipe().path, theme)
     await page.getByRole('button', { name: 'Cook mode' }).click()
     await page.getByRole('checkbox').first().check()

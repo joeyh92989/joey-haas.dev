@@ -136,7 +136,7 @@ check_equals "GET /kitchen has its own prerendered title" "$kitchen_title" "<tit
 # A recipe page (#1057) is prerendered at its slash form only, on the
 # catch-all like an item page. The sitemap names the recipes this build wrote;
 # take the first one's path, so a renamed recipe needs no change here.
-recipe_path="$(curl -s -m 90 "$SITE_URL/sitemap.xml" | grep -o '<loc>[^<]*/kitchen/[^<]*/</loc>' | head -n 1 | sed -E 's#^<loc>https?://[^/]+##; s#</loc>$##')"
+recipe_path="$(curl -s -m 90 "$SITE_URL/sitemap.xml" | grep -o '<loc>[^<]*/kitchen/[^</]\{1,\}/</loc>' | head -n 1 | sed -E 's#^<loc>https?://[^/]+##; s#</loc>$##')"
 if [ -n "$recipe_path" ]; then
   recipe_page="$(curl -s -m 90 "$SITE_URL$recipe_path")"
   recipe_title="$(printf '%s' "$recipe_page" | grep -o '<title>[^<]*</title>')"
