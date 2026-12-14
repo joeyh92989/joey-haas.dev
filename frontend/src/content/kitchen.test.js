@@ -20,6 +20,7 @@ describe('kitchen words', () => {
     expect(kitchen.recipeHeadTitle('Chili')).toBe('Chili · Kitchen · Joey Haas')
     expect(kitchen.count(3, 3)).toBe('3 recipes')
     expect(kitchen.count(1, 3)).toBe('1 of 3 recipes')
+    expect(kitchen.count(1, 1)).toBe('1 recipe')
   })
   it('has the cook-mode phrases', () => {
     expect(kitchen.wakeLockNote).toBe(

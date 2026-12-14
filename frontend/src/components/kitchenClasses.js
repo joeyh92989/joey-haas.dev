@@ -42,3 +42,24 @@ export const KITCHEN_COOK_ROW =
 /** The Cook mode checkbox: 1.5rem square, drawn in the accent. */
 export const KITCHEN_CHECKBOX =
   'mt-1 size-6 shrink-0 cursor-pointer accent-(--accent) focus-ring'
+
+/** The index's recipe list: one card per item, a gap between, reading width. */
+export const KITCHEN_INDEX_LIST = 'm-0 mt-4 grid list-none gap-4 p-0'
+
+/** An index card: positions the title link's stretched `::after`. */
+export const KITCHEN_CARD =
+  'relative has-[a:hover]:border-y-foreground has-[a:hover]:border-r-foreground'
+
+/** An index card's body: title, summary and tags, spaced. */
+export const KITCHEN_CARD_BODY = 'grid gap-2 p-4'
+
+/** The card title `h2`: the serif, no page-section margin. */
+export const KITCHEN_CARD_TITLE =
+  'm-0 font-heading text-xl leading-tight font-medium'
+
+/** The title link: underlined in the accent, `::after` makes the card the target. */
+export const KITCHEN_CARD_LINK =
+  "text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-ring"
+
+/** The card summary and the count line: muted, no outer margin. */
+export const KITCHEN_CARD_SUMMARY = 'm-0 text-muted-foreground'

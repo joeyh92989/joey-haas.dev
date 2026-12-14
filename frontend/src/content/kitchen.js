@@ -24,7 +24,9 @@ export const kitchen = {
     `${title} · Kitchen · Joey Haas`,
   breadcrumbRoot: 'Kitchen',
   count: (/** @type {number} */ shown, /** @type {number} */ total) =>
-    shown === total ? `${total} recipes` : `${shown} of ${total} recipes`,
+    shown === total
+      ? `${total} ${total === 1 ? 'recipe' : 'recipes'}`
+      : `${shown} of ${total} recipes`,
   tagLabel: 'Tag',
   scaleLabel: 'Scale',
   unitsLabel: 'Units',
