@@ -30,7 +30,7 @@ function plural(count, one, many = `${one}s`) {
  * words: "under 35°F", "35 to 49°F", "62°F and up". Anything else is
  * shown as it came.
  */
-function bandWords(band) {
+export function bandWords(band) {
   const under = /^under (\d+)$/.exec(band)
   if (under) return `under ${under[1]}°F`
   const span = /^(\d+)-(\d+)$/.exec(band)
@@ -44,7 +44,7 @@ function bandWords(band) {
  * The funnel's words for a rule, for the occasion. The repeat rule's day
  * count is not in the insights body, so it reads without one.
  */
-function ruleWords(rule, occasion) {
+export function ruleWords(rule, occasion) {
   if (rule === 'repeat') return INSIGHTS.gaps.repeatWords
   const found = RULES[rule]
   return found ? found.label(occasionName(occasion)) : rule
