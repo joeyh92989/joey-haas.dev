@@ -278,3 +278,37 @@ that decision was not reviewed by the gate; the finish review covers it.
 | 8 | The outfits query needs an inner join and occasion, bike and `not_this` | Important | **accepted:** specified, with an empty-outfit case |
 | 9 | Do not defer the purity-list decision | Minor | **accepted:** `closet_snapshot` is a data-access module, not on the list |
 | 10 | `pieces_from` must filter `rows`; `make_plan` must not commit on the snapshot path | Minor | **accepted:** both specified in Task 2 |
+
+## Finish review
+
+Execution: four tasks, sonnet implementers and sonnet task reviewers (all approved; task 3 took
+one fix round: `_delete_locked` also skips a row whose state changed). Measured: 7-day `replace`
+122 -> 22 statements, cold 7-day `fill` 129 -> 22, one day 28 -> 10, about 2 per added day.
+
+- **Opus whole-branch review:** approve with minor. No reachable `ValueError` from the range
+  guards; no new lock-order risk; non-snapshot paths unchanged. Minors fixed in the wave below
+  (garment `KeyError` guard, `store()` docstring, packaging story 13 note, `_delete_locked` body
+  check); its triage of the per-task deferred minors: none needed before merge.
+- **`/code-review high`:** one Important, worn days' repeat notes no longer stored (main stores
+  them): **fixed** (F1). Nits: notes reported from a declined write (**fixed**, F7); no README for
+  the new module (**fixed**, F8: `backend/README.md`).
+- **Gemini final review** (B-tier: data access) · conversation
+  `3683e21f-67ac-4dc5-950f-0ab06f32d68e` · verdict **fix first**. No denied actions.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | A wore between the snapshot load and `store()` had its body replaced and the day listed as queued | Critical | **accepted:** `store(skip_worn=True)` from `make_week` and `follow_on` only; the day is reported as the worn record (F2) |
+| 2 | `redo` with changed notes called `_rewrite` twice; the second could undo a concurrent write | Critical | **accepted:** one `_rewrite` per row, queued only when it wrote (F3) |
+| 3 | Worn rows' notes not stored (same as `/code-review`'s) | Important | **accepted** (F1) |
+| 4 | `WeatherHour` ORM rows could come stale from the identity map | Important | **accepted:** the five columns are selected instead (F5) |
+| 5 | `_delete_locked` ignored a body change | Important | **accepted** (F4) |
+| 6 | `store()`'s `auto` early return keeps the row lock until the caller commits; `fill` over a failed row costs two transactions | Important | **rejected for this PR:** (a) is on `main` and its callers commit right after; (b) is perf only, the budget holds |
+| 7 | `worn_history` could `KeyError` on a garment inserted between statements | Minor | **accepted** (F6) |
+| 8 | Test gaps: wear on the wash day, `facts_from` range, doc numbers | Minor | **accepted** (F12, F13); per-mode budget for `redo`: **noted** |
+
+- **Fix wave** (one commit) re-reviewed on opus: all 13 items addressed, no new breakage. Its
+  out-of-scope notes: a wore that inserts a row between `store()`'s read and upsert cannot
+  happen (Wore this never creates a plan row); a declined write's stale day still shapes later
+  days of the same run (the run's-view rule, stated above).
+- **`/security-review`:** not run. No input, auth, secret or deploy surface; the data-access
+  change is covered by the reviews above.
