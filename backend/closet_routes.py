@@ -114,6 +114,7 @@ from closet_schemas import (
     TagNowOut,
     UploadOut,
 )
+from db import release_transaction
 from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
 from llm import Image, LLMError, LLMProvider
@@ -1177,6 +1178,9 @@ def create_closet_router(
         field, status or source moves."""
         await _found(session, garment_id)
         check_media_type(photo)
+        # No transaction across the multi-second decode (#942); the garment
+        # is locked and read again below.
+        await release_transaction(session)
         [image] = await convert_upload(photo, make_garment_image)
         try:
             # Locked and read again: the garment may have gone, or another

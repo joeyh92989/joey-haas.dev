@@ -396,6 +396,8 @@ def create_comics_router(
                 status_code=409, detail="Already on your shelf"
             ) from None
         await session.refresh(item)
+        # The refresh opened a transaction; the sync runs in its own session.
+        await release_transaction(session)
         await _sync_quietly(item)
         return item
 
@@ -887,15 +889,31 @@ def create_comics_router(
         session: AsyncSession = Depends(get_session),
     ) -> dict:
         """Refresh from Comic Vine: the volume record and its latest issues."""
-        item = await _comic(session, item_id)
+        # No row lock across the two Comic Vine requests (#942): read, end the
+        # transaction, fetch, then lock and re-check the link before writing.
+        item = await session.get(Item, item_id)
+        if item is None or item.type != ItemType.COMIC:
+            raise HTTPException(status_code=404, detail="No such comic")
         if item.external_source != SOURCE or not item.external_id:
             raise HTTPException(
                 status_code=409, detail="This comic is not linked to Comic Vine"
             )
-        detail, issues = await _fetch_series(item.external_id)
+        external_id = item.external_id
+        await release_transaction(session)
+        detail, issues = await _fetch_series(external_id)
+        item = await session.get(
+            Item, item_id, with_for_update=True, populate_existing=True
+        )
+        if item is None or item.type != ItemType.COMIC:
+            raise HTTPException(status_code=404, detail="No such comic")
+        if item.external_source != SOURCE or item.external_id != external_id:
+            raise HTTPException(
+                status_code=409, detail="This comic was relinked meanwhile; try again"
+            )
         _apply_series(item, detail, issues)
         await session.commit()
         await session.refresh(item)
+        await release_transaction(session)
         await _sync_quietly(item)
         return await _state_of(session, item)
 

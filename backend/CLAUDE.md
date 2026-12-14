@@ -21,7 +21,7 @@ A route that reads, then waits on HTTP or a model, calls `db.release_transaction
 (a commit with nothing pending) first: Neon pins a connection per open transaction. The write
 after the call starts a new transaction, so it must re-read or lock what it depends on
 (`_replace_pending` and `import_links` do; `_create` leans on `ux_items_external`). With `expire_on_commit=False`, objects loaded before the release keep stale attributes even under `FOR UPDATE` unless re-selected with `populate_existing=True` (as `comics_routes._refresh_followed` does, with `with_for_update=True` plus `populate_existing=True`).
-`tests/test_no_transaction_across_slow_calls.py` shows the probe. `closet_today_routes.make_plan` reads the
+`tests/test_no_transaction_across_slow_calls.py` shows the probe; `..._942.py` adds the item refresh and enrichment, comic refresh (no row lock across Comic Vine), opinion job, photo decodes, seed images and the catalogue refreshes. Where a loop talks to a source one key or batch at a time (`resolve_batch`, `fill_games`), each step commits before its request. A route that decodes an upload releases first and re-locks its row after. `closet_today_routes.make_plan` reads the
 `rank.images` setting before its commit and `store` and `_record_wore` lock and re-read the plan row with
 `populate_existing=True`.
 

@@ -72,6 +72,7 @@ from closet_schemas import (
     UndoOut,
 )
 from closet_today_routes import owner_today
+from db import release_transaction
 from items import require_admin
 from llm import LLMError, LLMProvider
 from models import (
@@ -604,6 +605,9 @@ def create_closet_review_router(
                 (h.category or "", h.wears_12mo) for h in held if h.status == "active"
             ]
             prompt = closet_opinion.build_prompt(cards, state["profile"], active)
+            # No transaction across the model call (#942); the write below
+            # starts a new one.
+            await release_transaction(session)
             payload, note = await ask(prompt)
             kept = (
                 closet_opinion.validate(payload, cards) if payload is not None else {}
