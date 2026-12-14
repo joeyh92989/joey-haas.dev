@@ -80,6 +80,12 @@
 | 2026-11-20 | [Design system spike: Tailwind v4, shadcn/ui, and the new look](2026-11-20-design-system-spike-design.md) | design | done | #520 | #519 |
 | 2026-11-20 | [Design system tokens, type and theme](2026-11-20-design-system-tokens-design.md) | design | done | #527 | #519 |
 
+### Epic #539
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-14 | [Closet plan locks: swap and day overrides lock the plan row (#1026, #1027)](2026-12-14-closet-plan-locks-design.md) | design | done | #1026, #1027 | #539 |
+
 ### Epic #601
 
 | Date | Title | Type | Status | Issue | Epic |
