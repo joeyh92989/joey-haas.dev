@@ -16,13 +16,13 @@ import {
   FIELD_AUTO,
   MUTED,
   SMALL,
-  TABLE,
+  DATA_TABLE,
   TABLE_WRAP,
-  TD,
-  TH,
+  DATA_TD,
+  DATA_TH,
   TH_ROW,
 } from '../components/adminDataClasses.js'
-import { TEXT_LINK } from '../components/detailClasses.js'
+import { RUNNING_TEXT_LINK } from '../components/detailClasses.js'
 
 const copy = adminCopy.catalogue
 
@@ -112,9 +112,9 @@ function SourceRow({ source, busy, onRefreshStore }) {
           </span>
         )}
       </th>
-      <td className={TD}>{when(run?.finished_at ?? run?.started_at)}</td>
-      <td className={TD}>{run ? run.rows_seen : '—'}</td>
-      <td className={TD}>
+      <td className={DATA_TD}>{when(run?.finished_at ?? run?.started_at)}</td>
+      <td className={DATA_TD}>{run ? run.rows_seen : '—'}</td>
+      <td className={DATA_TD}>
         {runState(run)}
         {source.needs_attention &&
           ` — ${source.consecutive_failures} failed runs in a row`}
@@ -131,7 +131,7 @@ function SourceRow({ source, busy, onRefreshStore }) {
           </ul>
         )}
       </td>
-      <td className={TD}>
+      <td className={DATA_TD}>
         {source.kind === 'store' && (
           <button
             type="button"
@@ -343,7 +343,7 @@ function Disagreements() {
             className="border-b border-border py-3 [overflow-wrap:anywhere]"
           >
             <Link
-              className={TEXT_LINK}
+              className={RUNNING_TEXT_LINK}
               to={`/admin/collection/${item.item_id}`}
             >
               {item.title}
@@ -522,7 +522,7 @@ export default function AdminCatalogue() {
       <section>
         <AdminPageHeader title={copy.sources} />
         <p>
-          <Link className={TEXT_LINK} to="/admin">
+          <Link className={RUNNING_TEXT_LINK} to="/admin">
             {copy.signIn}
           </Link>{' '}
           {copy.toSeeSources}
@@ -624,23 +624,23 @@ export default function AdminCatalogue() {
           )}
 
           <div className={TABLE_WRAP}>
-            <table className={TABLE}>
+            <table className={DATA_TABLE}>
               <caption className="visually-hidden">{copy.sources}</caption>
               <thead>
                 <tr>
-                  <th scope="col" className={TH}>
+                  <th scope="col" className={DATA_TH}>
                     {copy.source}
                   </th>
-                  <th scope="col" className={TH}>
+                  <th scope="col" className={DATA_TH}>
                     {copy.lastRefreshed}
                   </th>
-                  <th scope="col" className={TH}>
+                  <th scope="col" className={DATA_TH}>
                     {copy.rows}
                   </th>
-                  <th scope="col" className={TH}>
+                  <th scope="col" className={DATA_TH}>
                     {copy.state}
                   </th>
-                  <th scope="col" className={TH}>
+                  <th scope="col" className={DATA_TH}>
                     <span className="visually-hidden">{copy.actions}</span>
                   </th>
                 </tr>

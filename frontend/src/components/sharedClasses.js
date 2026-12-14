@@ -101,3 +101,12 @@ export const PHONE_TARGET = 'tap-phone'
 
 export const PHONE_LINK =
   'max-[700px]:inline-flex tap-phone max-[700px]:items-center'
+
+// ---- Fact rows (Home's At a glance card, About's facts) ---------------------
+
+/** A label and its value side by side, a hairline between rows. */
+export const FACT_ROW =
+  'grid grid-cols-[5.75rem_minmax(0,1fr)] gap-3 border-t border-line-card py-3 first:border-t-0'
+
+/** A fact's label: mono, muted. */
+export const FACT_TERM = 'font-mono text-xs leading-6 text-muted-foreground'

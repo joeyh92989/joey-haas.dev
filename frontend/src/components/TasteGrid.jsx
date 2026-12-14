@@ -8,7 +8,7 @@ import {
   GROUP_HEAD,
   GROUP_WEIGHT,
   KEY,
-  MARK,
+  MATCH_MARK,
   ROW_ALL,
   ROW_HEAD,
   ROW_RULE,
@@ -82,7 +82,7 @@ export default function TasteGrid({ picks }) {
                   <td key={picks[index].id} className={CELL}>
                     {has ? (
                       <>
-                        <span className={MARK} aria-hidden="true" />
+                        <span className={MATCH_MARK} aria-hidden="true" />
                         <span className="sr-only">{copy.yes}</span>
                       </>
                     ) : (

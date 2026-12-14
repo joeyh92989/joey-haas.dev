@@ -38,7 +38,7 @@ import PosterGrid from '../components/PosterGrid.jsx'
 import SpineCard from '../components/SpineCard.jsx'
 import SpineKey from '../components/SpineKey.jsx'
 import { Input } from '../components/ui/input.jsx'
-import { SECTION_HEAD } from '../components/proseClasses.js'
+import { PROSE_SECTION_HEAD } from '../components/proseClasses.js'
 import ResultBar from '../components/ResultBar.jsx'
 import { RunKey } from '../components/RunLanes.jsx'
 import { StatusBar } from '../components/ShelfOverview.jsx'
@@ -482,7 +482,7 @@ export default function Comics() {
             id="overview"
             aria-labelledby="overview-title"
           >
-            <h2 id="overview-title" className={SECTION_HEAD}>
+            <h2 id="overview-title" className={PROSE_SECTION_HEAD}>
               {spine.shelf.overview}
             </h2>
             <div className={cx('shelf-stats', SHELF_STATS)}>

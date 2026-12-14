@@ -76,8 +76,8 @@ export function collisions(classString) {
   return found
 }
 
-// Every string a class module exports, by name. When two modules export one
-// name (PANEL, TH, PRIMARY), the module's own constants win inside it (OWN).
+// Every string a class module exports, by name. No two modules export one name
+// with different values (checked below, #1041), so the merge loses nothing.
 const CONSTANTS = Object.assign(
   {},
   ...Object.values(MODULES).map((mod) =>
@@ -87,8 +87,7 @@ const CONSTANTS = Object.assign(
   ),
 )
 
-// A class module's own constants win inside it (PANEL, TH and PRIMARY are
-// named in several), so a statement in one resolves against that module.
+// A statement in a module resolves against that module's own constants.
 const OWN = Object.fromEntries(
   Object.entries(MODULES).map(([path, mod]) => [path.split('/').pop(), mod]),
 )
@@ -289,5 +288,38 @@ describe('class strings joined without a merge', () => {
       }
     }
     expect(bad).toEqual([])
+  })
+})
+
+describe('one name, one look (#1041)', () => {
+  it('has no name that two class modules export with different values', () => {
+    const seen = new Map()
+    const clash = []
+    for (const [path, mod] of Object.entries(MODULES)) {
+      for (const [name, value] of Object.entries(mod)) {
+        if (typeof value !== 'string') continue
+        const first = seen.get(name)
+        if (first && first.value !== value)
+          clash.push(`${name}: ${first.path} and ${path}`)
+        else if (!first) seen.set(name, { path, value })
+      }
+    }
+    expect(clash).toEqual([])
+  })
+
+  it('writes the phone link once, in sharedClasses.js', () => {
+    const LITERAL = 'max-[700px]:inline-flex tap-phone max-[700px]:items-center'
+    const holders = []
+    const scan = (dir) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name)
+        if (entry.isDirectory()) scan(path)
+        else if (/\.jsx?$/.test(entry.name) && !/\.test\./.test(entry.name))
+          if (readFileSync(path, 'utf8').includes(LITERAL))
+            holders.push(relative(SRC, path))
+      }
+    }
+    scan(SRC)
+    expect(holders).toEqual(['components/sharedClasses.js'])
   })
 })

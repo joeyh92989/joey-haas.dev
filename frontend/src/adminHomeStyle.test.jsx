@@ -64,11 +64,11 @@ describe('the strings', () => {
   it('give every control a 44px phone target', () => {
     for (const name of [
       'LINK',
-      'PRIMARY',
-      'PLAIN',
-      'LINK_BUTTON',
+      'HOME_PRIMARY',
+      'HOME_PLAIN',
+      'HOME_LINK_BUTTON',
       'SWAP_CANCEL',
-      'TEXT_LINK',
+      'JOBS_TEXT_LINK',
     ]) {
       expect(home[name], name).toContain('tap-phone')
     }
@@ -77,17 +77,19 @@ describe('the strings', () => {
 
   it('draws the design ring on panel and table links', () => {
     expect(home.PANEL_ACTION).toContain('[&_a]:focus-visible:outline-solid')
-    expect(home.TEXT_LINK).toContain('focus-ring')
+    expect(home.JOBS_TEXT_LINK).toContain('focus-ring')
   })
 
   it('marks a disabled button by more than colour', () => {
-    expect(home.PRIMARY).toContain('disabled:border-dashed')
-    expect(home.PRIMARY).toContain('disabled:cursor-not-allowed')
-    expect(home.LINK_BUTTON).toContain('disabled:aria-busy:cursor-progress!')
+    expect(home.HOME_PRIMARY).toContain('disabled:border-dashed')
+    expect(home.HOME_PRIMARY).toContain('disabled:cursor-not-allowed')
+    expect(home.HOME_LINK_BUTTON).toContain(
+      'disabled:aria-busy:cursor-progress!',
+    )
   })
 
   it('shows a disabled button in the page colours, not dimmed', () => {
-    for (const name of ['PRIMARY', 'PLAIN', 'LINK_BUTTON']) {
+    for (const name of ['HOME_PRIMARY', 'HOME_PLAIN', 'HOME_LINK_BUTTON']) {
       expect(home[name], name).toContain('disabled:opacity-100!')
       expect(home[name], name).toContain('disabled:text-muted-foreground!')
     }

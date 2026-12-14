@@ -13,12 +13,9 @@ import {
   RECORD_TITLE,
   TITLE_LINK,
 } from '../components/proseClasses.js'
+import { PHONE_LINK } from '../components/sharedClasses.js'
 import { projects } from '../content/projects.js'
 import { DAY_YEAR } from '../lib/formatDate.js'
-
-/** A title link's phone target (#702): the
- *  44px lives here. */
-const PHONE_LINK = 'max-[700px]:inline-flex tap-phone max-[700px]:items-center'
 
 /**
  * Projects list. Reads static content — deliberately makes no API call, so

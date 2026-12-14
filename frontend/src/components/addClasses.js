@@ -6,7 +6,7 @@ import {
   PRESSED,
   textarea,
 } from './closetClasses.js'
-import { CHECKBOX } from './adminShelfClasses.js'
+import { SHELF_CHECKBOX } from './adminShelfClasses.js'
 import { PHONE_LINK } from './sharedClasses.js'
 import { cn } from '../lib/utils.js'
 
@@ -35,7 +35,7 @@ export const BOX = closetCard
  *  drawn with a dashed border, so it is never told apart by fading alone. */
 export const TILE = `${closetCard} cursor-pointer text-left hover:border-primary focus-ring disabled:cursor-not-allowed disabled:border-dashed disabled:hover:border-border tap-tablet`
 
-export { CHECKBOX, PHONE_ROW }
+export { SHELF_CHECKBOX, PHONE_ROW }
 
 /** A text field, select or textarea in an intake row: the Input look, 44px
  *  tall up to 900px as the legacy fields were. */

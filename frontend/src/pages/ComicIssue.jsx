@@ -13,6 +13,8 @@ import StatePill from '../components/StatePill.jsx'
 import { buttonVariants } from '../components/ui/button-variants.js'
 import {
   FACTS,
+  ISSUE_MAIN,
+  ISSUE_PILLS,
   PHONE_TARGET,
   SOURCE_LINE,
   PAGE_WRAP,
@@ -234,7 +236,7 @@ export default function ComicIssue({ id, n }) {
         onRetry={tryAgain}
       />
 
-      <div className="comic-issue-main grid grid-cols-[300px_minmax(0,1fr)] items-start gap-5 max-[640px]:grid-cols-[minmax(0,1fr)]">
+      <div className={ISSUE_MAIN}>
         <div className="comic-issue-cover max-[640px]:mx-auto max-[640px]:w-[62%]">
           <CoverImage
             src={page.large_url || page.cover_url}
@@ -256,7 +258,7 @@ export default function ComicIssue({ id, n }) {
             title={`${page.series_title} #${page.number}${page.name ? ` · ${page.name}` : ''}`}
             className="[&_h1]:mb-2 [&_h1]:[overflow-wrap:anywhere] [&_.kicker]:mb-1"
           />
-          <p className="comic-issue-pills m-0 flex flex-wrap gap-2">
+          <p className={ISSUE_PILLS}>
             <StatePill state={pill} />
           </p>
           <AlsoIn single={page.held_single} books={page.also_in} />

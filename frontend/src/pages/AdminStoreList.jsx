@@ -16,9 +16,9 @@ import {
   ANSWER,
   MUTED,
   NOTE_BOX,
-  STATUS_LINE,
+  DATA_STATUS_LINE,
 } from '../components/adminDataClasses.js'
-import { TEXT_LINK } from '../components/detailClasses.js'
+import { RUNNING_TEXT_LINK } from '../components/detailClasses.js'
 import { NEXT_GROUP_H3, NEXT_ROWS } from '../components/tonightClasses.js'
 
 /** The server's sections, in the order a store visit reads them. */
@@ -52,7 +52,11 @@ function StoreLines({ lines }) {
       {lines.map((line, index) => (
         <li key={`${line.store}-${index}`}>
           {line.url ? (
-            <a className={TEXT_LINK} href={line.url} rel="noreferrer noopener">
+            <a
+              className={RUNNING_TEXT_LINK}
+              href={line.url}
+              rel="noreferrer noopener"
+            >
               {storeWords(line, lines)}
             </a>
           ) : (
@@ -206,7 +210,7 @@ export default function AdminStoreList() {
       <section>
         <AdminPageHeader title={copy.title} />
         <p>
-          <Link className={TEXT_LINK} to="/admin">
+          <Link className={RUNNING_TEXT_LINK} to="/admin">
             {pageCopy.signInLink}
           </Link>{' '}
           {copy.signIn}
@@ -247,7 +251,12 @@ export default function AdminStoreList() {
     <section className="store-list">
       <AdminPageHeader title={copy.title} />
       {!empty && <p className={NOTE_BOX}>{copy.note}</p>}
-      <p className={STATUS_LINE} role="status" aria-live="polite" tabIndex={-1}>
+      <p
+        className={DATA_STATUS_LINE}
+        role="status"
+        aria-live="polite"
+        tabIndex={-1}
+      >
         {message ?? ''}
       </p>
       {error && (
@@ -259,11 +268,11 @@ export default function AdminStoreList() {
       {empty && (
         <p className={MUTED}>
           {copy.empty.before}{' '}
-          <Link className={TEXT_LINK} to="/admin/discover">
+          <Link className={RUNNING_TEXT_LINK} to="/admin/discover">
             {pageCopy.discover}
           </Link>{' '}
           {copy.empty.and}{' '}
-          <Link className={TEXT_LINK} to="/admin/radar">
+          <Link className={RUNNING_TEXT_LINK} to="/admin/radar">
             {pageCopy.radar}
           </Link>{' '}
           {copy.empty.after}

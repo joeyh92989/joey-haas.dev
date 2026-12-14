@@ -10,12 +10,14 @@ import StatePill from '../components/StatePill.jsx'
 import { buttonVariants } from '../components/ui/button-variants.js'
 import {
   FACTS,
+  ISSUE_MAIN,
+  ISSUE_PILLS,
   OWNER_BOX,
   OWNER_NOTE,
   PHONE_TARGET,
   SIBLING_LINK,
   SOURCE_LINE,
-  SUB_HEAD,
+  DETAIL_SUB_HEAD,
   PAGE_WRAP,
 } from '../components/detailClasses.js'
 import {
@@ -242,7 +244,7 @@ export default function ComicVolume({ id, slug }) {
         onRetry={tryAgain}
       />
 
-      <div className="comic-issue-main grid grid-cols-[300px_minmax(0,1fr)] items-start gap-5 max-[640px]:grid-cols-[minmax(0,1fr)]">
+      <div className={ISSUE_MAIN}>
         <div
           className={`comic-issue-cover book-tile ${BOOK_STACK} max-[640px]:mx-auto max-[640px]:w-[62%]`}
         >
@@ -268,7 +270,7 @@ export default function ComicVolume({ id, slug }) {
             kicker={kicker || null}
             className="[&_h1]:mb-2 [&_h1]:[overflow-wrap:anywhere]"
           />
-          <p className="comic-issue-pills m-0 flex flex-wrap gap-2">
+          <p className={ISSUE_PILLS}>
             <StatePill state={volume.read ? 'read' : 'owned'} />
           </p>
 
@@ -338,7 +340,10 @@ export default function ComicVolume({ id, slug }) {
         </div>
       </div>
 
-      <h2 className={cx('edition-inside-title', SUB_HEAD)} id="volume-collects">
+      <h2
+        className={cx('edition-inside-title', DETAIL_SUB_HEAD)}
+        id="volume-collects"
+      >
         {COPY.collects}
       </h2>
       {collects.length ? (

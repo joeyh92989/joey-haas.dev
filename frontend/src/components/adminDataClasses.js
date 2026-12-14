@@ -1,7 +1,7 @@
 import { buttonVariants } from './ui/button-variants.js'
 import { FIELD_LOOK } from './ui/fieldClasses.js'
 import { btn, chipBtn, closetCard, PRESSED } from './closetClasses.js'
-import { PANEL, PANEL_HEAD } from './detailClasses.js'
+import { DETAIL_PANEL, DETAIL_PANEL_HEAD } from './detailClasses.js'
 import { ACTION, ARMED, DANGER } from './adminShelfClasses.js'
 
 // Class strings for the admin Shelf data and edit pages (#535): Sources, the
@@ -36,7 +36,7 @@ export const FIELD_CELL = `${FIELD_LOOK.replace('h-10 ', 'h-8 ')
   .replace('text-base', 'text-sm')} ${TAP} ${SCROLL}`
 
 /** A native checkbox: 24px, with the ring every control paints. */
-export const CHECKBOX = `size-6 cursor-pointer justify-self-start accent-primary ${RING}`
+export const DATA_CHECKBOX = `size-6 cursor-pointer justify-self-start accent-primary ${RING}`
 
 /** An edit form: label and field in two columns, one column on a phone. */
 export const FORM_GRID =
@@ -57,7 +57,7 @@ export const FORM_ACTIONS =
 export const LINK_BTN = `inline-flex min-h-6 cursor-pointer items-center border-0 bg-transparent p-0 font-sans text-sm text-accent-text underline underline-offset-4 hover:no-underline ${RING} tap-phone`
 
 /** A panel: Card's shell with its heading strip, as the cover wall draws it. */
-export { PANEL, PANEL_HEAD }
+export { DETAIL_PANEL, DETAIL_PANEL_HEAD }
 
 /** A box for a note: the Card surface with padding. */
 export const NOTE_BOX = `${closetCard} my-4 px-4 py-3`
@@ -67,10 +67,10 @@ export const NOTE_BOX = `${closetCard} my-4 px-4 py-3`
 export const TABLE_WRAP = 'relative overflow-x-auto scroll-px-4'
 
 /** The table: wide enough to read, scrolling inside its wrapper. */
-export const TABLE = 'w-full min-w-[32rem] border-collapse text-sm'
+export const DATA_TABLE = 'w-full min-w-[32rem] border-collapse text-sm'
 
 /** A column heading. */
-export const TH =
+export const DATA_TH =
   'border-b border-border px-3 py-2 text-left text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase'
 
 /** A row heading: the row's name. */
@@ -78,7 +78,7 @@ export const TH_ROW =
   'border-b border-border px-3 py-2 text-left align-top text-sm font-semibold text-foreground [overflow-wrap:anywhere]'
 
 /** A cell. */
-export const TD =
+export const DATA_TD =
   'border-b border-border px-3 py-2 text-left align-top [overflow-wrap:anywhere]'
 
 /** The "needs attention" mark: a filled circle with a bang. */
@@ -94,17 +94,17 @@ export const MUTED = 'text-muted-foreground'
 export const ANSWER = `${buttonVariants({ variant: 'outline', size: 'lg' })} min-w-11 text-base!`
 
 /** The status line that takes focus when the last answered row leaves. */
-export const STATUS_LINE =
+export const DATA_STATUS_LINE =
   'min-h-6 text-muted-foreground outline-none focus-ring'
 
 /** A small button inside a row or a panel (44px on a phone). */
 export const SMALL = `${ACTION} ${SCROLL}`
 
 /** The form's primary button (Save): the brand fill, 44px on a phone. */
-export const PRIMARY = `${btn('primary', 'sm')} ${SCROLL}`
+export const FORM_PRIMARY = `${btn('primary', 'sm')} ${SCROLL}`
 
 /** A plain button at the form's size. */
-export const PLAIN = SMALL
+export const FORM_PLAIN = SMALL
 
 /** A search hit that is a whole-row button (the Comic Vine link picker). */
 export const HIT = `${RING} tap-phone`

@@ -2,13 +2,13 @@ import { Link, useOutletContext } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import JobsList, { NightlyStatus } from '../components/JobsList.jsx'
 import {
-  TABLE,
+  JOBS_TABLE,
   TBODY,
   TD_ITEM,
   TD_WHEN,
   TD_WORDS,
-  TEXT_LINK,
-  TH,
+  JOBS_TEXT_LINK,
+  JOBS_TH,
   THEAD,
   TR,
 } from '../components/adminHomeClasses.js'
@@ -49,16 +49,16 @@ export default function AdminJobs() {
       >
         {changes.length ? (
           <div className="min-w-0">
-            <table role="table" className={`recent-table ${TABLE}`}>
+            <table role="table" className={`recent-table ${JOBS_TABLE}`}>
               <thead role="rowgroup" className={THEAD}>
                 <tr role="row">
-                  <th scope="col" role="columnheader" className={TH}>
+                  <th scope="col" role="columnheader" className={JOBS_TH}>
                     {adminCopy.jobs.item}
                   </th>
-                  <th scope="col" role="columnheader" className={TH}>
+                  <th scope="col" role="columnheader" className={JOBS_TH}>
                     {adminCopy.jobs.change}
                   </th>
-                  <th scope="col" role="columnheader" className={TH}>
+                  <th scope="col" role="columnheader" className={JOBS_TH}>
                     {adminCopy.jobs.when}
                   </th>
                 </tr>
@@ -67,7 +67,7 @@ export default function AdminJobs() {
                 {changes.map((change) => (
                   <tr key={change.key} role="row" className={TR}>
                     <td role="cell" className={TD_ITEM}>
-                      <Link to={change.to} className={TEXT_LINK}>
+                      <Link to={change.to} className={JOBS_TEXT_LINK}>
                         {change.title}
                       </Link>
                     </td>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { volume as COPY } from '../content/adminVolume.js'
 import { collectBody, findMetronContents } from '../lib/volumeEdits.js'
 import { LINK_BTN, MUTED, SMALL } from './adminDataClasses.js'
-import { TEXT_LINK } from './detailClasses.js'
+import { RUNNING_TEXT_LINK } from './detailClasses.js'
 import {
   ADMIN_COLLECT,
   ADMIN_COLLECT_ACTIONS,
@@ -102,7 +102,7 @@ export default function MetronFind({ volumeId, entries, busy, onSave }) {
               <>
                 {' · '}
                 <a
-                  className={TEXT_LINK}
+                  className={RUNNING_TEXT_LINK}
                   href={candidate.resource_url}
                   rel="noreferrer noopener"
                 >

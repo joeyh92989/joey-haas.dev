@@ -12,7 +12,7 @@ import { Button } from './ui/button.jsx'
 import {
   ACTION,
   ARMED,
-  CHECKBOX,
+  SHELF_CHECKBOX,
   CHECK_LABEL,
   DANGER,
   PHONE_TARGET,
@@ -122,7 +122,7 @@ export default function ShelfCardActions({
         <label className={CHECK_LABEL}>
           <input
             type="checkbox"
-            className={CHECKBOX}
+            className={SHELF_CHECKBOX}
             checked={item.is_public}
             aria-label={`Public: ${item.title}`}
             onChange={(event) => onPublish(item, event.target.checked)}

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
+  FACT_ROW,
+  FACT_TERM,
   HERO,
   HERO_ACTIONS,
   HERO_LEDE,
@@ -165,13 +167,8 @@ export default function Home() {
           >
             <dl className="glance-facts px-4 py-1">
               {facts.map((row) => (
-                <div
-                  key={row.label}
-                  className="grid grid-cols-[5.75rem_minmax(0,1fr)] gap-3 border-t border-line-card py-3 first:border-t-0"
-                >
-                  <dt className="font-mono text-xs leading-6 text-muted-foreground">
-                    {row.label}
-                  </dt>
+                <div key={row.label} className={FACT_ROW}>
+                  <dt className={FACT_TERM}>{row.label}</dt>
                   <dd className="text-base font-semibold">{row.value}</dd>
                 </div>
               ))}

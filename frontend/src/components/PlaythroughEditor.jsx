@@ -15,7 +15,7 @@ import {
   FIELD_CELL,
   GHOST,
   LINK_BTN,
-  PLAIN,
+  FORM_PLAIN,
   SMALL,
 } from './adminDataClasses.js'
 
@@ -176,7 +176,7 @@ function AddPast({ busy, onAdd, type }) {
       </label>
       <button
         type="button"
-        className={PLAIN}
+        className={FORM_PLAIN}
         disabled={busy}
         onClick={async () => {
           const saved = await onAdd({

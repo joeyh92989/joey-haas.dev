@@ -8,11 +8,11 @@ export const PROSE_H1 =
 
 /** A section's `h2`: the serif with a 1px ink rule under it, as Home's
  *  section heads. No margin above: the section spaces itself. */
-export const SECTION_HEAD =
+export const PROSE_SECTION_HEAD =
   'mb-4 border-b border-foreground pb-2 font-heading text-2xl font-medium'
 
 /** A section head that sits among siblings in one `section` (Colophon). */
-export const PROSE_H2 = `mt-10 ${SECTION_HEAD}`
+export const PROSE_H2 = `mt-10 ${PROSE_SECTION_HEAD}`
 
 /** A record's title: the serif, one step down from a section head. */
 export const RECORD_TITLE =

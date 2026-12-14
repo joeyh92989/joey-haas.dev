@@ -14,7 +14,7 @@ import { ACTION_ERROR, LOAD_ERROR } from '../content/status.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { chipBtn } from '../components/closetClasses.js'
 import {
-  CHECKBOX,
+  SHELF_CHECKBOX,
   CHECK_ROW,
   headBtn,
   PHONE_LINK,
@@ -98,7 +98,7 @@ function Choice({ legend, name, options, value, onChange }) {
       {options.map(([option, label]) => (
         <label key={option} className={CHECK_ROW}>
           <input
-            className={CHECKBOX}
+            className={SHELF_CHECKBOX}
             type="radio"
             name={name}
             value={option}
@@ -328,7 +328,7 @@ export default function AdminDiscover() {
       <div className={`radar-header ${RADAR_HEADER}`}>
         <label className={CHECK_ROW}>
           <input
-            className={CHECKBOX}
+            className={SHELF_CHECKBOX}
             type="checkbox"
             checked={keyCards}
             onChange={(event) => setKeyCards(event.target.checked)}

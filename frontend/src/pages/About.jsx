@@ -3,7 +3,8 @@ import ContactLine from '../components/ContactLine.jsx'
 import Kicker from '../components/Kicker.jsx'
 import RecordCard from '../components/RecordCard.jsx'
 import TagList from '../components/TagList.jsx'
-import { PROSE_H1, SECTION_HEAD } from '../components/proseClasses.js'
+import { PROSE_H1, PROSE_SECTION_HEAD } from '../components/proseClasses.js'
+import { FACT_ROW, FACT_TERM, PHONE_LINK } from '../components/sharedClasses.js'
 import { buttonVariants } from '../components/ui/button-variants.js'
 import { awards, certifications, education } from '../content/education.js'
 import { experience } from '../content/experience.js'
@@ -37,10 +38,6 @@ import {
  * multi-paragraph text renders as separate paragraphs; the timeline reads from
  * content/experience.js, and education reads from content/education.js.
  */
-const FACT_ROW =
-  'grid grid-cols-[5.75rem_minmax(0,1fr)] gap-3 border-t border-line-card py-3 first:border-t-0'
-const FACT_TERM = 'font-mono text-xs leading-6 text-muted-foreground'
-
 export default function About() {
   usePageTitle('About · Joey Haas')
   const paragraphs = profile.bio.split('\n\n').filter(Boolean)
@@ -75,7 +72,7 @@ export default function About() {
                   href="/resume.pdf"
                   download="Joey Haas Resume.pdf"
                   aria-label="Resume PDF"
-                  className="max-[700px]:inline-flex tap-phone max-[700px]:items-center"
+                  className={PHONE_LINK}
                 >
                   PDF <span aria-hidden="true">↓</span>
                 </a>
@@ -87,7 +84,7 @@ export default function About() {
 
       <div className={`about-body ${ABOUT_BODY}`}>
         <section aria-labelledby="about-summary">
-          <h2 className={SECTION_HEAD} id="about-summary">
+          <h2 className={PROSE_SECTION_HEAD} id="about-summary">
             Summary
           </h2>
           <p className="prose">I’m Joseph (Joey) Haas.</p>
@@ -100,7 +97,7 @@ export default function About() {
         </section>
 
         <section aria-labelledby="about-experience">
-          <h2 className={SECTION_HEAD} id="about-experience">
+          <h2 className={PROSE_SECTION_HEAD} id="about-experience">
             Experience
           </h2>
           <ol className={`timeline ${TIMELINE}`} role="list">
@@ -188,7 +185,7 @@ export default function About() {
         </section>
 
         <section aria-labelledby="about-education">
-          <h2 className={SECTION_HEAD} id="about-education">
+          <h2 className={PROSE_SECTION_HEAD} id="about-education">
             Education
           </h2>
           <ol className={`timeline ${TIMELINE}`} role="list">
@@ -220,7 +217,7 @@ export default function About() {
         </section>
 
         <section aria-labelledby="about-expertise">
-          <h2 className={SECTION_HEAD} id="about-expertise">
+          <h2 className={PROSE_SECTION_HEAD} id="about-expertise">
             Areas of expertise
           </h2>
           <ul
@@ -239,7 +236,7 @@ export default function About() {
         </section>
 
         <section aria-labelledby="about-toolbox">
-          <h2 className={SECTION_HEAD} id="about-toolbox">
+          <h2 className={PROSE_SECTION_HEAD} id="about-toolbox">
             Toolbox
           </h2>
           <TagList items={profile.toolbox} />

@@ -8,6 +8,11 @@ import LoadState from '../components/LoadState.jsx'
 import RangeControl from '../components/RangeControl.jsx'
 import SectionCard from '../components/SectionCard.jsx'
 import {
+  INSIGHT_FIGURE,
+  INSIGHT_NOTE,
+  INSIGHT_PAIR,
+} from '../components/closetClasses.js'
+import {
   INSIGHTS,
   gapLine,
   gapWhy,
@@ -204,7 +209,7 @@ function Gaps({ gaps }) {
         <p className="muted">{INSIGHTS.gaps.none}</p>
       )}
       {gaps.plans_skipped > 0 && (
-        <p className="m-0 mt-3 text-[0.8125rem] text-(color:--text-3)">
+        <p className={INSIGHT_NOTE}>
           {INSIGHTS.gaps.read(gaps.plans_read, gaps.plans_skipped)}
         </p>
       )}
@@ -308,7 +313,7 @@ export default function AdminClosetInsights() {
 
       {data && data.rotation.active > 0 && (
         <>
-          <div className="grid min-w-0 gap-4 md:grid-cols-2">
+          <div className={INSIGHT_PAIR}>
             <SectionCard
               title={INSIGHTS.rotation.title}
               headerClassName={HEADER_MIN}
@@ -320,9 +325,7 @@ export default function AdminClosetInsights() {
                 />
               }
             >
-              <p className="m-0 font-heading text-[2.5rem] leading-none font-medium tabular-nums">
-                {percent}%
-              </p>
+              <p className={INSIGHT_FIGURE}>{percent}%</p>
               <p className="m-0 mt-2 mb-3 text-sm text-(color:--text-2)">
                 {INSIGHTS.rotation.worn(
                   data.rotation.worn,
@@ -351,9 +354,7 @@ export default function AdminClosetInsights() {
                 />
               ) : (
                 <>
-                  <p className="m-0 font-heading text-[2.5rem] leading-none font-medium tabular-nums">
-                    {money(data.unworn.value)}
-                  </p>
+                  <p className={INSIGHT_FIGURE}>{money(data.unworn.value)}</p>
                   <p className="m-0 mt-2 text-sm text-(color:--text-2)">
                     {INSIGHTS.unworn.detail(
                       data.unworn.priced,
@@ -380,7 +381,7 @@ export default function AdminClosetInsights() {
               <>
                 <Ladder cost={cost} />
                 {cost.unpriced > 0 && (
-                  <p className="m-0 mt-3 text-[0.8125rem] text-(color:--text-3)">
+                  <p className={INSIGHT_NOTE}>
                     {INSIGHTS.cost.unpriced(cost.unpriced)}
                   </p>
                 )}
@@ -388,7 +389,7 @@ export default function AdminClosetInsights() {
             )}
           </SectionCard>
 
-          <div className="grid min-w-0 gap-4 md:grid-cols-2">
+          <div className={INSIGHT_PAIR}>
             <SectionCard
               title={INSIGHTS.worn.mostTitle}
               action={spanKicker(INSIGHTS.worn.span)}
@@ -426,7 +427,7 @@ export default function AdminClosetInsights() {
             <Gaps gaps={data.gaps} />
           </SectionCard>
 
-          <div className="grid min-w-0 gap-4 md:grid-cols-2">
+          <div className={INSIGHT_PAIR}>
             <SectionCard
               title={INSIGHTS.distribution.categoryTitle}
               action={spanKicker(INSIGHTS.distribution.span)}

@@ -9,7 +9,7 @@ import EmptyState from './EmptyState.jsx'
 import LoadState from './LoadState.jsx'
 import PosterGrid from './PosterGrid.jsx'
 import StatTile, { StatTiles } from './StatTile.jsx'
-import { SECTION_HEAD } from './proseClasses.js'
+import { PROSE_SECTION_HEAD } from './proseClasses.js'
 import {
   POSTER_ART,
   POSTER_CARD,
@@ -168,7 +168,7 @@ export default function WantList({
           className="mt-8"
           aria-labelledby={`want-${group.key}`}
         >
-          <h2 id={`want-${group.key}`} className={SECTION_HEAD}>
+          <h2 id={`want-${group.key}`} className={PROSE_SECTION_HEAD}>
             {group.label}{' '}
             <span className="muted">{COUNT.format(group.rows.length)}</span>
           </h2>

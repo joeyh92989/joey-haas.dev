@@ -4,9 +4,9 @@ import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import {
   AREA_CARDS,
   AREA_META,
-  LINK_BUTTON,
-  PLAIN,
-  PRIMARY,
+  HOME_LINK_BUTTON,
+  HOME_PLAIN,
+  HOME_PRIMARY,
 } from '../components/adminHomeClasses.js'
 import AreaCard, { AreaLead } from '../components/AreaCard.jsx'
 import CoverImage from '../components/CoverImage.jsx'
@@ -230,7 +230,7 @@ function ClosetCard({ review, untagged, round, onFailure }) {
               <span className="muted">{done}</span>
               <button
                 type="button"
-                className={LINK_BUTTON}
+                className={HOME_LINK_BUTTON}
                 onClick={() => setChanging(true)}
               >
                 {adminCopy.dashboard.change}
@@ -240,7 +240,7 @@ function ClosetCard({ review, untagged, round, onFailure }) {
             <>
               <button
                 type="button"
-                className={PRIMARY}
+                className={HOME_PRIMARY}
                 disabled={busy}
                 onClick={wore}
               >
@@ -248,7 +248,7 @@ function ClosetCard({ review, untagged, round, onFailure }) {
               </button>
               <button
                 type="button"
-                className={PLAIN}
+                className={HOME_PLAIN}
                 disabled={busy}
                 onClick={() => setSwapOpen(true)}
               >
@@ -353,7 +353,7 @@ function ShelfCard({ items, year, round: retryRound, onFailure }) {
         {/* Wore this is Home's one primary button: this is a plain one. */}
         <button
           type="button"
-          className={PLAIN}
+          className={HOME_PLAIN}
           disabled={logged || loggingId === card.item_id}
           onClick={logTonight}
         >
@@ -361,7 +361,7 @@ function ShelfCard({ items, year, round: retryRound, onFailure }) {
         </button>
         <button
           type="button"
-          className={PLAIN}
+          className={HOME_PLAIN}
           onClick={() =>
             setWrap({
               item: {
@@ -456,7 +456,7 @@ function SiteCard({ nightly, round, onFailure }) {
         ...(top ? [{ label: 'Top page', value: top }] : []),
       ]}
       actions={
-        <Link className={PLAIN} to="/admin/jobs">
+        <Link className={HOME_PLAIN} to="/admin/jobs">
           {adminCopy.dashboard.jobs}
         </Link>
       }

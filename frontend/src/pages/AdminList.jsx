@@ -7,18 +7,19 @@ import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import {
   ARMED,
-  CHECKBOX,
+  DATA_CHECKBOX,
   DANGER,
   FIELD,
   FORM_ACTIONS,
   FORM_GRID,
   LABEL,
   MUTED,
-  PRIMARY,
+  FORM_PRIMARY,
   SMALL,
   TEXTAREA,
 } from '../components/adminDataClasses.js'
-import { TEXT_LINK } from '../components/detailClasses.js'
+import { RUNNING_TEXT_LINK } from '../components/detailClasses.js'
+import { PHONE_LINK } from '../components/sharedClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { ACTION_ERROR } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
@@ -245,10 +246,7 @@ export default function AdminList() {
   }, [id, navigate])
 
   const back = (
-    <Link
-      className={`${TEXT_LINK} max-[700px]:inline-flex tap-phone max-[700px]:items-center`}
-      to="/admin/lists"
-    >
+    <Link className={`${RUNNING_TEXT_LINK} ${PHONE_LINK}`} to="/admin/lists">
       {copy.backToLists}
     </Link>
   )
@@ -277,7 +275,7 @@ export default function AdminList() {
       <AdminPageHeader title={head.title} description={back}>
         {head.is_public && (
           <Link
-            className={`${TEXT_LINK} max-[700px]:inline-flex tap-phone max-[700px]:items-center`}
+            className={`${RUNNING_TEXT_LINK} ${PHONE_LINK}`}
             to={listPath(head.slug)}
           >
             {copy.view}
@@ -330,7 +328,7 @@ export default function AdminList() {
             <input
               id="list-public"
               type="checkbox"
-              className={CHECKBOX}
+              className={DATA_CHECKBOX}
               checked={details.is_public}
               aria-describedby="list-public-help"
               onChange={(event) => setDetail('is_public', event.target.checked)}
@@ -491,7 +489,7 @@ export default function AdminList() {
         </section>
 
         <div className={FORM_ACTIONS}>
-          <button type="submit" className={PRIMARY} disabled={busy}>
+          <button type="submit" className={FORM_PRIMARY} disabled={busy}>
             {busy ? copy.saving : copy.save}
           </button>
           {dirty && !busy && (

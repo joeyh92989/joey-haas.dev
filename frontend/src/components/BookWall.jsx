@@ -1,5 +1,5 @@
 import { spine } from '../content/spine.js'
-import { PANEL_HEAD } from './detailClasses.js'
+import { DETAIL_PANEL_HEAD } from './detailClasses.js'
 import CoverTile from './CoverTile.jsx'
 import { BOOK_WALL_HAVE, COVER_WALL_GRID, ITEM_CARD } from './comicClasses.js'
 
@@ -68,7 +68,7 @@ export default function BookWall({ comic, series }) {
       className={`item-card ${ITEM_CARD} cover-wall`}
       aria-labelledby="item-books"
     >
-      <h2 id="item-books" className={PANEL_HEAD}>
+      <h2 id="item-books" className={DETAIL_PANEL_HEAD}>
         {BOOKS.title}
       </h2>
       <p className={`book-wall-have ${BOOK_WALL_HAVE} muted`}>

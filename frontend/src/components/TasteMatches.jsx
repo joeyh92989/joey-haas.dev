@@ -14,7 +14,7 @@ import {
   MATCH_SHARES,
   MATCH_TITLE,
   MATCH_WHY,
-  SUB_HEAD,
+  MATCH_SUB_HEAD,
   TAG,
   TAGS,
 } from './tasteMatchClasses.js'
@@ -32,14 +32,14 @@ export default function TasteMatches({ found }) {
   if (found.length === 0) {
     return (
       <>
-        <h3 className={SUB_HEAD}>{copy.headingFew}</h3>
+        <h3 className={MATCH_SUB_HEAD}>{copy.headingFew}</h3>
         <p>{copy.none}</p>
       </>
     )
   }
   return (
     <>
-      <h3 className={SUB_HEAD}>
+      <h3 className={MATCH_SUB_HEAD}>
         {found.length === 3 ? copy.heading : copy.headingFew}
       </h3>
       <p className={`${HINT} mb-3`}>{copy.intro}</p>
