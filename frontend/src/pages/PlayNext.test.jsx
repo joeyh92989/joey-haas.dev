@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom'
+import { StrictMode } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -625,5 +626,66 @@ describe('PlayNext with a game in hand', () => {
     )
     // Still the game in hand, so still no band for it.
     expect(screen.queryByRole('region', { name: 'Up next' })).toBeNull()
+  })
+})
+
+describe('PlayNext races (#955)', () => {
+  it('disables Reroll while a write is in flight', async () => {
+    const mock = stubApi()
+    const original = mock.getMockImplementation()
+    let release
+    mock.mockImplementation(async (url, options = {}) => {
+      if (String(url).endsWith('/api/picker/events')) {
+        await new Promise((resolve) => {
+          release = resolve
+        })
+      }
+      return original(url, options)
+    })
+    await renderReady()
+    await userEvent.click(
+      card('Slay the Spire').getByRole('button', { name: 'Not tonight' }),
+    )
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    expect(screen.getByRole('button', { name: 'Reroll' })).toBeDisabled()
+    release()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Reroll' })).toBeEnabled(),
+    )
+  })
+
+  it('lets a newer read of the list outrank a slower, older one', async () => {
+    const mock = stubApi()
+    const original = mock.getMockImplementation()
+    let itemReads = 0
+    let release
+    mock.mockImplementation(async (url, options = {}) => {
+      const method = options.method ?? 'GET'
+      if (method === 'GET' && String(url).endsWith('/api/items')) {
+        itemReads += 1
+        if (itemReads === 1) {
+          // The older read answers last, and with a failure.
+          await new Promise((resolve) => {
+            release = resolve
+          })
+          return { ok: false, status: 500, json: async () => [] }
+        }
+      }
+      return original(url, options)
+    })
+    render(
+      <StrictMode>
+        <MemoryRouter>
+          <PlayNext />
+        </MemoryRouter>
+      </StrictMode>,
+    )
+    await screen.findByText('Dead Cells', { selector: '.pick-card h2' })
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(
+      screen.getByText('Dead Cells', { selector: '.pick-card h2' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
   })
 })
