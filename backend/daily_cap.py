@@ -47,3 +47,26 @@ class DailyCap:
         self._counts[key] = count + 1
         self._allowed += 1
         return True
+
+    def exhausted(self, key: str, day: date) -> bool:
+        """Whether `allow` would refuse `key` now. Counts nothing, so a caller
+        can turn a flood away before it spends a database connection."""
+        if day != self._day:
+            return False
+        count = self._counts.get(key, 0)
+        if count >= self._limit or self._allowed >= self._total:
+            return True
+        return count == 0 and len(self._counts) >= self._max_keys
+
+    def refund(self, key: str, day: date) -> None:
+        """Gives back a slot `allow` took for `key` today, for an event that
+        then failed to be stored. Does nothing for another day or an unknown
+        key."""
+        count = self._counts.get(key, 0)
+        if day != self._day or count == 0:
+            return
+        if count == 1:
+            del self._counts[key]
+        else:
+            self._counts[key] = count - 1
+        self._allowed -= 1

@@ -25,6 +25,7 @@ import json
 import logging
 import unicodedata
 import uuid
+from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
@@ -43,6 +44,8 @@ from request_body import read_capped
 logger = logging.getLogger(__name__)
 
 MAX_BODY_BYTES = 2048
+# Accepted request ids kept in memory to answer a retry without a query.
+RECENT_IDS = 1024
 MIN_AGE = timedelta(seconds=3)
 MAX_AGE = timedelta(hours=24)
 DAILY_PER_IP = 5
@@ -124,6 +127,16 @@ def create_submissions_router(
     router = APIRouter(prefix="/api/public/submissions", tags=["public"])
     cap = DailyCap(limit=DAILY_PER_IP, total=DAILY_TOTAL)
     signer = _Signer(secret, now)
+    # Request ids already stored, so a retry answers 202 with no query even
+    # once its address is capped. Bounded; the table's unique index stays the
+    # truth after a restart or an eviction.
+    recent: OrderedDict[uuid.UUID, None] = OrderedDict()
+
+    def remember(request_id: uuid.UUID) -> None:
+        recent[request_id] = None
+        recent.move_to_end(request_id)
+        while len(recent) > RECENT_IDS:
+            recent.popitem(last=False)
 
     @router.get("/token")
     async def token(response: Response) -> dict[str, str]:
@@ -181,6 +194,12 @@ def create_submissions_router(
         salt = daily_salt(secret, day)
         ip = client_ip(request.headers, request.client.host if request.client else None)
         ip_hash = cap_key(salt, ip)
+        if request_id in recent:
+            return accepted
+        # Turned away in memory: a flood past the cap costs no connection.
+        if cap.exhausted(ip_hash, day):
+            return JSONResponse({"detail": "limit"}, status_code=429)
+        taken = False
         try:
             async with factory() as session:
                 known = await session.scalar(
@@ -189,9 +208,11 @@ def create_submissions_router(
                     )
                 )
                 if known is not None:
+                    remember(request_id)
                     return accepted
                 if not cap.allow(ip_hash, day):
                     return JSONResponse({"detail": "limit"}, status_code=429)
+                taken = True
                 # DO NOTHING covers the race the SELECT cannot: two concurrent
                 # POSTs with one request_id both pass it, and one insert loses.
                 await session.execute(
@@ -207,9 +228,12 @@ def create_submissions_router(
                     .on_conflict_do_nothing(index_elements=["request_id"])
                 )
                 await session.commit()
+                remember(request_id)
         except Exception as error:
             # The type only: the row's text and the IP stay out of the log.
             logger.warning("submission not stored: %s", type(error).__name__)
+            if taken:
+                cap.refund(ip_hash, day)  # a database outage is not the caller's
             return JSONResponse({"detail": "unavailable"}, status_code=503)
         return accepted
 
