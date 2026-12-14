@@ -77,7 +77,9 @@ def push_order(
     if not ordered:
         return []
     *earlier, latest = ordered
-    return [(key, "add_past") for key in earlier] + [(latest, finish_move(item_status))]
+    moves: list[tuple[Key, FinishMove]] = [(key, "add_past") for key in earlier]
+    moves.append((latest, finish_move(item_status)))
+    return moves
 
 
 def check_watch(
