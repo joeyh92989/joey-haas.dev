@@ -1,6 +1,7 @@
 ---
 type: plan
-status: active
+status: done
+pr: 1139
 issue: 1061
 epic: 933
 kind: feature / fix (data model settled by spike #934)
