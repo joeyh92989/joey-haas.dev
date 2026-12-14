@@ -54,10 +54,10 @@ export default function RoomFacts({
       )
   const rows = [
     nowPlaying && [shelf3dRail.nowPlayingLabel, nowPlaying],
-    cartridge && [
+    (cartridge || n64) && [
       shelf3dRail.inConsoleLabel,
       <>
-        {gameValue(cartridge)}
+        {cartridge && gameValue(cartridge)}
         {n64 && (
           <>
             {' '}

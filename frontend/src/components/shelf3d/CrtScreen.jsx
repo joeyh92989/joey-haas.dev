@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
-import { shelf3dCrt } from '../../content/shelf3d.js'
+import { N64_PLATFORM, shelf3dCrt } from '../../content/shelf3d.js'
 import { dailyPool } from '../../lib/daily.js'
 import { isMatched } from '../../lib/shelf3dMatch.js'
 import { padNumber } from '../../lib/spineText.js'
@@ -33,7 +33,7 @@ export function activeGame(items) {
 export function platformLine(item) {
   const platform = item.platform ?? ''
   if (platform === 'Nintendo Switch 2') return 'SWITCH 2'
-  if (platform === 'Nintendo 64') return 'CARTRIDGE'
+  if (platform === N64_PLATFORM) return 'CARTRIDGE'
   if (platform.startsWith('Nintendo Switch')) return 'SWITCH'
   return platform.toUpperCase().slice(0, 16)
 }

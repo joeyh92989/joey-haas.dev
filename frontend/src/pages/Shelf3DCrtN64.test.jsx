@@ -160,9 +160,14 @@ describe('the idle TV shows the Daily (#855)', () => {
     ).toHaveAttribute('href', '/daily')
   })
 
-  it('keeps the CRT’s Daily click stable across renders (the scene is memoised)', () => {
+  it('keeps the CRT’s Daily click stable across a change (the scene is memoised)', () => {
     const { rerender } = mount({ at: 'tv' })
     const first = scene.props.onDaily
+    // A new shelf answer (other filters) re-renders the page.
+    vi.mocked(useGamesShelf).mockReturnValue({
+      ...vi.mocked(useGamesShelf).mock.results.at(-1).value,
+      filters: { platform: null, status: null },
+    })
     rerender(
       <MemoryRouter initialEntries={['/shelf/3d']}>
         <Routes>
@@ -173,6 +178,22 @@ describe('the idle TV shows the Daily (#855)', () => {
       </MemoryRouter>,
     )
     expect(scene.props.onDaily).toBe(first)
+  })
+
+  it('takes the CRT’s Daily click away while the want sheet is open', () => {
+    media.narrow = true
+    mount()
+    expect(scene.props.onDaily).toBeTypeOf('function')
+    act(() => scene.props.onWant())
+    expect(scene.props.onDaily).toBeUndefined()
+  })
+
+  it('takes the CRT’s Daily click away while a case is shown', () => {
+    mount({ at: 'tv' })
+    expect(scene.props.onDaily).toBeTypeOf('function')
+    const list = screen.getByRole('listbox', { name: 'Games on the shelf' })
+    fireEvent.click(within(list).getAllByRole('option')[0])
+    expect(scene.props.onDaily).toBeUndefined()
   })
 })
 

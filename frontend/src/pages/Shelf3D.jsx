@@ -37,10 +37,10 @@ import {
   shelf3dPage,
   shelf3dRail,
 } from '../content/shelf3d.js'
+import { spine } from '../content/spine.js'
 import { daily } from '../content/daily.js'
 import { dailyPool } from '../lib/daily.js'
 import { PRESSED_FILL } from '../components/shelfClasses.js'
-import { spine } from '../content/spine.js'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
 import { parseQuality } from '../components/shelf3d/useQuality.js'
 import {
@@ -299,14 +299,18 @@ function ShelfBody({
   // Nothing playing (#855): the TV shows the Daily when the Daily has a pool
   // (the strip's rule for its Daily link). The CRT opens it only where a click
   // on the screen means that: no case shown, and zoomed on the TV or on a
-  // staged canvas. Elsewhere (a sheet to dismiss, another zoom) it takes none.
+  // staged canvas. Elsewhere (a game's or the want list's sheet to dismiss,
+  // another zoom) it takes none.
   const dailyReady = useMemo(
     () => playing == null && dailyPool(roomItems).length > 0,
     [playing, roomItems],
   )
   const openDaily = useCallback(() => navigate(daily.path), [navigate])
   const crtDaily =
-    dailyReady && selectedId == null && (zoomOff || target === 'tv')
+    dailyReady &&
+    selectedId == null &&
+    !wantOpen &&
+    (zoomOff || target === 'tv')
       ? openDaily
       : undefined
   // The N64's "Show N64 games" (#855): a toggle on the page's platform filter,

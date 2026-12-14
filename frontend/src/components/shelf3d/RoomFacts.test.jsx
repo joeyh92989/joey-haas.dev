@@ -135,4 +135,15 @@ describe('RoomFacts', () => {
     )
     expect(screen.queryByRole('button', { name: 'Show N64 games' })).toBeNull()
   })
+
+  it('keeps the N64 toggle when no N64 game has a cover for the cartridge', () => {
+    render(
+      <MemoryRouter>
+        <RoomFacts n64={{ pressed: false, onToggle: vi.fn() }} />
+      </MemoryRouter>,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Show N64 games' }),
+    ).toBeInTheDocument()
+  })
 })

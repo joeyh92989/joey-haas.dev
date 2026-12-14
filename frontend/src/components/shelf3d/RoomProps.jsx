@@ -1,7 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { shelf3dCartridgeFallback } from '../../content/shelf3d.js'
+import {
+  N64_PLATFORM,
+  shelf3dCartridgeFallback,
+} from '../../content/shelf3d.js'
 import CrtScreen from './CrtScreen.jsx'
 import { CAMERA_DISTANCE } from './RoomCamera.jsx'
 import { buildN64 } from './room/buildN64.js'
@@ -32,7 +35,7 @@ const playedOn = (item) =>
  */
 export function cartridgeGame(items) {
   const n64 = (items ?? []).filter(
-    (item) => item.platform === 'Nintendo 64' && item.cover_url,
+    (item) => item.platform === N64_PLATFORM && item.cover_url,
   )
   const latest = n64
     .filter((item) => playedOn(item))
