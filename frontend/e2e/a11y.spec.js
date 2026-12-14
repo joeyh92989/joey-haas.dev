@@ -1,7 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from './fixtures.js'
 import { KNOWN_A11Y } from './known-a11y.js'
-import { NOT_FOUND_PATH, routePaths } from './routes.js'
+import {
+  NOT_FOUND_PATH,
+  detailPaths,
+  routePaths,
+  sampleRecipe,
+} from './routes.js'
 
 const THEMES = ['light', 'dark']
 const GATED = ['serious', 'critical']
@@ -26,7 +31,7 @@ function describe(violation) {
   return `${violation.id} (${violation.impact}): ${violation.help} [${violation.nodes.length} nodes] ${targets}`
 }
 
-const routes = [...routePaths(), NOT_FOUND_PATH]
+const routes = [...routePaths(), ...detailPaths(), NOT_FOUND_PATH]
 
 for (const path of routes) {
   for (const theme of THEMES) {
@@ -43,6 +48,26 @@ for (const path of routes) {
       expect(fresh.map(describe)).toEqual([])
     })
   }
+}
+
+// Cook mode changes the steps into checkbox rows, with a ticked state of its
+// own colours; the plain page load above never sees them (#1056 left this
+// contrast check to the browser run).
+for (const theme of THEMES) {
+  test(`a recipe in Cook mode, one step ticked, has no serious a11y violations (${theme})`, async ({
+    page,
+    openRoute,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'desktop project only')
+    await openRoute(sampleRecipe().path, theme)
+    await page.getByRole('button', { name: 'Cook mode' }).click()
+    await page.getByRole('checkbox').first().check()
+    await expect(page.getByRole('button', { name: 'Start over' })).toBeVisible()
+    const violations = await violationsOn(page)
+    expect(
+      violations.filter((v) => GATED.includes(v.impact)).map(describe),
+    ).toEqual([])
+  })
 }
 
 // Keeps the known list honest: an entry whose rule no longer violates on its

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test, expect } from './fixtures.js'
+import { sampleRecipe } from './routes.js'
 
 const PHONE = { width: 400, height: 800 }
 const DESKTOP = { width: 1280, height: 800 }
@@ -38,6 +39,8 @@ test.describe('tap targets at 400px (#276)', () => {
     '/shelf/comics',
     '/shelf/how',
     '/projects',
+    '/kitchen',
+    sampleRecipe().path,
   ]
 
   for (const path of pages) {
@@ -47,7 +50,8 @@ test.describe('tap targets at 400px (#276)', () => {
     }) => {
       await page.setViewportSize(PHONE)
       await openRoute(path, 'dark')
-      if (path === '/shelf/games')
+      // Lazy pages: wait for their controls, not RootLayout's loading line.
+      if (path === '/shelf/games' || path.startsWith('/kitchen'))
         await expect(page.locator('.chip').first()).toBeVisible()
       const small = await page.evaluate((floor) => {
         const sel =
@@ -72,6 +76,26 @@ test.describe('tap targets at 400px (#276)', () => {
       expect(small).toEqual([])
     })
   }
+})
+
+test('Cook mode rows and Start over are at least 44px high at 400px (#1057)', async ({
+  page,
+  openRoute,
+}) => {
+  await page.setViewportSize(PHONE)
+  await openRoute(sampleRecipe().path, 'dark')
+  await page.getByRole('button', { name: 'Cook mode' }).click()
+  await page.getByRole('checkbox').first().check()
+  const heights = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll('.kitchen-step label'),
+      ...[...document.querySelectorAll('button')].filter(
+        (b) => b.textContent.trim() === 'Start over',
+      ),
+    ].map((el) => Math.round(el.getBoundingClientRect().height)),
+  )
+  expect(heights.length).toBeGreaterThan(1)
+  expect(heights.filter((h) => h < 44)).toEqual([])
 })
 
 test.describe('no sideways scroll at 390px (#475, #482)', () => {
