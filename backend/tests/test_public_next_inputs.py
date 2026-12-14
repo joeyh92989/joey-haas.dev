@@ -2,18 +2,61 @@
 recommendations and holds per miss, the same inputs the separate loaders
 produced, and no private row inside it."""
 
-import pytest
+from datetime import UTC, datetime, time
 
-from models import Item
+import pytest
+from sqlalchemy import select
+
+from comics import held_ranges, load_holds_many
+from models import Item, ItemType, PickAction, PickEvent
 from next_load import catalogue_times, load_next
 from public_next_inputs import PrivateGame, load_public_next_inputs
 from public_outputs import load_public_next
 from public_pick_for_me import load_pick_for_me
-from public_picks import load_public_inputs, public_picks
+from public_picks import PublicInputs, build_public_sets
 from tests.test_public_loaders_snapshot import NOW, _seed
 from tests.test_public_query_counts import counting, per_table
 
 pytestmark = pytest.mark.asyncio
+
+
+async def _old_public_inputs(session, now) -> PublicInputs:
+    """The oracle: public_picks.load_public_inputs as it was before the shared
+    loader (kept here so the new one is compared against the old reads)."""
+    from picker_routes import load_play_records, to_picker_item
+    from public_comics import read_marks_by_item
+
+    rows = list(
+        (await session.execute(select(Item).where(Item.is_public.is_(True)))).scalars()
+    )
+    ids = [row.id for row in rows]
+    plays = await load_play_records(session, ids)
+    midnight = datetime.combine(now.astimezone(UTC).date(), time.min, tzinfo=UTC)
+    never = (
+        await session.execute(
+            select(PickEvent.item_id).where(
+                PickEvent.item_id.in_(ids),
+                PickEvent.action == PickAction.NEVER,
+                PickEvent.created_at < midnight,
+            )
+        )
+    ).scalars()
+    comic_ids = [row.id for row in rows if row.type == ItemType.COMIC]
+    marks = await read_marks_by_item(session, comic_ids)
+    holds = await load_holds_many(session, comic_ids)
+    return PublicInputs(
+        rows={str(row.id): row for row in rows},
+        items=[
+            to_picker_item(
+                row,
+                play=plays.get(row.id),
+                read_marks=marks.get(row.id, 0),
+                held=held_ranges(holds.get(row.id)),
+            )
+            for row in rows
+        ],
+        never=frozenset(str(item_id) for item_id in never),
+    )
 
 
 async def test_one_miss_reads_items_recommendations_and_holds_once(
@@ -24,11 +67,16 @@ async def test_one_miss_reads_items_recommendations_and_holds_once(
         with counting(engine) as seen:
             await load_public_next(session, NOW)
     reads = per_table(seen)
-    assert reads["items"] == 1
+    # The public rows whole, and the private games as a projection.
+    assert reads["items"] == 2
+    private = [sql for sql in seen if "is_public IS false" in sql]
+    assert len(private) == 1
+    assert "items.notes" not in private[0]
+    assert "items.source_metadata" not in private[0]
     assert reads["recommendations"] == 1
     assert reads["comic_volumes"] == 1  # the holds
     assert reads["comic_issues"] == 1
-    assert len(seen) == 11  # was 18
+    assert len(seen) == 12  # was 18
 
     async with sessionmaker_for_test() as session:
         with counting(engine) as seen:
@@ -40,6 +88,8 @@ async def test_one_miss_reads_items_recommendations_and_holds_once(
         1,
     )
     assert len(seen) == 6
+    # Pick for me reads no private row at all.
+    assert not [sql for sql in seen if "is_public IS false" in sql]
 
 
 async def test_the_loader_gives_what_the_separate_loaders_gave(sessionmaker_for_test):
@@ -47,8 +97,7 @@ async def test_the_loader_gives_what_the_separate_loaders_gave(sessionmaker_for_
     async with sessionmaker_for_test() as session:
         inputs = await load_public_next_inputs(session, NOW)
         old_next = await load_next(session, public=True)
-        old_picks = await load_public_inputs(session, NOW)
-        old_sets = await public_picks(session, NOW)
+        old_picks = await _old_public_inputs(session, NOW)
         old_times = await catalogue_times(session)
     store = inputs.store
     assert [c.payload.id for c in store.data.candidates] == [
@@ -64,7 +113,11 @@ async def test_the_loader_gives_what_the_separate_loaders_gave(sessionmaker_for_
     ]
     assert inputs.picks.never == old_picks.never
     assert inputs.picks.items == old_picks.items
-    assert list(inputs.picks.rows) == list(old_picks.rows) == list(old_sets.rows)
+    assert list(inputs.picks.rows) == list(old_picks.rows)
+    today = NOW.date()
+    assert build_public_sets(
+        inputs.picks.items, inputs.picks.never, today
+    ) == build_public_sets(old_picks.items, old_picks.never, today)
     assert store.catalogue == old_times
     assert store.last_finish is not None and store.last_finish.title == "Gamma Tale"
 

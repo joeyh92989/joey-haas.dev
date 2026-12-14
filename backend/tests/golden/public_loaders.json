@@ -790,6 +790,13 @@
    "description": null,
    "count": 0,
    "covers": []
+  },
+  {
+   "slug": "list-5",
+   "title": "List 5",
+   "description": null,
+   "count": 0,
+   "covers": []
   }
  ],
  "/api/public/lists/list-1": {
@@ -926,6 +933,12 @@
  "/api/public/lists/list-4": {
   "slug": "list-4",
   "title": "List 4",
+  "description": null,
+  "entries": []
+ },
+ "/api/public/lists/list-5": {
+  "slug": "list-5",
+  "title": "List 5",
   "description": null,
   "entries": []
  },

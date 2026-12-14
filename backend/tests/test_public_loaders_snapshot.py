@@ -247,6 +247,12 @@ async def _seed(factory) -> None:
                 created_at=CREATED + timedelta(days=4),
             )
         )  # fmt: skip
+        session.add(
+            ShelfList(
+                id=_id(705), slug="list-5", title="List 5", is_public=True,
+                created_at=CREATED + timedelta(days=5),
+            )
+        )  # fmt: skip
         await session.flush()
         session.add_all(
             [
@@ -268,6 +274,7 @@ PATHS = [
     "/api/public/lists/list-1",
     "/api/public/lists/list-3",
     "/api/public/lists/list-4",
+    "/api/public/lists/list-5",
     *(f"/api/public/items/{_id(n)}" for n in (1, 2, 3, 5, 9, 10, 20, 22, 30)),
 ]
 

@@ -9,10 +9,9 @@ by both builders. Each route still builds on its own miss with its own
 cache; the loader is not cached across them.
 
 What may not leave this module: a private row. Private games are read only
-to give the taste its titles (and, for the Already own exception in
-next_load.taste_sparing_owned, the identity of the game) and are reduced to
-`PrivateGame` records at once; no private `Item` is kept, so no field of one
-can reach a body.
+as a column projection (`PrivateGame`: title, and for the Already own
+exception in next_load.taste_sparing_owned the game's identity), so a private
+row's notes and snapshot are never loaded.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime, time
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from comics import VolumeHold, held_ranges, load_holds_many
@@ -36,22 +35,10 @@ from models import (
     RecommendationStatus,
 )
 from next_list import public_taste
-from next_load import NextData, _candidate, catalogue_times
+from next_load import NextData, PrivateGame, _candidate, catalogue_times
 from picker_routes import load_play_records, to_picker_item
 from public_comics import read_marks_by_item
 from public_picks import PublicInputs
-
-
-@dataclass(frozen=True)
-class PrivateGame:
-    """A private game as the public side may hold it: its title (the taste
-    scans reasons for it) and the identity the Already own exception matches
-    on. Nothing else of the row."""
-
-    title: str
-    external_source: str | None
-    external_id: str | None
-    platform_id: int | None
 
 
 @dataclass(frozen=True)
@@ -69,8 +56,8 @@ class StoreInputs:
 
 @dataclass(frozen=True)
 class PublicNextInputs:
-    """`picks` is what Pick for me reads (public_picks.load_public_inputs's
-    shape); `store` is None when only that is wanted."""
+    """`picks` is what Pick for me reads (the shape of the retired
+    public_picks.load_public_inputs); `store` is None when only that is wanted."""
 
     picks: PublicInputs
     store: StoreInputs | None
@@ -139,19 +126,9 @@ async def load_public_next_inputs(
 
     `store=False` (Pick for me) skips the recommendations, the private games
     and the catalogue runs, which only /next reads."""
-    wanted = Item.is_public.is_(True)
-    if store:
-        wanted = or_(wanted, Item.type == ItemType.GAME)
-    every = list((await session.execute(select(Item).where(wanted))).scalars())
-    rows = [item for item in every if item.is_public]
-    private_games = [
-        PrivateGame(
-            item.title, item.external_source, item.external_id, item.platform_id
-        )
-        for item in every
-        if not item.is_public
-    ]
-    del every  # private rows go no further
+    rows = list(
+        (await session.execute(select(Item).where(Item.is_public.is_(True)))).scalars()
+    )
     comics = [item for item in rows if item.type == ItemType.COMIC]
     ids = [item.id for item in rows]
     plays = await load_play_records(session, ids) if ids else {}
@@ -188,6 +165,16 @@ async def load_public_next_inputs(
     if not store:
         return PublicNextInputs(picks=picks, store=None)
 
+    # Private games by column projection: the whole row, with its notes and
+    # snapshot, is never loaded.
+    private_games = [
+        PrivateGame(*row)
+        for row in await session.execute(
+            select(
+                Item.title, Item.external_source, Item.external_id, Item.platform_id
+            ).where(Item.type == ItemType.GAME, Item.is_public.is_(False))
+        )
+    ]
     recommendations = list(
         await session.scalars(
             select(Recommendation).order_by(
