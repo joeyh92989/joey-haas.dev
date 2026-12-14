@@ -391,7 +391,7 @@ async def convert_upload(upload: UploadFile, *converters: Any) -> list[Any]:
     closed either way."""
     name = upload.filename or "A photo"
     try:
-        data = read_capped(upload.file, upload.size)
+        data = await asyncio.to_thread(read_capped, upload.file, upload.size)
         return [await asyncio.to_thread(convert, data) for convert in converters]
     except ClosetImageError as error:
         raise photo_refusal(name, error) from error
@@ -1273,7 +1273,11 @@ def create_closet_router(
         image = await session.get(GarmentImage, garment_id)
         if image is None:
             raise HTTPException(status_code=404, detail="That garment has no photo")
-        body = image.webp if size is None else resize_webp(image.webp)
+        body = (
+            image.webp
+            if size is None
+            else await asyncio.to_thread(resize_webp, image.webp)
+        )
         return Response(content=body, media_type="image/webp", headers=headers)
 
     @router.get("/profile", response_model=ProfileOut)
