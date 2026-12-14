@@ -48,6 +48,9 @@ def test_pushing_watches_onto_an_item_finishes_the_latest_last():
         ({"minutes_in": 0}, "minutes"),
         ({"season": 1, "episode": 2}, "film"),
         ({"media_type": "tv", "minutes_in": 30}, "show"),
+        ({"media_type": "tv", "season": 0, "episode": 1}, "starts at 1"),
+        ({"media_type": "tv", "season": 1, "episode": 0}, "starts at 1"),
+        ({"media_type": "tv", "episode": 4}, "needs its season"),
     ],
 )
 def test_check_watch_refuses_what_a_watch_cannot_be(kwargs, message):
@@ -320,3 +323,72 @@ async def test_item_run_edits_keep_the_watch_in_step(sessionmaker_for_test):
             select(func.count()).select_from(Watch).where(Watch.title_id == title.id)
         )
         assert left == 0
+
+
+@pytest.mark.asyncio
+async def test_a_past_run_leaves_a_stopped_watch_open(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title, item = await _film(session)
+        stopped = await wl.log_watch(
+            session, title, D3, minutes_in=40, where="prime", today=TODAY
+        )
+        await wl.item_add_past(session, item, title, D1, D1)
+        watches = await _watches(session, title)
+        assert len(watches) == 2
+        await session.refresh(stopped)
+        assert stopped.minutes_in == 40
+        assert stopped.playthrough_id is None
+        old = next(w for w in watches if w.id != stopped.id)
+        assert (old.watched_on, old.where_watched) == (D1, "disc")
+
+
+@pytest.mark.asyncio
+async def test_an_undated_run_given_a_finish_becomes_a_watch(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title, item = await _film(session)
+        await wl.item_add_past(session, item, title, None, None)
+        assert await _watches(session, title) == []
+        [run] = await _runs(session, item)
+        await wl.item_edit_dates(session, item, title, run.number, {"finished_on": D2})
+        [watch] = await _watches(session, title)
+        assert watch.watched_on == D2
+        assert watch.playthrough_id is not None
+
+
+@pytest.mark.asyncio
+async def test_linking_a_rated_disc_rates_an_unrated_title(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        item = Item(
+            type=ItemType.MOVIE, title="Dune", status=ItemStatus.BACKLOG, rating=8
+        )
+        session.add(item)
+        title = await _title(session)
+        await wl.link(session, title, item, today=TODAY)
+        assert (title.rating, item.rating) == (8, 8)
+
+
+@pytest.mark.asyncio
+async def test_a_finish_dated_before_a_stop_leaves_the_stop(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title, item = await _film(session)
+        stopped = await wl.log_watch(
+            session, title, D3, minutes_in=40, where="prime", today=TODAY
+        )
+        await wl.item_status(session, item, title, ItemStatus.FINISHED, TODAY, on=D2)
+        assert len(await _watches(session, title)) == 2
+        await session.refresh(stopped)
+        assert stopped.minutes_in == 40
+
+
+@pytest.mark.asyncio
+async def test_linking_a_disc_in_progress_keeps_its_open_run(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title = await _title(session)
+        await wl.log_watch(session, title, D1, where="prime", today=TODAY)
+        item = Item(type=ItemType.MOVIE, title="Dune", status=ItemStatus.BACKLOG)
+        session.add(item)
+        await session.flush()
+        await pt.apply_status(session, item, ItemStatus.ACTIVE, TODAY)
+        await wl.link(session, title, item, today=TODAY)
+        assert item.status == ItemStatus.ACTIVE
+        assert item.times_completed == 1

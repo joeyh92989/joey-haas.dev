@@ -94,7 +94,8 @@ def check_watch(
     where: str | None = None,
 ) -> None:
     """Refuses a watch that cannot be: a future day, a stop at no minutes, an
-    episode on a film, a stop on a show, an unknown service."""
+    episode on a film, a stop on a show, a season or episode below 1, an
+    episode with no season, an unknown service."""
     if watched_on > today:
         raise WatchLogError(f"{watched_on.isoformat()} has not happened yet.")
     if minutes_in is not None and minutes_in <= 0:
@@ -103,6 +104,10 @@ def check_watch(
         raise WatchLogError("A film has no season or episode.")
     if media_type == "tv" and minutes_in is not None:
         raise WatchLogError("A show is logged by episode, not by minutes.")
+    if (season is not None and season < 1) or (episode is not None and episode < 1):
+        raise WatchLogError("A season or episode number starts at 1.")
+    if episode is not None and season is None:
+        raise WatchLogError("An episode needs its season.")
     if where is not None and where not in WATCH_WHERE:
         raise WatchLogError(f"Unknown place to watch: {where}.")
 
@@ -251,8 +256,9 @@ async def link(
 
     Refuses a show, an item that is not a film, a title already linked and an
     item another title holds. The title's rating, if any, is written onto the
-    item, and its finished watches with no run become the item's runs in date
-    order (`push_order`), each keeping its run's id.
+    item (a title with none takes the item's), and its finished watches with
+    no run become the item's runs in date order (`push_order`), each keeping
+    its run's id.
     """
     today = today or playthroughs.server_today()
     if title.media_type != "movie" or item.type != ItemType.MOVIE:
@@ -263,6 +269,8 @@ async def link(
         raise WatchLogError("That disc is already linked to another title.")
     if title.rating is not None:
         item.rating = title.rating
+    elif item.rating is not None:
+        title.rating = item.rating
     result = await session.execute(
         select(Watch)
         .where(
@@ -274,10 +282,25 @@ async def link(
     )
     pending = list(result.scalars())
     by_id = {watch.id: watch for watch in pending}
-    plan = push_order(
-        [(watch.watched_on, watch.id) for watch in pending],
-        ItemStatus(item.status).value,
+    # An open run that started after the latest watch cannot finish on it:
+    # then that watch, too, is a past run.
+    status = ItemStatus(item.status).value
+    open_run = next(
+        (
+            row
+            for row in await playthroughs.load_rows(session, item.id)
+            if row.outcome is None
+        ),
+        None,
     )
+    if (
+        pending
+        and open_run is not None
+        and open_run.started_on is not None
+        and open_run.started_on > pending[-1].watched_on
+    ):
+        status = ItemStatus.FINISHED.value
+    plan = push_order([(watch.watched_on, watch.id) for watch in pending], status)
     for watch_id, move in plan:
         watch = by_id[watch_id]
         run = await _finish_item(session, item, watch.watched_on, today, move)
@@ -287,13 +310,20 @@ async def link(
 
 
 async def _log_run(
-    session: AsyncSession, title: WatchTitle, run: Playthrough | None
+    session: AsyncSession,
+    title: WatchTitle,
+    run: Playthrough | None,
+    *,
+    close_stop: bool = True,
 ) -> None:
     """A finished run made from the item's own controls becomes a watch: it
-    closes the stopped row if there is one, else adds a disc watch."""
+    closes the stopped row if there is one (`close_stop`, the status control
+    finishing the viewing in progress), else adds a disc watch."""
     if run is None or run.finished_on is None:
         return
-    row = await _open_watch(session, title)
+    row = await _open_watch(session, title) if close_stop else None
+    if row is not None and row.watched_on > run.finished_on:
+        row = None  # A finish dated before the stop is another sitting.
     if row is None:
         row = Watch(title_id=title.id, where_watched=DISC)
         session.add(row)
@@ -327,11 +357,14 @@ async def item_add_past(
     started_on: date | None,
     finished_on: date | None,
 ) -> None:
-    """A past run added on a linked film: a dated one is logged as a watch;
-    an undated one has no day to log. Does not commit."""
+    """A past run added on a linked film: a dated one is logged as a new
+    watch (a stopped one stays open: an old run does not finish it); an
+    undated one has no day to log until a finish date is given. Does not
+    commit."""
     before = await _finished_run_ids(session, item)
     await playthroughs.add_past(session, item, started_on, finished_on)
-    await _log_run(session, title, await _new_finished_run(session, item, before))
+    run = await _new_finished_run(session, item, before)
+    await _log_run(session, title, run, close_stop=False)
 
 
 async def item_edit_dates(
@@ -342,18 +375,34 @@ async def item_edit_dates(
     changes: dict[str, date | None],
 ) -> None:
     """A run's dates corrected on a linked film: its watch moves to the new
-    finish, or goes when the finish is cleared. Does not commit."""
+    finish, or goes when the finish is cleared; a run first given a finish
+    becomes a watch. Does not commit."""
     await playthroughs.edit_dates(session, item, number, changes)
     rows = await playthroughs.load_rows(session, item.id)
+    # edit_dates has already raised LookupError for an unknown number.
     run = next(row for row in rows if row.number == number)
     watch = await session.scalar(select(Watch).where(Watch.playthrough_id == run.id))
     if watch is None:
+        if run.outcome == PlaythroughOutcome.FINISHED:
+            await _log_run(session, title, run, close_stop=False)
         return
     if run.finished_on is None:
         await session.delete(watch)
     else:
         watch.watched_on = run.finished_on
     await session.flush()
+
+
+async def unlink_item(session: AsyncSession, item: Item) -> None:
+    """Clears the title linked to `item`, whatever the item's type now: an
+    item retyped away from film leaves the log (its watches stay, unlinked).
+    Does not commit."""
+    title = await session.scalar(
+        select(WatchTitle).where(WatchTitle.item_id == item.id)
+    )
+    if title is not None:
+        title.item_id = None
+        await session.flush()
 
 
 async def item_delete_run(session: AsyncSession, item: Item, number: int) -> None:

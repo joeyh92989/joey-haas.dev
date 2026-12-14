@@ -1558,14 +1558,23 @@ def create_items_router(
             field in changes and changes[field] != getattr(item, field)
             for field in ("external_source", "external_id")
         )
+        # Looked up before the fields are set: a query autoflushes, and a
+        # colliding re-link must reach _write_or_conflict as a 409, not a 500.
+        if changes.get("type", item.type) != item.type and item.type == ItemType.MOVIE:
+            # A film retyped away leaves the watch log; its watches stay.
+            await watch_log.unlink_item(session, item)
+        watch_title = (
+            await watch_log.title_for_item(session, item)
+            if "rating" in changes
+            else None
+        )
         for field, value in changes.items():
             setattr(item, field, value)
-        if "rating" in changes:
+        if watch_title is not None:
             # A film linked to the watch log has one rating, kept by watch_log
             # on the title and the item together (#1061).
-            title = await watch_log.title_for_item(session, item)
-            if title is not None:
-                await watch_log.set_rating(session, title, item.rating)
+            await _write_or_conflict(session, session.flush)
+            await watch_log.set_rating(session, watch_title, item.rating)
         if MARK_FIELDS & changes.keys() or "type" in changes:
             # Flushed through the conflict rule first, so a re-link onto a
             # match another row holds is a 409, as for any other write.

@@ -102,3 +102,19 @@ single head. No backend route, no public field, no frontend change, no changelog
 ## Second opinion
 
 Second opinion: skipped (quota, resets ~01:36Z).
+
+## Finish review
+
+- Opus whole-branch review: nothing critical. Fixed: a PATCH with `rating` and a colliding re-link was a 500
+  (the title lookup autoflushed outside `_write_or_conflict`), now a 409 again; a past run added on the item no
+  longer swallows a stopped watch, and a status finish dated before the stop leaves it; an undated run later given
+  a finish becomes a watch; `link` on a disc with an open run started after the latest watch adds it as a past run;
+  a film retyped away unlinks its title (watches stay).
+- `/code-review` (medium): the same past-run and dated-run findings, plus: `link` copies the disc's rating onto an
+  unrated title; `check_watch` refuses a season or episode below 1 and an episode with no season. Both fixed. The
+  PATCH rating 500 it raised cannot happen (the request model bounds rating 1..10).
+- Gemini final review: skipped (quota, resets ~01:36Z).
+- Left for the stories that add the log routes (#1062 on): two concurrent stops or finishes on one title can hit
+  `ux_watches_one_open` or the unique `playthrough_id` (lock the title row `FOR UPDATE` or answer 409); `link` does
+  not match a logged watch to a finished run the disc already has on the same day, so linking such a pair counts
+  the finish twice. Nothing calls either path from a route yet.

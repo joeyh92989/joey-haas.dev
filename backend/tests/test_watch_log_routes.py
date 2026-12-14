@@ -194,3 +194,37 @@ async def test_deleting_the_disc_keeps_its_watches(sessionmaker_for_test):
     assert title.item_id is None
     assert watch.playthrough_id is None
     assert watch.watched_on == TODAY
+
+
+async def test_retyping_a_linked_film_unlinks_its_title(sessionmaker_for_test):
+    item_id, title_id = await _film(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        await client.post(
+            f"/api/items/{item_id}/status",
+            json={"status": "finished", "today": TODAY.isoformat()},
+        )
+        response = await client.patch(f"/api/items/{item_id}", json={"type": "game"})
+    assert response.status_code == 200, response.text
+    title, [watch] = await _state(sessionmaker_for_test, title_id)
+    assert title.item_id is None
+    assert watch.watched_on == TODAY
+
+
+async def test_a_rating_with_a_colliding_relink_is_still_a_409(sessionmaker_for_test):
+    item_id, _ = await _film(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        other = Item(
+            type=ItemType.MOVIE,
+            title="Arrival",
+            status=ItemStatus.BACKLOG,
+            external_source="tmdb",
+            external_id="329865",
+        )
+        session.add(other)
+        await session.commit()
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.patch(
+            f"/api/items/{item_id}",
+            json={"rating": 7, "external_source": "tmdb", "external_id": "329865"},
+        )
+    assert response.status_code == 409, response.text
