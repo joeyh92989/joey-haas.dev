@@ -7,6 +7,7 @@ import {
   ADMIN_CLASS_CHUNKS,
   EAGER_PAGES,
   PUBLIC_CHUNKS,
+  QUERY_MARKERS,
   adminLeaks,
   chunkName,
   entryChunkPath,
@@ -15,6 +16,7 @@ import {
   findEntryMarkers,
   findMarkers,
   findThreeMarkers,
+  markerLeaks,
   staticImports,
 } from './check-entry-chunk.mjs'
 
@@ -70,6 +72,38 @@ describe('check-entry-chunk', () => {
     expect(adminLeaks('a-aaaaaaaa.js', (f) => files[f] ?? null)).toEqual([])
   })
 
+  it('finds the query-client marker in a chunk, direct or through another chunk (#1075)', () => {
+    const files = {
+      'Item-aaaaaaaa.js':
+        'import"./Table-bbbbbbbb.js";import("./lazy-dddddddd.js")',
+      'Table-bbbbbbbb.js': `x="${QUERY_MARKERS[0]}, use QueryClientProvider"`,
+      'lazy-dddddddd.js': `x="${QUERY_MARKERS[0]}"`,
+      'ok-cccccccc.js': 'import"./ok-cccccccc.js"',
+    }
+    const read = (f) => files[f] ?? null
+    expect(markerLeaks('Item-aaaaaaaa.js', read)).toEqual([
+      { marker: QUERY_MARKERS[0], chunk: 'Table', file: 'Table-bbbbbbbb.js' },
+    ])
+    expect(markerLeaks('Table-bbbbbbbb.js', read)).toEqual([
+      { marker: QUERY_MARKERS[0], chunk: 'Table', file: 'Table-bbbbbbbb.js' },
+    ])
+    expect(markerLeaks('ok-cccccccc.js', read)).toEqual([])
+  })
+
+  it('tells two chunks named index apart by file (#1075)', () => {
+    // The entry is index-*, and a vendor chunk built from a package's
+    // index.js is index-* too; a leak in the second is not the entry's.
+    const files = {
+      'Item-aaaaaaaa.js':
+        'import"./index-entry000.js";import"./index-vendor00.js"',
+      'index-entry000.js': 'export{}',
+      'index-vendor00.js': `x="${QUERY_MARKERS[1]}"`,
+    }
+    expect(markerLeaks('Item-aaaaaaaa.js', (f) => files[f] ?? null)).toEqual([
+      { marker: QUERY_MARKERS[1], chunk: 'index', file: 'index-vendor00.js' },
+    ])
+  })
+
   it('flags a chunk that carries three.js', () => {
     expect(findThreeMarkers('class x{};new WebGLRenderer({})')).toEqual([
       'WebGLRenderer',
@@ -123,7 +157,14 @@ describe('check-entry-chunk', () => {
   it('sorts every class module into admin-only or public (#877)', () => {
     const dir = (sub) =>
       readdirSync(new URL(`../src/components/${sub}`, import.meta.url))
-    const modules = [...dir(''), ...dir('ui')]
+    // #1075: a feature folder's class modules are sorted too.
+    const features = fileURLToPath(new URL('../src/features', import.meta.url))
+    const featureFiles = existsSync(features)
+      ? readdirSync(features, { recursive: true }).map((f) =>
+          String(f).replace(/^.*\//, ''),
+        )
+      : []
+    const modules = [...dir(''), ...dir('ui'), ...featureFiles]
       .filter((f) => /Classes\.js$/.test(f))
       .map((f) => f.replace(/\.js$/, ''))
     for (const name of ADMIN_CLASS_CHUNKS) expect(modules).toContain(name)
@@ -142,7 +183,58 @@ describe('check-entry-chunk', () => {
   })
 
   /**
-   * The admin class modules a source file reaches through static imports.
+   * Why a source file (relative to `src`) is admin-only, or null. A public
+   * root must not reach one (#1075): `features/<area>/admin/**`, an `Admin*`
+   * file filed elsewhere in `features/` (as `src/featureFiles.js` counts it),
+   * and the admin query hooks are the admin half of the feature-folder tree.
+   */
+  function adminOnlySource(rel) {
+    if (/^features\/[^/]+\/admin\//.test(rel)) return 'feature admin piece'
+    if (/^features\/(?:.*\/)?Admin[^/]*\.jsx?$/.test(rel))
+      return 'feature admin piece'
+    if (rel === 'lib/adminQueries.js') return 'admin query hooks'
+    const name = rel.replace(/^.*\//, '').replace(/\.jsx?$/, '')
+    if (ADMIN_CLASS_CHUNKS.includes(name)) return 'admin class module'
+    return null
+  }
+
+  it('names the admin-only sources a public page must not reach (#1075)', () => {
+    expect(adminOnlySource('features/shelf/admin/ItemForm.jsx')).toBe(
+      'feature admin piece',
+    )
+    expect(adminOnlySource('features/shelf/admin/form/diff.js')).toBe(
+      'feature admin piece',
+    )
+    expect(adminOnlySource('lib/adminQueries.js')).toBe('admin query hooks')
+    expect(adminOnlySource('components/adminFormClasses.js')).toBe(
+      'admin class module',
+    )
+    expect(adminOnlySource('features/closet/AdminLaundry.jsx')).toBe(
+      'feature admin piece',
+    )
+    expect(adminOnlySource('features/shelf/Cover.jsx')).toBeNull()
+    expect(adminOnlySource('features/admin/Cover.jsx')).toBeNull()
+    expect(adminOnlySource('pages/AdminItem.jsx')).toBeNull()
+  })
+
+  /** A bare import of the query client packages (#1075). */
+  const QUERY_PACKAGE =
+    /(?:\bimport|\bfrom|\bimport\()\s*['"]@tanstack\/(?:react-query|query-core)(?:\/[^'"]*)?['"]/
+
+  it('spots an import of the query client package, static or lazy (#1075)', () => {
+    expect(
+      QUERY_PACKAGE.test(`import { useQuery } from '@tanstack/react-query'`),
+    ).toBe(true)
+    expect(QUERY_PACKAGE.test(`import("@tanstack/react-query")`)).toBe(true)
+    expect(QUERY_PACKAGE.test(`from '@tanstack/query-core'`)).toBe(true)
+    expect(QUERY_PACKAGE.test(`from '@tanstack/react-query-devtools'`)).toBe(
+      false,
+    )
+    expect(QUERY_PACKAGE.test(`from '@/lib/api.js'`)).toBe(false)
+  })
+
+  /**
+   * The admin-only sources (and query client imports) a source file reaches.
    * The built-chunk check cannot see an eager page's leak: Rollup puts a module
    * the entry and a lazy page both import into the entry chunk itself, so no
    * chunk of that module's name exists to find. The source graph can.
@@ -183,10 +275,12 @@ describe('check-entry-chunk', () => {
           /\bimport\(\s*['"]((?:\.|@\/)[^'"]+)['"]\s*\)/g,
         ))
           specs.push(m[1])
+      if (QUERY_PACKAGE.test(text))
+        found.push(`@tanstack query client package <- ${file}`)
       for (const spec of specs) {
         const rel = resolve(file, spec)
-        const name = rel.replace(/^.*\//, '').replace(/\.jsx?$/, '')
-        if (ADMIN_CLASS_CHUNKS.includes(name)) found.push(`${rel} <- ${file}`)
+        const why = adminOnlySource(rel)
+        if (why) found.push(`${rel} (${why}) <- ${file}`)
         else if (/\.jsx?$/.test(rel) && !seen.has(rel)) {
           seen.add(rel)
           queue.push(rel)
@@ -196,7 +290,7 @@ describe('check-entry-chunk', () => {
     return found
   }
 
-  it('reaches no admin class module from App.jsx, its eager pages or a public page (#877)', () => {
+  it('reaches no admin-only source or query client from App.jsx, its eager pages or a public page (#877, #1075)', () => {
     const roots = [
       'App.jsx',
       ...EAGER_PAGES.map((name) => `pages/${name}.jsx`),

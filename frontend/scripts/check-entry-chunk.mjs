@@ -8,6 +8,8 @@
 //    reads its date from a build constant, and nav strings from `spineMeta.js`.
 // 3. A public route chunk, or the entry chunk (the eager pages), must not statically import an admin class module,
 //    directly or through another chunk (#727): a visitor would download it.
+// 4. Neither may carry the query client, directly or through another chunk
+//    (#1075): server-state caching is for the admin pages only.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isEntryPoint } from './entry-point.mjs'
@@ -41,6 +43,15 @@ export const ENTRY_FORBIDDEN_SOURCES = [
   'src/content/spine.js',
   'src/lib/shelf.js',
 ]
+
+/**
+ * Strings the query client keeps through minification (#1075), checked in the
+ * 5.108.7 builds: react-query's error when a hook runs outside the provider,
+ * and a network mode literal in query-core's `QueryClient` class, so a bare
+ * `new QueryClient()` with no hook is caught too. A chunk that carries either
+ * carries the query client.
+ */
+export const QUERY_MARKERS = ['No QueryClient set', 'offlineFirst']
 
 /** The entry script's path in a built index.html, or null. */
 export function entryChunkPath(html) {
@@ -168,6 +179,33 @@ export function adminLeaks(file, read, admin = ADMIN_CLASS_CHUNKS) {
   return leaks
 }
 
+/**
+ * The markers a chunk carries, itself or through the chunks it imports
+ * statically (#1075). Returns `[{ marker, chunk, file }]`, `chunk` being the
+ * name of the chunk that holds the marker and `file` its file (Rollup gives
+ * several chunks the name `index`, so a name does not identify one).
+ */
+export function markerLeaks(file, read, markers = QUERY_MARKERS) {
+  const leaks = []
+  const seen = new Set([file])
+  const queue = [file]
+  while (queue.length > 0) {
+    const current = queue.shift()
+    const text = read(current)
+    if (text == null) continue
+    for (const marker of markers)
+      if (text.includes(marker))
+        leaks.push({ marker, chunk: chunkName(current), file: current })
+    for (const dep of staticImports(text)) {
+      if (!seen.has(dep)) {
+        seen.add(dep)
+        queue.push(dep)
+      }
+    }
+  }
+  return leaks
+}
+
 function checkPublicChunks(dist, entryPath) {
   const assets = join(dist, 'assets')
   const files = readdirSync(assets).filter((f) => f.endsWith('.js'))
@@ -175,6 +213,16 @@ function checkPublicChunks(dist, entryPath) {
     existsSync(join(assets, f)) ? readFileSync(join(assets, f), 'utf8') : null
   const problems = []
   const entry = entryPath.replace(/^\/assets\//, '')
+  const queryLeak = (file, label) => {
+    for (const { chunk, file: holder } of markerLeaks(file, read)) {
+      // Every route chunk imports the entry; an entry leak is reported once.
+      // Compared by file: other chunks are named `index` too.
+      if (file !== entry && holder === entry) continue
+      const line = `${label} loads the query client (in ${chunk}); keep @tanstack/react-query and lib/adminQueries.js behind the admin pages (#1075)`
+      if (!problems.includes(line)) problems.push(line)
+    }
+  }
+  queryLeak(entry, `${entry} (the eager pages)`)
   for (const { admin, via } of adminLeaks(entry, read)) {
     const line = `${entry} loads ${admin} (via ${via}); the eager pages (${EAGER_PAGES.join(', ')}) are in it`
     if (!problems.includes(line)) problems.push(line)
@@ -185,6 +233,7 @@ function checkPublicChunks(dist, entryPath) {
       console.log(`${name}: no chunk of its own (bundled elsewhere), skipped`)
       continue
     }
+    queryLeak(file, file)
     const allowed = EXCEPTIONS[name] ?? []
     for (const { admin, via } of adminLeaks(file, read)) {
       if (allowed.includes(admin)) continue
@@ -194,11 +243,11 @@ function checkPublicChunks(dist, entryPath) {
   }
   if (problems.length > 0) {
     console.error(
-      `A public route chunk or the entry chunk imports an admin class module (#727):\n  ${problems.join('\n  ')}\nSplit the admin parts out of the public component, or list a known leak in EXCEPTIONS with its issue.`,
+      `A public route chunk or the entry chunk imports an admin class module (#727) or the query client (#1075):\n  ${problems.join('\n  ')}\nSplit the admin parts out of the public component. A known admin class leak can be listed in EXCEPTIONS with its issue; the query client has no exceptions.`,
     )
     process.exit(1)
   }
-  console.log(`public chunks: no admin class imports`)
+  console.log(`public chunks: no admin class imports, no query client`)
 }
 
 function main(dist) {

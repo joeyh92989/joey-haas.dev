@@ -652,8 +652,9 @@ the phone and finish at the desk.
 ### Admin copy scan
 
 `frontend/src/adminCopyScan.test.js` is a ratchet for #300: admin words belong
-in `frontend/src/content/adminCopy.js`. It scans `pages/Admin*.jsx` and
-`components/Admin*.jsx` (not tests) for inline JSX text and string-literal
+in `frontend/src/content/adminCopy.js`. It scans, tests aside, `pages/Admin*.jsx`,
+`components/Admin*.jsx` and every admin `.jsx` under `features/` (#1075: anything
+in a `features/<area>/admin/` folder, or named `Admin*`) for inline JSX text and string-literal
 `title`, `aria-label`, `placeholder` and `alt` props, and compares the count per
 file with `frontend/src/adminCopyBaseline.json`. A file that gains a string
 fails, and the message says to move the words verbatim into `adminCopy` and

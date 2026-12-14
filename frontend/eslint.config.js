@@ -115,10 +115,10 @@ export default [
     },
   },
 
-  // Layer rules (#1015): src/lib is logic and knows nothing about the UI, and
-  // components are built from lib and other components, never from a page. Pages
-  // and layouts may import from every layer. Tests are exempt: a lib test may
-  // render a component.
+  // Layer rules (#1015, #1075): src/lib is logic and knows nothing about the UI,
+  // and components are built from lib and other components, never from a page
+  // or a feature. Pages and layouts may import from every layer. Tests are
+  // exempt: a lib test may render a component.
   {
     files: ['src/lib/**/*.{js,jsx}'],
     ignores: ['**/*.test.{js,jsx}'],
@@ -132,9 +132,13 @@ export default [
                 '**/components/**',
                 '**/pages/**',
                 '**/layouts/**',
+                '**/features',
+                '**/features/**',
                 '@/components/**',
                 '@/pages/**',
                 '@/layouts/**',
+                '@/features',
+                '@/features/**',
               ],
               message:
                 'src/lib must not import UI. Move the shared value into lib, or pass it in.',
@@ -161,6 +165,42 @@ export default [
               ],
               message:
                 'A component must not import a page or layout. Take it as a prop (children, fallback).',
+            },
+            {
+              group: [
+                '**/features',
+                '**/features/**',
+                '@/features',
+                '@/features/**',
+              ],
+              message:
+                'A shared component must not import a feature. Move the shared piece into components or lib.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // Feature folders (#1075, frontend/CLAUDE.md "Feature folders"): a piece
+  // extracted from a page imports lib, components and content, never a page
+  // (route shell) or a layout.
+  {
+    files: ['src/features/**/*.{js,jsx}'],
+    ignores: ['**/*.test.{js,jsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/pages/**',
+                '**/layouts/**',
+                '@/pages/**',
+                '@/layouts/**',
+              ],
+              message:
+                'A feature piece must not import a page or layout. Pages import features, not the other way round.',
             },
           ],
         },

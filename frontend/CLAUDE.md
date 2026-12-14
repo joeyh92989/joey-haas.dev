@@ -10,7 +10,33 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   rule there in the same PR, and a parked feature gets no design changes.
 - **Import layers (#1015).** `eslint.config.js` forbids `src/lib` importing `components/`,
   `pages/` or `layouts/`, and `src/components` importing `pages/` or `layouts/` (tests are
-  exempt). Hoist a shared value into `lib`, or take the page as a prop.
+  exempt). Hoist a shared value into `lib`, or take the page as a prop. `src/features` has its own
+  rules (Feature folders, below).
+- **Feature folders (#1075).** The target tree (spike: `docs/planning/2026-12-14-frontend-server-state-spike-findings.md`):
+  `src/pages/` holds route shells, `src/features/<area>/` the pieces pulled out of them, and
+  `src/features/<area>/admin/` the admin-only ones. The guards already see it:
+  - ESLint: `lib` and `components` may not import `features/`; a feature may not import `pages/`
+    or `layouts/` (tests exempt). Features import `lib`, `components` and `content`.
+  - Public bundle: nothing under `features/*/admin/`, no `lib/adminQueries.js` and no
+    `@tanstack/react-query` / `query-core` may be reachable from `App.jsx`, an eager page or a
+    public page (`scripts/check-entry-chunk.test.mjs`, source graph), and the built entry and public
+    chunks may not carry the query client's marker strings (`QUERY_MARKERS` in
+    `check-entry-chunk.mjs`).
+  - Admin guards: every `.jsx` under `features/*/admin/`, whatever its name, and any `Admin*.jsx`
+    elsewhere in `features/`, is held to the admin
+    copy scan (`adminCopyBaseline.json`, starting at zero) and the full `adminFeedback.test.js`
+    check (alerts, loading lines, no `window.confirm`); every other `.jsx` in `features/` keeps the
+    component alert check (#1030). `src/featureFiles.js` lists them.
+  - Class modules: a `*Classes.js` under `features/` is collision-checked (`classCollisions.test.js`)
+    and must be sorted into `ADMIN_CLASS_CHUNKS` or the test's `PUBLIC_CLASS_MODULES`.
+  - **Lists keyed on a path or a name, to update when a file moves into `features/`:**
+    `classSpacing.test.js` `BASELINE`, `components/closetStyle.test.js` `FILES`,
+    `components/adminDataStyle.test.js` (its page and component list), the named-file checks in
+    `adminFeedback.test.js` (AdminDiscover, AdminRadar, GarmentCheck),
+    `designConsistency.test.js` `H1_ALLOWED` and `EAGER_FILES`, `adminCopyBaseline.json`,
+    `ADMIN_CLASS_CHUNKS` and `PUBLIC_CLASS_MODULES` (basenames), and `PUBLIC_CHUNKS` /
+    `EAGER_PAGES` (page basenames). A moved file that keeps its old key is no longer checked
+    by that list, or fails it as missing.
 - **Types (#1014).** `npm run typecheck` runs `tsc -p tsconfig.check.json` (also a CI step in
   `frontend-checks`) and checks only files whose first line is `// @ts-check`; `checkJs` is off
   globally, so everything else is skipped. A new file under `src/lib` starts with `// @ts-check`

@@ -5,6 +5,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { scanSource } from './adminCopyScan.js'
+import { featureAdminFiles } from './featureFiles.js'
 import baseline from './adminCopyBaseline.json'
 
 // Ratchet for #300: admin words belong in content/adminCopy.js. The count of
@@ -13,11 +14,15 @@ const SRC = dirname(fileURLToPath(import.meta.url))
 const DIRS = ['pages', 'components']
 
 function adminFiles() {
-  return DIRS.flatMap((d) =>
-    readdirSync(join(SRC, d))
-      .filter((f) => /^Admin(?!.*\.test\.).*\.jsx$/.test(f))
-      .map((f) => `${d}/${f}`),
-  ).sort()
+  return [
+    ...DIRS.flatMap((d) =>
+      readdirSync(join(SRC, d))
+        .filter((f) => /^Admin(?!.*\.test\.).*\.jsx$/.test(f))
+        .map((f) => `${d}/${f}`),
+    ),
+    // #1075: features/<area>/admin/** too, whatever the file's name.
+    ...featureAdminFiles(SRC),
+  ].sort()
 }
 
 function scanAll() {

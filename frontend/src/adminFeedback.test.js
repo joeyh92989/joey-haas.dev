@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { featureAdminFiles, featureFiles } from './featureFiles.js'
 
 // #976: an admin error is `admin-error` + `role="alert"`, a loading or saved
 // line is a `role="status"` (WCAG 4.1.3), an empty list is `EmptyState` and a
@@ -36,6 +37,12 @@ const dir = join(SRC, 'pages')
 const PAGES = readdirSync(dir)
   .filter((f) => /^(Admin.*|PlayNext)\.jsx$/.test(f))
   .map((f) => ({ name: f, text: readFileSync(join(dir, f), 'utf8') }))
+// #1075: a piece moved out of an admin page into features/<area>/admin/ is
+// held to the page's full check (alerts, loading lines, no window.confirm).
+const FEATURE_ADMIN = featureAdminFiles(SRC).map((f) => ({
+  name: f,
+  text: readFileSync(join(SRC, f), 'utf8'),
+}))
 
 // #1030: the components the admin pages render show errors too. Every
 // component (and intake/) that uses role="alert" is read; one with a reason
@@ -56,6 +63,13 @@ const COMPONENTS = ['', 'intake']
     name: `components/${f}`,
     text: readFileSync(join(SRC, 'components', f), 'utf8'),
   }))
+  // #1075: a component moved into features/ (outside admin/, which gets the
+  // full check above) keeps the alert check.
+  .concat(
+    featureFiles(SRC)
+      .filter((f) => !FEATURE_ADMIN.some((a) => a.name === f))
+      .map((f) => ({ name: f, text: readFileSync(join(SRC, f), 'utf8') })),
+  )
   .filter(({ name }) => !EXEMPT_ALERTS.has(name))
 
 describe('admin feedback and confirmation primitives', () => {
@@ -87,7 +101,7 @@ describe('admin feedback and confirmation primitives', () => {
   })
 
   it('gives every admin alert admin-error and every loading line role="status"', () => {
-    const bad = PAGES.flatMap(({ name, text }) =>
+    const bad = [...PAGES, ...FEATURE_ADMIN].flatMap(({ name, text }) =>
       feedbackGaps(text).map((g) => `${name}: ${g}`),
     )
     expect(bad).toEqual([])
@@ -122,8 +136,8 @@ describe('admin feedback and confirmation primitives', () => {
     expect(text).not.toMatch(/setAsking|Yes, remove<\/button>/)
   })
 
-  it('never calls window.confirm in the admin pages', () => {
-    for (const { name, text } of PAGES) {
+  it('never calls window.confirm in the admin pages or feature admin pieces', () => {
+    for (const { name, text } of [...PAGES, ...FEATURE_ADMIN]) {
       expect(text, name).not.toMatch(/\b(window\.)?confirm\(/)
     }
   })
