@@ -260,7 +260,7 @@ async def _today_row(factory) -> OutfitPlan:
 
 async def _until_blocked_or_done(factory, task) -> None:
     """Wait until `task` has finished or a backend of this database waits on a
-    row lock: either the race already ran unguarded, or the lock is holding."""
+    plan row lock: either the race already ran unguarded, or the lock holds."""
     for _ in range(200):
         if task.done():
             return
@@ -269,6 +269,7 @@ async def _until_blocked_or_done(factory, task) -> None:
                 text(
                     "SELECT count(*) FROM pg_stat_activity WHERE datname ="
                     " current_database() AND wait_event_type = 'Lock'"
+                    " AND query LIKE '%FROM outfit_plans%FOR UPDATE%'"
                 )
             )
         if waiting:

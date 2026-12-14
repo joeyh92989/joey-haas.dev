@@ -3282,7 +3282,8 @@ def create_closet_today_router(
         # Two Wore this at once would each find no earlier outfit and both
         # write one: the day's replace-the-first is serialised in-process
         # (one web worker), which needs no migration. The lock comes first so
-        # a waiting request holds no transaction (#965).
+        # a waiting request holds no transaction (#965). The day-override routes
+        # take it too (#1027), so the override read below is never mid-change.
         async with wore_lock(day):
             await require_active(session, ids)
             return await _record_wore(session, day, body)

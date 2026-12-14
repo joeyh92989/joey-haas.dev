@@ -176,3 +176,19 @@ verdict **fix first**. No denied actions.
 | 5 | Holding `job_lock` while waiting on `wore_lock` makes the planner 409 needlessly | Important | **accepted:** `wore_lock` first, `job_lock` checked before and after the wait, never held while waiting |
 | 6 | Lock wrapper duplicated in both routes; `DELETE`'s 409 test proved nothing without a seeded override; test 5 only covered `PUT` | Important | **accepted:** locks moved into `_set_override`; `DELETE` tests seed an override; test 5 parametrized |
 | 7 | `PATCH /profile` changes `effective()`'s inputs without these locks | Minor | **noted:** listed in #1123 and Out of scope |
+
+## Finish review
+
+- **Whole-branch review (opus):** approve with minor. Verified no wait-for cycle, refcount safe
+  under cancellation and exceptions, the 7 new cases fail on `origin/main`'s routes, 5 clean runs
+  under `-n 4`. Minor 1 (the comment in `wore` should say the override routes take its lock):
+  **fixed**. Minor 2 (the worn 409 is raised before the session rolls back, so the row lock
+  outlives the asyncio locks by a moment): **noted**, same as `pin_plan` and `swap_plan`.
+- **`/code-review medium`:** no correctness bug. Nits: the 409 during a planning run (the Week
+  page's `refuse()` shows the detail, and its follow-up re-plan already 409s then: no change);
+  swap holds the row lock across its in-memory work (design choice, no slow call); the
+  lock-wait probe matched any lock wait (**fixed**: it now matches an `outfit_plans ... FOR
+  UPDATE` query). Two pre-existing items are #1123.
+- **`/security-review`:** not run. The diff adds no input, auth, query or data surface; it
+  narrows concurrency on existing admin-only routes.
+- **Gemini final:** not run (not B-tier: 2 code files, no auth, secrets, infra or deploy change).
