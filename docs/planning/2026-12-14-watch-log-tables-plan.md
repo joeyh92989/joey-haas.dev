@@ -45,11 +45,13 @@ intake (story 6 calls `link`). No TMDB key or env var is read.
   `seen_before` bool; `state` (`watching`, `finished`, `dropped`, null; shows only); `is_public` bool default true;
   `snapshot_fetched_at`, `created_at`, `updated_at`. `watches`: `id`; `title_id` (cascade); `watched_on` date not
   null; `where_watched` (`disc`, `prime`, `hbo_max`, `disney_plus`, `other`, null); `minutes_in` (null = finished,
-  else > 0); `season`, `episode`; `note`; `playthrough_id` (unique, nullable, `ON DELETE CASCADE`); `created_at`.
+  else > 0); `season`, `episode`; `note`; `playthrough_id` (unique, nullable, `ON DELETE SET NULL`); `created_at`.
   Partial unique index `ux_watches_one_open (title_id) WHERE minutes_in IS NOT NULL`: one stopped watch per title.
   Text columns with checks, not Postgres enums: nothing reads them by enum and a check is cheaper to change later.
 - **A watch knows its run** (`playthrough_id`), new to the spike's list. It is how the two stay in step without
-  matching on dates: deleting a run deletes its watch (cascade), and a date edit moves the watch's day.
+  matching on dates: deleting a run deletes its watch (`item_delete_run`), and a date edit moves the watch's day.
+  The key is `SET NULL`, not cascade: deleting the disc deletes its runs, and the log must keep its history (found
+  in Task 4; a test pins it).
 - **Stopped watches leave the item alone.** A stopped film is a log row only; the item's runs record finished
   watches. Opening an item run for a stop would date its start on the day of logging and would let the misclick
   rule eat the finish.

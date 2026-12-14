@@ -9,7 +9,8 @@ transaction, through `playthroughs`:
   run with `add_past`, because moving to the status the item already has
   changes nothing and `times_completed` would never count it. Either way the
   watch row keeps the run's id (`playthrough_id`), so a date edit moves the
-  watch and deleting the run deletes it (the foreign key cascades).
+  watch and deleting the run deletes it. Deleting the disc keeps the watches:
+  the key is `SET NULL`.
 - A stopped watch (`minutes_in` set) is a log row only and leaves the item
   alone. A title has at most one, and the next finish closes that row.
 - A logged finish is a recorded sitting, never a misclick: `apply_status` is
@@ -356,6 +357,18 @@ async def item_edit_dates(
 
 
 async def item_delete_run(session: AsyncSession, item: Item, number: int) -> None:
-    """A run deleted on a linked film: `delete_run`, and the foreign key's
-    cascade deletes its watch. Does not commit."""
+    """A run deleted on a linked film: `delete_run`, and its watch with it.
+    Does not commit. (The key itself only clears, so deleting the disc keeps
+    the log's history.)"""
+    rows = await playthroughs.load_rows(session, item.id)
+    run = next((row for row in rows if row.number == number), None)
+    # Found before the run goes: deleting it clears the watch's key.
+    watch = (
+        await session.scalar(select(Watch).where(Watch.playthrough_id == run.id))
+        if run is not None
+        else None
+    )
     await playthroughs.delete_run(session, item, number)
+    if watch is not None:
+        await session.delete(watch)
+        await session.flush()

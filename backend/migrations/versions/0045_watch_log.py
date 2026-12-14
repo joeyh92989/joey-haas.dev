@@ -8,7 +8,8 @@ Additive (#1061, docs/planning/2026-12-14-watch-log-tables-plan.md, spike #934).
 `watch_titles` is a film or show by TMDB id, optionally linked to a disc item
 (`item_id`, unique, SET NULL on delete); `watches` is one row per sitting, with
 at most one stopped watch per title (`ux_watches_one_open`) and an optional
-link to the disc's playthrough (cascade). CREATE TABLE and CREATE INDEX only:
+link to the disc's playthrough (SET NULL, so deleting a disc keeps its
+watches). CREATE TABLE and CREATE INDEX only:
 nothing existing is renamed, dropped or rewritten, so code before this
 revision boots against it.
 
@@ -108,7 +109,7 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(["title_id"], ["watch_titles.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(
-            ["playthrough_id"], ["playthroughs.id"], ondelete="CASCADE"
+            ["playthrough_id"], ["playthroughs.id"], ondelete="SET NULL"
         ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("playthrough_id"),

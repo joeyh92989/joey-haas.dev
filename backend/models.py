@@ -2011,8 +2011,10 @@ class Watch(Base):
     stopped film; a title has at most one stopped watch
     (`ux_watches_one_open`), which the next finish closes. `season` and
     `episode` are a show's. `where_watched` and `note` are private.
-    `playthrough_id` is the linked disc's run this watch is (deleting the run
-    deletes the watch), so the two stay in step without matching dates.
+    `playthrough_id` is the linked disc's run this watch is, so the two stay
+    in step without matching dates. `watch_log.item_delete_run` deletes the
+    watch with its run; the key only clears when the disc itself is deleted
+    (its runs go with it), so deleting a disc never deletes watch history.
     """
 
     __tablename__ = "watches"
@@ -2049,7 +2051,7 @@ class Watch(Base):
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     playthrough_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("playthroughs.id", ondelete="CASCADE"),
+        ForeignKey("playthroughs.id", ondelete="SET NULL"),
         nullable=True,
         unique=True,
     )
