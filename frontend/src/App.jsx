@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
-import FlaggedRoute from './components/FlaggedRoute.jsx'
 import RootLayout from './layouts/RootLayout.jsx'
 import About from './pages/About.jsx'
 import Colophon from './pages/Colophon.jsx'
@@ -182,13 +181,6 @@ function KeyedAdminGarment() {
  * Route table. Declarative mode — see the site shell spec, Key Decision 1.
  * All child routes render inside RootLayout's <Outlet />.
  */
-// Launched (#719): the flag is 'on' in lib/flags.js; #720 removes it.
-const shelf3d = (
-  <FlaggedRoute flag="shelf3d">
-    <Shelf3D />
-  </FlaggedRoute>
-)
-
 export default function App() {
   return (
     <Routes>
@@ -213,7 +205,7 @@ export default function App() {
         <Route path="shelf/year" element={<CurrentYear />} />
         <Route path="shelf/year/:year" element={<YearInReview />} />
         <Route path="shelf/journal/:month" element={<MonthInReview />} />
-        <Route path="shelf/3d" element={shelf3d} />
+        <Route path="shelf/3d" element={<Shelf3D />} />
         <Route path="shelf/:id" element={<Item />} />
         <Route path="shelf/:id/:part" element={<ShelfPart />} />
         {/* Pre-rename URLs, kept so links already shared still land. Each

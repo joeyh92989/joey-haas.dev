@@ -138,6 +138,12 @@ describe('RecommendGame', () => {
     expect(posts).toHaveLength(0)
   })
 
+  it('draws Send from Button, not the legacy btn class', async () => {
+    render(<RecommendGame />)
+    await open()
+    expect(screen.getByRole('button', { name: 'Send' })).not.toHaveClass('btn')
+  })
+
   it('says WAKING after 3 s of sending', async () => {
     let release
     fetchMock.mockImplementation((url) => {

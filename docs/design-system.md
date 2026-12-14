@@ -723,7 +723,7 @@ it up).
 | `/shelf` | redirect to `/shelf/games` until the grouped Shelf page exists | — | live |
 | `/shelf/games` | Games (Owned and Want list tabs, `?show=want`) | list | live |
 | `/shelf/comics` | Comics | list | live |
-| `/shelf/3d` | 3D shelf | tool | live (flag `shelf3d` on; #720 removes it) |
+| `/shelf/3d` | 3D shelf | tool | live |
 | `/shelf/next` | What's next | list | live |
 | `/shelf/how` | Tour | prose | live |
 | `/shelf/intake` | Intake demo | tool | live |

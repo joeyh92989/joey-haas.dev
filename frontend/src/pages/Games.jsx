@@ -59,7 +59,6 @@ import { formatDate } from '../lib/formatDate.js'
 import { wantGroups } from '../lib/wantGroups.js'
 import { isStale, shelfFigures } from '../lib/shelfFigures.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
-import { useFlag } from '../lib/flags.js'
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { useSnapshotThenLive } from '../lib/useSnapshotThenLive.js'
 import {
@@ -181,8 +180,6 @@ export default function Games() {
   // narrowed or re-sorted, so the game page can walk the same list.
   const listParams = new URLSearchParams(carried)
   const cardPath = (item) => withFrom(itemPath(item), listParams)
-  // The 3D chip shows only while the flag is on for this visitor.
-  const shelf3d = useFlag('shelf3d')
   // The spine view lives only in the URL (?view=spines): never the default,
   // never stored, so a share and the prerendered page agree.
   const layout = searchParams.get('view') === 'spines' ? 'spines' : 'cards'
@@ -430,7 +427,7 @@ export default function Games() {
                 onDimChange={changeDim}
                 layout={layout}
                 onLayoutChange={changeLayout}
-                threeD={shelf3d === true}
+                threeD
                 carry={carried}
               />
 

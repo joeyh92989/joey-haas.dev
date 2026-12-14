@@ -91,7 +91,6 @@ const SPINE_FEED = {
 // descriptions (src/content/pages.js) are clipped where they are written.
 export { clip }
 
-/** Escapes text for an HTML attribute or element body. */
 /**
  * Shelfle's pool floor (daily puzzle spec): with fewer than MIN_POOL
  * eligible games the answers repeat too often to be a puzzle, so a build
@@ -108,6 +107,7 @@ export function assertDailyPool(items) {
   return size
 }
 
+/** Escapes text for an HTML attribute or element body. */
 export function escapeHtml(value) {
   return String(value)
     .replace(/&/g, '&amp;')
@@ -386,7 +386,11 @@ export function publicRoutes({
       const number = Number.isInteger(volume.line_number)
         ? `, ${spine.comics.volume.number(volume.line_number)}`
         : ''
-      const article = kinds[volume.kind] ? 'a ' : ''
+      const article = kinds[volume.kind]
+        ? /^[aeiou]/i.test(format)
+          ? 'an '
+          : 'a '
+        : ''
       routes.push({
         ...page(
           bare(volumePath(seriesRef, volume.slug)),

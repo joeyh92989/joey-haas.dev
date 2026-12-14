@@ -765,7 +765,7 @@ session only), `'on'` (everyone).
 - `useFlag(name)` returns `'checking' | true | false`. It reads `session` (`'checking' |
   'in' | 'out'`) from RootLayout's outlet context, so it works under any route inside
   RootLayout. An unknown name throws.
-- In `npm run dev` only, `?flags=shelf3d,other` turns the named flags on for that tab, so
+- In `npm run dev` only, `?flags=shelf3dRoom,other` turns the named flags on for that tab, so
   local work needs no sign-in. A production build drops that branch.
 - `components/FlaggedRoute.jsx` wraps a route's page: `'checking'` shows the loading line,
   `false` shows NotFound, `true` renders its children in `Suspense`. Pass a `lazy()` page so
@@ -779,12 +779,7 @@ session only), `'on'` (everyone).
   `analytics._EXACT_PATHS` (as `3d` has).
 - Removing a flag: delete its `FLAGS` entry, replace `FlaggedRoute` with the page in
   `App.jsx`, and drop its tests.
-- The one flag today is `shelf3d` (the 3D shelf at `/shelf/3d`, epic #708). It is `'on'`
-  since the launch (#719): the route has its `STATIC_PAGES` row, `render.yaml` rewrite and
-  `LayoutToggle` entry, and `App.test.jsx` lists it in `TITLES`. #720 removes the flag a
-  week later; until then roll back by reverting the launch PR (#740), which returns the flag
-  to `'admin'` together with those entries (flipping the flag alone would leave the chip,
-  sitemap, search entry and prerendered head pointing at Not found).
+- The `shelf3d` flag (the 3D shelf at `/shelf/3d`, epic #708) is gone (#720): the route is plain in `App.jsx`. `shelf3dRoom` (the cozy room scene) is the one flag left; `FlaggedRoute` has no route using it today and stays for the next flag.
 - The cards and 3D views are one shelf (#756). `useGamesShelf` reads its state from the URL
   on mount and writes it back with replace (`lib/shelfUrl.js`: `q`, `status`, `platform`,
   `tag`, `want`, `sort`, `dir`, `seed` for Random, `dim`, plus `game` and `at` for the 3D
@@ -799,4 +794,4 @@ session only), `'on'` (everyone).
   link, Back, Forward) and ignores the ones it wrote that the router delivers late. `dim`
   is written only where it differs from the stored preference (`dim=0` survives). A `game`
   naming a game the filters hide is dropped, not selected. The `LayoutToggle` 3D chip
-  shows only while `shelf3d` is on.
+  is always shown (the `shelf3d` flag was removed, #720).

@@ -99,6 +99,29 @@ describe('fetchSnapshot', () => {
     ).toEqual(STATS)
   })
 
+  it('asks for the snapshots together, not one after another (#973)', async () => {
+    let inFlight = 0
+    let mostInFlight = 0
+    const routes = {
+      '/api/health': ok({ status: 'ok' }),
+      '/api/public/items': ok(ITEMS),
+      '/api/public/stats': ok(STATS),
+    }
+    const fetchImpl = vi.fn(async (url) => {
+      const route = routes[new URL(url).pathname]
+      if (!route) return { ok: false, status: 404, text: async () => '{}' }
+      if (new URL(url).pathname === '/api/health') return route
+      inFlight += 1
+      mostInFlight = Math.max(mostInFlight, inFlight)
+      // Hold the answer a tick, so a second request can start meanwhile.
+      await new Promise((done) => setTimeout(done, 10))
+      inFlight -= 1
+      return route
+    })
+    expect(await run(fetchImpl)).toBe('written')
+    expect(mostInFlight).toBeGreaterThan(1)
+  })
+
   it('asks for the Games figures: stats for games only', async () => {
     const fetchImpl = api({
       '/api/health': ok({ status: 'ok' }),

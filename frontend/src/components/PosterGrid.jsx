@@ -77,7 +77,7 @@ export default function PosterGrid({
     const observer = new ResizeObserver(measure)
     observer.observe(grid)
     return () => observer.disconnect()
-  }, [paged, size])
+  }, [paged, size, layout])
 
   const step = columns * (narrow ? ROWS_NARROW : ROWS)
   const shown =

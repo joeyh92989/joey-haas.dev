@@ -75,6 +75,28 @@ afterEach(() => {
 })
 
 describe('useGamesShelf', () => {
+  it('keeps its derived collections between renders that change nothing they read', async () => {
+    const hook = await ready()
+    const before = hook.result.current
+    hook.rerender()
+    const after = hook.result.current
+    for (const key of [
+      'items',
+      'ownedItems',
+      'numbers',
+      'groups',
+      'ordered',
+      'visible',
+    ]) {
+      expect(after[key], key).toBe(before[key])
+    }
+    // A query changes what is visible, not the order of every game.
+    act(() => after.setQuery('zel'))
+    expect(hook.result.current.visible).not.toBe(before.visible)
+    expect(hook.result.current.ordered).toBe(before.ordered)
+    expect(hook.result.current.numbers).toBe(before.numbers)
+  })
+
   it('is empty before the items arrive', () => {
     const { result } = setup()
     expect(result.current.items).toEqual([])

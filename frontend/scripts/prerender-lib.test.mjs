@@ -404,6 +404,32 @@ describe('comic issue and volume pages', () => {
     expect(routeAt(routes, `/shelf/${SAGA}/vol-3`).slash).toBe(true)
   })
 
+  it('puts "an" before a vowel-initial format and "a" before the rest (#972)', () => {
+    const rows = publicRoutes({
+      items: [],
+      comicIssues: [
+        {
+          item_id: 'odd',
+          series_title: 'Odd',
+          issues: [],
+          volumes: ['omnibus', 'ogn', 'compendium', 'trade'].map((kind) => ({
+            slug: `vol-${kind}`,
+            label: kind,
+            kind,
+            line_number: null,
+            cover_url: null,
+          })),
+        },
+      ],
+    })
+    const said = (kind) =>
+      rows.find((r) => r.path.endsWith(`vol-${kind}`)).description
+    expect(said('omnibus')).toContain(': an omnibus, from')
+    expect(said('ogn')).toContain(': an original graphic novel, from')
+    expect(said('compendium')).toContain(': a compendium, from')
+    expect(said('trade')).toContain(': a trade paperback, from')
+  })
+
   it('has the URLs the SPA links to, for an id that needs encoding', () => {
     const id = 'a b/ü'
     const rows = publicRoutes({

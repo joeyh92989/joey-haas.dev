@@ -154,8 +154,11 @@ export default function RootLayout() {
   // Set once AdminLayout has told us the session's state: a slower mount-time
   // check must not overwrite it (a cold API can answer a sign-out late).
   const told = useRef(false)
+  // Whether the session is known: the check answered, or AdminLayout told us.
+  const checked = useRef(false)
   const tellSignedIn = useCallback((value) => {
     told.current = true
+    checked.current = true
     setSignedIn(value)
   }, [])
   const { pathname } = useLocation()
@@ -199,6 +202,10 @@ export default function RootLayout() {
   }, [theme])
 
   useEffect(() => {
+    // The admin shell's own AdminLayout asks /api/auth/me and tells us, so a
+    // cold /admin load sends one request, not two. Leaving the shell untold
+    // runs this check then.
+    if (shell || checked.current) return
     // Fails quietly on purpose. This runs on every public page, and the
     // free-tier API is asleep most of the time; a footer that reported an
     // error because a session check timed out would be worse than a footer
@@ -214,15 +221,19 @@ export default function RootLayout() {
         return body?.signed_in !== false
       })
       .then((signedIn) => {
-        if (!cancelled && !told.current) setSignedIn(signedIn)
+        if (cancelled) return
+        checked.current = true
+        if (!told.current) setSignedIn(signedIn)
       })
       .catch(() => {
-        if (!cancelled && !told.current) setSignedIn(false)
+        if (cancelled) return
+        checked.current = true
+        if (!told.current) setSignedIn(false)
       })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [shell])
 
   /**
    * Flips the theme and records the choice.

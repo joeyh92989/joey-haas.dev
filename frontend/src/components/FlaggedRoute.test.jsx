@@ -20,7 +20,7 @@ function renderRoute(session) {
           <Route
             path="/p"
             element={
-              <FlaggedRoute flag="shelf3d">
+              <FlaggedRoute flag="shelf3dRoom">
                 <Page />
               </FlaggedRoute>
             }
@@ -39,14 +39,14 @@ afterEach(() => {
 
 describe('FlaggedRoute', () => {
   it('shows a status line while the session is checking', () => {
-    FLAGS.shelf3d = 'admin'
+    FLAGS.shelf3dRoom = 'admin'
     renderRoute('checking')
     expect(screen.getByRole('status')).toHaveTextContent('Loading…')
     expect(loaded).not.toHaveBeenCalled()
   })
 
   it('shows Not found and never loads the page when the flag is off', () => {
-    FLAGS.shelf3d = 'admin'
+    FLAGS.shelf3dRoom = 'admin'
     renderRoute('out')
     expect(
       screen.getByRole('heading', { name: 'Not found' }),
@@ -55,7 +55,7 @@ describe('FlaggedRoute', () => {
   })
 
   it('shows the page when the flag is on', async () => {
-    FLAGS.shelf3d = 'admin'
+    FLAGS.shelf3dRoom = 'admin'
     renderRoute('in')
     expect(
       await screen.findByRole('heading', { name: 'Flagged page' }),

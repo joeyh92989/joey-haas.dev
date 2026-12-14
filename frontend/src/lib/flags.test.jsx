@@ -36,8 +36,8 @@ describe('useFlag', () => {
     ['admin', 'in', 'true'],
     ['admin', 'out', 'false'],
   ])('%s with session %s is %s', (state, session, expected) => {
-    FLAGS.shelf3d = state
-    renderFlag('shelf3d', { session })
+    FLAGS.shelf3dRoom = state
+    renderFlag('shelf3dRoom', { session })
     expect(screen.getByText(`flag: ${expected}`)).toBeInTheDocument()
   })
 
@@ -50,23 +50,26 @@ describe('useFlag', () => {
 
   it('throws for an admin flag when the context has no session', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    FLAGS.shelf3d = 'admin'
-    expect(() => renderFlag('shelf3d', {})).toThrow(
-      "useFlag('shelf3d') needs RootLayout's outlet context",
+    FLAGS.shelf3dRoom = 'admin'
+    expect(() => renderFlag('shelf3dRoom', {})).toThrow(
+      "useFlag('shelf3dRoom') needs RootLayout's outlet context",
     )
   })
 
   it('turns a flag on from ?flags= in dev, signed out', () => {
     vi.stubEnv('DEV', true)
-    FLAGS.shelf3d = 'admin'
-    renderFlag('shelf3d', { session: 'out', url: '/p?flags=other,shelf3d' })
+    FLAGS.shelf3dRoom = 'admin'
+    renderFlag('shelf3dRoom', {
+      session: 'out',
+      url: '/p?flags=other,shelf3dRoom',
+    })
     expect(screen.getByText('flag: true')).toBeInTheDocument()
   })
 
   it('ignores ?flags= when not in dev', () => {
     vi.stubEnv('DEV', false)
-    FLAGS.shelf3d = 'admin'
-    renderFlag('shelf3d', { session: 'out', url: '/p?flags=shelf3d' })
+    FLAGS.shelf3dRoom = 'admin'
+    renderFlag('shelf3dRoom', { session: 'out', url: '/p?flags=shelf3dRoom' })
     expect(screen.getByText('flag: false')).toBeInTheDocument()
   })
 })

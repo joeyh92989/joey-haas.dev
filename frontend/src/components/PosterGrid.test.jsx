@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import PosterGrid from './PosterGrid.jsx'
 
 const ITEMS = [
@@ -135,5 +135,44 @@ describe('PosterGrid layouts', () => {
     expect(list.className).toContain('min-[430px]:grid-cols-4')
     expect(list.className).toContain('min-[701px]:grid-cols-6')
     expect(list.className).toContain('min-[981px]:grid-cols-12')
+  })
+})
+
+describe('PosterGrid column re-measure on a layout switch', () => {
+  const MANY = Array.from({ length: 100 }, (_, index) => ({
+    id: String(index),
+    title: `T${index}`,
+  }))
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('re-reads the columns when layout changes without a resize', () => {
+    // A ResizeObserver that never fires: the container's width is unchanged.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
+    // The grid's column count follows its layout class, as the real CSS does.
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => ({
+      gridTemplateColumns: element.className.includes('grid-cols-12')
+        ? Array(12).fill('1fr').join(' ')
+        : Array(5).fill('1fr').join(' '),
+    }))
+    const grid = (layout) => (
+      <PosterGrid
+        items={MANY}
+        size="comfortable"
+        renderCard={(item) => <span>{item.title}</span>}
+        paged
+        layout={layout}
+      />
+    )
+    const { rerender } = render(grid('records'))
+    expect(document.querySelectorAll('.poster-grid li')).toHaveLength(20)
+    rerender(grid('spines'))
+    expect(document.querySelectorAll('.poster-grid li')).toHaveLength(48)
   })
 })

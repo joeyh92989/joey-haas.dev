@@ -151,6 +151,7 @@ export default function AdminLayout() {
   const [attempt, setAttempt] = useState(0)
   const itemsLoaded = useRef(false)
   const reviewLoaded = useRef(false)
+  const intakeLoaded = useRef(false)
   const signedOutHere = useRef(false)
   const [searchParams] = useSearchParams()
   const { pathname } = useLocation()
@@ -253,10 +254,12 @@ export default function AdminLayout() {
   useEffect(() => {
     // On sign-in, and again on the way into an Add page: the nightly reads
     // photos while nobody is looking, so the count can move on its own.
-    if (!signedIn) return
+    if (!signedIn || (!inAdd && intakeLoaded.current)) return
     let live = true
     loadIntakeCounts().then((counts) => {
-      if (live && counts) setIntakeCounts(counts)
+      if (!live || !counts) return
+      intakeLoaded.current = true
+      setIntakeCounts(counts)
     })
     return () => {
       live = false
@@ -319,6 +322,7 @@ export default function AdminLayout() {
     setSubmissionsPending(null)
     itemsLoaded.current = false
     reviewLoaded.current = false
+    intakeLoaded.current = false
     signedOutHere.current = true
     setStatus('signed-out')
     setSiteSignedIn?.(false)
