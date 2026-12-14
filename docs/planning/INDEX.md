@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-14 | [Planning docs convention: roll out to joey-haas.dev](2026-12-14-planning-docs-convention-design.md) | design | planned | #1052 | #964 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet saved looks and outfit history (epic #808, spike #809)](2026-12-10-closet-looks-design.md) | design | planned | - | - |
@@ -97,6 +96,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-14 | [Planning docs convention: roll out to joey-haas.dev](2026-12-14-planning-docs-convention-design.md) | design | done | #1052 | #964 |
 | 2026-12-13 | [Spike: frontend typing strategy, eslint-plugin-jsx-a11y and knip](2026-12-13-frontend-typing-lint-spike.md) | spike-findings | done | #998 | #964 |
 
 ### No epic

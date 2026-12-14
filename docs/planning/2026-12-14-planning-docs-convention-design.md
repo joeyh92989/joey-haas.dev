@@ -1,8 +1,9 @@
 ---
 type: design
-status: planned
+status: done
 issue: 1052
 epic: 964
+pr: 1053
 kind: feature / fix (docs + CI, no app change)
 mode: gated
 ---
