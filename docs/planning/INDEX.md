@@ -103,6 +103,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-14 | [Kitchen: the `/kitchen` index and the `/kitchen/:slug` recipe page](2026-12-14-kitchen-pages-design.md) | design | done | #1056 | #910 |
 | 2026-12-14 | [Kitchen: recipe scaler, schema, seed recipes and the wake-lock hook](2026-12-14-kitchen-scaler-wakelock-design.md) | design | done | #1054, #1055 | #910 |
 | 2026-12-11 | [Zero-Fluff Recipe Box & Cook Mode (`/kitchen`) (epic #910, spike #911)](2026-12-11-kitchen-recipes-design.md) | spike-findings | done | #911 | #910 |
 

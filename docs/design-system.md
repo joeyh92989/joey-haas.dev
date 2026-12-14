@@ -468,6 +468,30 @@ Vine data (its cover, the series cover it falls back to, or a description); a
 manual book with none carries no credit. An empty description shows nothing on a
 series page; an issue or book page says plainly that Comic Vine has none.
 
+## Kitchen
+
+(#1056, 14 Dec 2026.) The recipe box at `/kitchen` (routes arrive with #1057). Both pages sit in the 45rem
+reading column: a recipe is read and cooked from, not browsed in a grid.
+
+- **The index** is a List page without an area band (`SpineHeader` is the shelf's alone): `PageHeader` with no
+  trail, one labelled **Tag** row (`FilterChips labelled`, counts from all recipes, the tag in `?tag=`), a
+  `role="status"` count line, then one `RecordCard` per recipe in a `role="list"`. A recipe card has **no
+  catalogue number** (the box is alphabetical, so a number would move): its strip carries the times ("Prep 10
+  min · Cook 30 min"), its body the serif title as the card's one link (`recipePath`, the slash form), the
+  summary and a `TagList`.
+- **The recipe page** is a Detail page at reading width: the trail Kitchen / title, the `h1` and the summary,
+  a balanced `StatTiles` row (Prep, Cook, Makes), then one `Card` of labelled chip rows (`CTL_ROW_WIDE`):
+  Scale (0.5×, 1×, 2×), Units (Imperial, Metric) and the Cook mode toggle. **A chip row that must always hold
+  one choice** ignores a press on its pressed chip; it is a `role="group"` named by its visible label. The
+  toggle takes `PRESSED_FILL`. An always-mounted `role="status"` line under the card carries the wake-lock note.
+- **Ingredients** are a ledger (amount and unit in a mono column, `--line-card` hairlines), `h3` per group.
+  **Steps** are an `ol` whose items each carry a mono "Step N" label and the timer mark; in Cook mode each step
+  is a `label` around a native checkbox, a 44px row at every width, the text at `--fs-18`, a ticked step in
+  `--text-2` with a line-through (never opacity). Start over stays mounted, disabled at none ticked.
+- **Print**: an element a page leaves out of print carries `data-print="hide"` (`print.css`, `!important`,
+  since the sheet sits below the utilities). The kitchen pages also hide their breadcrumb and checkboxes in
+  print and print ticked steps in ink.
+
 ## Widths
 
 Two widths on shelf pages, set by `RootLayout`, never by a page's own CSS:

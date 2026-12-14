@@ -51,4 +51,45 @@ describe('print stylesheet', () => {
   it('keeps a role heading with its bullets', () => {
     expect(print).toMatch(/h3,\s+h4 \{\s+break-after: avoid;/)
   })
+
+  describe('kitchen pages (#1056)', () => {
+    // The sheet sits in the base layer, so every declaration needs !important.
+    const block = (selector) => {
+      const start = print.indexOf(selector)
+      expect(start, `${selector} missing`).toBeGreaterThan(-1)
+      const open = print.indexOf('{', start)
+      return {
+        start,
+        body: print.slice(open + 1, print.indexOf('}', open)),
+      }
+    }
+    const mediaPrint = print.indexOf('@media print')
+    const mediaEnd = print.indexOf('/* ===== end Print')
+
+    it('hides data-print elements, crumbs and step checkboxes', () => {
+      const sel = "[data-print='hide']"
+      const { start, body } = block(sel)
+      expect(start).toBeGreaterThan(mediaPrint)
+      expect(start).toBeLessThan(mediaEnd)
+      expect(print).toContain('.kitchen .crumbs')
+      expect(print).toContain(".kitchen-step input[type='checkbox']")
+      expect(body).toContain('display: none !important')
+    })
+
+    it('keeps ingredient and step rows whole', () => {
+      const { start, body } = block('.kitchen-ingredients li')
+      expect(start).toBeGreaterThan(mediaPrint)
+      expect(start).toBeLessThan(mediaEnd)
+      expect(print).toContain('.kitchen-steps li')
+      expect(body).toContain('break-inside: avoid !important')
+    })
+
+    it('prints done steps plain', () => {
+      const { start, body } = block('.kitchen-step-done')
+      expect(start).toBeGreaterThan(mediaPrint)
+      expect(start).toBeLessThan(mediaEnd)
+      expect(body).toContain('text-decoration: none !important')
+      expect(body).toContain('color: var(--text) !important')
+    })
+  })
 })
