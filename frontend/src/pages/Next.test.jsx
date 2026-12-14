@@ -1,12 +1,13 @@
 import '@testing-library/jest-dom'
 import { act, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '../lib/api.js'
 import { useSnapshotThenLive } from '../lib/useSnapshotThenLive.js'
 import Next from './Next.jsx'
-import { ACTION_ERROR } from '../content/status.js'
+import { ACTION_ERROR, STALE_COPY, TRY_AGAIN } from '../content/status.js'
 import { spine } from '../content/spine.js'
 import { axeViolations } from '../lib/axe.test-util.js'
 import { itemPath } from '../lib/spinePaths.js'
@@ -95,9 +96,30 @@ const PICKS = {
 
 /** What's next's state for 'next'; Pick for me's (none by default) for its own. */
 function mockNext(state, picks = NO_PICKS) {
-  vi.mocked(useSnapshotThenLive).mockImplementation((name) =>
-    name === 'next' ? state : picks,
-  )
+  // A stand-in for the real hook: `retry()` re-reads `/api/public/next`
+  // through the mocked apiFetch and swaps the body in, as the hook does, so a
+  // test that scripts the refetch sees the page redraw. A test that passes its
+  // own `retry` keeps it.
+  vi.mocked(useSnapshotThenLive).mockImplementation((name) => {
+    // Called for both names on every render, in the same order.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    const [mine, setMine] = useState(state)
+    if (name !== 'next') return picks
+    if (state.retry) return state
+    async function retry() {
+      try {
+        const response = await apiFetch('/api/public/next')
+        const body = response.ok ? await response.json() : null
+        if (!body) throw new Error('no body')
+        setMine({ data: body, live: true, failed: false })
+        return { failed: false }
+      } catch {
+        setMine((s) => ({ ...s, failed: true }))
+        return { failed: true }
+      }
+    }
+    return { ...mine, retry }
+  })
 }
 
 function renderPage({ signedIn } = {}) {
@@ -485,6 +507,25 @@ describe('Next', () => {
       screen.getByRole('region', { name: spine.next.sections.buy_now }),
     ).toBeInTheDocument()
     expect(screen.queryByText(spine.next.error)).toBeNull()
+  })
+
+  it('says the painted page is stale, and offers Try again, when the live read failed (#956)', async () => {
+    const retry = vi.fn()
+    mockNext({ data: NEXT, live: false, failed: true, retry })
+    renderPage()
+    expect(
+      screen.getByRole('region', { name: spine.next.sections.buy_now }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(STALE_COPY)
+    await userEvent.click(screen.getByRole('button', { name: TRY_AGAIN }))
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+
+  it('says nothing of staleness while the live read is fine', () => {
+    mockNext({ data: NEXT, live: true, failed: false })
+    renderPage()
+    expect(screen.queryByText(STALE_COPY)).toBeNull()
+    expect(screen.queryByRole('button', { name: TRY_AGAIN })).toBeNull()
   })
 
   it('says it could not load with neither snapshot nor live data', () => {

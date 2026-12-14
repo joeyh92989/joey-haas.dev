@@ -718,11 +718,8 @@ function Tonight({ tonight, signedIn, onRefresh, onLead }) {
 export default function Next() {
   usePageTitle(`${copy.title} · ${spine.name}`)
   const { signedIn = false } = useOutletContext() ?? {}
-  const { data: loaded, failed, retry } = useSnapshotThenLive('next')
+  const { data: body, live, failed, retry } = useSnapshotThenLive('next')
   const { data: pickTable } = useSnapshotThenLive('pick-for-me')
-  // A live body fetched after an owner's write outranks the page's first.
-  const [refreshed, setRefreshed] = useState(null)
-  const body = refreshed ?? loaded
   const data = body ? withLists(body) : null
   // Comic Vine's terms ask for the credit wherever its data shows (AC11).
   const showsComics = Boolean(
@@ -762,17 +759,10 @@ export default function Next() {
     return () => window.removeEventListener('hashchange', openIfTargeted)
   }, [hasSkip])
 
-  /** Refetches the live body; true when it arrived. */
+  /** Refetches the live body through the hook (deadline, abort and the stale
+   *  line included); true when it arrived. */
   async function refresh() {
-    try {
-      const response = await apiFetch('/api/public/next')
-      const next = response.ok ? await response.json() : null
-      if (!isValidSnapshot('next', next)) return false
-      setRefreshed(next)
-      return true
-    } catch {
-      return false
-    }
+    return !(await retry()).failed
   }
 
   function changeSort({ value }) {
@@ -788,6 +778,9 @@ export default function Next() {
       {data && <Freshness generated={data.generated_at} />}
 
       {!data && <LoadState loading={!failed} failed={failed} onRetry={retry} />}
+
+      {/* A painted snapshot whose live read failed: say so, offer Try again. */}
+      {data && <LoadState failed={failed} stale live={live} onRetry={retry} />}
 
       {data && (
         <>
