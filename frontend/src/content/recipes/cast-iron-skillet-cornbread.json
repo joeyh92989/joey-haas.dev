@@ -1,0 +1,66 @@
+{
+  "slug": "cast-iron-skillet-cornbread",
+  "title": "Cast-Iron Skillet Cornbread",
+  "summary": "A crusty-edged, tender cornbread baked in a preheated skillet.",
+  "servings": 8,
+  "yieldLabel": "wedges",
+  "prepMin": 10,
+  "cookMin": 22,
+  "tags": ["baking", "side", "vegetarian"],
+  "ingredients": [
+    {
+      "group": "Dry",
+      "amount": 1,
+      "unit": "cup",
+      "gramsPerUnit": 120,
+      "item": "all-purpose flour"
+    },
+    {
+      "group": "Dry",
+      "amount": 0.75,
+      "unit": "cup",
+      "gramsPerUnit": 130,
+      "item": "yellow cornmeal"
+    },
+    { "group": "Dry", "amount": 2, "unit": "tbsp", "item": "sugar" },
+    { "group": "Dry", "amount": 2, "unit": "tsp", "item": "baking powder" },
+    { "group": "Dry", "amount": 0.5, "unit": "tsp", "item": "kosher salt" },
+    { "group": "Wet", "amount": 1, "unit": "cup", "item": "buttermilk" },
+    { "group": "Wet", "amount": 1, "unit": "whole", "item": "egg" },
+    {
+      "group": "Wet",
+      "amount": 4,
+      "unit": "tbsp",
+      "item": "unsalted butter",
+      "prep": "melted, plus more for the pan"
+    }
+  ],
+  "steps": [
+    {
+      "id": "heat",
+      "text": "Put a 10-inch cast-iron skillet in the oven and heat it to 425°F (220°C)."
+    },
+    {
+      "id": "dry",
+      "text": "Whisk the flour, cornmeal, sugar, baking powder and salt in a large bowl."
+    },
+    {
+      "id": "wet",
+      "text": "Whisk the buttermilk, egg and melted butter together, then stir into the dry ingredients until just combined."
+    },
+    {
+      "id": "pan",
+      "text": "Carefully remove the hot skillet and swirl a little butter around it. Scrape in the batter and smooth the top."
+    },
+    {
+      "id": "bake",
+      "text": "Bake until the top is golden and a toothpick comes out clean.",
+      "timerMin": 22
+    },
+    {
+      "id": "rest",
+      "text": "Cool in the pan for 5 minutes, then cut into wedges."
+    }
+  ],
+  "notes": ["Do not overmix the batter, or the cornbread turns tough."]
+}
