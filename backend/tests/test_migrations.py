@@ -3428,10 +3428,16 @@ async def test_0044_cycle_is_additive_cascades_and_leaves_the_enum_alone(
             )
         )
         look = await connection.scalar(
-            text("INSERT INTO looks (id, name) VALUES (gen_random_uuid(), 'x') RETURNING id")
+            text(
+                "INSERT INTO looks (id, name) "
+                "VALUES (gen_random_uuid(), 'x') RETURNING id"
+            )
         )
         await connection.execute(
-            text("INSERT INTO look_garments (look_id, slot, garment_id) VALUES (:l, 'top', :g)"),
+            text(
+                "INSERT INTO look_garments (look_id, slot, garment_id) "
+                "VALUES (:l, 'top', :g)"
+            ),
             {"l": look, "g": garment},
         )
         row = (
