@@ -52,7 +52,9 @@ Out: theme changes, sound, the CRT/N64 (#855), time-of-day (#856), the poster fa
   still works for the session (`writeShelfPref`'s existing fallback).
 - **Intensities.** A pure `lampLevels(theme, lampOn)` in `lighting.js` returns `{ lampI, shade, bulb }`:
   on = the theme's current values, except light-on, which gets its own tuned values (light has `lampI: 0` today);
-  off = `{ lampI: 0, shade: 0, bulb: 0.1 }` in both themes. Values are tuned by screenshot on `high` and `low`
+  off = `LAMP_OFF` `{ lampI: 0, shade: 0.12, bulb: 0.1 }` in both themes (ruling during Task 1: "off" is today's
+  light-theme lamp, so the light default stays pixel-identical and `props.test.js`'s pin holds; `apply`'s `lamp`
+  defaults to `lampDefault(theme)`, 1 in dark and 0 in light). Values are tuned by screenshot on `high` and `low`
   (no bloom) tiers; the starting light-on guess is `{ lampI: 30, shade: 0.85, bulb: 1.4 }`.
 - **One writer.** `createLightMotion().apply` takes a `lamp` scalar (0..1, the fade position) and writes all three
   from `lampLevels` blended by it, so the per-frame breath and the switch never fight. It finds the light by
