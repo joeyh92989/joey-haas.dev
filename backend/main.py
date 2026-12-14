@@ -30,6 +30,7 @@ from config import allowed_origins, configure_logging, load_config
 from db import create_engine_and_sessionmaker, engine_lifespan
 from e2e_login import mount_e2e_login
 from errors import add_json_errors
+from http_pool import pool_lifespan
 from importer import create_import_router
 from intake.budget import UsageRecorder
 from intake.routes import create_intake_router
@@ -87,7 +88,9 @@ _docs = (
     if config.docs_enabled
     else {"docs_url": None, "redoc_url": None, "openapi_url": None}
 )
-app = FastAPI(title="joey-haas.dev API", lifespan=engine_lifespan(engine), **_docs)
+app = FastAPI(
+    title="joey-haas.dev API", lifespan=pool_lifespan(engine_lifespan(engine)), **_docs
+)
 
 # require_admin reads the job token from here (Spine Next spec, K1), so the
 # five routers keep their signatures. An app that never sets it -- every test

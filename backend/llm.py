@@ -33,6 +33,7 @@ from zoneinfo import ZoneInfo
 
 import httpx2
 
+import http_pool
 from config import Config
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,7 @@ MAX_REQUEST_BYTES = 20 * 1024 * 1024
 
 # Vision extraction over several photographs is slow; this is not a chat.
 TIMEOUT = 120.0
+http_pool.register("gemini", timeout=TIMEOUT)
 
 GEMINI_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 
@@ -696,13 +698,16 @@ class GeminiProvider:
                     prompt, schema, images, thinking_level, image_parts
                 )
                 try:
-                    async with httpx2.AsyncClient(timeout=allowed) as client:
+                    async with http_pool.client_for("gemini") as client:
                         if self._recorder is not None:
                             await self._recorder.attempt(model)
                         response = await client.post(
                             f"{GEMINI_ROOT}/{model}:generateContent",
                             json=body,
                             headers={"x-goog-api-key": self._api_key},
+                            # Per attempt: the shared client's default is the
+                            # whole-call ceiling, this is what the budget has left.
+                            timeout=allowed,
                         )
                 except httpx2.TimeoutException as error:
                     # The same outage as a 504, so handled like one, within
