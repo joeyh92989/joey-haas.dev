@@ -493,6 +493,36 @@ describe('AdminItem copy fields', () => {
     })
   })
 
+  it('drops a tag edit after switching to another type, and keeps it back on game (#1035)', async () => {
+    const mock = stubApi()
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'RPG' }))
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'movie')
+    expect(
+      screen.queryByRole('button', { name: 'RPG' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(JSON.parse(writeCalls(mock)[0][1].body)).toEqual({ type: 'movie' })
+    })
+  })
+
+  it('keeps a tag edit when the type is back on game (#1035)', async () => {
+    const mock = stubApi()
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'RPG' }))
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'movie')
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'game')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(JSON.parse(writeCalls(mock)[0][1].body)).toEqual({
+        tags: [{ group: 'play_style', tag: 'rpg' }],
+      })
+    })
+  })
+
   it('still sends the game fields when the type is back on game (#1035)', async () => {
     const mock = stubApi()
     renderPage()

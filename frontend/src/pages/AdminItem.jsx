@@ -80,13 +80,14 @@ const EDITABLE = [
   'tags',
 ]
 
-/** Fields only a game has; the form hides them for any other type (#971). */
+/** Fields only a game has; the form hides them for any other type (#971, #1035). */
 const GAME_ONLY = [
   'platform_id',
   'physical_format',
   'cart_id',
   'region',
   'completeness',
+  'tags',
 ]
 
 /** The fields the form shows for this type, so a hidden edit is never sent (#1035). */

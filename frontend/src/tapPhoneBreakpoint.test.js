@@ -9,6 +9,11 @@ import { describe, expect, it } from 'vitest'
 // the `max-[700px]:` side beside it (`inline-flex`, `items-center`, ...) drops
 // out at exactly 700px while the min-height still applies, and CSS ignores
 // `min-height` on an inline box. Write the pair as `[@media(max-width:700px)]:`.
+// Not covered: `mastButton`'s `max-[700px]:px-2 text-xs` and `max-[384px]:px-1`.
+// They are padding and type, not the tap target, and must stay strict: Tailwind
+// sorts `max-[]:` variants by size (384 after 700) but the arbitrary
+// `[@media(...)]:` form alphabetically (384 before 700), which would let the
+// 700px padding win at 320px.
 
 const SRC = dirname(fileURLToPath(import.meta.url))
 const STRICT_LAYOUT =
