@@ -246,9 +246,7 @@ export default function AdminSubmissions() {
         >
           {rows.map((row) => (
             <li key={row.id} className={`${box} grid gap-2 p-4`}>
-              <h2 className="m-0 font-sans text-[1rem] font-semibold">
-                {row.title}
-              </h2>
+              <h2 className="m-0 text-[1rem] font-medium">{row.title}</h2>
               <p className="muted m-0 text-[0.875rem]">
                 {[
                   row.by_name && adminCopy.submissions.from(row.by_name),

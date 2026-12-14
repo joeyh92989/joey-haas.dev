@@ -54,19 +54,113 @@ export function smallSizes(text) {
   return found
 }
 
-/** The h1-h3 (and `Heading`) tags whose classes carry a heavy weight but not
- *  `font-sans`. `consts` maps a constant's name to its class string. */
-function fauxBoldHeadings(text, consts) {
-  const hits = []
-  for (const m of text.matchAll(
-    /<(h[1-3]|Heading)\b[^>]*?className=(?:"([^"]*)"|\{(\w+)\})/g,
-  )) {
-    const classes = m[2] ?? consts[m[3]] ?? ''
-    if (/(?<![\w-])font-(semibold|bold)(?![\w-])/.test(classes)) {
-      if (!/(?<![\w-])font-sans(?![\w-])/.test(classes)) hits.push(m[0])
-    }
+// #1031: only the 500 cut of Source Serif 4 is installed, so a heading that
+// stays serif must be `font-medium`; `font-semibold` or `font-bold` without
+// `font-sans` is faux-bold. The scan reads every opening tag of an h1-h3 or of
+// a local alias for one (`const Title = `h${level}``), takes the whole tag
+// (an arrow function in a prop does not end it early), and resolves its
+// `className` through string constants: a literal in any quote, a template's
+// parts, `cx(...)` or `cn(...)` arguments, and a name defined in this file or
+// exported from another. A name defined twice with different values is
+// reported rather than guessed.
+const HEAVY = /(?<![\w-])font-(?:semibold|bold)(?![\w-])/
+const SANS = /(?<![\w-])font-sans(?![\w-])/
+
+/** Index one past the string or template starting at `i`. */
+function endOfString(text, i) {
+  const quote = text[i]
+  for (let j = i + 1; j < text.length; j++) {
+    if (text[j] === '\\') j++
+    else if (text[j] === quote) return j + 1
   }
-  return hits
+  return text.length
+}
+
+/** Index one past the `{...}` or the opening tag's `>` that starts at `i`. */
+function endOfTag(text, i) {
+  let depth = 0
+  for (let j = i; j < text.length; j++) {
+    const c = text[j]
+    if (c === '"' || c === "'" || c === '`') j = endOfString(text, j) - 1
+    else if (c === '{') depth++
+    else if (c === '}') depth--
+    else if (c === '>' && depth === 0) return j + 1
+  }
+  return text.length
+}
+
+/** The string constants a file defines: name to value. */
+function stringConsts(text) {
+  const found = new Map()
+  for (const m of text.matchAll(/\bconst\s+(\w+)\s*=\s*(?=['"`])/g)) {
+    const at = m.index + m[0].length
+    found.set(m[1], text.slice(at + 1, endOfString(text, at) - 1))
+  }
+  return found
+}
+
+/** Every name a file defines, to the set of values it is defined with. */
+function constIndex(texts) {
+  const index = new Map()
+  for (const text of texts)
+    for (const [name, value] of stringConsts(text))
+      index.set(name, (index.get(name) ?? new Set()).add(value))
+  return index
+}
+
+/** A lookup that finds a name's values wherever it is defined. */
+const byName = (index) => (name) => [...(index.get(name) ?? [])]
+
+/** The class text an expression can produce, constants expanded. */
+function classText(expr, local, lookup, problems, depth = 0) {
+  let out = expr
+  if (depth > 5) return out
+  for (const [, name] of expr.matchAll(/(?<![\w.$-])([A-Za-z_$][\w$]*)/g)) {
+    const values = local.has(name) ? [local.get(name)] : lookup(name)
+    if (values.length > 1)
+      problems.add(`${name} is defined with ${values.length} values`)
+    for (const value of values)
+      out += ` ${classText(value, local, lookup, problems, depth + 1)}`
+  }
+  return out
+}
+
+/** The text of a tag's `className`, the quoted string or the braced code. */
+function classNameOf(tag) {
+  const at = tag.search(/\bclassName=/)
+  if (at < 0) return null
+  const start = at + 'className='.length
+  if (/["'`]/.test(tag[start])) return tag.slice(start, endOfString(tag, start))
+  let depth = 0
+  for (let j = start; j < tag.length; j++) {
+    const c = tag[j]
+    if (c === '"' || c === "'" || c === '`') j = endOfString(tag, j) - 1
+    else if (c === '{') depth++
+    else if (c === '}' && --depth === 0) return tag.slice(start + 1, j)
+  }
+  return tag.slice(start)
+}
+
+/** The h1-h3 tags (and aliases for them) with a heavy weight and no
+ *  `font-sans`, and the constant names that could not be resolved. */
+function fauxBoldHeadings(text, lookup = byName(constIndex([text]))) {
+  const local = stringConsts(text)
+  const tags = new Set(['h1', 'h2', 'h3'])
+  for (const m of text.matchAll(
+    /\bconst\s+(\w+)\s*=[^;\n]*?['"`]h(?:[1-3]['"`]|\$\{)/g,
+  ))
+    tags.add(m[1])
+  const hits = []
+  const problems = new Set()
+  for (const m of text.matchAll(/<(\w+)(?=[\s>])/g)) {
+    if (!tags.has(m[1])) continue
+    const tag = text.slice(m.index, endOfTag(text, m.index))
+    const expr = classNameOf(tag)
+    if (expr === null) continue
+    const classes = classText(expr, local, lookup, problems)
+    if (HEAVY.test(classes) && !SANS.test(classes)) hits.push(tag.slice(0, 80))
+  }
+  return [...hits, ...[...problems].map((p) => `ambiguous: ${p}`)]
 }
 
 describe('type scale', () => {
@@ -194,10 +288,59 @@ describe('type scale', () => {
     expect(small).toEqual([])
   })
 
-  // #1031: the same rule for Tailwind classes. A `font-semibold` or
-  // `font-bold` on an h1-h3 (or the local `Heading` alias) that is not
-  // `font-sans` is faux-bold Source Serif 4. Resolves `className={NAME}` to the
-  // `export const NAME = '...'` it names.
+  // #1031: the same rule for Tailwind classes (see fauxBoldHeadings).
+  describe('fauxBoldHeadings', () => {
+    const hits = (text, extra = '') =>
+      fauxBoldHeadings(text, byName(constIndex([text, extra]))).length
+
+    it('flags a heavy serif heading and passes font-sans or font-medium', () => {
+      expect(hits('<h2 className="m-0 font-semibold">x</h2>')).toBe(1)
+      expect(hits("<h3 className='font-bold'>x</h3>")).toBe(1)
+      expect(hits('<h2 className="font-sans font-semibold">x</h2>')).toBe(0)
+      expect(hits('<h2 className="font-medium">x</h2>')).toBe(0)
+    })
+
+    it('resolves constants, templates and cx() arguments', () => {
+      const head = "const HEAD = 'mt-0 font-bold'\n"
+      expect(hits(`${head}<h2 className={HEAD}>x</h2>`)).toBe(1)
+      expect(hits(`${head}<h2 className={\`a ${'${HEAD}'}\`}>x</h2>`)).toBe(1)
+      expect(hits(`${head}<h2 className={cx('a', HEAD)}>x</h2>`)).toBe(1)
+      expect(hits('<h2 className={HEAD}>x</h2>', head)).toBe(1)
+    })
+
+    it('follows a heading alias', () => {
+      expect(
+        hits(
+          'const Title = `h${level}`\n<Title className="font-semibold">x</Title>',
+        ),
+      ).toBe(1)
+      expect(
+        hits("const Tag = big ? 'h2' : 'h3'\n<Tag className=\"font-bold\" />"),
+      ).toBe(1)
+    })
+
+    it('reads past an arrow function in a prop', () => {
+      expect(
+        hits('<h2 onClick={() => go()} className="font-semibold">x</h2>'),
+      ).toBe(1)
+    })
+
+    it('reports a name defined twice with different values', () => {
+      const a = "const HEAD = 'font-medium'\n"
+      const b = "const HEAD = 'font-bold'\n"
+      const text = '<h2 className={HEAD}>x</h2>'
+      expect(
+        fauxBoldHeadings(text, byName(constIndex([a, b]))).some((h) =>
+          h.startsWith('ambiguous'),
+        ),
+      ).toBe(true)
+    })
+
+    it('leaves a non-heading tag alone', () => {
+      expect(hits('<p className="font-semibold">x</p>')).toBe(0)
+    })
+  })
+
   it('puts no font-semibold or font-bold on a serif h1-h3 in src', () => {
     const SRC = dirname(fileURLToPath(import.meta.url))
     const files = (dir) =>
@@ -210,23 +353,26 @@ describe('type scale', () => {
       path,
       text: readFileSync(path, 'utf8'),
     }))
-    expect(
-      fauxBoldHeadings('<h2 className="m-0 font-semibold">x</h2>', {}),
-    ).toHaveLength(1)
-    expect(
-      fauxBoldHeadings('<h2 className="font-sans font-semibold">x</h2>', {}),
-    ).toEqual([])
-    expect(
-      fauxBoldHeadings('<Heading className={HEAD}>x</Heading>', {
-        HEAD: 'mt-0 font-bold',
-      }),
-    ).toHaveLength(1)
-    const consts = {}
-    for (const { text } of all)
-      for (const m of text.matchAll(/const (\w+) =\s*(['`])([^'`]*)\2/g))
-        consts[m[1]] = m[3]
+    // A name is read from the module it is imported from.
+    const consts = new Map(all.map((f) => [f.path, stringConsts(f.text)]))
+    const lookupFor = (path, text) => {
+      const imported = new Map()
+      for (const m of text.matchAll(
+        /import\s*\{([^}]*)\}\s*from\s*'(\.[^']*)'/g,
+      )) {
+        const target = join(dirname(path), m[2])
+        for (const part of m[1].split(',')) {
+          const [name, alias = name] = part.trim().split(/\s+as\s+/)
+          if (name) imported.set(alias, consts.get(target)?.get(name))
+        }
+      }
+      return (name) =>
+        imported.get(name) === undefined ? [] : [imported.get(name)]
+    }
     const bad = all.flatMap(({ path, text }) =>
-      fauxBoldHeadings(text, consts).map((h) => `${relative(SRC, path)}: ${h}`),
+      fauxBoldHeadings(text, lookupFor(path, text)).map(
+        (h) => `${relative(SRC, path)}: ${h}`,
+      ),
     )
     expect(bad).toEqual([])
   })
