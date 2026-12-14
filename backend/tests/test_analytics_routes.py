@@ -115,7 +115,7 @@ async def test_the_stored_row_holds_no_ip_and_no_user_agent(sessionmaker_for_tes
         await client.post("/api/track", **beacon(ITEM, ref="News.Example.com"))
     (row,) = await rows(sessionmaker_for_test)
     stored = " ".join(
-        str(getattr(row, column)) for column in PageView.__table__.columns.keys()
+        str(getattr(row, column)) for column in PageView.__table__.columns
     )
     assert IP not in stored and "203.0.113" not in stored
     assert "Mozilla" not in stored and "Macintosh" not in stored
@@ -659,9 +659,11 @@ async def test_the_rollup_never_selects_raw_page_view_rows(sessionmaker_for_test
             factory, today - timedelta(days=1), path=path, visitor=visitor, ref=ref
         )
     clock = Clock(datetime(2026, 10, 20, 0, 17, tzinfo=UTC))
-    async with client_for(factory, clock, signed_in=True) as client:
-        async with _statements(factory) as seen:
-            await client.post("/api/analytics/rollup", headers={"origin": SITE})
+    async with (
+        client_for(factory, clock, signed_in=True) as client,
+        _statements(factory) as seen,
+    ):
+        await client.post("/api/analytics/rollup", headers={"origin": SITE})
 
     reads = [s for s in seen if s.startswith("select") and "from page_views" in s]
     assert reads

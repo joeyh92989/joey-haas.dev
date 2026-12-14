@@ -931,7 +931,7 @@ async def test_two_entries_of_one_new_series_each_write_their_books(
     async with client_for(sessionmaker_for_test) as client:
         response = await _commit(client, sitting_id)
     assert response.status_code == 200, response.text
-    [row] = await _items(sessionmaker_for_test)
+    [_row] = await _items(sessionmaker_for_test)
     rows = await _volume_rows(sessionmaker_for_test)
     assert sorted(r[1] for r in rows) == ["Vol. 1", "Vol. 2"]
     [new] = response.json()["series_new"]
@@ -1250,7 +1250,7 @@ async def test_a_trade_with_the_range_of_a_held_edition_is_a_second_book(
     assert (body["added"], body["already_owned"]) == (0, 0)
     [grew] = body["series_grew"]
     assert grew["books_added"] == []
-    [row] = await _items(sessionmaker_for_test)
+    [_row] = await _items(sessionmaker_for_test)
     assert [v.slug for v in await _volumes(sessionmaker_for_test)] == [
         "ed-1-6",
         "vol-1",
@@ -1280,7 +1280,7 @@ async def test_a_trade_with_a_new_range_is_added_to_the_series_on_the_shelf(
     [grew] = body["series_grew"]
     assert grew["books_added"] == []
     assert [v["label"] for v in body["volumes_new"]] == ["Vol. 2"]
-    [row] = await _items(sessionmaker_for_test)
+    [_row] = await _items(sessionmaker_for_test)
     [seeded, new] = await _volumes(sessionmaker_for_test)
     assert (seeded.slug, new.slug, new.label) == (
         "ed-1-6",
@@ -1300,7 +1300,7 @@ async def test_two_photos_of_one_trade_in_a_sitting_are_two_books(
     sitting_id = await _seed(sessionmaker_for_test, entries=entries)
     async with client_for(sessionmaker_for_test) as client:
         await _commit(client, sitting_id)
-    [row] = await _items(sessionmaker_for_test)
+    [_row] = await _items(sessionmaker_for_test)
     volumes = await _volumes(sessionmaker_for_test)
     assert sorted(v.slug for v in volumes) == ["vol-1", "vol-2"]
     assert {v.label for v in volumes} == {"Vol. 1", "Volume One"}

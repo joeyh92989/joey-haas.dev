@@ -260,7 +260,7 @@ def test_a_graphic_top_costs_the_graphic_weight_for_the_office_only():
 def test_a_graphic_top_ranks_below_a_plain_one_of_equal_fit_for_the_office():
     pieces = [piece("g", "top", graphic=True), piece("p", "top", graphic=False)]
     office = closet.candidates(pieces, Request(DAY, "office"), read(66, 78))
-    assert [s.piece.id for s in office.by_slot["top"]][0] == "p"
+    assert next(s.piece.id for s in office.by_slot["top"]) == "p"
 
 
 def test_a_graphic_top_scores_the_same_as_a_plain_one_for_the_weekend():
@@ -535,7 +535,7 @@ def test_the_bike_filters_and_formality_holds():
 
 
 def test_a_lock_passes_every_rule_and_adds_its_slot():
-    pieces = wardrobe() + [piece("h1", "accessory", name="wool hat", seasons=(1,))]
+    pieces = [*wardrobe(), piece("h1", "accessory", name="wool hat", seasons=(1,))]
     request = Request(DAY, "weekend", lock="t4")  # worn two days ago
     found = closet.candidates(pieces, request, read(66, 78))
     assert found.fixed is not None and found.fixed.id == "t4"
@@ -670,7 +670,7 @@ def test_a_full_pool_relaxes_nothing():
 
 
 def test_season_is_the_first_step():
-    pieces = tops(2) + [piece("l", "top", name="linen shirt")]
+    pieces = [*tops(2), piece("l", "top", name="linen shirt")]
     cold = read(40, 60)
     found = closet.candidates(pieces, Request(DAY, "weekend"), cold)
     assert {s.piece.id for s in found.by_slot["top"]} == {"t0", "t1", "l"}
@@ -679,7 +679,8 @@ def test_season_is_the_first_step():
 
 def test_formality_widens_one_step_each_side_and_no_further():
     # Weekend is 1 to 3: formality 4 comes in, formality 5 stays out.
-    pieces = tops(2, formality=3) + [
+    pieces = [
+        *tops(2, formality=3),
         piece("f4", "top", name="smart top", formality=4),
         piece("f5", "top", name="suit top", formality=5),
     ]
@@ -739,14 +740,15 @@ def test_the_original_2026_11_20_shape_needs_no_relaxation_for_office():
 
 
 def test_untagged_is_the_last_step():
-    pieces = tops(2) + [piece("u", "top", name="mystery top", warmth=None)]
+    pieces = [*tops(2), piece("u", "top", name="mystery top", warmth=None)]
     found = closet.candidates(pieces, Request(DAY, "weekend"), WARM)
     assert {s.piece.id for s in found.by_slot["top"]} == {"t0", "t1", "u"}
     assert found.relaxed["top"] == ("untagged",)
 
 
 def test_a_slot_stops_relaxing_once_it_has_three():
-    pieces = tops(1) + [
+    pieces = [
+        *tops(1),
         piece("l", "top", name="linen shirt"),
         piece("l2", "top", name="linen tee"),
         piece("u", "top", name="mystery top", warmth=None),
@@ -766,7 +768,7 @@ def test_the_one_candidate_pool_records_no_step_that_added_nothing():
 
 def test_a_step_that_adds_nothing_is_not_recorded():
     # Only a linen piece to add: season counts, formality and untagged do not.
-    pieces = tops(1) + [piece("l", "top", name="linen shirt")]
+    pieces = [*tops(1), piece("l", "top", name="linen shirt")]
     found = closet.candidates(pieces, Request(DAY, "weekend"), read(40, 60))
     assert found.relaxed["top"] == ("season",)
     assert found.short["top"] == 2
@@ -798,7 +800,7 @@ def test_a_fixed_slot_records_no_relaxation():
 
 
 def test_the_swap_fallback_relaxes_like_the_plan():
-    pieces = tops(2) + [piece("l", "top", name="linen shirt")]
+    pieces = [*tops(2), piece("l", "top", name="linen shirt")]
     found = closet.slot_fallback(pieces, "top", Request(DAY, "weekend"), read(40, 60))
     assert {s.piece.id for s in found} == {"t0", "t1", "l"}
 
@@ -963,7 +965,7 @@ def test_the_2026_11_20_shape_end_to_end():
 
 def test_an_excluded_top_never_appears_even_when_the_slot_relaxes():
     # Two tops plus a linen one the season rule would only admit by relaxing.
-    pieces = tops(2) + [piece("l", "top", name="linen shirt")]
+    pieces = [*tops(2), piece("l", "top", name="linen shirt")]
     request = Request(DAY, "weekend", excluded=frozenset({"t0", "l"}))
     found = closet.candidates(pieces, request, read(40, 60))
     assert [s.piece.id for s in found.by_slot["top"]] == ["t1"]
@@ -973,7 +975,7 @@ def test_an_excluded_top_never_appears_even_when_the_slot_relaxes():
 
 
 def test_the_swap_fallback_drops_an_excluded_piece_too():
-    pieces = tops(2) + [piece("l", "top", name="linen shirt")]
+    pieces = [*tops(2), piece("l", "top", name="linen shirt")]
     request = Request(DAY, "weekend", excluded=frozenset({"l"}))
     found = closet.slot_fallback(pieces, "top", request, read(40, 60))
     assert {s.piece.id for s in found} == {"t0", "t1"}
@@ -1047,7 +1049,8 @@ def test_the_change_in_degrees_is_the_larger_of_low_and_high():
 
 
 def test_a_hamper_piece_is_in_no_candidate_list_and_not_a_recent_skip():
-    pieces = wardrobe() + [
+    pieces = [
+        *wardrobe(),
         piece("t9", "top", name="grey tee", in_hamper=True),
         piece(
             "t8",

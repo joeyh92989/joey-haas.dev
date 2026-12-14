@@ -1084,12 +1084,16 @@ async def test_a_malformed_stored_plan_is_planned_again_not_a_500(
         response = await client.get("/api/closet/today")
     assert response.status_code == 200
     body = response.json()
-    if "alternatives" not in damage or damage["alternatives"] == "x":
-        # Unreadable ids are stale: planned again. A plain null or missing
-        # lead or alternatives is merely tolerated.
-        if damage != {"lead": None} and damage != {"lead": {}}:
-            assert body["planned_just_now"] is True
-            assert body["plan"]["lead"] is not None
+    # Unreadable ids are stale: planned again. A plain null or missing
+    # lead or alternatives is merely tolerated.
+    if (
+        "alternatives" not in damage or damage["alternatives"] == "x"
+    ) and damage not in (
+        {"lead": None},
+        {"lead": {}},
+    ):
+        assert body["planned_just_now"] is True
+        assert body["plan"]["lead"] is not None
 
 
 async def test_a_stale_plan_with_no_new_lead_deletes_its_row(sessionmaker_for_test):

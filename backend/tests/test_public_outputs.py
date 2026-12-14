@@ -108,14 +108,14 @@ async def client_for(factory):
 
 
 def _game(title: str, **fields) -> Item:
-    base = dict(
-        type=ItemType.GAME,
-        title=title,
-        status=ItemStatus.BACKLOG,
-        is_public=True,
-        owned_format=OwnedFormat.PHYSICAL,
-        source_metadata={"genres": ["Roguelike", "Indie"]},
-    )
+    base = {
+        "type": ItemType.GAME,
+        "title": title,
+        "status": ItemStatus.BACKLOG,
+        "is_public": True,
+        "owned_format": OwnedFormat.PHYSICAL,
+        "source_metadata": {"genres": ["Roguelike", "Indie"]},
+    }
     return Item(**{**base, **fields})
 
 
@@ -391,28 +391,28 @@ async def test_a_pinned_game_that_was_finished_is_no_longer_up_next(
 
 
 def _comic(title: str, **fields) -> Item:
-    base = dict(
-        type=ItemType.COMIC,
-        title=title,
-        status=ItemStatus.BACKLOG,
-        is_public=True,
-        owned_format=OwnedFormat.PHYSICAL,
-        issues_owned="1–10",
-        read_to=3,
-        source_metadata={"publisher": "Image"},
-    )
+    base = {
+        "type": ItemType.COMIC,
+        "title": title,
+        "status": ItemStatus.BACKLOG,
+        "is_public": True,
+        "owned_format": OwnedFormat.PHYSICAL,
+        "issues_owned": "1–10",
+        "read_to": 3,
+        "source_metadata": {"publisher": "Image"},
+    }
     return Item(**{**base, **fields})
 
 
 def _movie(title: str, **fields) -> Item:
-    base = dict(
-        type=ItemType.MOVIE,
-        title=title,
-        status=ItemStatus.BACKLOG,
-        is_public=True,
-        owned_format=OwnedFormat.PHYSICAL,
-        source_metadata={"runtime_minutes": 118, "genres": ["Drama"]},
-    )
+    base = {
+        "type": ItemType.MOVIE,
+        "title": title,
+        "status": ItemStatus.BACKLOG,
+        "is_public": True,
+        "owned_format": OwnedFormat.PHYSICAL,
+        "source_metadata": {"runtime_minutes": 118, "genres": ["Drama"]},
+    }
     return Item(**{**base, **fields})
 
 
@@ -661,25 +661,25 @@ def _radar(title: str, **fields) -> Recommendation:
         ],
         "snapshot": {"url": f"https://www.igdb.com/games/{title.lower()}"},
     }
-    base = dict(
-        kind=RecommendationKind.RADAR,
-        type=ItemType.GAME,
-        title=title,
-        external_source="igdb",
-        external_id=title.lower().replace(" ", "-"),
-        release_date=TODAY + timedelta(days=60),
-        cover_url=f"https://images.igdb.com/{title}.jpg",
-        reason="Pre-orders close Nov 8 at Limited Run Games · $59.99",
-        reason_source=ReasonSource.TEMPLATE,
-        based_on=["x"],
-        score=50,
-        batch_id=uuid.uuid4(),
-        status=RecommendationStatus.PENDING,
-        platform_id=508,
-        platform="Nintendo Switch 2",
-        physical_format=PhysicalFormat.GAME_CARD,
-        source_metadata=metadata,
-    )
+    base = {
+        "kind": RecommendationKind.RADAR,
+        "type": ItemType.GAME,
+        "title": title,
+        "external_source": "igdb",
+        "external_id": title.lower().replace(" ", "-"),
+        "release_date": TODAY + timedelta(days=60),
+        "cover_url": f"https://images.igdb.com/{title}.jpg",
+        "reason": "Pre-orders close Nov 8 at Limited Run Games · $59.99",
+        "reason_source": ReasonSource.TEMPLATE,
+        "based_on": ["x"],
+        "score": 50,
+        "batch_id": uuid.uuid4(),
+        "status": RecommendationStatus.PENDING,
+        "platform_id": 508,
+        "platform": "Nintendo Switch 2",
+        "physical_format": PhysicalFormat.GAME_CARD,
+        "source_metadata": metadata,
+    }
     overrides = fields.pop("source_metadata", None)
     row = Recommendation(**{**base, **fields})
     if overrides is not None:
@@ -1326,12 +1326,12 @@ async def test_answering_a_discover_platforms_only_pick_leaves_the_body(
     """Discover replaces every platform's pending picks at once, so it
     freezes per kind: owning the one N64 pick must not drop it."""
     batch, at = uuid.uuid4(), NOW - timedelta(hours=2)
-    common = dict(
-        kind=RecommendationKind.DISCOVER,
-        batch_id=batch,
-        generated_at=at,
-        release_date=TODAY - timedelta(days=100),
-    )
+    common = {
+        "kind": RecommendationKind.DISCOVER,
+        "batch_id": batch,
+        "generated_at": at,
+        "release_date": TODAY - timedelta(days=100),
+    }
     await _add(
         sessionmaker_for_test,
         _radar("Two Pick", platform_id=508, **common),
@@ -1363,15 +1363,15 @@ BEST_DAY_FIELDS = {"day", "views"}
 
 
 def _edition(ref: str, **fields) -> PhysicalEdition:
-    base = dict(
-        source="nscollectors",
-        source_ref=ref,
-        title=ref,
-        title_normalized=ref,
-        platform_id=508,
-        platform="Nintendo Switch 2",
-        region="USA",
-    )
+    base = {
+        "source": "nscollectors",
+        "source_ref": ref,
+        "title": ref,
+        "title_normalized": ref,
+        "platform_id": 508,
+        "platform": "Nintendo Switch 2",
+        "region": "USA",
+    }
     return PhysicalEdition(**{**base, **fields})
 
 

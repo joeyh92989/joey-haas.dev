@@ -148,4 +148,7 @@ def test_the_numbering_is_the_probes_and_validate_reads_the_days_own():
     listed, maps = _numbering(days)
     assert len({p.id for _, p, _ in listed}) == len(listed)
     assert closet_rank.numbered(days[0].found)
-    assert all(len(m) == len(closet_rank.numbered(d.found)) for d, m in zip(days, maps))
+    assert all(
+        len(m) == len(closet_rank.numbered(d.found))
+        for d, m in zip(days, maps, strict=False)
+    )

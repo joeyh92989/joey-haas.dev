@@ -241,7 +241,7 @@ def create_closet_review_router(
         session: AsyncSession, day: date
     ) -> tuple[list[closet.Flagged], list[closet.Held], dict[str, Garment], dict]:
         profile = profile_out(await load_profile(session))
-        held, rows, wears, last = await _load(session, day)
+        held, rows, _wears, _last = await _load(session, day)
         turn, is_open = await _turn_state(session, day, profile)
         kept = await _kept_since(session, turn.on)
         cards = closet.deck(held, day, is_open, kept)

@@ -139,7 +139,7 @@ async def test_a_reparse_never_touches_typed_migrated_or_photo_entries(
     sessionmaker_for_test,
 ):
     factory = sessionmaker_for_test
-    item_id, volume_id = await volume_with(factory)
+    _item_id, volume_id = await volume_with(factory)
     await add_collect(factory, volume_id, 0, "typed", "Mine", "#9")
     await add_collect(factory, volume_id, 1, "migrated", "Saga", "#1-6")
     await add_collect(factory, volume_id, 2, "photo", "Photo Book", "#2")

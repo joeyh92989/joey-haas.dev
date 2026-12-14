@@ -373,9 +373,13 @@ def validate(
         numbers = entry.get("based_on")
         based_on: list[str] = []
         for number in numbers if isinstance(numbers, list) else []:
-            if isinstance(number, int) and not isinstance(number, bool):
-                if 1 <= number <= len(refs) and refs[number - 1].id not in based_on:
-                    based_on.append(refs[number - 1].id)
+            if (
+                isinstance(number, int)
+                and not isinstance(number, bool)
+                and 1 <= number <= len(refs)
+                and refs[number - 1].id not in based_on
+            ):
+                based_on.append(refs[number - 1].id)
         seen.add(index)
         candidate = shortlist[index]
         extras = _extras(candidate, today) if today else []

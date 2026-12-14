@@ -115,7 +115,7 @@ def test_a_write_stores_canonical_ranges():
 
 
 def test_a_refusal_names_the_field():
-    with pytest.raises(RangeError, match="^Issues skipped: '3-1' runs backwards$"):
+    with pytest.raises(RangeError, match=r"^Issues skipped: '3-1' runs backwards$"):
         apply_comic_fields({"issues_skipped": "3-1"}, is_comic=True)
     with pytest.raises(RangeError, match="Read to"):
         apply_comic_fields({"read_to": 0}, is_comic=True)

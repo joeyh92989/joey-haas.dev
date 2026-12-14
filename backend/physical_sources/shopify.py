@@ -348,7 +348,8 @@ async def list_products(
             handles_of.setdefault(key, set()).add(handle)
 
     rows: list[StoreProduct] = []
-    today = today or date.today()
+    # The host's calendar day is the contract; an aware date could shift it.
+    today = today or date.today()  # noqa: DTZ011
     for key, product in found.items():
         try:
             exploded = explode(product, config, handles_of[key])

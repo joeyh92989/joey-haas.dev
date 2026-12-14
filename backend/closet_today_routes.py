@@ -101,6 +101,7 @@ Spec and plan: docs/planning/2026-11-09-outfit-design.md (PR C, task 14).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import json
 import logging
@@ -966,9 +967,8 @@ def create_closet_today_router(
         provider cannot say)."""
         if provider_factory is None:
             return None, "No model is configured"
-        if budget is not None:
-            if budget.get("failed"):
-                return None, JOB_SKIP_FAILED
+        if budget is not None and budget.get("failed"):
+            return None, JOB_SKIP_FAILED
 
         def out_of_time() -> bool:
             return (
@@ -1357,10 +1357,8 @@ def create_closet_today_router(
             }
         except (KeyError, TypeError, ValueError, AttributeError):
             return False
-        try:
+        with contextlib.suppress(ValueError):  # no lock
             named.discard(uuid.UUID(str(plan.get("lock"))))
-        except ValueError:
-            pass  # no lock
         if not named:
             return False
         rows = (
@@ -1479,14 +1477,14 @@ def create_closet_today_router(
         named = _named_ids(plan, lead_only=lead_only)
         if not named:
             return False
-        try:
+        with contextlib.suppress(ValueError):  # no lock
             named.discard(uuid.UUID(str(plan.get("lock"))))
-        except ValueError:
-            pass  # no lock
         return any(
             i in facts.dirty
-            or ((g := facts.garments.get(i)) is not None
-            and g.in_hamper_since is not None)
+            or (
+                (g := facts.garments.get(i)) is not None
+                and g.in_hamper_since is not None
+            )
             for i in named
         )
 
@@ -3548,7 +3546,10 @@ def create_closet_today_router(
                         f"{read.high}°F."
                     ),
                     turned_down=collected["turned_down"],
-                    thumbs={listed[i][1].id: image for i, image in zip(picks, images)},
+                    thumbs={
+                        listed[i][1].id: image
+                        for i, image in zip(picks, images, strict=True)
+                    },
                     profile=profile,
                     forecast_hours=len(read.hours),
                     forecast=bool(read.forecast),

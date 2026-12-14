@@ -177,7 +177,7 @@ async def test_a_volume_with_no_isbn_is_possible(sessionmaker_for_test):
 
 async def test_no_candidate_is_not_found(sessionmaker_for_test):
     factory = sessionmaker_for_test
-    item_id, volume_id = await volume_with(factory, title="Zzqx Nothing")
+    _item_id, volume_id = await volume_with(factory, title="Zzqx Nothing")
     body = (await propose(factory, volume_id, StubMetron())).json()
     assert (body["status"], body["candidates"]) == ("not_found", [])
     assert "no matching book" in body["message"]

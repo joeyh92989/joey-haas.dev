@@ -108,15 +108,15 @@ def _issue(number: str, store_date: str | None) -> dict:
 
 
 def _comic(title: str, **fields) -> Item:
-    base = dict(
-        id=uuid.uuid4(),
-        type=ItemType.COMIC,
-        title=title,
-        status=ItemStatus.ACTIVE,
-        is_public=True,
-        owned_format=OwnedFormat.PHYSICAL,
-        created_at=datetime(2026, 10, 3, tzinfo=UTC),
-    )
+    base = {
+        "id": uuid.uuid4(),
+        "type": ItemType.COMIC,
+        "title": title,
+        "status": ItemStatus.ACTIVE,
+        "is_public": True,
+        "owned_format": OwnedFormat.PHYSICAL,
+        "created_at": datetime(2026, 10, 3, tzinfo=UTC),
+    }
     return make_item({**base, **fields})
 
 

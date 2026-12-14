@@ -323,7 +323,7 @@ async def test_a_link_piece_cannot_be_marked_not_owned(sessionmaker_for_test):
 async def test_commit_writes_garment_product_and_photo(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
         sitting_id = await start(client)
-        ml, duer, kept, multi = (
+        ml, _duer, _kept, multi = (
             await paste(client, sitting_id, [ML, DUER, REFUSED, MULTI])
         ).json()["entries"]
         await fetch_all(client, sitting_id)

@@ -1,4 +1,5 @@
 import logging
+from dataclasses import FrozenInstanceError
 
 import httpx2
 import pytest
@@ -60,7 +61,7 @@ def test_trailing_slash_is_stripped_from_frontend_url():
 
 def test_config_is_frozen():
     config = load_config(COMPLETE)
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         config.admin_email = "someone@else.com"
 
 

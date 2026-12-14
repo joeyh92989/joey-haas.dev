@@ -377,7 +377,10 @@ async def build_week(session, start: date, count: int = WEEK_DAYS) -> list[Day]:
                 turned_down=[
                     (row.kind.value, label, row.occasion) for row, label in turned
                 ],
-                thumbs={listed[i][1].id: image for i, image in zip(picks, images)},
+                thumbs={
+                    listed[i][1].id: image
+                    for i, image in zip(picks, images, strict=True)
+                },
                 profile=profile,
                 forecast_hours=len(hours),
                 forecast=bool(read.forecast),
@@ -531,7 +534,7 @@ def summary_lines(report: dict[str, Any]) -> list[str]:
             if any("missing" in (v["reason"] or "") for v in call["days"]):
                 if (
                     len(reasons) == len(call["days"])
-                    and len(set(v["reason"] for v in call["days"])) == 1
+                    and len({v["reason"] for v in call["days"]}) == 1
                 ):
                     reasons = [f"every day: {call['days'][0]['reason']}"]
                 reasons.insert(

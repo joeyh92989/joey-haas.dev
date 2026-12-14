@@ -522,7 +522,7 @@ async def test_the_button_drains_the_plan_in_view_first(sessionmaker_for_test):
     await seed_week(sessionmaker_for_test)
     await week(sessionmaker_for_test, 0, 3)
     middle = DAY + timedelta(days=1)
-    first, second, third = await rows(sessionmaker_for_test)
+    _first, second, _third = await rows(sessionmaker_for_test)
     target = {
         "day": middle.isoformat(),
         "occasion": second.occasion,

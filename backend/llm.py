@@ -866,7 +866,7 @@ class AnthropicProvider:
         schema: dict,
         images: list[Image] | None = None,
         *,
-        timeout: float = TIMEOUT,
+        timeout: float = TIMEOUT,  # noqa: ASYNC109 -- handed to the SDK client, not asyncio.timeout
         budget_seconds: float | None = None,
         trace: CallTrace | None = None,
     ) -> dict:

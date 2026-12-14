@@ -112,9 +112,7 @@ async def week_client(
 
 async def rows(factory):
     async with factory() as session:
-        return list(
-            await session.scalars(select(OutfitPlan).order_by(OutfitPlan.day))
-        )
+        return list(await session.scalars(select(OutfitPlan).order_by(OutfitPlan.day)))
 
 
 async def same_row(factory, row):

@@ -101,22 +101,22 @@ def _keys(value):
 def _series(**fields) -> Item:
     """Owns 1-4 and 6 as singles, 5 and 6 in a trade (6 twice); reads to 2;
     #7 and #8 are missing, #9 is dated ahead; skips 8."""
-    base = dict(
-        id=uuid.uuid4(),
-        type=ItemType.COMIC,
-        title="Saga",
-        status=ItemStatus.ACTIVE,
-        is_public=True,
-        owned_format=OwnedFormat.PHYSICAL,
-        issues_owned="1–4, 6",
-        issues_skipped="8",
-        editions=[
+    base = {
+        "id": uuid.uuid4(),
+        "type": ItemType.COMIC,
+        "title": "Saga",
+        "status": ItemStatus.ACTIVE,
+        "is_public": True,
+        "owned_format": OwnedFormat.PHYSICAL,
+        "issues_owned": "1–4, 6",
+        "issues_skipped": "8",
+        "editions": [
             {"kind": "Trade paperback", "label": "Volume Two", "from": 5, "to": 6},
             {"kind": "Hardcover", "label": "Deluxe", "from": 5, "to": 6},
         ],
-        read_to=2,
-        created_at=datetime(2026, 10, 3, tzinfo=UTC),
-        source_metadata={
+        "read_to": 2,
+        "created_at": datetime(2026, 10, 3, tzinfo=UTC),
+        "source_metadata": {
             "publisher": "Image",
             "source_url": CV_URL,
             "released": 8,
@@ -127,23 +127,23 @@ def _series(**fields) -> Item:
                  "cover_date": None, "cover_url": None},
             ],
         },
-    )  # fmt: skip
+    }  # fmt: skip
     return make_item({**base, **fields})
 
 
 def _row(item_id, number, **fields) -> ComicIssue:
-    base = dict(
-        item_id=item_id,
-        number=number,
-        cv_id=1000 + number,
-        name=f"Issue {number}",
-        store_date=date(2026, 1, number),
-        cover_date=date(2026, 2, number),
-        cover_url=f"https://cv.test/m{number}.jpg",
-        large_url=f"https://cv.test/l{number}.jpg",
-        description=[f"About {number}."],
-        fetched_on=date(2026, 11, 5),
-    )
+    base = {
+        "item_id": item_id,
+        "number": number,
+        "cv_id": 1000 + number,
+        "name": f"Issue {number}",
+        "store_date": date(2026, 1, number),
+        "cover_date": date(2026, 2, number),
+        "cover_url": f"https://cv.test/m{number}.jpg",
+        "large_url": f"https://cv.test/l{number}.jpg",
+        "description": [f"About {number}."],
+        "fetched_on": date(2026, 11, 5),
+    }
     return ComicIssue(**{**base, **fields})
 
 
@@ -199,7 +199,7 @@ async def test_wall_edition_prefers_its_own_cover(sessionmaker_for_test):
                 "cv_id": 9,
                 "cover_url": "https://cv.test/own.jpg",
             },
-        ]  # fmt: skip
+        ]
     )
     item_id = await _seed(sessionmaker_for_test, item, mirror=True)
     body = (
@@ -413,14 +413,14 @@ async def test_volumes_are_ordered_by_title_then_line_number_nulls_last(
         lambda i: _volume(i, "vol-2", 2, label="Numbered", line_number=3),
         issues=(5,),
     )
-    other_id, (c, d) = await _seed_volumes(
+    _other_id, (c, d) = await _seed_volumes(
         sessionmaker_for_test,
         lambda i: _volume(i, "vol-1", 1, label="Zed", line_number=1),
         lambda i: _volume(i, "vol-2", 2, label="Aye", line_number=1),
         item=_series(title="Zed Title"),
         issues=(1,),
     )
-    third_id, (e,) = await _seed_volumes(
+    _third_id, (e,) = await _seed_volumes(
         sessionmaker_for_test,
         lambda i: _volume(i, "vol-1", 1, label="Bee", line_number=2),
         item=_series(title="Alpha Title"),
@@ -468,7 +468,7 @@ async def test_unlinked_and_not_owned_volumes_do_not_appear(sessionmaker_for_tes
                 series_name="Saga",
                 issue_text="#5",
                 source="typed",
-            )  # fmt: skip
+            )
         )
         await session.commit()
     await _link(sessionmaker_for_test, unowned, item_id, 5, 5)
@@ -781,33 +781,33 @@ VOLUME_FORBIDDEN = COMIC_FORBIDDEN | {
 
 
 def _volume(item_id, slug, position, **fields) -> ComicVolume:
-    base = dict(
-        item_id=item_id,
-        position=position,
-        slug=slug,
-        label=f"Book {position}",
-        kind="trade",
-        kind_raw="Trade paperback",
-        line_number=position,
-        isbn=f"978000000000{position}",
-        pages=128,
-        description="First paragraph.\n\nSecond paragraph.",
-        cover_url=f"https://cv.test/v{position}.jpg",
-        large_url=f"https://cv.test/vl{position}.jpg",
-        owned=True,
-        read=False,
-    )
+    base = {
+        "item_id": item_id,
+        "position": position,
+        "slug": slug,
+        "label": f"Book {position}",
+        "kind": "trade",
+        "kind_raw": "Trade paperback",
+        "line_number": position,
+        "isbn": f"978000000000{position}",
+        "pages": 128,
+        "description": "First paragraph.\n\nSecond paragraph.",
+        "cover_url": f"https://cv.test/v{position}.jpg",
+        "large_url": f"https://cv.test/vl{position}.jpg",
+        "owned": True,
+        "read": False,
+    }
     return ComicVolume(**{**base, **fields})
 
 
 def _collect(volume_id, position, **fields) -> ComicVolumeCollect:
-    base = dict(
-        volume_id=volume_id,
-        position=position,
-        series_name="Saga",
-        issue_text="#1-6",
-        source="typed",
-    )
+    base = {
+        "volume_id": volume_id,
+        "position": position,
+        "series_name": "Saga",
+        "issue_text": "#1-6",
+        "source": "typed",
+    }
     return ComicVolumeCollect(**{**base, **fields})
 
 
@@ -896,7 +896,7 @@ async def test_volume_404s_are_one_body(sessionmaker_for_test):
                 title="G",
                 is_public=True,
                 status=ItemStatus.BACKLOG,
-            )  # fmt: skip
+            )
         )
         await session.commit()
     paths = [

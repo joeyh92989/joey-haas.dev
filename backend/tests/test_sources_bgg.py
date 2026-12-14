@@ -12,15 +12,15 @@ from sources.registry import adapter_for, build_registry, configured_sources
 
 
 def _config(**overrides) -> Config:
-    base = dict(
-        google_client_id="x",
-        google_client_secret="x",
-        session_secret="x",
-        admin_email="x@example.com",
-        frontend_url="http://localhost:5173",
-        database_url="postgresql://x",
-        database_url_direct="postgresql://x",
-    )
+    base = {
+        "google_client_id": "x",
+        "google_client_secret": "x",
+        "session_secret": "x",
+        "admin_email": "x@example.com",
+        "frontend_url": "http://localhost:5173",
+        "database_url": "postgresql://x",
+        "database_url_direct": "postgresql://x",
+    }
     return Config(**{**base, **overrides})
 
 

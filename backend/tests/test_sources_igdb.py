@@ -26,17 +26,17 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def _config(**overrides) -> Config:
-    base = dict(
-        google_client_id="x",
-        google_client_secret="x",
-        session_secret="x",
-        admin_email="x@example.com",
-        frontend_url="http://localhost:5173",
-        database_url="postgresql://x",
-        database_url_direct="postgresql://x",
-        igdb_client_id="cid",
-        igdb_client_secret="secret",
-    )
+    base = {
+        "google_client_id": "x",
+        "google_client_secret": "x",
+        "session_secret": "x",
+        "admin_email": "x@example.com",
+        "frontend_url": "http://localhost:5173",
+        "database_url": "postgresql://x",
+        "database_url_direct": "postgresql://x",
+        "igdb_client_id": "cid",
+        "igdb_client_secret": "secret",
+    }
     return Config(**{**base, **overrides})
 
 

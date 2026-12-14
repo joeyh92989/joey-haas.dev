@@ -209,7 +209,7 @@ async def dirty_a_planned_top(factory, offset=1):
 async def test_a_projected_row_naming_a_derived_piece_reads_stale_laundry(
     sessionmaker_for_test,
 ):
-    _, top = await dirty_a_planned_top(sessionmaker_for_test)
+    _, _top = await dirty_a_planned_top(sessionmaker_for_test)
     async with read_client(sessionmaker_for_test) as client:
         day = by_day((await client.get("/api/closet/week")).json())[iso(1)]
     assert day["stale"] == "laundry"

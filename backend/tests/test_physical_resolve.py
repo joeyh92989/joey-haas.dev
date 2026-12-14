@@ -449,7 +449,7 @@ async def test_stale_snapshots_are_refreshed_a_bounded_number_per_press(session)
         )
     await session.flush()
     igdb = FakeIgdb()
-    ids = list(range(1, STALE_REFRESH_LIMIT + 51)) + [99_999]
+    ids = [*list(range(1, STALE_REFRESH_LIMIT + 51)), 99999]
     assert await fill_games(session, igdb, ids) == STALE_REFRESH_LIMIT + 1
     fetched = [int(i) for batch in igdb.fetched for i in batch]
     assert 99_999 in fetched  # a missing game is never held back

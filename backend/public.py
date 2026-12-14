@@ -96,7 +96,8 @@ REFRESH_SOURCES = (*STORES, registry.SOURCE, tracker.SOURCE, registry_switch1.SO
 # `time_to_beat` is read on the list only to derive time_to_beat_hours; the
 # object itself is published on the detail page alone.
 PUBLIC_METADATA_FIELDS = ("genres", "community_score", "platforms", "time_to_beat")
-PUBLIC_DETAIL_METADATA_FIELDS = PUBLIC_METADATA_FIELDS + (
+PUBLIC_DETAIL_METADATA_FIELDS = (
+    *PUBLIC_METADATA_FIELDS,
     "description",
     "community_votes",
     "themes",
@@ -365,7 +366,7 @@ async def _last_played(session: AsyncSession, *where) -> LastPlayed:
         .where(*where)
         .group_by(PlaySession.item_id)
     )
-    return {item_id: played_on for item_id, played_on in rows}
+    return dict(rows)
 
 
 def _list_fields(

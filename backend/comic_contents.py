@@ -189,9 +189,12 @@ def _clean_series(gap: str) -> tuple[str, int | None] | None:
     for word in words:
         bare = word.strip(".,:;'\"()[]!?")
         letters = [ch for ch in bare if ch.isalpha()]
-        if letters and not any(ch.isupper() for ch in letters):
-            if bare.lower() not in _CONNECTORS:
-                return None
+        if (
+            letters
+            and not any(ch.isupper() for ch in letters)
+            and bare.lower() not in _CONNECTORS
+        ):
+            return None
         if "(" in word or ")" in word or "[" in word:
             return None
     return text, year
@@ -219,9 +222,12 @@ def _read_clause(clause: str) -> list[Entry] | None:
         # What follows the spec must end the entry, not carry on in prose.
         tail = clause[spec.end() :].lstrip()
         first = re.match(r"[A-Za-z]+", tail)
-        if first and first.group(0).lower() not in _TAIL_WORDS:
-            if not _SPEC.match(tail):
-                return None
+        if (
+            first
+            and first.group(0).lower() not in _TAIL_WORDS
+            and not _SPEC.match(tail)
+        ):
+            return None
         previous_end = spec.end()
         found_any = True
         if spec.group("kind"):

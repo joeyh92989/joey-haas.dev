@@ -147,20 +147,20 @@ async def test_linked_games_are_refreshed(sessionmaker_for_test):
 
 
 async def test_owner_fields_are_never_touched(sessionmaker_for_test):
-    owned = dict(
-        rating=8,
-        status=ItemStatus.FINISHED,
-        favorite=True,
-        notes="mine",
-        physical_format="game_key_card",
-        cart_id="LP-AAC4B-USA-0",
-        region="EUR",
-        completeness="cib",
-        is_public=True,
-        acquired_at=date(2020, 1, 1),
-        started_at=date(2021, 1, 1),
-        finished_at=date(2022, 1, 1),
-    )
+    owned = {
+        "rating": 8,
+        "status": ItemStatus.FINISHED,
+        "favorite": True,
+        "notes": "mine",
+        "physical_format": "game_key_card",
+        "cart_id": "LP-AAC4B-USA-0",
+        "region": "EUR",
+        "completeness": "cib",
+        "is_public": True,
+        "acquired_at": date(2020, 1, 1),
+        "started_at": date(2021, 1, 1),
+        "finished_at": date(2022, 1, 1),
+    }
     await _seed(sessionmaker_for_test, _linked("Kept", "1", **owned))
     adapter = StubIgdb({"1": _detail("1", [508], "2026-06-05")})
 

@@ -56,33 +56,36 @@ class StoreConfig:
 # Product types that are never a game, from every store's recorded fixtures.
 # Titles are not filtered on "soundtrack": "Spirit Hunter: Death Mark II -
 # Standard Edition (with Soundtrack)" is a game.
-_MERCH = tuple(
-    f"not_type:{kind}"
-    for kind in (
-        "apparel",
-        "art card",
-        "art print",
-        "books",
-        "card sleeves",
-        "cassette",
-        "cds",
-        "collectible coin",
-        "collectible trading cards",
-        "game soundtrack",
-        "hats",
-        "keychains",
-        "lp vinyl",
-        "merch",
-        "merchandise",
-        "music album",
-        "music cds",
-        "pin",
-        "records & lps",
-        "shipping",
-        "shirts",
-        "trading cards",
-    )
-) + ("not_title:\\b(t-?shirt|hoodie|vinyl figure|poster)\\b",)
+_MERCH = (
+    *(
+        f"not_type:{kind}"
+        for kind in (
+            "apparel",
+            "art card",
+            "art print",
+            "books",
+            "card sleeves",
+            "cassette",
+            "cds",
+            "collectible coin",
+            "collectible trading cards",
+            "game soundtrack",
+            "hats",
+            "keychains",
+            "lp vinyl",
+            "merch",
+            "merchandise",
+            "music album",
+            "music cds",
+            "pin",
+            "records & lps",
+            "shipping",
+            "shirts",
+            "trading cards",
+        )
+    ),
+    "not_title:\\b(t-?shirt|hoodie|vinyl figure|poster)\\b",
+)
 
 STORES: dict[str, StoreConfig] = {
     config.key: config

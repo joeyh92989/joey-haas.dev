@@ -153,7 +153,7 @@ async def test_a_title_with_old_edition_volumes_is_unaffected(sessionmaker_for_t
     held = [{"kind": "Trade", "label": "Vol. 1", "from": 1, "to": 3}]
     await _seed_series(sessionmaker_for_test, editions=held)
     await _commit_book(sessionmaker_for_test, _trade(4, 6), _run(), state=S.OWNED)
-    [item] = await _items(sessionmaker_for_test)
+    [_item] = await _items(sessionmaker_for_test)
     assert sorted(v.slug for v in await _volumes(sessionmaker_for_test)) == [
         "ed-1-3",
         "vol-1",

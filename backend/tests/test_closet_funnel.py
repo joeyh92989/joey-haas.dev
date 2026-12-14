@@ -179,7 +179,7 @@ def test_held_is_not_counted_as_turned_down():
 
 
 def test_a_hamper_piece_is_its_own_stage_and_in_no_pool():
-    pieces = closet_pieces() + [make("t-hamper", "top", in_hamper=True)]
+    pieces = [*closet_pieces(), make("t-hamper", "top", in_hamper=True)]
     got = closet.funnel(pieces, request(), read(60, 75), held=HELD)
     top = {s.rule: s.count for s in got["top"].stages}
     # 14 tops; t-excluded is turned down, the hamper piece leaves next.
@@ -256,8 +256,8 @@ def test_a_transient_piece_is_in_no_pool_and_no_total():
     pieces = closet_pieces()
     req, rd = request(), read(60, 75)
     base = closet.funnel(pieces, req, rd, held=HELD)
-    got = closet.funnel(pieces + [photo], req, rd, held=HELD)
+    got = closet.funnel([*pieces, photo], req, rd, held=HELD)
     assert got["top"].total == base["top"].total
     assert got["top"].pool == base["top"].pool
-    pool, _ = closet.slot_pool(pieces + [photo], "top", req, rd)
+    pool, _ = closet.slot_pool([*pieces, photo], "top", req, rd)
     assert photo not in pool and len(pool) == got["top"].pool

@@ -39,20 +39,20 @@ SLOT_FIELDS = {"number", "slug"}
 
 
 def _volume(item_id, slug, position, **fields) -> ComicVolume:
-    base = dict(
-        id=uuid.uuid4(),
-        item_id=item_id,
-        position=position,
-        slug=slug,
-        label=f"Book {position}",
-        kind="trade",
-        kind_raw="Trade paperback",
-        line_number=None,
-        cover_url=f"https://cv.test/{slug}.jpg",
-        owned=True,
-        read=False,
-        edited=True,
-    )
+    base = {
+        "id": uuid.uuid4(),
+        "item_id": item_id,
+        "position": position,
+        "slug": slug,
+        "label": f"Book {position}",
+        "kind": "trade",
+        "kind_raw": "Trade paperback",
+        "line_number": None,
+        "cover_url": f"https://cv.test/{slug}.jpg",
+        "owned": True,
+        "read": False,
+        "edited": True,
+    }
     return ComicVolume(**{**base, **fields})
 
 

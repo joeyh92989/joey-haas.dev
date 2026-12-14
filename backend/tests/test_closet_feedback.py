@@ -221,7 +221,7 @@ async def test_not_today_does_not_reach_another_day(sessionmaker_for_test):
         assert "navy oxford" in await candidate_names(client, "top")
 
 
-@pytest.mark.parametrize("kind", KINDS + ["never_for_occasion"])
+@pytest.mark.parametrize("kind", [*KINDS, "never_for_occasion"])
 async def test_a_replan_after_feedback_never_returns_the_piece(
     sessionmaker_for_test, kind
 ):

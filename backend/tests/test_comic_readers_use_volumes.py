@@ -27,19 +27,19 @@ pytestmark = pytest.mark.asyncio
 
 
 def _comic(**fields) -> Item:
-    base = dict(
-        id=uuid.uuid4(),
-        type=ItemType.COMIC,
-        title="Saga",
-        status=ItemStatus.ACTIVE,
-        is_public=True,
-        owned_format=OwnedFormat.PHYSICAL,
-        issues_owned="1-4",
-        external_source="comicvine",
-        external_id=VOLUME,
-        created_at=datetime(2026, 10, 3, tzinfo=UTC),
-        source_metadata={"released": 8, "ongoing": False},
-    )
+    base = {
+        "id": uuid.uuid4(),
+        "type": ItemType.COMIC,
+        "title": "Saga",
+        "status": ItemStatus.ACTIVE,
+        "is_public": True,
+        "owned_format": OwnedFormat.PHYSICAL,
+        "issues_owned": "1-4",
+        "external_source": "comicvine",
+        "external_id": VOLUME,
+        "created_at": datetime(2026, 10, 3, tzinfo=UTC),
+        "source_metadata": {"released": 8, "ongoing": False},
+    }
     return Item(**{**base, **fields})
 
 

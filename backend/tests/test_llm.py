@@ -42,15 +42,15 @@ JPEG = Image("image/jpeg", b"\xff\xd8bytes")
 
 
 def _config(**overrides) -> Config:
-    base = dict(
-        google_client_id="x",
-        google_client_secret="x",
-        session_secret="x",
-        admin_email="x@example.com",
-        frontend_url="http://localhost:5173",
-        database_url="postgresql://x",
-        database_url_direct="postgresql://x",
-    )
+    base = {
+        "google_client_id": "x",
+        "google_client_secret": "x",
+        "session_secret": "x",
+        "admin_email": "x@example.com",
+        "frontend_url": "http://localhost:5173",
+        "database_url": "postgresql://x",
+        "database_url_direct": "postgresql://x",
+    }
     return Config(**{**base, **overrides})
 
 
@@ -1393,7 +1393,7 @@ async def test_lite_answers_only_after_every_full_model_failed(monkeypatch):
     result = await _judge().complete_json("go", SCHEMA, trace=trace)
 
     assert result == {"titles": ["Dune"]}
-    assert calls == FULL + [JUDGEMENT_ORDER[len(FULL)]]
+    assert calls == [*FULL, JUDGEMENT_ORDER[len(FULL)]]
     assert trace.answered_by == JUDGEMENT_ORDER[len(FULL)]
 
 

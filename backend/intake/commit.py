@@ -779,7 +779,7 @@ async def comic_adds_for(
         },
     )
     shown: dict[uuid.UUID, dict[str, Any]] = {}
-    for entry_id, (entry, row) in rows.items():
+    for entry_id, (entry, _row) in rows.items():
         item, plan = planned[entry_id]
         shown[entry_id] = preview(entry.payload or {}, plan, item, held.get(entry_id))
         if entry_id in typed:
@@ -975,16 +975,15 @@ async def commit_one(
                     Item.external_source == key[0], Item.external_id == key[1]
                 )
             )
-        if title is not None:
-            if await _write_volumes(
-                session,
-                title,
-                fresh_for(None),
-                title_created=bool(result.created),
-                volumes_new=outcome.volumes_new,
-                titles_created=outcome.titles_created,
-            ):
-                await sync_marks(session, title)
+        if title is not None and await _write_volumes(
+            session,
+            title,
+            fresh_for(None),
+            title_created=bool(result.created),
+            volumes_new=outcome.volumes_new,
+            titles_created=outcome.titles_created,
+        ):
+            await sync_marks(session, title)
     return outcome
 
 

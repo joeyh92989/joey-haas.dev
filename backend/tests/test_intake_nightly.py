@@ -70,7 +70,7 @@ async def test_a_31_day_old_sitting_expires_with_its_photos_and_a_29_day_old_sta
     sessionmaker_for_test,
 ):
     old, old_photos = await _sitting(sessionmaker_for_test, photos=2)
-    young, young_photos = await _sitting(sessionmaker_for_test, photos=1)
+    young, _young_photos = await _sitting(sessionmaker_for_test, photos=1)
     async with sessionmaker_for_test() as session:
         session.add(IntakeEntry(sitting_id=old, photo_id=old_photos[0], kind="movie"))
         await session.commit()

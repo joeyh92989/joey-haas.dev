@@ -216,7 +216,32 @@ FORMAT_WORDS = frozenset(
 # when they trail ("Saga Book Two", "Batman Vol. 3"), so "Year One" keeps its
 # "Year": "batman year" is not "batman".
 _NUMBER_WORDS = frozenset(
-    ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"]
+    [
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
+        "i",
+        "ii",
+        "iii",
+        "iv",
+        "v",
+        "vi",
+        "vii",
+        "viii",
+        "ix",
+        "x",
+        "xi",
+        "xii",
+    ]
 )
 _ISSUE_NUMBERS = re.compile(r"(\d+)(?:\s*[-\u2013\u2014]\s*(\d+))?")
 
@@ -421,7 +446,7 @@ async def issues_read_many(
         .where(ComicIssue.item_id.in_(ids), ComicIssue.read.is_(True))
         .group_by(ComicIssue.item_id)
     )
-    counts.update({item_id: n for item_id, n in rows})
+    counts.update(dict(rows))
     return counts
 
 
@@ -896,7 +921,7 @@ def run_summary(
     if ongoing:
         segments.append(("upcoming", tail_length(total)))
     missing = sum(length for kind, length in segments if kind == "missing")
-    if missing:
+    if missing:  # noqa: SIM108 -- a nested ternary reads worse than this
         state = "gaps"
     else:
         state = "up_to_date" if ongoing else "complete"

@@ -60,46 +60,46 @@ def _id(n: int) -> uuid.UUID:
 
 
 def _item(n: int, title: str, **fields) -> Item:
-    base = dict(
-        id=_id(n),
-        type=ItemType.GAME,
-        title=title,
-        status=ItemStatus.BACKLOG,
-        is_public=True,
-        owned_format=OwnedFormat.PHYSICAL,
-        platform="Nintendo Switch 2",
-        cover_url=f"http://covers/{n}",
-        created_at=CREATED,
-        source_metadata={
+    base = {
+        "id": _id(n),
+        "type": ItemType.GAME,
+        "title": title,
+        "status": ItemStatus.BACKLOG,
+        "is_public": True,
+        "owned_format": OwnedFormat.PHYSICAL,
+        "platform": "Nintendo Switch 2",
+        "cover_url": f"http://covers/{n}",
+        "created_at": CREATED,
+        "source_metadata": {
             "genres": ["Roguelike", "Indie"] if n % 2 else ["Platformer", "Indie"],
             "time_to_beat": {"normally": 10 + n},
             "snapshot": {"url": f"https://www.igdb.com/games/g{n}"},
             "secret": "private-blob",
         },
-    )
+    }
     return Item(**{**base, **fields})
 
 
 def _rec(n: int, title: str, **fields) -> Recommendation:
-    base = dict(
-        id=_id(n),
-        kind=RecommendationKind.RADAR,
-        type=ItemType.GAME,
-        title=title,
-        external_source="igdb",
-        external_id=f"ext-{n}",
-        release_date=NOW.date() + timedelta(days=30 + n),
-        reason="Out soon",
-        reason_source=ReasonSource.TEMPLATE,
-        score=50 + n,
-        batch_id=BATCH,
-        generated_at=NOW - timedelta(hours=1),
-        status=RecommendationStatus.PENDING,
-        platform_id=508,
-        platform="Nintendo Switch 2",
-        physical_format=PhysicalFormat.GAME_CARD,
-        source_metadata={"release_precision": "day", "release_source": "registry"},
-    )
+    base = {
+        "id": _id(n),
+        "kind": RecommendationKind.RADAR,
+        "type": ItemType.GAME,
+        "title": title,
+        "external_source": "igdb",
+        "external_id": f"ext-{n}",
+        "release_date": NOW.date() + timedelta(days=30 + n),
+        "reason": "Out soon",
+        "reason_source": ReasonSource.TEMPLATE,
+        "score": 50 + n,
+        "batch_id": BATCH,
+        "generated_at": NOW - timedelta(hours=1),
+        "status": RecommendationStatus.PENDING,
+        "platform_id": 508,
+        "platform": "Nintendo Switch 2",
+        "physical_format": PhysicalFormat.GAME_CARD,
+        "source_metadata": {"release_precision": "day", "release_source": "registry"},
+    }
     return Recommendation(**{**base, **fields})
 
 

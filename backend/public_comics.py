@@ -636,7 +636,7 @@ async def read_marks_by_item(
         )
         .group_by(ComicIssue.item_id)
     )
-    return {item_id: count for item_id, count in rows}
+    return dict(rows)
 
 
 async def owned_volumes_of(

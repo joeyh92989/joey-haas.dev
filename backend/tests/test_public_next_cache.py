@@ -112,38 +112,38 @@ async def site_for(factory):
 
 
 def _game(title: str, **fields) -> Item:
-    base = dict(
-        id=uuid.uuid4(),
-        type=ItemType.GAME,
-        title=title,
-        status=ItemStatus.BACKLOG,
-        is_public=True,
-        owned_format=OwnedFormat.PHYSICAL,
-        source_metadata={"genres": ["Roguelike", "Indie"]},
-    )
+    base = {
+        "id": uuid.uuid4(),
+        "type": ItemType.GAME,
+        "title": title,
+        "status": ItemStatus.BACKLOG,
+        "is_public": True,
+        "owned_format": OwnedFormat.PHYSICAL,
+        "source_metadata": {"genres": ["Roguelike", "Indie"]},
+    }
     return Item(**{**base, **fields})
 
 
 def _radar(title: str, **fields) -> Recommendation:
-    base = dict(
-        id=uuid.uuid4(),
-        kind=RecommendationKind.RADAR,
-        type=ItemType.GAME,
-        title=title,
-        external_source="igdb",
-        external_id=title.lower().replace(" ", "-"),
-        release_date=NOW.date() + timedelta(days=60),
-        reason="Out in two months",
-        reason_source=ReasonSource.TEMPLATE,
-        score=50,
-        batch_id=uuid.uuid4(),
-        generated_at=NOW - timedelta(hours=1),
-        status=RecommendationStatus.PENDING,
-        platform_id=508,
-        platform="Nintendo Switch 2",
-        physical_format=PhysicalFormat.GAME_CARD,
-        source_metadata={"release_precision": "day", "release_source": "registry"},
-    )
+    base = {
+        "id": uuid.uuid4(),
+        "kind": RecommendationKind.RADAR,
+        "type": ItemType.GAME,
+        "title": title,
+        "external_source": "igdb",
+        "external_id": title.lower().replace(" ", "-"),
+        "release_date": NOW.date() + timedelta(days=60),
+        "reason": "Out in two months",
+        "reason_source": ReasonSource.TEMPLATE,
+        "score": 50,
+        "batch_id": uuid.uuid4(),
+        "generated_at": NOW - timedelta(hours=1),
+        "status": RecommendationStatus.PENDING,
+        "platform_id": 508,
+        "platform": "Nintendo Switch 2",
+        "physical_format": PhysicalFormat.GAME_CARD,
+        "source_metadata": {"release_precision": "day", "release_source": "registry"},
+    }
     return Recommendation(**{**base, **fields})
 
 

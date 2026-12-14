@@ -179,7 +179,7 @@ async def test_generate_fills_the_three_sections(sessionmaker_for_test):
     assert result["counts"] == {"suggested": 2, "dated_later": 1, "digital": 1}
     assert result["digital_error"] is None
     sections = listed["sections"]
-    assert [row["title"] for row in sections["suggested"]][0] == "Preorder"
+    assert next(row["title"] for row in sections["suggested"]) == "Preorder"
     assert [row["title"] for row in sections["dated_later"]] == ["Next Year"]
     assert [row["title"] for row in sections["digital"]] == ["Digital 40"]
     preorder = sections["suggested"][0]
@@ -615,24 +615,24 @@ def _store_row(title: str, **fields) -> Recommendation:
             }
         ],
     }
-    base = dict(
-        kind=RecommendationKind.RADAR,
-        type=ItemType.GAME,
-        title=title,
-        external_source="igdb",
-        external_id=title.lower().replace(" ", "-"),
-        release_date=TODAY + timedelta(days=60),
-        reason="Pre-orders close Nov 8 at Limited Run Games",
-        reason_source=ReasonSource.TEMPLATE,
-        based_on=["x"],
-        score=50,
-        batch_id=uuid.uuid4(),
-        status=RecommendationStatus.PENDING,
-        platform_id=508,
-        platform="Nintendo Switch 2",
-        physical_format=PhysicalFormat.GAME_CARD,
-        source_metadata=metadata,
-    )
+    base = {
+        "kind": RecommendationKind.RADAR,
+        "type": ItemType.GAME,
+        "title": title,
+        "external_source": "igdb",
+        "external_id": title.lower().replace(" ", "-"),
+        "release_date": TODAY + timedelta(days=60),
+        "reason": "Pre-orders close Nov 8 at Limited Run Games",
+        "reason_source": ReasonSource.TEMPLATE,
+        "based_on": ["x"],
+        "score": 50,
+        "batch_id": uuid.uuid4(),
+        "status": RecommendationStatus.PENDING,
+        "platform_id": 508,
+        "platform": "Nintendo Switch 2",
+        "physical_format": PhysicalFormat.GAME_CARD,
+        "source_metadata": metadata,
+    }
     overrides = fields.pop("source_metadata", None)
     row = Recommendation(**{**base, **fields})
     if overrides is not None:

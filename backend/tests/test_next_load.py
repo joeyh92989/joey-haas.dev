@@ -26,14 +26,14 @@ TODAY = date(2026, 9, 28)
 
 
 def _game(title: str, **fields) -> Item:
-    base = dict(
-        type=ItemType.GAME,
-        title=title,
-        status=ItemStatus.BACKLOG,
-        is_public=True,
-        owned_format=OwnedFormat.PHYSICAL,
-        source_metadata={"genres": ["Roguelike", "Indie"]},
-    )
+    base = {
+        "type": ItemType.GAME,
+        "title": title,
+        "status": ItemStatus.BACKLOG,
+        "is_public": True,
+        "owned_format": OwnedFormat.PHYSICAL,
+        "source_metadata": {"genres": ["Roguelike", "Indie"]},
+    }
     return Item(**{**base, **fields})
 
 
@@ -56,25 +56,25 @@ def _radar(title: str, **fields) -> Recommendation:
         ],
         "snapshot": {"url": f"https://www.igdb.com/games/{title.lower()}"},
     }
-    base = dict(
-        kind=RecommendationKind.RADAR,
-        type=ItemType.GAME,
-        title=title,
-        external_source="igdb",
-        external_id=title.lower().replace(" ", "-"),
-        release_date=TODAY + timedelta(days=60),
-        cover_url=f"https://images.igdb.com/{title}.jpg",
-        reason="Pre-orders close Nov 8 at Limited Run Games · $59.99",
-        reason_source=ReasonSource.TEMPLATE,
-        based_on=["x"],
-        score=50,
-        batch_id=uuid.uuid4(),
-        status=RecommendationStatus.PENDING,
-        platform_id=508,
-        platform="Nintendo Switch 2",
-        physical_format=PhysicalFormat.GAME_CARD,
-        source_metadata=metadata,
-    )
+    base = {
+        "kind": RecommendationKind.RADAR,
+        "type": ItemType.GAME,
+        "title": title,
+        "external_source": "igdb",
+        "external_id": title.lower().replace(" ", "-"),
+        "release_date": TODAY + timedelta(days=60),
+        "cover_url": f"https://images.igdb.com/{title}.jpg",
+        "reason": "Pre-orders close Nov 8 at Limited Run Games · $59.99",
+        "reason_source": ReasonSource.TEMPLATE,
+        "based_on": ["x"],
+        "score": 50,
+        "batch_id": uuid.uuid4(),
+        "status": RecommendationStatus.PENDING,
+        "platform_id": 508,
+        "platform": "Nintendo Switch 2",
+        "physical_format": PhysicalFormat.GAME_CARD,
+        "source_metadata": metadata,
+    }
     overrides = fields.pop("source_metadata", None)
     row = Recommendation(**{**base, **fields})
     if overrides is not None:

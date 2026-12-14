@@ -78,13 +78,13 @@ async def client_for(factory, registry, signed_in: bool = True):
 
 
 async def _seed(factory, **overrides) -> Item:
-    fields = dict(
-        type=ItemType.MOVIE,
-        title="Dune",
-        status=ItemStatus.BACKLOG,
-        external_source="tmdb",
-        external_id="438631",
-    )
+    fields = {
+        "type": ItemType.MOVIE,
+        "title": "Dune",
+        "status": ItemStatus.BACKLOG,
+        "external_source": "tmdb",
+        "external_id": "438631",
+    }
     fields.update(overrides)
     async with factory() as session:
         item = Item(**fields)
