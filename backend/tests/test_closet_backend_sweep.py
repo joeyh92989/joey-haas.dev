@@ -9,16 +9,17 @@ import logging
 import threading
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import event, select, text
 
 import closet_resolver
 import closet_routes
 import closet_today_routes
-from models import OutfitPlan, OutfitPlanState
+from models import ClosetDayOverride, OutfitPlan, OutfitPlanState
 from tests.test_closet_routes import client_for as closet_client_for
 from tests.test_closet_routes import photos
+from tests.test_closet_today import DAY as DAY_TODAY
 from tests.test_closet_today import _webp, client_for, seed
-from tests.test_closet_week import pin, plan_week, seed_week
+from tests.test_closet_week import iso, pin, plan_week, seed_week
 from tests.test_closet_week_read import read_client, seed_the_week
 
 pytestmark = pytest.mark.asyncio
@@ -217,3 +218,207 @@ async def test_a_weekly_run_resizes_each_photo_once(sessionmaker_for_test, monke
         assert (await client.post("/api/closet/jobs/week")).status_code == 200
     assert sized  # the photos did go out
     assert len(sized) <= len(ids)
+
+
+# --- #1026, #1027: swap and day overrides lock the plan row --------------------
+
+
+def _record_statements(factory):
+    seen: list[str] = []
+    engine = factory.kw["bind"].sync_engine
+
+    def record(conn, cursor, statement, *_):
+        seen.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    return seen, lambda: event.remove(engine, "before_cursor_execute", record)
+
+
+def _plan_reads(seen: list[str]) -> list[str]:
+    return [s for s in seen if "FROM outfit_plans" in s and "SELECT" in s]
+
+
+def _wore_body(ids: dict[str, str]) -> dict:
+    return {
+        "occasion": "office",
+        "bike": False,
+        "source": "planned",
+        "garments": [
+            {"slot": "top", "id": ids["top 0"]},
+            {"slot": "bottom", "id": ids["chinos"]},
+            {"slot": "shoes", "id": ids["sneakers"]},
+        ],
+    }
+
+
+async def _today_row(factory) -> OutfitPlan:
+    async with factory() as session:
+        return (
+            await session.scalars(select(OutfitPlan).where(OutfitPlan.day == DAY_TODAY))
+        ).one()
+
+
+async def _until_blocked_or_done(factory, task) -> None:
+    """Wait until `task` has finished or a backend of this database waits on a
+    plan row lock: either the race already ran unguarded, or the lock holds."""
+    for _ in range(200):
+        if task.done():
+            return
+        async with factory() as session:
+            waiting = await session.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity WHERE datname ="
+                    " current_database() AND wait_event_type = 'Lock'"
+                    " AND query LIKE '%FROM outfit_plans%FOR UPDATE%'"
+                )
+            )
+        if waiting:
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError("the request neither finished nor waited on a lock")
+
+
+async def _seed_override(factory, occasion: str) -> None:
+    async with factory() as session:
+        session.add(ClosetDayOverride(day=DAY_TODAY, occasion=occasion, bike=None))
+        await session.commit()
+
+
+async def _other_top(factory, ids: dict[str, str]) -> str:
+    row = await _today_row(factory)
+    current = next(g["id"] for g in row.body["lead"]["garments"] if g["slot"] == "top")
+    return next(i for n, i in ids.items() if n.startswith("top") and i != current)
+
+
+async def test_swap_reads_the_plan_row_with_a_row_lock(sessionmaker_for_test):
+    ids = await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+        pick = await _other_top(sessionmaker_for_test, ids)
+        seen, stop = _record_statements(sessionmaker_for_test)
+        try:
+            swapped = await client.post(
+                f"/api/closet/plans/{iso(0)}/swap",
+                json={"slot": "top", "garment_id": pick},
+            )
+        finally:
+            stop()
+    assert swapped.status_code == 200
+    # follow_on reads later days after the commit; the swap's own read is the first.
+    reads = _plan_reads(seen)
+    assert reads and "FOR UPDATE" in reads[0]
+
+
+async def test_a_wore_during_a_swap_is_kept(sessionmaker_for_test, monkeypatch):
+    ids = await seed_week(sessionmaker_for_test)
+    release = asyncio.Event()
+    entered = asyncio.Event()
+    real = closet_today_routes.feedback_in_force
+
+    async def slow(session, day, occasion):
+        entered.set()
+        await release.wait()
+        return await real(session, day, occasion)
+
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+        pick = await _other_top(sessionmaker_for_test, ids)
+        monkeypatch.setattr(closet_today_routes, "feedback_in_force", slow)
+        swap = asyncio.create_task(
+            client.post(
+                f"/api/closet/plans/{iso(0)}/swap",
+                json={"slot": "top", "garment_id": pick},
+            )
+        )
+        await asyncio.wait_for(entered.wait(), 5)
+        wore = asyncio.create_task(
+            client.post("/api/closet/wore", json=_wore_body(ids))
+        )
+        await _until_blocked_or_done(sessionmaker_for_test, wore)
+        release.set()
+        swapped, worn = await asyncio.gather(swap, wore)
+    assert worn.status_code == 201
+    assert swapped.status_code == 200
+    row = await _today_row(sessionmaker_for_test)
+    assert row.state == OutfitPlanState.WORN
+    assert row.body["worn_garments"] == [g["id"] for g in _wore_body(ids)["garments"]]
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+async def test_day_override_routes_are_409_while_the_planner_holds_the_job_lock(
+    sessionmaker_for_test, method
+):
+    await seed_week(sessionmaker_for_test)
+    if method == "delete":
+        await _seed_override(sessionmaker_for_test, "weekend")
+    lock = asyncio.Lock()
+    async with lock, read_client(sessionmaker_for_test, lock=lock) as client:
+        if method == "put":
+            busy = await client.put(
+                f"/api/closet/days/{iso(0)}", json={"occasion": "weekend"}
+            )
+        else:
+            busy = await client.delete(f"/api/closet/days/{iso(0)}")
+    assert busy.status_code == 409
+    async with sessionmaker_for_test() as session:
+        kept = [r.occasion for r in await session.scalars(select(ClosetDayOverride))]
+    assert kept == ([] if method == "put" else ["weekend"])
+
+
+async def test_a_day_override_reads_the_old_plan_row_with_a_row_lock(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+        seen, stop = _record_statements(sessionmaker_for_test)
+        try:
+            moved = await client.put(
+                f"/api/closet/days/{iso(0)}", json={"occasion": "weekend"}
+            )
+        finally:
+            stop()
+    assert moved.status_code == 200
+    reads = _plan_reads(seen)
+    assert reads and all("FOR UPDATE" in s for s in reads)
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+async def test_a_day_override_waits_for_a_wore_and_then_refuses(
+    sessionmaker_for_test, monkeypatch, method
+):
+    ids = await seed_week(sessionmaker_for_test)
+    if method == "delete":  # today is planned as weekend; clearing moves it back
+        await _seed_override(sessionmaker_for_test, "weekend")
+    release = asyncio.Event()
+    entered = asyncio.Event()
+    real = closet_today_routes.require_active
+
+    async def slow(session, found):
+        entered.set()
+        await release.wait()
+        return await real(session, found)
+
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+        monkeypatch.setattr(closet_today_routes, "require_active", slow)
+        wore = asyncio.create_task(
+            client.post("/api/closet/wore", json=_wore_body(ids))
+        )
+        await asyncio.wait_for(entered.wait(), 5)
+        put = asyncio.create_task(
+            client.put(f"/api/closet/days/{iso(0)}", json={"occasion": "weekend"})
+            if method == "put"
+            else client.delete(f"/api/closet/days/{iso(0)}")
+        )
+        await asyncio.sleep(0.5)
+        finished_early = put.done()
+        release.set()
+        worn, moved = await asyncio.gather(wore, put)
+    assert not finished_early  # the override waited for the wore
+    assert worn.status_code == 201
+    assert moved.status_code == 409
+    async with sessionmaker_for_test() as session:
+        kept = [r.occasion for r in await session.scalars(select(ClosetDayOverride))]
+    assert kept == ([] if method == "put" else ["weekend"])
+    assert (await _today_row(sessionmaker_for_test)).state == OutfitPlanState.WORN
