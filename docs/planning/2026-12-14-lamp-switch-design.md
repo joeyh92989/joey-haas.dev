@@ -1,8 +1,9 @@
 ---
 type: design
-status: active
+status: done
 issue: 854
 epic: 820
+pr: 1122
 kind: UI / UX (design settled in D1)
 mode: auto
 ---
