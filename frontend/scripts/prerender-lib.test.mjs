@@ -20,6 +20,7 @@ import {
   robots,
   sitemap,
 } from './prerender-lib.mjs'
+import { ADMIN_AREAS } from '../src/components/adminAreas.js'
 import { profile } from '../src/content/profile.js'
 import { issuePath, volumePath } from '../src/lib/spinePaths.js'
 
@@ -623,6 +624,17 @@ describe('legacyRoutes', () => {
 })
 
 describe('ADMIN_ROUTES', () => {
+  it('is every admin page in the rail, plus the pages it reaches only by a link', () => {
+    const rail = ADMIN_AREAS.flatMap((area) =>
+      area.pages.map((page) => page.to),
+    )
+    expect(new Set(ADMIN_ROUTES).size).toBe(ADMIN_ROUTES.length)
+    expect(ADMIN_ROUTES).toEqual(expect.arrayContaining(rail))
+    expect(ADMIN_ROUTES.filter((route) => !rail.includes(route))).toEqual([
+      '/admin/closet/insights',
+    ])
+  })
+
   // A new admin page in App.jsx without a row here would be indexable.
   it('lists every fixed admin path in App.jsx', () => {
     const app = fs.readFileSync(path.join(here, '..', 'src', 'App.jsx'), 'utf8')
@@ -642,6 +654,16 @@ describe('ADMIN_ROUTES', () => {
       ? ['/admin', ...children]
       : children
     expect([...ADMIN_ROUTES].sort()).toEqual(paths.sort())
+  })
+})
+
+describe('SITE_URL', () => {
+  it('is the profile’s site URL, without its trailing slash', () => {
+    expect(profile.siteUrl).toBe('https://joey-haas.dev/')
+    expect(routeUrl({ path: '/about' })).toBe('https://joey-haas.dev/about')
+    expect(routeUrl({ path: '/shelf/x', slash: true })).toBe(
+      'https://joey-haas.dev/shelf/x/',
+    )
   })
 })
 

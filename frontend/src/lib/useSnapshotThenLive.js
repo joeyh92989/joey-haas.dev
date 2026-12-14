@@ -3,14 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiFetch } from './api.js'
 import { READ_DEADLINE_MS, withDeadline } from './waits.js'
 import { isValidSnapshot, readSnapshot } from './snapshot.js'
-
-/**
- * The live API path for a snapshot whose name is not its path. `stats` is
- * the Games page's figures, so both the snapshot and the live read ask for
- * games only (`/api/public/stats?type=game`); keep `SNAPSHOTS.stats.path` in
- * scripts/fetch-snapshot.mjs the same.
- */
-const LIVE_PATHS = { stats: '/api/public/stats?type=game' }
+import { livePath } from './snapshotSchema.js'
 
 /**
  * In-flight live reads by name, so two components asking for the same name at
@@ -27,10 +20,7 @@ function joinLive(name) {
     entry = { count: 0, controller }
     entry.promise = withDeadline(
       async (signal) => {
-        const response = await apiFetch(
-          LIVE_PATHS[name] ?? `/api/public/${name}`,
-          { signal },
-        )
+        const response = await apiFetch(livePath(name), { signal })
         return response.ok ? response.json() : null
       },
       { ms: READ_DEADLINE_MS, signal: controller.signal },

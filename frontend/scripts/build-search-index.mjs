@@ -13,10 +13,10 @@
  * fails the build. The one failure is an index over BUDGET_BYTES gzipped,
  * so a shelf that outgrows the palette's design fails loudly.
  */
-import { realpathSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isEntryPoint } from './entry-point.mjs'
 import { gzipSync } from 'node:zlib'
 import { normalize } from '../src/lib/normalize.js'
 import { itemPath } from '../src/lib/spinePaths.js'
@@ -151,19 +151,7 @@ export async function writeSearchIndex({
   return { count: entries.length, bytes, gzipped }
 }
 
-/** True when this file was started directly, through symlinks or not. */
-function isEntryPoint() {
-  try {
-    return (
-      realpathSync(process.argv[1]) ===
-      realpathSync(fileURLToPath(import.meta.url))
-    )
-  } catch {
-    return false
-  }
-}
-
-if (isEntryPoint()) {
+if (isEntryPoint(import.meta.url)) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
   await writeSearchIndex({
     snapshotDir: path.join(root, 'public', 'snapshot'),

@@ -12,111 +12,16 @@
  * failed), and both Render and Vite answer an unknown path with index.html,
  * so a failed parse is treated exactly like a 404.
  */
-
-const isObject = (value) =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
-/**
- * What's next's body: Next.jsx reads `.length` on each of these lists, so a
- * body missing one would blank the page. `comics_this_week` is optional, so
- * a snapshot written before comics still paints. Keep in step with `isNextBody` in
- * scripts/fetch-snapshot.mjs: the two predicates must be identical.
- */
-const NEXT_LISTS = [
-  'wanted',
-  'buy_now',
-  'preorders',
-  'later',
-  'not_on_cartridge',
-]
-const isNextBody = (body) =>
-  isObject(body) &&
-  isObject(body.tonight) &&
-  Array.isArray(body.tonight.picks) &&
-  NEXT_LISTS.every((key) => Array.isArray(body[key])) &&
-  (body.comics_this_week === undefined || Array.isArray(body.comics_this_week))
-
-/**
- * The stats body: Games.jsx reads keys of both maps. Keep in step with
- * `isStatsBody` in scripts/fetch-snapshot.mjs.
- */
-const isStatsBody = (body) =>
-  isObject(body) &&
-  'total' in body &&
-  isObject(body.rating_histogram) &&
-  isObject(body.finishes_by_month)
-
-/**
- * When the snapshot was fetched, for the Dashboard's jobs panel. Written by
- * scripts/fetch-snapshot.mjs beside the others, not fetched from the API.
- */
-const isMetaBody = (body) =>
-  isObject(body) &&
-  typeof body.fetched_at === 'string' &&
-  !Number.isNaN(Date.parse(body.fetched_at))
-
-/**
- * The status strip's body (spine tour). Keep in step with `isStatusBody` in
- * scripts/fetch-snapshot.mjs: the two predicates must be identical.
- */
-const STATUS_COUNTS = ['titles', 'platforms', 'stores_watched', 'listings']
-const isStatusBody = (body) =>
-  isObject(body) &&
-  (body.refreshed_at === null || typeof body.refreshed_at === 'string') &&
-  STATUS_COUNTS.every((key) => Number.isInteger(body[key]))
-
-/**
- * The comics shelf's body (/shelf/comics). Keep in step with `isComicsBody`
- * in scripts/fetch-snapshot.mjs: the two predicates must be identical.
- */
-const isComicsBody = (body) =>
-  isObject(body) &&
-  Array.isArray(body.series) &&
-  isObject(body.stats) &&
-  isObject(body.this_week) &&
-  Array.isArray(body.this_week.weeks) &&
-  Array.isArray(body.this_week.later)
-
-/**
- * The /stats page's body: both ranges with the figures the tiles show and
- * the lists the page draws. Keep in step with `isSiteStatsBody` in scripts/fetch-snapshot.mjs:
- * the two predicates must be identical.
- */
-const SUMMARY_LISTS = ['series', 'pages', 'referrers', 'devices']
-const isSummary = (body) =>
-  isObject(body) &&
-  Number.isInteger(body.views) &&
-  Number.isInteger(body.visitors) &&
-  SUMMARY_LISTS.every((key) => Array.isArray(body[key]))
-const isSiteStatsBody = (body) =>
-  isObject(body) && isSummary(body.thirty) && isSummary(body.all)
-
-/**
- * Pick for me's table (Pick for me spec): the games it names and every
- * combination's list. Keep in step with `isPickForMeBody` in scripts/fetch-snapshot.mjs:
- * the two predicates must be identical.
- */
-const isPickForMeBody = (body) =>
-  isObject(body) &&
-  isObject(body.games) &&
-  isObject(body.combos) &&
-  Object.values(body.combos).every(Array.isArray)
-
-/**
- * The lists index (/shelf/lists): public lists with their count and up to
- * five covers. Keep in step with `isListsBody` in scripts/fetch-snapshot.mjs:
- * the two predicates must be identical.
- */
-const isListsBody = (body) =>
-  Array.isArray(body) &&
-  body.every(
-    (row) =>
-      isObject(row) &&
-      typeof row.slug === 'string' &&
-      typeof row.title === 'string' &&
-      Number.isInteger(row.count) &&
-      Array.isArray(row.covers),
-  )
+import {
+  isComicsBody,
+  isListsBody,
+  isMetaBody,
+  isNextBody,
+  isPickForMeBody,
+  isSiteStatsBody,
+  isStatsBody,
+  isStatusBody,
+} from './snapshotSchema.js'
 
 /** Each snapshot's name and the shape its body must have to be used. */
 const SHAPES = {

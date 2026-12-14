@@ -37,7 +37,9 @@ export const profile = {
   /** This site's repository: the footer, Projects and /spine link to it. */
   repo: 'https://github.com/joeyh92989/joey-haas.dev',
   linkedin: 'https://www.linkedin.com/in/haasjoseph/',
-  /** The site's own address, the h-card's `u-url`/`u-uid` (client and prerender). */
+  /** The site's own address: the h-card's `u-url`/`u-uid` (client and prerender),
+   * and, without its trailing slash, the prerender's `SITE_URL` (canonicals, sitemap,
+   * feeds, robots.txt). */
   siteUrl: 'https://joey-haas.dev/',
   /** `rel` for the GitHub and LinkedIn links wherever they render, so the
    *  profiles read as the same person (IndieWeb rel="me"). */

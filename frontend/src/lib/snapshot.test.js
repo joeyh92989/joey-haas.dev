@@ -65,6 +65,24 @@ describe('readSnapshot', () => {
 })
 
 describe('isValidSnapshot', () => {
+  it('refuses a stats or meta body of the wrong shape, and the build-only comic-issues', () => {
+    expect(
+      isValidSnapshot('stats', {
+        total: 1,
+        rating_histogram: {},
+        finishes_by_month: {},
+      }),
+    ).toBe(true)
+    expect(isValidSnapshot('stats', { total: 1, rating_histogram: {} })).toBe(
+      false,
+    )
+    expect(
+      isValidSnapshot('meta', { fetched_at: '2026-12-14T00:00:00Z' }),
+    ).toBe(true)
+    expect(isValidSnapshot('meta', { fetched_at: 'soon' })).toBe(false)
+    expect(isValidSnapshot('comic-issues', [])).toBe(false)
+  })
+
   it('accepts a next body only with every list the page reads', () => {
     const next = {
       tonight: { up_next: null, picks: [] },

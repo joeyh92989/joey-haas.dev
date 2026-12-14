@@ -174,6 +174,20 @@ describe('useSnapshotThenLive', () => {
     expect(setterCalls).not.toHaveBeenCalled()
   })
 
+  it('reads the live stats for games only, as the snapshot holds them', async () => {
+    vi.mocked(readSnapshot).mockResolvedValue(null)
+    const stats = { total: 1, rating_histogram: {}, finishes_by_month: {} }
+    const fetchMock = vi.fn(() =>
+      Promise.resolve({ ok: true, json: async () => stats }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const { result } = renderHook(() => useSnapshotThenLive('stats'))
+    await waitFor(() => expect(result.current.live).toBe(true))
+    expect(String(fetchMock.mock.calls[0][0])).toContain(
+      '/api/public/stats?type=game',
+    )
+  })
+
   it('forgets the previous name when the name changes', async () => {
     vi.mocked(readSnapshot).mockResolvedValue(null)
     vi.stubGlobal(

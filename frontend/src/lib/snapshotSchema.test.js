@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import {
+  LIVE_PATHS,
+  livePath,
+  isComicIssuesBody,
+  isMetaBody,
+  isStatsBody,
+} from './snapshotSchema.js'
+
+describe('snapshotSchema', () => {
+  it('reads stats for games only, and any other name at its own path', () => {
+    expect(LIVE_PATHS.stats).toBe('/api/public/stats?type=game')
+    expect(livePath('stats')).toBe(LIVE_PATHS.stats)
+    expect(livePath('next')).toBe('/api/public/next')
+    expect(livePath('constructor')).toBe('/api/public/constructor')
+  })
+
+  it('holds a stats body to both maps and a total', () => {
+    const good = { total: 3, rating_histogram: {}, finishes_by_month: {} }
+    expect(isStatsBody(good)).toBe(true)
+    expect(isStatsBody({ ...good, total: undefined })).toBe(true)
+    expect(isStatsBody({ rating_histogram: {}, finishes_by_month: {} })).toBe(
+      false,
+    )
+    expect(isStatsBody({ ...good, rating_histogram: [] })).toBe(false)
+    expect(isStatsBody([])).toBe(false)
+    expect(isStatsBody(null)).toBe(false)
+  })
+
+  it('holds a meta body to a parseable fetched_at', () => {
+    expect(isMetaBody({ fetched_at: '2026-12-14T00:00:00Z' })).toBe(true)
+    expect(isMetaBody({ fetched_at: 'not a date' })).toBe(false)
+    expect(isMetaBody({})).toBe(false)
+  })
+
+  it('holds comic-issues rows to an id, a title and issues; volumes optional', () => {
+    const row = { item_id: 'a', series_title: 'Saga', issues: [] }
+    expect(isComicIssuesBody([row])).toBe(true)
+    expect(isComicIssuesBody([{ ...row, volumes: [] }])).toBe(true)
+    expect(isComicIssuesBody([{ ...row, volumes: {} }])).toBe(false)
+    expect(isComicIssuesBody([{ ...row, issues: undefined }])).toBe(false)
+    expect(isComicIssuesBody({})).toBe(false)
+  })
+})

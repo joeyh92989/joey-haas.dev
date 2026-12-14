@@ -881,7 +881,7 @@ only while its item is public. Admin routes stay keyed by id.
   order:** apply `0007` to Neon, then merge.
 - The Games page reads `GET /api/public/stats?type=game` (the `stats`
   snapshot is that same games-only read, `LIVE_PATHS` in
-  `lib/useSnapshotThenLive.js`); `test_public_outputs.py` pins the type filter
+  `frontend/src/lib/snapshotSchema.js`); `test_public_outputs.py` pins the type filter
   (same fields, no comic in `?type=game`, no private row either way).
 - Editing lives at `/admin/collection/:id`. A wrong external match is fixed
   there by re-linking through the metadata picker, which re-fetches cover,

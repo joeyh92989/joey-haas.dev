@@ -10,7 +10,7 @@
 //    directly or through another chunk (#727): a visitor would download it.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { isEntryPoint } from './entry-point.mjs'
 
 /** Property names of the `cn` engine's tables; they survive minification. */
 const MARKERS = ['orderSensitiveModifiers', 'postfixLookupGroups']
@@ -232,6 +232,6 @@ function main(dist) {
   checkPublicChunks(dist, path)
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntryPoint(import.meta.url)) {
   main(process.argv[2] ?? 'dist')
 }

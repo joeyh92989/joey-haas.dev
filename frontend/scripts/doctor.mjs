@@ -6,7 +6,7 @@
 // dependency is missing or the wrong version. "extraneous" packages are
 // ignored: they are harmless leftovers, not a reason to reinstall.
 import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { isEntryPoint } from './entry-point.mjs'
 
 /** The `npm ls` problem lines that mean node_modules is out of date. */
 export function staleProblems(problems = []) {
@@ -27,7 +27,7 @@ function installedTree() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntryPoint(import.meta.url)) {
   const stale = staleProblems(installedTree().problems)
   if (stale.length) {
     console.error(

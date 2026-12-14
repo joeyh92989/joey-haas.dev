@@ -19,123 +19,21 @@
  * removes the files an earlier run left, so a failed run never ships stale
  * ones. See scripts/README.md.
  */
-import { realpathSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-
-const isObject = (value) =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
-/**
- * The stats body. Keep in step with `isStatsBody` in src/lib/snapshot.js:
- * the two predicates must be identical.
- */
-const isStatsBody = (body) =>
-  isObject(body) &&
-  'total' in body &&
-  isObject(body.rating_histogram) &&
-  isObject(body.finishes_by_month)
-
-/**
- * What's next's body: Next.jsx reads `.length` on each of these lists, so a
- * body missing one would blank the page. `comics_this_week` is optional, so
- * a snapshot written before comics still paints. Keep in step with `isNextBody` in
- * src/lib/snapshot.js: the two predicates must be identical.
- */
-const NEXT_LISTS = [
-  'wanted',
-  'buy_now',
-  'preorders',
-  'later',
-  'not_on_cartridge',
-]
-const isNextBody = (body) =>
-  isObject(body) &&
-  isObject(body.tonight) &&
-  Array.isArray(body.tonight.picks) &&
-  NEXT_LISTS.every((key) => Array.isArray(body[key])) &&
-  (body.comics_this_week === undefined || Array.isArray(body.comics_this_week))
-
-/**
- * The status strip's body (spine tour). Keep in step with `isStatusBody` in
- * src/lib/snapshot.js: the two predicates must be identical.
- */
-const STATUS_COUNTS = ['titles', 'platforms', 'stores_watched', 'listings']
-const isStatusBody = (body) =>
-  isObject(body) &&
-  (body.refreshed_at === null || typeof body.refreshed_at === 'string') &&
-  STATUS_COUNTS.every((key) => Number.isInteger(body[key]))
-
-/**
- * The comics shelf's body (/shelf/comics). Keep in step with `isComicsBody`
- * in src/lib/snapshot.js: the two predicates must be identical.
- */
-const isComicsBody = (body) =>
-  isObject(body) &&
-  Array.isArray(body.series) &&
-  isObject(body.stats) &&
-  isObject(body.this_week) &&
-  Array.isArray(body.this_week.weeks) &&
-  Array.isArray(body.this_week.later)
-
-/**
- * The lists index (/shelf/lists). Keep in step with `isListsBody` in
- * src/lib/snapshot.js: the two predicates must be identical.
- */
-const isListsBody = (body) =>
-  Array.isArray(body) &&
-  body.every(
-    (row) =>
-      isObject(row) &&
-      typeof row.slug === 'string' &&
-      typeof row.title === 'string' &&
-      Number.isInteger(row.count) &&
-      Array.isArray(row.covers),
-  )
-
-/**
- * The /stats page's body: both ranges with the figures the tiles show and
- * the lists the page draws. Keep in step with `isSiteStatsBody` in src/lib/snapshot.js:
- * the two predicates must be identical.
- */
-const SUMMARY_LISTS = ['series', 'pages', 'referrers', 'devices']
-const isSummary = (body) =>
-  isObject(body) &&
-  Number.isInteger(body.views) &&
-  Number.isInteger(body.visitors) &&
-  SUMMARY_LISTS.every((key) => Array.isArray(body[key]))
-const isSiteStatsBody = (body) =>
-  isObject(body) && isSummary(body.thirty) && isSummary(body.all)
-
-/**
- * Pick for me's table (Pick for me spec): the games it names and every
- * combination's list. Keep in step with `isPickForMeBody` in src/lib/snapshot.js:
- * the two predicates must be identical.
- */
-const isPickForMeBody = (body) =>
-  isObject(body) &&
-  isObject(body.games) &&
-  isObject(body.combos) &&
-  Object.values(body.combos).every(Array.isArray)
-
-/**
- * The issue and volume pages' list (comic issue pages spec, comics
- * book-first #335): one row per public series. Only the prerender reads it,
- * for link-preview heads. Keep in step with nothing in src/: the app never
- * reads this file. `volumes` is optional so a build against an API from
- * before it shipped still passes; when present it is an array.
- */
-const isComicIssuesBody = (body) =>
-  Array.isArray(body) &&
-  body.every(
-    (row) =>
-      isObject(row) &&
-      typeof row.item_id === 'string' &&
-      typeof row.series_title === 'string' &&
-      Array.isArray(row.issues) &&
-      (row.volumes === undefined || Array.isArray(row.volumes)),
-  )
+import { isEntryPoint } from './entry-point.mjs'
+import {
+  LIVE_PATHS,
+  isComicIssuesBody,
+  isComicsBody,
+  isListsBody,
+  isNextBody,
+  isPickForMeBody,
+  isSiteStatsBody,
+  isStatsBody,
+  isStatusBody,
+} from '../src/lib/snapshotSchema.js'
 
 /**
  * The snapshots, the endpoint each copies, the shape it must have, and
@@ -145,8 +43,8 @@ const isComicIssuesBody = (body) =>
 export const SNAPSHOTS = {
   items: { path: '/api/public/items', valid: Array.isArray, required: true },
   stats: {
-    // Games only: the Games page's figures (`LIVE_PATHS` in src/lib/useSnapshotThenLive.js).
-    path: '/api/public/stats?type=game',
+    // Games only: the Games page's figures, the path the live read uses too.
+    path: LIVE_PATHS.stats,
     valid: isStatsBody,
     required: true,
   },
@@ -364,19 +262,7 @@ export async function fetchSnapshot({
   return 'written'
 }
 
-/** True when this file was started directly, through symlinks or not. */
-function isEntryPoint() {
-  try {
-    return (
-      realpathSync(process.argv[1]) ===
-      realpathSync(fileURLToPath(import.meta.url))
-    )
-  } catch {
-    return false
-  }
-}
-
-if (isEntryPoint()) {
+if (isEntryPoint(import.meta.url)) {
   const here = path.dirname(fileURLToPath(import.meta.url))
   const apiUrl = (
     process.env.SNAPSHOT_API_URL ??

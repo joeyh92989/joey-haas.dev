@@ -3,6 +3,18 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  LIVE_PATHS,
+  isComicIssuesBody,
+  isComicsBody,
+  isListsBody,
+  isNextBody,
+  isPickForMeBody,
+  isSiteStatsBody,
+  isStatsBody,
+  isStatusBody,
+  livePath,
+} from '../src/lib/snapshotSchema.js'
 import { SNAPSHOTS, fetchSnapshot } from './fetch-snapshot.mjs'
 
 const API = 'https://api.example.test'
@@ -521,5 +533,46 @@ describe('fetchSnapshot', () => {
     ])
     expect(await run(api(base))).toBe('written')
     expect(await written()).toEqual(['items.json', 'meta.json', 'stats.json'])
+  })
+})
+
+describe('SNAPSHOTS and snapshotSchema.js', () => {
+  it('checks every snapshot it fetches, and no other', () => {
+    expect(Object.keys(SNAPSHOTS).sort()).toEqual([
+      'comic-issues',
+      'comics',
+      'items',
+      'lists',
+      'next',
+      'pick-for-me',
+      'site-stats',
+      'stats',
+      'status',
+    ])
+  })
+
+  it('is the one copy: the build script checks each snapshot with it', () => {
+    expect(SNAPSHOTS.items.valid).toBe(Array.isArray)
+    expect(SNAPSHOTS.stats.valid).toBe(isStatsBody)
+    expect(SNAPSHOTS.next.valid).toBe(isNextBody)
+    expect(SNAPSHOTS.status.valid).toBe(isStatusBody)
+    expect(SNAPSHOTS.comics.valid).toBe(isComicsBody)
+    expect(SNAPSHOTS.lists.valid).toBe(isListsBody)
+    expect(SNAPSHOTS['site-stats'].valid).toBe(isSiteStatsBody)
+    expect(SNAPSHOTS['pick-for-me'].valid).toBe(isPickForMeBody)
+    expect(SNAPSHOTS['comic-issues'].valid).toBe(isComicIssuesBody)
+  })
+
+  it('fetches stats for games only, where the live read asks too', () => {
+    expect(LIVE_PATHS.stats).toBe('/api/public/stats?type=game')
+    expect(SNAPSHOTS.stats.path).toBe(LIVE_PATHS.stats)
+    expect(livePath('stats')).toBe('/api/public/stats?type=game')
+  })
+
+  it('reads every other snapshot at its own name, as the build fetches it', () => {
+    for (const [name, snapshot] of Object.entries(SNAPSHOTS)) {
+      expect(livePath(name)).toBe(snapshot.path)
+    }
+    expect(livePath('constructor')).toBe('/api/public/constructor')
   })
 })
