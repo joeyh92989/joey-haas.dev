@@ -12,7 +12,7 @@
  *   node scripts/sync-print-tokens.mjs           rewrite print.css
  *   node scripts/sync-print-tokens.mjs --check   exit 1 if print.css is stale
  *
- * `src/printTokens.test.js` runs the check, so a stale copy fails the suite.
+ * `scripts/sync-print-tokens.test.mjs` runs the check, so a stale copy fails the suite.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
