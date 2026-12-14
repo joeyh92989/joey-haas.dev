@@ -47,6 +47,8 @@ import {
   TEXTAREA,
 } from '../components/adminDataClasses.js'
 import { RUNNING_TEXT_LINK } from '../components/detailClasses.js'
+import { changedPayload } from '../features/shelf/admin/formDiff.js'
+import { relinkRecord } from '../features/shelf/admin/relink.js'
 import { itemPath } from '../lib/spinePaths.js'
 
 // A comic has its own page (`AdminComic`), so it is not offered here.
@@ -153,14 +155,11 @@ function toPayload(form) {
  * happened to render, and quietly re-save fields the user never touched.
  */
 function changedFields(original, form) {
-  const before = toPayload(toForm(original))
   const after = toPayload(form)
-  return Object.fromEntries(
-    editableFor(after.type)
-      .filter(
-        (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
-      )
-      .map((key) => [key, after[key]]),
+  return changedPayload(
+    toPayload(toForm(original)),
+    after,
+    editableFor(after.type),
   )
 }
 
@@ -422,31 +421,23 @@ export default function AdminItem() {
     setRelinking(true)
 
     try {
-      const linked = await apiFetch(`/api/items/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          // The type goes with the link, and must. refresh-metadata picks its
-          // adapter from the item's *stored* type, while the picker searched
-          // using the form's. Sending only the link would let those disagree:
-          // pick a film from TMDB on a row still stored as a game, and the
-          // server would hand a TMDB id to the IGDB adapter and write whatever
-          // game happens to have that number onto the row.
-          type: form.type,
-          external_source: candidate.external_source,
-          external_id: candidate.external_id,
-        }),
+      const result = await relinkRecord(id, {
+        // The type goes with the link, and must. refresh-metadata picks its
+        // adapter from the item's *stored* type, while the picker searched
+        // using the form's. Sending only the link would let those disagree:
+        // pick a film from TMDB on a row still stored as a game, and the
+        // server would hand a TMDB id to the IGDB adapter and write whatever
+        // game happens to have that number onto the row.
+        type: form.type,
+        candidate,
+        refreshPath: `/api/items/${id}/refresh-metadata`,
       })
-      if (!linked.ok) {
+      if (result.step === 'link') {
         setError('Couldn’t link that record.')
         return
       }
-
-      const refreshed = await apiFetch(`/api/items/${id}/refresh-metadata`, {
-        method: 'POST',
-      })
-      if (!refreshed.ok) {
-        applyServerItem(await linked.json())
+      if (result.step === 'refresh') {
+        applyServerItem(result.linked)
         setError(
           'Linked, but the metadata couldn’t be fetched. Try saving again.',
         )
@@ -456,7 +447,7 @@ export default function AdminItem() {
       // Refreshed values, with the operator's unsaved edits laid back on top.
       // Losing a hand-typed title because the cover was also wrong would be
       // the same data loss the refresh route already refuses to cause.
-      applyServerItem(await refreshed.json())
+      applyServerItem(await result.refreshed.json())
       setSavedAt(Date.now())
     } catch {
       setError(ACTION_ERROR)

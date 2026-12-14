@@ -41,6 +41,8 @@ import { setStatus as postStatus, statusMoves } from '../lib/statusMoves.js'
 import { adminListPath } from '../lib/shelf.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
 import { RUNNING_TEXT_LINK } from '../components/detailClasses.js'
+import { changedPayload } from '../features/shelf/admin/formDiff.js'
+import { relinkRecord } from '../features/shelf/admin/relink.js'
 import {
   ADMIN_COMIC_ADD,
   ADMIN_COMIC_COLS,
@@ -81,15 +83,7 @@ function toPayload(form) {
 
 /** Only what changed, so Save sends nothing the page did not touch. */
 function changedFields(item, form) {
-  const before = toPayload(toForm(item))
-  const after = toPayload(form)
-  return Object.fromEntries(
-    Object.keys(after)
-      .filter(
-        (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
-      )
-      .map((key) => [key, after[key]]),
-  )
+  return changedPayload(toPayload(toForm(item)), toPayload(form))
 }
 
 /**
@@ -332,26 +326,19 @@ export default function AdminComic() {
     setError(null)
     setRelinking(true)
     try {
-      const linked = await apiFetch(`/api/items/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'comic',
-          external_source: candidate.external_source,
-          external_id: candidate.external_id,
-        }),
+      const result = await relinkRecord(id, {
+        type: 'comic',
+        candidate,
+        // The comics route, not /refresh-metadata: only it replaces the issue
+        // snapshot, so the cover wall follows the new volume.
+        refreshPath: `/api/comics/${id}/refresh`,
       })
-      if (!linked.ok) {
+      if (result.step === 'link') {
         setError('Couldn’t link that record.')
         return
       }
-      // The comics route, not /refresh-metadata: only it replaces the issue
-      // snapshot, so the cover wall follows the new volume.
-      const refreshed = await apiFetch(`/api/comics/${id}/refresh`, {
-        method: 'POST',
-      })
-      if (!refreshed.ok) {
-        setItem(await linked.json())
+      if (result.step === 'refresh') {
+        setItem(result.linked)
         setError(
           'Linked, but the metadata couldn’t be fetched. Try refreshing.',
         )
