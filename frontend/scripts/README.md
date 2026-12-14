@@ -25,6 +25,9 @@ strips, so they still make no API calls.
   doesn't wake within 120 s, or returns
   something unexpected, the build ships without a snapshot, and the site
   behaves as it did before the snapshot existed.
+- Each body must parse to its expected shape first. The shapes (and `LIVE_PATHS`) live in
+  `src/lib/snapshotSchema.js`, the one copy the app also checks snapshot and live bodies
+  with (`src/lib/snapshot.js`).
 - Required snapshots (`items`, `stats`) are written together or not at all.
 - `next`, `status`, `comics`, `site-stats`, `pick-for-me` and
   `comic-issues` are optional; if one fails, the build leaves that file out.
@@ -168,7 +171,10 @@ root-absolute (`/assets/…`), so they resolve from any depth.
 local) prerenders no item pages. Each admin page in `ADMIN_ROUTES` gets a
 `noindex` copy, and `robots.txt` disallows `/admin`; an admin item page
 (`/admin/collection/<id>`) falls back to the home file, which robots.txt
-already keeps crawlers away from. Keep `ADMIN_ROUTES` in step with `App.jsx`.
+already keeps crawlers away from. `ADMIN_ROUTES` is derived: every page in
+`ADMIN_AREAS` (`src/components/adminAreas.js`), plus `UNLISTED_ADMIN_ROUTES` for an admin
+page reached only by a link (Insights). `prerender-lib.test.mjs` holds it to `App.jsx`'s admin
+routes. The site origin (`SITE_URL`) is `profile.siteUrl` (`src/content/profile.js`).
 
 **Gotchas.**
 
@@ -215,6 +221,12 @@ A Vitest file, not a build step. It checks that every snapshot file in
 `fetch-snapshot.mjs` (`SNAPSHOTS`), and that every required snapshot has a
 fixture, so a changed snapshot shape fails here instead of in the CI `e2e`
 job. Run it with `npm test`.
+
+## entry-point.mjs
+
+`isEntryPoint(import.meta.url)`: true when the calling script is the file node was started with
+(through a symlink too), so `fetch-snapshot.mjs` and `build-search-index.mjs` run their work only
+when started, not when a test imports them. Tested in `entry-point.test.mjs`.
 
 ## Other test files
 

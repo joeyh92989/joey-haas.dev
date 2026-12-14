@@ -3,6 +3,7 @@
  * public routes, each route's head, the sitemap and
  * robots.txt. No file or network access here, so tests drive them directly.
  */
+import { ADMIN_AREAS } from '../src/components/adminAreas.js'
 import { STATIC_PAGES } from '../src/content/pages.js'
 import { kitchen } from '../src/content/kitchen.js'
 import { profile } from '../src/content/profile.js'
@@ -29,7 +30,8 @@ import {
   yearInReview,
 } from '../src/lib/yearInReview.js'
 
-const SITE_URL = 'https://joey-haas.dev'
+// The site's origin, without the trailing slash the profile gives it.
+const SITE_URL = profile.siteUrl.replace(/\/$/, '')
 
 const DEFAULT_IMAGE = {
   url: `${SITE_URL}/og-card.png`,
@@ -47,32 +49,21 @@ const ITEM_KINDS = {
 }
 
 /**
- * The admin pages in App.jsx. Each gets a noindex copy of the shell, since
+ * Admin pages the area rail does not list: reached only by a link from
+ * another page (Insights, from Review).
+ */
+const UNLISTED_ADMIN_ROUTES = ['/admin/closet/insights']
+
+/**
+ * The admin pages in App.jsx: every page in the area rail (`ADMIN_AREAS`),
+ * plus the unlisted ones. Each gets a noindex copy of the shell, since
  * the home file (the SPA fallback) is indexable. robots.txt also disallows
- * /admin; this covers a crawler that reached one by a link anyway.
+ * /admin; this covers a crawler that reached one by a link anyway. The test
+ * holds this to App.jsx's admin routes.
  */
 export const ADMIN_ROUTES = [
-  '/admin',
-  '/admin/analytics',
-  '/admin/jobs',
-  '/admin/site/submissions',
-  '/admin/shelf/games',
-  '/admin/shelf/comics',
-  '/admin/lists',
-  '/admin/collection/add',
-  '/admin/play-next',
-  '/admin/catalogue',
-  '/admin/radar',
-  '/admin/pull-list',
-  '/admin/discover',
-  '/admin/store-list',
-  '/admin/closet',
-  '/admin/closet/profile',
-  '/admin/closet/today',
-  '/admin/closet/week',
-  '/admin/closet/review',
-  '/admin/closet/insights',
-  '/admin/closet/add',
+  ...ADMIN_AREAS.flatMap((area) => area.pages.map((page) => page.to)),
+  ...UNLISTED_ADMIN_ROUTES,
 ]
 
 /**

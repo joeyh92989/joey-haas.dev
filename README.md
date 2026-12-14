@@ -917,7 +917,7 @@ strips.
   of (see [Nightly job](#nightly-job)).
 - **`stats.json` is the Games page's figures**: `/api/public/stats?type=game`, so
   the snapshot and the live read agree (`LIVE_PATHS` in
-  `frontend/src/lib/useSnapshotThenLive.js`). A request with no `type` still
+  `frontend/src/lib/snapshotSchema.js`, which both read). A request with no `type` still
   counts every type.
 - **`comics.json` is optional too**, the same way: `/shelf/comics` paints it
   when the build wrote it, and the nightly compares it with a failure there

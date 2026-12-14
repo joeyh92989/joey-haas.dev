@@ -127,8 +127,8 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   renders every admin page inside `AdminShell` (area rail, the area's page
   list, phone tab bar). A new admin page is a child route of `AdminLayout`
   in `App.jsx`, a page in its area in `ADMIN_AREAS`
-  (`components/adminAreas.js`) and in `ADMIN_ROUTES` (`prerender-lib.mjs`),
-  and titles itself through `AdminPageHeader`. Admin pages build from
+  (`components/adminAreas.js`), which `ADMIN_ROUTES` (`prerender-lib.mjs`) derives
+  from (a page reached only by a link goes in its `UNLISTED_ADMIN_ROUTES`), and titles itself through `AdminPageHeader`. Admin pages build from
   `StatTile`, `Panel` and `JobStatusRow`; Home is one `AreaCard` per area.
   **Jobs lives in one place:** `/admin/jobs` (the Site & jobs area), as a
   table (Job, What it does, Last run, Next run, Status, Actions; stacked rows
