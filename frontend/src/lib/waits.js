@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Bounds on a wait for the API, shared by every page that waits: a cold
  * wake (about 30 s) plus the model's whole budget (`llm.TOTAL_BUDGET_SECONDS`

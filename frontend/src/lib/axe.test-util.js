@@ -1,3 +1,4 @@
+// @ts-check
 import axe from 'axe-core'
 
 /**

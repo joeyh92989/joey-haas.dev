@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The public changelog's parser, pure so the build can run it.
  *

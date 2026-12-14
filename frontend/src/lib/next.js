@@ -1,3 +1,4 @@
+// @ts-check
 import { spine } from '../content/spine.js'
 import { WEEKDAY_DAY as WEEKDAY } from './formatDate.js'
 

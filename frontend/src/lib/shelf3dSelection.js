@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Selection state for the 3D shelf: which case the pointer is over and which
  * is selected. Pure, so the scene (#715), the drawer and list (#716) and

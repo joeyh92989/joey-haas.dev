@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Bookcase layout for the 3D shelf: which case shape each game gets and where
  * it stands.

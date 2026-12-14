@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * True when the browser can create a WebGL 2 context (three 0.187 needs it;
  * WebGL 1 alone is not enough). The probe context is released at once, so

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Pure camera helpers for the 3D shelf: orbit limits, pan clamping, preset
  * tweens and which presets have games. No three import; the scene applies

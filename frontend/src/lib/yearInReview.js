@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * A year of finishes, worked out from the public items alone (no private
  * field, no API of its own): what Letterboxd, Trakt and StoryGraph call a

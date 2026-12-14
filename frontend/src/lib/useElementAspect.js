@@ -1,3 +1,4 @@
+// @ts-check
 import { useLayoutEffect, useState } from 'react'
 
 /**

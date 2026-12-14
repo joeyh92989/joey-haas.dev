@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Whether a keydown opens the site search: ⌘K or Ctrl+K anywhere, and `/`
  * with no modifier only when focus is not somewhere that types, so a slash

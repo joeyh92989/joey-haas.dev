@@ -8,6 +8,14 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   the public/admin twin rule and the feature status list. Any design step
   reads it before drawing; a design that needs a rule it lacks adds the
   rule there in the same PR, and a parked feature gets no design changes.
+- **Types (#1014).** `npm run typecheck` runs `tsc -p tsconfig.check.json` (also a CI step in
+  `frontend-checks`) and checks only files whose first line is `// @ts-check`; `checkJs` is off
+  globally, so everything else is skipped. A new file under `src/lib` starts with `// @ts-check`
+  and has to pass it; to add an old file, tag it and fix what `tsc` reports in that file, never
+  bulk-edit others. `tsconfig.check.json` uses `paths` only: no `baseUrl` (TypeScript 7 removes
+  it, and `jsconfig.json` has none either). A new `.ts`/`.tsx` file is allowed and is checked
+  too, but the config is not `strict` yet; write it as if it were. No file is converted to
+  TypeScript just for this. Detail: `docs/planning/2026-12-13-frontend-typing-lint-spike.md`.
 - Inside `.h-card` (Home hero, About) never use a Tailwind class that is an mf2 root name (`h-full`, `h-auto`, `h-screen`: `h-` + letters only); mf2 would parse it as a second root. `h-9`, `h-24` and `h-auto!` are safe (#866, `test-mf2.js`).
 - Plain CSS in `frontend/src/styles/` and Tailwind utilities on the components (the old `index.css` is gone, #536). No CSS framework unless deliberately
   added. Design tokens are CSS variables declared twice: dark values on

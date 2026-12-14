@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * A texture cache for the 3D shelf's spines (#714), free of `three` so it
  * tests as plain JavaScript: the scene passes the factory and the disposer.

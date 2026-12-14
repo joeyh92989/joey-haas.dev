@@ -1,3 +1,4 @@
+// @ts-check
 import { ownerYear } from './formatDate.js'
 import { STALE_HOURS } from './nightly.js'
 

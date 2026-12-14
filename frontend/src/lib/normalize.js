@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Search normalization, the browser's copy of `normalize_title` in
  * backend/matching.py: case-folded, accent-folded (NFKD, combining marks

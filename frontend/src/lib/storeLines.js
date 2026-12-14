@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The name a store line goes by. When one store lists a game more than
  * once (a standard and a collector's edition, say), each line also carries

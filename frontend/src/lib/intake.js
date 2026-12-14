@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Intake's client half (spec: docs/planning/2026-11-10-intake-design.md).
  * Pure helpers and the few constants the Add page and a sitting share; the

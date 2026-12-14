@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Pure text helpers for the 3D shelf's spine textures (#714).
  *

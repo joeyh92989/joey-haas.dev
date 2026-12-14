@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The cover wall's tiles (comic issue pages spec).
  *

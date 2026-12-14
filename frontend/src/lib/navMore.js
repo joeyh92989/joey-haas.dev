@@ -1,3 +1,4 @@
+// @ts-check
 import { daily } from '../content/daily.js'
 
 /**

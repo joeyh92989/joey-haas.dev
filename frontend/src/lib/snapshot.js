@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The build-time snapshot of the public collection.
  *

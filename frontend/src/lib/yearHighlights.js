@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The Year in review highlight strip, kept apart from yearInReview.js: the
  * prerender script imports that file under plain Node, and tag words come
