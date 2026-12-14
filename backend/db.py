@@ -35,7 +35,7 @@ def connect_args_for(url: str) -> dict:
     refuses the connection outright. Deciding here rather than at each call
     site means the CI service container and Neon both work unchanged.
     """
-    return {} if any(host in url for host in LOCAL_HOSTS) else dict(CONNECT_ARGS)
+    return {} if urlsplit(url).hostname in LOCAL_HOSTS else dict(CONNECT_ARGS)
 
 
 def normalize_async_url(url: str) -> str:

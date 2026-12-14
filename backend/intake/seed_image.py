@@ -82,7 +82,11 @@ async def check_url(url: str, resolver: Resolver = resolve) -> str:
         raise ImageFetchError("the photo address is not a valid URL") from None
     if parts.scheme != "https" or not parts.hostname:
         raise ImageFetchError("only https photo addresses are fetched")
-    if parts.username or parts.password or port not in (None, 443):
+    if (
+        parts.username is not None
+        or parts.password is not None
+        or port not in (None, 443)
+    ):
         raise ImageFetchError("the photo address is not a plain https address")
     host = parts.hostname
     try:

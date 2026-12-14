@@ -565,7 +565,11 @@ async def check_url(url: str, resolver: Resolver = resolve_host) -> str:
         raise LinkError(
             "not_https", "Only https links are read; the link is kept as typed"
         )
-    if parts.username or parts.password or port not in (None, 443):
+    if (
+        parts.username is not None
+        or parts.password is not None
+        or port not in (None, 443)
+    ):
         raise LinkError("not_https", "Only plain https links are read")
     host = parts.hostname
     try:

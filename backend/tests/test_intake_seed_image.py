@@ -37,6 +37,8 @@ def ok(body=b"imagebytes", kind="image/jpeg"):
         "http://img.example.test/a.jpg",
         "ftp://img.example.test/a.jpg",
         "https://user:pw@img.example.test/a.jpg",
+        "https://:@img.example.test/a.jpg",
+        "https://@img.example.test/a.jpg",
         "https://img.example.test:8443/a.jpg",
         "https:///a.jpg",
         "not a url",

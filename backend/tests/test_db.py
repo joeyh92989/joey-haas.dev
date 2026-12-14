@@ -51,6 +51,25 @@ def test_local_urls_get_no_tls_settings():
     assert connect_args_for("postgresql+asyncpg://u:p@127.0.0.1:5432/postgres") == {}
 
 
+def test_a_hosted_url_that_merely_mentions_localhost_still_requires_tls():
+    # The substring used to turn TLS off for these (#957).
+    for url in (
+        "postgresql+asyncpg://u:localhost@ep-x.neon.tech/neondb",
+        "postgresql+asyncpg://u:p@ep-x.neon.tech/localhost",
+        "postgresql+asyncpg://u:p@localhost.example.com/neondb",
+    ):
+        assert connect_args_for(url) == {"ssl": "require"}
+
+
+def test_the_production_database_shape_requires_tls():
+    url = (
+        "postgresql+psycopg://neondb_owner:secret@ep-quiet-pooler.us-east-2"
+        ".aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+    )
+    assert connect_args_for(url) == {"ssl": "require"}
+    assert connect_args_for(normalize_async_url(url)) == {"ssl": "require"}
+
+
 def test_hosted_urls_require_tls():
     args = connect_args_for("postgresql+asyncpg://u:p@ep-x.neon.tech/neondb")
     assert args == {"ssl": "require"}

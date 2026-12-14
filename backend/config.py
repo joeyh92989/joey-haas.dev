@@ -115,7 +115,7 @@ def allowed_origins(config: Config) -> list[str]:
     which withholds it cross-site, but live the moment that changes.
     """
     origins = [config.frontend_url]
-    if config.frontend_url.startswith("http://localhost"):
+    if is_local_frontend(config.frontend_url):
         origins.append(LOCAL_DEV_ORIGIN)
     return list(dict.fromkeys(origins))
 
