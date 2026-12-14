@@ -11,7 +11,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import KitchenRecipe from './KitchenRecipe.jsx'
 import { axeViolations } from '../lib/axe.test-util.js'
-import { recipeBySlug } from '../content/kitchen.js'
+import { recipeBySlug } from '../content/recipes.js'
 
 const CORN = 'cast-iron-skillet-cornbread'
 const NOODLES = 'weeknight-chili-crisp-noodles'

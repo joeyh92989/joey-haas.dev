@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import Kitchen from './Kitchen.jsx'
 import { axeViolations } from '../lib/axe.test-util.js'
-import { recipes } from '../content/kitchen.js'
+import { recipes } from '../content/recipes.js'
 
 function Probe() {
   return <p data-testid="search">{useLocation().search}</p>

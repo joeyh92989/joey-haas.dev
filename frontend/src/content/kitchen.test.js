@@ -1,21 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { kitchen, recipeBySlug, recipes } from './kitchen.js'
-
-describe('recipes', () => {
-  it('lists the three recipes sorted by title', () => {
-    expect(recipes).toHaveLength(3)
-    const titles = recipes.map((r) => r.title)
-    expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)))
-  })
-  it('finds a recipe by slug', () => {
-    expect(recipeBySlug('cast-iron-skillet-cornbread')?.servings).toBe(8)
-    expect(recipeBySlug('nope')).toBeUndefined()
-  })
-})
+import { kitchen } from './kitchen.js'
 
 describe('kitchen words', () => {
   it('has the head titles and counts', () => {
     expect(kitchen.title).toBe('Kitchen')
+    expect(kitchen.path).toBe('/kitchen')
     expect(kitchen.headTitle).toBe('Kitchen · Joey Haas')
     expect(kitchen.recipeHeadTitle('Chili')).toBe('Chili · Kitchen · Joey Haas')
     expect(kitchen.count(3, 3)).toBe('3 recipes')

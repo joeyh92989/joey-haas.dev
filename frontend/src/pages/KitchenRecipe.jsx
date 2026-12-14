@@ -23,7 +23,8 @@ import {
   CTL_ROW_WIDE,
   PRESSED_FILL,
 } from '../components/shelfClasses.js'
-import { kitchen, recipeBySlug } from '../content/kitchen.js'
+import { kitchen } from '../content/kitchen.js'
+import { recipeBySlug } from '../content/recipes.js'
 import { doneCount, minutes, servingsAt, yieldWord } from '../lib/kitchen.js'
 import { useStepChecklist } from '../lib/useStepChecklist.js'
 import { usePageTitle } from '../lib/usePageTitle.js'

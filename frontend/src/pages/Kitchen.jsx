@@ -13,7 +13,8 @@ import {
   KITCHEN_INDEX_LIST,
   KITCHEN_LEDE,
 } from '../components/kitchenClasses.js'
-import { kitchen, recipes } from '../content/kitchen.js'
+import { kitchen } from '../content/kitchen.js'
+import { recipes } from '../content/recipes.js'
 import { minutes, recipePath, tagCounts, tagWord } from '../lib/kitchen.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 
