@@ -127,9 +127,10 @@ the connection before a model call, and there is none).
 
 ### Budget
 
-8 loader statements, then per stored day the store's locked read plus the upsert (2), plus one
-UPDATE per day in a cold `fill` (the FAILED reset, a no-op that still runs). A 7-day `replace`
-re-plan is therefore about 8 + 14 = 22, and a cold 7-day `fill` about 8 + 21 = 29 (from 122).
+8 loader statements, then per stored day the store's locked read plus the upsert (2). A cold
+`fill` needs no reset statement: `store()` returns the row, and the FAILED reset runs only for a
+row that is failed. Measured on `POST /week/plan`: a 7-day `replace` re-plan 22 statements, a
+cold 7-day `fill` 22 (both from 122), and 2 more statements per added day (a 1-day run is 10).
 The tests assert:
 - **at most 30** statements for a 7-day `replace` re-plan and for a cold 7-day `fill`;
 - going from a 1-day run to a 7-day run adds **at most 3 statements per added day**.

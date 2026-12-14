@@ -3,8 +3,8 @@ run of days, loaded in at most eight statements.
 
 `make_week` used to read the closet again at every day's step (the pieces, the
 wears, the feedback, the hours, the outfits, the overrides, the plan rows). That
-is about 17 round trips a day, each a network hop on Neon, so a 7-day run cost
-about 120 statements. `load_snapshot` reads each of those once
+is about 17-19 statements a day (19 for a one-day run, 122 for seven), each a
+network hop on Neon. `load_snapshot` reads each of those once
 for `first..last`, and the derivations below answer the per-day questions in
 memory. Each derivation returns what the loader it replaces returns, and
 `tests/test_closet_snapshot.py` pins that for every day of a 14-day range
@@ -256,7 +256,8 @@ class ClosetSnapshot:
         covered = {p.day for p in out}
         loose: dict[date, list[tuple[str, str]]] = {}
         for gid, dates in self.wear_dates.items():
-            category = self.garments[gid].category
+            garment = self.garments.get(gid)  # a wear can land after the garments
+            category = garment.category if garment is not None else None
             if category is None:
                 continue
             for worn_on in dates:
@@ -431,8 +432,14 @@ async def load_snapshot(
     )
     snapshot.hours = [
         Hour(r.starts_at, r.temp_f, r.precip_pct, r.wind_mph, r.short)
-        for r in await session.scalars(
-            select(WeatherHour)
+        for r in await session.execute(
+            select(
+                WeatherHour.starts_at,
+                WeatherHour.temp_f,
+                WeatherHour.precip_pct,
+                WeatherHour.wind_mph,
+                WeatherHour.short,
+            )
             .where(
                 WeatherHour.gridpoint == latest,
                 WeatherHour.starts_at >= start,

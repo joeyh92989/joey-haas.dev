@@ -233,7 +233,9 @@ lines. `physical_routes.py` (1,024 lines) is out of scope for splitting in this 
 13. **Backend arch: lift `closet_today_routes.py` behind a bridge.** Part of #988. The 2,884-line closure
     (`closet_today_routes.py:903-3786`) moves to module level with `TodayDeps` (`wore_locks` as a field);
     `make_plan` becomes a module function taking `deps`, and the bridge binds `wrapper.make_plan` so
-    `tests/test_closet_week.py:133-136` keeps working. *Acceptance:* no test edits; reviewed with `git diff -w`.
+    `tests/test_closet_week.py:133-136` keeps working. The bridge must also bind the router attributes the
+    closet snapshot tests use: `plan_reserved`, `body_day`, `names_inactive`, `read_row`, `week_facts` and
+    `facts_from` (exposed by #982). *Acceptance:* no test edits; reviewed with `git diff -w`.
 14. **Backend arch: closet package move.** Part of #988. Move `closet.py`, `closet_today_routes.py` and the
     `closet_*` modules into `closet/`, closet ORM classes into `closet/models.py`. Move only. *Acceptance:* no
     shims; purity guard updated.
