@@ -86,6 +86,7 @@ export default function ShelfList({
       {items.map((item) => {
         const selected = item.id === selectedId
         return (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard selection is handled on the owning input via aria-activedescendant
           <li
             key={item.id}
             id={optionId(item.id)}

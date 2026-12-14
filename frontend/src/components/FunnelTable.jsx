@@ -113,6 +113,7 @@ export function FunnelTable({ funnel, occasion }) {
       className={TABLE_WRAP}
       role="region"
       aria-label={copy.region}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a keyboard must be able to scroll this region (axe scrollable-region-focusable)
       tabIndex={0}
     >
       <table className={FUNNEL_TABLE}>

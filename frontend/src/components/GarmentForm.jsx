@@ -217,7 +217,7 @@ export default function GarmentForm({ garment, onSave, onDelete, busy }) {
         <img
           className={`garment-form-photo ${GARMENT_FORM_PHOTO}`}
           src={src}
-          alt={`Photo of ${garment.name ?? 'the garment'}`}
+          alt={garment.name ?? 'The garment'}
         />
       )}
 

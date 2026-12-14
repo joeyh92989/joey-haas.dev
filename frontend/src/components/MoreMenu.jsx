@@ -59,6 +59,7 @@ export default function MoreMenu({ items }) {
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- the handler only observes keys and focus bubbling from the buttons inside
     <div
       className="relative flex self-stretch"
       ref={rootRef}

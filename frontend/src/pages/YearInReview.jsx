@@ -341,6 +341,7 @@ export default function YearInReview() {
                           </span>
                         </Link>
                       ) : (
+                        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a keyboard must be able to scroll this region (axe scrollable-region-focusable)
                         <span key={month} role="img" tabIndex={0} {...bar}>
                           {figure}
                         </span>

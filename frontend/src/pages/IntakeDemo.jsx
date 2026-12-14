@@ -56,6 +56,7 @@ function DrawnShelf({ titles }) {
       className={`intake-demo-spines ${INTAKE_DEMO_SPINES}`}
       role="img"
       // The row scrolls sideways on a phone, so the keyboard can reach it.
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a keyboard must be able to scroll this region (axe scrollable-region-focusable)
       tabIndex={0}
       aria-label={copy.shelfLabel(reads)}
     >

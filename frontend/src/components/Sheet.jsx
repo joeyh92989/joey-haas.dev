@@ -128,6 +128,7 @@ export default function Sheet({
     .join(' ')
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the handler only observes keys and pointer events bubbling from the content inside
     <dialog
       ref={ref}
       className={classes || undefined}

@@ -255,6 +255,7 @@ export function RatingHistogram({ histogram, average, headingLevel = 2 }) {
                   key={rating}
                   className={cx('rating-bar', BAR)}
                   role="img"
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a keyboard must be able to scroll this region (axe scrollable-region-focusable)
                   tabIndex={0}
                   aria-label={label}
                   title={label}
@@ -313,6 +314,7 @@ export function FinishesStrip({
                   key={month.key}
                   className={cx('month-bar', BAR)}
                   role="img"
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a keyboard must be able to scroll this region (axe scrollable-region-focusable)
                   tabIndex={0}
                   aria-label={label}
                   title={label}

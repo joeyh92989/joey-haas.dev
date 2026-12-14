@@ -50,6 +50,7 @@ export default function QuickRate({ value, onChange }) {
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- focus stays on the owning input via aria-activedescendant
     <div
       className={cx('quick-rate', QUICK_RATE)}
       role="radiogroup"

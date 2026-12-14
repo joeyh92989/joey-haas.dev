@@ -69,7 +69,7 @@ export default function PhotoTile({
     >
       <img
         src={`${API_URL}/api/intake/photos/${photo.id}/image`}
-        alt={`Photo ${number}`}
+        alt={`Shot ${number}`}
         loading="lazy"
       />
       <span>{photoWords(shown, titles, budgetSpent, ahead, seconds)}</span>

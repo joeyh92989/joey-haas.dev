@@ -183,6 +183,7 @@ export default function AddDrawer({
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the handler only observes keys and pointer events bubbling from the content inside
     <aside
       ref={ref}
       aria-labelledby={`${id}-title`}
