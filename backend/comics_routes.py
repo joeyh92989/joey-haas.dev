@@ -46,7 +46,7 @@ from comics import (
     mark_mismatches,
     owned_set,
     parse_ranges,
-    plan_mark,
+    plan_mark_range,
     pull_weeks,
     read_to_of,
     row_run,
@@ -648,11 +648,15 @@ def create_comics_router(
         if body.to is not None and body.to < number:
             raise HTTPException(status_code=422, detail="To runs from the number up")
         try:
-            owned, skipped = item.issues_owned, item.issues_skipped
-            for each in range(number, (body.to or number) + 1):
-                change = plan_mark(owned, skipped, held, reads, each, body.state)
-                owned, skipped = change.issues_owned, change.issues_skipped
-                reads = set(change.reads)
+            change = plan_mark_range(
+                item.issues_owned,
+                item.issues_skipped,
+                held,
+                reads,
+                number,
+                body.to or number,
+                body.state,
+            )
         except MarkRefused as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
         body_fields: dict = {
