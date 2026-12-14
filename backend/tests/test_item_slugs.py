@@ -304,3 +304,32 @@ async def test_an_unknown_key_never_scans_the_public_items(sessionmaker_for_test
         if "FROM items" in s and "items.id =" not in s and "items.slug =" not in s
     ]
     assert scans == []
+
+
+@pytest.mark.asyncio
+async def test_a_rolled_back_flush_does_not_keep_its_slug_taken(
+    sessionmaker_for_test,
+):
+    from sqlalchemy.exc import IntegrityError
+
+    async with sessionmaker_for_test() as session:
+        existing = Item(type=ItemType.MOVIE, title="Other", status=ItemStatus.BACKLOG)
+        session.add(existing)
+        await session.commit()
+        with pytest.raises(IntegrityError):
+            async with session.begin_nested():
+                # Same primary key: the slug is handed out, then the insert fails.
+                session.add(
+                    Item(
+                        id=existing.id,
+                        type=ItemType.MOVIE,
+                        title="Dune",
+                        status=ItemStatus.BACKLOG,
+                    )
+                )
+                await session.flush()
+        assert "pending_item_slugs" not in session.info
+        retry = Item(type=ItemType.MOVIE, title="Dune", status=ItemStatus.BACKLOG)
+        session.add(retry)
+        await session.flush()
+        assert retry.slug == "dune"

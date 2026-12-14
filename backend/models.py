@@ -1738,6 +1738,14 @@ def _forget_pending_slugs(session, flush_context) -> None:
     session.info.pop("pending_item_slugs", None)
 
 
+@event.listens_for(Session, "after_soft_rollback")
+def _forget_pending_slugs_on_rollback(session, previous_transaction) -> None:
+    """A flush that fails never reaches `after_flush_postexec`; its rolled-back
+    slugs would stay marked taken for the rest of the session (#968). Fires for
+    savepoint rollbacks too."""
+    session.info.pop("pending_item_slugs", None)
+
+
 class ShelfList(Base):
     """A ranked, titled list of items (migration 0036), written by
     `shelf_lists.py`. Private until `is_public`; the public reads show only
