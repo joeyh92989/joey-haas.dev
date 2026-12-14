@@ -137,10 +137,16 @@ class ComicShelfFormat(str, enum.Enum):
     OMNIBUS = "omnibus"
 
 
-def _enum_column(enum_class: type[enum.Enum], name: str, nullable: bool = True):
+def _enum_column(
+    enum_class: type[enum.Enum],
+    name: str,
+    nullable: bool = True,
+    primary_key: bool = False,
+):
     return mapped_column(
         Enum(enum_class, name=name, values_callable=lambda e: [m.value for m in e]),
         nullable=nullable,
+        primary_key=primary_key,
     )
 
 
@@ -1189,6 +1195,47 @@ class OutfitGarment(Base):
     slot: Mapped[GarmentCategory] = _enum_column(
         GarmentCategory, "garment_category", nullable=False
     )
+
+
+class Look(Base):
+    """A saved outfit (migration 0044, #835): a name, optional tags and the
+    pieces in `LookGarment`. `last_applied_on` is the day the owner applied it,
+    not the day it was applied to. Listed by it, newest first."""
+
+    __tablename__ = "looks"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    occasion: Mapped[str | None] = mapped_column(String(20))
+    bike: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    note: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = _now_column()
+    last_applied_on: Mapped[date | None] = mapped_column(Date)
+
+
+class LookGarment(Base):
+    """A garment in a look, in its slot (migration 0044): one piece per slot.
+    A hard garment delete removes the slot (ON DELETE CASCADE)."""
+
+    __tablename__ = "look_garments"
+    __table_args__ = (
+        # The primary key leads with look_id; deleting a garment cascades here.
+        Index("ix_look_garments_garment", "garment_id"),
+    )
+
+    look_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("looks.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    slot: Mapped[GarmentCategory] = _enum_column(
+        GarmentCategory, "garment_category", nullable=False, primary_key=True
+    )
+    garment_id: Mapped[uuid.UUID] = _garment_fk()
 
 
 class Wear(Base):

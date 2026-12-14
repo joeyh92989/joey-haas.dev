@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
+from closet_looks_routes import create_closet_looks_router
 from closet_review_routes import create_closet_review_router
 from closet_routes import create_closet_router
 from closet_today_routes import create_closet_today_router
@@ -22,6 +23,7 @@ NO_MODEL = {
     ("get", "/api/closet/garments/{garment_id}/image"),
     ("delete", "/api/closet/feedback/{feedback_id}"),
     ("delete", "/api/closet/days/{day}"),
+    ("delete", "/api/closet/looks/{look_id}"),
 }
 
 GARMENT_KEYS = {
@@ -47,6 +49,7 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
         create_closet_router(factory),
         create_closet_today_router(factory),
         create_closet_review_router(factory),
+        create_closet_looks_router(factory),
     ):
         app.include_router(router)
     unpinned, seen = [], 0
@@ -68,7 +71,9 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # GET /whatif; and the weekly baseline job (#560): POST /jobs/week.
     # + laundry (#830): POST and DELETE /garments/{id}/hamper, POST /laundry,
     # POST /laundry/undo.
-    assert seen == 47
+    # + saved looks (#835): GET, POST /looks, GET, PATCH, DELETE /looks/{id}.
+    # The apply route (POST /plans/{day}/look) is counted: 53.
+    assert seen == 53
     assert unpinned == []
 
 

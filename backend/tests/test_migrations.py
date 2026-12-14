@@ -110,6 +110,7 @@ def _diff_against_models(connection) -> list:
     before_submissions = version is not None and version < "0041"
     before_hot_indexes = version is not None and version < "0042"
     before_revision = version is not None and version < "0043"
+    before_looks = version is not None and version < "0044"
     return [
         entry
         for entry in diff
@@ -132,7 +133,18 @@ def _diff_against_models(connection) -> list:
         and not (before_submissions and _is_submissions_addition(entry))
         and not (before_hot_indexes and _is_hot_index_addition(entry))
         and not (before_revision and _is_public_revision_addition(entry))
+        and not (before_looks and _is_looks_addition(entry))
     ]
+
+
+LOOK_TABLES = frozenset({"looks", "look_garments"})
+
+
+def _is_looks_addition(entry) -> bool:
+    """The autogenerate entries for 0044's two tables and their indexes."""
+    if entry[0] == "add_table":
+        return entry[1].name in LOOK_TABLES
+    return entry[0] == "add_index" and entry[1].table.name in LOOK_TABLES
 
 
 def _is_public_revision_addition(entry) -> bool:
@@ -3359,3 +3371,117 @@ async def test_0043_matches_the_trigger_ddl_attached_to_the_metadata(clean_datab
     assert migrated[0].strip() == created[0].strip()
     assert migrated[1] == created[1]
     assert len(migrated[1]) == 16
+
+
+# --- Revision 0044: saved looks (#835). --------------------------------------
+
+
+async def _look_objects(connection) -> tuple[int, int]:
+    """(tables, garment_category types) present."""
+    tables = await connection.scalar(
+        text(
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_name IN ('looks', 'look_garments')"
+        )
+    )
+    types = await connection.scalar(
+        text("SELECT count(*) FROM pg_type WHERE typname = 'garment_category'")
+    )
+    return tables, types
+
+
+@pytest.mark.asyncio
+async def test_0044_cycle_is_additive_cascades_and_leaves_the_enum_alone(
+    clean_database,
+):
+    assert _alembic("upgrade", "0043").returncode == 0
+    async with clean_database.connect() as connection:
+        columns_before = await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        )
+        tables_before = await connection.scalar(
+            text(
+                "SELECT count(*) FROM information_schema.tables "
+                "WHERE table_schema = 'public'"
+            )
+        )
+        assert await _look_objects(connection) == (0, 1)
+    up = _alembic("upgrade", "0044")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        assert await _look_objects(connection) == (2, 1)
+        # Additive: only the two tables, and no existing column changed.
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.tables "
+                    "WHERE table_schema = 'public'"
+                )
+            )
+            == tables_before + 2
+        )
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE table_name NOT IN ('looks', 'look_garments')"
+                )
+            )
+            == columns_before
+        )
+        garment = await connection.scalar(
+            text(
+                "INSERT INTO garments (id, seasons, tag_attempts, category, name) "
+                "VALUES (gen_random_uuid(), '{}', 0, 'top', 'Test top') RETURNING id"
+            )
+        )
+        look = await connection.scalar(
+            text(
+                "INSERT INTO looks (id, name) "
+                "VALUES (gen_random_uuid(), 'x') RETURNING id"
+            )
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO look_garments (look_id, slot, garment_id) "
+                "VALUES (:l, 'top', :g)"
+            ),
+            {"l": look, "g": garment},
+        )
+        row = (
+            await connection.execute(
+                text("SELECT bike, created_at, last_applied_on FROM looks")
+            )
+        ).one()
+        assert row.bike is False
+        assert row.created_at is not None
+        assert row.last_applied_on is None
+        # A hard garment delete drops that slot from the look (D1).
+        await connection.execute(text("DELETE FROM garments"))
+        assert await connection.scalar(text("SELECT count(*) FROM look_garments")) == 0
+        assert await connection.scalar(text("SELECT count(*) FROM looks")) == 1
+        await connection.execute(text("DELETE FROM looks"))
+    down = _alembic("downgrade", "0043")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        # The enum and every other table stay.
+        assert await _look_objects(connection) == (0, 1)
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.tables "
+                    "WHERE table_schema = 'public'"
+                )
+            )
+            == tables_before
+        )
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM information_schema.columns")
+            )
+            == columns_before
+        )
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr

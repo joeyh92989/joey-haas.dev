@@ -24,6 +24,7 @@ from analytics_routes import (
 from auth import admin_identity, create_auth_router
 from closet_fitcheck_routes import create_closet_fitcheck_router
 from closet_insights_routes import create_closet_insights_router
+from closet_looks_routes import create_closet_looks_router
 from closet_review_routes import create_closet_review_router
 from closet_routes import create_closet_router
 from closet_today_routes import create_closet_today_router
@@ -241,6 +242,8 @@ app.include_router(
 )
 # Insights: wear, price and plan figures, read-only, no model call (#839).
 app.include_router(create_closet_insights_router(session_factory))
+# Saved looks: list, save, edit and delete (#835); no model call.
+app.include_router(create_closet_looks_router(session_factory))
 # Fit check: a product link against the closet (#842); one photo tag call per
 # check, built per call, nothing written.
 app.include_router(
