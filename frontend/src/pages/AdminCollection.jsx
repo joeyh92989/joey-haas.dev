@@ -317,18 +317,17 @@ export default function AdminCollection() {
     // Both the API and the database sleep when idle, so a first load can wake
     // two services. Without this the page looks broken rather than slow.
     const timer = setTimeout(() => setSlow(true), 3000)
-    const seq = ++loadSeq.current
+    const seq = loadSeq
 
-    fetchItems()
-      .then((result) => {
-        if (seq !== loadSeq.current) return
-        setItems(result.items)
-        setStatus(result.status)
-      })
-      .finally(() => clearTimeout(timer))
+    // The mount read goes through load(), so a newer reload outranks it, and
+    // leaving the page invalidates whatever is still in flight.
+    load().finally(() => clearTimeout(timer))
 
-    return () => clearTimeout(timer)
-  }, [fetchItems])
+    return () => {
+      clearTimeout(timer)
+      seq.current += 1
+    }
+  }, [load])
 
   /**
    * Fills the form from a picked candidate, leaving the title editable.
@@ -409,17 +408,17 @@ export default function AdminCollection() {
             : `/api/items/${created.id}/refresh-metadata`
         await apiFetch(refresh, { method: 'POST' }).catch(() => {})
       }
+      setForm(EMPTY_FORM)
+      if (body.type === 'comic') setSavedComic(body.title)
+      else setSavedItem({ title: body.title, id: created?.id ?? null })
+      // Saving stays on until the shelf has the new row.
+      await load()
+      refreshItems?.()
     } catch {
       setError(ACTION_ERROR)
-      return
     } finally {
       setSaving(false)
     }
-    setForm(EMPTY_FORM)
-    if (body.type === 'comic') setSavedComic(body.title)
-    else setSavedItem({ title: body.title, id: created?.id ?? null })
-    await load()
-    refreshItems?.()
   }
 
   /**
@@ -596,13 +595,12 @@ export default function AdminCollection() {
         setError('Couldn’t change visibility.')
         return
       }
+      await load()
     } catch {
       setError(ACTION_ERROR)
-      return
     } finally {
       setBulkBusy(false)
     }
-    await load()
   }
 
   function toggleSelected(id) {
@@ -649,16 +647,15 @@ export default function AdminCollection() {
         )
         return
       }
+      setSelected(new Set())
+      setBulkPlatform('')
+      setBulkFormat('')
+      await load()
     } catch {
       setError(ACTION_ERROR)
-      return
     } finally {
       setBulkBusy(false)
     }
-    setSelected(new Set())
-    setBulkPlatform('')
-    setBulkFormat('')
-    await load()
   }
 
   /**
@@ -681,13 +678,12 @@ export default function AdminCollection() {
         return
       }
       setRefreshResult(await response.json())
+      await load()
     } catch {
       setError(ACTION_ERROR)
-      return
     } finally {
       setRefreshing(null)
     }
-    await load()
   }
 
   /** Deletes one row (after its confirm) and says which one went. */

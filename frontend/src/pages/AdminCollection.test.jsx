@@ -1913,3 +1913,60 @@ describe('AdminCollection look (#532 b)', () => {
     expect(box.closest('label').className).toContain('min-h-6')
   })
 })
+
+// Busy flags outlast the reload after a write (#955).
+describe('AdminCollection busy flags (#955)', () => {
+  /** An API whose second and later reads of the list wait on `release()`. */
+  function slowReloads() {
+    const gate = { release: null, reads: 0 }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        const method = options.method ?? 'GET'
+        const ok = (body) => ({ ok: true, status: 200, json: async () => body })
+        if (method === 'GET' && String(url).endsWith('/api/items')) {
+          gate.reads += 1
+          if (gate.reads > 1)
+            await new Promise((resolve) => {
+              gate.release = resolve
+            })
+          return ok(ITEMS)
+        }
+        return ok({ updated: 1, skipped: 0, failed: 0 })
+      }),
+    )
+    return gate
+  }
+
+  it('keeps Refresh game metadata disabled until the reload lands', async () => {
+    const gate = slowReloads()
+    await renderShelf()
+    const refresh = screen.getByRole('button', {
+      name: 'Refresh game metadata',
+    })
+    await userEvent.click(refresh)
+    await waitFor(() => expect(gate.release).toBeTypeOf('function'))
+    expect(
+      screen.getByRole('button', { name: adminCopy.comics.refreshing }),
+    ).toBeDisabled()
+    gate.release()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Refresh game metadata' }),
+      ).toBeEnabled(),
+    )
+  })
+
+  it('keeps Hide all disabled until the reload lands', async () => {
+    const gate = slowReloads()
+    await renderShelf()
+    const hide = screen.getByRole('button', {
+      name: adminCopy.collection.hideAll,
+    })
+    await userEvent.click(hide)
+    await waitFor(() => expect(gate.release).toBeTypeOf('function'))
+    expect(hide).toBeDisabled()
+    gate.release()
+    await waitFor(() => expect(hide).toBeEnabled())
+  })
+})
