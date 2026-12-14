@@ -74,6 +74,16 @@ def test_a_same_day_replay_then_finish_is_a_misclick():
     assert after == runs
 
 
+def test_a_caller_can_turn_the_misclick_rule_off():
+    # A logged watch (watch_log) is never a misclick: the same-day finish of a
+    # replay is a second finished run.
+    runs = walk("backlog", [("active", D1), ("finished", D2), ("active", TODAY)])
+    ops = pt.plan_transition(runs, "active", "finished", TODAY, undo_misclick=False)
+    after = pt.apply_plan(runs, ops)
+    assert pt.derive(after).times_completed == 2
+    assert after[-1].finished_on == TODAY
+
+
 def test_a_misclick_needs_the_same_outcome_today_unpaused_and_no_journal():
     runs = walk("backlog", [("active", D1), ("finished", D2), ("active", TODAY)])
     assert pt.is_misclick(runs, "finished", TODAY, False)
