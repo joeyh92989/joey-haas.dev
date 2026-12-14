@@ -51,7 +51,7 @@ import { useRoomCovers } from './useRoomCovers.js'
  * case's section. Without `onTarget` the room has no clickable places and a
  * case click selects.
  *
- * Lamp switch (#854): `lampOn` is the page's lamp state and `onLamp()` flips
+ * Lamp switch (#854): `lampOn` is the page's lamp state (always given with `onLamp`; the page derives it from the theme) and `onLamp()` flips
  * it. With `onLamp`, a Lamp toggle shows over the live canvas on every
  * viewport (`LampToggle`), and on a desktop a click on the lamp does the same
  * (`HitProxies`' action proxy); `RoomMotion` fades the light to `lampOn`.
@@ -88,7 +88,7 @@ export default function RoomScene({
   onWant = undefined,
   wantOpen = false,
   staged = false,
-  lampOn = undefined,
+  lampOn = false,
   onLamp = undefined,
 }) {
   const tokens = useThemeTokens()
@@ -227,7 +227,7 @@ export default function RoomScene({
         style={{ display: 'none' }}
         className="pointer-events-none absolute left-0 top-0 z-[5] max-w-[70%] overflow-hidden text-ellipsis whitespace-nowrap rounded-sm border border-border bg-background/90 px-2 py-0.5 font-sans [font-size:var(--fs-13)] text-foreground"
       />
-      {onLamp && <LampToggle on={lampOn ?? false} onToggle={onLamp} />}
+      {onLamp && <LampToggle on={lampOn} onToggle={onLamp} />}
       <RoomStageUi
         stage={stage}
         view={view}

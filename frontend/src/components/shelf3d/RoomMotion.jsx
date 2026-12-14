@@ -37,7 +37,8 @@ export default function RoomMotion({ theme, still, focus, lampOn }) {
   const canvas = useThree((s) => s.gl.domElement)
   const def = themeFor(theme)
   const [lights] = useState(createLightMotion)
-  const goal = (lampOn ?? lampDefault(def) === 1) ? 1 : 0
+  const themeOn = lampDefault(def) === 1
+  const goal = (lampOn ?? themeOn) ? 1 : 0
   // The fade position, 0..1; it starts at the goal, so there is no fade on first paint.
   const lamp = useRef(goal)
   // Built and disposed in the same effect, so StrictMode's setup, cleanup,
