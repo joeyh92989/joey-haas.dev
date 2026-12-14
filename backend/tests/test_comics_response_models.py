@@ -15,7 +15,7 @@ STATE_KEYS = {
 }  # fmt: skip
 RUN_KEYS = {
     "owned", "released", "missing", "state", "ongoing", "segments",
-    "owned_text", "read", "unread", "read_next",
+    "owned_text", "read", "unread", "read_next", "caught_up",
 }  # fmt: skip
 
 
