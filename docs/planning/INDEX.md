@@ -4,6 +4,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-14 | [Kitchen: public route wiring, prerender and launch (#1057)](2026-12-14-kitchen-launch-plan.md) | plan | active | #1057 | #910 |
 | 2026-12-14 | [Pyright ratchet: the disabled basic rules back on, three modules strict](2026-12-14-pyright-ratchet-design.md) | design | active | #1047 | #964 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
