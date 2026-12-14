@@ -41,7 +41,7 @@ describe('MobileNavSheet More group', () => {
       within(group)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Now', 'Stats', 'Daily game', 'Colophon'])
+    ).toEqual(['Now', 'Stats', 'Daily game', 'Kitchen', 'Colophon'])
     expect(screen.getAllByRole('navigation')).toHaveLength(1)
     const resume = screen.getByRole('link', { name: 'Resume (PDF)' })
     expect(

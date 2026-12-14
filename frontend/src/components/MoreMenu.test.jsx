@@ -31,7 +31,7 @@ describe('MoreMenu', () => {
       within(panel())
         .getAllByRole('link')
         .map((link) => link.querySelector('.t').textContent),
-    ).toEqual(['Now', 'Stats', 'Daily game', 'Colophon'])
+    ).toEqual(['Now', 'Stats', 'Daily game', 'Kitchen', 'Colophon'])
     fireEvent.click(button())
     expect(panel()).toHaveAttribute('hidden')
   })

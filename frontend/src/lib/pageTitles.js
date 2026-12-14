@@ -6,11 +6,13 @@
  * href (and the item id, for rows from before readable slugs). The server
  * stores paths without the trailing slash, so both sides
  * are compared without it. Year and month pages are not in the index; their
- * titles follow the pages' own (`YearInReview`, `MonthInReview`). Anything
+ * titles follow the pages' own (`YearInReview`, `MonthInReview`), and a
+ * recipe's comes from the recipe files. Anything
  * unknown falls back to the path.
  */
 import { useEffect, useState } from 'react'
 import { EDITION_NAME, ISSUE_NAME, PAGE_NAMES } from '../content/stats.js'
+import { recipeBySlug } from '../content/recipes.js'
 import { spine } from '../content/spine.js'
 import { monthName } from './monthInReview.js'
 import { loadIndex } from './searchIndex.js'
@@ -21,6 +23,8 @@ const YEAR = /^\/(?:shelf|spine)\/year\/(\d{4})$/
 const MONTH = /^\/(?:shelf|spine)\/journal\/(\d{4}-(?:0[1-9]|1[0-2]))$/
 // An item key is a readable slug (#479) or, in older rows, a uuid.
 const COMIC_PART = /^\/(?:shelf|spine)\/([^/]+)\/([^/]+)$/
+// A recipe page; its name comes from the recipe files, not the search index.
+const RECIPE = /^\/kitchen\/([^/]+)$/
 const BOOK = /^(?:vol|ed)-/
 const ISSUE = /^\d+$/
 
@@ -58,6 +62,11 @@ export function pageName(titles, path) {
   if (year) return `${year[1]} in review`
   const month = MONTH.exec(current)
   if (month) return `${monthName(month[1])} · ${spine.name}`
+  const recipe = RECIPE.exec(current)
+  if (recipe) {
+    const found = recipeBySlug(recipe[1])
+    if (found) return `${found.title} · Kitchen`
+  }
   const own = titles?.get(current)
   if (own) return own
   const part = COMIC_PART.exec(current)
