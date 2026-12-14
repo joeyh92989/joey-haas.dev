@@ -245,3 +245,16 @@ clear error. Extraneous packages are ignored. It runs `npm ls --depth=0 --json`,
 about a second. It is not part of CI, which installs with `npm ci` first.
 
 **Usage.** `cd frontend && npm run doctor`, before the local browser tests.
+
+## sync-print-tokens.mjs
+
+**What and why.** Paper is light whatever theme the visitor browses in, so
+`src/styles/print.css` needs the light palette under `@media print`. CSS cannot
+share one declaration block between a plain selector and a media query, so the
+block between the `BEGIN` and `END light tokens` markers in `print.css` is
+generated from `[data-theme='light']` in `src/styles/tokens.css` (#995).
+
+**When it runs.** By hand after a light token changes:
+`node scripts/sync-print-tokens.mjs`. `--check` exits 1 when `print.css` is
+stale; `sync-print-tokens.test.mjs` runs the same comparison, so a stale copy
+fails the suite and CI. It is not part of `npm run build`.

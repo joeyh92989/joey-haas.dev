@@ -22,8 +22,7 @@ const PRIMARY =
 const ROW =
   'flex min-h-11 items-center gap-3 py-1.5 text-foreground no-underline'
 // Only a row that is a link takes the hover wash and the focus ring.
-const ROW_LINK =
-  'hover:bg-(--accent-soft) focus-ring'
+const ROW_LINK = 'hover:bg-(--accent-soft) focus-ring'
 
 /** Whether a key press came from a field that takes text (Escape is the field's). */
 function inTextField(target) {

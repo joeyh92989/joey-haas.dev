@@ -55,6 +55,8 @@ reduced-motion block in `base.css` is `!important` in `base`, so it beats an
 3. `print.css`: `@page` and `@media print`, last so paper wins over the rules
    above it in `base` (it still loses to a screen utility on the same element,
    as it always did).
+   Its light-token block is generated from `tokens.css` by
+   `scripts/sync-print-tokens.mjs` (#995); a test fails when it is stale.
 
 Tests that read the CSS as text use `src/testing/readCss.js`, which lists the
 same files, and `src/tailwindSetup.test.js` pins the layer line and the import

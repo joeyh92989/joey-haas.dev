@@ -22,8 +22,9 @@
  * --accent-text is the same hue raised in lightness in dark, because the
  * table's #f7a391 is only 3.49 on its own card. --ok-text and --warn-text do
  * the same for --ok and --warn. The ratios are recorded beside each token. The
- * palette is written three times (:root, [data-theme='light'] and the print
- * block in styles/print.css): change all three together.
+ * palette is written in :root and [data-theme='light']; the print
+ * block in styles/print.css is generated from the light block by
+ * scripts/sync-print-tokens.mjs (run it after a light token changes).
  */
 :root {
   /* The opaque stop of a mask-image gradient: only its alpha is read, so it

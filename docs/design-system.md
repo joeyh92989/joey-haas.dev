@@ -515,6 +515,10 @@ rest of the naming rules.
 | A collected edition | Trade, Omnibus, … (its kind) | the same | |
 | Future types | Film & TV, Board games | the same | A type gets a tab, a chip or an admin page only once it has rows. |
 
+In code, a class module is `components/<area>Classes.js` (camelCase, one per
+area; `frontend/CLAUDE.md` has the rules), and the paper palette in
+`styles/print.css` is generated from `tokens.css`.
+
 ## The twin rule
 
 Each public type page has an admin twin with the same name, and the twin's

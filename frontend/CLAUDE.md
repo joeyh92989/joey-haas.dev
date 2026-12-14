@@ -40,6 +40,15 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   `*Classes.js` module by name. Phone tap targets and the
   focus ring are the `tap-phone`, `tap-tablet` and `focus-ring` utilities
   (`styles/utilities.css`), not repeated strings.
+  Class modules are named `<area>Classes.js` in camelCase, with no `-classes`
+  spelling (#995); `classCollisions.test.js` and `check-entry-chunk.mjs` find
+  them by that suffix, so a differently named file is not scanned. A module
+  holds one area: add a constant to the module that already draws that
+  page rather than a new 10-line file, and put what a public and an admin page
+  both need in `sharedClasses.js`, never an admin module. The same constant
+  name in two modules means two different looks (`PANEL`, `TABLE`, `TH`);
+  say which in its doc line. The paper palette in `styles/print.css` is
+  generated from `tokens.css` (`node scripts/sync-print-tokens.mjs`).
 - `Sheet` is the one modal dialog shell: a native `<dialog>` opened with
   `showModal()`, focus moved in and back out, Escape and a backdrop press
   routed through `onClose`, and `canClose` to refuse a close (sync only). It
