@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-14
+
+- [Kitchen](/kitchen): a small recipe box. Each recipe scales to half or double, switches between imperial and metric, and has a cook mode that keeps the screen awake and lets you tick off the steps as you go. It prints cleanly too. Find it under More and in the footer.
+
 ## 2026-12-11
 
 - [Games](/shelf/games): a "Recommend a game" form above the list. Tell me what to play next, with your name and a line on why if you like. It goes to me, and nothing shows on the site.

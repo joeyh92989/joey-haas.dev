@@ -470,7 +470,7 @@ series page; an issue or book page says plainly that Comic Vine has none.
 
 ## Kitchen
 
-(#1056, 14 Dec 2026.) The recipe box at `/kitchen` (routes arrive with #1057). Both pages sit in the 45rem
+(#1056, 14 Dec 2026.) The recipe box at `/kitchen` (public since #1057, reached from More and the footer). Both pages sit in the 45rem
 reading column: a recipe is read and cooked from, not browsed in a grid.
 
 - **The index** is a List page without an area band (`SpineHeader` is the shelf's alone): `PageHeader` with no
@@ -512,7 +512,7 @@ line length is unchanged.
 
 One masthead on every public route: Home, About, Projects, My Shelf, then
 **More**, a disclosure button that
-opens a panel of Now, Stats, Daily game and Colophon. The list lives in one place,
+opens a panel of Now, Stats, Daily game, Kitchen and Colophon. The list lives in one place,
 `lib/navMore.js` (`moreItems`), and feeds both the desktop panel and the
 phone sheet's More group, so a new public page is added there. More is
 underlined when the route is one of its pages, except Daily game, a My Shelf
@@ -746,6 +746,8 @@ it up).
 | `/about`, `/projects`, `/now`, `/colophon` | About, Projects, Now, Colophon | prose | live |
 | `/stats` | Stats | list | live |
 | `/daily` | Daily game | tool | live |
+| `/kitchen` | Kitchen (recipe index, `?tag=`) | list | live |
+| `/kitchen/:slug` | Recipe (scale, units, Cook mode) | detail | live |
 | `/shelf` | redirect to `/shelf/games` until the grouped Shelf page exists | — | live |
 | `/shelf/games` | Games (Owned and Want list tabs, `?show=want`) | list | live |
 | `/shelf/comics` | Comics | list | live |
