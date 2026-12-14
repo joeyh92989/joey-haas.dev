@@ -48,3 +48,15 @@ first code under `src/features/`, so the #1075 guards see it.
 ## Second opinion
 
 Gemini plan gate: skipped, quota (five-hour quota spent until about 01:36Z). Opus and /code-review are the gates.
+
+## Finish review
+
+- **Opus:** no change in behaviour, nothing Critical or Important. Minor, done: an AdminComic test for a refused
+  comics refresh ("Linked, but…"; AdminItem already had one), `relink.test.js` pins the header and that bodies are
+  read only on the `refresh` outcome, `linked` typed.
+- **/code-review high:** no regression; nits. Done: the page comments point at `relinkRecord` instead of repeating
+  it, a README for `features/shelf/admin/`, and `done` is documented as an unread response (AdminComic never reads
+  it, so parsing it in the helper would add a read). Left as is: the JSON compare treats `NaN` as `null`, which both
+  pages did before (pre-existing; `toPayload` owns the number). The comic refresh route is already pinned by the
+  existing AdminComic relink test.
+- **Gemini final:** skipped, quota.

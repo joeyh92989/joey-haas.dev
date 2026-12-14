@@ -317,9 +317,9 @@ export default function AdminComic() {
   }
 
   /**
-   * Points the series at a different Comic Vine volume and re-fetches it:
-   * the link first, then the refresh route, so the browser never assembles
-   * metadata it cannot verify. A failed refresh keeps the link.
+   * Points the series at a different Comic Vine volume and re-fetches it
+   * (the two requests and why: `relinkRecord`). A failed refresh keeps the
+   * link.
    */
   async function relink(candidate) {
     if (relinking) return

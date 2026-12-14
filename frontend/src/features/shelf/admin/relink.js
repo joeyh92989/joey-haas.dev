@@ -23,10 +23,11 @@ import { apiFetch } from '../../../lib/api.js'
  * }} options
  * @returns {Promise<
  *   | {step: 'link'}
- *   | {step: 'refresh', linked: any}
+ *   | {step: 'refresh', linked: Record<string, unknown>}
  *   | {step: 'done', refreshed: Response}
- * >} `link`: the link was refused. `refresh`: linked (the PATCH's item), but
- *   the refresh was refused. `done`: the refresh's response.
+ * >} `link`: the link was refused. `refresh`: linked (the PATCH's item, read
+ *   here), but the refresh was refused. `done`: the refresh's response, body
+ *   unread: AdminItem reads it, AdminComic re-reads the row instead.
  */
 export async function relinkRecord(id, { type, candidate, refreshPath }) {
   const linked = await apiFetch(`/api/items/${id}`, {

@@ -401,17 +401,10 @@ export default function AdminItem() {
   }
 
   /**
-   * Points the item at a different source record and re-fetches its metadata.
-   *
-   * Two requests on purpose. The PATCH stores the link; the refresh route
-   * re-fetches cover, creator and the snapshot server-side, so the browser
-   * never assembles metadata it cannot verify — the same rule the import path
-   * follows. It also leaves the title alone, so a hand-corrected title
-   * survives a re-link.
-   *
-   * A failed refresh is reported but not rolled back: the link is right even
-   * when enrichment is briefly unavailable, and refresh-metadata can be
-   * retried.
+   * Points the item at a different source record and re-fetches its metadata
+   * (the two requests and why: `relinkRecord`). refresh-metadata leaves the
+   * title alone, so a hand-corrected title survives a re-link. A failed
+   * refresh is reported but not rolled back, and can be retried.
    */
   async function relink(candidate) {
     if (relinking) return
