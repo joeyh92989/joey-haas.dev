@@ -36,14 +36,12 @@ from comics import (
     MAX_ISSUE,
     MarkRefused,
     MarksResult,
-    RangeError,
     comic_snapshot,
     expand,
     format_ranges,
     held_ranges,
     load_holds,
     load_holds_many,
-    mark_mismatches,
     owned_set,
     parse_ranges,
     plan_mark_range,
@@ -56,7 +54,6 @@ from comics import (
     volume_reads,
 )
 from comics_schemas import (
-    BackfillOut,
     ComicsStatusOut,
     ComicStateOut,
     ContentsParseIn,
@@ -722,66 +719,6 @@ def create_comics_router(
                 held=held_ranges(holds),
                 holds=holds,
             ),
-        }
-
-    @router.post("/marks/backfill", response_model=BackfillOut)
-    async def backfill_marks(
-        session: AsyncSession = Depends(get_session),
-    ) -> dict:
-        """Runs `sync_marks` on every comic row (the issue marks of 5b), run
-        once after the deploy; idempotent, so a second run changes nothing.
-
-        Derives only from what each row already records. Answers the parity
-        check: `mismatches` lists series whose stored marks still disagree
-        with their ranges (empty when the two agree), `errors` the series
-        whose stored ranges would not parse (left unmarked, the rest done).
-        Not a job route: it is run by hand, signed in."""
-        items = (
-            await session.scalars(
-                select(Item).where(Item.type == ItemType.COMIC).order_by(Item.title)
-            )
-        ).all()
-        total = MarksResult()
-        mismatches: list[dict] = []
-        errors: list[dict] = []
-        for item in items:
-            try:
-                async with session.begin_nested():
-                    total += await sync_marks(session, item)
-            except RangeError as error:
-                errors.append(
-                    {"id": str(item.id), "title": item.title, "error": str(error)}
-                )
-                continue
-            rows = (
-                await session.execute(
-                    select(
-                        ComicIssue.number,
-                        ComicIssue.owned,
-                        ComicIssue.read,
-                        ComicIssue.skipped,
-                    ).where(ComicIssue.item_id == item.id)
-                )
-            ).all()
-            wrong = mark_mismatches(
-                [tuple(r) for r in rows],
-                item.issues_owned,
-                item.issues_skipped,
-                held_ranges(await load_holds(session, item.id)),
-                item.read_to,
-            )
-            if wrong:
-                mismatches.append(
-                    {"id": str(item.id), "title": item.title, "numbers": wrong}
-                )
-        await session.commit()
-        return {
-            "series": len(items),
-            "rows_marked": total.rows_marked,
-            "stubs_added": total.stubs_added,
-            "rows_changed": total.rows_changed,
-            "mismatches": mismatches,
-            "errors": errors,
         }
 
     async def _record_run(session: AsyncSession, run_id, **fields) -> None:

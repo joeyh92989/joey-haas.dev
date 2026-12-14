@@ -230,12 +230,6 @@ def _title_words(text: object) -> list[str]:
     return re.sub(r"[\W_]+", " ", plain).split()
 
 
-def title_core(text: object) -> str:
-    """A book's title with its volume and format words removed (see
-    `FORMAT_WORDS`) and trailing numbers and number words removed."""
-    return title_stages(text)[-1]
-
-
 def title_stages(text: object) -> list[str]:
     """The title with format words removed, then with each trailing number
     word or numeral removed in turn, so a series that itself ends in a number
@@ -382,16 +376,6 @@ def volume_reads(holds: Iterable[VolumeHold] | None) -> set[int]:
     )
 
 
-def holds_covering(holds: Iterable[VolumeHold] | None, number: int) -> list[dict]:
-    """`{slug, label}` of every owned volume whose linked ranges cover the
-    number, in the holds' order."""
-    return [
-        {"slug": hold.slug, "label": hold.label}
-        for hold in holds or []
-        if hold.owned and any(low <= number <= high for low, high in hold.ranges)
-    ]
-
-
 def volume_counts(
     holds: Iterable[VolumeHold] | None,
     read_numbers: Iterable[int],
@@ -507,14 +491,6 @@ async def load_holds(session: AsyncSession, item_id: object) -> list[VolumeHold]
     """Every volume that can hold issues of this row: its own, and any other
     title's volume with a collects entry linked to it. One query."""
     return (await load_holds_many(session, [item_id]))[item_id]
-
-
-async def held_through(
-    session: AsyncSession, item_id: object, number: int
-) -> list[dict]:
-    """`{slug, label}` of the owned volumes that cover issue `number` of this
-    row (pure data; the issue page's "Also in" reads it, #332)."""
-    return holds_covering(await load_holds(session, item_id), number)
 
 
 # --- Writes ------------------------------------------------------------------

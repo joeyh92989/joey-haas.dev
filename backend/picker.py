@@ -625,20 +625,6 @@ def next_diverse(
     return None
 
 
-def diversify(
-    ranked: list[Scored], count: int, last_facets: frozenset[str]
-) -> list[Scored]:
-    """Up to `count` picks: the best, then each next best that keeps them
-    diverse (next_diverse)."""
-    chosen: list[Scored] = []
-    while len(chosen) < count:
-        entry = next_diverse(ranked, chosen, last_facets)
-        if entry is None:
-            break
-        chosen.append(entry)
-    return chosen
-
-
 def _month(value: date) -> str:
     return value.strftime("%B %Y")
 

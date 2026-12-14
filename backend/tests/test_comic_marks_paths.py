@@ -7,7 +7,8 @@ from datetime import date
 import pytest
 from sqlalchemy import select
 
-from models import ComicIssue, Item, OwnedFormat
+from comics import sync_marks
+from models import ComicIssue, Item, ItemType, OwnedFormat
 from sources.comicvine import CvIssue
 from tests.test_comics_routes import FakeComicVine
 from tests.test_comics_routes import _seed as seed_comic
@@ -29,6 +30,17 @@ async def marks(factory, item_id) -> dict[int, tuple[bool, bool, bool]]:
             .order_by(ComicIssue.number)
         )
         return {r.number: (r.owned, r.read, r.skipped) for r in rows}
+
+
+async def sync_all_marks(factory) -> None:
+    """What the retired one-shot backfill did, for tests that seed rows
+    directly: `sync_marks` on every comic."""
+    async with factory() as session:
+        for item in await session.scalars(
+            select(Item).where(Item.type == ItemType.COMIC)
+        ):
+            await sync_marks(session, item)
+        await session.commit()
 
 
 def _comic(**fields) -> dict:

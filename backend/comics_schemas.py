@@ -170,29 +170,6 @@ class WallOut(BaseModel):
     comic: PublicComicDetail
 
 
-class BackfillMismatchOut(BaseModel):
-    id: str
-    title: str
-    numbers: list[int]
-
-
-class BackfillErrorOut(BaseModel):
-    id: str
-    title: str
-    error: str
-
-
-class BackfillOut(BaseModel):
-    """`POST /marks/backfill`."""
-
-    series: int
-    rows_marked: int
-    stubs_added: int
-    rows_changed: int
-    mismatches: list[BackfillMismatchOut]
-    errors: list[BackfillErrorOut]
-
-
 class RefreshErrorOut(BaseModel):
     item_id: str
     title: str
