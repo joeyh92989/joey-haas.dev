@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js'
-import { NOT_FOUND_PATH, routePaths } from './routes.js'
+import { NOT_FOUND_PATH, routePaths, sampleRecipe } from './routes.js'
 
 const THEMES = ['light', 'dark']
 
@@ -24,6 +24,33 @@ for (const path of routePaths()) {
       expect(errors).toEqual([])
     })
   }
+}
+
+// A recipe page renders its recipe, not the Not found page an unknown slug
+// gets (which would pass the h1 check above).
+for (const theme of THEMES) {
+  test(`a recipe page renders its recipe (${theme})`, async ({
+    page,
+    openRoute,
+  }, testInfo) => {
+    const recipe = sampleRecipe()
+    const { response, errors } = await openRoute(recipe.path, theme)
+    expect(response.status()).toBeLessThan(400)
+    await expect(
+      page.getByRole('heading', { level: 1, name: recipe.title }),
+    ).toBeVisible()
+    await expect(page).toHaveTitle(`${recipe.title} · Kitchen · Joey Haas`)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    if (testInfo.project.name === 'phone') {
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      )
+      expect(overflow).toBeLessThanOrEqual(1)
+    }
+    expect(errors).toEqual([])
+  })
 }
 
 // An unknown path may come back as 404 (or as the SPA shell, per host); what

@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.js'
 
 // The masthead's More (desktop) and the phone sheet's More group (#471):
-// Now, Stats, Daily game and Colophon are reachable from the menu.
+// Now, Stats, Daily game, Kitchen and Colophon are reachable from the menu.
 
 test('More opens from the masthead and reaches Stats', async ({
   page,
@@ -29,7 +29,7 @@ test('Menu on a phone lists the More group', async ({
   await page.getByRole('button', { name: 'Menu' }).click()
   const group = page.getByRole('group', { name: 'More' })
   await expect(group).toBeVisible()
-  for (const name of ['Now', 'Stats', 'Daily game', 'Colophon']) {
+  for (const name of ['Now', 'Stats', 'Daily game', 'Kitchen', 'Colophon']) {
     await expect(group.getByRole('link', { name })).toBeVisible()
   }
   await group.getByRole('link', { name: 'Stats' }).click()

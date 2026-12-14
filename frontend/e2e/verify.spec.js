@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test, expect } from './fixtures.js'
+import { sampleRecipe } from './routes.js'
 
 const PHONE = { width: 400, height: 800 }
 const DESKTOP = { width: 1280, height: 800 }
@@ -38,6 +39,8 @@ test.describe('tap targets at 400px (#276)', () => {
     '/shelf/comics',
     '/shelf/how',
     '/projects',
+    '/kitchen',
+    sampleRecipe().path,
   ]
 
   for (const path of pages) {
@@ -49,6 +52,11 @@ test.describe('tap targets at 400px (#276)', () => {
       await openRoute(path, 'dark')
       if (path === '/shelf/games')
         await expect(page.locator('.chip').first()).toBeVisible()
+      // Lazy pages: measure the page, not RootLayout's loading line.
+      if (path.startsWith('/kitchen')) {
+        await expect(page.locator('h1').first()).toBeVisible()
+        await expect(page.locator('[data-route-loading]')).toHaveCount(0)
+      }
       const small = await page.evaluate((floor) => {
         const sel =
           'header a, header button, nav a, nav button, .hero-actions a, .chip, button, .shelf-links a, .section-head a, .project-links a, .spine-tabs a'
@@ -72,6 +80,25 @@ test.describe('tap targets at 400px (#276)', () => {
       expect(small).toEqual([])
     })
   }
+})
+
+test('Cook mode rows and Start over are at least 44px high at 400px (#1057)', async ({
+  page,
+  openRoute,
+}) => {
+  await page.setViewportSize(PHONE)
+  await openRoute(sampleRecipe().path, 'dark')
+  await page.getByRole('button', { name: 'Cook mode' }).click()
+  await page.getByRole('checkbox').first().check()
+  const rows = await page.$$eval('.kitchen-step label', (labels) =>
+    labels.map((el) => el.getBoundingClientRect().height),
+  )
+  expect(rows.length).toBeGreaterThan(0)
+  expect(rows.filter((h) => h < 44)).toEqual([])
+  const startOver = page.getByRole('button', { name: 'Start over' })
+  await expect(startOver).toHaveCount(1)
+  const box = await startOver.boundingBox()
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
 })
 
 test.describe('no sideways scroll at 390px (#475, #482)', () => {

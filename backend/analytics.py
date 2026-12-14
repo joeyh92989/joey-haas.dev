@@ -66,6 +66,7 @@ _EXACT_PATHS = frozenset(
         "/colophon",
         "/stats",
         "/daily",
+        "/kitchen",
         "/shelf",
         "/shelf/comics",
         "/shelf/games",
@@ -99,6 +100,8 @@ _PATTERNS = (
     re.compile(rf"/shelf/{_ITEM_KEY}/{_ITEM_PART}"),
     # A list page (/shelf/lists/<slug>, #769): `lists` is a reserved item slug.
     re.compile(r"/shelf/lists/[a-z0-9]+(?:-[a-z0-9]+)*"),
+    # A recipe page (/kitchen/<slug>, #1057): the recipe file's slug grammar.
+    re.compile(r"/kitchen/[a-z0-9]+(?:-[a-z0-9]+)*"),
     re.compile(r"/shelf/year/\d{4}"),
     re.compile(r"/shelf/journal/\d{4}-\d{2}"),
 )

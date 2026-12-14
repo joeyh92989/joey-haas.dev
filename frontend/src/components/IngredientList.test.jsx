@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom'
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { recipeBySlug } from '../content/kitchen.js'
+import { recipeBySlug } from '../content/recipes.js'
 import { axeViolations } from '../lib/axe.test-util.js'
 import IngredientList from './IngredientList.jsx'
 

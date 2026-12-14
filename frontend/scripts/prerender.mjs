@@ -38,6 +38,7 @@ import {
 } from './prerender-lib.mjs'
 import { spine } from '../src/content/spine.js'
 import { parseChangelog } from '../src/lib/changelog.js'
+import { validateRecipe } from '../src/lib/recipeSchema.js'
 import { hiddenPathsFor } from '../src/lib/snapshotPresence.js'
 import { snapshotPresence } from './snapshot-presence.mjs'
 
@@ -77,6 +78,29 @@ async function write(route, html) {
   await fs.writeFile(file, html, 'utf8')
 }
 
+/**
+ * The recipe files the /kitchen pages are built from (the app reads them with
+ * import.meta.glob, which Node lacks). Committed content, not a snapshot: a
+ * file that does not parse or validate fails the build.
+ */
+async function readRecipes() {
+  const dir = path.join(here, '..', 'src', 'content', 'recipes')
+  const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.json'))
+  return Promise.all(
+    files.sort().map(async (f) => {
+      const recipe = JSON.parse(await fs.readFile(path.join(dir, f), 'utf8'))
+      // A recipe the app would refuse would also get no head: fail here.
+      const errors = validateRecipe(recipe)
+      if (errors.length > 0) {
+        throw new Error(
+          `prerender: ${f} is not a valid recipe: ${errors.join('; ')}`,
+        )
+      }
+      return recipe
+    }),
+  )
+}
+
 const shell = await fs.readFile(path.join(dist, 'index.html'), 'utf8')
 const items = await readList('items.json', 'item pages')
 const comicIssues = await readList('comic-issues.json', 'issue pages')
@@ -91,6 +115,7 @@ const routes = publicRoutes({
   items,
   comicIssues,
   lists,
+  recipes: await readRecipes(),
   // An empty page stays routable but is noindex and out of the sitemap.
   hidden: hiddenPathsFor(snapshotPresence(path.join(dist, 'snapshot'))),
 })

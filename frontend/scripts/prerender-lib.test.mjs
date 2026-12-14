@@ -37,6 +37,16 @@ const ITEM = {
 
 const routeAt = (routes, at) => routes.find((route) => route.path === at)
 
+// The committed recipe files, as prerender.mjs reads them.
+const RECIPE_DIR = path.join(here, '..', 'src', 'content', 'recipes')
+const RECIPES = fs
+  .readdirSync(RECIPE_DIR)
+  .filter((file) => file.endsWith('.json'))
+  .sort()
+  .map((file) =>
+    JSON.parse(fs.readFileSync(path.join(RECIPE_DIR, file), 'utf8')),
+  )
+
 describe('item pages by slug (#479)', () => {
   const slugged = { ...ITEM, slug: 'hades-ii' }
   const routes = publicRoutes({ items: [slugged] })
@@ -143,6 +153,31 @@ describe('publicRoutes', () => {
     ).toHaveLength(2)
   })
 
+  it('writes a slash-form head for each recipe, on the catch-all', () => {
+    const withRecipes = publicRoutes({
+      items: [],
+      recipes: [
+        { slug: 'chili', title: 'Chili', summary: 'A pot of chili.' },
+        { slug: 'plain', title: 'Plain' },
+        { title: 'No slug' },
+      ],
+    })
+    const chili = routeAt(withRecipes, '/kitchen/chili')
+    expect(chili.title).toBe('Chili · Kitchen · Joey Haas')
+    expect(chili.description).toBe('A pot of chili.')
+    expect(chili.slash).toBe(true)
+    expect(routeUrl(chili)).toBe('https://joey-haas.dev/kitchen/chili/')
+    expect(routeAt(withRecipes, '/kitchen/plain').description).toContain(
+      'Plain',
+    )
+    expect(
+      withRecipes.filter((route) => route.path.startsWith('/kitchen/')),
+    ).toHaveLength(2)
+    expect(sitemap(withRecipes)).toContain(
+      '<loc>https://joey-haas.dev/kitchen/chili/</loc>',
+    )
+  })
+
   it('lists the static pages and the items', () => {
     expect(routes.map((route) => route.path)).toEqual([
       '/',
@@ -161,6 +196,7 @@ describe('publicRoutes', () => {
       '/colophon',
       '/stats',
       '/daily',
+      '/kitchen',
       `/shelf/${ITEM.id}`,
     ])
   })
@@ -218,7 +254,7 @@ describe('publicRoutes', () => {
 
   it('leaves out items without an id', () => {
     const bare = publicRoutes({ items: [{ title: 'No id' }] })
-    expect(bare).toHaveLength(16)
+    expect(bare).toHaveLength(17)
   })
 })
 
@@ -618,7 +654,7 @@ describe('noindex, sitemap and robots', () => {
 
   it('lists every route', () => {
     const xml = sitemap(publicRoutes({ items: [ITEM] }))
-    expect(xml.match(/<url>/g)).toHaveLength(16)
+    expect(xml.match(/<url>/g)).toHaveLength(17)
     expect(xml).toContain('<loc>https://joey-haas.dev/about</loc>')
   })
 })
@@ -767,6 +803,7 @@ describe('render.yaml rewrites', () => {
   ].map(([, source, destination]) => ({ source, destination }))
   const built = publicRoutes({
     items: [],
+    recipes: RECIPES,
     comicIssues: [
       {
         item_id: 'abc',
@@ -783,7 +820,7 @@ describe('render.yaml rewrites', () => {
       },
     ],
   })
-  // Slash pages (item, year, month, issue, volume) stay on the catch-all.
+  // Slash pages (item, year, month, issue, volume, recipe) stay on the catch-all.
   const pages = [...built, ...legacyRoutes(built)]
     .filter((route) => !route.slash)
     .map((route) => route.path)
@@ -980,7 +1017,9 @@ describe('the audit fixes (#266 #267 #268 #269 #290)', () => {
   it('never ends a description mid-clause', () => {
     const routes = publicRoutes({
       items: [ITEM],
+      recipes: RECIPES,
     })
+    expect(routeAt(routes, `/kitchen/${RECIPES[0].slug}`)).toBeDefined()
     for (const route of routes) {
       expect(route.description, route.path).toMatch(/[.!?”’)]$/)
     }

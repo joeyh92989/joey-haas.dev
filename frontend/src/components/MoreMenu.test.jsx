@@ -31,7 +31,7 @@ describe('MoreMenu', () => {
       within(panel())
         .getAllByRole('link')
         .map((link) => link.querySelector('.t').textContent),
-    ).toEqual(['Now', 'Stats', 'Daily game', 'Colophon'])
+    ).toEqual(['Now', 'Stats', 'Daily game', 'Kitchen', 'Colophon'])
     fireEvent.click(button())
     expect(panel()).toHaveAttribute('hidden')
   })
@@ -76,6 +76,15 @@ describe('MoreMenu', () => {
     expect(
       within(panel()).getByRole('link', { name: /Now/ }),
     ).not.toHaveAttribute('aria-current')
+  })
+
+  it('underlines More and marks Kitchen on a recipe page under it', () => {
+    renderAt('/kitchen/cast-iron-skillet-cornbread/')
+    open()
+    expect(button()).toHaveClass('active')
+    expect(
+      within(panel()).getByRole('link', { name: /Kitchen/ }),
+    ).toHaveAttribute('aria-current', 'page')
   })
 
   it('leaves More plain elsewhere', () => {

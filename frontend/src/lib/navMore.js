@@ -1,5 +1,6 @@
 // @ts-check
 import { daily } from '../content/daily.js'
+import { kitchen } from '../content/kitchen.js'
 
 /**
  * The pages under the masthead's More: one list that feeds the desktop panel
@@ -31,6 +32,11 @@ export function moreItems() {
       label: 'Daily game',
       desc: 'One small game a day',
       underlinesMore: false,
+    },
+    {
+      to: kitchen.path,
+      label: kitchen.title,
+      desc: 'Recipes I cook at home',
     },
     {
       to: '/colophon',

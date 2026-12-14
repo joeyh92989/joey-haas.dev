@@ -23,6 +23,10 @@ describe('SiteFooter', () => {
       'href',
       '/now',
     )
+    expect(footer.getByRole('link', { name: 'Kitchen' })).toHaveAttribute(
+      'href',
+      '/kitchen',
+    )
     expect(footer.getByRole('link', { name: 'Colophon' })).toHaveAttribute(
       'href',
       '/colophon',
@@ -63,6 +67,8 @@ describe('SiteFooter', () => {
       .getByRole('contentinfo')
       .querySelector('.footer-credit')
     expect(within(credit).queryByRole('link', { name: 'Denver' })).toBeNull()
-    expect(credit.textContent).toMatch(/Daily game · Colophon · Stats$/)
+    expect(credit.textContent).toMatch(
+      /Daily game · Kitchen · Colophon · Stats$/,
+    )
   })
 })

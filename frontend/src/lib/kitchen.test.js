@@ -10,7 +10,7 @@ import {
   unitWord,
   yieldWord,
 } from './kitchen.js'
-import { recipes } from '../content/kitchen.js'
+import { recipes } from '../content/recipes.js'
 
 describe('tagWord', () => {
   it('spaces hyphens and capitalises the first letter', () => {

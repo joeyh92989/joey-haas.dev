@@ -24,6 +24,14 @@ const titles = titleLookup([
 ])
 
 describe('pageName', () => {
+  it('names /kitchen and a recipe page by the recipe title', () => {
+    expect(pageName(null, '/kitchen')).toBe('Kitchen')
+    expect(pageName(null, '/kitchen/cast-iron-skillet-cornbread')).toBe(
+      'Cast-Iron Skillet Cornbread · Kitchen',
+    )
+    expect(pageName(null, '/kitchen/gone')).toBe('/kitchen/gone')
+  })
+
   it('names an item by its title, matching the slash-less server path', () => {
     expect(pageName(titles, `/shelf/${ID}`)).toBe('Hades')
   })

@@ -1,25 +1,15 @@
 /**
- * Words and data for the /kitchen pages: the recipe list (every JSON file
- * in ./recipes, sorted by title) and the page copy.
+ * Words for the /kitchen pages. The recipe list is in ./recipes.js: it uses
+ * Vite's import.meta.glob, and this module is also read in plain Node by the
+ * prerender (through pages.js), where that does not exist.
  */
-const modules = import.meta.glob('./recipes/*.json', {
-  eager: true,
-  import: 'default',
-})
-
-export const recipes = Object.values(modules).sort((a, b) =>
-  a.title.localeCompare(b.title),
-)
-
-/** @param {string} slug */
-export function recipeBySlug(slug) {
-  return recipes.find((r) => r.slug === slug)
-}
-
 export const kitchen = {
+  path: '/kitchen',
   title: 'Kitchen',
   lede: 'Recipes I cook at home, scaled and converted on the page.',
   headTitle: 'Kitchen · Joey Haas',
+  description:
+    'Recipes Joey Haas cooks at home, scaled and converted on the page, with a cook mode that ticks off the steps.',
   recipeHeadTitle: (/** @type {string} */ title) =>
     `${title} · Kitchen · Joey Haas`,
   breadcrumbRoot: 'Kitchen',
