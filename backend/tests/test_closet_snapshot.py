@@ -1001,6 +1001,37 @@ async def test_a_wore_after_the_load_keeps_a_day_from_being_deleted(
     assert await row_on(sessionmaker_for_test, 1) is None  # no wore: deleted
 
 
+async def test_make_week_reports_a_row_worn_while_its_delete_was_declined(
+    sessionmaker_for_test, monkeypatch
+):
+    """#1123: the delete spares a row worn after the snapshot, and the response
+    says what the day is now (worn, with the wore's body), not projected with no
+    lead."""
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 2)
+    async with sessionmaker_for_test() as session:  # nothing fits any more
+        await session.execute(update(Garment).values(status=GarmentStatus.PACKED))
+        await session.commit()
+    worn: list[str] = []
+
+    async def wore():
+        worn.extend(await wear_it(sessionmaker_for_test, 0))
+
+    after_load(monkeypatch, wore)
+    async with edit_client(sessionmaker_for_test) as client:
+        response = await week(client, 0, 2)
+    assert response.status_code == 200
+    days = response.json()["days"]
+    kept = await row_on(sessionmaker_for_test, 0)
+    assert kept is not None and kept.state == OutfitPlanState.WORN
+    assert days[0]["state"] == "worn"
+    assert days[0]["plan"] == kept.body
+    assert days[0]["plan"]["worn_garments"] == worn
+    assert days[1]["state"] == "projected"  # no wore: deleted, no lead
+    assert days[1]["plan"]["lead"] is None
+
+
 @pytest.mark.parametrize("mode", ["replace", "fill", "redo"])
 async def test_the_snapshot_holds_the_rows_the_run_wrote(
     sessionmaker_for_test, monkeypatch, mode

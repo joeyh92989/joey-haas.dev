@@ -2418,7 +2418,17 @@ def create_closet_today_router(
                         if mine != old_day:
                             changed.append(mine)
                 elif row is not None:
-                    await _delete_locked(session, snapshot, row)
+                    spared = await _delete_locked(session, snapshot, row)
+                    if spared is not None:
+                        # Not deleted: the row changed since the snapshot (a
+                        # wore, or a pin). Say what the day is now (#1123).
+                        state = spared.state
+                        body = dict(spared.body)
+                        notes = list(body.get("notes") or [])
+                        if state == OutfitPlanState.WORN:
+                            worn_day, _ = await _body_day(session, day, body, snapshot)
+                            if worn_day is not None:
+                                history.append(worn_day)  # worn: in `wears` already
             out.append(
                 {
                     "day": day,
@@ -2633,10 +2643,11 @@ def create_closet_today_router(
         session: AsyncSession,
         snapshot: closet_snapshot.ClosetSnapshot,
         row: OutfitPlan,
-    ) -> None:
+    ) -> OutfitPlan | None:
         """Delete the row of a day nothing fits any more, unless it was worn
         since the snapshot (the wear record stays) or changed (a pin or a body
-        edit landed). Locked and read again."""
+        edit landed). Locked and read again. Returns the row it kept (the
+        caller reports what it is now), or None when it was deleted or gone."""
         key = (row.day, row.occasion, row.bike)
         state, before = row.state, row.body
         fresh = await session.get(
@@ -2649,11 +2660,13 @@ def create_closet_today_router(
         ):
             await session.delete(fresh)
             snapshot.drop_plan(key)
+            fresh = None
         elif fresh is None:
             snapshot.drop_plan(key)
         else:
             snapshot.set_plan(fresh)
         await session.commit()
+        return fresh
 
     async def _projection_before(
         session: AsyncSession,
