@@ -235,3 +235,40 @@ verdict **fix first**, 9 findings. No denied actions.
   session, marks it worn and commits once the drain is blocked on that lock.
 - Test 6 goes through `POST /week/plan` with `AsyncSession.get` patched for the one locked
   read, since `store` is a closure in the router factory.
+
+## Finish review
+
+- **Opus whole-branch review:** approve with minor. It reverted each fix in turn, and each
+  test failed for its stated reason. No behaviour change outside the races, no row lock held
+  across a model call, no deadlock cycle. Minors (fixed in the wave below): the week-job
+  test's name and docstring, `cast` in place of a `type: ignore`. One left as is: a spared
+  non-worn row missing from `history` (fixed anyway, by F3).
+- **`/code-review high`:** nits only, plus one pre-existing finding.
+  - Nits, all fixed in the wave: spared rows missing from `history` / `projection` (F3);
+    `_drain`'s pre-call read unlocked (F4); `_plan_week` relying on the identity map (F1).
+  - The `backend/CLAUDE.md` Closet snapshot note is stale. **Not edited here**: lane I owns
+    that file during this run. Left as a follow-up.
+  - Pre-existing: Today's unpin path deletes or resets a pin the owner makes during its
+    plan. Already in Decisions above; a pin can be redone.
+- **Gemini final review** (B-tier: data access and concurrency) · conversation in
+  `final-1123.out` · verdict **fix first**, 9 findings. No denied actions.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `_plan_week`'s re-read relies on the identity map, which is wrong before the first profile save | Important | **accepted** (F1): `make_week` hands back the snapshot's profile through `used`; test with no profile row |
+| 2 | Re-reads after `store` returned None lacked `populate_existing`; `assert` on a gone row | Important | **accepted** (F2) |
+| 3 | A day worn or changed after the snapshot was not counted for later days in the run | Important | **accepted** (F3): `adopt()` adds it to `history` and `projection` |
+| 4 | `_drain`'s pre-call read and its `RUNNING` claim were unlocked, so a worn row could cost a model call | Important | **accepted** (F4): locked read, rollback on each early `continue` |
+| 5 | The queue test's lock waiter was unfiltered and did not watch the drain task | Important | **accepted** (F5) |
+| 6 | Week-job test name and docstring stale | Minor | **accepted** (F6) |
+| 7 | Paused windows not in `try/finally` | Minor | **accepted** (F7) |
+| 8 | `_drain`'s branch after `store` failed is unreachable now | Minor | **accepted** as a comment (F8): kept as defensive |
+| 9 | The store-guard test did not check the response | Minor | **accepted** (F9) |
+
+- **Fix wave:** one commit. A scoped sonnet re-review found F1-F10 addressed and nothing
+  new broken. Two minors are noted, not fixed; both are race-only, and the second is
+  cosmetic:
+  - The spared branch reports `_delete_locked`'s row while `adopt()` reads it again.
+  - A gone row keeps the planned notes on a no-plan day.
+- **`/security-review`:** not run. There is no input, auth, secret or deploy surface; the
+  data-access change is covered above.
