@@ -456,7 +456,7 @@ async def test_read_only_commands_do_not_wait_for_the_lock(clean_database):
     assert result.returncode == 0, result.stderr
 
 
-def _revisions_in_chain() -> list[str]:
+def _revisions_in_chain() -> list[object]:
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 

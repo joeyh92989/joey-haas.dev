@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from contextlib import asynccontextmanager
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -63,10 +64,11 @@ class Stub:
         raise SourceError(self.source_name, "no fetch in tests")
 
 
-def _registry(**overrides):
+def _registry(**overrides: Any):
     """The real registry (unconfigured adapters) with stubs swapped in."""
     registry = build_registry(_config())
-    registry.update(overrides)
+    for name, adapter in overrides.items():
+        registry[ItemType(name)] = adapter
     return registry
 
 

@@ -128,11 +128,10 @@ it can resolve the installed packages.
   untyped lambdas and dicts, and `PickerItem` not satisfying the `Tagged`
   protocol), which is more than a modest typing pass. Next step: type them one
   file at a time and add each to `strict` in `pyproject.toml`.
-- Switched off for now: `reportArgumentType`, `reportAttributeAccessIssue`,
-  `reportCallIssue`, `reportReturnType` and the `reportOptional*` rules.
-  They flag about 300 places where SQLAlchemy's Optional and column types
-  disagree with the plain values the code passes. Next step: switch one back
-  on, fix its findings, repeat.
+- Switched off for now: `reportArgumentType` and `reportAttributeAccessIssue`.
+  They flag places where SQLAlchemy's Optional and column types disagree with
+  the plain values the code passes. Next step: switch one back on, fix its
+  findings, repeat.
 - A handful of remaining findings carry a `# pyright: ignore[rule]` on the line.
 
 ## Tests worth knowing

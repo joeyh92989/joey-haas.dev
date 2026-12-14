@@ -16,7 +16,7 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 from comic_contents import normalize_name
 
@@ -450,9 +450,12 @@ async def issues_read_many(
     return counts
 
 
+_ItemId = TypeVar("_ItemId")
+
+
 async def load_holds_many(
-    session: AsyncSession, item_ids: Iterable[object]
-) -> dict[object, list[VolumeHold]]:
+    session: AsyncSession, item_ids: Iterable[_ItemId]
+) -> dict[_ItemId, list[VolumeHold]]:
     """`load_holds` for several rows in one query, keyed by item id (every
     asked id is a key, empty when it has no volumes)."""
     from sqlalchemy import or_, select
@@ -460,7 +463,7 @@ async def load_holds_many(
     from models import ComicVolume, ComicVolumeCollect
 
     ids = list(item_ids)
-    out: dict[object, list[VolumeHold]] = {i: [] for i in ids}
+    out: dict[_ItemId, list[VolumeHold]] = {i: [] for i in ids}
     if not ids:
         return out
     rows = await session.execute(
@@ -1184,7 +1187,7 @@ def sort_series(
     if key not in SORT_KEYS:
         raise ValueError(f"unknown sort {key!r}")
 
-    def title(s: ComicSeries) -> tuple[str, int]:
+    def title(s: ComicSeries) -> tuple[str, int | str]:
         return (s.title.casefold(), s.id)
 
     rows = list(series)

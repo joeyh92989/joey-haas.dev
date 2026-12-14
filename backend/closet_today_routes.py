@@ -694,14 +694,13 @@ async def declined_today(
 
 async def recent_not_this(session: AsyncSession) -> list[str]:
     """The Not-this reasons, newest first, as many as the prompt reads."""
-    return list(
-        await session.scalars(
-            select(Outfit.not_this)
-            .where(Outfit.not_this.is_not(None))
-            .order_by(Outfit.created_at.desc())
-            .limit(closet_rank.NOT_THIS_RECENT)
-        )
+    reasons = await session.scalars(
+        select(Outfit.not_this)
+        .where(Outfit.not_this.is_not(None))
+        .order_by(Outfit.created_at.desc())
+        .limit(closet_rank.NOT_THIS_RECENT)
     )
+    return [reason for reason in reasons if reason is not None]
 
 
 async def feedback_in_force(
@@ -2456,7 +2455,7 @@ def create_closet_today_router(
             )
         ).all()
         profile = profile_out(await load_profile(session))
-        keys = [tuple(r) for r in found]
+        keys = [(day, occasion, bike) for day, occasion, bike in found]
         # An explicit target (Try now's plan on screen) is always honoured.
         current = set(await _current(session, profile, keys))
         return [key for key in keys if key in current or key == keep]
@@ -3220,7 +3219,9 @@ def create_closet_today_router(
         )
         await session.commit()
         await session.refresh(row)
-        return garment_out(row, has_image=True)
+        # The route returns GarmentOut under response_model=GarmentOut; its
+        # `-> dict` annotation is frozen with the signature.
+        return garment_out(row, has_image=True)  # pyright: ignore[reportReturnType]
 
     @router.post("/wore", status_code=201, response_model=WoreOut)
     async def wore(body: WoreIn, session: AsyncSession = Depends(get_session)) -> dict:

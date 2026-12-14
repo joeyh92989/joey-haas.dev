@@ -134,7 +134,11 @@ async def _owned(session: AsyncSession, rows: list[dict]) -> set[tuple[str, str]
             tuple_(Item.external_source, Item.external_id).in_(keys)
         )
     )
-    return {(source, external_id) for source, external_id in found.all()}
+    return {
+        (source, external_id)
+        for source, external_id in found.all()
+        if source is not None and external_id is not None
+    }
 
 
 def _resolution(

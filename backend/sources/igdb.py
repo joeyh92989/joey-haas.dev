@@ -289,7 +289,7 @@ class IgdbSource:
         return bool(self._client_id and self._client_secret)
 
     def _require_credentials(self) -> tuple[str, str]:
-        if not self.configured():
+        if not self._client_id or not self._client_secret:
             raise SourceNotConfigured(
                 self.source_name,
                 "IGDB_CLIENT_ID and IGDB_CLIENT_SECRET are not both set",
@@ -485,7 +485,8 @@ class IgdbSource:
             external_id=str(row["id"]),
             title=row.get("name") or "",
             year=year_from_unix(row.get("first_release_date")),
-            creator=", ".join(dict.fromkeys(developers)) or None,
+            creator=", ".join(dict.fromkeys(name for name in developers if name))
+            or None,
             cover_url=self._image_url(row, COVER_SIZE),
             source_metadata=snapshot,
         )

@@ -405,7 +405,11 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
         and item.id not in in_hand
         and item.status in PICKABLE
     ]
-    up_next = max(pinned, key=lambda item: item.pinned_at, default=None)
+    up_next = max(
+        pinned,
+        key=lambda item: item.pinned_at or datetime.min.replace(tzinfo=UTC),
+        default=None,
+    )
     comics = store.comics
     comic_held = store.comic_held
     wanted = sorted(

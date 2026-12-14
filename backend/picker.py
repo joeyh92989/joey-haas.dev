@@ -858,7 +858,7 @@ def _third_slot(
         )
         stalled = sorted(
             (e for e in open_ if _is_stalled(e.item, events, now)),
-            key=lambda e: e.item.run_started_on or e.item.started_at,
+            key=lambda e: e.item.run_started_on or e.item.started_at or date.max,
         )
         found = take("pick_it_back_up", paused or stalled)
     if found is None and "back_to_it" in slots:

@@ -1192,7 +1192,10 @@ class ImageProvider(FakeProvider):
 
 
 def colour_of(image) -> tuple[int, int, int]:
-    return PILImage.open(io.BytesIO(image.data)).convert("RGB").getpixel((0, 0))
+    pixel = PILImage.open(io.BytesIO(image.data)).convert("RGB").getpixel((0, 0))
+    assert isinstance(pixel, tuple)
+    red, green, blue = pixel
+    return red, green, blue
 
 
 async def paint(factory, ids: dict[str, str], skip=()) -> dict[str, tuple]:

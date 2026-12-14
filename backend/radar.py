@@ -201,8 +201,10 @@ def _window_reason(lines: tuple[StoreLine, ...], today: date) -> str | None:
     ]
     if not open_lines:
         return None
-    line = min(open_lines, key=lambda entry: entry.preorder_closes_at)
+    line = min(open_lines, key=lambda entry: entry.preorder_closes_at or date.max)
     closes = line.preorder_closes_at
+    if closes is None:  # open_lines holds dated lines only
+        return None
     reason = f"Pre-orders close {closes:%b} {closes.day} at {line.store}"
     return f"{reason} · {_money(line.price, line.currency)}" if line.price else reason
 

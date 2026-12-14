@@ -654,7 +654,12 @@ async def _series_on_shelf(
         .order_by(Item.id)  # locks are taken in one order, whoever commits
         .with_for_update()
     )
-    return {(item.external_source, item.external_id): item for item in found}
+    shelf: dict[tuple[str, str], Item] = {}
+    for item in found:
+        if item.external_source is None or item.external_id is None:
+            continue  # the IN (...) above never matches a NULL
+        shelf[(item.external_source, item.external_id)] = item
+    return shelf
 
 
 async def series_on_shelf_for(
