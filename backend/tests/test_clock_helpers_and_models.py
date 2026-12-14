@@ -82,3 +82,29 @@ def test_204_routes_declare_response_model_none(path):
                 if not (isinstance(rm, ast.Constant) and rm.value is None):
                     missing.append(fn.name)
     assert not missing, missing
+
+
+def _route_decorator(path: str, route: str):
+    tree = ast.parse((BACKEND / path).read_text())
+    for fn in ast.walk(tree):
+        if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        for deco in fn.decorator_list:
+            if (
+                isinstance(deco, ast.Call)
+                and deco.args
+                and isinstance(deco.args[0], ast.Constant)
+                and deco.args[0].value == route
+            ):
+                return fn, {k.arg: k.value for k in deco.keywords}
+    raise AssertionError(f"{route} not found in {path}")
+
+
+@pytest.mark.parametrize(
+    ("path", "route"),
+    [("main.py", "/api/health"), ("submissions.py", "/token")],
+)
+def test_json_routes_declare_a_response_model(path, route):
+    fn, kwargs = _route_decorator(path, route)
+    assert "response_model" in kwargs, f"{route} needs an explicit response_model"
+    assert isinstance(fn, ast.AsyncFunctionDef), f"{route} should be async def"

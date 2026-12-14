@@ -11,7 +11,7 @@ it must not trust what was read before.
 import uuid
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 import closet_routes
 import intake.routes as intake_routes
@@ -32,6 +32,13 @@ from tests.test_intake_kinds import client_for as intake_client
 from tests.test_no_transaction_across_slow_calls import Recorder
 
 pytestmark = pytest.mark.asyncio
+
+
+async def _fail_fast(session) -> None:
+    """The racing writer gives up after 3 s instead of queueing behind a row
+    lock the route still holds: on the old code a regression is a test
+    failure (lock timeout), not a hang."""
+    await session.execute(text("SET LOCAL lock_timeout = '3s'"))
 
 
 # --- Comic Vine refresh: a row lock was held across two requests -------------
@@ -78,6 +85,7 @@ async def test_a_comic_relinked_during_refresh_is_409_and_untouched(
 
     async def relink():
         async with factory() as other:
+            await _fail_fast(other)
             row = await other.get(Item, item_id)
             row.external_id = "9999"
             await other.commit()
@@ -139,6 +147,7 @@ async def test_an_item_relinked_during_single_refresh_is_409(sessionmaker_for_te
 
     async def relink():
         async with factory() as other:
+            await _fail_fast(other)
             row = await other.get(Item, item_id)
             row.external_id = "2"
             await other.commit()
@@ -200,6 +209,7 @@ async def test_a_row_relinked_during_bulk_refresh_is_skipped(sessionmaker_for_te
 
     async def relink():
         async with factory() as other:
+            await _fail_fast(other)
             row = await other.get(Item, item_id)
             row.external_id = "2"
             await other.commit()
@@ -340,6 +350,7 @@ async def test_a_sitting_removed_during_the_decode_is_404_not_a_500(
     async def removed(upload, *converters):
         done = await real(upload, *converters)
         async with factory() as other:
+            await _fail_fast(other)
             for sitting in await other.scalars(select(IntakeSitting)):
                 await other.delete(sitting)
             await other.commit()

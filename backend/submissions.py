@@ -32,6 +32,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from itsdangerous import BadSignature, TimestampSigner
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -72,6 +73,12 @@ Clock = Callable[[], datetime]
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+class TokenOut(BaseModel):
+    """The guard token the form posts back."""
+
+    token: str
 
 
 class _Signer(TimestampSigner):
@@ -138,10 +145,10 @@ def create_submissions_router(
         while len(recent) > RECENT_IDS:
             recent.popitem(last=False)
 
-    @router.get("/token")
-    async def token(response: Response) -> dict[str, str]:
+    @router.get("/token", response_model=TokenOut)
+    async def token(response: Response) -> TokenOut:
         response.headers["Cache-Control"] = "no-store"
-        return {"token": signer.sign(TOKEN_VALUE).decode()}
+        return TokenOut(token=signer.sign(TOKEN_VALUE).decode())
 
     @router.post("", status_code=202, response_model=None)
     async def submit(request: Request) -> Response:
