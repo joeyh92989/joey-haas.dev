@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Sheet from './Sheet.jsx'
+import { btn } from './ui/button-looks.js'
 import { daily } from '../content/daily.js'
 import {
   SHARE_BODY,
@@ -75,13 +76,13 @@ function ShareBody({ text, words, onClose, onStatus }) {
         {copied ? copy.copied : ''}
       </p>
       <div className={`share-sheet-foot ${SHARE_FOOT}`}>
-        <button type="button" className="btn ghost" onClick={onClose}>
+        <button type="button" className={btn('ghost')} onClick={onClose}>
           {copy.close}
         </button>
         {!blocked && (
           <button
             type="button"
-            className="btn primary"
+            className={btn('primary')}
             data-autofocus
             onClick={copyText}
           >
