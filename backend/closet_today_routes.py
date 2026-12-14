@@ -66,7 +66,9 @@
   `queued` (days now waiting for the model).
   `POST /plans/{day}/swap` (#563) puts a server-built tile in the stored lead,
   records the original in `lead.swaps`, pins the day and runs `follow_on`;
-  it takes `job_lock` (409 when busy) and is not a job route.
+  it takes `job_lock` (409 when busy), reads the row `FOR UPDATE` and is not
+  a job route. `PUT` / `DELETE /days/{day}` take `wore_lock(day)`, then
+  `job_lock` (409 when busy), and read the old row `FOR UPDATE` (#1027).
   `GET /candidates?day=` reads that day's forecast, feedback and projection.
   `GET /week?day=` (#562) is the read: the seven stored rows of the week holding
   `day` (Sunday first), each with its queue fields, notes and a `stale` label
@@ -916,13 +918,24 @@ def create_closet_today_router(
     tests pass their own."""
     job_lock = lock or asyncio.Lock()
     wore_locks: dict[date, asyncio.Lock] = {}
+    wore_users: dict[date, int] = {}
 
-    def wore_lock(day: date) -> asyncio.Lock:
-        """The day's Wore this lock; other days' idle locks are dropped."""
-        for other in [d for d, held in wore_locks.items() if d != day]:
-            if not wore_locks[other].locked():
-                del wore_locks[other]
-        return wore_locks.setdefault(day, asyncio.Lock())
+    @contextlib.asynccontextmanager
+    async def wore_lock(day: date) -> AsyncIterator[None]:
+        """Hold the day's Wore this lock. A day's lock is dropped only when no
+        request holds it or waits for it: `Lock.locked()` is already False
+        while a released lock's next waiter has yet to run, so evicting on it
+        would hand a newcomer a second lock (#1027)."""
+        lock = wore_locks.setdefault(day, asyncio.Lock())
+        wore_users[day] = wore_users.get(day, 0) + 1
+        try:
+            async with lock:
+                yield
+        finally:
+            wore_users[day] -= 1
+            if not wore_users[day]:
+                del wore_users[day]
+                del wore_locks[day]
 
     router = APIRouter(
         prefix="/api/closet",
@@ -2684,7 +2697,7 @@ def create_closet_today_router(
     ) -> dict[str, Any]:
         """Pin the day's plan so a re-plan keeps it, or unpin it. 422 for a day
         outside today..+14, 409 while the planner holds `job_lock` or when the
-        outfit was worn; the row is read `FOR UPDATE` (`swap_plan` reads it plain)."""
+        outfit was worn; the row is read `FOR UPDATE` (as in `swap_plan`)."""
         _check_override_day(day)
         if job_lock.locked():
             raise HTTPException(status_code=409, detail="Planning is already running")
@@ -2794,7 +2807,14 @@ def create_closet_today_router(
         async with job_lock:
             profile = profile_out(await load_profile(session))
             occasion, bike = effective(profile, await load_override(session, day), day)
-            row = await session.get(OutfitPlan, (day, occasion, bike))
+            # Locked: a Wore this (under `wore_lock`, not `job_lock`) that commits
+            # mid-swap is read here or waits for this commit, never overwritten.
+            row = await session.get(
+                OutfitPlan,
+                (day, occasion, bike),
+                with_for_update=True,
+                populate_existing=True,
+            )
             if row is None:
                 raise HTTPException(status_code=404, detail="No plan for that day")
             if row.state == OutfitPlanState.WORN:
@@ -3067,7 +3087,28 @@ def create_closet_today_router(
     ) -> tuple[ClosetDayOverride | None, bool]:
         """Replace the day's whole override (both None clears it). When that
         moves the day's effective row, a pinned row under the old key is
-        unpinned (True) and a worn one refuses the change (409)."""
+        unpinned (True) and a worn one refuses the change (409).
+
+        409 while the planner holds `job_lock` (#1027). Both locks come before
+        any database work (#965): `wore_lock(day)` first, so Wore this cannot
+        pick the day's row by the override this replaces, then `job_lock`, so
+        no plan reads the override mid-change. `job_lock` is never held while
+        waiting for a wore, so a waiting override does not 409 the planner."""
+        if job_lock.locked():
+            raise HTTPException(status_code=409, detail="Planning is already running")
+        async with wore_lock(day):
+            if job_lock.locked():
+                raise HTTPException(
+                    status_code=409, detail="Planning is already running"
+                )
+            async with job_lock:
+                return await _replace_override(session, day, occasion, bike)
+
+    async def _replace_override(
+        session: AsyncSession, day: date, occasion: str | None, bike: bool | None
+    ) -> tuple[ClosetDayOverride | None, bool]:
+        """`_set_override`'s body, under its locks; the old row is read
+        `FOR UPDATE`, so a wore that committed first is seen."""
         profile = profile_out(await load_profile(session))
         row = await load_override(session, day)
         old_key = effective(profile, row, day)
@@ -3078,7 +3119,12 @@ def create_closet_today_router(
         )
         unpinned = False
         if effective(profile, new_row, day) != old_key:
-            old = await session.get(OutfitPlan, (day, *old_key))
+            old = await session.get(
+                OutfitPlan,
+                (day, *old_key),
+                with_for_update=True,
+                populate_existing=True,
+            )
             if old is not None and old.state == OutfitPlanState.WORN:
                 raise HTTPException(status_code=409, detail="This day is already worn")
             if old is not None and old.state == OutfitPlanState.PINNED:
@@ -3101,7 +3147,8 @@ def create_closet_today_router(
     ) -> dict[str, Any]:
         """Set the day's occasion and/or bike over the weekly pattern,
         replacing the whole override. Both null clears it. Changing the day's
-        effective row unpins a pinned plan under the old one (`unpinned`)."""
+        effective row unpins a pinned plan under the old one (`unpinned`).
+        409 while the planner holds `job_lock` or when the old row was worn."""
         _check_override_day(day)
         if body.occasion is not None and body.occasion not in OCCASIONS:
             raise _unprocessable(f"{body.occasion} is not an occasion")
@@ -3113,7 +3160,8 @@ def create_closet_today_router(
     async def delete_day(
         day: date, session: AsyncSession = Depends(get_session)
     ) -> Response:
-        """Clear the override; unpins and refuses like PUT (no body to say so)."""
+        """Clear the override; unpins and refuses like PUT (no body to say so),
+        and is 409 while the planner holds `job_lock`."""
         _check_override_day(day)
         await _set_override(session, day, None, None)
         return Response(status_code=204)
