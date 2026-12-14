@@ -36,6 +36,24 @@ def register(service: str, **client_kwargs) -> None:
     _specs[service] = client_kwargs
 
 
+def _build_shared(kwargs: dict) -> httpx2.AsyncClient:
+    """A pooled client that never keeps a cookie.
+
+    A long-lived client has a cookie jar, which the old per-call clients never
+    carried across calls. seed_image fetches arbitrary user-supplied hosts, and
+    no service here should replay one response's cookies on the next request.
+    The hook empties the jar after every response (redirect hops included), so
+    nothing is ever sent back.
+    """
+    client = httpx2.AsyncClient(**kwargs)
+
+    async def forget_cookies(_response: httpx2.Response) -> None:
+        client.cookies.clear()
+
+    client.event_hooks["response"].append(forget_cookies)
+    return client
+
+
 @asynccontextmanager
 async def client_for(service: str) -> AsyncIterator[httpx2.AsyncClient]:
     """The shared client for `service`, or a throwaway one with the same
@@ -52,7 +70,7 @@ async def open_pool() -> None:
     """Opens one client for every registered service."""
     for service, kwargs in _specs.items():
         if service not in _clients:
-            _clients[service] = httpx2.AsyncClient(**kwargs)
+            _clients[service] = _build_shared(kwargs)
     logger.info("http pool open: %s", ", ".join(sorted(_clients)) or "none")
 
 
