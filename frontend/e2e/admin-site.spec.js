@@ -405,14 +405,14 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     cover_url: cover,
     tags: [],
   }))
-  async function load(page, query, more = []) {
+  async function load(page, query, more = [], edit = (item) => item) {
     const fixture = JSON.parse(
       readFileSync(
         resolve(import.meta.dirname, 'fixtures/snapshot/items.json'),
         'utf8',
       ),
     )
-    const items = [...fixture, ...n64, ...more]
+    const items = [...fixture, ...n64, ...more].map(edit)
     await page.route('**/snapshot/items.json', (route) =>
       route.fulfill({ json: items }),
     )
@@ -424,6 +424,39 @@ test.describe('3D shelf zoom rail on a desktop', () => {
       name: 'Zoom to a place in the room',
     })
   }
+
+  // #855: with nothing played the TV offers the Daily, and the N64 zoom
+  // filters the shelf to its games. The fixture's Playing games are put back.
+  test('3D shelf zoom: the idle TV offers the Daily, the N64 shows its games', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    const rail = await load(page, '', [], (item) =>
+      item.status === 'active' ? { ...item, status: 'backlog' } : item,
+    )
+    await expect(rail).toBeVisible({ timeout: 30_000 })
+    const tv = rail.getByRole('button', { name: /^TV/ })
+    await expect(tv).toContainText('Nothing on; today’s Daily')
+    await tv.click()
+    await expect(page).toHaveURL(/[?&]at=tv\b/)
+    await expect(
+      page.getByRole('link', { name: 'Open today’s Daily' }),
+    ).toHaveAttribute('href', '/daily')
+
+    await rail.getByRole('button', { name: /^Console/ }).click()
+    await expect(page).toHaveURL(/[?&]at=n64\b/)
+    const toggle = page.getByRole('button', { name: 'Show N64 games' })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const count = page.locator('.resultbar .result strong')
+    await expect(count).not.toContainText(' of ')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(page).toHaveURL(/[?&]platform=Nintendo(\+|%20)64\b/)
+    await expect(count).toHaveText(/^7 of \d+ games$/)
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await expect(page).not.toHaveURL(/[?&]platform=/)
+  })
 
   test('3D shelf zoom: rail to N64, the cartridge game, Escape, and at= in the URL', async ({
     page,
