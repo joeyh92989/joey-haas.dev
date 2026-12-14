@@ -167,6 +167,7 @@ def _run_of(item: Item, held: list[dict]) -> dict[str, Any]:
         held,
         item.read_to,
         item.source_metadata,
+        status=item.status.value,
     )
 
 

@@ -1100,6 +1100,8 @@ def create_items_router(
                         held_ranges(holds[item.id]),
                         item.read_to,
                         item.source_metadata,
+                        status=item.status.value,
+                        read_marks=read_marks[item.id],
                     ),
                     **title_shape(holds[item.id], item.issues_owned),
                     "issues_read": read_marks[item.id],

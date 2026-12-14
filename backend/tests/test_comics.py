@@ -145,6 +145,23 @@ def test_an_unfetched_run_falls_back_to_the_volume_count():
     assert row_run("1-3", None, None, None, None)["released"] == 3
 
 
+def test_the_admin_run_says_caught_up_as_the_public_shelf_does():
+    # Every owned issue read, run ongoing: backlog and caught up (#1006).
+    ongoing = {"released": 3, "ongoing": True}
+    assert row_run("1-3", None, None, 3, ongoing)["caught_up"] is True
+    # Read marks count as well as read_to, as on the public row.
+    assert row_run("1-3", None, None, None, ongoing, read_marks=3)["caught_up"]
+    # An unread issue, an owner override, or nothing owned: not caught up.
+    assert row_run("1-3", None, None, 2, ongoing)["caught_up"] is False
+    assert (
+        row_run("1-3", None, None, 3, ongoing, status="reading")["caught_up"] is False
+    )
+    assert row_run(None, None, None, None, ongoing)["caught_up"] is False
+    # A finished run (ended, nothing missing) is `finished`, not caught up.
+    ended = {"released": 3, "ongoing": False}
+    assert row_run("1-3", None, None, 3, ended)["caught_up"] is False
+
+
 # --- Runs and reading -------------------------------------------------------
 
 

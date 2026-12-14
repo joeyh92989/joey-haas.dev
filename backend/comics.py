@@ -986,8 +986,13 @@ def row_run(
     editions: Sequence[dict] | None,
     read_to: int | None,
     metadata: dict | None,
+    *,
+    status: str = "backlog",
+    read_marks: int = 0,
 ) -> dict:
-    """The admin read's run summary for one stored row."""
+    """The admin read's run summary for one stored row. `status` is the row's
+    stored status and `read_marks` its marked-read count; with them
+    `caught_up` follows `shown_status`, the rule the public shelf uses."""
     owned = owned_set(issues_owned, editions)
     run = run_summary(
         owned,
@@ -996,6 +1001,14 @@ def row_run(
         bool((metadata or {}).get("ongoing")),
     )
     reading = read_state(read_to, owned)
+    _, caught_up = shown_status(
+        status,
+        owned=run.owned,
+        read=max(read_marks, reading.read),
+        released=snapshot_released(metadata),
+        ongoing=run.ongoing,
+        missing=run.missing,
+    )
     return {
         "owned": run.owned,
         "released": run.released,
@@ -1007,6 +1020,7 @@ def row_run(
         "read": reading.read,
         "unread": reading.unread,
         "read_next": read_next(read_to, owned),
+        "caught_up": caught_up,
     }
 
 

@@ -196,6 +196,7 @@ def _state(item: Item, held: list[dict]) -> dict:
             held,
             item.read_to,
             item.source_metadata,
+            status=item.status.value,
         ),
     }
 
@@ -1219,6 +1220,7 @@ def create_comics_router(
                 held_ranges(await load_holds(session, own.id)),
                 own.read_to,
                 own.source_metadata,
+                status=own.status.value,
             )
         await session.commit()
         await session.refresh(volume)

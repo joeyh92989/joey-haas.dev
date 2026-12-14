@@ -47,6 +47,7 @@ class ComicRunOut(BaseModel):
     read: int
     unread: int
     read_next: int | None
+    caught_up: bool
 
 
 class ComicStateOut(BaseModel):
