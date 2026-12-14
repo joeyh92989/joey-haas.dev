@@ -444,27 +444,112 @@ async def test_patch_and_delete_read_the_look_for_update(sessionmaker_for_test):
     assert len(locked) == 2
 
 
+def _fail_first_commit(monkeypatch):
+    """The foreign key refusing a slot: the first commit raises IntegrityError, as
+    a garment hard-deleted between the check and the commit would."""
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    real = AsyncSession.commit
+    calls = []
+
+    async def commit(self):
+        calls.append(1)
+        if len(calls) == 1:
+            raise IntegrityError("insert", {}, Exception("fk"))
+        return await real(self)
+
+    monkeypatch.setattr(AsyncSession, "commit", commit)
+
+
 async def test_a_garment_deleted_mid_request_is_422_not_500(
     sessionmaker_for_test, monkeypatch
 ):
-    import closet_looks_routes
-
     ids = await core(sessionmaker_for_test)
-    real = closet_looks_routes.load_garments
-
-    async def then_delete(session, wanted):
-        found = await real(session, wanted)
-        async with sessionmaker_for_test() as other:
-            await other.execute(delete(Garment).where(Garment.id == found[0].id))
-            await other.commit()
-        return found
-
-    monkeypatch.setattr(closet_looks_routes, "load_garments", then_delete)
+    _fail_first_commit(monkeypatch)
     async with client_for(sessionmaker_for_test) as client:
         response = await client.post(URL, json=body(ids))
         assert response.status_code == 422
         assert response.json()["detail"] == "A piece of that look is gone"
         assert (await client.get(URL)).json() == []
+
+
+async def test_a_garment_deleted_mid_patch_is_422_and_the_look_is_unchanged(
+    sessionmaker_for_test, monkeypatch
+):
+    ids = await core(sessionmaker_for_test)
+    other = await core(sessionmaker_for_test, "b")
+    async with client_for(sessionmaker_for_test) as client:
+        made = await make(client, ids)
+        _fail_first_commit(monkeypatch)
+        response = await client.patch(
+            f"{URL}/{made['id']}",
+            json={"name": "New", "garments": body(other)["garments"]},
+        )
+        assert response.status_code == 422
+        assert response.json()["detail"] == "A piece of that look is gone"
+        kept = (await client.get(f"{URL}/{made['id']}")).json()
+    assert kept["name"] == made["name"]
+    assert [g["id"] for g in kept["garments"]] == [g["id"] for g in made["garments"]]
+
+
+@pytest.mark.parametrize("verb", ["post", "patch"])
+async def test_writes_read_the_chosen_garments_for_share_in_id_order(
+    sessionmaker_for_test, verb
+):
+    factory = sessionmaker_for_test
+    ids = await core(factory)
+    async with client_for(factory) as client:
+        made = await make(client, ids)
+        seen, stop = record(factory)
+        try:
+            if verb == "post":
+                response = await client.post(URL, json=body(ids))
+            else:
+                response = await client.patch(
+                    f"{URL}/{made['id']}", json={"garments": body(ids)["garments"]}
+                )
+        finally:
+            stop()
+    assert response.status_code in (200, 201)
+    locked = [s for s in seen if "FROM garments" in s and "FOR SHARE" in s]
+    assert len(locked) == 1 and "ORDER BY garments.id" in locked[0]
+    # nothing is deleted or inserted before the garments are locked
+    first_write = next(
+        i for i, s in enumerate(seen) if s.lstrip().startswith(("INSERT", "DELETE"))
+    )
+    assert seen.index(locked[0]) < first_write
+
+
+# --- loose write bodies: every refusal is a plain message -----------------------
+
+
+@pytest.mark.parametrize(
+    "payload, detail",
+    [
+        ({"name": None}, "A look needs a name"),
+        ({"garments": None}, "A look needs a top"),
+        ({"garments": [{"slot": "hat", "id": str(uuid.uuid4())}]}, "hat"),
+        ({"garments": [{"slot": "top", "id": "not-a-uuid"}]}, "id"),
+        ({"garments": [{"slot": None, "id": str(uuid.uuid4())}]}, "slot"),
+    ],
+)
+async def test_post_refusals_are_plain_messages(sessionmaker_for_test, payload, detail):
+    ids = await core(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.post(URL, json=body(ids) | payload)
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], str)
+    assert detail in response.json()["detail"]
+
+
+async def test_post_without_the_name_or_garments_keys_is_a_plain_message(
+    sessionmaker_for_test,
+):
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.post(URL, json={})
+    assert response.status_code == 422
+    assert response.json()["detail"] == "A look needs a name"
 
 
 # --- delete and cascade ----------------------------------------------------------

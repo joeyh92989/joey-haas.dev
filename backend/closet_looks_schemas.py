@@ -15,16 +15,19 @@ from models import GarmentCategory, GarmentStatus
 
 
 class LookGarmentIn(BaseModel):
-    slot: GarmentCategory
-    id: uuid.UUID
+    """Loose: the router parses the slot and the id, so a bad one is a plain
+    message."""
+
+    slot: str | None = None
+    id: str | None = None
 
 
 class LookIn(BaseModel):
-    name: str
+    name: str | None = None
     occasion: str | None = None
-    bike: bool = False
+    bike: bool | None = None
     note: str | None = None
-    garments: list[LookGarmentIn]
+    garments: list[LookGarmentIn] | None = None
 
 
 class LookPatch(BaseModel):

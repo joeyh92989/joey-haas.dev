@@ -75,27 +75,51 @@ def clean_note(value: str | None) -> str | None:
 async def load_garments(
     session: AsyncSession, ids: Iterable[uuid.UUID]
 ) -> list[Garment]:
+    """The garments `ids`, read `FOR SHARE` in id order: a concurrent hard
+    delete or category change waits for this commit (or is seen), so a write
+    never deadlocks with it or lets a slot drift."""
     wanted = list(ids)
     if not wanted:
         return []
-    return list(await session.scalars(select(Garment).where(Garment.id.in_(wanted))))
+    return list(
+        await session.scalars(
+            select(Garment)
+            .where(Garment.id.in_(wanted))
+            .order_by(Garment.id)
+            .with_for_update(read=True)
+        )
+    )
+
+
+def _parse_pick(entry: LookGarmentIn) -> tuple[GarmentCategory, uuid.UUID]:
+    if entry.slot is None:
+        raise _unprocessable("A piece of a look needs a slot")
+    try:
+        slot = GarmentCategory(entry.slot)
+    except ValueError:
+        raise _unprocessable(f"Unknown slot: {entry.slot}") from None
+    try:
+        return slot, uuid.UUID(entry.id or "")
+    except ValueError:
+        raise _unprocessable(f"The {slot.value} has no valid id") from None
 
 
 async def check_garments(
-    session: AsyncSession, picked: Sequence[LookGarmentIn]
+    session: AsyncSession, picked: Sequence[LookGarmentIn] | None
 ) -> dict[GarmentCategory, uuid.UUID]:
-    """The slot -> garment id map for `picked`, or a 422: one piece per slot,
-    the core slots present, every garment real and in the category of its
-    slot. Any status is saved: a look may hold a packed piece, and it is the
-    apply that refuses it."""
+    """The slot -> garment id map for `picked`, or a 422: a known slot and a
+    valid id for each, one piece per slot, the core slots present, every
+    garment real and in the category of its slot. Any status is saved: a look
+    may hold a packed piece, and it is the apply that refuses it."""
     slots: dict[GarmentCategory, uuid.UUID] = {}
-    for entry in picked:
-        if entry.slot in slots:
-            raise _unprocessable(f"A look has one piece per slot: {entry.slot.value}")
-        slots[entry.slot] = entry.id
-    for slot in CORE_SLOTS:
-        if GarmentCategory(slot) not in slots:
-            raise _unprocessable(f"A look needs a {slot}")
+    for entry in picked or []:
+        slot, garment_id = _parse_pick(entry)
+        if slot in slots:
+            raise _unprocessable(f"A look has one piece per slot: {slot.value}")
+        slots[slot] = garment_id
+    for slot_name in CORE_SLOTS:
+        if GarmentCategory(slot_name) not in slots:
+            raise _unprocessable(f"A look needs a {slot_name}")
     rows = {row.id: row for row in await load_garments(session, slots.values())}
     for slot, garment_id in slots.items():
         row = rows.get(garment_id)
@@ -235,7 +259,7 @@ def create_closet_looks_router(
             id=uuid.uuid4(),
             name=clean_name(fields.name),
             occasion=clean_occasion(fields.occasion),
-            bike=fields.bike,
+            bike=bool(fields.bike),
             note=clean_note(fields.note),
         )
         slots = await check_garments(session, fields.garments)

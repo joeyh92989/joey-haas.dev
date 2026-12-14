@@ -71,7 +71,8 @@
   it takes `job_lock` (409 when busy), reads the row `FOR UPDATE` and is not
   a job route. `POST /plans/{day}/look` (#835) applies a saved look the same
   way (the plan row, then the look, then its garments, all locked; the lead
-  becomes the look's pieces and the day is pinned). `PUT` / `DELETE /days/{day}` take `wore_lock(day)`, then
+  becomes the look's pieces and the day is pinned). `PUT` / `DELETE /days/{day}`
+  take `wore_lock(day)`, then
   `job_lock` (409 when busy), and read the old row `FOR UPDATE` (#1027).
   `GET /candidates?day=` reads that day's forecast, feedback and projection.
   `GET /week?day=` (#562) is the read: the seven stored rows of the week holding
