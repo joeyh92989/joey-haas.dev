@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buttonVariants, mastButton } from './components/ui/button-variants.js'
 import { badgeVariants } from './components/ui/badge-variants.js'
-import * as siteAdmin from './components/siteAdminClasses.js'
+import * as adminShell from './components/adminShellClasses.js'
 import * as closet from './components/closetClasses.js'
 
 // Every class module, found by name (#993): `*Classes.js`
@@ -149,7 +149,7 @@ function evaluate(statement, own = {}) {
   // `${box} text-sm ...`.
   for (const m of statement.matchAll(/\$\{(\w+)\}/g)) {
     if (typeof own[m[1]] === 'string') parts.push(own[m[1]])
-    else if (typeof siteAdmin[m[1]] === 'string') parts.push(siteAdmin[m[1]])
+    else if (typeof adminShell[m[1]] === 'string') parts.push(adminShell[m[1]])
     else if (typeof closet[m[1]] === 'string') parts.push(closet[m[1]])
   }
   // A name the statement declares itself is its own, not a module's.

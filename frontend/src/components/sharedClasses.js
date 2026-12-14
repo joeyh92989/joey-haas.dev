@@ -91,3 +91,13 @@ export const NOW_RSS = 'mt-3'
 /** After a replayed finish's title on Now and the review pages. */
 export const AGAIN_TAG =
   'ml-[0.15rem] text-(--text-2) text-[0.75rem] font-medium font-mono'
+
+// ---- Phone tap targets (#995) ----------------------------------------------
+// One definition for the 44px phone target and the inline link that takes it
+// (docs/learnings.md, 2026-12-04); detailClasses.js and adminShelfClasses.js
+// re-export PHONE_TARGET for the pages that already import it from there.
+
+export const PHONE_TARGET = 'tap-phone'
+
+export const PHONE_LINK =
+  'max-[700px]:inline-flex tap-phone max-[700px]:items-center'

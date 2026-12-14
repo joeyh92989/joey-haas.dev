@@ -118,8 +118,7 @@ const TILE =
 
 const CELL = `${TILE} w-[2.1rem] rounded-[2px] font-mono [@container(max-width:26rem)]:h-8 [@container(max-width:26rem)]:w-[calc((100%-27px)/10)]`
 
-const PRESS =
-  'cursor-pointer focus-ring'
+const PRESS = 'cursor-pointer focus-ring'
 
 const MARK_READ =
   "text-[0.75rem] after:absolute after:bottom-px after:right-[2px] after:text-[0.5rem] after:content-['✓']"
@@ -229,8 +228,7 @@ const TILE_GREY =
 /** A stacked edge for a book, drawn with the sunken and line tones. */
 export const BOOK_STACK =
   '[&_.cover]:mt-0 [&_.cover]:mr-2 [&_.cover]:mb-2 [&_.cover]:ml-0 [&_.cover]:w-[calc(100%-9px)] [&_.cover]:[box-shadow:4px_4px_0_var(--sunken),5px_5px_0_var(--line-strong),8px_8px_0_var(--sunken),9px_9px_0_var(--line-strong)]'
-const TILE_RING =
-  'focus-ring'
+const TILE_RING = 'focus-ring'
 
 /**
  * A tile's root.

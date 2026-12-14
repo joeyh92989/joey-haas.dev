@@ -5,7 +5,7 @@ import {
   PICKLIST_COVER,
   PICKLIST_TEXT,
   PICKS_H,
-} from './pickListClasses.js'
+} from './tonightClasses.js'
 import CoverImage from './CoverImage.jsx'
 import SizePill from './SizePill.jsx'
 import SkippedToast from './SkippedToast.jsx'

@@ -115,7 +115,6 @@ export const ADMIN_CLASS_CHUNKS = [
   'intakeClasses',
   'intakeFormClasses',
   'playNextClasses',
-  'siteAdminClasses',
 ]
 
 /** Known leaks, `{ chunk: [admin chunk, ...] }`, each with its issue. Empty since #729. */

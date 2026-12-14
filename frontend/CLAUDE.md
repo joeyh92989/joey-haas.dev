@@ -179,7 +179,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   `ibtn('danger')` everywhere, and the legacy `.btn` and `.chip` are gone from
   these pages. `adminShelfClasses.js` holds the admin shelf twins' strings.
   The Site pages (#535, slice 3: Analytics) take them
-  from `components/siteAdminClasses.js` (`chipBtn`, and `box`, which is
+  from `components/adminShellClasses.js` (`chipBtn`, and `box`, which is
   `closetCard`), with the same 44px
   targets, and a titled card from `components/SectionCard.jsx` (Card look, `mt-0`
   against the global `section + section` gap, no `overflow`). Utilities sit above
@@ -727,7 +727,7 @@ chunk hides an eager leak: Rollup folds a module shared with a lazy page into it
 walk resolves `@/`, extensionless and index imports, fails on one it cannot resolve, and follows
 the lazy imports of public files (RootLayout's `SearchDialog`), not `App.jsx`'s. A class string a public page or
 a shared component uses lives in a public module (`sharedClasses.js`, `comicClasses.js`,
-`detailClasses.js`, `statsClasses.js`, `pickListClasses.js`, `intakeDemoClasses.js`), never an
+`detailClasses.js`, `overviewClasses.js`, `tonightClasses.js`, `intakeDemoClasses.js`), never an
 admin one. A component used on both sides splits its admin
 parts into their own file, as `PlaythroughEditor.jsx` does for `PlaythroughTable.jsx`.
 

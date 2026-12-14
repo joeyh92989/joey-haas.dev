@@ -1,4 +1,4 @@
-import { chipBtn } from './siteAdminClasses.js'
+import { chipBtn } from './adminShellClasses.js'
 
 /** The ranges the analytics read accepts, in order, with their labels. */
 export const RANGES = [

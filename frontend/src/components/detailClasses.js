@@ -1,7 +1,8 @@
 // Class strings the shelf detail pages share (#533): the item page, a comic
 // title, an issue, a book, and the Year and Month in review. Plain strings,
-// no imports. These pages are lazy chunks, but a string here costs nothing and
+// and one shared import. These pages are lazy chunks, but a string here costs nothing and
 // keeps the pages to one look.
+import { PHONE_TARGET } from './sharedClasses.js'
 
 /** The detail head: the cover beside the heading, and an optional full row
  *  under both (a comic's What's next). 9rem cover, 6.5rem on a phone. */
@@ -62,7 +63,7 @@ export const CHIP_GROW =
 /** A small "do" control in a detail page's head or owner box: the button at
  *  the small size, 44px tall on a phone (the legacy `.btn.sm` rule is not
  *  applied to a migrated button). */
-export const PHONE_TARGET = 'tap-phone'
+export { PHONE_TARGET }
 
 /** The previous or next link under a book page: a block with an inset
  *  keyboard ring, since the strip it sits in may clip. */

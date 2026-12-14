@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { box } from './siteAdminClasses.js'
+import { box } from './adminShellClasses.js'
 import { cx } from '../lib/cx.js'
 
 /**

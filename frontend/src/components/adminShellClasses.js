@@ -1,4 +1,5 @@
 import { buttonVariants } from './ui/button-variants.js'
+import { closetCard } from './closetClasses.js'
 
 // The admin shell's controls, drawn from the Button look (#535). Eager shell
 // code takes `buttonVariants`, never the Base UI Button or `cn` (#529). Only
@@ -166,3 +167,19 @@ export const GATE =
 export const GATE_PANEL =
   'w-full max-w-[26rem] rounded-[var(--radius)] border border-line-card bg-card p-6'
 export const GATE_TITLE = 'mb-3 text-[1.5rem]'
+
+// ---- The Site admin pages' controls (was siteAdminClasses.js, #995) ---------
+// Drawn from the Button and Card looks (#535, slice 3). Plain strings: no Base
+// UI and no `cn`, so any of them can take one.
+
+/** A choice that can be pressed: the filter chip's look. The pressed one is
+ *  marked by its border, weight and bar as well as its fill. #276: 44px tall
+ *  on a phone; a utility has to say it itself, on every size. */
+export const chipBtn = `${buttonVariants({ variant: 'chip', size: 'chip' })} tap-phone`
+
+/**
+ * A box of content: Card's surface (1px outline, 6px radius, the card
+ * colour), with no flex layout and no `overflow-hidden`, which would clip a
+ * ring. The page says the layout and the padding. The Closet's string.
+ */
+export const box = closetCard
