@@ -162,6 +162,58 @@ async def test_an_item_relinked_during_single_refresh_is_409(sessionmaker_for_te
     assert row.creator is None
 
 
+@pytest.mark.parametrize("change", ["external_source", "type"])
+async def test_single_refresh_aborts_when_source_or_type_changes_meanwhile(
+    sessionmaker_for_test, change
+):
+    """#1033: external_id alone is not the link; a changed source or type
+    during the unlocked fetch means the fetched record is not this row's."""
+    factory = sessionmaker_for_test
+    await items_refresh._seed(factory, items_refresh._linked("One", "1"))
+    item_id = await _game_id(factory)
+
+    async def change_link():
+        async with factory() as other:
+            await _fail_fast(other)
+            row = await other.get(Item, item_id)
+            if change == "type":
+                row.type = ItemType.MOVIE
+            else:
+                row.external_source = "tmdb"
+            await other.commit()
+
+    adapter = ProbedIgdb(
+        Recorder(factory), {"1": items_refresh._detail("1", [508], None)}, change_link
+    )
+    async with items_refresh.client_for(factory, {ItemType.GAME: adapter}) as client:
+        response = await client.post(f"/api/items/{item_id}/refresh-metadata")
+    assert response.status_code == 409
+    assert (await items_refresh._rows(factory))["One"].creator is None
+
+
+async def test_a_row_whose_source_changed_during_bulk_refresh_is_skipped(
+    sessionmaker_for_test,
+):
+    factory = sessionmaker_for_test
+    await items_refresh._seed(factory, items_refresh._linked("One", "1"))
+    item_id = await _game_id(factory)
+
+    async def change_source():
+        async with factory() as other:
+            await _fail_fast(other)
+            row = await other.get(Item, item_id)
+            row.external_source = "tmdb"
+            await other.commit()
+
+    adapter = ProbedIgdb(
+        Recorder(factory), {"1": items_refresh._detail("1", [508], None)}, change_source
+    )
+    async with items_refresh.client_for(factory, {ItemType.GAME: adapter}) as client:
+        response = await client.post("/api/items/refresh-metadata/bulk?type=game")
+    assert response.json() == {"updated": 0, "skipped": 1, "failed": 0}
+    assert (await items_refresh._rows(factory))["One"].creator is None
+
+
 async def test_bulk_refresh_holds_no_transaction_through_igdb(sessionmaker_for_test):
     await items_refresh._seed(
         sessionmaker_for_test,
