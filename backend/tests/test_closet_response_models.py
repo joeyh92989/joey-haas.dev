@@ -72,8 +72,8 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # + laundry (#830): POST and DELETE /garments/{id}/hamper, POST /laundry,
     # POST /laundry/undo.
     # + saved looks (#835): GET, POST /looks, GET, PATCH, DELETE /looks/{id}.
-    # The apply route (POST /plans/{day}/look) joins in the next task: 53.
-    assert seen == 52
+    # The apply route (POST /plans/{day}/look) is counted: 53.
+    assert seen == 53
     assert unpinned == []
 
 

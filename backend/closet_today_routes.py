@@ -190,6 +190,8 @@ from models import (
     GarmentImage,
     GarmentStatus,
     GarmentTagSource,
+    Look,
+    LookGarment,
     Outfit,
     OutfitGarment,
     OutfitPlan,
@@ -480,6 +482,10 @@ class WhatIfOut(BaseModel):
 class SwapIn(BaseModel):
     slot: GarmentCategory
     garment_id: uuid.UUID
+
+
+class LookApplyIn(BaseModel):
+    look_id: uuid.UUID
 
 
 class SwapOut(BaseModel):
@@ -3209,6 +3215,8 @@ def create_closet_today_router(
             before, _ = await _body_day(session, day, plan)
             current = lead["garments"][at]["id"]
             lead["garments"][at] = _tile(slot, piece, day, bike, photos, rows)
+            if str(current) != str(body.garment_id):
+                lead.pop("look_id", None)  # no longer exactly the saved look
             if str(plan.get("lock")) == str(current) and str(current) != str(
                 body.garment_id
             ):
@@ -3249,6 +3257,151 @@ def create_closet_today_router(
                 plan.pop("notes", None)
             row.body = plan
             row.state = OutfitPlanState.PINNED
+            await session.commit()
+            moved = (
+                await follow_on(
+                    session,
+                    profile,
+                    [mine],
+                    week_span(day, profile["plan_day"]) + timedelta(days=6),
+                    after=day,
+                )
+                if mine is not None and mine != before
+                else []
+            )
+            return {
+                "day": day,
+                "occasion": occasion,
+                "bike": bike,
+                "state": OutfitPlanState.PINNED.value,
+                "plan": plan,
+                "moved": moved,
+            }
+
+    @router.post("/plans/{day}/look", response_model=SwapOut)
+    async def apply_look(
+        day: date, body: LookApplyIn, session: AsyncSession = Depends(get_session)
+    ) -> dict[str, Any]:
+        """Apply a saved look to a future (or today's) stored plan, no model
+        call (#835). Modelled on `swap_plan`: the same locks and refusals in the
+        same order. The plan row is read `FOR UPDATE`, then the look, then its
+        garments `FOR SHARE` by id. The lead becomes the look's pieces (the
+        reason names it, `look_id` marks it), the alternatives are cleared (a
+        stale one would unpin the day), the lock goes when its piece is not in
+        the look, and the day is pinned. 404 with no row or no look, 409 when
+        worn or while the planner holds `job_lock`, 422 for a day outside
+        today..+14, a core slot the look lost, or a piece that is not active,
+        changed category, is turned down for that day, or is in the wash (the
+        plan's own lock piece is exempt from the last two). The look's own
+        occasion and bike are tags: they do not limit where it applies."""
+        _check_override_day(day)
+        if job_lock.locked():
+            raise HTTPException(status_code=409, detail="Planning is already running")
+        async with job_lock:
+            profile = profile_out(await load_profile(session))
+            occasion, bike = effective(profile, await load_override(session, day), day)
+            row = await session.get(
+                OutfitPlan,
+                (day, occasion, bike),
+                with_for_update=True,
+                populate_existing=True,
+            )
+            if row is None:
+                raise HTTPException(status_code=404, detail="No plan for that day")
+            if row.state == OutfitPlanState.WORN:
+                raise HTTPException(status_code=409, detail="That outfit was worn")
+            look = await session.get(
+                Look, body.look_id, with_for_update=True, populate_existing=True
+            )
+            if look is None:
+                raise HTTPException(status_code=404, detail="No such look")
+            slots = dict(
+                (
+                    await session.execute(
+                        select(LookGarment.slot, LookGarment.garment_id).where(
+                            LookGarment.look_id == look.id
+                        )
+                    )
+                ).all()
+            )
+            for core_slot in closet.CORE_SLOTS:
+                if GarmentCategory(core_slot) not in slots:
+                    raise _unprocessable(f"The look has no {core_slot}")
+            garments = {
+                g.id: g
+                for g in await session.scalars(
+                    select(Garment)
+                    .where(Garment.id.in_(slots.values()))
+                    .order_by(Garment.id)
+                    .with_for_update(read=True)
+                )
+            }
+            plan = copy.deepcopy(row.body)
+            lock = str(plan.get("lock"))
+            turned = {
+                row_.garment_id
+                for row_, _ in await feedback_in_force(session, day, occasion)
+            }
+            dirty = await derived_dirty(session, list(garments.values()))
+            order = [s for s in closet.SLOT_ORDER if GarmentCategory(s) in slots]
+            for slot in order:
+                garment = garments.get(slots[GarmentCategory(slot)])
+                if garment is None:
+                    raise _unprocessable(f"The look has no {slot}")
+                if garment.status != GarmentStatus.ACTIVE:
+                    raise _unprocessable(f"The {slot} is {garment.status.value}")
+                if garment.category != GarmentCategory(slot):
+                    raise _unprocessable(f"The {slot} is no longer a {slot}")
+                if str(garment.id) == lock:
+                    continue  # the owner's own Build-around piece
+                if garment.id in turned:
+                    raise _unprocessable(f"The {slot} is turned down for that day")
+                if garment.in_hamper_since is not None or garment.id in dirty:
+                    raise _unprocessable(f"The {slot} is in the wash")
+            pieces, rows, photos = await load_pieces(session, day)
+            pieces = closet.with_projection(
+                pieces,
+                await _projection_before(session, profile, day),
+                day,
+                WEARS_WINDOW_DAYS,
+            )
+            by_id = {p.id: p for p in pieces}
+            tiles = []
+            for slot in order:
+                piece = by_id.get(str(slots[GarmentCategory(slot)]))
+                if piece is None:
+                    raise _unprocessable(f"The {slot} is not available")
+                tiles.append(_tile(slot, piece, day, bike, photos, rows))
+            before, _ = await _body_day(session, day, plan)
+            old_lead = plan.get("lead") or {}
+            plan["lead"] = {
+                "garments": tiles,
+                "reason": f'Your saved look "{look.name}"',
+                "ranked_by": old_lead.get("ranked_by") or "template",
+                "look_id": str(look.id),
+            }
+            plan["alternatives"] = []
+            if lock not in {str(g) for g in slots.values()}:
+                plan["lock"] = None
+            mine, tops = await _body_day(session, day, plan)
+            window = _window(profile)
+            earlier = [
+                *await worn_history(session, day - timedelta(days=window), day),
+                *await _projection_before(session, profile, day),
+            ]
+            notes = (
+                _repeat_notes(mine, sorted(earlier, key=lambda p: p.day), profile, tops)
+                if mine is not None
+                else []
+            )
+            notes = with_weather_note(notes, plan)
+            if notes:
+                plan["notes"] = notes
+            else:
+                plan.pop("notes", None)
+            row.body = plan
+            row.state = OutfitPlanState.PINNED
+            look.last_applied_on = today()
             await session.commit()
             moved = (
                 await follow_on(
