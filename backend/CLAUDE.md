@@ -224,10 +224,13 @@ only while its item is public. Admin routes stay keyed by id.
   `(-wears_30, -last_worn, name.lower(), id)`, no extra query. `gap`: one
   `read_gaps(session, day, limit=None, profile=profile)` (the Gap Finder query, every group not
   the top 10, the route's own `day` and loaded profile, made before the final `commit()`).
-  `gap_bands(slot, warmth)` sweeps whole-degree days -20..110 with `low == high` and keeps the
-  `band_for` bands where the picker asks for the slot (`closet.layer_slots` for `outer` / `mid`)
-  at that warmth (`closet.targets`); a swing-only `mid` is not modelled and `accessory` is `[]`
-  (no gap names it). A row matches when its slot is the piece's category, its band is one of
+  `gap_bands(slot, warmth)` sweeps every morning low -20..110 with high = low + each whole-degree
+  Denver `closet.NORMALS` daily swing (`GAP_SWINGS`, 26..31: a gap row is keyed by its low, and
+  `top` / `bottom` read the high / the average), and keeps the `band_for` bands where the picker
+  asks for the slot (`closet.layer_slots` for `outer` / `mid`) at that warmth
+  (`closet.targets`); `accessory` is `[]` (no gap names it). If the gap read raises, the route
+  logs a warning and answers `gap: null`; the rest of the answer and the commit stand. A row
+  matches when its slot is the piece's category, its band is one of
   those and `count >= GAP_RECURRING` (2). `fills` per match is `closet.fits_occasion(piece,
   row.occasion)` (an override or a fourth weekly occasion judged on its own); the top-level
   `fills` is any match's. `top_stage` is the insights shape or null (no rule cut anything).

@@ -25,7 +25,7 @@ In:
 - `backend/closet.py`: `duplicate_key(category, primary_color, formality)`, the
   (category, colour lower-cased and stripped, formality) key `duplicate_clusters` builds
   inline today, extracted so the fit check and the cull share one definition;
-  `duplicate_clusters` calls it (behaviour unchanged, its tests stay green).
+  `duplicate_clusters` calls it (behaviour unchanged except a whitespace-only colour now counts as missing; its tests stay green).
 - `backend/closet_insights_routes.py`: `read_gaps(session, today, limit=GAP_ROWS)`; the
   fit check passes `limit=None` (every group, not the top 10). Insights is unchanged.
 - `backend/closet_fitcheck_routes.py` and `closet_fitcheck_schemas.py`: `overlap` and `gap`
@@ -68,14 +68,16 @@ Out: any UI (#844), the changelog entry (#844), a second gap query, any write.
 - **Which bands the piece answers** (`gap_bands(slot, warmth)`, pure, in
   `closet_fitcheck_routes.py`): the gap finder's morning bands (`band_for`, built from
   `closet.LAYER_RULES`) in which the picker would ask for that slot at that warmth.
-  Swept over whole-degree days with `low == high` from -20 to 110: a band counts when the
-  slot is asked for (a core slot always; `outer` / `mid` when `closet.layer_slots` names
-  it) and `closet.targets(read, False)[slot] == warmth`. A single band from the warmth
-  middle would miss real gaps: a warmth-4 `mid` is asked for under 35 (under a coat) and at
-  50-54, never in 35-49, where only a coat is asked. The sweep gives, for example:
-  `mid` 4 → under 35, 50-61; `outer` 4 → 35-49; `outer` 3 → none (the picker never asks
-  for a warmth-3 coat); `top` 3 → 50-61, 62+. A swing-only `mid` at 62+ is not modelled
-  (`low == high`); stated as a limit.
+  Swept over every morning low from -20 to 110, with high = low + each whole-degree Denver
+  daily swing in `closet.NORMALS` (26 to 31; a gap row is keyed by its low, and `top` /
+  `bottom` read the high / the average, so a flat `low == high` day would put a tee in 62+
+  only): a band counts when the slot is asked for (a core slot always; `outer` / `mid` when
+  `closet.layer_slots` names it) and `closet.targets(read, False)[slot] == warmth`. A single
+  band from the warmth middle would miss real gaps: a warmth-4 `mid` is asked for under 35
+  (under a coat) and at 50-54, never in 35-49, where only a coat is asked. The sweep gives,
+  for example: `mid` 4 → under 35, 50-61; `mid` 1 → 62+; `outer` 4 → 35-49; `outer` 3 →
+  none (the picker never asks for a warmth-3 coat); `top` 2 → 35-49, 50-61; `top` 3 →
+  35-49, under 35.
 - A gap row matches when `row.slot == piece.category`, `row.band` is in the piece's bands,
   and it recurs: `count >= GAP_RECURRING` (2, my call: one short day is not a pattern).
 - **`fills` per match:** `closet.fits_occasion(piece, row.occasion)`, so an override
@@ -148,10 +150,10 @@ Acceptance:
 - `read_gaps(limit=None)` returns every group; the default still 10; `profile=` given
   skips its own profile read (insights tests green).
 - `gap_bands`: `mid` 4 → {under 35, 50-61}; `outer` 4 → {35-49}; `outer` 3 → empty;
-  `top` 3 → {50-61, 62+}.
+  `top` 2 → {35-49, 50-61}.
 - Stored plans (synthetic bodies with a `funnel` short slot and a real forecast, as
   `test_closet_insights.py` builds them), 2 short `bottom` days in band "35-49" at `office`:
-  a warmth-4 bottom of formality 3 → match listed with `fills` true, top-level `fills` true;
+  a warmth-4 bottom of formality 3 (bands 35-49, under 35) → match listed with `fills` true, top-level `fills` true;
   a warmth-2 bottom → no match; one short day only → no match (recurring is 2).
 - A formality-5 piece against an `office` gap: the match is listed with `fills` false and
   top-level `fills` false (and `fits` is `[]`).
@@ -161,30 +163,6 @@ Acceptance:
 - A gap ranked below 10th by count is still found.
 - `refused` and `no_photo` answer `gap: null`.
 - The no-transaction probe still passes (the gap read sits before the final commit).
-- CLAUDE.md Fit check bullet gains overlap and gap.
-
-### UI
-
-None in this story. The design (story 3) and #843's acceptance criteria are backend only;
-the Match this tab that draws these blocks is #844. No screenshots, no changelog entry.
-
-### Task 2: gap
-
-Files: `backend/closet_insights_routes.py`, `backend/closet_fitcheck_routes.py`,
-`backend/closet_fitcheck_schemas.py`, `backend/tests/test_closet_fitcheck.py`,
-`backend/tests/test_closet_insights.py`, `backend/CLAUDE.md`.
-
-Acceptance:
-- `read_gaps(limit=None)` returns every group; the default still 10 (insights tests green).
-- Stored plans (synthetic bodies with a `funnel` short slot and a real forecast, as
-  `test_closet_insights.py` builds them) with 2 short `bottom` days in band "35-49" at
-  `office`: a warmth-4 bottom that fits office → `fills` true, the match listed; a
-  warmth-2 bottom → `fills` false, no match; one short day only → no match (recurring
-  is 2).
-- A match at an occasion the piece's formality does not fit is listed with `fills`
-  false.
-- A gap ranked below 10th by count is still found.
-- `refused` and `no_photo` answer `gap: null`.
 - CLAUDE.md Fit check bullet gains overlap and gap.
 
 ## Ship notes

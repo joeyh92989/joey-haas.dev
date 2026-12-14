@@ -940,20 +940,31 @@ async def test_refused_and_no_photo_answer_no_overlap(sessionmaker_for_test):
 @pytest.mark.parametrize(
     ("slot", "warmth", "bands"),
     [
+        ("mid", 5, ["under 35"]),
         ("mid", 4, ["50-61", "under 35"]),
-        ("mid", 3, ["50-61"]),
-        ("mid", 1, []),
+        ("mid", 3, ["50-61", "62+"]),
+        ("mid", 1, ["62+"]),
         ("outer", 4, ["35-49"]),
         ("outer", 5, ["35-49", "under 35"]),
         ("outer", 3, []),
-        ("top", 3, ["50-61", "62+"]),
-        ("bottom", 4, ["35-49", "50-61"]),
+        ("outer", 1, []),
+        ("top", 2, ["35-49", "50-61"]),
+        ("top", 3, ["35-49", "under 35"]),
+        ("bottom", 3, ["35-49", "50-61"]),
         ("shoes", 1, ["62+"]),
         ("accessory", 3, []),
     ],
 )
 async def test_gap_bands_are_where_the_picker_asks_for_the_slot(slot, warmth, bands):
     assert closet_fitcheck_routes.gap_bands(slot, warmth) == bands
+
+
+async def test_gap_bands_sweep_a_typical_swing_not_a_flat_day():
+    # top reads the high: a flat low == high day would put a warmth-2 top in
+    # 50-61 and up only; a typical swing carries a 35-49 morning into it.
+    top = closet_fitcheck_routes.gap_bands("top", 2)
+    assert "35-49" in top and "62+" not in top
+    assert range(26, 32) == closet_fitcheck_routes.GAP_SWINGS
 
 
 def stored(slots, *, low=40, occasion="office"):
@@ -998,7 +1009,7 @@ BOTTOM = {"category": "bottom", "warmth": 4, "formality": 3}
 async def test_a_piece_in_a_recurring_gap_fills_it(sessionmaker_for_test):
     await gap_days(sessionmaker_for_test, (1, 2))
     gap = (await check(sessionmaker_for_test, BOTTOM))["gap"]
-    assert gap["bands"] == ["35-49", "50-61"]
+    assert gap["bands"] == ["35-49", "under 35"]
     assert gap["plans_read"] == 2
     assert gap["fills"] is True
     assert [
@@ -1065,3 +1076,17 @@ async def test_a_gap_ranked_below_tenth_is_still_found(sessionmaker_for_test):
     await gap_days(sessionmaker_for_test, (1, 2))
     gap = (await check(sessionmaker_for_test, BOTTOM))["gap"]
     assert [m["occasion"] for m in gap["matches"]] == ["office"]
+
+
+async def test_a_broken_gap_read_answers_gap_null_and_keeps_the_rest(
+    sessionmaker_for_test, monkeypatch
+):
+    async def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(closet_fitcheck_routes, "read_gaps", broken)
+    body = await check(sessionmaker_for_test, BOTTOM)
+    assert body["state"] == "read"
+    assert body["gap"] is None
+    assert body["overlap"] is not None
+    assert "fits" in body

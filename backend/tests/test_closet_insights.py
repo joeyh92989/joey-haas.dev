@@ -780,3 +780,17 @@ async def test_read_gaps_without_a_limit_returns_every_group(sessionmaker_for_te
             session, DAY, limit=3, profile=profile
         )
     assert (len(every["rows"]), len(capped["rows"]), len(given["rows"])) == (12, 10, 3)
+
+
+async def test_a_given_profile_skips_the_profile_read(
+    sessionmaker_for_test, monkeypatch
+):
+    async def load_boom(*args, **kwargs):
+        raise AssertionError("the profile was read")
+
+    monkeypatch.setattr(closet_insights_routes, "load_profile", load_boom)
+    async with sessionmaker_for_test() as session:
+        gaps = await closet_insights_routes.read_gaps(
+            session, DAY, limit=None, profile=closet_routes.profile_out(None)
+        )
+    assert gaps["rows"] == []

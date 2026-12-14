@@ -192,30 +192,40 @@ def overlap_for(
     }
 
 
+# A gap row is keyed by its morning low, and a typical Denver day swings this
+# many degrees from low to high. `top` (read from the high) and `bottom` (from
+# the average) are judged on such a day; a `low == high` day would put a tee
+# in 62+ only.
+GAP_SWINGS = range(
+    min(h - lo for lo, h in closet.NORMALS.values()),
+    max(h - lo for lo, h in closet.NORMALS.values()) + 1,
+)
+
+
 def gap_bands(slot: str, warmth: int) -> list[str]:
     """The Gap Finder morning bands in which the picker asks for `slot` at
-    `warmth`: swept over whole-degree days (`low == high`, -20 to 110), a band
-    counts when the slot is asked for (a core slot always; `outer` / `mid`
-    when `closet.layer_slots` names it) and its target warmth is `warmth`.
-    A swing-only `mid` (a band the layers leave open, `low != high`) is not
-    modelled. `accessory` is never asked for, so a gap cannot name it: [].
-    Sorted, so the order is stable."""
+    `warmth`: for each morning low (-20 to 110) swept over a typical Denver
+    daily swing (`GAP_SWINGS`, high = low + swing), a band counts when the slot
+    is asked for (a core slot always; `outer` / `mid` when `closet.layer_slots`
+    names it) and its target warmth is `warmth`. `accessory` is never asked
+    for, so a gap cannot name it: []. Sorted, so the order is stable."""
     if slot not in closet.SLOT_ORDER or slot == "accessory":
         return []
     found: set[str] = set()
-    for degrees in range(-20, 111):
-        read = closet.WeatherRead(
-            low=degrees,
-            high=degrees,
-            wet=False,
-            snow=False,
-            forecast=True,
-            typed=True,
-        )
-        if slot in ("outer", "mid") and slot not in closet.layer_slots(read, False):
-            continue
-        if closet.targets(read, False)[slot] == warmth:
-            found.add(band_for(degrees))
+    for low in range(-20, 111):
+        for swing in GAP_SWINGS:
+            read = closet.WeatherRead(
+                low=low,
+                high=low + swing,
+                wet=False,
+                snow=False,
+                forecast=True,
+                typed=True,
+            )
+            if slot in ("outer", "mid") and slot not in closet.layer_slots(read, False):
+                continue
+            if closet.targets(read, False)[slot] == warmth:
+                found.add(band_for(low))
     return sorted(found)
 
 
@@ -444,7 +454,15 @@ def create_closet_fitcheck_router(
             fit_for(piece, pieces, o, day, read, never.get(o, set()), rows, photos)
             for o in occasions
         ]
-        gaps = await read_gaps(session, day, limit=None, profile=profile)
+        # The paid tag call already happened: a broken Gap Finder must not
+        # throw the rest of the answer away.
+        try:
+            gaps: dict[str, Any] | None = await read_gaps(
+                session, day, limit=None, profile=profile
+            )
+        except Exception as error:
+            logger.warning("closet fit-check gap read failed: %s", error)
+            gaps = None
         await session.commit()
         return {
             **answer,
@@ -458,7 +476,7 @@ def create_closet_fitcheck_router(
             },
             "fits": fits,
             "overlap": overlap_for(piece, found_pieces, rows, photos),
-            "gap": gap_for(piece, gaps),
+            "gap": gap_for(piece, gaps) if gaps is not None else None,
         }
 
     return router
