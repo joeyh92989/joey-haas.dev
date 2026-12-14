@@ -692,7 +692,9 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await expect(
       page.getByRole('button', { name: 'Back to the room' }),
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Show' })).toBeVisible({
+    await expect(
+      page.getByRole('button', { name: 'Show', exact: true }),
+    ).toBeVisible({
       timeout: 30_000,
     })
     expect(second).not.toBe(first)
@@ -982,7 +984,7 @@ test.describe('3D shelf on a phone', () => {
       throw new Error('no case answered a tap')
     }).toPass({ timeout: 25_000 })
     await expect(bar).toContainText(/No\. \d{3}/)
-    await page.getByRole('button', { name: 'Show' }).tap()
+    await page.getByRole('button', { name: 'Show', exact: true }).tap()
     const shown = page.locator('[aria-labelledby="shelf3d-drawer-title"]')
     await expect(shown).toBeVisible()
     // The sheet is a fixed bottom sheet over the page: close it, so the swipe
@@ -1113,7 +1115,7 @@ test.describe('3D shelf on a phone', () => {
       }
       throw new Error('no case answered a tap')
     }).toPass({ timeout: 25_000 })
-    await page.getByRole('button', { name: 'Show' }).tap()
+    await page.getByRole('button', { name: 'Show', exact: true }).tap()
     const sheet = page.locator('[aria-labelledby="shelf3d-drawer-title"]')
     await expect(sheet).toBeVisible()
     const sheetBox = await sheet.boundingBox()
