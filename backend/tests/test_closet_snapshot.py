@@ -8,7 +8,7 @@ import uuid
 from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import event, select, update
 
 import closet
 import closet_snapshot
@@ -34,7 +34,20 @@ from models import (
     Wear,
     WeatherHour,
 )
-from tests.test_closet_today import _webp
+from tests.test_closet_today import DAY, _webp
+from tests.test_closet_week import iso, seed_week, tops_of
+from tests.test_closet_week_edit import (
+    edit_client,
+    edit_row,
+    follow_setup,
+    make_wednesday_change,
+    packed_piece,
+    put_top,
+    queue_of,
+    row_on,
+    week,
+    with_top,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -547,6 +560,8 @@ async def test_make_plan_with_a_snapshot_equals_make_plan_without(
         {"projected": projected},
         {"reserved": frozenset({str(ids["t1"])})},
         {"projected": projected, "reserved": frozenset({str(ids["t1"])})},
+        {"lock_id": str(ids["t2"])},
+        {"lock_id": str(ids["t1"]), "projected": projected},
     ]
     leads = 0
     async with sessionmaker_for_test() as a, sessionmaker_for_test() as b:
@@ -732,3 +747,325 @@ async def test_facts_from_matches_week_facts(sessionmaker_for_test):
             assert got == want
             stale.add(want["stale"])
         assert stale == {None, "inactive", "laundry", "turned_down"}
+
+
+# --- make_week and follow_on over the snapshot (#982) -------------------------
+
+
+async def counted(factory, call):
+    seen, stop = recorder(factory)
+    try:
+        response = await call()
+    finally:
+        stop()
+    assert response.status_code == 200, response.text
+    return len(seen), response.json()
+
+
+async def test_a_seven_day_replace_replan_runs_at_most_30_statements(
+    sessionmaker_for_test,
+):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        assert (await week(client, 0, 7)).status_code == 200
+        used, body = await counted(sessionmaker_for_test, lambda: week(client, 0, 7))
+    assert len(body["days"]) == 7
+    assert used <= 30, used  # 122 before the snapshot
+
+
+async def test_a_cold_seven_day_fill_runs_at_most_30_statements(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        used, body = await counted(
+            sessionmaker_for_test, lambda: week(client, 0, 7, "fill")
+        )
+    assert body["queued"] == [iso(n) for n in range(7)]
+    assert used <= 30, used
+
+
+async def test_each_added_day_costs_at_most_three_statements(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        one, _ = await counted(sessionmaker_for_test, lambda: week(client, 0, 1))
+        seven, _ = await counted(sessionmaker_for_test, lambda: week(client, 0, 7))
+        replan, _ = await counted(sessionmaker_for_test, lambda: week(client, 0, 7))
+    assert seven - one <= 3 * 6, (one, seven)
+    assert replan - one <= 3 * 6, (one, replan)
+
+
+async def test_a_run_starting_after_today_is_seeded_by_the_day_override(
+    sessionmaker_for_test,
+):
+    """Today's chip is overridden onto a row that exists: that row seeds the
+    projection of a run that starts later, so none of its days repeats its top."""
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 1)
+    office = await row_on(sessionmaker_for_test, 0)
+    (weekend_top,) = tops_of(office.body)
+    async with sessionmaker_for_test() as session:
+        session.add(
+            OutfitPlan(
+                day=DAY,
+                occasion="weekend",
+                bike=office.bike,
+                state=OutfitPlanState.PROJECTED,
+                body={**office.body, "occasion": "weekend"},
+            )
+        )
+        await session.commit()
+    async with edit_client(sessionmaker_for_test) as client:
+        assert (
+            await client.put(f"/api/closet/days/{iso(0)}", json={"occasion": "weekend"})
+        ).status_code == 200
+        later = (await week(client, 2, 3)).json()
+    assert [d["day"] for d in later["days"]] == [iso(2), iso(3), iso(4)]
+    for entry in later["days"]:
+        assert weekend_top not in tops_of(entry["plan"])
+
+
+async def test_a_two_day_cascade_moves_both_days_on_the_snapshot(
+    sessionmaker_for_test,
+):
+    _, tops = await follow_setup(sessionmaker_for_test)
+    await make_wednesday_change(sessionmaker_for_test, tops)
+    await put_top(sessionmaker_for_test, 2, tops[1])  # Thursday repeats Wednesday
+    await put_top(sessionmaker_for_test, 3, tops[1])  # and so does Friday
+    async with edit_client(sessionmaker_for_test) as client:
+        response = (await week(client, 1, 1)).json()
+    assert response["moved"] == [iso(2), iso(3)]
+    thursday = await row_on(sessionmaker_for_test, 2)
+    friday = await row_on(sessionmaker_for_test, 3)
+    assert tops[1] not in tops_of(thursday.body) | tops_of(friday.body)
+    assert tops_of(thursday.body) != tops_of(friday.body)
+    assert queue_of(thursday)[0] == queue_of(friday)[0] == OutfitPlanQueue.WAITING
+
+
+async def test_a_pinned_day_after_a_moved_day_keeps_its_note(sessionmaker_for_test):
+    _, tops = await follow_setup(sessionmaker_for_test)
+    await make_wednesday_change(sessionmaker_for_test, tops)
+    await put_top(sessionmaker_for_test, 2, tops[1])  # Thursday moves
+    await put_top(sessionmaker_for_test, 3, tops[1])
+    await edit_row(sessionmaker_for_test, 3, state=OutfitPlanState.PINNED)
+    async with edit_client(sessionmaker_for_test) as client:
+        response = (await week(client, 1, 1)).json()
+    assert response["moved"] == [iso(2)]
+    friday = await row_on(sessionmaker_for_test, 3)
+    assert friday.state == OutfitPlanState.PINNED
+    assert tops_of(friday.body) == {tops[1]}
+    wednesday = (DAY + timedelta(days=1)).strftime("%A")
+    assert friday.body["notes"] == [f"Repeats the top from {wednesday}"]
+
+
+async def test_fill_over_a_failed_stale_day_lists_it_as_queued(sessionmaker_for_test):
+    await seed_week(sessionmaker_for_test)
+    gone = await packed_piece(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 2)
+    row = await row_on(sessionmaker_for_test, 0)
+    await edit_row(
+        sessionmaker_for_test,
+        0,
+        body=with_top(row.body, gone),
+        queue_state=OutfitPlanQueue.FAILED,
+        queue_attempts=3,
+    )
+    async with edit_client(sessionmaker_for_test) as client:
+        filled = (await week(client, 0, 2, "fill")).json()
+    assert iso(0) in filled["queued"]
+    row = await row_on(sessionmaker_for_test, 0)
+    assert (row.queue_state, row.queue_attempts) == (OutfitPlanQueue.WAITING, 0)
+    assert gone not in tops_of(row.body)
+
+
+def after_load(monkeypatch, then):
+    """Run `then()` right after the run's snapshot loads: a request that lands
+    between the read and the run's writes. Returns the loaded snapshots."""
+    real = closet_snapshot.load_snapshot
+    loaded_snapshots: list[ClosetSnapshot] = []
+
+    async def hooked(session, first, last):
+        snapshot = await real(session, first, last)
+        loaded_snapshots.append(snapshot)
+        await then()
+        return snapshot
+
+    monkeypatch.setattr(closet_snapshot, "load_snapshot", hooked)
+    return loaded_snapshots
+
+
+async def wear_it(factory, offset, **fields):
+    """What Wore this does to a plan row: worn, with `worn_garments`."""
+    async with factory() as session:
+        row = await session.scalar(
+            select(OutfitPlan).where(OutfitPlan.day == DAY + timedelta(days=offset))
+        )
+        assert row is not None
+        garments = [g["id"] for g in row.body["lead"]["garments"]]
+        row.state = OutfitPlanState.WORN
+        row.body = {**row.body, "worn_garments": garments}
+        for name, value in fields.items():
+            setattr(row, name, value)
+        await session.commit()
+        return garments
+
+
+async def test_a_wore_after_the_load_keeps_a_redo_from_requeueing_the_day(
+    sessionmaker_for_test, monkeypatch
+):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 3)
+    worn: list[str] = []
+
+    async def wore():
+        worn.extend(
+            await wear_it(sessionmaker_for_test, 1, queue_state=OutfitPlanQueue.NONE)
+        )
+
+    after_load(monkeypatch, wore)
+    async with edit_client(sessionmaker_for_test) as client:
+        redone = (await week(client, 0, 3, "redo")).json()
+    row = await row_on(sessionmaker_for_test, 1)
+    assert row.state == OutfitPlanState.WORN
+    assert row.body["worn_garments"] == worn
+    assert row.queue_state == OutfitPlanQueue.NONE
+    assert redone["queued"] == [iso(0), iso(2)]
+
+
+async def test_a_wore_after_the_load_keeps_a_notes_write_off_a_pinned_day(
+    sessionmaker_for_test, monkeypatch
+):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 3)
+    first = await row_on(sessionmaker_for_test, 0)
+    (top,) = tops_of(first.body)
+    await put_top(sessionmaker_for_test, 2, top)  # day 2 repeats day 0's top
+    await edit_row(sessionmaker_for_test, 2, state=OutfitPlanState.PINNED)
+    worn: list[str] = []
+
+    async def wore():
+        worn.extend(await wear_it(sessionmaker_for_test, 2))
+
+    after_load(monkeypatch, wore)
+    async with edit_client(sessionmaker_for_test) as client:
+        filled = (await week(client, 0, 3, "fill")).json()
+    row = await row_on(sessionmaker_for_test, 2)
+    assert row.state == OutfitPlanState.WORN
+    assert row.body["worn_garments"] == worn
+    assert "notes" not in row.body  # the note write was skipped
+    assert filled["days"][2]["state"] == "pinned"  # the run's view, as at the load
+
+
+async def test_a_pinned_day_gets_its_note_when_nothing_intervenes(
+    sessionmaker_for_test,
+):
+    """The control for the test above: the same run writes the note."""
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 3)
+    first = await row_on(sessionmaker_for_test, 0)
+    (top,) = tops_of(first.body)
+    await put_top(sessionmaker_for_test, 2, top)
+    await edit_row(sessionmaker_for_test, 2, state=OutfitPlanState.PINNED)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 3, "fill")
+    row = await row_on(sessionmaker_for_test, 2)
+    assert row.state == OutfitPlanState.PINNED
+    assert row.body["notes"] == [f"Repeats the top from {DAY:%A}"]
+
+
+async def test_a_wore_after_the_load_keeps_a_day_from_being_deleted(
+    sessionmaker_for_test, monkeypatch
+):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 2)
+    async with sessionmaker_for_test() as session:  # nothing fits any more
+        await session.execute(update(Garment).values(status=GarmentStatus.PACKED))
+        await session.commit()
+    worn: list[str] = []
+
+    async def wore():
+        worn.extend(await wear_it(sessionmaker_for_test, 0))
+
+    after_load(monkeypatch, wore)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 2)
+    kept = await row_on(sessionmaker_for_test, 0)
+    assert kept is not None and kept.state == OutfitPlanState.WORN
+    assert kept.body["worn_garments"] == worn
+    assert await row_on(sessionmaker_for_test, 1) is None  # no wore: deleted
+
+
+@pytest.mark.parametrize("mode", ["replace", "fill", "redo"])
+async def test_the_snapshot_holds_the_rows_the_run_wrote(
+    sessionmaker_for_test, monkeypatch, mode
+):
+    """Every write updates the snapshot, and its rows are the session's own
+    objects (a locked re-read with populate_existing gives the same instance)."""
+    await seed_week(sessionmaker_for_test)
+    gone = await packed_piece(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 5)
+    row = await row_on(sessionmaker_for_test, 1)
+    await edit_row(
+        sessionmaker_for_test,
+        1,
+        body=with_top(row.body, gone),
+        queue_state=OutfitPlanQueue.FAILED,
+        queue_attempts=3,
+    )
+    (top,) = tops_of((await row_on(sessionmaker_for_test, 0)).body)
+    await put_top(sessionmaker_for_test, 3, top)  # day 3 repeats day 0
+    await edit_row(sessionmaker_for_test, 3, state=OutfitPlanState.PINNED)
+    snapshots = after_load(monkeypatch, _nothing)
+    router = closet_today_routes.create_closet_today_router(
+        sessionmaker_for_test, today=lambda: DAY
+    )
+    async with sessionmaker_for_test() as session:
+        await router.make_week(session, DAY, 5, mode)  # type: ignore[attr-defined]
+        (snap,) = snapshots
+        async with sessionmaker_for_test() as other:
+            stored = (await other.scalars(select(OutfitPlan))).all()
+        assert set(snap.plans) == {(r.day, r.occasion, r.bike) for r in stored}
+        for fresh in stored:
+            held = snap.plans[(fresh.day, fresh.occasion, fresh.bike)]
+            assert held is await session.get(
+                OutfitPlan, (fresh.day, fresh.occasion, fresh.bike)
+            )
+            assert (held.state, held.body, held.queue_state, held.queue_attempts) == (
+                fresh.state,
+                fresh.body,
+                fresh.queue_state,
+                fresh.queue_attempts,
+            )
+
+
+async def _nothing():
+    return None
+
+
+async def test_a_run_with_a_week_to_follow_runs_no_expire_all(
+    sessionmaker_for_test, monkeypatch
+):
+    _, tops = await follow_setup(sessionmaker_for_test)
+    await make_wednesday_change(sessionmaker_for_test, tops)
+    await put_top(sessionmaker_for_test, 3, tops[1])
+    router = closet_today_routes.create_closet_today_router(
+        sessionmaker_for_test, today=lambda: DAY
+    )
+    async with sessionmaker_for_test() as session:
+        calls = 0
+        real = type(session).expire_all
+
+        def counting(self):
+            nonlocal calls
+            calls += 1
+            return real(self)
+
+        monkeypatch.setattr(type(session), "expire_all", counting)
+        out = await router.make_week(session, DAY + timedelta(days=1), 1)  # type: ignore[attr-defined]
+    assert out["moved"] == [DAY + timedelta(days=3)]
+    assert calls == 0
