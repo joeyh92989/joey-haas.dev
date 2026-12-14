@@ -131,6 +131,7 @@ from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.sql.elements import ColumnElement
 
 import closet
 import closet_rank
@@ -1291,6 +1292,17 @@ def create_closet_today_router(
             **extra,
         }
 
+    def _upsert_guard(auto: bool, skip_worn: bool) -> ColumnElement[bool] | None:
+        """The upsert's conflict `WHERE`. `auto` writes only a projected row.
+        `skip_worn` never overwrites a worn one: the locked read found no row,
+        so a row a wore marked worn since was inserted by someone else and its
+        `worn_garments` was not carried over (#1123)."""
+        if auto:
+            return OutfitPlan.state == OutfitPlanState.PROJECTED
+        if skip_worn:
+            return OutfitPlan.state != OutfitPlanState.WORN
+        return None
+
     async def store(
         session: AsyncSession,
         body: dict[str, Any],
@@ -1306,11 +1318,14 @@ def create_closet_today_router(
         None means nothing was written: `auto` skipped a pinned or worn row,
         `skip_worn` found the row worn, or (a narrow `auto` race, which
         returned True before #982) a pinned row inserted concurrently made the
-        upsert's `WHERE` match nothing. `skip_worn` is for the week planner
-        (#1123): a Wore this that landed after its snapshot is the day's
-        record, so nothing is written and the lock is released; the caller
-        reads the worn row from the session. Every other caller leaves it off
-        and a worn row is kept worn, as below.
+        upsert's `WHERE` match nothing. `skip_worn` is for the two callers
+        that can plan over a day a Wore this reaches meanwhile (#1123): the
+        week planner (a wore after its snapshot) and `get_today`'s unpin
+        path (a wore during the plan). A worn row is the day's record, so
+        nothing is written and the lock is released, and the upsert's
+        conflict branch also leaves a row worn since the locked read. The
+        caller reads the worn row from the session. Every other caller leaves
+        it off and a worn row is kept worn, as below.
 
         `auto` (the nightly step) never overwrites a pinned or worn row. An
         explicit write resets a pinned row to projected, and keeps a worn row
@@ -1379,7 +1394,7 @@ def create_closet_today_router(
                         else_=OutfitPlan.state,
                     ),
                 },
-                where=(OutfitPlan.state == OutfitPlanState.PROJECTED) if auto else None,
+                where=_upsert_guard(auto, skip_worn),
             )
             .returning(OutfitPlan)
             .execution_options(populate_existing=True)

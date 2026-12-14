@@ -10,7 +10,8 @@ import threading
 import uuid
 
 import pytest
-from sqlalchemy import event, select, text
+from sqlalchemy import delete, event, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import closet_resolver
 import closet_routes
@@ -513,3 +514,49 @@ async def test_a_wore_during_todays_unpin_with_no_lead_is_kept(
     assert today.status_code == 200
     assert today.json()["plan"] == row.body
     assert today.json()["planned_just_now"] is False
+
+
+async def test_store_skip_worn_spares_a_row_that_went_worn_after_its_read(
+    sessionmaker_for_test, monkeypatch
+):
+    """No row at `store`'s locked read, then a wore-marked row appears before
+    its INSERT: the upsert's conflict branch must leave that worn row alone."""
+    await seed_week(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+        planned = await _today_row(sessionmaker_for_test)
+        async with sessionmaker_for_test() as session:
+            await session.execute(delete(OutfitPlan))
+            await session.commit()
+        worn_body = {
+            **planned.body,
+            "worn_garments": [g["id"] for g in planned.body["lead"]["garments"]],
+        }
+        real_get = AsyncSession.get
+        done = []
+
+        async def get_then_a_wore_lands(self, entity, ident, **kwargs):
+            found = await real_get(self, entity, ident, **kwargs)
+            if entity is OutfitPlan and kwargs.get("with_for_update") and not done:
+                done.append(1)
+                assert found is None
+                async with sessionmaker_for_test() as other:
+                    other.add(
+                        OutfitPlan(
+                            day=DAY_TODAY,
+                            occasion=planned.occasion,
+                            bike=planned.bike,
+                            body=worn_body,
+                            state=OutfitPlanState.WORN,
+                        )
+                    )
+                    await other.commit()
+            return found
+
+        monkeypatch.setattr(AsyncSession, "get", get_then_a_wore_lands)
+        replanned = await plan_week(client, 0, 1)
+    assert done
+    assert replanned.status_code == 200
+    row = await _today_row(sessionmaker_for_test)
+    assert row.state == OutfitPlanState.WORN
+    assert row.body == worn_body
