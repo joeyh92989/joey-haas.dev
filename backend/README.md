@@ -81,6 +81,22 @@ flowchart LR
 - The single source of "today" on the server is `playthroughs.server_today()`
   (the UTC day); route code takes the clock from there so tests can freeze it.
 
+## Closet week snapshot
+
+`closet_snapshot.py` (#982) loads everything the week planner reads for `first..last` in
+eight statements (`load_snapshot`), and `ClosetSnapshot`'s derivations answer the per-day
+questions in memory. `make_week` loads one and passes it down to `make_plan`, `follow_on` and
+the helpers, so a 7-day run costs about 22 statements instead of 122.
+
+- Each derivation raises `ValueError` outside the range it loaded; widen `last` rather than
+  catching it.
+- The snapshot is the run's view: a wear or feedback made by another request mid-run is not
+  seen by later days. The plan rows are the exception: every write goes through `store()` or a
+  locked re-read and updates the snapshot, and a row that became worn or changed is skipped.
+- It is rules-only: `make_plan` with a snapshot and `use_model=True` raises.
+- The parity tests, the statement budget and the race tests are in
+  `tests/test_closet_snapshot.py`.
+
 ## Commands
 
 Run from `backend/` with the venv active.

@@ -118,6 +118,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-14 | [Closet week planning over one snapshot (#982)](2026-12-14-closet-week-snapshot-design.md) | design | done | #982 | #960 |
 | 2026-12-13 | [Spike: PublicNextCache invalidation and shared public shelf inputs](2026-12-13-public-next-cache-spike.md) | spike-findings | done | #980 | #960 |
 
 ### Epic #961
