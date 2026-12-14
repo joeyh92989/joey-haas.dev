@@ -1,5 +1,25 @@
 # Learnings
 
+### 2026-12-14 · lesson · Many agents at once share one GitHub GraphQL limit and one CI queue
+Seven agents polling `gh pr checks` and one `gh project item-list` per status change hit the 5,000-point GraphQL limit within an hour, and a rate-limited `gh issue view` returned an empty body that an edit then wrote back over the issue. Poll with `gh pr checks <pr> --watch --interval 180`, cache Project item ids instead of listing the Project per change, and never edit an issue from a read that came back empty. Nineteen CI runs in flight at once queued every job; dispatch the next lane when CI and `uptime` both have room, not just the machine.
+docs/planning/2026-12-13-nonfeature-sweep-design.md
+
+### 2026-12-14 · lesson · A reviewer reads a branch with git show, never by checking it out
+A cold reviewer ran `git checkout --detach` in the main checkout to read a PR, leaving it detached while other agents symlinked its `node_modules` and `.venv`. Review briefs say: read with `git -C <main> show origin/<branch>:<path>` and `git diff origin/main...origin/<branch>`, and never check out, switch or reset in an existing checkout.
+PR #1001
+
+### 2026-12-14 · lesson · A branch cut before a new gate merged has not run that gate
+#1038 was green, but #1025 had just added the knip file gate and the jsx-a11y rules to CI, and strict is off, so nothing re-ran them on #1038. When a PR that adds a CI gate merges, merge `main` into every open PR and let its CI run before merging it. The same tonight for dependencies: a worktree that symlinks the main checkout's `node_modules` lacked the new lint plugin until the main checkout ran `npm ci`.
+PR #1038 · PR #1025
+
+### 2026-12-14 · lesson · A wait on an absence that is already true, or on a title set in an effect, flakes on a loaded runner
+`main` went red three times on single tests that passed on the next commit. Item.test.jsx waited for "of 5" to be absent, which it is on the first render too, so the next assertion read the optimistic Lists crumb before the 404 had landed; AdminList, AdminLists and ShelfList read `document.title` right after a `findBy`, but `usePageTitle` writes it in an effect. Wait on something only the settled state shows (the fallback crumb), put a title assertion inside `waitFor`, and reproduce with a short delay on the stubbed fetch before calling it fixed.
+PR #1045 · Bug #1043
+
+### 2026-12-14 · lesson · Read an agent PR's file list for binaries, and keep unsafe lint fixes off query results
+#1046 carried three `.whl` files (6 MB) from a `pip download` run inside `backend/`; only the cold review saw them. `*.whl` is now gitignored; read `gh pr diff --name-only` for binaries before merging. Ruff's unsafe C416 fix turned `{k: v for k, v in rows}` into `dict(rows)`, which reads a SQLAlchemy `Result` as a mapping and broke 103 tests; those comprehensions keep a `noqa` with the reason.
+PR #1046
+
 ### 2026-12-13 · lesson · CLS on a lazy public route can be RootLayout's one-line Suspense fallback, not the page's own loading state
 /shelf/taste jumped 0.15 because the lazy chunk's fallback ("Loading…") was replaced by the full page; the page's own placeholder never painted. Read the `layout-shift` entry sources before reserving height, then give the route its own `<Suspense>` fallback with measured `min-h` steps. Tailwind's `max-[Npx]` is strictly below N.
 PR #932 · docs/planning/2026-12-13-shelf-a11y-cls-fixes-design.md

@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 kind: feature/fix (bug, perf and hygiene sweep)
 mode: auto
 ---
@@ -111,3 +111,41 @@ production settings change.
 ## Open questions
 
 None blocking. The spikes' decisions come back in the summary.
+
+## Outcome (2026-12-14)
+
+The sweep closed 69 issues across 25 PRs (#999 to #1048). Open issues went from 110 to 66, and
+the rest of the backlog is feature work, the architecture epics #961 and #962, and the items below.
+
+- **Bugs:** closet, comics and intake, admin, public pages and shared backend (#1000 to #1005,
+  #1017, #1018, #1039, #1044).
+- **Performance:**
+  - #1019 added migration 0042, the indexes, and pooled HTTP clients that clear cookies.
+  - #1020 cut the entry chunk from 434 to 333 KB.
+  - #1023 made the public loaders project columns.
+  - #1024.
+  - #1040 added migration 0043, a revision counter for `/api/public/next` driven by deferred
+    constraint triggers, which replaces the xmin fingerprint.
+- **Hygiene and guards:**
+  - dead code (#1016);
+  - `@ts-check` and import layers (#1021);
+  - jsx-a11y and knip in CI (#1025);
+  - zero unused exports, with knip failing on new ones (#1042);
+  - class-module naming, print tokens and constant names (#1038, #1048);
+  - backend Ruff rules, pyright and the route-model test over `main.app` (#1046).
+- **Spikes:** #980 and #998 decided, with their stories filed and shipped (#1007).
+- **Flakes:** `main` went red three times on two test races. Deploy API held those commits as
+  designed, and #1045 fixed the tests (#1043).
+
+Both migrations were additive, rehearsed on Neon and applied by Deploy API. The Render error logs
+were empty after each deploy.
+
+Left open, deliberately:
+- #982 waits on the ClosetSnapshot redesign in #988;
+- #1047, the pyright ratchet to full `basic` and strict domain modules;
+- #366, the standing epic.
+
+My calls in auto mode, all reversible:
+- pyright `basic` with five type-mismatch rule groups off, to keep #1046 behaviour-neutral;
+- stat-card headings stay serif at 500 rather than sans (#1044);
+- class constants were renamed, not unified, unless their values were proven equal (#1048).
