@@ -25,10 +25,10 @@ vi.mock('@react-three/fiber', () => ({
   },
 }))
 vi.mock('./CrtScreen.jsx', () => ({ default: () => null }))
-vi.mock('./coverLoader.js', () => ({
-  loadCover: vi.fn((url) => Promise.resolve({ image: { url } })),
-  disposeCover: vi.fn(),
-}))
+// The room's shared cache resolves decoded images; a fake one stands in.
+const covers = {
+  get: vi.fn((id, url) => Promise.resolve(url ? { url } : null)),
+}
 const make = (kind, extra = {}) => {
   const b = {
     kind,
@@ -336,13 +336,13 @@ describe('RoomProps cartridge label', () => {
   it('wears the cover, and goes blank when that game disappears', async () => {
     builds.length = 0
     const { rerender } = render(
-      <RoomProps theme="dark" items={[n64(1, 'u1')]} />,
+      <RoomProps theme="dark" items={[n64(1, 'u1')]} covers={covers} />,
     )
     await waitFor(() =>
       expect(live().setLabel).toHaveBeenLastCalledWith({ url: 'u1' }),
     )
     invalidate.mockClear()
-    rerender(<RoomProps theme="dark" items={[]} />)
+    rerender(<RoomProps theme="dark" items={[]} covers={covers} />)
     expect(live().setLabel).toHaveBeenLastCalledWith(null)
     expect(invalidate).toHaveBeenCalled()
   })
@@ -350,13 +350,13 @@ describe('RoomProps cartridge label', () => {
   it('blanks the label before a different game cover arrives', async () => {
     builds.length = 0
     const { rerender } = render(
-      <RoomProps theme="dark" items={[n64(1, 'u1')]} />,
+      <RoomProps theme="dark" items={[n64(1, 'u1')]} covers={covers} />,
     )
     await waitFor(() =>
       expect(live().setLabel).toHaveBeenLastCalledWith({ url: 'u1' }),
     )
     invalidate.mockClear()
-    rerender(<RoomProps theme="dark" items={[n64(2, 'u2')]} />)
+    rerender(<RoomProps theme="dark" items={[n64(2, 'u2')]} covers={covers} />)
     const calls = live().setLabel.mock.calls.map(([v]) => v)
     expect(calls.at(-1)).toBeNull()
     await waitFor(() =>

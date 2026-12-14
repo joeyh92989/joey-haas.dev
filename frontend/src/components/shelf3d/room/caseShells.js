@@ -643,9 +643,8 @@ export function buildCaseRig({ plan, numbers = new Map() }) {
     const inverse = new THREE.Matrix4()
     return {
       group,
-      /** Redraws the front with the loaded cover (a texture whose `image` is drawable). */
-      setCover(texture) {
-        const image = texture?.image
+      /** Redraws the front with the loaded cover (a decoded image). */
+      setCover(image) {
         if (image && image.width) {
           paint(image)
           frontTex.needsUpdate = true

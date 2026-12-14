@@ -260,7 +260,7 @@ function createScreen() {
  * @param {Map<*, number>} [props.numbers] - Catalogue number by id.
  * @param {Set<*>|null} [props.matched] - Ids the search leaves lit (null: all). A Playing game
  *   that is not matched keeps its picture but takes no click and no cursor.
- * @param {{ get: (id: *, url: string) => Promise<{ image?: * } | null> }} [props.covers]
+ * @param {{ get: (id: *, url: string) => Promise<* | null> }} [props.covers] Resolves a decoded image.
  */
 export default function CrtScreen({ items, numbers, covers, matched = null }) {
   const { select } = useShelfSelectionActions()
@@ -303,8 +303,8 @@ export default function CrtScreen({ items, numbers, covers, matched = null }) {
       covers
         .get(gameId, cover)
         .then((loaded) => {
-          if (!loaded?.image) return
-          run.image = loaded.image
+          if (!loaded) return
+          run.image = loaded
           paint()
         })
         .catch(() => {})

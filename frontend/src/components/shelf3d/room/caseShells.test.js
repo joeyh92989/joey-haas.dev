@@ -223,6 +223,17 @@ describe('buildCaseRig', () => {
     moving.dispose()
   })
 
+  it('takes a decoded image for its cover, and ignores one that has not loaded (#979)', () => {
+    const moving = rig.createMovingCase(rig.byId.get('g2'))
+    expect(() => moving.setCover(null)).not.toThrow()
+    expect(() => moving.setCover({ width: 0 })).not.toThrow()
+    // A texture-shaped value (the old cache's) draws nothing: the image is the cover.
+    expect(() =>
+      moving.setCover({ image: { width: 4, height: 6 } }),
+    ).not.toThrow()
+    moving.dispose()
+  })
+
   it('packs the spine atlas without overlap (every game has a rect)', () => {
     const { rects, width, height } = rig.atlas.spine
     expect(rects).toHaveLength(items.length)

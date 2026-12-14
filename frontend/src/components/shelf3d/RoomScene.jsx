@@ -24,14 +24,15 @@ import QualityHud from './QualityHud.jsx'
 import { useShelfSelectionActions } from './SelectionContext.jsx'
 import { usePostFx } from './usePostFx.js'
 import { parseQuality, useQuality } from './useQuality.js'
+import { useRoomCovers } from './useRoomCovers.js'
 
 /**
  * The cozy-room 3D shelf's canvas (`shelf3dRoom` flag): a fixed camera on a
  * bedroom at dusk (dark) or in the afternoon (light), lit by a striped sun
  * through the window blinds, with the bookcase and every game's case on it
- * (`RoomCases`), and the props (`RoomProps`: TV, CRT, N64, lamp). Takes `items` (all games in order), `numbers` and `matched`
- * from the page; Must sit inside a
- * `SelectionProvider`: a click on empty space deselects. A lost WebGL context
+ * (`RoomCases`), and the props (`RoomProps`: TV, CRT, N64, lamp). Takes `items`
+ * (all games in order), `numbers` and `matched` from the page. Must sit inside
+ * a `SelectionProvider`: a click on empty space deselects. A lost WebGL context
  * replaces the canvas with a reload line. Heavy: import it only from the lazy
  * Shelf3D page. It fills its parent, which sets the canvas shape.
  *
@@ -113,6 +114,8 @@ export default function RoomScene({
   })
   // The show view's focus pull: written by RoomCases, read by the effect chain.
   const focus = useRef({ amount: 0, dist: ROOM_FOCUS })
+  // One cover cache for the room (cases, TV, cartridge): a cover loads once (#979).
+  const covers = useRoomCovers()
   // Reduced motion or a CPU-drawn canvas: one still frame, no idle motion.
   const still = reduced || software
   if (lost) {
@@ -174,6 +177,7 @@ export default function RoomScene({
             matched={matched}
             figures={figures}
             wantCounts={wantCounts}
+            covers={covers}
           />
           <WantTap stage={stage} active={staged && onWant != null} />
           <RoomBricks theme={tokens.theme} items={items} plan={plan} />
@@ -197,6 +201,7 @@ export default function RoomScene({
             sections={sections}
             onSection={onTarget}
             labelRef={labelRef}
+            covers={covers}
           />
         </Canvas>
       </div>

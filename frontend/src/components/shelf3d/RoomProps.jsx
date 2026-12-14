@@ -1,10 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { shelf3dCartridgeFallback } from '../../content/shelf3d.js'
-import { createCoverCache } from '../../lib/coverCache.js'
 import CrtScreen from './CrtScreen.jsx'
-import { disposeCover, loadCover } from './coverLoader.js'
 import { CAMERA_DISTANCE } from './RoomCamera.jsx'
 import { buildN64 } from './room/buildN64.js'
 import { buildProps } from './room/buildProps.js'
@@ -68,6 +66,8 @@ export function cartridgeGame(items) {
  *   The shelf's figures for the tally board (`lib/shelfFigures.js`); null draws dashes.
  * @param {{ buy_now: number, preorders: number, later: number }|null} [props.wantCounts]
  *   The want box's games per bay (`room/buildWantBox.js`); null draws a few cases a bay and dashes.
+ * @param {{ get: Function }} [props.covers] The room's one cover cache
+ *   (`useRoomCovers`), for the cartridge label and the TV; decoded images.
  */
 export default function RoomProps({
   theme,
@@ -76,16 +76,12 @@ export default function RoomProps({
   matched = null,
   figures = null,
   wantCounts = null,
+  covers,
 }) {
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
   const def = themeFor(theme)
   const built = useRef(null)
-  // One cache for the TV's cover and the cartridge's; cleared on unmount.
-  const [covers] = useState(() =>
-    createCoverCache({ load: loadCover, dispose: disposeCover }),
-  )
-  useEffect(() => () => covers.clear(), [covers])
 
   useEffect(() => {
     const props = buildProps(def)
@@ -194,12 +190,12 @@ export default function RoomProps({
     // Blank first: a vanished game or a new one still loading shows no stale cover.
     built.current?.n64.setLabel(null)
     invalidate()
-    if (cartId !== undefined) {
+    if (cartId !== undefined && covers) {
       covers
         .get(cartId, cartCover)
         .then((loaded) => {
-          if (cancelled || !loaded?.image) return
-          built.current?.n64.setLabel(loaded.image)
+          if (cancelled || !loaded) return
+          built.current?.n64.setLabel(loaded)
           invalidate()
         })
         .catch(() => {})
