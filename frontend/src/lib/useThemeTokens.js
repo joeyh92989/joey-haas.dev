@@ -1,3 +1,4 @@
+// @ts-check
 import { useEffect, useState } from 'react'
 import { readTokens } from './shelf3dTheme.js'
 

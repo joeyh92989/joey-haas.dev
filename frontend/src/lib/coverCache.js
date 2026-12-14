@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * An on-demand cache of cover textures for the 3D shelf.
  *

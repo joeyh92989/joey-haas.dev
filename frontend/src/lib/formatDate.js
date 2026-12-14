@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Formats a 'YYYY-MM-DD' string for display, as on posts and notes.
  *

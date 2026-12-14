@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Tags on the shelf: the chip groups a list filters by, the filter itself,
  * and the labelled groups an item page draws. Words come from content/tags.js

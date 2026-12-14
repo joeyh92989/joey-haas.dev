@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Photos chosen on the new-batch page, held in memory for the batch page that
  * uploads them. The batch is created on the first photo (#493), so the files

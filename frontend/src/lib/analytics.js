@@ -1,3 +1,4 @@
+// @ts-check
 import { DAY, WEEKDAY_DAY as WEEKDAY } from './formatDate.js'
 /**
  * Shared words for the admin Analytics page, /stats and the Dashboard's

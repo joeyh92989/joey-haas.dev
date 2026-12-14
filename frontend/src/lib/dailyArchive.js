@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The practice archive: past days played from `/daily?day=YYYY-MM-DD`, in
  * `localStorage` under `daily:archive:v1`. It is a separate key from

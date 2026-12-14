@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Shelfle's memory: today's guesses, the streak and the play count, in
  * `localStorage` under one key. Every read and write is wrapped, so a

@@ -1,3 +1,4 @@
+// @ts-check
 import { useMediaQuery } from './useMediaQuery.js'
 
 /**

@@ -225,6 +225,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # tsc over the files that start with `// @ts-check` (tsconfig.check.json);
+      # well under a second. Prints how many files are covered (#1014).
+      - name: Typecheck
+        run: npm run typecheck
+
       - name: Run tests
         run: npm test
 

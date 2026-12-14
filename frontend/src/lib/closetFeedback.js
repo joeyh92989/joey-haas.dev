@@ -1,3 +1,4 @@
+// @ts-check
 import { adminCopy } from '../content/adminCopy.js'
 import { OCCASION_LABELS, relaxedLines } from './closet.js'
 

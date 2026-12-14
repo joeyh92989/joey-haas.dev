@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The owner's edits to a comic series, shared by the series page, the issue
  * page and the admin comic page.

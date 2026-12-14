@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * A plain class join: truthy strings, space separated. For eager components
  * (the entry chunk), where `cn` (tailwind-merge) is too heavy; it merges

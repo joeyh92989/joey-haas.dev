@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Canvas2D drawing for a 3D-shelf spine texture (#714).
  *

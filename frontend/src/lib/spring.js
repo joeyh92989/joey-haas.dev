@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * A critically damped spring, stepped analytically.
  *

@@ -1,10 +1,11 @@
+// @ts-check
 /**
  * Intake's client half (spec: docs/planning/2026-11-10-intake-design.md).
  * Pure helpers and the few constants the Add page and a sitting share; the
  * kinds and their fields always come from `GET /api/intake/kinds`, never
  * from here, so a kind or field added on the server needs nothing new.
  */
-import { FORMAT_OPTIONS, PLATFORM_OPTIONS } from '../components/ItemForm.jsx'
+import { FORMAT_OPTIONS, PLATFORM_OPTIONS } from './itemOptions.js'
 import { MAX_ATTEMPTS, MAX_PHOTO_BYTES, PHOTO_ACCEPT } from './closet.js'
 import { statusLabel } from './shelf.js'
 import { DENVER_DAY_TIME as SITTING_STARTED } from './formatDate.js'

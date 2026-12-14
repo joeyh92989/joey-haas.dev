@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Which games the 3D shelf draws as matched, and how an unmatched one is
  * dimmed. Pure helpers, kept out of the canvas code so they test without WebGL.

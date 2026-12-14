@@ -1,3 +1,4 @@
+// @ts-check
 import { useCallback, useSyncExternalStore } from 'react'
 
 function supported() {

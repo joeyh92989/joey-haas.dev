@@ -1,3 +1,4 @@
+// @ts-check
 import { apiFetch } from './api.js'
 import { runWords, STATUS_ORDER, statusLabel } from './shelf.js'
 import { MONTH_YEAR as MONTH } from './formatDate.js'

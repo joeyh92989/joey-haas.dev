@@ -20,7 +20,7 @@ function renderRoute(session) {
           <Route
             path="/p"
             element={
-              <FlaggedRoute flag="shelf3dRoom">
+              <FlaggedRoute flag="shelf3dRoom" fallback={<h1>Not found</h1>}>
                 <Page />
               </FlaggedRoute>
             }
@@ -45,7 +45,7 @@ describe('FlaggedRoute', () => {
     expect(loaded).not.toHaveBeenCalled()
   })
 
-  it('shows Not found and never loads the page when the flag is off', () => {
+  it('shows the fallback and never loads the page when the flag is off', () => {
     FLAGS.shelf3dRoom = 'admin'
     renderRoute('out')
     expect(

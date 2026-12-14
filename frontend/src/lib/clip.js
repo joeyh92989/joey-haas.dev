@@ -1,3 +1,4 @@
+// @ts-check
 /** Room for a meta description (a search engine's snippet); longer is cut at a sentence, clause or word. */
 export const DESCRIPTION_LIMIT = 160
 

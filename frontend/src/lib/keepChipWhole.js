@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Focus handler for a sideways-scrolling row of chips (`WEEK_CHIPS`): when a
  * chip takes focus half out of the row, scroll the row (its `scrollLeft`,

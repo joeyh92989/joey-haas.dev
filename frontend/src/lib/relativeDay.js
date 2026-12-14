@@ -1,3 +1,4 @@
+// @ts-check
 import { localToday } from './statusMoves.js'
 import { dayWords } from './releaseWords.js'
 
