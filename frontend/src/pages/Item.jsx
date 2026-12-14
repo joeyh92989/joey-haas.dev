@@ -822,10 +822,11 @@ function ItemPage({ itemKey: id }) {
       return null
     }
   }, [id])
-  const loadWall = useCallback(
-    async () => setWall(await fetchWall()),
-    [fetchWall],
-  )
+  const loadWall = useCallback(async () => {
+    // A failed background read keeps the last good wall, as applyOwner does.
+    const body = await fetchWall()
+    if (body) setWall(body)
+  }, [fetchWall])
   useEffect(() => {
     if (!comicReady) return undefined
     let cancelled = false

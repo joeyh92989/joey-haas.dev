@@ -1368,7 +1368,7 @@ describe('Item cover wall', () => {
 
   describe('tapping a cover, signed in', () => {
     /** The API: the public reads follow the marks the POSTs have written. */
-    function stubMarks({ fail = false } = {}) {
+    function stubMarks({ fail = false, wallDownAfterPost = false } = {}) {
       const state = { marks: {}, posts: [] }
       const fetch = vi.fn(async (url, options = {}) => {
         const text = String(url)
@@ -1389,6 +1389,8 @@ describe('Item cover wall', () => {
         }
         let body
         if (text.endsWith('/issues')) {
+          if (wallDownAfterPost && state.posts.length > 0)
+            return { ok: false, status: 502, json: async () => ({}) }
           body = {
             series_title: 'Saga',
             publisher: 'Image',
@@ -1443,6 +1445,25 @@ describe('Item cover wall', () => {
         [expect.stringContaining(`/api/comics/${ID}/issues/5/mark`), 'read'],
         [expect.stringContaining(`/api/comics/${ID}/issues/5/mark`), 'missing'],
       ])
+    })
+
+    it('keeps the wall drawn when the read after a tap fails (#953)', async () => {
+      const state = stubMarks({ wallDownAfterPost: true })
+      await renderSaga({ signedIn: true })
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Saga #5, Missing. Mark owned',
+        }),
+      )
+      await waitFor(() => expect(state.posts).toHaveLength(1))
+      // Let the refresh that follows the POST settle.
+      await new Promise((done) => setTimeout(done, 50))
+      expect(
+        screen.getByRole('heading', { name: 'Every book in the run' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getAllByRole('button', { name: /^Saga #\d+,/ }).length,
+      ).toBeGreaterThan(0)
     })
 
     it('says what changed under the wall and Undo posts the previous state back', async () => {
