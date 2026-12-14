@@ -247,6 +247,15 @@ describe('check-entry-chunk', () => {
     expect(leaks).toEqual([])
   })
 
+  it('keeps every entry marker in the file it guards, so a copy edit cannot blind the guard', () => {
+    const read = (rel) =>
+      readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
+    const guarded = `${read('../changelog.md')}\n${read('../src/content/spine.js')}`
+    for (const marker of ENTRY_MARKERS) expect(guarded).toContain(marker)
+    // The full spine file is the only place the tour line lives.
+    expect(read('../src/content/spineMeta.js')).not.toContain(ENTRY_MARKERS[1])
+  })
+
   it('finds the changelog and spine markers in a chunk (#977)', () => {
     expect(findEntryMarkers('x')).toEqual([])
     for (const marker of ENTRY_MARKERS) {

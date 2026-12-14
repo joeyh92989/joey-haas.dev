@@ -239,14 +239,22 @@ export default function Daily() {
       <SpineHeader />
       <PageHeader
         title={copy.name}
-        // A non-breaking space holds the line until the snapshot gives the
-        // day, so the heading does not drop when the kicker arrives (#978).
+        // While the snapshot loads, a hidden non-breaking space holds the
+        // line so the heading does not drop when the kicker arrives (#978).
+        // aria-hidden: nothing is announced, and once the load ends with no
+        // day (empty pool, before the epoch) the line is gone.
         kicker={
-          pick
-            ? practiceIso
-              ? copy.practice.kicker(dayLabel(practiceIso))
-              : dayKicker(pick.day, pick.isoDay)
-            : '\u00a0'
+          pick ? (
+            practiceIso ? (
+              copy.practice.kicker(dayLabel(practiceIso))
+            ) : (
+              dayKicker(pick.day, pick.isoDay)
+            )
+          ) : items === undefined ? (
+            <span aria-hidden="true" data-kicker-placeholder>
+              {'\u00a0'}
+            </span>
+          ) : null
         }
         lede={copy.lede}
         ledeClassName={`daily-lede ${DAILY_LEDE}`}

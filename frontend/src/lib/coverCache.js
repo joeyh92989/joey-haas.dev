@@ -15,7 +15,8 @@ export const COVER_CACHE_MAX = 24
  * @param {object} opts
  * @param {(url: string) => Promise<T>} opts.load
  * @param {(texture: T) => void} opts.dispose
- * @param {number} [opts.max] LRU cap on loaded textures
+ * @param {number|(() => number)} [opts.max] LRU cap on loaded textures; a
+ * function is read on each trim, for a cap that follows a changing count
  * @returns {{
  *   get: (id: string|number, url: string|null|undefined) => Promise<T|null>,
  *   peek: (id: string|number) => T|undefined,
@@ -35,7 +36,8 @@ export function createCoverCache({ load, dispose, max = COVER_CACHE_MAX }) {
     // Assumes one active case at a time (hover is suppressed while a case is
     // selected), so the most recent entry is the one on screen and LRU never
     // reaches it before COVER_CACHE_MAX newer loads. No refcount.
-    while (loaded.size > max) {
+    const cap = typeof max === 'function' ? max() : max
+    while (loaded.size > cap) {
       const oldest = loaded.keys().next().value
       dispose(loaded.get(oldest))
       loaded.delete(oldest)

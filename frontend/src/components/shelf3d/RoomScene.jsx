@@ -115,7 +115,7 @@ export default function RoomScene({
   // The show view's focus pull: written by RoomCases, read by the effect chain.
   const focus = useRef({ amount: 0, dist: ROOM_FOCUS })
   // One cover cache for the room (cases, TV, cartridge): a cover loads once (#979).
-  const covers = useRoomCovers()
+  const covers = useRoomCovers({ count: items.length })
   // Reduced motion or a CPU-drawn canvas: one still frame, no idle motion.
   const still = reduced || software
   if (lost) {

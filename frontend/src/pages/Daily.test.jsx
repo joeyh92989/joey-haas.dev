@@ -372,6 +372,24 @@ describe('Daily', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
+  it('holds the kicker line, hidden from readers, only while the snapshot loads (#978)', async () => {
+    renderPage()
+    const held = document.querySelector('[data-kicker-placeholder]')
+    expect(held).toHaveAttribute('aria-hidden', 'true')
+    expect(held.closest('.kicker')).toHaveTextContent(/^\s*$/)
+    expect(await screen.findByText('Day 3 · Nov 12')).toBeInTheDocument()
+    expect(document.querySelector('[data-kicker-placeholder]')).toBeNull()
+  })
+
+  it('leaves no empty kicker once the load ends with no day', async () => {
+    vi.mocked(readSnapshot).mockResolvedValue(null)
+    renderPage()
+    expect(document.querySelector('[data-kicker-placeholder]')).not.toBeNull()
+    await screen.findByText(/No puzzle today/)
+    expect(document.querySelector('[data-kicker-placeholder]')).toBeNull()
+    expect(document.querySelector('.kicker')).toBeNull()
+  })
+
   it('survives a throwing localStorage', async () => {
     const user = userEvent.setup()
     const getItem = vi
