@@ -4,6 +4,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-14 | [Closet plan locks: swap and day overrides lock the plan row (#1026, #1027)](2026-12-14-closet-plan-locks-design.md) | design | active | #1026, #1027 | #539 |
 | 2026-12-14 | [Pyright ratchet: the disabled basic rules back on, three modules strict](2026-12-14-pyright-ratchet-design.md) | design | active | #1047 | #964 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
