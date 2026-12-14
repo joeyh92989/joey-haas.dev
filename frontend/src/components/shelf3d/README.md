@@ -80,7 +80,7 @@ props, so a theme flip recolours materials with no scene reload.
 ## Testing
 
 jsdom has no WebGL and no 2D canvas context, so the canvas itself is checked in
-a browser (`npm run dev`, then `/shelf/3d?flags=shelf3d`). Unit tests cover the
+a browser (`npm run dev`, then `/shelf/3d?flags=shelf3dRoom`). Unit tests cover the
 pure parts: `readTokens`, the hook, `hasWebGL` (mock `getContext`), the toon
 helpers, `frameOf` and `layoutShelf`, the error boundary, and the page's no-WebGL
 fallback (mock `../lib/webgl.js`).

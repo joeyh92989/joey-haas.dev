@@ -67,7 +67,7 @@ import { itemKey, itemPath } from '../lib/spinePaths.js'
 import { withFrom } from '../lib/shelfFrom.js'
 import { carriedSearch, viewLinkClick } from '../lib/viewSwitch.js'
 
-/** The 3D shelf (#708), behind the `shelf3d` flag (on since #719). */
+/** The 3D shelf (#708). */
 export default function Shelf3D() {
   usePageTitle(shelf3dPage.headTitle)
   const [webgl] = useState(hasWebGL)
