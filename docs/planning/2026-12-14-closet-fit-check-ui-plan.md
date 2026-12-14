@@ -1,6 +1,7 @@
 ---
 type: plan
-status: active
+status: done
+pr: 1138
 issue: 844
 epic: 812
 kind: UI (admin)
