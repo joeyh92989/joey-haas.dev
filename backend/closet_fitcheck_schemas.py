@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, StringConstraints
 
+from closet_insights_schemas import TopStage
 from closet_schemas import ProductColourOut, TileOut
 
 URL_MAX = 2000
@@ -78,6 +79,54 @@ class FitOut(BaseModel):
     outfits: list[FitOutfitOut]
 
 
+class FitKeyOut(BaseModel):
+    """What makes two pieces alike: the cull's (category, colour, formality)."""
+
+    category: str
+    primary_color: str
+    formality: int
+
+
+class FitOwnedOut(BaseModel):
+    """An owned piece that shares the transient piece's key."""
+
+    id: str
+    name: str
+    primary_color: str | None
+    color_name: str | None
+    primary_hex: str | None
+    image: str | None
+
+
+class FitOverlapOut(BaseModel):
+    """Pieces already owned that are alike (D2). `key` is null when the
+    colour is unknown: nothing is guessed, `count` is 0 and `warn` false."""
+
+    key: FitKeyOut | None
+    count: int
+    warn: bool
+    pieces: list[FitOwnedOut]
+
+
+class FitGapMatchOut(BaseModel):
+    """One recurring Gap Finder row the piece would fill (or not)."""
+
+    occasion: str
+    band: str
+    count: int
+    fills: bool
+    top_stage: TopStage | None
+
+
+class FitGapOut(BaseModel):
+    """The Gap Finder rows for the slot, in the bands the piece answers."""
+
+    bands: list[str]
+    fills: bool
+    plans_read: int
+    matches: list[FitGapMatchOut]
+
+
 class FitCheckOut(BaseModel):
     """`read`: the product was read and its photo tagged. `refused`: the link
     gave no product (`message` says why). `no_photo`: the product was read but
@@ -94,3 +143,5 @@ class FitCheckOut(BaseModel):
     piece: FitPieceOut | None
     weather: FitWeatherOut | None
     fits: list[FitOut]
+    overlap: FitOverlapOut | None
+    gap: FitGapOut | None

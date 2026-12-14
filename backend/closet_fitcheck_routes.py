@@ -10,6 +10,10 @@ and the tag call. Every outcome that is not the owner's mistake is a 200 with
 a `state` (`refused`, `no_photo`); only a bad body, a colour the product does
 not offer, and a missing model are errors.
 
+Overlap (#843): the owned pieces alike to it (same category, colour and
+formality), warned about from two. Gap (#843): the recurring Gap Finder rows
+(`read_gaps`, every group) for the piece's slot in the bands it answers.
+
 The store's colour name wins over the model's colour (D1), and a tag that
 leaves warmth or formality null is never guessed at: it is `no_photo`.
 """
@@ -34,8 +38,9 @@ import closet_tag
 from closet_colors import colour_family
 from closet_fitcheck_schemas import FitCheckIn, FitCheckOut
 from closet_images import ClosetImageError, make_thumbnail
+from closet_insights_routes import band_for, read_gaps
 from closet_resolver import Colour, Product, resolve
-from closet_routes import load_profile, owner_today, profile_out
+from closet_routes import _image_url, load_profile, owner_today, profile_out
 from closet_today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
 from db import release_transaction
 from intake.seed_image import ImageFetchError, fetch_image
@@ -59,6 +64,11 @@ MAX_OCCASIONS = 3
 # A typed read in the middle of each warmth band (closet.warmth_for), so the
 # piece is judged in the weather it was made for.
 BAND_MIDDLE = {1: 85, 2: 74, 3: 61, 4: 47, 5: 30}
+# Owned pieces alike from which a buy is warned about (D2): lower than the
+# cull's `closet.DUPLICATE_MAX`, since this is a buying decision.
+OVERLAP_WARN = 2
+# A gap row is a pattern from this many plan days: one short day is not (D2).
+GAP_RECURRING = 2
 NO_OCCASION = "Its formality fits none of the usual occasions."
 
 
@@ -138,6 +148,137 @@ def typed_read(piece: closet.Piece) -> closet.WeatherRead:
     return closet.WeatherRead(
         low=temp, high=temp, wet=False, snow=False, forecast=False, typed=True
     )
+
+
+def overlap_for(
+    piece: closet.Piece,
+    pieces: list[closet.Piece],
+    rows: dict[str, Any],
+    photos: set[str],
+) -> dict[str, Any]:
+    """The owned pieces alike to `piece` (same category, colour and
+    formality, hamper ones included), most worn first. No colour, no guess."""
+    key = closet.duplicate_key(piece.category, piece.primary_color, piece.formality)
+    if key is None:
+        return {"key": None, "count": 0, "warn": False, "pieces": []}
+    alike = sorted(
+        (
+            p
+            for p in pieces
+            if closet.duplicate_key(p.category, p.primary_color, p.formality) == key
+        ),
+        key=lambda p: (
+            -p.wears_30,
+            -(p.last_worn or date.min).toordinal(),
+            p.name.lower(),
+            p.id,
+        ),
+    )
+    return {
+        "key": {"category": key[0], "primary_color": key[1], "formality": key[2]},
+        "count": len(alike),
+        "warn": len(alike) >= OVERLAP_WARN,
+        "pieces": [
+            {
+                "id": p.id,
+                "name": p.name,
+                "primary_color": p.primary_color,
+                "color_name": p.color_name,
+                "primary_hex": p.primary_hex,
+                "image": _image_url(rows[p.id], p.id in photos),
+            }
+            for p in alike
+        ],
+    }
+
+
+# A gap row is keyed by its morning low, and a typical Denver day swings this
+# many degrees from low to high. `top` (read from the high) and `bottom` (from
+# the average) are judged on such a day; a `low == high` day would put a tee
+# in 62+ only.
+GAP_SWINGS = range(
+    min(h - lo for lo, h in closet.NORMALS.values()),
+    max(h - lo for lo, h in closet.NORMALS.values()) + 1,
+)
+
+
+def _band_lows() -> dict[str, int]:
+    """Each Gap Finder band, in temperature order, with its warmest low: the
+    low a piece is judged at when a gap row in that band says it is missing.
+    Derived from `band_for`'s edges (`closet.LAYER_RULES`), so it follows them."""
+    edges = [below for below, _ in closet.LAYER_RULES]
+    lows = [edges[0] - 1, *(edge - 1 for edge in edges[1:]), edges[-1]]
+    return {band_for(low): low for low in lows}
+
+
+BAND_LOWS = _band_lows()
+
+
+def gap_bands(slot: str, warmth: int) -> list[str]:
+    """The Gap Finder morning bands in which the picker asks for `slot` at
+    `warmth`: for each morning low (-20 to 110) swept over a typical Denver
+    daily swing (`GAP_SWINGS`, high = low + swing), a band counts when the slot
+    is asked for (a core slot always; `outer` / `mid` when `closet.layer_slots`
+    names it) and its target warmth is `warmth`. `accessory` is never asked
+    for, so a gap cannot name it: []. Sorted, so the order is stable."""
+    if slot not in closet.SLOT_ORDER or slot == "accessory":
+        return []
+    found: set[str] = set()
+    for low in range(-20, 111):
+        for swing in GAP_SWINGS:
+            read = closet.WeatherRead(
+                low=low,
+                high=low + swing,
+                wet=False,
+                snow=False,
+                forecast=True,
+                typed=True,
+            )
+            if slot in ("outer", "mid") and slot not in closet.layer_slots(read, False):
+                continue
+            if closet.targets(read, False)[slot] == warmth:
+                found.add(band_for(low))
+    return [band for band in BAND_LOWS if band in found]
+
+
+def band_read(band: str) -> closet.WeatherRead:
+    """A dry read at the band's warmest low, for the picker's season rule
+    (shorts and linen are cut under `LINEN_MIN_LOW_F`)."""
+    low = BAND_LOWS[band]
+    return closet.WeatherRead(
+        low=low, high=low, wet=False, snow=False, forecast=True, typed=True
+    )
+
+
+def gap_for(piece: closet.Piece, gaps: dict[str, Any]) -> dict[str, Any]:
+    """The recurring gap rows `piece` answers: its slot, one of its bands,
+    seen on at least `GAP_RECURRING` plan days. `fills` per row is
+    `closet.fits_occasion` for that row's own occasion (an override or a
+    fourth weekly occasion is judged on its own) and the piece not clearly out
+    of season in that row's band (shorts and linen in a cold band); the top
+    level is any."""
+    bands = gap_bands(piece.category, piece.warmth) if piece.warmth else []
+    matches = [
+        {
+            "occasion": row["occasion"],
+            "band": row["band"],
+            "count": row["count"],
+            "fills": closet.fits_occasion(piece, row["occasion"])
+            and not closet.clearly_out_of_season(piece, band_read(row["band"])),
+            "top_stage": row["top_stage"],
+        }
+        for row in gaps["rows"]
+        if row["slot"] == piece.category
+        and row["band"] in bands
+        and row["count"] >= GAP_RECURRING
+    ]
+    matches.sort(key=lambda m: (-m["count"], m["occasion"], m["band"]))
+    return {
+        "bands": bands,
+        "fills": any(m["fills"] for m in matches),
+        "plans_read": gaps["plans_read"],
+        "matches": matches,
+    }
 
 
 async def standing_never(session: AsyncSession) -> dict[str, set[str]]:
@@ -297,6 +438,8 @@ def create_closet_fitcheck_router(
             "piece": None,
             "weather": None,
             "fits": [],
+            "overlap": None,
+            "gap": None,
         }
         if product is None:
             return {**answer, "message": _reason(resolution.message)}
@@ -335,6 +478,18 @@ def create_closet_fitcheck_router(
             fit_for(piece, pieces, o, day, read, never.get(o, set()), rows, photos)
             for o in occasions
         ]
+        # The paid tag call already happened: a broken Gap Finder must not
+        # throw the rest of the answer away.
+        try:
+            gaps: dict[str, Any] | None = await read_gaps(
+                session, day, limit=None, profile=profile
+            )
+        except Exception as error:
+            logger.warning("closet fit-check gap read failed: %s", error)
+            # A failed statement aborts the transaction; nothing was written,
+            # so roll back rather than let the commit below raise.
+            await session.rollback()
+            gaps = None
         await session.commit()
         return {
             **answer,
@@ -347,6 +502,8 @@ def create_closet_fitcheck_router(
                 "sentence": closet.read_sentence(read, False),
             },
             "fits": fits,
+            "overlap": overlap_for(piece, found_pieces, rows, photos),
+            "gap": gap_for(piece, gaps) if gaps is not None else None,
         }
 
     return router

@@ -296,7 +296,12 @@ def _one_per_day(day_rows: list[Any], key: tuple[str, bool]) -> Any:
     return max(worn or at_key or day_rows, key=lambda r: r.planned_at)
 
 
-async def read_gaps(session: AsyncSession, today: date) -> dict[str, Any]:
+async def read_gaps(
+    session: AsyncSession,
+    today: date,
+    limit: int | None = GAP_ROWS,
+    profile: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Short slots over the plans of the last 90 days (D3). A plan counts when
     its body has a funnel and a real forecast; the rest are `plans_skipped`
     (planned before #553, on the month's normals, or unreadable). Only the
@@ -305,7 +310,9 @@ async def read_gaps(session: AsyncSession, today: date) -> dict[str, Any]:
     reads it (`closet.targets`). A day can hold several rows (an override that
     changed the key leaves the old one; every chip stores its own), so each day
     counts once (#901): the worn row, else the one at the day's effective
-    (occasion, bike), else the latest `planned_at`."""
+    (occasion, bike), else the latest `planned_at`. `limit` caps the rows
+    (None: every group); `profile` is the caller's already-loaded
+    `profile_out`, so no second read is made."""
     weather = OutfitPlan.body["weather"]
     rows = (
         await session.execute(
@@ -325,7 +332,8 @@ async def read_gaps(session: AsyncSession, today: date) -> dict[str, Any]:
             )
         )
     ).all()
-    profile = profile_out(await load_profile(session))
+    if profile is None:
+        profile = profile_out(await load_profile(session))
     overrides = {
         o.day: o
         for o in (
@@ -387,7 +395,11 @@ async def read_gaps(session: AsyncSession, today: date) -> dict[str, Any]:
             }
         )
     gaps.sort(key=lambda g: (-g["count"], g["slot"], g["occasion"], g["band"]))
-    return {"plans_read": read, "plans_skipped": skipped, "rows": gaps[:GAP_ROWS]}
+    return {
+        "plans_read": read,
+        "plans_skipped": skipped,
+        "rows": gaps if limit is None else gaps[:limit],
+    }
 
 
 # --- router --------------------------------------------------------------------
