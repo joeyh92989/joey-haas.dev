@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { featureAdminFiles } from './featureFiles.js'
+import { featureAdminFiles, featureFiles } from './featureFiles.js'
 
 // #976: an admin error is `admin-error` + `role="alert"`, a loading or saved
 // line is a `role="status"` (WCAG 4.1.3), an empty list is `EmptyState` and a
@@ -63,6 +63,13 @@ const COMPONENTS = ['', 'intake']
     name: `components/${f}`,
     text: readFileSync(join(SRC, 'components', f), 'utf8'),
   }))
+  // #1075: a component moved into features/ (outside admin/, which gets the
+  // full check above) keeps the alert check.
+  .concat(
+    featureFiles(SRC)
+      .filter((f) => !FEATURE_ADMIN.some((a) => a.name === f))
+      .map((f) => ({ name: f, text: readFileSync(join(SRC, f), 'utf8') })),
+  )
   .filter(({ name }) => !EXEMPT_ALERTS.has(name))
 
 describe('admin feedback and confirmation primitives', () => {

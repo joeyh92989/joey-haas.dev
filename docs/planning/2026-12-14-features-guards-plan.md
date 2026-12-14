@@ -105,3 +105,15 @@ Gemini plan gate (verdict "fix first", 10 findings); dispositions:
 | 8 | Class modules are not meant to move; simpler to forbid them | Rejected: the spike's story 2 widens the scans; supporting them costs one glob and one readdir |
 | 9 | The confirm regex duplicates the ESLint ban | Rejected: kept for parity with the page check, which already does the same |
 | 10 | Docs wording, `@` alias in vitest | Wording fixed (basenames), README and the Import layers line updated. The vitest `@` alias is pre-existing and out of scope |
+
+## Finish review
+
+- **Opus:** one Critical, fixed: the entry-leak dedupe compared chunk names, and Rollup names other chunks `index`
+  too, so a vendor `index-*` chunk holding the query client would have been skipped. Now compared by file, with a
+  unit case. Important, fixed: a non-admin component moved into `features/` keeps the component alert check
+  (`featureFiles`). Minor, fixed: `adminOnlySource` counts a misfiled `features/**/Admin*` as admin; ESLint also
+  bans the bare `features` barrel. Accepted as is: `QUERY_PACKAGE` reads raw text, so a comment naming the package
+  is a (named, easy) false positive.
+- **/code-review high:** five nits, all fixed (EXCEPTIONS wording, the Admin* definition, a misplaced JSDoc, README
+  and comment wrapping).
+- **Gemini final:** skipped, exit 5 (five-hour quota at 3%).

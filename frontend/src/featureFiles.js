@@ -3,14 +3,8 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-/**
- * Every admin `.jsx` (not a test) under `features/`, as paths relative to
- * `src`: anything under a `features/<area>/admin/` folder at any depth, plus
- * an `Admin*.jsx` filed anywhere else in `features/`. A piece moved out of an
- * Admin page is held to the same admin guards as the page. Empty while there
- * is no `features/` folder.
- */
-export function featureAdminFiles(src) {
+/** Every `.jsx` (not a test) under `src/features/`, relative to `src`. */
+export function featureFiles(src) {
   const root = join(src, 'features')
   if (!existsSync(root)) return []
   const walk = (dir) =>
@@ -21,10 +15,20 @@ export function featureAdminFiles(src) {
     })
   return walk(root)
     .map((path) => relative(src, path))
-    .filter(
-      (rel) =>
-        /^features\/[^/]+\/admin\//.test(rel) ||
-        /^Admin/.test(rel.replace(/^.*\//, '')),
-    )
     .sort()
+}
+
+/**
+ * Every admin `.jsx` (not a test) under `features/`, as paths relative to
+ * `src`: anything under a `features/<area>/admin/` folder at any depth, plus
+ * an `Admin*.jsx` filed anywhere else in `features/`. A piece moved out of an
+ * Admin page is held to the same admin guards as the page. Empty while there
+ * is no `features/` folder.
+ */
+export function featureAdminFiles(src) {
+  return featureFiles(src).filter(
+    (rel) =>
+      /^features\/[^/]+\/admin\//.test(rel) ||
+      /^Admin/.test(rel.replace(/^.*\//, '')),
+  )
 }

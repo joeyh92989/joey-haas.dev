@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { featureAdminFiles } from './featureFiles.js'
+import { featureAdminFiles, featureFiles } from './featureFiles.js'
 
 let dir
 afterEach(() => dir && rmSync(dir, { recursive: true, force: true }))
@@ -20,6 +20,7 @@ function tree(files) {
 describe('featureAdminFiles', () => {
   it('is empty when there is no features folder', () => {
     expect(featureAdminFiles(tree(['pages/About.jsx']))).toEqual([])
+    expect(featureFiles(dir)).toEqual([])
   })
 
   it('lists admin jsx at any depth and misfiled Admin* files, and nothing public, test or non-jsx', () => {
@@ -39,5 +40,7 @@ describe('featureAdminFiles', () => {
       'features/shelf/admin/ItemForm.jsx',
       'features/shelf/admin/form/Relink.jsx',
     ])
+    expect(featureFiles(src)).toContain('features/shelf/Cover.jsx')
+    expect(featureFiles(src)).not.toContain('features/shelf/admin/diff.js')
   })
 })

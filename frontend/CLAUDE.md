@@ -25,7 +25,8 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   - Admin guards: every `.jsx` under `features/*/admin/`, whatever its name, and any `Admin*.jsx`
     elsewhere in `features/`, is held to the admin
     copy scan (`adminCopyBaseline.json`, starting at zero) and the full `adminFeedback.test.js`
-    check (alerts, loading lines, no `window.confirm`). `src/featureFiles.js` lists them.
+    check (alerts, loading lines, no `window.confirm`); every other `.jsx` in `features/` keeps the
+    component alert check (#1030). `src/featureFiles.js` lists them.
   - Class modules: a `*Classes.js` under `features/` is collision-checked (`classCollisions.test.js`)
     and must be sorted into `ADMIN_CLASS_CHUNKS` or the test's `PUBLIC_CLASS_MODULES`.
   - **Lists keyed on a path or a name, to update when a file moves into `features/`:**

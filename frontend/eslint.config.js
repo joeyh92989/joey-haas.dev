@@ -115,11 +115,10 @@ export default [
     },
   },
 
-  // Layer rules (#1015, #1075): src/lib is logic and knows nothing about the UI, and
-  // components are built from lib and other components, never from a page or a
-  // feature. Pages
-  // and layouts may import from every layer. Tests are exempt: a lib test may
-  // render a component.
+  // Layer rules (#1015, #1075): src/lib is logic and knows nothing about the UI,
+  // and components are built from lib and other components, never from a page
+  // or a feature. Pages and layouts may import from every layer. Tests are
+  // exempt: a lib test may render a component.
   {
     files: ['src/lib/**/*.{js,jsx}'],
     ignores: ['**/*.test.{js,jsx}'],
@@ -133,10 +132,12 @@ export default [
                 '**/components/**',
                 '**/pages/**',
                 '**/layouts/**',
+                '**/features',
                 '**/features/**',
                 '@/components/**',
                 '@/pages/**',
                 '@/layouts/**',
+                '@/features',
                 '@/features/**',
               ],
               message:
@@ -166,7 +167,12 @@ export default [
                 'A component must not import a page or layout. Take it as a prop (children, fallback).',
             },
             {
-              group: ['**/features/**', '@/features/**'],
+              group: [
+                '**/features',
+                '**/features/**',
+                '@/features',
+                '@/features/**',
+              ],
               message:
                 'A shared component must not import a feature. Move the shared piece into components or lib.',
             },

@@ -82,12 +82,26 @@ describe('check-entry-chunk', () => {
     }
     const read = (f) => files[f] ?? null
     expect(markerLeaks('Item-aaaaaaaa.js', read)).toEqual([
-      { marker: QUERY_MARKERS[0], chunk: 'Table' },
+      { marker: QUERY_MARKERS[0], chunk: 'Table', file: 'Table-bbbbbbbb.js' },
     ])
     expect(markerLeaks('Table-bbbbbbbb.js', read)).toEqual([
-      { marker: QUERY_MARKERS[0], chunk: 'Table' },
+      { marker: QUERY_MARKERS[0], chunk: 'Table', file: 'Table-bbbbbbbb.js' },
     ])
     expect(markerLeaks('ok-cccccccc.js', read)).toEqual([])
+  })
+
+  it('tells two chunks named index apart by file (#1075)', () => {
+    // The entry is index-*, and a vendor chunk built from a package's
+    // index.js is index-* too; a leak in the second is not the entry's.
+    const files = {
+      'Item-aaaaaaaa.js':
+        'import"./index-entry000.js";import"./index-vendor00.js"',
+      'index-entry000.js': 'export{}',
+      'index-vendor00.js': `x="${QUERY_MARKERS[1]}"`,
+    }
+    expect(markerLeaks('Item-aaaaaaaa.js', (f) => files[f] ?? null)).toEqual([
+      { marker: QUERY_MARKERS[1], chunk: 'index', file: 'index-vendor00.js' },
+    ])
   })
 
   it('flags a chunk that carries three.js', () => {
@@ -169,18 +183,15 @@ describe('check-entry-chunk', () => {
   })
 
   /**
-   * The admin class modules a source file reaches through static imports.
-   * The built-chunk check cannot see an eager page's leak: Rollup puts a module
-   * the entry and a lazy page both import into the entry chunk itself, so no
-   * chunk of that module's name exists to find. The source graph can.
-   */
-  /**
    * Why a source file (relative to `src`) is admin-only, or null. A public
-   * root must not reach one (#1075): `features/<area>/admin/**` and the admin
-   * query hooks are the admin half of the feature-folder tree.
+   * root must not reach one (#1075): `features/<area>/admin/**`, an `Admin*`
+   * file filed elsewhere in `features/` (as `src/featureFiles.js` counts it),
+   * and the admin query hooks are the admin half of the feature-folder tree.
    */
   function adminOnlySource(rel) {
     if (/^features\/[^/]+\/admin\//.test(rel)) return 'feature admin piece'
+    if (/^features\/(?:.*\/)?Admin[^/]*\.jsx?$/.test(rel))
+      return 'feature admin piece'
     if (rel === 'lib/adminQueries.js') return 'admin query hooks'
     const name = rel.replace(/^.*\//, '').replace(/\.jsx?$/, '')
     if (ADMIN_CLASS_CHUNKS.includes(name)) return 'admin class module'
@@ -197,6 +208,9 @@ describe('check-entry-chunk', () => {
     expect(adminOnlySource('lib/adminQueries.js')).toBe('admin query hooks')
     expect(adminOnlySource('components/adminFormClasses.js')).toBe(
       'admin class module',
+    )
+    expect(adminOnlySource('features/closet/AdminLaundry.jsx')).toBe(
+      'feature admin piece',
     )
     expect(adminOnlySource('features/shelf/Cover.jsx')).toBeNull()
     expect(adminOnlySource('features/admin/Cover.jsx')).toBeNull()
@@ -219,6 +233,12 @@ describe('check-entry-chunk', () => {
     expect(QUERY_PACKAGE.test(`from '@/lib/api.js'`)).toBe(false)
   })
 
+  /**
+   * The admin-only sources (and query client imports) a source file reaches.
+   * The built-chunk check cannot see an eager page's leak: Rollup puts a module
+   * the entry and a lazy page both import into the entry chunk itself, so no
+   * chunk of that module's name exists to find. The source graph can.
+   */
   function sourceLeaks(root) {
     const src = fileURLToPath(new URL('../src', import.meta.url))
     const resolve = (from, specWithQuery) => {
