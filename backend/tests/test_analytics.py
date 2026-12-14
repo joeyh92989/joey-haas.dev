@@ -391,6 +391,17 @@ def test_the_lists_pages_are_counted_as_their_own_paths():
     assert normalise_path("/shelf/lists/Not_A_Slug") is None
 
 
+def test_the_kitchen_pages_are_counted_as_their_own_paths():
+    """/kitchen and a recipe page (#1057); the slash form folds to the bare path."""
+    assert normalise_path("/kitchen") == "/kitchen"
+    assert normalise_path("/kitchen?tag=vegetarian") == "/kitchen"
+    assert normalise_path("/kitchen/cast-iron-skillet-cornbread/") == (
+        "/kitchen/cast-iron-skillet-cornbread"
+    )
+    assert normalise_path("/kitchen/Not_A_Slug") is None
+    assert normalise_path("/kitchen/a/b") is None
+
+
 def test_the_taste_match_page_is_counted_as_its_own_path():
     """`taste` is a reserved slug, so /shelf/taste is a page, not an item key (#861)."""
     assert normalise_path("/shelf/taste") == "/shelf/taste"
