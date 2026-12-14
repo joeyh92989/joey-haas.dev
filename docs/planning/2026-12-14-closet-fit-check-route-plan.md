@@ -278,8 +278,26 @@ Plan gate · Gemini (Antigravity `agy-call.sh plan`) · conversation `9c20accf-c
 
 ### Final review (B-tier: 7 code files)
 
-Gemini final review: **skipped (quota, resets 2026-12-14T20:36Z)** (agy exit 5, five-hour quota at 5%).
-Claude's own reviews gated instead.
+Gemini final review: the first call was skipped (quota at 5%, exit 5); the coordinator ran it
+after the PR opened. Verdict **fix first**, 8 findings. Rulings are the coordinator's; each claim
+was checked against the code (httpx2 2.16.0 behaviour verified in the venv for #1).
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | URL parser / IDNA differential: both `check_url`s parse with `urlsplit` and resolve with CPython's IDNA 2003 (`straße` → `strasse`), while httpx2 connects to its own UTS-46 host (`xn--strae-oqa`); backslashes pass | Important | accepted: parse once with `httpx2.URL`, reject backslash and control characters before DNS, resolve `raw_host`, stream the parsed URL |
+| 2 | Resolver hardening incomplete: `link_import` calls `normalise` unguarded, `source_for` / `name_from_link` / `item_ref` call `urlsplit` unguarded, `resolve_host` catches only `OSError`, `Fetcher.get`'s redirect join can raise | Important | accepted (a–d): each guarded; an invalid paste counts as not a link |
+| 3 | No concurrency cap, full-size PNG/WebP decode can exhaust 512 MB, parallel model calls | Important | accepted: a shared decode semaphore (1), at most 2 fit checks in flight (429 "try again" past it), a pixel cap on remote images |
+| 4 | DNS rebinding threat model shifted to third-party URLs; remote status codes and type checks echoed in `message` | Important | partial. Accepted: generic owner-facing wording (detail logged), seed_image's threat-model comment updated. Rejected: IP pinning. The endpoint is owner-only (401 otherwise), the response is only decoded as an image, and pinning needs a custom transport (SNI/Host) disproportionate to the risk; recorded as a known limit. |
+| 5 | `parse_shopify_json` O(V²) `group.index` sort with uncapped variants; `_ld_offers` unbounded recursion | Important | accepted: `group.index` dropped, variants capped before sort and image lookup, `_ld_offers` depth limit |
+| 6 | Tests passing with real bugs: named-colour test hit a 404; malformed-image test ignored the passed URL; the probe passes without `release_transaction` | Important | accepted: named colour served a JPEG and asserted `read` + "Blue"; the address is routed through the fake; the probe fails without the release; real-resolver tests for `https://a..b.com/products/x` and `import_links(["https://[bad"])` |
+| 7 | `_public` admits multicast | Minor | accepted: multicast, reserved and unspecified refused, `ipv4_mapped` included |
+| 8 | Exception class names in owner-facing messages; `backend/CLAUDE.md` overstates fetcher parity | Minor | accepted: class names logged, plain wording returned; the CLAUDE.md bullet corrected |
+
+Fix commits: `79b9b059` (guards and resolver: 1, 2, 4 comment, 5, 7, 8 fetchers) and `1507b7ac` (route, tests, docs:
+3, 4 wording, 6, 8 docs). Noted, not changed:
+- the `refused` sentence about the owner's own pasted page (robots, "The store answered 404") is kept, because it is shared with intake and the product preview. Only the third-party photo path is mapped to fixed wording.
+- the resolver's same-site and robots policy still reads hostnames with `urlsplit`. That is policy, not the address guard, which uses `raw_host`.
+- a missing model is a 503 before a busy 429.
 
 ## Finish review
 
