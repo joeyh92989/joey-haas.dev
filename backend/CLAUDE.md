@@ -84,9 +84,28 @@ only while its item is public. Admin routes stay keyed by id.
   `make_week(used=…)` hands back the snapshot's profile, which `_plan_week` ranks and
   weather-checks with. Parity with the per-day loaders is pinned by
   `tests/test_closet_snapshot.py`; the module is data access, not on the purity list.
+- **Saved looks (#835).** `closet_looks_routes.py` (CRUD: `GET`/`POST /looks`, `GET`/`PATCH`/
+  `DELETE /looks/{id}`; `create_closet_looks_router(factory)`) and `closet_looks_schemas.py`
+  (loose write bodies so every refusal is a plain-message 422) over `Look` and `LookGarment`
+  (migration 0044; one piece per slot, a hard garment delete cascades the slot). Reads take a
+  constant number of statements. A look piece is `available` when active and still in its
+  slot's category; the look is `available` when all pieces are and top, bottom and shoes are
+  present. `in_wash` (hamper or `derived_dirty`) is shown, never blocking. `POST/PATCH` read
+  the chosen garments `FOR SHARE ORDER BY id`; `PATCH`/`DELETE` read the look `FOR UPDATE`;
+  an `IntegrityError` at commit is a 422 "A piece of that look is gone". **Apply** is
+  `POST /plans/{day}/look {look_id}` in `closet_today_routes.py` beside `swap_plan` (same
+  `job_lock`, day window, 404/409). Lock order: plan row `FOR UPDATE`, then the look
+  `FOR UPDATE`, then its garments `FOR SHARE ORDER BY id`. 422s name the slot: a lost core
+  slot, not active, changed category, turned down for that day, in the wash (the plan's own
+  lock piece is exempt from the last two, no other piece is). It replaces the lead, clears
+  `alternatives` (a stale one would unpin the day), drops `shared_top`/`short`/`relaxed`/
+  `footnote`/`model_note`, clears the lock when its piece is not in the look, pins the day,
+  sets `look.last_applied_on`, and runs `follow_on`. `lead.look_id` is a hint: `swap_plan`
+  pops it when a piece changes and swapping back does not restore it, and it can dangle after
+  the look is deleted; consumers must tolerate both. A look's occasion and bike are tags, not limits.
 - **Plan writers vs a concurrent Wore this (#1123).** Wore this marks today's row worn
   under `wore_lock(day)`, not `job_lock`, so every other writer of a plan row either holds
-  the row `FOR UPDATE` or uses `store(skip_worn=True)`: the week planner, `follow_on` with
+  the row `FOR UPDATE` (swap, pin and apply-a-look do) or uses `store(skip_worn=True)`: the week planner, `follow_on` with
   a snapshot, and `GET /today`'s unpin path (which also deletes a stale row only with a
   state guard and serves the row a wore left). The queue drain reads each row
   `FOR UPDATE` before and after its model call and rolls back on every early `continue`.
