@@ -2,8 +2,9 @@
 run of days, loaded in at most eight statements.
 
 `make_week` used to read the closet again at every day's step (the pieces, the
-wears, the feedback, the hours, the outfits, the overrides, the plan rows), so
-a 7-day run cost about 120 statements. `load_snapshot` reads each of those once
+wears, the feedback, the hours, the outfits, the overrides, the plan rows). That
+is about 17 round trips a day, each a network hop on Neon, so a 7-day run cost
+about 120 statements. `load_snapshot` reads each of those once
 for `first..last`, and the derivations below answer the per-day questions in
 memory. Each derivation returns what the loader it replaces returns, and
 `tests/test_closet_snapshot.py` pins that for every day of a 14-day range
@@ -25,8 +26,12 @@ run changes, and the caller keeps them current with `set_plan` and `drop_plan`.
 Not-this reasons are not loaded: they feed only the model prompt, and the
 snapshot path never calls the model.
 
-This is a data-access module, not a pure one: it runs SQL and imports
-`closet_routes`. It must not import `closet_today_routes`, which imports it.
+A derivation asked for a day or range outside `first..last` raises
+`ValueError` rather than answering from rows that were never loaded.
+
+This is a data-access module, not a pure one, so it stays off the purity list:
+it runs SQL and imports `closet_routes`. It must not import
+`closet_today_routes`, which imports it.
 """
 
 from __future__ import annotations

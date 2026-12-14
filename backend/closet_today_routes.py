@@ -57,7 +57,9 @@
   (`unpinned`) and is 409 on a worn one. Wore this marks the day's plan `worn`
   and records `worn_garments`. The nightly step and GET /today never
   overwrite a pinned or worn row; an explicit re-plan unpins. `make_week`
-  commits per day: a failed run leaves earlier days stored, a re-run converges.
+  plans over one `ClosetSnapshot` (#982, `closet_snapshot.py`) instead of
+  reading the closet per day, and commits per day: a failed run leaves earlier
+  days stored, a re-run converges.
   `POST /week/plan` takes a `mode` (#563): `replace` (default), `fill` (keep
   every valid plan, model-ranked ones too) or `redo` (keep the stored plan and
   queue it again: `waiting`, strikes reset, a `failed` day included), and

@@ -67,6 +67,20 @@ only while its item is public. Admin routes stay keyed by id.
 
 ## Closet
 
+- **Week planner snapshot (#982).** `make_week` calls `closet_snapshot.load_snapshot`
+  once (8 statements: profile, garments, wears, feedback, hours, outfits, overrides, plan
+  rows) and plans every day from the `ClosetSnapshot`; a 7-day re-plan went from 122
+  statements to 22. `make_plan`, `follow_on`, `_projection_before`, `_later_pinned_tops`,
+  `_body_day` and `names_inactive` take an optional `snapshot`; without one each runs
+  today's per-call queries, so single-day routes are unchanged. The snapshot is the run's
+  view: a wear or feedback another request writes mid-run is not seen by later days of
+  that run, but plan rows are kept current (`set_plan` / `drop_plan` after every write).
+  A day or range outside what was loaded raises `ValueError`. `store()` upserts with
+  `RETURNING` and returns the stored row (None when `auto` skipped a pinned or worn row).
+  `make_week` re-reads a row `FOR UPDATE` before any write that is not `store` (#1123's
+  `make_week` half) and skips it when the row went worn or changed state. Parity with the
+  per-day loaders is pinned by `tests/test_closet_snapshot.py`; the module is data
+  access, not on the purity list.
 - **Review's flags are data; the model only comments.** The cull is
   `closet.flags_for` / `closet.deck` (pure): unworn, condition, rare,
   duplicate, and out of season only while a season turn is open, each
