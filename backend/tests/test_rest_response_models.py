@@ -37,6 +37,9 @@ NO_JSON_MODEL = {
     # Bytes, not JSON.
     ("get", "/api/closet/garments/{garment_id}/image"): "WebP bytes or a 304",
     ("get", "/api/intake/photos/{photo_id}/image"): "image thumbnail bytes",
+    # Free-form dicts: the response is a plain dict[str, Any] with no model.
+    ("get", "/api/intake/counts"): "free-form dict",
+    ("get", "/api/intake/status"): "free-form dict",
     # A fixed acknowledgement, deliberately identical whether stored or dropped.
     ("post", "/api/public/submissions"): "constant {ok: true} 202",
 }
@@ -79,7 +82,11 @@ def _ok(op: dict) -> dict:
 
 def _has_json_model(op: dict) -> bool:
     schema = _ok(op).get("content", {}).get("application/json", {}).get("schema")
-    return schema not in (None, {}, {"type": "object"})
+    if not schema:
+        return False
+    # A free-form object (no properties, no $ref) pins no keys.
+    free_form = schema.get("type") == "object" and "properties" not in schema
+    return not free_form
 
 
 def _operations(spec: dict):
