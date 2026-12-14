@@ -509,3 +509,76 @@ describe('ClosetFitCheck failures', () => {
     expect(status()).toBeEmptyDOMElement()
   })
 })
+
+describe('ClosetFitCheck review fixes', () => {
+  it('keeps the status empty beside the alert after a failed re-check', async () => {
+    const user = userEvent.setup()
+    stub(json(READ), json({ detail: 'The shop is busy.' }, 503))
+    render(<ClosetFitCheck />)
+    await check(user)
+    await screen.findByRole('heading', { name: copy.question })
+    expect(status()).not.toBeEmptyDOMElement()
+    await user.click(screen.getByRole('button', { name: 'Olive' }))
+    await screen.findByRole('alert')
+    expect(status()).toBeEmptyDOMElement()
+  })
+
+  it('shows the skeleton and hides the old answer while a new link is checked', async () => {
+    const user = userEvent.setup()
+    const slow = held(json(READ))
+    stub(json(READ), slow.promise)
+    render(<ClosetFitCheck />)
+    await check(user)
+    await screen.findByRole('heading', { name: copy.question })
+    await user.clear(field())
+    await user.type(field(), `${URL0}-2`)
+    await user.click(checkBtn())
+    expect(document.querySelector('[data-skeleton]')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: copy.question }),
+    ).not.toBeInTheDocument()
+    await act(async () => slow.release())
+  })
+
+  it('clears the old answer when a new link fails', async () => {
+    const user = userEvent.setup()
+    stub(json(READ), json({ detail: 'The reader is down.' }, 503))
+    render(<ClosetFitCheck />)
+    await check(user)
+    await screen.findByRole('heading', { name: copy.question })
+    await user.clear(field())
+    await user.type(field(), `${URL0}-2`)
+    await user.click(checkBtn())
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The reader is down.',
+    )
+    expect(
+      screen.queryByRole('heading', { name: 'Oxford shirt' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: copy.question }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('uses a neutral dot on the chip being re-checked', async () => {
+    const user = userEvent.setup()
+    const slow = held(json({ ...READ, colour: 'olive' }))
+    stub(json(READ), slow.promise)
+    render(<ClosetFitCheck />)
+    await check(user)
+    await screen.findByRole('heading', { name: copy.question })
+    const dot = (name) =>
+      screen.getByRole('button', { name }).querySelector('span')
+    expect(dot('Sky').style.backgroundColor).not.toBe('')
+    await user.click(screen.getByRole('button', { name: 'Olive' }))
+    expect(dot('Olive').style.backgroundColor).toBe('')
+    expect(dot('Sky').style.backgroundColor).toBe('')
+    await act(async () => slow.release())
+  })
+
+  it('says why a null-key overlap cannot compare', async () => {
+    const user = userEvent.setup()
+    await read(user, { ...READ, overlap: overlap(0, { key: null }) })
+    expect(screen.getByText(copy.overlapNoKeyBody)).toBeInTheDocument()
+  })
+})

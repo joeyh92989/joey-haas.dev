@@ -40,6 +40,9 @@ describe('colourName', () => {
     )
     expect(colourName({ color_name: null, title: 'Stone' })).toBe('Stone')
   })
+  it('falls back to the title for an empty colour name', () => {
+    expect(colourName({ color_name: '', title: 'Stone' })).toBe('Stone')
+  })
   it('spells the resolver fallback in American', () => {
     expect(colourName({ color_name: null, title: 'No colour listed' })).toBe(
       'No color listed',
@@ -61,6 +64,10 @@ describe('metaLine', () => {
       piece: { ...READ.piece, warmth: null, formality: null },
     }
     expect(metaLine(bare)).toBe('Top')
+  })
+  it('keeps one of warmth and formality when the other is null', () => {
+    const one = { ...READ.piece, warmth: 2, formality: null }
+    expect(metaLine({ ...READ, piece: one })).toMatch(/warmth 2 of 5$/)
   })
   it('is null without a piece', () => {
     expect(metaLine({ ...READ, piece: null })).toBeNull()

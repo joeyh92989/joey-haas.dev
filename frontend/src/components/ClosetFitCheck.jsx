@@ -210,7 +210,9 @@ function Verdict({ answer }) {
             id="overlap"
             tone={overlap.warn ? 'warn' : null}
             title={overlapTitle(overlap)}
-            summary={overlapSummary(overlap)}
+            summary={
+              overlap.key ? overlapSummary(overlap) : copy.overlapNoKeyBody
+            }
           >
             {overlap.count > 0 && <OwnedBody pieces={overlap.pieces} />}
           </VerdictRow>
@@ -282,6 +284,12 @@ export default function ClosetFitCheck() {
     setPending(body)
     setAlert(null)
     setInvalid(false)
+    // A failed check of a new link drops the old answer, which was for
+    // another link; a failed colour re-check keeps it.
+    const fail = (next) => {
+      if (body.colour == null) setAnswer(null)
+      setAlert(next)
+    }
     try {
       const response = await apiFetch('/api/closet/fit-check', {
         method: 'POST',
@@ -291,11 +299,11 @@ export default function ClosetFitCheck() {
       })
       if (controller.signal.aborted) return
       if (response.status === 401 || response.status === 403) {
-        setAlert({ text: SESSION_ENDED })
+        fail({ text: SESSION_ENDED })
       } else if (!response.ok) {
         const text = await errorMessage(response)
         if (controller.signal.aborted) return
-        setAlert({ text, retry: response.status === 429 ? body : null })
+        fail({ text, retry: response.status === 429 ? body : null })
       } else {
         const result = await response.json()
         if (controller.signal.aborted) return
@@ -311,7 +319,7 @@ export default function ClosetFitCheck() {
       }
     } catch {
       if (controller.signal.aborted) return
-      setAlert({ text: ACTION_ERROR })
+      fail({ text: ACTION_ERROR })
     } finally {
       busy.current = false
       if (!controller.signal.aborted) setPending(null)
@@ -336,11 +344,12 @@ export default function ClosetFitCheck() {
     pending?.colour ?? answer?.colour ?? colours[0]?.external_id ?? null
   const chosen = colours.find((c) => c.external_id === chosenId)
   const recheck = pending?.colour != null
+  const fresh = Boolean(pending) && !recheck
   const status = pending
     ? recheck
       ? fill(copy.recheck, { color: chosen ? colourName(chosen) : '' })
       : `${copy.checking} ${copy.checkingHint}`
-    : answer?.state === 'read'
+    : answer?.state === 'read' && !alert
       ? readSummary(answer)
       : ''
   const meta = answer && !recheck ? metaLine({ ...answer, colours }) : null
@@ -395,8 +404,8 @@ export default function ClosetFitCheck() {
           )}
         </p>
       )}
-      {pending && !answer && <Skeleton withHeader />}
-      {answer && (
+      {fresh && <Skeleton withHeader />}
+      {answer && !fresh && (
         <div className={FIT_RESULT}>
           {!recheck && (
             <div className={FIT_PROD}>
@@ -425,9 +434,10 @@ export default function ClosetFitCheck() {
               <div className={FIT_CHIP_ROW}>
                 {colours.map((colour) => {
                   const pressed = colour.external_id === chosenId
-                  const dot = pressed
-                    ? dotLook(answer.piece)
-                    : { className: PIECE_GROUND.none }
+                  const dot =
+                    pressed && !recheck
+                      ? dotLook(answer.piece)
+                      : { className: PIECE_GROUND.none }
                   return (
                     <button
                       key={colour.external_id}

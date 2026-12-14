@@ -64,7 +64,7 @@ export function priceLine(price, currency) {
  * @param {{color_name: string|null, title: string}} colour
  */
 export function colourName(colour) {
-  const name = colour.color_name ?? colour.title
+  const name = colour.color_name || colour.title
   return name === NO_COLOUR_LISTED ? 'No color listed' : name
 }
 
@@ -89,8 +89,8 @@ export function metaLine(answer) {
   ]
   const [w, f] = [piece.warmth, piece.formality]
   if (w != null && f != null) parts.push(fill(copy.meta, { w, f }))
-  else if (w != null) parts.push(`warmth ${w} of 5`)
-  else if (f != null) parts.push(`formality ${f} of 5`)
+  else if (w != null) parts.push(fill(copy.metaWarmth, { w }))
+  else if (f != null) parts.push(fill(copy.metaFormality, { f }))
   return parts.filter(Boolean).join(' · ')
 }
 
@@ -231,8 +231,12 @@ export function topStageLine(stage, occasion) {
  *   gap: {fills: boolean, matches: unknown[]}|null}} answer
  */
 export function readSummary(answer) {
-  const parts = [`fits ${answer.fits.length}`]
+  const parts = []
   if (answer.overlap) parts.push(overlapTitle(answer.overlap).toLowerCase())
   if (answer.gap) parts.push(gapTitle(answer.gap).toLowerCase())
-  return `${answer.title ?? ''}: ${parts.join(', ')}`
+  return fill(copy.readSummary, {
+    title: answer.title ?? '',
+    n: answer.fits.length,
+    answers: parts.map((part) => `, ${part}`).join(''),
+  })
 }
