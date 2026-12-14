@@ -147,7 +147,7 @@ async def run(apply: bool) -> None:
 
 def main() -> None:
     """Command line entry: a dry run unless --apply is given."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument(
         "--apply", action="store_true", help="clear the dates (default: dry run)"
     )

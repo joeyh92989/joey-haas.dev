@@ -142,7 +142,10 @@ async def sync_items(session) -> int:
     for item in items:
         if _value(item.format_source) in PROTECTED_SOURCES:
             continue
-        fmt = registry_format(item, editions.get(_igdb_id(item), []))
+        igdb_id = _igdb_id(item)
+        fmt = registry_format(
+            item, editions.get(igdb_id, []) if igdb_id is not None else []
+        )
         changes = apply_registry_format(item, fmt)
         if changes and (
             _value(item.physical_format) != _value(changes["physical_format"])
@@ -167,8 +170,11 @@ async def disagreements(session) -> list[Disagreement]:
     )
     found = []
     for item in items:
-        note = item_note(item_view(item), editions.get(_igdb_id(item), []))
-        if note.agrees is False:
+        igdb_id = _igdb_id(item)
+        note = item_note(
+            item_view(item), editions.get(igdb_id, []) if igdb_id is not None else []
+        )
+        if note.agrees is False and note.edition is not None:
             found.append(
                 Disagreement(
                     item_id=str(item.id),

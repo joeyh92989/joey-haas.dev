@@ -134,9 +134,11 @@ async def _next_sitting(session: AsyncSession) -> uuid.UUID | None:
 
 
 async def _waiting(session: AsyncSession) -> int:
-    return await session.scalar(
-        select(func.count()).select_from(_waiting_photos().subquery())
-    )
+    return (
+        await session.scalar(
+            select(func.count()).select_from(_waiting_photos().subquery())
+        )
+    ) or 0
 
 
 async def run_nightly(

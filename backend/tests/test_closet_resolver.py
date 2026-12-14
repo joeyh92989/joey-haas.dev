@@ -120,6 +120,7 @@ def test_source_follows_the_host():
 
 def test_marine_layer_product_json():
     product = parse_shopify_json(json.loads(fixture("marinelayer_product.json")), ML)
+    assert product is not None
     assert product.via == "shopify"
     assert product.title == "Chalet Lounge Pant"
     assert product.brand == "Marine Layer"
@@ -128,6 +129,7 @@ def test_marine_layer_product_json():
     assert colour.name == "Grey Twill"
     assert colour.external_id == "42542862794826"
     assert colour.price == "118.00"
+    assert colour.image_url is not None
     assert colour.image_url.startswith("https://")
     assert [s.size for s in colour.sizes] == [
         "Small",
@@ -141,6 +143,7 @@ def test_marine_layer_product_json():
 
 def test_duer_product_json_takes_its_colour_from_the_tag():
     product = parse_shopify_json(json.loads(fixture("duer_product.json")), DUER)
+    assert product is not None
     assert product.title == "No Sweat Athletic Taper - Chestnut"
     assert product.brand == "Duer"
     [colour] = product.colours
@@ -148,11 +151,13 @@ def test_duer_product_json_takes_its_colour_from_the_tag():
     assert colour.price == "129.00"
     assert len(colour.sizes) == 16
     assert colour.sizes[0].size == "30 / 30"
+    assert colour.image_url is not None
     assert colour.image_url.startswith("https://cdn.shopify.com/")
 
 
 def test_snapshot_is_the_parsed_product_not_the_page():
     product = parse_shopify_json(json.loads(fixture("duer_product.json")), DUER)
+    assert product is not None
     snapshot = product.as_json()
     assert set(snapshot) == {"via", "url", "title", "brand", "currency", "colours"}
     assert "body_html" not in json.dumps(snapshot)
@@ -203,6 +208,7 @@ def shopify(**over):
 
 def test_several_colours_are_candidates_with_unique_ids_and_their_own_images():
     product = parse_shopify_json(shopify(), "https://shop.test/products/t")
+    assert product is not None
     red, blue = product.colours
     assert (red.name, blue.name) == ("Red", "Blue")
     assert (red.external_id, blue.external_id) == ("11", "13")
@@ -218,6 +224,7 @@ def test_variant_image_falls_back_to_the_images_variant_ids_then_the_first_image
         variant["image_id"] = None
     payload["product"]["images"][1]["variant_ids"] = [13]
     product = parse_shopify_json(payload, "https://shop.test/products/t")
+    assert product is not None
     red, blue = product.colours
     assert blue.image_url == "https://cdn.test/blue.jpg"
     assert red.image_url == "https://cdn.test/red.jpg"  # the product's first image
@@ -236,6 +243,7 @@ def test_an_http_image_is_not_kept():
     for image in payload["product"]["images"]:
         image["src"] = image["src"].replace("https", "http")
     product = parse_shopify_json(payload, "https://shop.test/products/t")
+    assert product is not None
     assert product.image_url is None
 
 
@@ -244,16 +252,19 @@ def test_an_http_image_is_not_kept():
 
 def test_marine_layer_page_jsonld_is_one_product():
     product = parse_jsonld(fixture("marinelayer_page.html"), ML)
+    assert product is not None
     assert product.via == "jsonld"
     assert product.title == "Chalet Lounge Pant"
     assert product.brand == "Marine Layer"
     [colour] = product.colours
     assert colour.price == "118.00"
+    assert colour.image_url is not None
     assert colour.image_url.startswith("https://www.marinelayer.com/cdn/")
 
 
 def test_duer_page_jsonld_is_a_group_whose_variants_are_sizes_of_one_colour():
     product = parse_jsonld(fixture("duer_page.html"), DUER)
+    assert product is not None
     assert product.title == "No Sweat Athletic Taper - Chestnut"
     [colour] = product.colours
     assert colour.name == "Chestnut"
@@ -282,6 +293,7 @@ GROUP = """<html><head><title>x</title>
 
 def test_synthetic_group_in_a_graph_gives_colours_sizes_and_prices():
     product = parse_jsonld(GROUP, "https://shop.test/products/j")
+    assert product is not None
     assert product.title == "Synthetic Jacket"
     assert product.brand == "Acme"
     assert product.currency == "USD"
@@ -302,6 +314,7 @@ def test_a_bare_product_with_no_colour_is_one_unnamed_colour():
         '"offers":{"price":19.99}}</script>'
     )
     product = parse_jsonld(page, "https://shop.test/p/hat")
+    assert product is not None
     [colour] = product.colours
     assert colour.name is None and colour.external_id == "H1"
     assert colour.price == "19.99"
@@ -343,6 +356,7 @@ async def test_marine_layer_resolves_from_the_product_json():
     store = store_for("marinelayer", "chalet-lounge-pant")
     async with fetcher(store) as f:
         found = await resolve(ML, fetcher=f)
+    assert found.product is not None
     assert found.product.via == "shopify"
     assert found.product.title == "Chalet Lounge Pant"
     # robots.txt first, then the JSON; the page is never fetched.
@@ -357,6 +371,7 @@ async def test_duer_resolves_from_the_product_json():
     store = store_for("duer", "no-sweat-athletic-taper-chestnut")
     async with fetcher(store) as f:
         found = await resolve(DUER, fetcher=f)
+    assert found.product is not None
     assert found.product.via == "shopify"
     assert found.product.colours[0].name == "Chestnut"
     assert found.product.brand == "Duer"
@@ -367,6 +382,7 @@ async def test_without_product_json_the_pages_jsonld_is_used():
     store = store_for("duer", "no-sweat-athletic-taper-chestnut", with_json=False)
     async with fetcher(store) as f:
         found = await resolve(DUER, fetcher=f)
+    assert found.product is not None
     assert found.product.via == "jsonld"
     assert len(found.product.colours[0].sizes) == 16
 
@@ -428,6 +444,7 @@ async def test_only_the_json_disallowed_falls_back_to_the_page():
     )
     async with fetcher(store) as f:
         found = await resolve("https://shop.test/products/t", fetcher=f)
+    assert found.product is not None
     assert found.product.title == "Synthetic Tee"
 
 
@@ -507,6 +524,7 @@ async def test_a_redirect_to_the_stores_www_is_followed():
     store.routes["/new.json"] = (200, "application/json", json.dumps(shopify()))
     async with fetcher(store) as f:
         found = await resolve("https://shop.test/products/t", fetcher=f)
+    assert found.product is not None
     assert found.product.title == "Test Crew"
 
 
@@ -736,6 +754,7 @@ def one_per_colour(title, **over):
 )
 def test_a_one_product_per_colour_title_gives_the_colour(title, colour):
     product = parse_shopify_json(one_per_colour(title), "https://shop.test/products/t")
+    assert product is not None
     assert product.title == " ".join(title.split())
     assert [c.name for c in product.colours] == [colour]
     assert [s.size for s in product.colours[0].sizes] == ["S", "M"]
@@ -745,6 +764,7 @@ def test_a_colour_option_beats_the_title_suffix():
     product = parse_shopify_json(
         shopify(title="Test Crew | Green"), "https://shop.test/products/t"
     )
+    assert product is not None
     assert [c.name for c in product.colours] == ["Red", "Blue"]
 
 
@@ -753,4 +773,5 @@ def test_the_colour_tag_beats_the_title_suffix():
         one_per_colour("Shirt | Cocoa", tags="color_Sand"),
         "https://shop.test/products/t",
     )
+    assert product is not None
     assert [c.name for c in product.colours] == ["Sand"]

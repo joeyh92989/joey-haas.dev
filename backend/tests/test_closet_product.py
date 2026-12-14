@@ -452,6 +452,7 @@ async def test_an_attach_strips_after_truncating_the_colour(
     row = await _garment(sessionmaker_for_test)
     long = "Red " + "x" * 75 + " tail"  # character 80 falls on a space
     product = cr.parse_shopify_json(shopify(), MULTI)
+    assert product is not None
     colour = product.colours[0]
     padded = cr.Colour(
         colour.external_id,

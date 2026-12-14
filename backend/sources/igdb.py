@@ -229,7 +229,8 @@ def parse_upcoming(rows: list[dict], platform_ids: frozenset[int]) -> list[dict]
             continue
         if game.get("game_type", 0) not in UPCOMING_GAME_TYPES:
             continue
-        hypes = game.get("hypes") if isinstance(game.get("hypes"), int) else 0
+        raw_hypes = game.get("hypes")
+        hypes = raw_hypes if isinstance(raw_hypes, int) else 0
         if hypes < UPCOMING_MIN_HYPES or not isinstance(game.get("id"), int):
             continue
         if not (game.get("name") or "").strip():
@@ -288,7 +289,7 @@ class IgdbSource:
         return bool(self._client_id and self._client_secret)
 
     def _require_credentials(self) -> tuple[str, str]:
-        if not self.configured():
+        if not self._client_id or not self._client_secret:
             raise SourceNotConfigured(
                 self.source_name,
                 "IGDB_CLIENT_ID and IGDB_CLIENT_SECRET are not both set",
@@ -484,7 +485,8 @@ class IgdbSource:
             external_id=str(row["id"]),
             title=row.get("name") or "",
             year=year_from_unix(row.get("first_release_date")),
-            creator=", ".join(dict.fromkeys(developers)) or None,
+            creator=", ".join(dict.fromkeys(name for name in developers if name))
+            or None,
             cover_url=self._image_url(row, COVER_SIZE),
             source_metadata=snapshot,
         )

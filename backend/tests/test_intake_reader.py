@@ -141,6 +141,7 @@ async def test_one_photo_reads_into_entries_with_confidences(sessionmaker_for_te
     outcome = await _read(sessionmaker_for_test, sitting_id, provider)
 
     assert outcome.status == "read"
+    assert outcome.photo is not None
     assert outcome.photo.id == first  # the oldest waiting photo
     photo = await _photo(sessionmaker_for_test, first)
     assert photo.state is IntakePhotoState.READ
@@ -158,6 +159,7 @@ async def test_one_photo_reads_into_entries_with_confidences(sessionmaker_for_te
         "Blade Runner": ("movie", "owned", first),
         "Arrival": ("movie", "check", first),
     }
+    assert by_title["Dune"].chosen is not None
     assert by_title["Dune"].chosen["external_id"] == "438631"
     assert len(by_title["Dune"].candidates) == 2
     assert [e.payload["detected_title"] for e in outcome.entries] == [
@@ -326,6 +328,7 @@ async def test_a_reading_entry_is_retried_without_a_model_call(
     assert retried == 1
     (entry,) = await _entries(sessionmaker_for_test, sitting_id)
     assert entry.state.value == "exact"
+    assert entry.chosen is not None
     assert entry.chosen["external_id"] == "438631"
     assert entry.payload["detected_title"] == "Dune"
     assert entry.payload["reason"] is None

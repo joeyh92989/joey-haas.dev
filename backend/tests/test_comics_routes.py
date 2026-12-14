@@ -140,6 +140,7 @@ async def test_follow_creates_a_private_followed_only_row(sessionmaker_for_test)
     assert row.following is True
     assert row.is_public is False
     assert row.owned_format == OwnedFormat.NONE
+    assert row.source_metadata is not None
     assert row.source_metadata["fetched_on"] == "2026-11-06"
     assert [i["number"] for i in row.source_metadata["issues"]] == ["68", "67", "66"]
 
@@ -352,6 +353,7 @@ async def test_refresh_reads_each_followed_series_once(sessionmaker_for_test):
     assert [e["item_id"] for e in body["errors"]] == [str(broken)]
     assert sorted(source.calls) == [("issues", "4363"), ("issues", "77")]
     meta = (await _row(sessionmaker_for_test, saga)).source_metadata
+    assert meta is not None
     assert meta["publisher"] == "Image"
     assert meta["released"] == 67
     assert meta["ongoing"] is True
@@ -384,8 +386,9 @@ async def test_refresh_one_keeps_the_owners_fields(sessionmaker_for_test):
     row = await _row(sessionmaker_for_test, item_id)
     assert row.title == "Saga (my title)"
     assert row.issues_owned == "1-54"
+    assert row.source_metadata is not None
     assert row.source_metadata["fetched_on"] == "2026-11-06"
-    assert "publisher" in row.source_metadata  # pyright: ignore[reportOperatorIssue]
+    assert "publisher" in row.source_metadata
 
 
 async def test_refresh_metadata_keeps_the_issue_snapshot(sessionmaker_for_test):
@@ -400,6 +403,7 @@ async def test_refresh_metadata_keeps_the_issue_snapshot(sessionmaker_for_test):
 
     assert response.status_code == 200, response.text
     meta = (await _row(sessionmaker_for_test, item_id)).source_metadata
+    assert meta is not None
     assert meta["released"] == 67
     assert len(meta["issues"]) == 3
 
@@ -456,7 +460,9 @@ async def test_refresh_skips_a_series_deleted_meanwhile(sessionmaker_for_test):
     assert response.status_code == 200, response.text
     assert response.json()["refreshed"] == 1
     assert await _row(factory, gone) is None
-    assert (await _row(factory, kept)).source_metadata["released"] == 67
+    metadata = (await _row(factory, kept)).source_metadata
+    assert metadata is not None
+    assert metadata["released"] == 67
 
 
 async def test_state_reads_a_row_with_no_owned_format():

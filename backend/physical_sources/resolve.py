@@ -314,7 +314,7 @@ async def fill_games(session, igdb, ids: list[int] | None = None) -> int:
     missing = sorted(set(ids) - set(cached))
     stale = sorted(
         (igdb_id for igdb_id, fetched in cached.items() if fetched < cutoff),
-        key=cached.get,
+        key=lambda igdb_id: cached[igdb_id],
     )[:STALE_REFRESH_LIMIT]
     wanted = missing + stale
     fetched = 0

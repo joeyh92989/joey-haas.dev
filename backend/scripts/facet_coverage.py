@@ -56,7 +56,7 @@ def report(body: dict, minimum: int, limit: int | None) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--file", type=Path, default=EXPORT, help="collection export")
     parser.add_argument(
         "--min", type=int, default=1, help="fewest items carrying a tag"

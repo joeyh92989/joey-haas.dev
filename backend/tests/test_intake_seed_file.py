@@ -57,6 +57,7 @@ def test_a_row_is_read_field_by_field():
     )
     assert (row.color_name, row.size, row.category) == ("Burgundy", "M", "top")
     assert row.price == Decimal("48.00")
+    assert row.bought_on is not None
     assert row.bought_on.isoformat() == "2025-03-04"
     assert row.store_item_no is None
     assert row.still_owned is True

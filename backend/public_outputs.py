@@ -324,7 +324,11 @@ def _last_finish(last: Item | None, today: date) -> PublicLastFinish | None:
     """The chip: the latest public finish, or None when it is older than the
     window. Never None because a later finish is private: the chip's absence
     would then hint at that game."""
-    if last is None or today - last.finished_at > JUST_FINISHED_WINDOW:  # pyright: ignore[reportOperatorIssue]
+    if (
+        last is None
+        or last.finished_at is None
+        or today - last.finished_at > JUST_FINISHED_WINDOW
+    ):
         return None
     return PublicLastFinish(
         item_id=last.id,
@@ -366,6 +370,8 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
     today = now.astimezone(UTC).date()
     inputs = await load_public_next_inputs(session, now)
     store = inputs.store
+    if store is None:  # load_public_next_inputs defaults to store=True
+        raise RuntimeError("public next inputs were loaded without the store")
     data = store.data
     # The games in hand, first: a Continue card leads Tonight, so its game
     # is neither a pick nor Up next (it is already the answer to "tonight").
@@ -399,7 +405,11 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
         and item.id not in in_hand
         and item.status in PICKABLE
     ]
-    up_next = max(pinned, key=lambda item: item.pinned_at, default=None)
+    up_next = max(
+        pinned,
+        key=lambda item: item.pinned_at or datetime.min.replace(tzinfo=UTC),
+        default=None,
+    )
     comics = store.comics
     comic_held = store.comic_held
     wanted = sorted(

@@ -133,6 +133,8 @@ async def imported_keys(session: AsyncSession, sources: set[str]) -> set[str]:
     )
     keys = set()
     for source, order_ref, item_no, title, snapshot in rows:
+        if source is None:  # the query's IN (...) never matches a NULL source
+            continue
         snap = snapshot or {}
         keys.add(
             dup_key(
@@ -170,7 +172,8 @@ async def import_rows(
     """Writes one `typed` garment entry per readable, new, owned row of
     `parsed`, counts the rest, and adds the counts to the sitting's summary.
     Does not commit."""
-    result = FileImport(unreadable=parsed.unreadable, problems=list(parsed.problems))
+    problems = list(parsed.problems)
+    result = FileImport(unreadable=parsed.unreadable, problems=problems)
     known_not_owned = await not_owned_keys(session)
     imported = await imported_keys(session, {row.source for row in parsed.rows})
     held_entries = await session.scalars(
@@ -206,9 +209,9 @@ async def import_rows(
             GarmentFields.model_validate(kind.to_row({"payload": payload}))
         except ValidationError as error:
             result.unreadable += 1
-            if len(result.problems) < 5:
+            if len(problems) < 5:
                 field = str((error.errors()[0].get("loc") or ("a field",))[0])
-                result.problems.append(f"Line {row.line}: {field} is too long")
+                problems.append(f"Line {row.line}: {field} is too long")
             continue
         seen.add(key)
         session.add(

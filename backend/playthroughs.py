@@ -132,7 +132,11 @@ def is_misclick(
         # The run before the open one is the latest written before it; a
         # past run added afterwards sits below the open run by number but
         # is not what Replay or Try again followed.
-        closed = [run for run in closed if run.created_at <= current.created_at]
+        closed = [
+            run
+            for run in closed
+            if run.created_at is not None and run.created_at <= current.created_at
+        ]
         order = lambda run: (run.created_at, run.number)  # noqa: E731
     else:
         order = lambda run: run.number  # noqa: E731

@@ -123,6 +123,9 @@ class UndoIn(BaseModel):
 
 def _held(row: Garment, wears: int, last: date | None) -> closet.Held:
     owned = row.acquired_on or row.created_at.astimezone(OWNER_TZ).date()
+    if row.category is None:
+        # Every caller has checked the category; a bare read used to raise here.
+        raise ValueError("garment has no category")
     return closet.Held(
         id=str(row.id),
         name=row.name or f"unnamed {row.category.value}",

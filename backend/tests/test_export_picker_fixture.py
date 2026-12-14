@@ -12,6 +12,7 @@ from models import Item, ItemStatus, ItemType, OwnedFormat, PlaySession
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "export_picker_fixture.py"
 spec = importlib.util.spec_from_file_location("export_picker_fixture", SCRIPT)
+assert spec is not None and spec.loader is not None
 script = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(script)
 

@@ -906,8 +906,11 @@ async def _require_favorite_slots(session: AsyncSession, adding: int) -> None:
     """
     if adding <= 0:
         return
-    current = await session.scalar(
-        select(func.count()).select_from(Item).where(Item.favorite.is_(True))
+    current = (
+        await session.scalar(
+            select(func.count()).select_from(Item).where(Item.favorite.is_(True))
+        )
+        or 0
     )
     if current + adding > FAVORITES_LIMIT:
         raise HTTPException(status_code=409, detail=FAVORITES_FULL)
@@ -925,13 +928,10 @@ async def _existing_slugs(session: AsyncSession, rows: list[dict]) -> set[str]:
     if not bases:
         return set()
     patterns = [f"{base}%" for base in sorted(bases)]
-    return set(
-        await session.scalars(
-            select(Item.slug).where(
-                Item.slug.like(any_(literal(patterns, ARRAY(Text))))
-            )
-        )
+    slugs = await session.scalars(
+        select(Item.slug).where(Item.slug.like(any_(literal(patterns, ARRAY(Text)))))
     )
+    return {slug for slug in slugs if slug is not None}
 
 
 def _new_slug(values: dict, existing: set[str], used: set[str]) -> str:
@@ -1266,9 +1266,13 @@ def create_items_router(
         titles = list(found.scalars())
 
         async def count(model) -> int:
-            return await session.scalar(
-                select(func.count()).select_from(model).where(model.item_id.in_(ids))
-            )
+            return (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(model)
+                    .where(model.item_id.in_(ids))
+                )
+            ) or 0
 
         return DeletePreviewOut(
             items=len(titles),

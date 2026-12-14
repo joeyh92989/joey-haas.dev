@@ -168,7 +168,11 @@ def parse_release(text: str | None) -> tuple[date | None, str | None, str | None
     for anchor in RELEASE_ANCHORS.finditer(flat):
         window = flat[anchor.end() : anchor.end() + ANCHOR_WINDOW].lstrip(" :")
         value, precision, phrase = find_date(window)
-        if value is not None and window.lower().startswith(phrase.lower()):
+        if (
+            value is not None
+            and phrase is not None
+            and window.lower().startswith(phrase.lower())
+        ):
             return value, precision, f"{anchor.group(0)} {phrase}".strip()
     return None, None, None
 
@@ -516,6 +520,8 @@ def platforms_in(text: str | None) -> list[tuple[int | None, str]]:
     """Every platform named in `text`, in order, each once: [(id, label)]."""
     found: list[tuple[int | None, str]] = []
     for match in _PLATFORM.finditer(_MARKS.sub("", text or "")):
+        if match.lastgroup is None:  # every alternative is a named group
+            continue
         index = int(match.lastgroup[1:])
         platform = PLATFORMS[index][1:]
         if platform not in found:

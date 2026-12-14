@@ -5,6 +5,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "record_comicvine_fixtures.py"
 spec = importlib.util.spec_from_file_location("record_comicvine_fixtures", SCRIPT)
+assert spec is not None and spec.loader is not None
 recorder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recorder)
 

@@ -69,7 +69,7 @@ LEGACY_FINGERPRINT_MODELS = (
 )
 
 # A table without an `id` names its key columns.
-_LEGACY_KEYS = {ComicIssue: (ComicIssue.item_id, ComicIssue.number)}
+_LEGACY_KEYS: dict[type, tuple] = {ComicIssue: (ComicIssue.item_id, ComicIssue.number)}
 
 
 async def next_fingerprint(session: AsyncSession, now: datetime) -> tuple:
@@ -157,14 +157,14 @@ class PublicNextCache(Generic[Body]):
         landing in between only costs one more rebuild on the next request.
         """
         key = await next_fingerprint(session, now)
-        if key == self._key:
+        if key == self._key and self._body is not None:
             return self._body
         async with self._lock:
             # A request that queued here may hold a fingerprint a newer build
             # has since replaced: read it again, so a stale one never rebuilds
             # or overwrites the newer key (#944).
             key = await next_fingerprint(session, now)
-            if key != self._key:
+            if key != self._key or self._body is None:
                 self._body = await build(session, now)
                 self._key = key
             return self._body

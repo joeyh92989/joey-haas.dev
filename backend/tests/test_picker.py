@@ -794,7 +794,8 @@ def test_recency_reads_the_last_finish_not_the_first():
     )
     weights = reference_weights([replayed, once], TODAY)
     assert weights["replayed"] > weights["once"]
-    assert last_finish([replayed, once]).id == "replayed"
+    last = last_finish([replayed, once])
+    assert last is not None and last.id == "replayed"
 
 
 def test_reasons_name_the_game_they_come_from():
@@ -935,7 +936,8 @@ def test_the_last_finish_is_the_latest_finished_at():
         item("older", status="finished", finished_at=TODAY - timedelta(days=90)),
         item("undated", status="finished"),
     ]
-    assert last_finish(games).id == "xeno"
+    last = last_finish(games)
+    assert last is not None and last.id == "xeno"
     assert last_finish([item("undated", status="finished")]) is None
 
 

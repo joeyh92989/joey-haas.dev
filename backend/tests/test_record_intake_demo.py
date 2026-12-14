@@ -25,6 +25,7 @@ from tests.test_importer import StubSource
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "record_intake_demo.py"
 spec = importlib.util.spec_from_file_location("record_intake_demo", SCRIPT)
+assert spec is not None and spec.loader is not None
 recorder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recorder)
 

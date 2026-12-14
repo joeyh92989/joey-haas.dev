@@ -63,7 +63,7 @@ async def resolve(host: str) -> list[str]:
         infos = await loop.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     except OSError:
         raise ImageFetchError("the photo's host does not resolve") from None
-    return sorted({info[4][0] for info in infos})
+    return sorted({str(info[4][0]) for info in infos})
 
 
 # NAT64 (RFC 6052) embeds an IPv4 address; some resolvers hand it out for

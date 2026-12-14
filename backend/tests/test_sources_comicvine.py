@@ -434,10 +434,13 @@ async def test_fetch_issue_maps_the_recorded_detail(monkeypatch):
 
     assert seen[0]["url"].endswith("/issue/4000-303557/")
     assert seen[0]["params"]["field_list"] == ALL_ISSUES_FIELD_LIST
+    assert issue is not None
     assert issue.cv_id == 303557
     assert issue.number == 1
     assert issue.name == "Volume 1"
+    assert issue.store_date is not None
     assert issue.store_date.isoformat() == "2006-08-23"
+    assert issue.cover_date is not None
     assert issue.cover_date.isoformat() == "2006-08-23"
     assert issue.cover_url and issue.cover_url.endswith(".jpg")
     assert issue.large_url and "scale_large" in issue.large_url
@@ -539,6 +542,7 @@ async def test_a_transport_error_never_leaks_the_api_key(monkeypatch):
             return False
 
         async def get(self, url, params=None, headers=None):
+            assert params is not None
             raise httpx2.ConnectError(f"failed {url}?api_key={params['api_key']}")
 
     monkeypatch.setattr("sources.comicvine.httpx2.AsyncClient", lambda **_: _Boom())

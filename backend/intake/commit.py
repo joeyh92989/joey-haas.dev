@@ -458,10 +458,11 @@ def _seed_garment(
     row.status = GarmentStatus.UNTAGGED
     row.tag_source = None
     row.color_source = GarmentColorSource.VENDOR if row.color_name else None
-    snapshot = seed.get("row") if isinstance(seed.get("row"), dict) else {}
+    seed_row = seed.get("row")
+    snapshot = seed_row if isinstance(seed_row, dict) else {}
     if payload.get("link"):
         # The size is the piece's own: the stored row rebuilds the same key.
-        snapshot = {**snapshot, "size": payload.get("size")}  # pyright: ignore[reportGeneralTypeIssues]
+        snapshot = {**snapshot, "size": payload.get("size")}
     named = snapshot.get("name") or snapshot.get("title")
     product = GarmentProduct(
         garment_id=row.id,
@@ -653,7 +654,12 @@ async def _series_on_shelf(
         .order_by(Item.id)  # locks are taken in one order, whoever commits
         .with_for_update()
     )
-    return {(item.external_source, item.external_id): item for item in found}
+    shelf: dict[tuple[str, str], Item] = {}
+    for item in found:
+        if item.external_source is None or item.external_id is None:
+            continue  # the IN (...) above never matches a NULL
+        shelf[(item.external_source, item.external_id)] = item
+    return shelf
 
 
 async def series_on_shelf_for(

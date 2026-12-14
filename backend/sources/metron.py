@@ -181,14 +181,14 @@ def _ranges(numbers: list[int]) -> list[str]:
     pieces: list[str] = []
     start = prev = None
     for number in sorted(set(numbers)):
-        if start is None:
+        if start is None or prev is None:
             start = prev = number
         elif number == prev + 1:
             prev = number
         else:
             pieces.append(_piece(start, prev))
             start = prev = number
-    if start is not None:
+    if start is not None and prev is not None:
         pieces.append(_piece(start, prev))
     return pieces
 
@@ -366,7 +366,8 @@ class MetronClient:
         for row in payload.get("results") or []:
             if not isinstance(row, dict) or not isinstance(row.get("id"), int):
                 continue
-            series = row.get("series") if isinstance(row.get("series"), dict) else {}
+            raw_series = row.get("series")
+            series = raw_series if isinstance(raw_series, dict) else {}
             year = series.get("year_began")
             rows.append(
                 IssueRow(

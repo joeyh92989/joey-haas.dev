@@ -88,6 +88,7 @@ def test_detail_payload_maps_onto_a_source_detail():
     assert detail.year == 2021
     # creator is the directing credit, denormalized onto one column.
     assert detail.creator == "Denis Villeneuve"
+    assert detail.cover_url is not None
     assert detail.cover_url.startswith("https://image.tmdb.org/t/p/w342")
     assert detail.source_metadata["genres"]
     assert detail.source_metadata["community_score"] is not None

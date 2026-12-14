@@ -358,7 +358,9 @@ def test_a_cold_november_office_day_keeps_its_tops_warmest_first():
     assert got.fit == 19
     warmth = [s.piece.warmth for s in tops]
     target = got.targets["top"]
-    gaps = [abs(w - target) for w in warmth]
+    assert target is not None
+    assert all(w is not None for w in warmth)
+    gaps = [abs(w - target) for w in warmth if w is not None]
     assert gaps == sorted(gaps)
 
 

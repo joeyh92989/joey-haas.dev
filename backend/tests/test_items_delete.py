@@ -223,6 +223,7 @@ async def test_redo_leaves_one_entry_and_no_item(sessionmaker_for_test):
     assert entry.kind == "game"
     assert entry.state is IntakeEntryState.CHECK
     assert entry.payload["detected_title"] == "Hades"
+    assert entry.chosen is not None
     assert entry.chosen["title"] == "Hades"
     assert entry.chosen["external_source"] == "igdb"
     assert entry.chosen["external_id"] == "113112"

@@ -310,8 +310,11 @@ def create_intake_router(
         )
         if sitting is None:
             raise HTTPException(404, "No such sitting")
-        held = await session.scalar(
-            select(func.count()).where(IntakePhoto.sitting_id == sitting.id)
+        held = (
+            await session.scalar(
+                select(func.count()).where(IntakePhoto.sitting_id == sitting.id)
+            )
+            or 0
         )
         if held >= PHOTO_LIMIT:
             raise HTTPException(409, PHOTO_LIMIT_DETAIL)
@@ -520,8 +523,11 @@ def create_intake_router(
         """Add one photo. A shelf photo waits to be read; a closet photo
         becomes an untagged garment at once, as the closet's own intake does."""
         sitting = await _sitting_or_404(session, sitting_id)
-        held = await session.scalar(
-            select(func.count()).where(IntakePhoto.sitting_id == sitting.id)
+        held = (
+            await session.scalar(
+                select(func.count()).where(IntakePhoto.sitting_id == sitting.id)
+            )
+            or 0
         )
         if held >= PHOTO_LIMIT:
             await photo.close()

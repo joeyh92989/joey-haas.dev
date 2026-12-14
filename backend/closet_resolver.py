@@ -551,7 +551,7 @@ async def resolve_host(host: str) -> list[str]:
         infos = await loop.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     except OSError:
         raise LinkError("unreachable", f"{host} does not resolve") from None
-    return sorted({info[4][0] for info in infos})
+    return sorted({str(info[4][0]) for info in infos})
 
 
 async def check_url(url: str, resolver: Resolver = resolve_host) -> str:

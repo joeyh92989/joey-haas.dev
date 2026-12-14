@@ -777,7 +777,9 @@ async def test_want_and_own_copy_only_a_registry_day(
     assert item.release_date == expected
     if answer == "want":
         (wanted,) = body["wanted"]
-        assert wanted["release_date"] == (expected.isoformat() if kept else None)
+        assert wanted["release_date"] == (
+            expected.isoformat() if expected is not None else None
+        )
 
 
 async def test_store_list_keeps_any_date_on_every_section(sessionmaker_for_test):

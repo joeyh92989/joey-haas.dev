@@ -516,6 +516,7 @@ async def test_summary_partial_counts_waiting_series():
     summary = issues_run_summary(
         _run(short_run=True, items_synced=1, unresolved_remaining=3), NOW
     )
+    assert summary is not None
     assert summary["state"] == "partial" and summary["ok"] is True
     assert summary["note"] == "Budget spent; 3 series wait"
 
@@ -526,6 +527,7 @@ async def test_summary_failed_names_the_first_error():
         {"code": "source_error", "detail": "timeout", "item_id": "b"},
     ]
     summary = issues_run_summary(_run(ok=False, errors=errors), NOW)
+    assert summary is not None
     assert summary["state"] == "failed" and summary["ok"] is False
     assert summary["note"] == "2 of 4 series failed: HTTP 500"
 
@@ -533,10 +535,13 @@ async def test_summary_failed_names_the_first_error():
 async def test_summary_of_a_run_left_open_is_failed():
     stale = _run(ok=None, finished_at=None, started_at=NOW - timedelta(hours=3))
     summary = issues_run_summary(stale, NOW)
+    assert summary is not None
     assert summary["state"] == "failed" and summary["ok"] is False
     assert summary["at"] == stale.started_at.isoformat()
 
 
 async def test_summary_of_a_run_in_progress_is_ok():
     fresh = _run(ok=None, finished_at=None, started_at=NOW - timedelta(minutes=1))
-    assert issues_run_summary(fresh, NOW)["state"] == "ok"
+    summary = issues_run_summary(fresh, NOW)
+    assert summary is not None
+    assert summary["state"] == "ok"

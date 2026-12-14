@@ -858,7 +858,7 @@ def _third_slot(
         )
         stalled = sorted(
             (e for e in open_ if _is_stalled(e.item, events, now)),
-            key=lambda e: e.item.run_started_on or e.item.started_at,
+            key=lambda e: e.item.run_started_on or e.item.started_at or date.max,
         )
         found = take("pick_it_back_up", paused or stalled)
     if found is None and "back_to_it" in slots:
@@ -888,7 +888,7 @@ def _slot_reason(
 ) -> str | None:
     if slot == "change_of_pace" and last is not None:
         return change_of_pace_reason(item, last)
-    if slot == "overdue_classic":
+    if slot == "overdue_classic" and item.release_date is not None:
         return f"Out since {item.release_date.year}"
     if slot == "waited_longest":
         return f"On the shelf since {_month(item.acquired_at)}"

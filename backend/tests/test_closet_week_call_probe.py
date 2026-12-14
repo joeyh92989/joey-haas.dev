@@ -13,6 +13,7 @@ from llm import Image
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "closet_week_call_probe.py"
 spec = importlib.util.spec_from_file_location("closet_week_call_probe", SCRIPT)
+assert spec is not None and spec.loader is not None
 probe = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = probe
 spec.loader.exec_module(probe)

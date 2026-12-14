@@ -519,6 +519,9 @@ class WoreIn(BaseModel):
 def _piece(
     row: Garment, last_worn: date | None, wears_30: int, dirty: bool = False
 ) -> closet.Piece:
+    if row.category is None:
+        # The closet query reads tagged garments only; a bare read raised here.
+        raise ValueError("garment has no category")
     category = row.category.value
     return closet.Piece(
         id=str(row.id),
@@ -691,14 +694,13 @@ async def declined_today(
 
 async def recent_not_this(session: AsyncSession) -> list[str]:
     """The Not-this reasons, newest first, as many as the prompt reads."""
-    return list(
-        await session.scalars(
-            select(Outfit.not_this)
-            .where(Outfit.not_this.is_not(None))
-            .order_by(Outfit.created_at.desc())
-            .limit(closet_rank.NOT_THIS_RECENT)
-        )
+    reasons = await session.scalars(
+        select(Outfit.not_this)
+        .where(Outfit.not_this.is_not(None))
+        .order_by(Outfit.created_at.desc())
+        .limit(closet_rank.NOT_THIS_RECENT)
     )
+    return [reason for reason in reasons if reason is not None]
 
 
 async def feedback_in_force(
@@ -2453,7 +2455,7 @@ def create_closet_today_router(
             )
         ).all()
         profile = profile_out(await load_profile(session))
-        keys = [tuple(r) for r in found]
+        keys = [(day, occasion, bike) for day, occasion, bike in found]
         # An explicit target (Try now's plan on screen) is always honoured.
         current = set(await _current(session, profile, keys))
         return [key for key in keys if key in current or key == keep]
@@ -3187,7 +3189,7 @@ def create_closet_today_router(
         photo: UploadFile = File(),
         attributes: str = Form(),
         session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
+    ) -> GarmentOut:
         """Save as owned: the matched photo and its tags as an active
         garment, the model's tags kept as they were."""
         try:
@@ -3353,10 +3355,8 @@ def create_closet_today_router(
                 and kept.state == OutfitPlanState.PROJECTED
                 and kept.body.get("picked_by") == "full"
             )
-            if (
-                redo
-                or full
-                or (kept is not None and kept.state != OutfitPlanState.PROJECTED)
+            if kept is not None and (
+                redo or full or kept.state != OutfitPlanState.PROJECTED
             ):
                 # The week job's full pick (#560) is kept as a pinned row is:
                 # re-planning it with the quick model would overwrite it, and a

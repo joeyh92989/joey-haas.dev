@@ -278,6 +278,7 @@ async def test_comics_refresh_one_by_one_and_keep_their_issue_snapshot(
     assert response.json() == {"updated": 1, "skipped": 0, "failed": 0}
     assert adapter.fetched == ["46568"]
     saga = (await _rows(sessionmaker_for_test))["Saga"]
+    assert saga.source_metadata is not None
     assert saga.source_metadata["concepts"] == ["Space opera"]
     for key, value in issues.items():
         assert saga.source_metadata[key] == value, key
