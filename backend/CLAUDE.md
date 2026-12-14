@@ -166,6 +166,30 @@ only while its item is public. Admin routes stay keyed by id.
   one query; `GET /garments`, `_one_out` and `GET /review` use it, so the other
   `garment_out` callers (create, upload, Today) leave `product_price` null. Both fields are
   admin-only: no public serializer carries them.
+- **Fit check** (#842, `closet_fitcheck_routes.py`, `closet_fitcheck_schemas.py`): admin-only
+  `POST /api/closet/fit-check {url, colour?}`, "does this go with what I own", writes nothing
+  (no garment, product, intake entry or plan). 503 before any network call when no
+  `provider_factory` is passed or it raises `LLMError`; 422 for a bad body (`url` stripped, 1..2000
+  chars; `colour` 1..200) or a `colour` that is not an `external_id` of the product. Everything
+  else is a 200 with a `state`: `read`, `refused` (the resolver gave no product; `message` is
+  its sentence with the intake tail cut) or `no_photo` (no image for the colour, fetch or decode
+  failed, the tag call failed or was unusable, or the tag left warmth or formality null: never
+  guessed). The provider is built first, `release_transaction` runs before `resolve`,
+  `fetch_image` (the guard above) and the one-photo `closet_tag` call, and the closet is read
+  only after, ending in an empty `session.commit()` (probe in
+  `test_no_transaction_across_slow_calls.py`). The store's title and colour name win over
+  the model's (`store_piece`; the family from `closet_colors.colour_family` when it maps).
+  The weather is a typed dry read in the middle of the piece's warmth band (`BAND_MIDDLE`),
+  and the day is a neutral one: hamper pieces count, `repeat_top_days=0`, no recent outfits,
+  only standing `never_for_occasion` feedback excludes (`standing_never`). Occasions are the
+  week's, most frequent first, kept when `closet.fits_occasion`, at most 3 (none: `fits`
+  `[]` and a message). Per occasion, `pairs` is the uncapped `closet.slot_pool` size (with
+  its relax steps) for each core slot but the piece's own, never a product of pool sizes;
+  `outfits` (up to 3, from `closet.candidates` and `closet.template`) is `[]` when any slot
+  pairs with 0 and drops any outfit missing a core slot; the reason is "Built around the
+  <name>." `closet_today_routes.py` is untouched: its module-level helpers (`load_pieces`,
+  `_transient`, `_outfit_out`, `TRANSIENT_ID`) are imported as they are, and since its
+  `make_plan` is a closure the rule-only plan is assembled here from `closet.py`.
 - **Insights** (#839, `closet_insights_routes.py`, `closet_insights_schemas.py`): admin-only
   `GET /api/closet/insights?window=30|90` (any other value 422), read-only, no model call.
   Active means `status = active` (`packed` is out, as `counts` keeps it apart). Price is
@@ -341,11 +365,13 @@ only while its item is public. Admin routes stay keyed by id.
   duplicate and not-owned keys carry size and colour, so a re-export never
   asks twice. The server-only payload keys (`seed`, `link`, `image`,
   `image_error`) are never taken from a client (`keep_server_keys`).
-- **Every server-side fetch of an address goes through `intake/seed_image.py`'s
-  guard** (https on 443, no userinfo, every resolved address public, NAT64
-  refused, redirects followed by hand and re-checked, total deadline, no
-  compression, byte cap); robots and the per-host throttle come from
-  `physical_sources`. DNS rebinding is an accepted limit (admin-only routes).
+- **Every server-side fetch of an address applies one address rule**,
+  `intake/seed_image._public` (every resolved address public, NAT64 refused), reached two ways:
+  `seed_image.fetch_image` for photos (https on 443, no userinfo, redirects followed by hand
+  and re-checked, total deadline, no compression, byte cap; a malformed address or redirect
+  target is an `ImageFetchError`, never a 500) and `closet_resolver`'s own `check_url` /
+  `Fetcher` for product pages (the same checks, `LinkError` instead); robots and the per-host
+  throttle come from `physical_sources`. DNS rebinding is an accepted limit (admin-only routes).
 - **On an existing garment** (`closet_product.py`): `POST
   /garments/{id}/photo` adds or replaces the photo and touches no field;
   `POST /garments/{id}/product` reads a link and writes nothing; `PATCH
