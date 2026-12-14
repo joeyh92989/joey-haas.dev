@@ -107,6 +107,13 @@
 |---|---|---|---|---|---|
 | 2026-12-13 | [Spike: PublicNextCache invalidation and shared public shelf inputs](2026-12-13-public-next-cache-spike.md) | spike-findings | done | #980 | #960 |
 
+### Epic #961
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-14 | [Spike card: backend domain packaging, FastAPI DI and migration order (#985)](2026-12-14-backend-packaging-spike-card.md) | spike-card | done | #985 | #961 |
+| 2026-12-14 | [Spike findings: backend domain packaging, FastAPI DI and migration order (#985)](2026-12-14-backend-packaging-spike-findings.md) | spike-findings | done | #985 | #961 |
+
 ### Epic #962
 
 | Date | Title | Type | Status | Issue | Epic |
