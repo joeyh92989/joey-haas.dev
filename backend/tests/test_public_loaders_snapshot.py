@@ -132,6 +132,8 @@ async def _seed(factory) -> None:
                 status=ItemStatus.FINISHED,
                 finished_at=today - timedelta(days=400),
                 rating=7,
+                external_source="igdb",
+                external_id="9",
             ),
             _item(
                 10,
@@ -139,6 +141,7 @@ async def _seed(factory) -> None:
                 external_source="igdb",
                 external_id="ext-10",
                 platform_id=508,
+                source_metadata={"genres": ["Puzzle"], "similar_games": [9]},
             ),
             _item(11, "Secret Saga", is_public=False, status=ItemStatus.FINISHED,
                   finished_at=today - timedelta(days=1), rating=10),
@@ -238,9 +241,18 @@ async def _seed(factory) -> None:
                 created_at=CREATED + timedelta(days=3),
             )
         )  # fmt: skip
-        await session.flush()
         session.add(
-            ShelfListEntry(list_id=_id(703), item_id=_id(1), position=1, note=None)
+            ShelfList(
+                id=_id(704), slug="list-4", title="List 4", is_public=True,
+                created_at=CREATED + timedelta(days=4),
+            )
+        )  # fmt: skip
+        await session.flush()
+        session.add_all(
+            [
+                ShelfListEntry(list_id=_id(703), item_id=_id(1), position=1, note=None),
+                ShelfListEntry(list_id=_id(704), item_id=_id(11), position=1, note="x"),
+            ]
         )
         await session.commit()
     async with factory() as session:
@@ -255,7 +267,8 @@ PATHS = [
     "/api/public/lists",
     "/api/public/lists/list-1",
     "/api/public/lists/list-3",
-    *(f"/api/public/items/{_id(n)}" for n in (1, 2, 3, 5, 10, 20, 22, 30)),
+    "/api/public/lists/list-4",
+    *(f"/api/public/items/{_id(n)}" for n in (1, 2, 3, 5, 9, 10, 20, 22, 30)),
 ]
 
 

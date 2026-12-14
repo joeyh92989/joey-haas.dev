@@ -63,14 +63,11 @@
      "cover_url": "http://covers/10",
      "platform": "Nintendo Switch 2",
      "reasons": [
-      "About 20 h to finish, after 13 h of Gamma Tale",
-      "Indie, across my shelf: Gamma Tale, Epsilon Edge"
+      "Something different from Gamma Tale: Puzzle, not Roguelike",
+      "IGDB lists it beside Epsilon Edge, which I rated 7"
      ],
      "slot_label": "Change of pace",
-     "size": {
-      "unit": "hours",
-      "value": 20.0
-     },
+     "size": null,
      "progress": null
     },
     {
@@ -263,6 +260,18 @@
      "Roguelike, across my shelf: Gamma Tale, Epsilon Edge"
     ]
    },
+   "00000000-0000-0000-0000-00000000000a": {
+    "item_id": "00000000-0000-0000-0000-00000000000a",
+    "item_slug": "linked-game",
+    "title": "Linked Game",
+    "cover_url": "http://covers/10",
+    "platform": "Nintendo Switch 2",
+    "time_to_beat_hours": null,
+    "igdb_url": null,
+    "reasons": [
+     "IGDB lists it beside Epsilon Edge, which I rated 7"
+    ]
+   },
    "00000000-0000-0000-0000-000000000004": {
     "item_id": "00000000-0000-0000-0000-000000000004",
     "item_slug": "delta-drift",
@@ -271,18 +280,6 @@
     "platform": "Nintendo Switch 2",
     "time_to_beat_hours": 14.0,
     "igdb_url": "https://www.igdb.com/games/g4",
-    "reasons": [
-     "Indie, across my shelf: Gamma Tale, Epsilon Edge"
-    ]
-   },
-   "00000000-0000-0000-0000-00000000000a": {
-    "item_id": "00000000-0000-0000-0000-00000000000a",
-    "item_slug": "linked-game",
-    "title": "Linked Game",
-    "cover_url": "http://covers/10",
-    "platform": "Nintendo Switch 2",
-    "time_to_beat_hours": 20.0,
-    "igdb_url": "https://www.igdb.com/games/g10",
     "reasons": [
      "Indie, across my shelf: Gamma Tale, Epsilon Edge"
     ]
@@ -301,17 +298,17 @@
      }
     },
     {
-     "item_id": "00000000-0000-0000-0000-000000000004",
-     "score": 50.8,
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
      "terms": {
-      "affinity": 59.1,
-      "similarity": 0.0,
+      "affinity": 50.0,
+      "similarity": 17.5,
       "quality": 50.0,
       "length_fit": 100.0
      }
     },
     {
-     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "item_id": "00000000-0000-0000-0000-000000000004",
      "score": 50.8,
      "terms": {
       "affinity": 59.1,
@@ -322,20 +319,86 @@
     }
    ],
    "any|action": [],
-   "any|brainy": [],
+   "any|brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "any|chaotic": [],
    "any|cozy": [],
    "any|creepy": [],
    "any|story": [],
-   "any|action+brainy": [],
+   "any|action+brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "any|action+chaotic": [],
    "any|action+cozy": [],
    "any|action+creepy": [],
    "any|action+story": [],
-   "any|brainy+chaotic": [],
-   "any|brainy+cozy": [],
-   "any|brainy+creepy": [],
-   "any|brainy+story": [],
+   "any|brainy+chaotic": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "any|brainy+cozy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "any|brainy+creepy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "any|brainy+story": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "any|chaotic+cozy": [],
    "any|chaotic+creepy": [],
    "any|chaotic+story": [],
@@ -343,6 +406,16 @@
    "any|cozy+story": [],
    "any|creepy+story": [],
    "short|": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    },
     {
      "item_id": "00000000-0000-0000-0000-000000000001",
      "score": 39.8,
@@ -362,33 +435,89 @@
       "quality": 50.0,
       "length_fit": 0.0
      }
-    },
-    {
-     "item_id": "00000000-0000-0000-0000-00000000000a",
-     "score": 33.2,
-     "terms": {
-      "affinity": 59.1,
-      "similarity": 0.0,
-      "quality": 50.0,
-      "length_fit": 0.0
-     }
     }
    ],
    "short|action": [],
-   "short|brainy": [],
+   "short|brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "short|chaotic": [],
    "short|cozy": [],
    "short|creepy": [],
    "short|story": [],
-   "short|action+brainy": [],
+   "short|action+brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "short|action+chaotic": [],
    "short|action+cozy": [],
    "short|action+creepy": [],
    "short|action+story": [],
-   "short|brainy+chaotic": [],
-   "short|brainy+cozy": [],
-   "short|brainy+creepy": [],
-   "short|brainy+story": [],
+   "short|brainy+chaotic": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "short|brainy+cozy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "short|brainy+creepy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "short|brainy+story": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "short|chaotic+cozy": [],
    "short|chaotic+creepy": [],
    "short|chaotic+story": [],
@@ -407,6 +536,16 @@
      }
     },
     {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    },
+    {
      "item_id": "00000000-0000-0000-0000-000000000004",
      "score": 50.8,
      "terms": {
@@ -415,33 +554,89 @@
       "quality": 50.0,
       "length_fit": 100.0
      }
-    },
-    {
-     "item_id": "00000000-0000-0000-0000-00000000000a",
-     "score": 44.9,
-     "terms": {
-      "affinity": 59.1,
-      "similarity": 0.0,
-      "quality": 50.0,
-      "length_fit": 66.7
-     }
     }
    ],
    "medium|action": [],
-   "medium|brainy": [],
+   "medium|brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "medium|chaotic": [],
    "medium|cozy": [],
    "medium|creepy": [],
    "medium|story": [],
-   "medium|action+brainy": [],
+   "medium|action+brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "medium|action+chaotic": [],
    "medium|action+cozy": [],
    "medium|action+creepy": [],
    "medium|action+story": [],
-   "medium|brainy+chaotic": [],
-   "medium|brainy+cozy": [],
-   "medium|brainy+creepy": [],
-   "medium|brainy+story": [],
+   "medium|brainy+chaotic": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "medium|brainy+cozy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "medium|brainy+creepy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "medium|brainy+story": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "medium|chaotic+cozy": [],
    "medium|chaotic+creepy": [],
    "medium|chaotic+story": [],
@@ -451,10 +646,10 @@
    "long|": [
     {
      "item_id": "00000000-0000-0000-0000-00000000000a",
-     "score": 50.8,
+     "score": 51.2,
      "terms": {
-      "affinity": 59.1,
-      "similarity": 0.0,
+      "affinity": 50.0,
+      "similarity": 17.5,
       "quality": 50.0,
       "length_fit": 100.0
      }
@@ -481,20 +676,86 @@
     }
    ],
    "long|action": [],
-   "long|brainy": [],
+   "long|brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "long|chaotic": [],
    "long|cozy": [],
    "long|creepy": [],
    "long|story": [],
-   "long|action+brainy": [],
+   "long|action+brainy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "long|action+chaotic": [],
    "long|action+cozy": [],
    "long|action+creepy": [],
    "long|action+story": [],
-   "long|brainy+chaotic": [],
-   "long|brainy+cozy": [],
-   "long|brainy+creepy": [],
-   "long|brainy+story": [],
+   "long|brainy+chaotic": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "long|brainy+cozy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "long|brainy+creepy": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
+   "long|brainy+story": [
+    {
+     "item_id": "00000000-0000-0000-0000-00000000000a",
+     "score": 51.2,
+     "terms": {
+      "affinity": 50.0,
+      "similarity": 17.5,
+      "quality": 50.0,
+      "length_fit": 100.0
+     }
+    }
+   ],
    "long|chaotic+cozy": [],
    "long|chaotic+creepy": [],
    "long|chaotic+story": [],
@@ -522,6 +783,13 @@
    "covers": [
     "http://covers/1"
    ]
+  },
+  {
+   "slug": "list-4",
+   "title": "List 4",
+   "description": null,
+   "count": 0,
+   "covers": []
   }
  ],
  "/api/public/lists/list-1": {
@@ -654,6 +922,12 @@
     }
    }
   ]
+ },
+ "/api/public/lists/list-4": {
+  "slug": "list-4",
+  "title": "List 4",
+  "description": null,
+  "entries": []
  },
  "/api/public/items/00000000-0000-0000-0000-000000000001": {
   "id": "00000000-0000-0000-0000-000000000001",
@@ -807,13 +1081,6 @@
     "type": "game",
     "title": "Delta Drift",
     "cover_url": "http://covers/4"
-   },
-   {
-    "id": "00000000-0000-0000-0000-00000000000a",
-    "slug": "linked-game",
-    "type": "game",
-    "title": "Linked Game",
-    "cover_url": "http://covers/10"
    },
    {
     "id": "00000000-0000-0000-0000-000000000008",
@@ -1025,6 +1292,99 @@
   "play_days": [],
   "lists": []
  },
+ "/api/public/items/00000000-0000-0000-0000-000000000009": {
+  "id": "00000000-0000-0000-0000-000000000009",
+  "slug": "epsilon-edge",
+  "type": "game",
+  "title": "Epsilon Edge",
+  "year": null,
+  "creator": null,
+  "cover_url": "http://covers/9",
+  "status": "finished",
+  "rating": 7,
+  "favorite": false,
+  "finished_at": "2025-08-24",
+  "genres": [
+   "Roguelike",
+   "Indie"
+  ],
+  "tags": [],
+  "community_score": null,
+  "platforms": [],
+  "created_at": "2026-08-01T00:00:00Z",
+  "wanted": false,
+  "release_date": null,
+  "platform": "Nintendo Switch 2",
+  "physical_format": null,
+  "disc_format": null,
+  "completeness": null,
+  "time_to_beat_hours": 19,
+  "pinned": false,
+  "playing_since": null,
+  "paused_on": null,
+  "finishes": [],
+  "times_completed": 0,
+  "last_played_on": null,
+  "take": null,
+  "description": null,
+  "community_votes": null,
+  "started_at": null,
+  "similar_in_collection": [
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "slug": "gamma-tale",
+    "type": "game",
+    "title": "Gamma Tale",
+    "cover_url": "http://covers/3"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "slug": "alpha-quest",
+    "type": "game",
+    "title": "Alpha Quest",
+    "cover_url": "http://covers/1"
+   },
+   {
+    "id": "00000000-0000-0000-0000-00000000001f",
+    "slug": "backlog-movie",
+    "type": "movie",
+    "title": "Backlog Movie",
+    "cover_url": "http://covers/31"
+   },
+   {
+    "id": "00000000-0000-0000-0000-00000000000a",
+    "slug": "linked-game",
+    "type": "game",
+    "title": "Linked Game",
+    "cover_url": "http://covers/10"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000007",
+    "slug": "pinned-pal",
+    "type": "game",
+    "title": "Pinned Pal",
+    "cover_url": "http://covers/7"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "slug": "wanted-one",
+    "type": "game",
+    "title": "Wanted One",
+    "cover_url": "http://covers/5"
+   }
+  ],
+  "themes": [],
+  "time_to_beat": {
+   "hastily": null,
+   "normally": 19.0,
+   "completely": null,
+   "count": null
+  },
+  "comic": null,
+  "shelf_number": 9,
+  "play_days": [],
+  "lists": []
+ },
  "/api/public/items/00000000-0000-0000-0000-00000000000a": {
   "id": "00000000-0000-0000-0000-00000000000a",
   "slug": "linked-game",
@@ -1038,8 +1398,7 @@
   "favorite": false,
   "finished_at": null,
   "genres": [
-   "Platformer",
-   "Indie"
+   "Puzzle"
   ],
   "tags": [],
   "community_score": null,
@@ -1051,7 +1410,7 @@
   "physical_format": null,
   "disc_format": null,
   "completeness": null,
-  "time_to_beat_hours": 20,
+  "time_to_beat_hours": null,
   "pinned": false,
   "playing_since": null,
   "paused_on": null,
@@ -1064,48 +1423,15 @@
   "started_at": null,
   "similar_in_collection": [
    {
-    "id": "00000000-0000-0000-0000-00000000001e",
-    "slug": "a-movie",
-    "type": "movie",
-    "title": "A Movie",
-    "cover_url": "http://covers/30"
-   },
-   {
-    "id": "00000000-0000-0000-0000-000000000002",
-    "slug": "beta-run",
+    "id": "00000000-0000-0000-0000-000000000009",
+    "slug": "epsilon-edge",
     "type": "game",
-    "title": "Beta Run",
-    "cover_url": "http://covers/2"
-   },
-   {
-    "id": "00000000-0000-0000-0000-000000000004",
-    "slug": "delta-drift",
-    "type": "game",
-    "title": "Delta Drift",
-    "cover_url": "http://covers/4"
-   },
-   {
-    "id": "00000000-0000-0000-0000-000000000008",
-    "slug": "refused-rogue",
-    "type": "game",
-    "title": "Refused Rogue",
-    "cover_url": "http://covers/8"
-   },
-   {
-    "id": "00000000-0000-0000-0000-000000000006",
-    "slug": "wanted-soon",
-    "type": "game",
-    "title": "Wanted Soon",
-    "cover_url": "http://covers/6"
+    "title": "Epsilon Edge",
+    "cover_url": "http://covers/9"
    }
   ],
   "themes": [],
-  "time_to_beat": {
-   "hastily": null,
-   "normally": 20.0,
-   "completely": null,
-   "count": null
-  },
+  "time_to_beat": null,
   "comic": null,
   "shelf_number": 10,
   "play_days": [],
@@ -1320,13 +1646,6 @@
     "type": "game",
     "title": "Delta Drift",
     "cover_url": "http://covers/4"
-   },
-   {
-    "id": "00000000-0000-0000-0000-00000000000a",
-    "slug": "linked-game",
-    "type": "game",
-    "title": "Linked Game",
-    "cover_url": "http://covers/10"
    },
    {
     "id": "00000000-0000-0000-0000-000000000008",
