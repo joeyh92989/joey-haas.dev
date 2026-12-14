@@ -116,13 +116,17 @@ describe('the lamp switch on the room page (#854)', () => {
     expect(scene.props.lampOn).toBe(true)
   })
 
-  it('anything else stored falls back to the theme', () => {
-    for (const raw of ['"maybe"', 'true', '7', '{not json']) {
-      localStorage.setItem(KEY, raw)
-      mount()
-      expect(scene.props.lampOn).toBe(true)
-    }
-  })
+  it.each(['dark', 'light'])(
+    'anything else stored falls back to the %s theme default',
+    (theme) => {
+      document.documentElement.dataset.theme = theme
+      for (const raw of ['"maybe"', 'true', '7', '{not json']) {
+        localStorage.setItem(KEY, raw)
+        mount()
+        expect(scene.props.lampOn).toBe(theme === 'dark')
+      }
+    },
+  )
 
   it('a switch flips the lamp and is stored as on or off', () => {
     mount()
@@ -137,12 +141,16 @@ describe('the lamp switch on the room page (#854)', () => {
   it('a switched lamp no longer follows the theme', async () => {
     mount()
     act(() => scene.props.onLamp())
+    expect(scene.props.lampOn).toBe(false)
     await act(async () => {
       document.documentElement.dataset.theme = 'light'
     })
     expect(scene.props.lampOn).toBe(false)
-    act(() => scene.props.onLamp())
-    expect(scene.props.lampOn).toBe(true)
+    // Back in dark the theme default is on: the switch still holds it off.
+    await act(async () => {
+      document.documentElement.dataset.theme = 'dark'
+    })
+    expect(scene.props.lampOn).toBe(false)
   })
 
   it('with storage that throws, it falls back and still toggles for the session', () => {

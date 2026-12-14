@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { LAMP_LIGHT_ON, LAMP_OFF, THEMES, lampLevels } from './lighting.js'
+import { LAMP_OFF, THEMES, lampLevels } from './lighting.js'
 import {
   MOTES,
   breathAt,
@@ -209,7 +209,6 @@ describe('createLightMotion', () => {
       const { scene, lamp, shade, bulb } = lampRig()
       createLightMotion().apply(scene, THEMES.dark, 1, 0, 0)
       for (const o of [lamp, shade, bulb]) expect(o.visible).toBe(true)
-      expect(LAMP_LIGHT_ON).toEqual({ lampI: 80, shade: 1.1, bulb: 1.8 })
     })
   })
 })

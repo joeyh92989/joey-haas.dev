@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useShelfSelectionState } from './SelectionContext.jsx'
 import {
+  ACTION_PROXIES,
   buildHitProxies,
   createProxyHandlers,
   proxyEntries,
@@ -28,7 +29,13 @@ import {
  */
 function Proxies({ labels, onTarget, onAction = undefined, labelRef }) {
   const [group] = useState(() => new THREE.Group())
-  const entries = useMemo(() => proxyEntries(), [])
+  // An action proxy exists only while something handles it: with no
+  // `onAction` the lamp has no box, so no hover name, cursor or dead click.
+  const hasAction = onAction != null
+  const entries = useMemo(
+    () => proxyEntries().filter((e) => hasAction || !ACTION_PROXIES.has(e.id)),
+    [hasAction],
+  )
 
   useEffect(() => {
     const built = buildHitProxies(entries, group)

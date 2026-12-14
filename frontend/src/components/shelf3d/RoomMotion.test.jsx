@@ -13,7 +13,8 @@ vi.mock('@react-three/fiber', () => ({
 }))
 
 import RoomMotion from './RoomMotion.jsx'
-import { buildLighting, THEMES } from './room/lighting.js'
+import { buildProps } from './room/buildProps.js'
+import { buildLighting, LAMP_OFF, THEMES } from './room/lighting.js'
 import { TICK_HZ } from './useRoomTicker.js'
 
 const focus = { current: { amount: 0, dist: 36 } }
@@ -94,10 +95,27 @@ describe('RoomMotion', () => {
   })
 
   describe('the lamp switch', () => {
+    // The lighting rig and the prop group: the prop group's own `lamp` group,
+    // its shade and its bulb are what the fade has to write too.
     const rig = () => {
       const lighting = buildLighting(THEMES.dark)
-      state.scene.add(lighting.group)
-      return { lighting, lamp: state.scene.getObjectByName('lamp') }
+      const props = buildProps(THEMES.dark)
+      state.scene.add(lighting.group, props.group)
+      const shade = state.scene.getObjectByName('shade')
+      const bulb = state.scene.getObjectByName('bulb')
+      return {
+        lamp: state.scene.children
+          .flatMap((c) => c.children)
+          .find((o) => o.isLight && o.name === 'lamp'),
+        shade,
+        bulb,
+        lighting: {
+          dispose() {
+            lighting.dispose()
+            props.dispose()
+          },
+        },
+      }
     }
     const tick = (delta) =>
       frame.fn(
@@ -118,24 +136,44 @@ describe('RoomMotion', () => {
       lighting.dispose()
     })
 
-    it('steps toward the goal by delta over 0.25 s, asking for a frame while it moves', () => {
+    it('steps toward the goal in 0.05 s steps over 0.25 s, asking for a frame while it moves', () => {
+      const { lighting, lamp, shade, bulb } = rig()
+      const { rerender } = render(mount({ still: false, lampOn: true }))
+      const bulbOn = bulb.material.color.r
+      rerender(mount({ still: false, lampOn: false }))
+      state.invalidate.mockClear()
+      tick(0.05)
+      const first = lamp.intensity
+      expect(first).toBeGreaterThan(0)
+      expect(first).toBeLessThan(THEMES.dark.lampI)
+      // The shade and the bulb move with the light.
+      expect(shade.material.emissiveIntensity).toBeLessThan(THEMES.dark.shade)
+      expect(bulb.material.color.r).toBeLessThan(bulbOn)
+      expect(state.invalidate).toHaveBeenCalledTimes(1)
+      tick(0.05)
+      expect(lamp.intensity).toBeLessThan(first)
+      expect(state.invalidate).toHaveBeenCalledTimes(2)
+      // Five steps of a fifth leave float dust: one more lands on the goal.
+      for (let i = 0; i < 4; i++) tick(0.05)
+      expect(lamp.intensity).toBe(0)
+      expect(shade.material.emissiveIntensity).toBeCloseTo(
+        LAMP_OFF.shade * 1,
+        1,
+      )
+      state.invalidate.mockClear()
+      tick(0.05)
+      expect(state.invalidate).not.toHaveBeenCalled()
+      lighting.dispose()
+    })
+
+    it('a long first frame does not skip the fade', () => {
       const { lighting, lamp } = rig()
       const { rerender } = render(mount({ still: false, lampOn: true }))
       rerender(mount({ still: false, lampOn: false }))
       state.invalidate.mockClear()
-      tick(0.1)
-      const first = lamp.intensity
-      expect(first).toBeGreaterThan(0)
-      expect(first).toBeLessThan(THEMES.dark.lampI)
-      expect(state.invalidate).toHaveBeenCalledTimes(1)
-      tick(0.1)
-      expect(lamp.intensity).toBeLessThan(first)
-      expect(state.invalidate).toHaveBeenCalledTimes(2)
-      tick(0.1)
-      expect(lamp.intensity).toBe(0)
-      state.invalidate.mockClear()
-      tick(0.1)
-      expect(state.invalidate).not.toHaveBeenCalled()
+      tick(0.5)
+      expect(lamp.intensity).toBeGreaterThan(0)
+      expect(state.invalidate).toHaveBeenCalled()
       lighting.dispose()
     })
 
@@ -143,11 +181,24 @@ describe('RoomMotion', () => {
       const { lighting, lamp } = rig()
       const { rerender } = render(mount({ still: false, lampOn: false }))
       rerender(mount({ still: false, lampOn: true }))
-      tick(0.1)
+      tick(0.05)
       expect(lamp.intensity).toBeGreaterThan(0)
       expect(lamp.intensity).toBeLessThan(THEMES.dark.lampI)
-      tick(0.5)
+      for (let i = 0; i < 5; i++) tick(0.05)
       expect(lamp.intensity).toBeCloseTo(THEMES.dark.lampI, 5)
+      lighting.dispose()
+    })
+
+    it('a theme flip snaps the lamp: only a switch fades', () => {
+      const { lighting, lamp } = rig()
+      const { rerender } = render(mount({ still: false, lampOn: true }))
+      rerender(
+        <RoomMotion theme="light" focus={focus} still={false} lampOn={false} />,
+      )
+      state.invalidate.mockClear()
+      tick(0.016)
+      expect(lamp.intensity).toBe(0)
+      expect(state.invalidate).not.toHaveBeenCalled()
       lighting.dispose()
     })
 

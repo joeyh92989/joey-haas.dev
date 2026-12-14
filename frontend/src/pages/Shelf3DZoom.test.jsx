@@ -87,6 +87,31 @@ function mount({ at = null, data = sorted } = {}) {
   )
 }
 
+describe('the Lamp toggle while zoomed (#854)', () => {
+  it('unzoomed, the scene draws the toggle itself', () => {
+    mount()
+    expect(scene.props.lampInBar).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Lamp' })).toBeNull()
+  })
+
+  it('zoomed, the scene leaves it out and the Back bar holds the one toggle', () => {
+    mount({ at: 'n64' })
+    expect(scene.props.lampInBar).toBe(true)
+    const lamps = screen.getAllByRole('button', { name: 'Lamp' })
+    expect(lamps).toHaveLength(1)
+    const back = screen.getByRole('button', { name: 'Back to the room' })
+    expect(lamps[0].parentElement).toBe(back.parentElement)
+    // After Back, and the same state as the scene's.
+    expect(back.compareDocumentPosition(lamps[0])).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(lamps[0]).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(lamps[0])
+    expect(lamps[0]).toHaveAttribute('aria-pressed', 'false')
+    expect(scene.props.lampOn).toBe(false)
+  })
+})
+
 describe('the room page on a desktop (#757)', () => {
   beforeEach(() => setAt.mockClear())
 

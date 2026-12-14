@@ -17,6 +17,7 @@ import {
 import { BrowseContext } from '../components/shelf3d/RoomStageUi.jsx'
 import RoomPoster from '../components/shelf3d/RoomPoster.jsx'
 import RoomFacts from '../components/shelf3d/RoomFacts.jsx'
+import LampToggle from '../components/shelf3d/LampToggle.jsx'
 import RoomRail from '../components/shelf3d/RoomRail.jsx'
 import RoomStrip from '../components/shelf3d/RoomStrip.jsx'
 import { planBookcase } from '../components/shelf3d/room/buildBookcase.js'
@@ -497,6 +498,7 @@ function ShelfBody({
                   staged={zoomOff}
                   lampOn={lampOn}
                   onLamp={onLamp}
+                  lampInBar={railed && target != null}
                   quality={quality}
                   onPoster={onPoster}
                 />
@@ -704,6 +706,7 @@ function ShelfBody({
                   >
                     {shelf3dRail.back}
                   </Button>
+                  <LampToggle on={lampOn} onToggle={onLamp} floating={false} />
                   {target === 'board' && (
                     <Button
                       variant="outline"

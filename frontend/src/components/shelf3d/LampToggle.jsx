@@ -15,8 +15,10 @@ import { Button } from '../ui/button.jsx'
  * @param {object} props
  * @param {boolean} props.on The lamp is on.
  * @param {() => void} props.onToggle
+ * @param {boolean} [props.floating] Over the stage's top-left corner (the
+ *   default); false lays it out in a row, for the zoomed view's bar.
  */
-export default function LampToggle({ on, onToggle }) {
+export default function LampToggle({ on, onToggle, floating = true }) {
   return (
     <Button
       type="button"
@@ -25,7 +27,8 @@ export default function LampToggle({ on, onToggle }) {
       data-lamp-toggle
       aria-pressed={on}
       className={cn(
-        'absolute left-2 top-2 z-10 min-h-11 bg-background/90',
+        'min-h-11 bg-background/90',
+        floating && 'absolute left-2 top-2 z-10',
         PRESSED_FILL,
       )}
       onClick={onToggle}

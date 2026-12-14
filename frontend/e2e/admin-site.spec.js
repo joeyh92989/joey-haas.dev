@@ -519,7 +519,8 @@ test.describe('3D shelf zoom rail on a desktop', () => {
       const lamp = page.getByRole('button', { name: 'Lamp', exact: true })
       await expect(lamp).toBeVisible({ timeout: 30_000 })
       const before = await lamp.getAttribute('aria-pressed')
-      expect(['true', 'false']).toContain(before)
+      // A fresh load is the dark theme, whose lamp starts on.
+      expect(before).toBe('true')
       const after = before === 'true' ? 'false' : 'true'
 
       // Tab until the Lamp button has focus (bounded, so a missing stop fails).
@@ -538,6 +539,27 @@ test.describe('3D shelf zoom rail on a desktop', () => {
       await expect(again).toHaveAttribute('aria-pressed', after)
     })
   }
+
+  // #854: zoomed on a desktop, the Back bar holds the Lamp button, so it is
+  // neither covered nor missing, and it still switches.
+  test('3D shelf lamp toggle: visible and clickable when zoomed (at=n64)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await load(page, '&at=n64')
+    const lamp = page.getByRole('button', { name: 'Lamp', exact: true })
+    await expect(lamp).toHaveCount(1, { timeout: 30_000 })
+    await expect(lamp).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Back to the room' }),
+    ).toBeVisible()
+    const before = await lamp.getAttribute('aria-pressed')
+    await lamp.click()
+    await expect(lamp).toHaveAttribute(
+      'aria-pressed',
+      before === 'true' ? 'false' : 'true',
+    )
+  })
 
   test('3D shelf zoom: no rail below lg, and the stage keeps its width', async ({
     page,

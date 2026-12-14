@@ -10,6 +10,8 @@ import { useRoomTicker } from './useRoomTicker.js'
 
 /** Seconds the lamp takes to fade fully on or off. */
 const LAMP_FADE = 0.25
+/** The longest time one frame may advance the fade, seconds. */
+const MAX_STEP = 0.05
 
 /**
  * The room's idle motion, all on one clock: dust motes drifting through the
@@ -41,6 +43,8 @@ export default function RoomMotion({ theme, still, focus, lampOn }) {
   const goal = (lampOn ?? themeOn) ? 1 : 0
   // The fade position, 0..1; it starts at the goal, so there is no fade on first paint.
   const lamp = useRef(goal)
+  // A theme flip is not a switch: the lamp snaps, only a toggle fades.
+  const lastTheme = useRef(theme)
   // Built and disposed in the same effect, so StrictMode's setup, cleanup,
   // setup never renders a disposed instance. Null until the first effect.
   const motes = useRef(null)
@@ -72,9 +76,11 @@ export default function RoomMotion({ theme, still, focus, lampOn }) {
   useFrame((state, delta) => {
     const t = still ? 0 : state.clock.elapsedTime
     motes.current?.update(t)
-    if (still) lamp.current = goal
-    else if (lamp.current !== goal) {
-      const step = delta / LAMP_FADE
+    if (still || lastTheme.current !== theme) lamp.current = goal
+    lastTheme.current = theme
+    if (lamp.current !== goal) {
+      // A long gap since the last frame (an idle canvas) must not skip the fade.
+      const step = Math.min(delta, MAX_STEP) / LAMP_FADE
       lamp.current =
         goal > lamp.current
           ? Math.min(goal, lamp.current + step)

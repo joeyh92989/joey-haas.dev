@@ -6,7 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-14
 
-- The bedroom lamp in the [3D shelf](/shelf/3d) now switches on and off, from the lamp itself or a Lamp button beside the room. It remembers your choice.
+- The bedroom lamp in the [3D shelf](/shelf/3d) now switches on and off, from the lamp itself or a Lamp button over the room. It remembers your choice.
 - [Kitchen](/kitchen): a small recipe box. Each recipe scales to half or double, switches between imperial and metric, and has a cook mode that keeps the screen awake and lets you tick off the steps as you go. It prints cleanly too. Find it under More and in the footer.
 
 ## 2026-12-11
