@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { lampLevels, setBulbColor, themeLamp } from './lighting.js'
 import { makeCanvas, rng } from './tracker.js'
 
 /**
@@ -106,26 +107,57 @@ export function tvFlickerAt(t) {
  * `apply` writes absolute intensities from the theme, so it is safe to call
  * on any frame, and `t = 0` gives the rig exactly as `buildLighting` made it.
  * `show` (0 to 1) is the show view's pull: the TV light dims as it grows.
+ * `lamp` (0 to 1) is the switch's fade position: 0 is the off levels, 1 the
+ * on levels (`lampLevels`), blended linearly, then the lamp light and shade
+ * breathe. Left out, the theme's own values are written (dark on, light off, as before the switch). Intensities
+ * only, never `visible`, so no shader recompiles.
  */
 export function createLightMotion() {
-  const found = {}
-  const find = (scene, name) => {
-    const cached = found[name]
-    if (cached?.parent) return cached
-    found[name] = scene.getObjectByName(name) ?? null
-    return found[name]
+  // a removed group leaves its children parented to it, so walk to the root
+  const inScene = (o, scene) => {
+    for (let p = o; p; p = p.parent) if (p === scene) return true
+    return false
   }
+  const found = {}
+  const find = (scene, name, match) => {
+    const cached = found[name]
+    if (cached && inScene(cached, scene)) return cached
+    let hit = null
+    scene.traverse((o) => {
+      if (!hit && match(o)) hit = o
+    })
+    found[name] = hit
+    return hit
+  }
+  const byName = (name) => (o) => o.name === name
   return {
-    apply(scene, theme, t, show = 0) {
-      const lamp = find(scene, 'lamp')
-      if (lamp) lamp.intensity = theme.lampI * breathAt(t)
-      const shade = find(scene, 'shade')
-      if (shade?.material) {
-        shade.material.emissiveIntensity = theme.shade * breathAt(t)
+    apply(scene, theme, t, show = 0, lamp) {
+      // the lamp's light shares its name with the prop group, so match isLight
+      const light = find(
+        scene,
+        'lampLight',
+        (o) => o.isLight && o.name === 'lamp',
+      )
+      let mix
+      if (lamp === undefined) {
+        // no switch position: the theme's own values (dark on, light off)
+        const own = themeLamp(theme)
+        mix = (k) => own[k]
+      } else {
+        const on = lampLevels(theme, true)
+        const off = lampLevels(theme, false)
+        mix = (k) => off[k] + (on[k] - off[k]) * lamp
       }
-      const sun = find(scene, 'sun')
+      if (light) light.intensity = mix('lampI') * breathAt(t)
+      const shade = find(scene, 'shade', byName('shade'))
+      if (shade?.material) {
+        shade.material.emissiveIntensity = mix('shade') * breathAt(t)
+      }
+      const bulb = find(scene, 'bulb', byName('bulb'))
+      if (bulb?.material) setBulbColor(bulb.material, mix('bulb'))
+      const sun = find(scene, 'sun', byName('sun'))
       if (sun) sun.intensity = theme.sunI * windowAt(t)
-      const tv = find(scene, 'tv')
+      const tv = find(scene, 'tv', byName('tv'))
       if (tv) tv.intensity = theme.tvI * tvFlickerAt(t) * (1 - 0.4 * show)
     },
   }

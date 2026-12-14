@@ -4,7 +4,7 @@ import { buildN64, paintCartLabel } from './buildN64.js'
 import { STAND, buildProps, crtScreenPose } from './buildProps.js'
 import { TV_STAND_AT } from './buildShell.js'
 import { buildSwitchDock } from './buildSwitchDock.js'
-import { THEMES } from './lighting.js'
+import { THEMES, lampLevels } from './lighting.js'
 
 // jsdom has no 2D context; the builders skip painting and still build.
 beforeEach(() => {
@@ -130,6 +130,16 @@ describe('buildProps', () => {
     built.setTheme(THEMES.light)
     expect(shade.material.emissiveIntensity).toBe(THEMES.light.shade)
     expect(shade.material.emissiveIntensity).toBeLessThan(THEMES.dark.shade)
+  })
+
+  it('sets the bulb from lampLevels, agreeing with motion', () => {
+    const built = buildProps(THEMES.dark)
+    const bulb = built.group.getObjectByName('bulb')
+    expect(bulb.material.color.r).toBeCloseTo(
+      Math.max(0.5, lampLevels(THEMES.dark, true).bulb),
+    )
+    built.setTheme(THEMES.light)
+    expect(bulb.material.color.r).toBeCloseTo(Math.max(0.5, THEMES.light.bulb))
   })
 
   it('has no screen mesh: that is CrtScreen, the only pick target', () => {

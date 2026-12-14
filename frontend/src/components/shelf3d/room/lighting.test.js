@@ -1,6 +1,30 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { KEY_INTENSITY, buildKeyLight } from './lighting.js'
+import {
+  KEY_INTENSITY,
+  LAMP_LIGHT_ON,
+  THEMES,
+  buildKeyLight,
+  lampLevels,
+} from './lighting.js'
+
+describe('lampLevels', () => {
+  it('is the theme own values when on, except light, which has tuned ones', () => {
+    const { lampI, shade, bulb } = THEMES.dark
+    expect(lampLevels(THEMES.dark, true)).toEqual({ lampI, shade, bulb })
+    expect(lampLevels(THEMES.light, true)).toEqual(LAMP_LIGHT_ON)
+    expect(LAMP_LIGHT_ON.lampI).toBeGreaterThan(0)
+  })
+  it('is dark, with a dim bulb, when off, in both themes', () => {
+    for (const theme of [THEMES.dark, THEMES.light]) {
+      expect(lampLevels(theme, false)).toEqual({
+        lampI: 0,
+        shade: 0,
+        bulb: 0.1,
+      })
+    }
+  })
+})
 
 describe('buildKeyLight', () => {
   it('is an unshadowed spot light that starts at zero intensity', () => {

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { setBulbColor } from './lighting.js'
 import { createTracker, makeCanvas } from './tracker.js'
 
 /**
@@ -717,10 +718,10 @@ export function buildProps(theme) {
   group.add(blobs.mesh)
 
   function setTheme(next) {
+    // the theme's own values, as the light motion writes them when no switch
+    // position is passed; the live switch (`lampLevels`) takes over per frame
     shadeMaterial.emissiveIntensity = next.shade
-    bulbMaterial.color
-      .setRGB(1, 0.86, 0.7)
-      .multiplyScalar(Math.max(0.5, next.bulb))
+    setBulbColor(bulbMaterial, next.bulb)
     blobs.material.opacity = next.contact * 1.25
   }
   setTheme(theme)
