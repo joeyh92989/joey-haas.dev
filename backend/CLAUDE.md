@@ -214,6 +214,24 @@ only while its item is public. Admin routes stay keyed by id.
   from its header and is `no_photo`. A fetch failure is the fixed fragment "the store's photo
   could not be fetched" (the original text and host are logged); a `refused` message is the
   resolver's sentence about the owner's own link, kept as it is.
+  Overlap and gap (#843), both `null` on `refused` and `no_photo`. `overlap`: the active pieces
+  `load_pieces` already loaded (hamper ones count: owned is owned) whose
+  `closet.duplicate_key(category, primary_color, formality)` equals the transient piece's (the
+  key the cull's `duplicate_clusters` shares: colour stripped and lower-cased, None when any part
+  is missing, so no colour is `{key: null, count: 0, warn: false, pieces: []}`, never a guess);
+  the answer's `key` is built from the tuple ("navy", not "Navy"); `warn` from `OVERLAP_WARN`
+  (2) owned, lower than the cull's `DUPLICATE_MAX`; pieces ordered
+  `(-wears_30, -last_worn, name.lower(), id)`, no extra query. `gap`: one
+  `read_gaps(session, day, limit=None, profile=profile)` (the Gap Finder query, every group not
+  the top 10, the route's own `day` and loaded profile, made before the final `commit()`).
+  `gap_bands(slot, warmth)` sweeps whole-degree days -20..110 with `low == high` and keeps the
+  `band_for` bands where the picker asks for the slot (`closet.layer_slots` for `outer` / `mid`)
+  at that warmth (`closet.targets`); a swing-only `mid` is not modelled and `accessory` is `[]`
+  (no gap names it). A row matches when its slot is the piece's category, its band is one of
+  those and `count >= GAP_RECURRING` (2). `fills` per match is `closet.fits_occasion(piece,
+  row.occasion)` (an override or a fourth weekly occasion judged on its own); the top-level
+  `fills` is any match's. `top_stage` is the insights shape or null (no rule cut anything).
+  Matches are ordered by count desc, occasion, band.
 - **Insights** (#839, `closet_insights_routes.py`, `closet_insights_schemas.py`): admin-only
   `GET /api/closet/insights?window=30|90` (any other value 422), read-only, no model call.
   Active means `status = active` (`packed` is out, as `counts` keeps it apart). Price is

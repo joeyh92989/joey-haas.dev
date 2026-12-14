@@ -840,7 +840,6 @@ async def test_two_alike_owned_warn_and_both_are_listed(sessionmaker_for_test):
     }
     assert (overlap["count"], overlap["warn"]) == (2, True)
     assert {p["name"] for p in overlap["pieces"]} == {"red tee", "red polo"}
-    assert body["gap"] is None
 
 
 async def test_one_alike_owned_does_not_warn(sessionmaker_for_test):
@@ -933,3 +932,136 @@ async def test_refused_and_no_photo_answer_no_overlap(sessionmaker_for_test):
         None,
         None,
     )
+
+
+# --- the gap block ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("slot", "warmth", "bands"),
+    [
+        ("mid", 4, ["50-61", "under 35"]),
+        ("mid", 3, ["50-61"]),
+        ("mid", 1, []),
+        ("outer", 4, ["35-49"]),
+        ("outer", 5, ["35-49", "under 35"]),
+        ("outer", 3, []),
+        ("top", 3, ["50-61", "62+"]),
+        ("bottom", 4, ["35-49", "50-61"]),
+        ("shoes", 1, ["62+"]),
+        ("accessory", 3, []),
+    ],
+)
+async def test_gap_bands_are_where_the_picker_asks_for_the_slot(slot, warmth, bands):
+    assert closet_fitcheck_routes.gap_bands(slot, warmth) == bands
+
+
+def stored(slots, *, low=40, occasion="office"):
+    """A SYNTHETIC stored plan body with a funnel and a real forecast."""
+    return {
+        "occasion": occasion,
+        "weather": {"low": low, "forecast": True},
+        "funnel": {
+            slot: {
+                "total": 10,
+                "stages": stages,
+                "relaxed": [],
+                "pool": 1,
+                "short": True,
+                "fixed": None,
+            }
+            for slot, stages in slots.items()
+        },
+    }
+
+
+async def gap_days(
+    factory, days, *, slot="bottom", occasion="office", low=40, cuts=None
+):
+    cuts = [{"rule": "warmth", "count": 2}] if cuts is None else cuts
+    async with factory() as session:
+        for n in days:
+            session.add(
+                OutfitPlan(
+                    day=DAY - timedelta(days=n),
+                    occasion=occasion,
+                    bike=False,
+                    body=stored({slot: cuts}, low=low, occasion=occasion),
+                )
+            )
+        await session.commit()
+
+
+BOTTOM = {"category": "bottom", "warmth": 4, "formality": 3}
+
+
+async def test_a_piece_in_a_recurring_gap_fills_it(sessionmaker_for_test):
+    await gap_days(sessionmaker_for_test, (1, 2))
+    gap = (await check(sessionmaker_for_test, BOTTOM))["gap"]
+    assert gap["bands"] == ["35-49", "50-61"]
+    assert gap["plans_read"] == 2
+    assert gap["fills"] is True
+    assert [
+        (m["occasion"], m["band"], m["count"], m["fills"]) for m in gap["matches"]
+    ] == [("office", "35-49", 2, True)]
+    assert gap["matches"][0]["top_stage"]["rule"] == "warmth"
+
+
+async def test_a_piece_of_another_warmth_matches_no_gap(sessionmaker_for_test):
+    await gap_days(sessionmaker_for_test, (1, 2))
+    gap = (await check(sessionmaker_for_test, {**BOTTOM, "warmth": 2}))["gap"]
+    assert (gap["fills"], gap["matches"]) == (False, [])
+
+
+async def test_one_short_day_is_not_a_recurring_gap(sessionmaker_for_test):
+    await gap_days(sessionmaker_for_test, (1,))
+    gap = (await check(sessionmaker_for_test, BOTTOM))["gap"]
+    assert (gap["fills"], gap["matches"]) == (False, [])
+
+
+async def test_a_gap_in_another_slot_is_not_a_match(sessionmaker_for_test):
+    await gap_days(sessionmaker_for_test, (1, 2), slot="top")
+    assert (await check(sessionmaker_for_test, BOTTOM))["gap"]["matches"] == []
+
+
+async def test_a_formality_the_occasion_does_not_take_fills_nothing(
+    sessionmaker_for_test,
+):
+    await gap_days(sessionmaker_for_test, (1, 2))
+    body = await check(sessionmaker_for_test, {**BOTTOM, "formality": 5})
+    assert body["fits"] == []
+    gap = body["gap"]
+    assert gap["fills"] is False
+    assert [(m["occasion"], m["fills"]) for m in gap["matches"]] == [("office", False)]
+
+
+async def test_an_override_occasion_is_judged_on_its_own(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        session.add(
+            ClosetProfile(id=1, sizes={}, weekly_occasions=["office", "weekend"])
+        )
+        await session.commit()
+    await gap_days(sessionmaker_for_test, (1, 2), occasion="event")
+    gap = (await check(sessionmaker_for_test, {**BOTTOM, "formality": 4}))["gap"]
+    assert [(m["occasion"], m["fills"]) for m in gap["matches"]] == [("event", True)]
+    assert gap["fills"] is True
+
+
+async def test_a_gap_no_rule_cut_has_no_top_stage(sessionmaker_for_test):
+    await gap_days(sessionmaker_for_test, (1, 2), cuts=[])
+    gap = (await check(sessionmaker_for_test, BOTTOM))["gap"]
+    assert gap["matches"][0]["top_stage"] is None
+
+
+async def test_a_gap_ranked_below_tenth_is_still_found(sessionmaker_for_test):
+    # Twelve other groups of 3 days each outrank it; this one has only 2.
+    for n in range(12):
+        await gap_days(
+            sessionmaker_for_test,
+            range(10 + n * 3, 13 + n * 3),
+            slot="top",
+            occasion=f"occ{n:02d}",
+        )
+    await gap_days(sessionmaker_for_test, (1, 2))
+    gap = (await check(sessionmaker_for_test, BOTTOM))["gap"]
+    assert [m["occasion"] for m in gap["matches"]] == ["office"]

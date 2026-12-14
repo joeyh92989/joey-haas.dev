@@ -11,7 +11,8 @@ a `state` (`refused`, `no_photo`); only a bad body, a colour the product does
 not offer, and a missing model are errors.
 
 Overlap (#843): the owned pieces alike to it (same category, colour and
-formality), warned about from two. `gap` is reserved, null until its block lands.
+formality), warned about from two. Gap (#843): the recurring Gap Finder rows
+(`read_gaps`, every group) for the piece's slot in the bands it answers.
 
 The store's colour name wins over the model's colour (D1), and a tag that
 leaves warmth or formality null is never guessed at: it is `no_photo`.
@@ -37,6 +38,7 @@ import closet_tag
 from closet_colors import colour_family
 from closet_fitcheck_schemas import FitCheckIn, FitCheckOut
 from closet_images import ClosetImageError, make_thumbnail
+from closet_insights_routes import band_for, read_gaps
 from closet_resolver import Colour, Product, resolve
 from closet_routes import _image_url, load_profile, owner_today, profile_out
 from closet_today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
@@ -65,6 +67,8 @@ BAND_MIDDLE = {1: 85, 2: 74, 3: 61, 4: 47, 5: 30}
 # Owned pieces alike from which a buy is warned about (D2): lower than the
 # cull's `closet.DUPLICATE_MAX`, since this is a buying decision.
 OVERLAP_WARN = 2
+# A gap row is a pattern from this many plan days: one short day is not (D2).
+GAP_RECURRING = 2
 NO_OCCASION = "Its formality fits none of the usual occasions."
 
 
@@ -185,6 +189,61 @@ def overlap_for(
             }
             for p in alike
         ],
+    }
+
+
+def gap_bands(slot: str, warmth: int) -> list[str]:
+    """The Gap Finder morning bands in which the picker asks for `slot` at
+    `warmth`: swept over whole-degree days (`low == high`, -20 to 110), a band
+    counts when the slot is asked for (a core slot always; `outer` / `mid`
+    when `closet.layer_slots` names it) and its target warmth is `warmth`.
+    A swing-only `mid` (a band the layers leave open, `low != high`) is not
+    modelled. `accessory` is never asked for, so a gap cannot name it: [].
+    Sorted, so the order is stable."""
+    if slot not in closet.SLOT_ORDER or slot == "accessory":
+        return []
+    found: set[str] = set()
+    for degrees in range(-20, 111):
+        read = closet.WeatherRead(
+            low=degrees,
+            high=degrees,
+            wet=False,
+            snow=False,
+            forecast=True,
+            typed=True,
+        )
+        if slot in ("outer", "mid") and slot not in closet.layer_slots(read, False):
+            continue
+        if closet.targets(read, False)[slot] == warmth:
+            found.add(band_for(degrees))
+    return sorted(found)
+
+
+def gap_for(piece: closet.Piece, gaps: dict[str, Any]) -> dict[str, Any]:
+    """The recurring gap rows `piece` answers: its slot, one of its bands,
+    seen on at least `GAP_RECURRING` plan days. `fills` per row is
+    `closet.fits_occasion` for that row's own occasion (an override or a
+    fourth weekly occasion is judged on its own); the top level is any."""
+    bands = gap_bands(piece.category, piece.warmth) if piece.warmth else []
+    matches = [
+        {
+            "occasion": row["occasion"],
+            "band": row["band"],
+            "count": row["count"],
+            "fills": closet.fits_occasion(piece, row["occasion"]),
+            "top_stage": row["top_stage"],
+        }
+        for row in gaps["rows"]
+        if row["slot"] == piece.category
+        and row["band"] in bands
+        and row["count"] >= GAP_RECURRING
+    ]
+    matches.sort(key=lambda m: (-m["count"], m["occasion"], m["band"]))
+    return {
+        "bands": bands,
+        "fills": any(m["fills"] for m in matches),
+        "plans_read": gaps["plans_read"],
+        "matches": matches,
     }
 
 
@@ -385,6 +444,7 @@ def create_closet_fitcheck_router(
             fit_for(piece, pieces, o, day, read, never.get(o, set()), rows, photos)
             for o in occasions
         ]
+        gaps = await read_gaps(session, day, limit=None, profile=profile)
         await session.commit()
         return {
             **answer,
@@ -398,6 +458,7 @@ def create_closet_fitcheck_router(
             },
             "fits": fits,
             "overlap": overlap_for(piece, found_pieces, rows, photos),
+            "gap": gap_for(piece, gaps),
         }
 
     return router

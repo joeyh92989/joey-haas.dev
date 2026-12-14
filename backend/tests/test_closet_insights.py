@@ -759,3 +759,24 @@ async def test_top_stage_ties_follow_the_rule_table(sessionmaker_for_test):
     )
     row = (await get(sessionmaker_for_test)).json()["gaps"]["rows"][0]
     assert row["top_stage"]["rule"] == first
+
+
+async def test_read_gaps_without_a_limit_returns_every_group(sessionmaker_for_test):
+    for n in range(12):
+        await plan(
+            sessionmaker_for_test,
+            n + 1,
+            body_with(
+                occasion=f"occ{n:02d}",
+                slots={"top": {"stages": stages(("season", 0))}},
+            ),
+            occasion=f"occ{n:02d}",
+        )
+    async with sessionmaker_for_test() as session:
+        every = await closet_insights_routes.read_gaps(session, DAY, limit=None)
+        capped = await closet_insights_routes.read_gaps(session, DAY)
+        profile = closet_routes.profile_out(None)
+        given = await closet_insights_routes.read_gaps(
+            session, DAY, limit=3, profile=profile
+        )
+    assert (len(every["rows"]), len(capped["rows"]), len(given["rows"])) == (12, 10, 3)
