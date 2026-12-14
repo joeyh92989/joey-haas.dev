@@ -1156,13 +1156,21 @@ describe('AdminClosetToday', () => {
         vi.advanceTimersByTime(3000)
       })
       expect(
-        screen.getByText('Waking the server or planning the day · 3 s'),
+        screen.getByText(
+          (_, el) =>
+            el.tagName === 'P' &&
+            el.textContent === 'Waking the server or planning the day · 3 s',
+        ),
       ).toBeInTheDocument()
       await act(async () => {
         vi.advanceTimersByTime(16000)
       })
       expect(
-        screen.getByText('Waking the server or planning the day · 19 s'),
+        screen.getByText(
+          (_, el) =>
+            el.tagName === 'P' &&
+            el.textContent === 'Waking the server or planning the day · 19 s',
+        ),
       ).toBeInTheDocument()
       expect(screen.queryByText(/Still working/)).not.toBeInTheDocument()
       await act(async () => {

@@ -392,7 +392,7 @@ describe('AdminCloset', () => {
         [untagged('e'), untagged('f')],
         () => new Promise(() => {}),
       )
-      const status = screen.getByText(/^Tagging/)
+      const status = screen.getByText(/^Tagging/).parentElement
       expect(status).toHaveTextContent('Tagging 2 photos in one batch · 0 s')
       await act(async () => {
         vi.advanceTimersByTime(29_000)
@@ -410,7 +410,7 @@ describe('AdminCloset', () => {
     it('counts one batch of ten, not the whole queue', async () => {
       const many = Array.from({ length: 18 }, (_, i) => untagged(`q${i}`))
       await startTagging(many, () => new Promise(() => {}))
-      expect(screen.getByText(/^Tagging/)).toHaveTextContent(
+      expect(screen.getByText(/^Tagging/).parentElement).toHaveTextContent(
         'Tagging 10 photos in one batch · 0 s',
       )
     })
@@ -447,7 +447,7 @@ describe('AdminCloset', () => {
 
     it('says "photo" for a single piece', async () => {
       await startTagging([untagged('e')], () => new Promise(() => {}))
-      expect(screen.getByText(/^Tagging/)).toHaveTextContent(
+      expect(screen.getByText(/^Tagging/).parentElement).toHaveTextContent(
         'Tagging 1 photo in one batch · 0 s',
       )
     })

@@ -299,6 +299,7 @@ export default function GarmentCheck({ sitting, kind, onRemoved }) {
               </div>
               <div className={`intake-actions ${INTAKE_ACTIONS} quiet`}>
                 <ConfirmDelete
+                  key={current.garment.id}
                   label="Remove this photo"
                   confirmLabel="Yes, remove"
                   detail={`Remove ${current.garment.name || 'this piece'}? The photo and the piece go with it.`}

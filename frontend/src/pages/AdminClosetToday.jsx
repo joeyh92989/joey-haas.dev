@@ -1040,10 +1040,12 @@ export default function AdminClosetToday() {
         </button>
       )}
       {!answer && !error && (
-        <p className="muted" role="status">
-          {elapsed < SLOW_LOAD_AFTER_S
-            ? 'Loading…'
-            : `${WAKING_OR_PLANNING} · ${elapsed} s`}
+        <p className="muted">
+          <span role="status">
+            {elapsed < SLOW_LOAD_AFTER_S ? 'Loading…' : WAKING_OR_PLANNING}
+          </span>
+          {/* The counter ticks every second: outside the live region. */}
+          {elapsed >= SLOW_LOAD_AFTER_S && <span> · {elapsed} s</span>}
         </p>
       )}
       {!answer && !error && elapsed >= STILL_PLANNING_AFTER_S && (

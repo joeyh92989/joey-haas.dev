@@ -22,6 +22,13 @@ export function feedbackGaps(text) {
     if (!/role="status"/.test(m[1]))
       gaps.push(`loading without status: ${m[0]}`)
   }
+  // A live region must not hold a ticking counter (announced every second).
+  for (const m of text.matchAll(
+    /<(\w+)\b[^>]*role="status"[^>]*>((?:(?!<\/\1>)[\s\S])*)<\/\1>/g,
+  )) {
+    if (/\{\s*elapsed\s*\}/.test(m[2]))
+      gaps.push(`counter in live region: ${m[0].slice(0, 60)}`)
+  }
   return gaps
 }
 
@@ -39,6 +46,17 @@ describe('admin feedback and confirmation primitives', () => {
     expect(
       feedbackGaps(
         `<p className="admin-error" role="alert">{e}</p><p role="status">{x ? WAKING : 'Loading…'}</p>`,
+      ),
+    ).toEqual([])
+  })
+
+  it('flags a live region that holds the elapsed counter', () => {
+    expect(feedbackGaps('<p role="status">{a} · {elapsed} s</p>')).toHaveLength(
+      1,
+    )
+    expect(
+      feedbackGaps(
+        '<p><span role="status">{a}</span><span>{elapsed} s</span></p>',
       ),
     ).toEqual([])
   })

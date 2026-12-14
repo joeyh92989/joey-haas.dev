@@ -167,6 +167,20 @@ describe('GarmentCheck (Clothes · Check)', () => {
     ).toBeInTheDocument()
   })
 
+  it('drops an armed removal when Skip moves to the next piece', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({ sittings: [SITTING], garments: GARMENTS })
+    renderCheck()
+    await screen.findByRole('heading', { name: /Check 1 of 2/ })
+    await user.click(screen.getByRole('button', { name: 'Remove this photo' }))
+    expect(screen.getByRole('button', { name: 'Yes, remove' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Skip' }))
+    expect(screen.queryByRole('button', { name: 'Yes, remove' })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Remove this photo' }),
+    ).toBeInTheDocument()
+  })
+
   it('removes any photo from the list, not only the one being asked about', async () => {
     const user = userEvent.setup()
     const api = fakeIntakeApi({ sittings: [SITTING], garments: GARMENTS })
