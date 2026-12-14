@@ -1832,10 +1832,12 @@ def create_closet_today_router(
         if plan["lead"] is not None:
             if unpinned:
                 plan["notes"] = [LAUNDRY_UNPINNED_NOTE if washing else UNPINNED_NOTE]
-            # This read plans a projected row. Unless it began by unpinning
-            # one, it must not undo a pin or a wear made during the model
-            # call: `auto` leaves such a row as it is, and it is served.
-            if not await store(session, plan, auto=not unpinned):
+            # This read plans a projected row. `auto` leaves a pinned or worn
+            # row made during the model call as it is. An unpin cannot use
+            # `auto` (it replaces its own pin), so `skip_worn` spares a row
+            # that went worn meanwhile (#1123). Either way the surviving row
+            # is read again and served.
+            if not await store(session, plan, auto=not unpinned, skip_worn=unpinned):
                 current = await session.get(
                     OutfitPlan, (day, occasion, bike), populate_existing=True
                 )
@@ -1843,25 +1845,30 @@ def create_closet_today_router(
                     return await answer(session, day, dict(current.body), False)
         elif stale:
             # No new lead: drop the stale row so later reads (and stored_only)
-            # don't recheck it and agree there is no plan. Only a projected
-            # row is deleted: a pinned one with a dead piece is unpinned first.
-            where = (
-                OutfitPlan.day == day,
-                OutfitPlan.occasion == occasion,
-                OutfitPlan.bike == bike,
-            )
+            # don't recheck it and agree there is no plan. One guarded DELETE:
+            # a projected row, plus a pinned one when this read unpinned it
+            # (a pinned row with a dead piece is unpinned first). A row worn
+            # during the plan is never deleted (#1123): if nothing was
+            # deleted, a row that is still there (worn, or pinned meanwhile)
+            # is served as the `kept` branch would.
+            states = [OutfitPlanState.PROJECTED]
             if unpinned:
-                await session.execute(
-                    update(OutfitPlan)
-                    .where(*where)
-                    .values(state=OutfitPlanState.PROJECTED)
-                )
-            await session.execute(
+                states.append(OutfitPlanState.PINNED)
+            gone = await session.execute(
                 delete(OutfitPlan).where(
-                    *where, OutfitPlan.state == OutfitPlanState.PROJECTED
+                    OutfitPlan.day == day,
+                    OutfitPlan.occasion == occasion,
+                    OutfitPlan.bike == bike,
+                    OutfitPlan.state.in_(states),
                 )
             )
             await session.commit()
+            if gone.rowcount == 0:  # type: ignore[attr-defined]
+                current = await session.get(
+                    OutfitPlan, (day, occasion, bike), populate_existing=True
+                )
+                if current is not None:
+                    return await answer(session, day, dict(current.body), False)
         return await answer(session, day, plan, True)
 
     @router.get("/week", response_model=WeekReadOut)

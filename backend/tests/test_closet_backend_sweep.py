@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+import uuid
 
 import pytest
 from sqlalchemy import event, select, text
@@ -14,12 +15,18 @@ from sqlalchemy import event, select, text
 import closet_resolver
 import closet_routes
 import closet_today_routes
-from models import ClosetDayOverride, OutfitPlan, OutfitPlanState
+from models import (
+    ClosetDayOverride,
+    Garment,
+    GarmentStatus,
+    OutfitPlan,
+    OutfitPlanState,
+)
 from tests.test_closet_routes import client_for as closet_client_for
 from tests.test_closet_routes import photos
 from tests.test_closet_today import DAY as DAY_TODAY
 from tests.test_closet_today import _webp, client_for, seed
-from tests.test_closet_week import iso, pin, plan_week, seed_week
+from tests.test_closet_week import iso, pack_all, pin, plan_week, seed_week
 from tests.test_closet_week_read import read_client, seed_the_week
 
 pytestmark = pytest.mark.asyncio
@@ -422,3 +429,87 @@ async def test_a_day_override_waits_for_a_wore_and_then_refuses(
         kept = [r.occasion for r in await session.scalars(select(ClosetDayOverride))]
     assert kept == ([] if method == "put" else ["weekend"])
     assert (await _today_row(sessionmaker_for_test)).state == OutfitPlanState.WORN
+
+
+# --- #1123: Today's unpin path vs a concurrent Wore this ----------------------
+
+
+async def _pause_in_the_plan(monkeypatch):
+    """Pause the first `load_pieces` call (inside `make_plan`, after the stale
+    check), and return the events: `entered`, and `release` to let it go."""
+    entered, release = asyncio.Event(), asyncio.Event()
+    real = closet_today_routes.load_pieces
+    first = []
+
+    async def slow(*args, **kwargs):
+        if not first:
+            first.append(1)
+            entered.set()
+            await release.wait()
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(closet_today_routes, "load_pieces", slow)
+    return entered, release
+
+
+async def _pack_by_id(factory, garment_id: str) -> None:
+    async with factory() as session:
+        garment = await session.get(Garment, uuid.UUID(garment_id))
+        garment.status = GarmentStatus.PACKED
+        await session.commit()
+
+
+async def _unpin_replan_with_a_wore(factory, monkeypatch, *, pack_everything: bool):
+    """Plan today, pin it, pack the pinned lead's top; then run Today while a
+    Wore this (built from another top) lands inside its plan."""
+    ids = await seed_week(factory)
+    async with client_for(factory, no_model=True) as client:
+        await plan_week(client, 0, 1)
+        await pin(client, 0)
+        pinned = await _today_row(factory)
+        lead_top = next(
+            g["id"] for g in pinned.body["lead"]["garments"] if g["slot"] == "top"
+        )
+        pick = await _other_top(factory, ids)
+        await _pack_by_id(factory, lead_top)
+        entered, release = await _pause_in_the_plan(monkeypatch)
+        today_call = asyncio.create_task(client.get("/api/closet/today"))
+        await asyncio.wait_for(entered.wait(), 5)
+        body = _wore_body(ids)
+        body["garments"][0]["id"] = pick
+        worn = await client.post("/api/closet/wore", json=body)
+        assert worn.status_code == 201
+        if pack_everything:
+            await pack_all(factory, ids)
+        release.set()
+        today = await today_call
+    return pinned, body, today
+
+
+async def test_a_wore_during_todays_unpin_replan_is_kept(
+    sessionmaker_for_test, monkeypatch
+):
+    pinned, body, today = await _unpin_replan_with_a_wore(
+        sessionmaker_for_test, monkeypatch, pack_everything=False
+    )
+    row = await _today_row(sessionmaker_for_test)
+    assert row.state == OutfitPlanState.WORN
+    assert row.body["lead"] == pinned.body["lead"]
+    assert row.body["worn_garments"] == [g["id"] for g in body["garments"]]
+    assert today.status_code == 200
+    assert today.json()["plan"] == row.body
+    assert today.json()["planned_just_now"] is False
+
+
+async def test_a_wore_during_todays_unpin_with_no_lead_is_kept(
+    sessionmaker_for_test, monkeypatch
+):
+    _, body, today = await _unpin_replan_with_a_wore(
+        sessionmaker_for_test, monkeypatch, pack_everything=True
+    )
+    row = await _today_row(sessionmaker_for_test)
+    assert row.state == OutfitPlanState.WORN
+    assert row.body["worn_garments"] == [g["id"] for g in body["garments"]]
+    assert today.status_code == 200
+    assert today.json()["plan"] == row.body
+    assert today.json()["planned_just_now"] is False
