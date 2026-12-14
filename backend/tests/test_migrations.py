@@ -3421,6 +3421,15 @@ async def test_0044_cycle_is_additive_cascades_and_leaves_the_enum_alone(
             )
             == tables_before + 2
         )
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE table_name NOT IN ('looks', 'look_garments')"
+                )
+            )
+            == columns_before
+        )
         garment = await connection.scalar(
             text(
                 "INSERT INTO garments (id, seasons, tag_attempts, category, name) "

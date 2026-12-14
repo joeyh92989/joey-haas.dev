@@ -289,6 +289,28 @@ async def test_the_first_failing_slot_in_slot_order_is_named(sessionmaker_for_te
     assert response.json()["detail"] == "The top is packed"
 
 
+async def test_a_piece_the_pool_no_longer_has_is_422_naming_the_slot(
+    sessionmaker_for_test, monkeypatch
+):
+    factory = sessionmaker_for_test
+    ids, look_id = await ready(factory)
+    before = await row_on(factory, 1)
+    real = closet_today_routes.load_pieces
+
+    async def without_the_shoes(session, day):
+        pieces, rows, photos = await real(session, day)
+        return [p for p in pieces if p.id != ids["sneakers"]], rows, photos
+
+    monkeypatch.setattr(closet_today_routes, "load_pieces", without_the_shoes)
+    async with edit_client(factory) as client:
+        response = await apply(client, 1, look_id)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "The shoes is not available"
+    row = await row_on(factory, 1)
+    assert row.body == before.body and row.state != OutfitPlanState.PINNED
+    assert (await load_look(factory, look_id)).last_applied_on is None
+
+
 # --- the lock -------------------------------------------------------------------
 
 
