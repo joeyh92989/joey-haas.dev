@@ -272,6 +272,8 @@ async def find_manual_titles(
     of each name, so books of one name keep landing on one title. `lock`
     takes them FOR UPDATE, in id order, for a writer about to add a volume."""
     wanted = {title_key(name) for name in names}
+    if not wanted:
+        return {}
     rows = await session.execute(
         select(Item.id, Item.title)
         .where(Item.type == ItemType.COMIC, Item.external_source.is_(None))
@@ -292,6 +294,54 @@ async def find_manual_titles(
     return {key: items[i] for key, i in pick.items() if i in items}
 
 
+def _held_key(
+    item: Item | None, plan: VolumePlan, payload: dict[str, Any]
+) -> tuple[uuid.UUID, str, int, int] | None:
+    """What `already_held` looks for: the title, the kind, the range."""
+    low, high = _int(payload.get("collects_from")), _int(payload.get("collects_to"))
+    if item is None or low is None or high is None:
+        return None
+    return item.id, plan.kind, low, high
+
+
+def _held_body(volume: ComicVolume) -> dict[str, str]:
+    return {"volume_id": str(volume.id), "slug": volume.slug, "label": volume.label}
+
+
+async def already_held_many(
+    session: AsyncSession,
+    wants: dict[Any, tuple[Item | None, VolumePlan, dict[str, Any]]],
+) -> dict[Any, dict[str, str] | None]:
+    """`already_held` for several entries in one query, keyed as `wants` is
+    (every key is in the answer, None when nothing is held)."""
+    keys = {key: _held_key(*want) for key, want in wants.items()}
+    out: dict[Any, dict[str, str] | None] = {key: None for key in wants}
+    titles = {k[0] for k in keys.values() if k is not None}
+    if not titles:
+        return out
+    rows = await session.execute(
+        select(
+            ComicVolume,
+            ComicVolumeCollect.from_number,
+            ComicVolumeCollect.to_number,
+        )
+        .join(ComicVolumeCollect, ComicVolumeCollect.volume_id == ComicVolume.id)
+        .where(
+            ComicVolume.item_id.in_(titles),
+            ComicVolume.owned.is_(True),
+            ComicVolumeCollect.item_id == ComicVolume.item_id,
+        )
+        .order_by(ComicVolume.position, ComicVolume.id)
+    )
+    first: dict[tuple[uuid.UUID, str, int, int], ComicVolume] = {}
+    for volume, low, high in rows:
+        first.setdefault((volume.item_id, volume.kind, low, high), volume)
+    for key, wanted in keys.items():
+        found = first.get(wanted) if wanted is not None else None
+        out[key] = _held_body(found) if found is not None else None
+    return out
+
+
 async def already_held(
     session: AsyncSession,
     item: Item | None,
@@ -301,26 +351,8 @@ async def already_held(
     """An owned volume of this title of the same kind that already links the
     same range: a warning for Check, never a refusal (the same issues in two
     books are two books)."""
-    low, high = _int(payload.get("collects_from")), _int(payload.get("collects_to"))
-    if item is None or low is None or high is None:
-        return None
-    found = await session.scalar(
-        select(ComicVolume)
-        .join(ComicVolumeCollect, ComicVolumeCollect.volume_id == ComicVolume.id)
-        .where(
-            ComicVolume.item_id == item.id,
-            ComicVolume.owned.is_(True),
-            ComicVolume.kind == plan.kind,
-            ComicVolumeCollect.item_id == item.id,
-            ComicVolumeCollect.from_number == low,
-            ComicVolumeCollect.to_number == high,
-        )
-        .order_by(ComicVolume.position)
-        .limit(1)
-    )
-    if found is None:
-        return None
-    return {"volume_id": str(found.id), "slug": found.slug, "label": found.label}
+    held = await already_held_many(session, {0: (item, plan, payload)})
+    return held[0]
 
 
 def preview(
