@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import uuid
 from contextlib import asynccontextmanager
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx2
@@ -26,7 +28,18 @@ from closet_colors import colour_family
 from closet_fitcheck_routes import create_closet_fitcheck_router
 from intake.seed_image import ImageFetchError, fetch_image
 from llm import LLMError
-from models import Garment, GarmentProduct, IntakeEntry, OutfitPlan
+from models import (
+    ClosetProfile,
+    Garment,
+    GarmentCategory,
+    GarmentFeedback,
+    GarmentFeedbackKind,
+    GarmentProduct,
+    GarmentStatus,
+    IntakeEntry,
+    OutfitPlan,
+    Wear,
+)
 from tests.test_closet_resolver import one_per_colour, shopify
 from tests.test_closet_routes import jpeg
 from tests.test_closet_today import FakeProvider
@@ -123,13 +136,16 @@ def install_network(monkeypatch, on_call=None, photo=None) -> dict[str, list[str
 
 
 @asynccontextmanager
-async def client_for(factory, provider=None, signed_in=True, provider_factory=None):
+async def client_for(
+    factory, provider=None, signed_in=True, provider_factory=None, today=None
+):
     app = FastAPI()
     app.include_router(
         create_closet_fitcheck_router(
             factory,
             provider_factory=provider_factory
             or (lambda: provider if provider is not None else FakeProvider()),
+            **({"today": today} if today else {}),
         )
     )
     if signed_in:
@@ -386,8 +402,8 @@ async def test_a_tagged_photo_is_read_with_the_stores_title_and_colour(
     assert piece["primary_color"] == "red"  # the store's family, not "green"
     assert (piece["category"], piece["warmth"], piece["formality"]) == ("top", 2, 3)
     assert piece["primary_hex"] == "#336633"  # the store gives no hex
-    # The Fits block (Task 2) fills these; Task 1 answers them empty.
-    assert (body["fits"], body["weather"]) == ([], None)
+    assert body["weather"]["low"] == body["weather"]["high"] == 74
+    assert [f["occasion"] for f in body["fits"]] == ["office", "weekend"]
     assert network["fetch"] == [RED]
     assert len(provider.calls) == 1 and provider.calls[0][1] == 1
 
@@ -431,8 +447,199 @@ async def test_the_route_writes_nothing(sessionmaker_for_test):
 
 
 async def test_each_band_middle_sits_inside_its_warmth_band():
-    """The Fits block (Task 2) judges a piece in `BAND_MIDDLE[warmth]`."""
-    middle = {1: 85, 2: 74, 3: 61, 4: 47, 5: 30}
+    middle = closet_fitcheck_routes.BAND_MIDDLE
     assert {warmth: closet.warmth_for(temp) for warmth, temp in middle.items()} == {
         warmth: warmth for warmth in middle
     }
+
+
+# --- the Fits block ----------------------------------------------------------
+
+DAY = date(2026, 12, 11)
+
+
+async def add(factory, name, category, warmth=2, formality=3, **fields):
+    """A SYNTHETIC active garment."""
+    async with factory() as session:
+        row = Garment(
+            name=name,
+            category=GarmentCategory(category),
+            warmth=warmth,
+            formality=formality,
+            seasons=[],
+            status=GarmentStatus.ACTIVE,
+            tag_attempts=0,
+            **fields,
+        )
+        session.add(row)
+        await session.commit()
+        return str(row.id)
+
+
+async def closet_of(factory, tops=3, bottoms=3, shoes=3):
+    ids = {}
+    for category, count in (("top", tops), ("bottom", bottoms), ("shoes", shoes)):
+        for n in range(count):
+            name = f"{category} {n}"
+            ids[name] = await add(factory, name, category)
+    return ids
+
+
+async def check(factory, attributes=None, url=MULTI):
+    async with client_for(
+        factory, FakeProvider(tagged(**(attributes or {}))), today=lambda: DAY
+    ) as client:
+        response = await client.post(URL, json={"url": url})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def fit(body, occasion):
+    return next(f for f in body["fits"] if f["occasion"] == occasion)
+
+
+def counts(f):
+    return {p["slot"]: p["count"] for p in f["pairs"]}
+
+
+async def test_occasions_are_most_frequent_first_then_week_order(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        session.add(
+            ClosetProfile(
+                id=1,
+                sizes={},
+                weekly_occasions=["weekend", "office", "wfh", "office", "wfh", "date"],
+            )
+        )
+        await session.commit()
+    body = await check(sessionmaker_for_test, {"formality": 2})
+    assert [f["occasion"] for f in body["fits"]] == ["office", "wfh", "weekend"]
+
+
+async def test_occasions_are_filtered_by_formality(sessionmaker_for_test):
+    body = await check(sessionmaker_for_test, {"formality": 1})
+    # The default week is office x5, weekend x2: only weekend takes a 1.
+    assert [f["occasion"] for f in body["fits"]] == ["weekend"]
+
+
+async def test_a_formality_that_fits_nothing_says_so(sessionmaker_for_test):
+    body = await check(sessionmaker_for_test, {"formality": 5})
+    assert body["state"] == "read"
+    assert body["fits"] == []
+    assert "fits none of the usual occasions" in body["message"]
+
+
+async def test_weather_echoes_the_typed_read(sessionmaker_for_test):
+    body = await check(sessionmaker_for_test, {"warmth": 4})
+    weather = body["weather"]
+    assert (weather["low"], weather["high"]) == (47, 47)
+    assert weather["sentence"]
+
+
+async def test_pairs_count_the_whole_pool_and_skip_its_own_slot(
+    sessionmaker_for_test,
+):
+    await closet_of(sessionmaker_for_test, tops=2, bottoms=14, shoes=1)
+    body = await check(sessionmaker_for_test)
+    office = fit(body, "office")
+    assert [p["slot"] for p in office["pairs"]] == ["bottom", "shoes"]
+    assert counts(office) == {"bottom": 14, "shoes": 1}
+    assert office["pairs"][1]["relaxed"] == []
+
+
+async def test_a_thin_slot_reports_the_steps_it_relaxed(sessionmaker_for_test):
+    await closet_of(sessionmaker_for_test, tops=1, bottoms=3, shoes=0)
+    for n in range(3):
+        await add(sessionmaker_for_test, f"dress shoes {n}", "shoes", formality=5)
+    body = await check(sessionmaker_for_test)
+    shoes = next(p for p in fit(body, "office")["pairs"] if p["slot"] == "shoes")
+    assert shoes["count"] == 3
+    assert shoes["relaxed"] == ["formality"]
+
+
+async def test_an_outer_piece_lists_all_three_core_slots(sessionmaker_for_test):
+    await closet_of(sessionmaker_for_test)
+    body = await check(sessionmaker_for_test, {"category": "outer", "warmth": 4})
+    assert [p["slot"] for p in fit(body, "office")["pairs"]] == [
+        "top",
+        "bottom",
+        "shoes",
+    ]
+
+
+async def test_the_day_is_neutral_hampers_and_repeats_still_count(
+    sessionmaker_for_test,
+):
+    await add(sessionmaker_for_test, "stamped", "bottom", in_hamper_since=DAY)
+    derived = await add(sessionmaker_for_test, "worn out", "bottom")
+    async with sessionmaker_for_test() as session:
+        row = await session.get(ClosetProfile, 1)
+        if row is None:
+            row = ClosetProfile(id=1, sizes={})
+            session.add(row)
+        row.wears_before_wash = {"bottom": 1}
+        session.add(
+            Wear(garment_id=uuid.UUID(derived), worn_on=DAY - timedelta(days=40))
+        )
+        await session.commit()
+    worn = await add(sessionmaker_for_test, "worn yesterday", "top")
+    async with sessionmaker_for_test() as session:
+        session.add(Wear(garment_id=uuid.UUID(worn), worn_on=DAY - timedelta(days=1)))
+        session.add(
+            GarmentFeedback(
+                garment_id=uuid.UUID(worn),
+                kind=GarmentFeedbackKind.NOT_TODAY,
+                day=DAY,
+            )
+        )
+        await session.commit()
+    await add(sessionmaker_for_test, "plain bottom", "bottom")
+    body = await check(sessionmaker_for_test, {"category": "outer", "warmth": 2})
+    office = fit(body, "office")
+    assert counts(office)["bottom"] == 3
+    assert counts(office)["top"] == 1
+
+
+async def test_never_for_occasion_excludes_for_that_occasion_only(
+    sessionmaker_for_test,
+):
+    ids = await closet_of(sessionmaker_for_test, tops=1, bottoms=1, shoes=1)
+    async with sessionmaker_for_test() as session:
+        session.add_all(
+            [
+                GarmentFeedback(
+                    garment_id=uuid.UUID(ids["bottom 0"]),
+                    kind=GarmentFeedbackKind.NEVER_FOR_OCCASION,
+                    occasion="office",
+                )
+            ]
+        )
+        await session.commit()
+    body = await check(sessionmaker_for_test, {"formality": 2})
+    assert counts(fit(body, "office"))["bottom"] == 0
+    assert counts(fit(body, "weekend"))["bottom"] == 1
+
+
+async def test_outfits_hold_the_piece_and_every_core_slot(sessionmaker_for_test):
+    await closet_of(sessionmaker_for_test, tops=1, bottoms=4, shoes=4)
+    body = await check(sessionmaker_for_test)
+    outfits = fit(body, "office")["outfits"]
+    assert 1 <= len(outfits) <= 3
+    for outfit in outfits:
+        slots = [g["slot"] for g in outfit["garments"]]
+        assert {"top", "bottom", "shoes"} <= set(slots)
+        mine = next(g for g in outfit["garments"] if g["slot"] == "top")
+        assert mine["transient"] is True
+        assert mine["name"] == body["title"]
+        assert outfit["reason"] == f"Built around the {body['title']}."
+        assert "photo" not in outfit["reason"]
+
+
+async def test_a_closet_without_shoes_has_no_outfits(sessionmaker_for_test):
+    await closet_of(sessionmaker_for_test, shoes=0)
+    body = await check(sessionmaker_for_test)
+    office = fit(body, "office")
+    assert office["outfits"] == []
+    assert counts(office)["shoes"] == 0

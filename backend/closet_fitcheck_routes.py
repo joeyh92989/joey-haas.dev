@@ -19,11 +19,13 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import logging
+from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import closet
@@ -32,17 +34,23 @@ from closet_colors import colour_family
 from closet_fitcheck_schemas import FitCheckIn, FitCheckOut
 from closet_images import ClosetImageError, make_thumbnail
 from closet_resolver import Colour, Product, resolve
-from closet_routes import owner_today
-from closet_today_routes import _transient
+from closet_routes import load_profile, owner_today, profile_out
+from closet_today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
 from db import release_transaction
 from intake.seed_image import ImageFetchError, fetch_image
 from items import require_admin
 from llm import Image, LLMError, LLMProvider
+from models import Garment, GarmentFeedback, GarmentFeedbackKind, GarmentStatus
 from recommendations_routes import _failure_note
 
 logger = logging.getLogger(__name__)
 
 NO_PHOTO = "Could not read the photo: "
+MAX_OCCASIONS = 3
+# A typed read in the middle of each warmth band (closet.warmth_for), so the
+# piece is judged in the weather it was made for.
+BAND_MIDDLE = {1: 85, 2: 74, 3: 61, 4: 47, 5: 30}
+NO_OCCASION = "Its formality fits none of the usual occasions."
 
 
 def _reason(message: str | None) -> str:
@@ -90,6 +98,77 @@ def piece_out(piece: closet.Piece) -> dict[str, Any]:
         "graphic": piece.graphic,
         "seasons": list(piece.seasons),
     }
+
+
+def occasions_for(week: list[str], piece: closet.Piece) -> list[str]:
+    """The week's occasions, most frequent first (ties in week order), kept
+    when the piece's formality fits; at most `MAX_OCCASIONS`."""
+    ranked = sorted(Counter(week).items(), key=lambda item: -item[1])
+    kept = [o for o, _ in ranked if closet.fits_occasion(piece, o)]
+    return kept[:MAX_OCCASIONS]
+
+
+def typed_read(piece: closet.Piece) -> closet.WeatherRead:
+    """Dry, typed, in the middle of the piece's warmth band."""
+    temp = BAND_MIDDLE[piece.warmth or 3]
+    return closet.WeatherRead(
+        low=temp, high=temp, wet=False, snow=False, forecast=False, typed=True
+    )
+
+
+async def standing_never(session: AsyncSession) -> dict[str, set[str]]:
+    """Active garment ids marked `never_for_occasion`, by occasion. Only the
+    standing rows: a day's turn-down says nothing about whether it goes."""
+    rows = await session.execute(
+        select(GarmentFeedback.garment_id, GarmentFeedback.occasion)
+        .join(Garment, Garment.id == GarmentFeedback.garment_id)
+        .where(
+            GarmentFeedback.kind == GarmentFeedbackKind.NEVER_FOR_OCCASION,
+            Garment.status == GarmentStatus.ACTIVE,
+        )
+    )
+    out: dict[str, set[str]] = {}
+    for garment_id, occasion in rows:
+        if occasion is not None:
+            out.setdefault(occasion, set()).add(str(garment_id))
+    return out
+
+
+def fit_for(
+    piece: closet.Piece,
+    pieces: list[closet.Piece],
+    occasion: str,
+    day: date,
+    read: closet.WeatherRead,
+    never: set[str],
+    rows: dict[str, Any],
+    photos: set[str],
+) -> dict[str, Any]:
+    """One occasion: how many closet pieces pair per other core slot (the
+    uncapped pool) and up to three outfits built around the piece."""
+    request = closet.Request(
+        day=day,
+        occasion=occasion,
+        repeat_top_days=0,
+        extra=piece,
+        excluded=frozenset(never),
+    )
+    pairs = []
+    for slot in closet.CORE_SLOTS:
+        if slot == piece.category:
+            continue
+        pool, steps = closet.slot_pool(pieces, slot, request, read, skip=TRANSIENT_ID)
+        pairs.append({"slot": slot, "count": len(pool), "relaxed": list(steps)})
+    outfits: list[dict[str, Any]] = []
+    if all(pair["count"] for pair in pairs):
+        found = closet.candidates(pieces, request, read)
+        for outfit in closet.template(found, set()):
+            if not set(closet.CORE_SLOTS) <= {slot for slot, _ in outfit.pieces}:
+                continue
+            shaped = _outfit_out(outfit, day, False, photos, rows)
+            shaped["reason"] = f"Built around the {piece.name}."
+            outfits.append(shaped)
+    return {"occasion": occasion, "pairs": pairs, "outfits": outfits}
 
 
 def create_closet_fitcheck_router(
@@ -190,6 +269,30 @@ def create_closet_fitcheck_router(
         if attributes is None:
             return {**answer, "state": "no_photo", "message": f"{NO_PHOTO}{why}"}
         piece = store_piece(attributes, product.title, chosen)
-        return {**answer, "state": "read", "piece": piece_out(piece)}
+        day = today()
+        profile = profile_out(await load_profile(session))
+        read = typed_read(piece)
+        occasions = occasions_for(profile["weekly_occasions"], piece)
+        found_pieces, rows, photos = await load_pieces(session, day)
+        never = await standing_never(session)
+        # Does it go with what I own: the hamper is today's noise, not a verdict.
+        pieces = [dataclasses.replace(p, in_hamper=False) for p in found_pieces]
+        fits = [
+            fit_for(piece, pieces, o, day, read, never.get(o, set()), rows, photos)
+            for o in occasions
+        ]
+        await session.commit()
+        return {
+            **answer,
+            "state": "read",
+            "message": None if fits else NO_OCCASION,
+            "piece": piece_out(piece),
+            "weather": {
+                "low": read.low,
+                "high": read.high,
+                "sentence": closet.read_sentence(read, False),
+            },
+            "fits": fits,
+        }
 
     return router
