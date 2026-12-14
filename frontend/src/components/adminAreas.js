@@ -17,8 +17,9 @@
  * (`{ to, label }`) or a sheet of pages (`{ label, sheet: [to, ...] }`).
  * Without one, the area's own pages are the segments.
  *
- * Keep in step with App.jsx's admin routes and `ADMIN_ROUTES` in
- * `scripts/prerender-lib.mjs`; `adminAreas.test.js` pins the first.
+ * Keep in step with App.jsx's admin routes; `adminAreas.test.js` pins them.
+ * `ADMIN_ROUTES` in `scripts/prerender-lib.mjs` is derived from this list
+ * (plus its own unlisted Insights route), so it needs no hand edit.
  */
 export const ADMIN_AREAS = [
   {
