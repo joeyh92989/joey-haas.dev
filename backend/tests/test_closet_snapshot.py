@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime, time, timedelta
 import pytest
 from sqlalchemy import event, select
 
+import closet
 import closet_snapshot
 import closet_today_routes
 import weather
@@ -27,6 +28,7 @@ from models import (
     Outfit,
     OutfitGarment,
     OutfitPlan,
+    OutfitPlanQueue,
     OutfitPlanState,
     OutfitSource,
     Wear,
@@ -87,6 +89,7 @@ async def seed(factory) -> dict[str, uuid.UUID]:
             garment("b2", "bottom", name="jeans"),
             garment("s1", "shoes", name="boots"),
             garment("s2", "shoes"),
+            garment("s3", "shoes", name="loafers"),
             garment(
                 "o1", "outer", name=None, color_name="navy", subtype="coat", warmth=4
             ),
@@ -109,6 +112,7 @@ async def seed(factory) -> dict[str, uuid.UUID]:
             "b1": [-5, -4, -3],
             "b2": [-8, -6, -1],
             "s1": [-5],
+            "s3": [-45],  # its only wear is before history: wear_before alone
         }
         for key, offsets in wears.items():
             for n in offsets:
@@ -490,3 +494,241 @@ async def test_a_reload_refreshes_rows_the_session_already_holds(
         again = await load_snapshot(a, FIRST, LAST)
         row = again.plan(off(1), "office", False)
         assert row is not None and row.state == OutfitPlanState.WORN
+
+
+# --- the readers that take a snapshot (#982) ---------------------------------
+
+
+def router_for(factory):
+    return closet_today_routes.create_closet_today_router(factory, today=lambda: FIRST)
+
+
+def without_planned_at(body):
+    return {k: v for k, v in body.items() if k != "planned_at"}
+
+
+async def test_pieces_from_equals_load_pieces(sessionmaker_for_test):
+    await seed(sessionmaker_for_test)
+    async with sessionmaker_for_test() as a, sessionmaker_for_test() as b:
+        snap = await load_snapshot(a, FIRST, LAST)
+        for day in days():
+            pieces, rows, photos = await closet_today_routes.load_pieces(b, day)
+            mine = closet_today_routes.pieces_from(snap, day)
+            assert sorted(mine[0], key=lambda p: p.id) == sorted(
+                pieces, key=lambda p: p.id
+            )
+            assert {k: r.id for k, r in mine[1].items()} == {
+                k: r.id for k, r in rows.items()
+            }
+            assert mine[2] == photos
+            assert all(isinstance(k, str) for k in mine[1]) and photos
+
+
+async def test_pieces_from_an_empty_closet(sessionmaker_for_test):
+    snap = await loaded(sessionmaker_for_test)
+    assert closet_today_routes.pieces_from(snap, FIRST) == ([], {}, set())
+
+
+async def test_make_plan_with_a_snapshot_equals_make_plan_without(
+    sessionmaker_for_test,
+):
+    ids = await seed(sessionmaker_for_test)
+    router = router_for(sessionmaker_for_test)
+    make_plan = router.make_plan  # type: ignore[attr-defined]
+    plan_reserved = router.plan_reserved  # type: ignore[attr-defined]
+    projected = [
+        closet.ProjectedDay(
+            off(n), frozenset({str(ids["t2"])}), frozenset({str(ids["t2"])})
+        )
+        for n in (-2, -1)
+    ]
+    variants = [
+        {},
+        {"projected": projected},
+        {"reserved": frozenset({str(ids["t1"])})},
+        {"projected": projected, "reserved": frozenset({str(ids["t1"])})},
+    ]
+    leads = 0
+    async with sessionmaker_for_test() as a, sessionmaker_for_test() as b:
+        snap = await load_snapshot(a, FIRST, LAST)
+        for n in range(7):
+            for occasion, bike in KEYS:
+                for extra in variants:
+                    want = await make_plan(
+                        b, off(n), occasion, bike, use_model=False, **extra
+                    )
+                    seen, stop = recorder(sessionmaker_for_test)
+                    try:
+                        got = await make_plan(
+                            b,
+                            off(n),
+                            occasion,
+                            bike,
+                            use_model=False,
+                            snapshot=snap,
+                            **extra,
+                        )
+                    finally:
+                        stop()
+                    assert seen == []
+                    assert without_planned_at(got) == without_planned_at(want)
+                    leads += got["lead"] is not None
+        assert leads > 30
+        # plan_reserved forwards the snapshot
+        want = await plan_reserved(
+            b,
+            off(2),
+            "office",
+            False,
+            reserved=frozenset({str(ids["t1"])}),
+            use_model=False,
+        )
+        seen, stop = recorder(sessionmaker_for_test)
+        try:
+            got = await plan_reserved(
+                b,
+                off(2),
+                "office",
+                False,
+                reserved=frozenset({str(ids["t1"])}),
+                use_model=False,
+                snapshot=snap,
+            )
+        finally:
+            stop()
+        assert seen == []
+        assert (without_planned_at(got[0]), got[1]) == (
+            without_planned_at(want[0]),
+            want[1],
+        )
+
+
+async def test_make_plan_with_a_snapshot_refuses_the_model(sessionmaker_for_test):
+    await seed(sessionmaker_for_test)
+    make_plan = router_for(sessionmaker_for_test).make_plan  # type: ignore[attr-defined]
+    async with sessionmaker_for_test() as session:
+        snap = await load_snapshot(session, FIRST, LAST)
+        with pytest.raises(ValueError, match="rules-only"):
+            await make_plan(session, FIRST, "office", False, snapshot=snap)
+        with pytest.raises(ValueError, match="rules-only"):
+            await make_plan(
+                session, FIRST, "office", False, use_model=True, snapshot=snap
+            )
+
+
+async def test_body_day_and_names_inactive_match_with_a_snapshot(
+    sessionmaker_for_test,
+):
+    ids = await seed(sessionmaker_for_test)
+    router = router_for(sessionmaker_for_test)
+    body_day = router.body_day  # type: ignore[attr-defined]
+    names_inactive = router.names_inactive  # type: ignore[attr-defined]
+    ghost = str(uuid.uuid4())
+    worn = [str(ids[k]) for k in ("t1", "b1", "tun", "t3", "tsold", "o1", "t1")] + [
+        ghost
+    ]
+    async with sessionmaker_for_test() as a, sessionmaker_for_test() as b:
+        snap = await load_snapshot(a, FIRST, LAST)
+        body = {"worn_garments": worn}
+        want = await body_day(b, off(1), body)
+        seen, stop = recorder(sessionmaker_for_test)
+        try:
+            got = await body_day(b, off(1), body, snap)
+        finally:
+            stop()
+        assert seen == [] and got == want
+        assert want[0] is not None and want[1] == {
+            str(ids["t1"]),
+            str(ids["t3"]),
+            str(ids["tsold"]),
+        }
+        # a lead is read from the body, with or without
+        lead = {"lead": {"garments": [{"id": str(ids["t1"]), "slot": "top"}]}}
+        assert await body_day(b, off(1), lead, snap) == await body_day(b, off(1), lead)
+
+        def plan(*keys):
+            outfit = {"garments": [{"id": str(ids[k]), "slot": "top"} for k in keys]}
+            return {"lead": outfit, "alternatives": []}
+
+        for plan_body in (
+            plan("t1", "b1"),
+            plan("t1", "t3"),
+            plan("t1", "tsold"),
+            plan("tun"),
+            {"lead": None, "alternatives": None},
+            {"lead": {"garments": [{"id": "not-a-uuid"}]}},
+            {"lead": {"garments": [{"id": ghost}]}},
+        ):
+            want_stale = await names_inactive(b, plan_body)
+            seen, stop = recorder(sessionmaker_for_test)
+            try:
+                got_stale = await names_inactive(b, plan_body, snap)
+            finally:
+                stop()
+            assert got_stale == want_stale and seen == []
+
+
+async def test_facts_from_matches_week_facts(sessionmaker_for_test):
+    ids = await seed(sessionmaker_for_test)
+    router = router_for(sessionmaker_for_test)
+    read_row = router.read_row  # type: ignore[attr-defined]
+    week_facts = router.week_facts  # type: ignore[attr-defined]
+    facts_from = router.facts_from  # type: ignore[attr-defined]
+    ghost = str(uuid.uuid4())
+    names = ["t1", "t2", "t3", "tsold", "tun", "b1", "b2", "s1", "s2", "o1", "s3"]
+    states = [
+        OutfitPlanState.PROJECTED,
+        OutfitPlanState.PINNED,
+        OutfitPlanState.WORN,
+    ]
+    rows = []
+    for i, n in enumerate(range(DAYS)):
+        for j, (occasion, bike) in enumerate(KEYS):
+            member = [names[(i + j) % len(names)], names[(i * 3 + j + 1) % len(names)]]
+            garments = [{"id": str(ids[k]), "slot": "top"} for k in member]
+            if (i + j) % 5 == 0:
+                garments.append({"id": ghost, "slot": "top"})
+            if (i + j) % 7 == 0:
+                garments.append(
+                    {
+                        "id": closet_today_routes.TRANSIENT_ID,
+                        "slot": "top",
+                        "transient": True,
+                    }
+                )
+            body = {
+                "lead": {"garments": garments},
+                "alternatives": [{"garments": garments[:1]}],
+                "lock": str(ids["t1"]) if i % 4 == 0 else None,
+            }
+            if (i + j) % 11 == 0:
+                body = {"lead": None, "alternatives": None}
+            rows.append(
+                (
+                    off(n),
+                    occasion,
+                    OutfitPlan(
+                        day=off(n),
+                        occasion=occasion,
+                        bike=bike,
+                        body=body,
+                        state=states[(i + j) % 3],
+                        queue_state=OutfitPlanQueue.NONE,
+                        queue_attempts=0,
+                    ),
+                )
+            )
+    plan_rows = [row for _, _, row in rows] + [None]
+    async with sessionmaker_for_test() as a, sessionmaker_for_test() as b:
+        snap = await load_snapshot(a, FIRST, LAST)
+        theirs = await week_facts(b, plan_rows, FIRST, LAST)
+        mine = facts_from(snap, plan_rows)
+        assert set(mine.garments) == set(theirs.garments)
+        assert mine.dirty == theirs.dirty
+        stale = set()
+        for day, occasion, row in rows:
+            want = await read_row(b, row, day, occasion, theirs)
+            got = await read_row(b, row, day, occasion, mine)
+            assert got == want
+            stale.add(want["stale"])
+        assert stale == {None, "inactive", "laundry", "turned_down"}
