@@ -108,6 +108,7 @@ def _diff_against_models(connection) -> list:
     before_paid = version is not None and version < "0040"
     before_submissions = version is not None and version < "0041"
     before_hot_indexes = version is not None and version < "0042"
+    before_revision = version is not None and version < "0043"
     return [
         entry
         for entry in diff
@@ -129,7 +130,13 @@ def _diff_against_models(connection) -> list:
         and not (before_paid and _is_paid_addition(entry))
         and not (before_submissions and _is_submissions_addition(entry))
         and not (before_hot_indexes and _is_hot_index_addition(entry))
+        and not (before_revision and _is_public_revision_addition(entry))
     ]
+
+
+def _is_public_revision_addition(entry) -> bool:
+    """The autogenerate entry for 0043's public_revision table."""
+    return entry[0] == "add_table" and entry[1].name == "public_revision"
 
 
 HOT_INDEXES = {
@@ -3235,7 +3242,7 @@ async def test_0042_cycle_adds_only_indexes_and_matches_the_models(clean_databas
         tables_before = await connection.scalar(
             text("SELECT count(*) FROM information_schema.columns")
         )
-    up = _alembic("upgrade", "head")
+    up = _alembic("upgrade", "0042")
     assert up.returncode == 0, up.stderr
     async with clean_database.connect() as connection:
         assert await connection.run_sync(_diff_against_models) == []
@@ -3254,3 +3261,100 @@ async def test_0042_cycle_adds_only_indexes_and_matches_the_models(clean_databas
         assert await connection.run_sync(_diff_against_models) == []
     again = _alembic("upgrade", "head")
     assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0043: public_revision counter and triggers (#1008). ------------
+
+
+async def _revision_objects(connection) -> tuple[int, int, int]:
+    """(table, function, triggers on the covered tables) present."""
+    table = await connection.scalar(
+        text(
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_name = 'public_revision'"
+        )
+    )
+    function = await connection.scalar(
+        text("SELECT count(*) FROM pg_proc WHERE proname = 'public_revision_bump'")
+    )
+    triggers = await connection.scalar(
+        text("SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'public_revision_%'")
+    )
+    return table, function, triggers
+
+
+@pytest.mark.asyncio
+async def test_0043_cycle_is_additive_and_correct_on_empty_and_populated_data(
+    clean_database,
+):
+    from models import PUBLIC_REVISION_TABLES
+
+    assert _alembic("upgrade", "0042").returncode == 0
+    # A populated database: an item exists before the triggers do.
+    async with clean_database.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO items (id, type, title, status, is_public) "
+                "VALUES (gen_random_uuid(), 'game', 'Hades', 'backlog', true)"
+            )
+        )
+        items_before = await connection.scalar(text("SELECT count(*) FROM items"))
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        assert await _revision_objects(connection) == (
+            1,
+            1,
+            2 * len(PUBLIC_REVISION_TABLES),
+        )
+        # One seed row, and existing data is untouched.
+        assert await connection.scalar(text("SELECT rev FROM public_revision")) == 0
+        assert (
+            await connection.scalar(text("SELECT count(*) FROM public_revision")) == 1
+        )
+        assert (
+            await connection.scalar(text("SELECT count(*) FROM items")) == items_before
+        )
+    down = _alembic("downgrade", "0042")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert await _revision_objects(connection) == (0, 0, 0)
+        assert await connection.run_sync(_diff_against_models) == []
+        assert await connection.scalar(text("SELECT count(*) FROM items")) == 1
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+async def _revision_definitions(connection) -> tuple[str, list[str]]:
+    """The bump function's source and every trigger's definition."""
+    source = await connection.scalar(
+        text("SELECT prosrc FROM pg_proc WHERE proname = 'public_revision_bump'")
+    )
+    rows = await connection.execute(
+        text(
+            "SELECT pg_get_triggerdef(oid) FROM pg_trigger "
+            "WHERE tgname LIKE 'public_revision_%' ORDER BY 1"
+        )
+    )
+    return source, [row[0] for row in rows]
+
+
+@pytest.mark.asyncio
+async def test_0043_matches_the_trigger_ddl_attached_to_the_metadata(clean_database):
+    """Tests build their schema with create_all; production uses Alembic. The
+    two must install the same function and triggers, or the cache contract
+    tests would prove a schema production does not have."""
+    up = _alembic("upgrade", "head")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.connect() as connection:
+        migrated = await _revision_definitions(connection)
+    async with clean_database.begin() as connection:
+        await connection.execute(text("DROP SCHEMA public CASCADE"))
+        await connection.execute(text("CREATE SCHEMA public"))
+        await connection.run_sync(Base.metadata.create_all)
+    async with clean_database.connect() as connection:
+        created = await _revision_definitions(connection)
+    assert migrated[0].strip() == created[0].strip()
+    assert migrated[1] == created[1]
+    assert len(migrated[1]) == 16

@@ -2,32 +2,27 @@
 
 Building the body costs about a second of CPU on Render's free tier, and it
 blocks the event loop while it runs. The body is rebuilt only when something
-it is built from changes, which next_fingerprint reads in one small
-aggregate query:
+it is built from changes, which next_fingerprint reads with one primary-key
+lookup (#1008):
 
 - the UTC day. The picks are live (public_picks) and read no shown,
   skipped or pinned event, only "never" events dated before today's UTC
   midnight, so an event written today changes nothing until tomorrow; the
   day also seeds the picks' jitter and decides which dates are still to
   come;
-- every row of `items`, `recommendations`, `playthroughs`, `play_sessions`
-  and `comic_issues` (Tonight's comic progress counts read marks), plus
-  `comic_volumes` and `comic_volume_collects` (the public volume page and the
-  comic index), as a
-  count and a digest of each row's id and xmin (the
-  Continue card reads the open run and its journal, which touch neither
-  the item's xmin nor its updated_at). Postgres gives a row a new xmin on every UPDATE,
-  whoever writes it, so no write path can slip past: not a bulk UPDATE, not
-  SQL written by hand (which skips updated_at's SQLAlchemy-side onupdate),
-  and not a transaction that started earlier committing later (updated_at
-  is the transaction's start time, so max(updated_at) can stand still). An
-  insert or delete changes the count and the digest;
-- the catalogue's runs: how many have finished, and the latest finish.
-  Runs are never deleted and finish once, so a finished run always moves
-  the count, in whatever order runs commit.
+- `public_revision.rev`, a counter that triggers in the database bump on
+  every INSERT, UPDATE, DELETE and TRUNCATE of `items`, `recommendations`,
+  `playthroughs`, `play_sessions`, `comic_issues`, `comic_volumes`,
+  `comic_volume_collects` and `catalogue_runs` (models.PUBLIC_REVISION_TABLES,
+  migration 0043). The bump is deferred to the writer's commit, so it lands
+  atomically with the data: a reader that sees revision N sees every row
+  committed up to N, whoever wrote them (the ORM, bulk SQL, `psql`, a script,
+  a second worker), and an earlier transaction committing later still moves it.
 
 A spurious change only costs a rebuild; a missed one would publish stale
-data, so the fingerprint errs wide. Admin routes never use this: the store
+data, so the triggers err wide (any write to a covered table). A table the
+bodies read that has no trigger is a stale-data bug: add its trigger in a
+migration and to PUBLIC_REVISION_TABLES. Admin routes never use this: the store
 list stays live.
 
 Deliberately stricter than the uncached route: a "never" event the admin
@@ -53,11 +48,45 @@ from models import (
     Item,
     PlaySession,
     Playthrough,
+    PublicRevision,
     Recommendation,
 )
 
 Body = TypeVar("Body")
 Build = Callable[[AsyncSession, datetime], Awaitable[Body]]
+
+
+# The tables the xmin fingerprint covered (plus catalogue_runs below); the
+# contract test checks the triggers cover every one.
+LEGACY_FINGERPRINT_MODELS = (
+    Item,
+    Recommendation,
+    Playthrough,
+    PlaySession,
+    ComicIssue,
+    ComicVolume,
+    ComicVolumeCollect,
+)
+
+# A table without an `id` names its key columns.
+_LEGACY_KEYS = {ComicIssue: (ComicIssue.item_id, ComicIssue.number)}
+
+
+async def next_fingerprint(session: AsyncSession, now: datetime) -> tuple:
+    """Everything /api/public/next's body depends on, as one comparable tuple.
+
+    Pick for me's body is built from the same inputs and shares it. Neither
+    reads a "never" dated today, so the day alone carries the nevers: a
+    transaction that began before midnight and commits after the day's first
+    rebuild waits for the next day, on both pages.
+
+    One primary-key read. A missing counter row (it is seeded by the migration
+    and recreated by the trigger on the next write) reads as 0.
+    """
+    rev = (
+        await session.execute(select(PublicRevision.rev).where(PublicRevision.id == 1))
+    ).scalar_one_or_none()
+    return (now.astimezone(UTC).date(), rev or 0)
 
 
 def _rows(model, *keys) -> tuple:
@@ -67,7 +96,6 @@ def _rows(model, *keys) -> tuple:
     changed row moves the sum unless two 64-bit hashes collide.
     """
     xmin = cast(literal_column(f"{model.__tablename__}.xmin"), Text)
-    # A table without an `id` names its key columns (comic_issues).
     ident = [cast(key, Text) for key in keys] or [cast(model.id, Text)]
     stamp = func.concat(*[part for key in ident for part in (key, ":")], xmin)
     return (
@@ -78,8 +106,9 @@ def _rows(model, *keys) -> tuple:
     )
 
 
-async def next_fingerprint(session: AsyncSession, now: datetime) -> tuple:
-    """Everything /api/public/next's body depends on, as one comparable tuple.
+async def legacy_fingerprint(session: AsyncSession, now: datetime) -> tuple:
+    """The xmin digest fingerprint that #1008 replaced, kept until a rollback is
+    no longer needed (spike #980). Nothing calls it outside tests.
 
     Pick for me's body is built from the same inputs and shares it. Neither
     reads a "never" dated today, so the day alone carries the nevers: a
@@ -89,13 +118,11 @@ async def next_fingerprint(session: AsyncSession, now: datetime) -> tuple:
     row = (
         await session.execute(
             select(
-                *_rows(Item),
-                *_rows(Recommendation),
-                *_rows(Playthrough),
-                *_rows(PlaySession),
-                *_rows(ComicIssue, ComicIssue.item_id, ComicIssue.number),
-                *_rows(ComicVolume),
-                *_rows(ComicVolumeCollect),
+                *[
+                    column
+                    for model in LEGACY_FINGERPRINT_MODELS
+                    for column in _rows(model, *_LEGACY_KEYS.get(model, ()))
+                ],
                 select(func.count(CatalogueRun.finished_at)).scalar_subquery(),
                 select(func.max(CatalogueRun.finished_at)).scalar_subquery(),
             )

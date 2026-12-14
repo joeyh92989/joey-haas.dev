@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     CHAR,
+    DDL,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -1876,3 +1877,106 @@ class PublicSubmission(Base):
     decided_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+# --- The public revision counter (#1008). ------------------------------------
+#
+# One row, bumped by triggers on every table GET /api/public/next and
+# /pick-for-me read, so public_next_cache can tell "unchanged" with one
+# primary-key read. The triggers are DDL attached to the metadata below, so a
+# `create_all` test database has them too; migration 0043 holds the same SQL
+# (test_public_revision.py asserts the two agree).
+
+# Every table either body is built from. test_public_revision.py checks this
+# against the tables the old xmin fingerprint covered, and writes to each.
+PUBLIC_REVISION_TABLES = (
+    "catalogue_runs",
+    "comic_issues",
+    "comic_volume_collects",
+    "comic_volumes",
+    "items",
+    "play_sessions",
+    "playthroughs",
+    "recommendations",
+)
+
+
+class PublicRevision(Base):
+    """The single counter row: `rev` moves whenever a covered table changes.
+
+    `bumped_txid` makes the bump once per transaction: a bulk statement fires
+    the row trigger once per row at commit, and only the first one writes.
+    """
+
+    __tablename__ = "public_revision"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_public_revision_single"),)
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    rev: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    bumped_txid: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+# The bump. An upsert, so a missing row comes back instead of the bump
+# silently doing nothing (the table is schema-qualified so a caller's
+# search_path cannot redirect it). Never delete the row on purpose: rev would
+# restart and could repeat a key a cache still holds.
+# `WHERE bumped_txid IS DISTINCT FROM txid_current()` skips the second and
+# later calls in one transaction.
+PUBLIC_REVISION_FUNCTION = """
+CREATE OR REPLACE FUNCTION public_revision_bump() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO public.public_revision (id, rev, bumped_txid)
+    VALUES (1, 1, txid_current())
+    ON CONFLICT (id) DO UPDATE
+    SET rev = public_revision.rev + 1, bumped_txid = txid_current()
+    WHERE public_revision.bumped_txid IS DISTINCT FROM txid_current();
+    RETURN NULL;
+END
+$$
+"""
+
+PUBLIC_REVISION_SEED = (
+    "INSERT INTO public_revision (id, rev) VALUES (1, 0) ON CONFLICT (id) DO NOTHING"
+)
+
+
+def public_revision_trigger_sql(table: str) -> tuple[str, str]:
+    """The two triggers for one covered table.
+
+    The row trigger is a deferrable constraint trigger, deferred to commit:
+    the counter row is then locked only at the commit instant, so two
+    transactions writing different covered tables never queue on it while they
+    work. It fires with the data change's own commit, so a reader that sees
+    revision N sees every row committed up to N. TRUNCATE cannot carry a row
+    trigger, so it gets an immediate statement trigger (TRUNCATE holds an
+    exclusive lock on its table anyway).
+    """
+    return (
+        f"CREATE CONSTRAINT TRIGGER public_revision_row AFTER INSERT OR UPDATE "
+        f"OR DELETE ON {table} DEFERRABLE INITIALLY DEFERRED "
+        f"FOR EACH ROW EXECUTE FUNCTION public_revision_bump()",
+        f"CREATE TRIGGER public_revision_truncate AFTER TRUNCATE ON {table} "
+        f"FOR EACH STATEMENT EXECUTE FUNCTION public_revision_bump()",
+    )
+
+
+event.listen(Base.metadata, "after_create", DDL(PUBLIC_REVISION_FUNCTION))
+event.listen(Base.metadata, "after_create", DDL(PUBLIC_REVISION_SEED))
+for _table in PUBLIC_REVISION_TABLES:
+    # Dropped first so a second create_all on the same database does not fail.
+    for _name in ("public_revision_row", "public_revision_truncate"):
+        event.listen(
+            Base.metadata,
+            "after_create",
+            DDL(f"DROP TRIGGER IF EXISTS {_name} ON {_table}"),
+        )
+    for _sql in public_revision_trigger_sql(_table):
+        event.listen(Base.metadata, "after_create", DDL(_sql))
+# drop_all drops the tables, and their triggers with them; the function is
+# the one object left behind.
+event.listen(
+    Base.metadata,
+    "after_drop",
+    DDL("DROP FUNCTION IF EXISTS public_revision_bump()"),
+)
