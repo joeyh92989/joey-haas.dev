@@ -10,6 +10,9 @@ import {
   adminLeaks,
   chunkName,
   entryChunkPath,
+  ENTRY_FORBIDDEN_SOURCES,
+  ENTRY_MARKERS,
+  findEntryMarkers,
   findMarkers,
   findThreeMarkers,
   staticImports,
@@ -202,5 +205,61 @@ describe('check-entry-chunk', () => {
     ]
     const leaks = roots.flatMap((root) => sourceLeaks(root))
     expect([...new Set(leaks)]).toEqual([])
+  })
+
+  /**
+   * Every source file the entry reaches through static imports only (a
+   * dynamic `import()` is a chunk of its own). Paths are relative to
+   * `frontend/`; a `?raw` import keeps its file name.
+   */
+  function entryGraph() {
+    const root = fileURLToPath(new URL('..', import.meta.url))
+    const reached = new Set()
+    const queue = ['src/main.jsx']
+    while (queue.length > 0) {
+      const file = queue.shift()
+      if (reached.has(file)) continue
+      reached.add(file)
+      if (!/\.jsx?$/.test(file)) continue
+      const text = readFileSync(join(root, file), 'utf8')
+      for (const m of text.matchAll(
+        /(?:\bimport|\bfrom)\s*['"]((?:\.|@\/)[^'"]+)['"]/g,
+      )) {
+        const spec = m[1].replace(/\?.*$/, '')
+        const base = spec.startsWith('@/')
+          ? join('src', spec.slice(2))
+          : normalize(join(dirname(file), spec))
+        const hit = [base, `${base}.js`, `${base}.jsx`].find(
+          (rel) =>
+            existsSync(join(root, rel)) &&
+            !statSync(join(root, rel)).isDirectory(),
+        )
+        if (hit) queue.push(hit)
+      }
+    }
+    return reached
+  }
+
+  it('keeps the changelog, the full spine copy and the shelf classes out of the entry (#977)', () => {
+    const reached = entryGraph()
+    expect(reached).toContain('src/pages/Home.jsx')
+    const leaks = ENTRY_FORBIDDEN_SOURCES.filter((f) => reached.has(f))
+    expect(leaks).toEqual([])
+  })
+
+  it('keeps every entry marker in the file it guards, so a copy edit cannot blind the guard', () => {
+    const read = (rel) =>
+      readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
+    const guarded = `${read('../changelog.md')}\n${read('../src/content/spine.js')}`
+    for (const marker of ENTRY_MARKERS) expect(guarded).toContain(marker)
+    // The full spine file is the only place the tour line lives.
+    expect(read('../src/content/spineMeta.js')).not.toContain(ENTRY_MARKERS[1])
+  })
+
+  it('finds the changelog and spine markers in a chunk (#977)', () => {
+    expect(findEntryMarkers('x')).toEqual([])
+    for (const marker of ENTRY_MARKERS) {
+      expect(findEntryMarkers(`a${marker}b`)).toEqual([marker])
+    }
   })
 })

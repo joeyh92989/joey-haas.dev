@@ -1,4 +1,4 @@
-import { spine } from './spine.js'
+import { spineMeta as spine } from './spineMeta.js'
 
 /**
  * Every word on /daily, the daily game, code name Shelfle (daily puzzle spec). Grading

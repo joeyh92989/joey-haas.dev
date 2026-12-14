@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom'
+import { lazy } from 'react'
 import {
   act,
   fireEvent,
@@ -777,5 +778,27 @@ describe('RootLayout site search', () => {
     })
     expect(searchBox()).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull()
+  })
+})
+
+describe('RootLayout Suspense fallback', () => {
+  it('hides the footer while a lazy route loads, so it cannot jump when the chunk lands (#978)', () => {
+    const Pending = lazy(() => new Promise(() => {}))
+    render(
+      <MemoryRouter initialEntries={['/slow']}>
+        <Routes>
+          <Route element={<RootLayout />}>
+            <Route path="slow" element={<Pending />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    const loading = screen.getByText('Loading…')
+    expect(loading).toHaveAttribute('data-route-loading')
+    // The rule keys on the marker the fallback carries.
+    const site = loading.closest('.site')
+    expect(site.className).toContain(
+      '[&:has([data-route-loading])_.site-footer]:invisible',
+    )
   })
 })

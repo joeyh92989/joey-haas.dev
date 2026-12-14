@@ -1,4 +1,5 @@
 import { profile } from './profile.js'
+import { spineMeta } from './spineMeta.js'
 import { LOAD_ERROR, WAKING } from './status.js'
 
 /**
@@ -15,39 +16,10 @@ import { LOAD_ERROR, WAKING } from './status.js'
  * names and API fields such as `catalogue` keep their spelling, since
  * renaming them would break links and the API contract.
  */
-/** The tour. */
-const links = {
-  post: { to: '/shelf/how', label: 'Tour' },
-  source: { href: profile.repo, label: 'Source' },
-}
-
 export const spine = {
-  name: 'My Shelf',
-  path: '/shelf',
+  ...spineMeta,
   tagline:
     'A tracker for my physical game and comic collection: what I own, what I’ve finished, and what to play or read next.',
-  projectsTagline: 'A tracker for my physical games and comics',
-  /** The owner's name on every shelf page, and the way back to the portfolio. */
-  byline: {
-    owner: 'Joey Haas’s shelf',
-    site: 'Part of joey-haas.dev',
-    to: '/',
-  },
-  homeLine:
-    'A tracker for my physical games and comics: it reads the shelf from a photo, knows which boxes hold a real cartridge, follows each comic run, and picks what to play next.',
-  projectLine:
-    'I built this myself: React and FastAPI on free tiers, Postgres on Neon, and a camera pointed at the shelf.',
-  links,
-  tabs: {
-    games: { to: '/shelf/games', label: 'Games' },
-    comics: { to: '/shelf/comics', label: 'Comics' },
-    lists: { to: '/shelf/lists', label: 'Lists' },
-    next: { to: '/shelf/next', label: 'What’s next' },
-    year: { to: '/shelf/year', label: 'Year in review' },
-    taste: { to: '/shelf/taste', label: 'Taste Match' },
-    how: { to: '/shelf/how', label: 'Tour' },
-    daily: { to: '/daily', label: 'Daily game' },
-  },
   /**
    * /spine/how, the field guide (Spine tour spec). Each stop's `code` paths
    * are repo-relative and spine.test.js checks they exist. Capture rows are
@@ -958,7 +930,7 @@ export const spine = {
       edit: 'Edit',
       coverAlt: (series, n) => `Cover of ${series} #${n}`,
       notOwned: 'Not owned',
-      noCover: 'No cover',
+      noCover: spineMeta.noCover,
       facts: {
         issue: 'Issue',
         inStores: 'In stores',

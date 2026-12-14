@@ -11,7 +11,7 @@ import { Outlet, useLocation } from 'react-router'
 import RouteErrorBoundary from '../components/RouteErrorBoundary.jsx'
 import SiteFooter from '../components/SiteFooter.jsx'
 import SiteMast from '../components/SiteMast.jsx'
-import { spine } from '../content/spine.js'
+import { spineMeta as spine } from '../content/spineMeta.js'
 import { moreItems } from '../lib/navMore.js'
 import { apiFetch } from '../lib/api.js'
 import { isSearchShortcut } from '../lib/searchKeys.js'
@@ -299,7 +299,7 @@ export default function RootLayout() {
       : 'page'
 
   return (
-    <div className="site">
+    <div className="site [&:has([data-route-loading])_.site-footer]:invisible">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -331,10 +331,14 @@ export default function RootLayout() {
 
       <main id="main" ref={mainRef} tabIndex={-1} className={pageClass}>
         <RouteErrorBoundary key={pathname}>
-          {/* Lazy pages (admin, the shelf, Daily, Stats) wait here. */}
+          {/* Lazy pages (admin, the shelf, Daily, Stats) wait here. While the
+              fallback shows, the footer is hidden (the `.site` rule above):
+              with a one-line fallback it painted in view and jumped down when
+              the chunk landed, and a hidden node is not a layout shift, so no
+              per-route height is needed (#928, #978). */}
           <Suspense
             fallback={
-              <p className="muted" role="status">
+              <p className="muted" role="status" data-route-loading>
                 Loading…
               </p>
             }

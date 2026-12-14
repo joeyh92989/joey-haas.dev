@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router'
-import { spine } from '../content/spine.js'
+import { spineMeta as spine } from '../content/spineMeta.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 
 /**

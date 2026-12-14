@@ -1,6 +1,6 @@
 import { profile } from './profile.js'
 import { intake } from './intake.js'
-import { spine } from './spine.js'
+import { spineMeta as spine } from './spineMeta.js'
 
 /**
  * Projects rendered on /projects.

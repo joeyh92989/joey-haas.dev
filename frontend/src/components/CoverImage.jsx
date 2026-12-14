@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { spine } from '../content/spine.js'
+import { spineMeta as spine } from '../content/spineMeta.js'
 
-const COPY = spine.comics.issue
+const COPY = spine
 
 // The class for each type's ratio, written out whole: the stylesheet emits a
 // utility only when its name is in the source.

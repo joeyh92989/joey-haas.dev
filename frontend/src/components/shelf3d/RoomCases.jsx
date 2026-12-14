@@ -9,11 +9,9 @@ import {
   useState,
 } from 'react'
 import * as THREE from 'three'
-import { createCoverCache } from '../../lib/coverCache.js'
 import { ART_FONTS } from '../../lib/roomCaseArt.js'
 import { shelf3dSectionLabel } from '../../content/shelf3d.js'
 import { usePrefersReducedMotion } from '../../lib/usePrefersReducedMotion.js'
-import { disposeCover, loadCover } from './coverLoader.js'
 import { buildBookcase, planBookcase } from './room/buildBookcase.js'
 import { createLabel } from './room/hitProxies.js'
 import {
@@ -42,17 +40,6 @@ const HOVER_COVER_MS = 150
 const DRAG_PX = 4
 const NO_NUMBERS = new Map()
 const NO_SECTIONS = []
-
-/** A cross-origin-clean image, or null if it fails (IGDB allows CORS). */
-function loadImage(url) {
-  return new Promise((resolve) => {
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.onload = () => resolve(image)
-    image.onerror = () => resolve(null)
-    image.src = url
-  })
-}
 
 /** Resolves once the document's fonts, and the art's, are loaded. */
 async function artFontsReady() {
@@ -243,6 +230,9 @@ export function createCaseHandlers({
  * @param {(id: string) => void} [props.onSection]
  * @param {{ current: HTMLElement|null }} [props.labelRef] The stage's hover
  *   label: a case's name (its section in the whole room) shows above the pointer.
+ * @param {{ get: Function }} [props.covers]
+ *   The room's one cover cache (`useRoomCovers`), shared with `RoomProps`; its
+ *   values are decoded images.
  */
 function RoomCases({
   items,
@@ -256,6 +246,7 @@ function RoomCases({
   sections = NO_SECTIONS,
   onSection,
   labelRef,
+  covers,
 }) {
   const reduced = usePrefersReducedMotion()
   const invalidate = useThree((s) => s.invalidate)
@@ -312,7 +303,7 @@ function RoomCases({
   // Switch 2 spines carry the cover and N64 boxes take its colour: load those
   // covers a few at a time once the cases stand, and redraw each tile.
   useEffect(() => {
-    if (!rig) return undefined
+    if (!rig || !covers) return undefined
     let cancelled = false
     const queue = items.filter(
       (item) =>
@@ -322,7 +313,10 @@ function RoomCases({
     const next = async () => {
       while (!cancelled && queue.length) {
         const item = queue.shift()
-        const image = await loadImage(item.cover_url)
+        // Through the room's shared cache, which resolves null for a failed cover.
+        const image = await covers
+          .get(item.id, item.cover_url)
+          .catch(() => null)
         if (!cancelled && image && rig.applyCover(item.id, image)) invalidate()
       }
     }
@@ -346,12 +340,6 @@ function RoomCases({
     invalidate()
   }, [rig, dimFinished, invalidate])
 
-  // One cache per scene: its covers are disposed when the scene unmounts.
-  const [covers] = useState(() =>
-    createCoverCache({ load: loadCover, dispose: disposeCover }),
-  )
-  useEffect(() => () => covers.clear(), [covers])
-
   const itemById = useMemo(
     () => new Map(items.map((item) => [item.id, item])),
     [items],
@@ -364,7 +352,7 @@ function RoomCases({
   })
   useEffect(() => {
     if (playingCover && rig) {
-      rig.paintFront(plan.playingId, playingCover.image)
+      rig.paintFront(plan.playingId, playingCover)
       invalidate()
     }
   }, [rig, plan, playingCover, invalidate])
@@ -700,7 +688,10 @@ export function KeyLight({ show, theme = 'dark' }) {
 
 /** Stores the pull where the post-processing pass reads it (a ref shared by the room). */
 function writeFocus(focus, amount, dist) {
-  focus.current = { amount, dist }
+  // In place: this runs every animated frame, and a new object each time is
+  // garbage for the collector (#979).
+  focus.current.amount = amount
+  focus.current.dist = dist
 }
 
 /**

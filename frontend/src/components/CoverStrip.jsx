@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { topFavourites } from '../lib/shelf.js'
 import { readSnapshot } from '../lib/snapshot.js'
 import CoverImage from './CoverImage.jsx'
 import { COVER_STRIP } from './sharedClasses.js'
@@ -31,9 +30,13 @@ export default function CoverStrip() {
 
   useEffect(() => {
     let cancelled = false
-    readSnapshot('items').then((items) => {
-      if (!cancelled && items) setCovers(topFavourites(items, STRIP_SIZE))
-    })
+    // lib/shelf.js loads on demand: the strip waits for the snapshot anyway,
+    // and a static import would put the shelf helpers in the entry chunk (#977).
+    Promise.all([readSnapshot('items'), import('../lib/shelf.js')]).then(
+      ([items, { topFavourites }]) => {
+        if (!cancelled && items) setCovers(topFavourites(items, STRIP_SIZE))
+      },
+    )
     return () => {
       cancelled = true
     }

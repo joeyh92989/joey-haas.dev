@@ -13,10 +13,10 @@ import RecordCard from '../components/RecordCard.jsx'
 import StatusMark from '../components/StatusMark.jsx'
 import { buttonVariants } from '../components/ui/button-variants.js'
 import { homeExperience } from '../content/experience.js'
-import { CHANGELOG } from '../content/changelog.js'
 import { profile } from '../content/profile.js'
 import { projects } from '../content/projects.js'
-import { spine } from '../content/spine.js'
+import { spineMeta as spine } from '../content/spineMeta.js'
+import { lastShippedDate } from '../lib/lastShipped.js'
 import { nowLists } from '../lib/nowLists.js'
 import { readSnapshot } from '../lib/snapshot.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
@@ -35,12 +35,12 @@ const SECTION_TITLE = 'm-0 font-heading text-2xl font-medium'
 
 const thisSite = projects.find((project) => project.url === profile.repo)
 
-/** "Nov 12" for the newest changelog entry, linking to the changes. */
-function lastShipped(entry) {
-  if (!entry) return null
+/** "Nov 12" for the newest changelog date, linking to the changes. */
+function lastShipped(date) {
+  if (!date) return null
   return (
     <Link to="/stats#changes">
-      {SHORT_DAY.format(new Date(`${entry.date}T00:00:00Z`))}
+      {SHORT_DAY.format(new Date(`${date}T00:00:00Z`))}
     </Link>
   )
 }
@@ -51,7 +51,8 @@ function lastShipped(entry) {
  *
  * Makes no API call. Playing comes from the build-time snapshot and is
  * left out until it arrives, or when nothing is being played. Last shipped
- * is the date of the newest changelog entry, linking to the changes, and is
+ * is the date of the newest changelog entry (a build constant, so Home
+ * does not import the changelog), linking to the changes, and is
  * left out while there is none.
  */
 export default function Home() {
@@ -87,7 +88,7 @@ export default function Home() {
       summary: thisSite.summary,
     },
   ]
-  const shipped = lastShipped(CHANGELOG[0])
+  const shipped = lastShipped(lastShippedDate)
   const facts = [
     ...profile.facts,
     ...(shipped ? [{ label: 'Last shipped', value: shipped }] : []),

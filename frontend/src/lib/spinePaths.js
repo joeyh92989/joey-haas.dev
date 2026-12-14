@@ -10,7 +10,7 @@
  * slash form instead. React Router matches either form, so a path without a
  * prerendered page (an item newer than the build) still renders in the SPA.
  */
-import { spine } from '../content/spine.js'
+import { spineMeta as spine } from '../content/spineMeta.js'
 
 /** `/shelf/games`, the Games list (no slash: it is a declared static route). */
 export function gamesPath() {

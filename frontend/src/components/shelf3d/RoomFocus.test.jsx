@@ -45,6 +45,18 @@ describe('FocusPull', () => {
     expect(focus.current.amount).toBe(1)
   })
 
+  it('writes the pull in place: no object is allocated on a frame (#979)', () => {
+    const written = { amount: 0, dist: 36 }
+    const focus = { current: written }
+    const show = { current: new Map([['a', { fly: 0.4, dist: 11 }]]) }
+    render(<FocusPull show={show} focus={focus} />)
+    tick()
+    show.current.set('a', { fly: 0.9, dist: 12 })
+    tick()
+    expect(focus.current).toBe(written)
+    expect(written).toEqual({ amount: 0.9, dist: 12 })
+  })
+
   it('follows the case furthest along when two are moving', () => {
     const focus = { current: { amount: 0, dist: 36 } }
     const show = {

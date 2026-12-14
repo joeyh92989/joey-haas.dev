@@ -3,7 +3,10 @@
 // 1. The built entry chunk must not contain tailwind-merge (the `cn` package),
 //    which adds ~30KB raw to every page (#530), nor three.js (the 3D shelf,
 //    #712), which must stay behind the lazy Shelf3D page boundary.
-// 2. A public route chunk, or the entry chunk (the eager pages), must not statically import an admin class module,
+// 2. The entry must not carry the changelog (`changelog.md?raw`, 31KB), the
+//    full spine copy dictionary or the shelf class modules (#977): Home
+//    reads its date from a build constant, and nav strings from `spineMeta.js`.
+// 3. A public route chunk, or the entry chunk (the eager pages), must not statically import an admin class module,
 //    directly or through another chunk (#727): a visitor would download it.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,6 +18,30 @@ export const MARKERS = ['orderSensitiveModifiers', 'postfixLookupGroups']
 /** A string three.js keeps through minification (a class name it registers). */
 export const THREE_MARKERS = ['WebGLRenderer']
 
+/**
+ * Strings that only the full changelog and the full spine dictionary carry,
+ * and that survive minification: the changelog file's own intro line, and a
+ * line of the tour's copy. Their presence means one of them is in the entry (#977).
+ */
+export const ENTRY_MARKERS = [
+  'The public changelog, shown on /stats.',
+  'Same read as the stop above; Try again is there.',
+]
+
+/**
+ * Source files (relative to `frontend/`) the entry must not reach through
+ * static imports (#977). The test walks the import graph from `main.jsx`.
+ */
+export const ENTRY_FORBIDDEN_SOURCES = [
+  'changelog.md',
+  'src/components/PosterCard.jsx',
+  'src/components/comicClasses.js',
+  'src/components/shelf-classes.js',
+  'src/content/changelog.js',
+  'src/content/spine.js',
+  'src/lib/shelf.js',
+]
+
 /** The entry script's path in a built index.html, or null. */
 export function entryChunkPath(html) {
   const m = html.match(/<script[^>]*\bsrc="(\/assets\/index-[\w-]+\.js)"/)
@@ -24,6 +51,11 @@ export function entryChunkPath(html) {
 /** The markers found in a chunk's text. */
 export function findMarkers(text) {
   return MARKERS.filter((marker) => text.includes(marker))
+}
+
+/** The changelog and spine markers found in a chunk's text (#977). */
+export function findEntryMarkers(text) {
+  return ENTRY_MARKERS.filter((marker) => text.includes(marker))
 }
 
 /** The three.js markers found in a chunk's text. */
@@ -48,6 +80,7 @@ export const PUBLIC_CHUNKS = [
   'Lists',
   'MonthInReview',
   'Next',
+  'Now',
   'Shelf3D',
   'ShelfList',
   'Stats',
@@ -60,14 +93,7 @@ export const PUBLIC_CHUNKS = [
  * live in the entry chunk, so the entry chunk is checked for admin class
  * modules too. The test keeps this list in step with App.jsx.
  */
-export const EAGER_PAGES = [
-  'About',
-  'Colophon',
-  'Home',
-  'NotFound',
-  'Now',
-  'Projects',
-]
+export const EAGER_PAGES = ['About', 'Colophon', 'Home', 'NotFound', 'Projects']
 
 /**
  * Admin-only class modules no public route chunk may load. A module a public
@@ -191,8 +217,17 @@ function main(dist) {
       `${path} contains three.js (${three.join(', ')}): an eager file imports three or @react-three. Keep them behind the lazy Shelf3D page boundary (pages/Shelf3D.jsx).`,
     )
   }
-  if (found.length > 0 || three.length > 0) process.exit(1)
-  console.log(`${path}: no tailwind-merge, no three.js`)
+  const content = findEntryMarkers(text)
+  if (content.length > 0) {
+    console.error(
+      `${path} contains the changelog or the full spine copy (${content.join(' | ')}): an eager file imports content/changelog.js or content/spine.js. Use lib/lastShipped.js and content/spineMeta.js (#977).`,
+    )
+  }
+  if (found.length > 0 || three.length > 0 || content.length > 0)
+    process.exit(1)
+  console.log(
+    `${path}: no tailwind-merge, no three.js, no changelog, no full spine copy`,
+  )
   checkPublicChunks(dist, path)
 }
 
