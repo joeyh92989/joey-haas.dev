@@ -892,6 +892,26 @@ async def test_no_colour_means_no_key_and_no_guess(sessionmaker_for_test):
     assert body["overlap"] == {"key": None, "count": 0, "warn": False, "pieces": []}
 
 
+async def test_an_owned_piece_with_no_colour_is_not_matched(sessionmaker_for_test):
+    await red_top(sessionmaker_for_test, "red tee")
+    await red_top(sessionmaker_for_test, "plain tee", primary_color=None)
+    body = await check(
+        sessionmaker_for_test, {"primary_color": None, "primary_hex": None}, url=PIPE
+    )
+    assert body["overlap"]["count"] == 0
+    assert body["overlap"]["pieces"] == []
+
+
+async def test_a_padded_mixed_case_tag_colour_keys_as_lower_case(
+    sessionmaker_for_test,
+):
+    await red_top(sessionmaker_for_test, "navy tee", primary_color="navy")
+    await red_top(sessionmaker_for_test, "red tee")
+    body = await check(sessionmaker_for_test, {"primary_color": " Navy "}, url=PIPE)
+    assert body["overlap"]["key"]["primary_color"] == "navy"
+    assert [p["name"] for p in body["overlap"]["pieces"]] == ["navy tee"]
+
+
 async def test_owned_pieces_are_most_worn_first_with_their_photos(
     sessionmaker_for_test,
 ):
@@ -941,15 +961,15 @@ async def test_refused_and_no_photo_answer_no_overlap(sessionmaker_for_test):
     ("slot", "warmth", "bands"),
     [
         ("mid", 5, ["under 35"]),
-        ("mid", 4, ["50-61", "under 35"]),
+        ("mid", 4, ["under 35", "50-61"]),
         ("mid", 3, ["50-61", "62+"]),
         ("mid", 1, ["62+"]),
         ("outer", 4, ["35-49"]),
-        ("outer", 5, ["35-49", "under 35"]),
+        ("outer", 5, ["under 35", "35-49"]),
         ("outer", 3, []),
         ("outer", 1, []),
         ("top", 2, ["35-49", "50-61"]),
-        ("top", 3, ["35-49", "under 35"]),
+        ("top", 3, ["under 35", "35-49"]),
         ("bottom", 3, ["35-49", "50-61"]),
         ("shoes", 1, ["62+"]),
         ("accessory", 3, []),
@@ -989,7 +1009,7 @@ def stored(slots, *, low=40, occasion="office"):
 async def gap_days(
     factory, days, *, slot="bottom", occasion="office", low=40, cuts=None
 ):
-    cuts = [{"rule": "warmth", "count": 2}] if cuts is None else cuts
+    cuts = [{"rule": "season", "count": 2}] if cuts is None else cuts
     async with factory() as session:
         for n in days:
             session.add(
@@ -1009,13 +1029,13 @@ BOTTOM = {"category": "bottom", "warmth": 4, "formality": 3}
 async def test_a_piece_in_a_recurring_gap_fills_it(sessionmaker_for_test):
     await gap_days(sessionmaker_for_test, (1, 2))
     gap = (await check(sessionmaker_for_test, BOTTOM))["gap"]
-    assert gap["bands"] == ["35-49", "under 35"]
+    assert gap["bands"] == ["under 35", "35-49"]
     assert gap["plans_read"] == 2
     assert gap["fills"] is True
     assert [
         (m["occasion"], m["band"], m["count"], m["fills"]) for m in gap["matches"]
     ] == [("office", "35-49", 2, True)]
-    assert gap["matches"][0]["top_stage"]["rule"] == "warmth"
+    assert gap["matches"][0]["top_stage"]["rule"] == "season"
 
 
 async def test_a_piece_of_another_warmth_matches_no_gap(sessionmaker_for_test):
@@ -1090,3 +1110,41 @@ async def test_a_broken_gap_read_answers_gap_null_and_keeps_the_rest(
     assert body["gap"] is None
     assert body["overlap"] is not None
     assert "fits" in body
+
+
+async def test_linen_in_a_cold_band_is_listed_but_does_not_fill(
+    sessionmaker_for_test,
+):
+    # PIPE's title is "... in Linen | Cocoa": the piece is linen. 35-49 is
+    # under the 50 degree linen cut, so the gap is matched and not filled.
+    await gap_days(sessionmaker_for_test, (1, 2))
+    gap = (await check(sessionmaker_for_test, BOTTOM, url=PIPE))["gap"]
+    assert [(m["band"], m["fills"]) for m in gap["matches"]] == [("35-49", False)]
+    assert gap["fills"] is False
+
+
+async def test_several_recurring_gaps_are_ordered_and_any_fill_counts(
+    sessionmaker_for_test,
+):
+    # A formality-4 warmth-4 bottom answers under 35 and 35-49. event (3-5)
+    # takes it; weekend (1-3) does not.
+    await gap_days(sessionmaker_for_test, (1, 2, 3), occasion="event", low=40)
+    await gap_days(sessionmaker_for_test, (4, 5, 6), occasion="weekend", low=40)
+    await gap_days(sessionmaker_for_test, (7, 8), occasion="event", low=20)
+    await gap_days(sessionmaker_for_test, (9, 10), occasion="weekend", low=20)
+    piece = {**BOTTOM, "formality": 4}
+    async with sessionmaker_for_test() as session:
+        session.add(
+            ClosetProfile(id=1, sizes={}, weekly_occasions=["office", "weekend"])
+        )
+        await session.commit()
+    gap = (await check(sessionmaker_for_test, piece))["gap"]
+    assert [
+        (m["occasion"], m["band"], m["count"], m["fills"]) for m in gap["matches"]
+    ] == [
+        ("event", "35-49", 3, True),
+        ("weekend", "35-49", 3, False),
+        ("event", "under 35", 2, True),
+        ("weekend", "under 35", 2, False),
+    ]
+    assert gap["fills"] is True

@@ -202,6 +202,18 @@ GAP_SWINGS = range(
 )
 
 
+def _band_lows() -> dict[str, int]:
+    """Each Gap Finder band, in temperature order, with its warmest low: the
+    low a piece is judged at when a gap row in that band says it is missing.
+    Derived from `band_for`'s edges (`closet.LAYER_RULES`), so it follows them."""
+    edges = [below for below, _ in closet.LAYER_RULES]
+    lows = [edges[0] - 1, *(edge - 1 for edge in edges[1:]), edges[-1]]
+    return {band_for(low): low for low in lows}
+
+
+BAND_LOWS = _band_lows()
+
+
 def gap_bands(slot: str, warmth: int) -> list[str]:
     """The Gap Finder morning bands in which the picker asks for `slot` at
     `warmth`: for each morning low (-20 to 110) swept over a typical Denver
@@ -226,21 +238,33 @@ def gap_bands(slot: str, warmth: int) -> list[str]:
                 continue
             if closet.targets(read, False)[slot] == warmth:
                 found.add(band_for(low))
-    return sorted(found)
+    return [band for band in BAND_LOWS if band in found]
+
+
+def band_read(band: str) -> closet.WeatherRead:
+    """A dry read at the band's warmest low, for the picker's season rule
+    (shorts and linen are cut under `LINEN_MIN_LOW_F`)."""
+    low = BAND_LOWS[band]
+    return closet.WeatherRead(
+        low=low, high=low, wet=False, snow=False, forecast=True, typed=True
+    )
 
 
 def gap_for(piece: closet.Piece, gaps: dict[str, Any]) -> dict[str, Any]:
     """The recurring gap rows `piece` answers: its slot, one of its bands,
     seen on at least `GAP_RECURRING` plan days. `fills` per row is
     `closet.fits_occasion` for that row's own occasion (an override or a
-    fourth weekly occasion is judged on its own); the top level is any."""
+    fourth weekly occasion is judged on its own) and the piece not clearly out
+    of season in that row's band (shorts and linen in a cold band); the top
+    level is any."""
     bands = gap_bands(piece.category, piece.warmth) if piece.warmth else []
     matches = [
         {
             "occasion": row["occasion"],
             "band": row["band"],
             "count": row["count"],
-            "fills": closet.fits_occasion(piece, row["occasion"]),
+            "fills": closet.fits_occasion(piece, row["occasion"])
+            and not closet.clearly_out_of_season(piece, band_read(row["band"])),
             "top_stage": row["top_stage"],
         }
         for row in gaps["rows"]

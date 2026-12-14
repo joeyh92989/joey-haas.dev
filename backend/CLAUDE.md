@@ -228,11 +228,13 @@ only while its item is public. Admin routes stay keyed by id.
   Denver `closet.NORMALS` daily swing (`GAP_SWINGS`, 26..31: a gap row is keyed by its low, and
   `top` / `bottom` read the high / the average), and keeps the `band_for` bands where the picker
   asks for the slot (`closet.layer_slots` for `outer` / `mid`) at that warmth
-  (`closet.targets`); `accessory` is `[]` (no gap names it). If the gap read raises, the route
+  (`closet.targets`); `accessory` is `[]` (no gap names it); a light outer (warmth 1-3) is never asked for, so it answers no gap.
+  Bands come coldest first (under 35, 35-49, 50-61, 62+). If the gap read raises, the route
   logs a warning and answers `gap: null`; the rest of the answer and the commit stand. A row
   matches when its slot is the piece's category, its band is one of
   those and `count >= GAP_RECURRING` (2). `fills` per match is `closet.fits_occasion(piece,
-  row.occasion)` (an override or a fourth weekly occasion judged on its own); the top-level
+  row.occasion)` (an override or a fourth weekly occasion judged on its own) and the piece not
+  `closet.clearly_out_of_season` at the band's warmest low (shorts and linen in a cold band); the top-level
   `fills` is any match's. `top_stage` is the insights shape or null (no rule cut anything).
   Matches are ordered by count desc, occasion, band.
 - **Insights** (#839, `closet_insights_routes.py`, `closet_insights_schemas.py`): admin-only

@@ -143,5 +143,5 @@ class FitCheckOut(BaseModel):
     piece: FitPieceOut | None
     weather: FitWeatherOut | None
     fits: list[FitOut]
-    overlap: FitOverlapOut | None = None
-    gap: FitGapOut | None = None
+    overlap: FitOverlapOut | None
+    gap: FitGapOut | None

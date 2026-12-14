@@ -77,7 +77,7 @@ Out: any UI (#844), the changelog entry (#844), a second gap query, any write.
   (under a coat) and at 50-54, never in 35-49, where only a coat is asked. The sweep gives,
   for example: `mid` 4 → under 35, 50-61; `mid` 1 → 62+; `outer` 4 → 35-49; `outer` 3 →
   none (the picker never asks for a warmth-3 coat); `top` 2 → 35-49, 50-61; `top` 3 →
-  35-49, under 35.
+  under 35, 35-49.
 - A gap row matches when `row.slot == piece.category`, `row.band` is in the piece's bands,
   and it recurs: `count >= GAP_RECURRING` (2, my call: one short day is not a pattern).
 - **`fills` per match:** `closet.fits_occasion(piece, row.occasion)`, so an override
@@ -153,7 +153,7 @@ Acceptance:
   `top` 2 → {35-49, 50-61}.
 - Stored plans (synthetic bodies with a `funnel` short slot and a real forecast, as
   `test_closet_insights.py` builds them), 2 short `bottom` days in band "35-49" at `office`:
-  a warmth-4 bottom of formality 3 (bands 35-49, under 35) → match listed with `fills` true, top-level `fills` true;
+  a warmth-4 bottom of formality 3 (bands under 35, 35-49) → match listed with `fills` true, top-level `fills` true;
   a warmth-2 bottom → no match; one short day only → no match (recurring is 2).
 - A formality-5 piece against an `office` gap: the match is listed with `fills` false and
   top-level `fills` false (and `fits` is `[]`).
@@ -162,7 +162,7 @@ Acceptance:
 - A recurring gap where no rule cut anything: `top_stage` null, no 500.
 - A gap ranked below 10th by count is still found.
 - `refused` and `no_photo` answer `gap: null`.
-- The no-transaction probe still passes (the gap read sits before the final commit).
+- The no-transaction probe still passes: it covers the slow calls; the gap read sits after them and before the final commit, by code order.
 - CLAUDE.md Fit check bullet gains overlap and gap.
 
 ## Ship notes
