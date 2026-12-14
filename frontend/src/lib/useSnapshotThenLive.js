@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiFetch } from './api.js'
 import { READ_DEADLINE_MS, withDeadline } from './waits.js'
 import { isValidSnapshot, readSnapshot } from './snapshot.js'
-import { LIVE_PATHS } from './snapshotSchema.js'
+import { livePath } from './snapshotSchema.js'
 
 /**
  * In-flight live reads by name, so two components asking for the same name at
@@ -20,10 +20,7 @@ function joinLive(name) {
     entry = { count: 0, controller }
     entry.promise = withDeadline(
       async (signal) => {
-        const response = await apiFetch(
-          LIVE_PATHS[name] ?? `/api/public/${name}`,
-          { signal },
-        )
+        const response = await apiFetch(livePath(name), { signal })
         return response.ok ? response.json() : null
       },
       { ms: READ_DEADLINE_MS, signal: controller.signal },

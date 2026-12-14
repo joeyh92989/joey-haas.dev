@@ -10,9 +10,23 @@
 /**
  * The live API path for a snapshot whose name is not its path. `stats` is
  * the Games page's figures, so both the snapshot and the live read ask for
- * games only.
+ * games only. The nightly compare (.github/workflows/nightly.yml) asks for
+ * the same path in shell; change both together.
  */
 export const LIVE_PATHS = { stats: '/api/public/stats?type=game' }
+
+/**
+ * The live API path for a snapshot: its `LIVE_PATHS` entry, else
+ * `/api/public/<name>`.
+ *
+ * @param {string} name
+ * @returns {string}
+ */
+export function livePath(name) {
+  return Object.hasOwn(LIVE_PATHS, name)
+    ? LIVE_PATHS[/** @type {keyof typeof LIVE_PATHS} */ (name)]
+    : `/api/public/${name}`
+}
 
 const isObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value)

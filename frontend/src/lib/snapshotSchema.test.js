@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SNAPSHOTS } from '../../scripts/fetch-snapshot.mjs'
 import {
   LIVE_PATHS,
+  livePath,
   isComicIssuesBody,
   isComicsBody,
   isListsBody,
@@ -29,6 +30,14 @@ describe('snapshotSchema', () => {
   it('fetches stats for games only, where the live read asks too', () => {
     expect(LIVE_PATHS.stats).toBe('/api/public/stats?type=game')
     expect(SNAPSHOTS.stats.path).toBe(LIVE_PATHS.stats)
+    expect(livePath('stats')).toBe('/api/public/stats?type=game')
+  })
+
+  it('reads every other snapshot at its own name, as the build fetches it', () => {
+    for (const [name, snapshot] of Object.entries(SNAPSHOTS)) {
+      expect(livePath(name)).toBe(snapshot.path)
+    }
+    expect(livePath('constructor')).toBe('/api/public/constructor')
   })
 
   it('holds a stats body to both maps and a total', () => {

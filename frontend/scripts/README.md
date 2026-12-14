@@ -225,8 +225,9 @@ job. Run it with `npm test`.
 ## entry-point.mjs
 
 `isEntryPoint(import.meta.url)`: true when the calling script is the file node was started with
-(through a symlink too), so `fetch-snapshot.mjs` and `build-search-index.mjs` run their work only
-when started, not when a test imports them. Tested in `entry-point.test.mjs`.
+(through a symlink too), so `fetch-snapshot.mjs`, `build-search-index.mjs`,
+`check-entry-chunk.mjs`, `doctor.mjs` and `sync-print-tokens.mjs` run their work only when
+started, not when a test imports them. Tested in `entry-point.test.mjs`.
 
 ## Other test files
 
@@ -236,6 +237,10 @@ step.
 - `fetch-snapshot.test.mjs` runs `fetchSnapshot` against a stubbed API and a
   temporary folder: that nothing runs without an API URL, that bodies are
   written verbatim, and what a failed wake or a malformed body leaves behind.
+- `node-imports.test.mjs` loads `prerender-lib.mjs`, `fetch-snapshot.mjs` and
+  `build-search-index.mjs` in a child `node` process: they import `src/` modules
+  (`adminAreas.js`, `snapshotSchema.js`, content), and Vitest would hide one that only
+  loads through Vite.
 - `render-headers.test.mjs` reads `render.yaml` and checks the static site's
   response headers (cache lifetimes, HSTS, referrer and permissions policy).
 

@@ -17,6 +17,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { format, resolveConfig } from 'prettier'
+import { isEntryPoint } from './entry-point.mjs'
 
 const STYLES = new URL('../src/styles/', import.meta.url)
 export const BEGIN =
@@ -42,7 +43,7 @@ export async function syncedPrintCss(tokens, print) {
   return format(next, { ...(await resolveConfig(file)), filepath: file })
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntryPoint(import.meta.url)) {
   const tokens = readFileSync(new URL('tokens.css', STYLES), 'utf8')
   const path = new URL('print.css', STYLES)
   const print = readFileSync(path, 'utf8')
