@@ -243,3 +243,32 @@ async def test_a_photo_that_trickles_in_is_given_up_on(monkeypatch):
                 resolver=public,
                 throttle=None,
             )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://img.example.test/a\nb",
+        "https://exa☃mple.test/a",
+        "https://img.example.test/\ud800",
+    ],
+)
+async def test_a_malformed_image_address_is_an_image_error_not_a_crash(url):
+    async with client(ok()) as http:
+        with pytest.raises(ImageFetchError):
+            await fetch_image(url, client=http, resolver=public, throttle=None)
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_redirect_location_is_an_image_error_not_a_crash():
+    async with client(
+        lambda r: httpx2.Response(302, headers={"location": "https://[bad"})
+    ) as http:
+        with pytest.raises(ImageFetchError):
+            await fetch_image(
+                "https://img.example.test/a",
+                client=http,
+                resolver=public,
+                throttle=None,
+            )

@@ -151,6 +151,10 @@ async def _fetch_with(http, url, resolver, throttle) -> bytes:
             raise ImageFetchError(
                 f"the photo could not be fetched ({type(error).__name__})"
             ) from None
+        except (httpx2.InvalidURL, ValueError):
+            # A malformed address or redirect target (`urljoin`, the client's
+            # URL parser, a lone surrogate): the owner's sentence, not a 500.
+            raise ImageFetchError("the photo address is not a valid URL") from None
     raise ImageFetchError("the photo address redirects too often")
 
 
