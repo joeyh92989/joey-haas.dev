@@ -13,10 +13,12 @@ from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
-from sqlalchemy import func, select, text, update
+from sqlalchemy import Text, func, select, text, update
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.sql.expression import any_, literal
 
 import item_slugs
 import playthroughs
@@ -894,18 +896,37 @@ async def _require_favorite_slots(session: AsyncSession, adding: int) -> None:
         raise HTTPException(status_code=409, detail=FAVORITES_FULL)
 
 
-async def _new_slug(session: AsyncSession, values: dict, used: set[str]) -> str:
-    """The slug for one row of the bulk insert, which is a Core INSERT and so
-    does not reach models.py's ORM listener. `used` holds the batch's own
-    earlier slugs; the table is asked for any others that share the base."""
+def _slug_base(values: dict) -> str:
     kind = values["type"].value if hasattr(values["type"], "value") else values["type"]
-    base = item_slugs.slugify(values.get("title"), str(kind))
-    existing = set(
-        await session.scalars(select(Item.slug).where(Item.slug.like(f"{base}%")))
+    return item_slugs.slugify(values.get("title"), str(kind))
+
+
+async def _existing_slugs(session: AsyncSession, rows: list[dict]) -> set[str]:
+    """Every stored slug that shares a base with any row of the batch: one
+    query for the whole batch, not one per row."""
+    bases = {_slug_base(values) for values in rows}
+    if not bases:
+        return set()
+    patterns = [f"{base}%" for base in sorted(bases)]
+    return set(
+        await session.scalars(
+            select(Item.slug).where(
+                Item.slug.like(any_(literal(patterns, ARRAY(Text))))
+            )
+        )
     )
+
+
+def _new_slug(values: dict, existing: set[str], used: set[str]) -> str:
+    """The slug for one row of the bulk insert, which is a Core INSERT and so
+    does not reach models.py's ORM listener. `existing` holds the table's
+    slugs that share a base with the batch (`_existing_slugs`); `used` the
+    batch's own earlier slugs."""
     slug = item_slugs.unique_slug(
         values.get("title"),
-        str(kind),
+        str(
+            values["type"].value if hasattr(values["type"], "value") else values["type"]
+        ),
         values["id"],
         lambda candidate: candidate in existing or candidate in used,
     )
@@ -959,9 +980,12 @@ async def commit_items(
                 continue
             seen.add(key)
         values["id"] = uuid.uuid4()
-        values["slug"] = await _new_slug(session, values, used_slugs)
         index_of[values["id"]] = index
         values_list.append(values)
+
+    existing_slugs = await _existing_slugs(session, values_list)
+    for values in values_list:
+        values["slug"] = _new_slug(values, existing_slugs, used_slugs)
 
     # A multi-row INSERT takes its columns from the first row: a key some
     # rows lack (apply_copy_fields adds `platform` and `format_source`

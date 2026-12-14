@@ -333,3 +333,50 @@ async def test_a_rolled_back_flush_does_not_keep_its_slug_taken(
         session.add(retry)
         await session.flush()
         assert retry.slug == "dune"
+
+
+@pytest.mark.asyncio
+async def test_bulk_slug_checks_are_one_query_with_the_same_slugs(
+    engine, sessionmaker_for_test
+):
+    """#983: a slug used to cost one LIKE query per row. Same outcome: the
+    bare slug for the first free title, a short-id suffix for a repeat."""
+    from sqlalchemy import event
+
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, *rest):
+        if "items.slug LIKE" in statement:
+            seen.append(statement)
+
+    async with items_client(sessionmaker_for_test) as client:
+        await client.post("/api/items", json=_item("Dune"))
+        event.listen(engine.sync_engine, "before_cursor_execute", record)
+        try:
+            response = await client.post(
+                "/api/items/bulk",
+                json={
+                    "items": [
+                        _item("Dune", external_source="tmdb", external_id="1"),
+                        _item("Dune", external_source="tmdb", external_id="2"),
+                        _item("Arrival", external_source="tmdb", external_id="3"),
+                        _item("Arrival 2", external_source="tmdb", external_id="4"),
+                    ]
+                },
+            )
+        finally:
+            event.remove(engine.sync_engine, "before_cursor_execute", record)
+    assert response.status_code == 201
+    assert len(seen) == 1
+    async with sessionmaker_for_test() as session:
+        slugs = {
+            (title, slug)
+            for title, slug in await session.execute(select(Item.title, Item.slug))
+        }
+    by_title: dict[str, list[str]] = {}
+    for title, slug in slugs:
+        by_title.setdefault(title, []).append(slug)
+    assert "dune" in by_title["Dune"]
+    assert len(by_title["Dune"]) == 3 and len(set(by_title["Dune"])) == 3
+    assert [s.startswith("dune-") for s in by_title["Dune"]].count(True) == 2
+    assert by_title["Arrival"] == ["arrival"] and by_title["Arrival 2"] == ["arrival-2"]
