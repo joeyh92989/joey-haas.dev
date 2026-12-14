@@ -1,6 +1,7 @@
 ---
 type: plan
-status: active
+status: done
+pr: 1135
 issue: 1077
 epic: 962
 kind: refactor
