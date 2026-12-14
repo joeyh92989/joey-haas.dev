@@ -8,6 +8,9 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   the public/admin twin rule and the feature status list. Any design step
   reads it before drawing; a design that needs a rule it lacks adds the
   rule there in the same PR, and a parked feature gets no design changes.
+- **Import layers (#1015).** `eslint.config.js` forbids `src/lib` importing `components/`,
+  `pages/` or `layouts/`, and `src/components` importing `pages/` or `layouts/` (tests are
+  exempt). Hoist a shared value into `lib`, or take the page as a prop.
 - **Types (#1014).** `npm run typecheck` runs `tsc -p tsconfig.check.json` (also a CI step in
   `frontend-checks`) and checks only files whose first line is `// @ts-check`; `checkJs` is off
   globally, so everything else is skipped. A new file under `src/lib` starts with `// @ts-check`
@@ -776,7 +779,7 @@ session only), `'on'` (everyone).
 - In `npm run dev` only, `?flags=shelf3dRoom,other` turns the named flags on for that tab, so
   local work needs no sign-in. A production build drops that branch.
 - `components/FlaggedRoute.jsx` wraps a route's page: `'checking'` shows the loading line,
-  `false` shows NotFound, `true` renders its children in `Suspense`. Pass a `lazy()` page so
+  `false` shows its `fallback` prop (pass `<NotFound />`; a component may not import a page), `true` renders its children in `Suspense`. Pass a `lazy()` page so
   its chunk (and any heavy dependency) is requested only once the flag passes.
 - While a flag is `'admin'` or `'off'`, its route gets no `STATIC_PAGES` row, no
   `render.yaml` rewrite, no sitemap, nav or `LayoutToggle` entry and no changelog line;

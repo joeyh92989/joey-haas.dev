@@ -62,6 +62,59 @@ export default [
     },
   },
 
+  // Layer rules (#1015): src/lib is logic and knows nothing about the UI, and
+  // components are built from lib and other components, never from a page. Pages
+  // and layouts may import from every layer. Tests are exempt: a lib test may
+  // render a component.
+  {
+    files: ['src/lib/**/*.{js,jsx}'],
+    ignores: ['**/*.test.{js,jsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/components/**',
+                '**/pages/**',
+                '**/layouts/**',
+                '@/components/**',
+                '@/pages/**',
+                '@/layouts/**',
+              ],
+              message:
+                'src/lib must not import UI. Move the shared value into lib, or pass it in.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/components/**/*.{js,jsx}'],
+    ignores: ['**/*.test.{js,jsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/pages/**',
+                '**/layouts/**',
+                '@/pages/**',
+                '@/layouts/**',
+              ],
+              message:
+                'A component must not import a page or layout. Take it as a prop (children, fallback).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // shadcn-generated components import an unused `React` (finding 4, #520).
   // Narrower than ignoring the folder: everything else is still linted.
   {

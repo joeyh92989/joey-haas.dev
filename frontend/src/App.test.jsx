@@ -6,6 +6,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
+import { countTitledRoutes } from './testing/countTitledRoutes.js'
 
 vi.mock('./lib/snapshot.js', () => ({ readSnapshot: vi.fn(async () => null) }))
 vi.mock('./lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
@@ -299,11 +300,7 @@ describe('App page titles', () => {
       resolve(dirname(fileURLToPath(import.meta.url)), 'App.jsx'),
       'utf8',
     )
-    const routes = source
-      .split('\n')
-      .filter((line) => /<Route (?:path=|index)/.test(line))
-      .filter((line) => !/\}>\s*$/.test(line))
-      .filter((line) => !/Navigate|Redirect/.test(line))
-    expect(TITLES.length + TITLED_ELSEWHERE.length).toBe(routes.length)
+    const routes = countTitledRoutes(source)
+    expect(TITLES.length + TITLED_ELSEWHERE.length).toBe(routes)
   })
 })
