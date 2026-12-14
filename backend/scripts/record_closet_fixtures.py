@@ -132,7 +132,7 @@ async def main(links: dict[str, str]) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--marinelayer", default=DEFAULTS["marinelayer"])
     parser.add_argument("--duer", default=DEFAULTS["duer"])
     args = parser.parse_args()

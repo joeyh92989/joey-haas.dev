@@ -366,7 +366,8 @@ class MetronClient:
         for row in payload.get("results") or []:
             if not isinstance(row, dict) or not isinstance(row.get("id"), int):
                 continue
-            series = row.get("series") if isinstance(row.get("series"), dict) else {}
+            raw_series = row.get("series")
+            series = raw_series if isinstance(raw_series, dict) else {}
             year = series.get("year_began")
             rows.append(
                 IssueRow(

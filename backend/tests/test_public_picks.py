@@ -161,6 +161,7 @@ def test_overdue_classic_is_the_oldest_release_left_and_says_so():
 
     assert third.slot_label == "Overdue classic"
     assert third.item.release_date == min(row.release_date for row in left)
+    assert third.item.release_date is not None
     assert third.reasons[0] == f"Out since {third.item.release_date.year}"
 
 

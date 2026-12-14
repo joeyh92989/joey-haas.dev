@@ -8,6 +8,7 @@ import pytest
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "probe_llm_chain.py"
 spec = importlib.util.spec_from_file_location("probe_llm_chain", SCRIPT)
+assert spec is not None and spec.loader is not None
 probe = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = probe  # dataclasses look their module up
 spec.loader.exec_module(probe)

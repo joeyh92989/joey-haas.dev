@@ -9,6 +9,7 @@ import httpx2
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "record_physical_fixtures.py"
 spec = importlib.util.spec_from_file_location("record_physical_fixtures", SCRIPT)
+assert spec is not None and spec.loader is not None
 recorder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recorder)
 

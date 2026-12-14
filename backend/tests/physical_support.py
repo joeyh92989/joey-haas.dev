@@ -107,8 +107,11 @@ class FakeIgdb:
                 if self.switch_titles is None
                 else self.switch_titles
             )
-            offset = int(re.search(r"offset (\d+);", body).group(1))
-            limit = int(re.search(r"limit (\d+);", body).group(1))
+            offset_match = re.search(r"offset (\d+);", body)
+            limit_match = re.search(r"limit (\d+);", body)
+            assert offset_match is not None and limit_match is not None
+            offset = int(offset_match.group(1))
+            limit = int(limit_match.group(1))
             return rows[offset : offset + limit]
         rows = json.loads(N64_PAGE.read_text())
         return [{"id": row["id"]} for row in rows]

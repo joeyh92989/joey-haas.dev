@@ -1265,7 +1265,9 @@ async def test_each_image_is_the_piece_the_prompt_says(sessionmaker_for_test):
     assert len(images) == len(garments) == 11
     assert plan["photos"] == {"sent": 11, "without": 0}
     for k, image in enumerate(images, start=1):
-        n = int(re.search(rf"image {k} is garment (\d+)", prompt).group(1))
+        found = re.search(rf"image {k} is garment (\d+)", prompt)
+        assert found is not None
+        n = int(found.group(1))
         assert colour_of(image) == pytest.approx(colours[by_number[n]], abs=6)
         assert f"[image {k}]" in prompt.split(f"\n{n}. ", 1)[1].splitlines()[0]
         assert max(PILImage.open(io.BytesIO(image.data)).size) <= 400

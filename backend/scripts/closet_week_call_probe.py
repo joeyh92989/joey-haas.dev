@@ -667,7 +667,7 @@ async def run(args) -> tuple[Path, dict[str, Any]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument(
         "--database-url",
         default=os.environ.get("PROBE_DATABASE_URL"),

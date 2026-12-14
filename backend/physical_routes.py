@@ -680,16 +680,18 @@ def create_physical_router(
             try:
                 synced = await sync_items(session)
                 sheet_run = await session.get(CatalogueRun, sheet_id)
-                sheet_run.items_synced = synced
+                if sheet_run is not None:
+                    sheet_run.items_synced = synced
                 await session.commit()
             except Exception as error:
                 logger.exception("registry sync failed")
                 await session.rollback()
                 sheet_run = await session.get(CatalogueRun, sheet_id)
-                sheet_run.errors = [
-                    *(sheet_run.errors or []),
-                    {"code": "sync_failed", "detail": type(error).__name__},
-                ]
+                if sheet_run is not None:
+                    sheet_run.errors = [
+                        *(sheet_run.errors or []),
+                        {"code": "sync_failed", "detail": type(error).__name__},
+                    ]
                 await session.commit()
             sheet_out = run_out(sheet_run)
         return RefreshOut(

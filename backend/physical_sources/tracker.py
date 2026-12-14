@@ -65,9 +65,8 @@ def parse_games(payload: dict) -> list[EditionRow]:
         if not isinstance(game, dict) or not str(game.get("title") or "").strip():
             continue
         formats = game.get("formats") if isinstance(game.get("formats"), dict) else {}
-        releases = (
-            game.get("releases") if isinstance(game.get("releases"), dict) else {}
-        )
+        raw_releases = game.get("releases")
+        releases = raw_releases if isinstance(raw_releases, dict) else {}
         if formats:
             candidates = [
                 _edition(

@@ -5,6 +5,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "migrate_neon.py"
 spec = importlib.util.spec_from_file_location("migrate_neon", SCRIPT)
+assert spec is not None and spec.loader is not None
 script = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(script)
 

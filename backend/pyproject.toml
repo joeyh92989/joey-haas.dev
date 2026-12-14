@@ -79,7 +79,6 @@ reportArgumentType = false
 reportAttributeAccessIssue = false
 reportCallIssue = false
 reportReturnType = false
-reportOptionalMemberAccess = false
 reportOptionalSubscript = false
 reportOptionalOperand = false
 reportOptionalIterable = false

@@ -133,6 +133,7 @@ def test_a_transient_garment_is_in_every_outfit():
     found = found_for(Request(DAY, "weekend", extra=shirt))
     got = closet_rank.validate(answer(found, (["b1", "s1"], "Green and denim.")), found)
     assert ids(got[0]) == ["photo", "b1", "s1"]
+    assert got[0].reason is not None
     assert got[0].reason.startswith("Built around the green shirt from your photo.")
 
 
@@ -397,6 +398,7 @@ def test_a_never_for_occasion_alone_has_no_day_clause():
 def test_the_turned_down_line_is_capped_at_eight_newest_first():
     entries = [("not_today", f"piece {i}", None) for i in range(12)]
     line = closet_rank.turned_down_line(entries)
+    assert line is not None
     assert line.count("(not today)") == 8
     assert "piece 7 " in line and "piece 8" not in line  # pyright: ignore[reportOperatorIssue]
 
@@ -413,6 +415,7 @@ def test_never_for_occasion_entries_are_capped_apart_from_the_day_ones():
         ("never_for_occasion", f"never {i}", "office") for i in range(10)
     ]
     line = closet_rank.turned_down_line(entries)
+    assert line is not None
     day, never = line.split("; never for office: ")
     assert day.count("(not today)") == 8 and "day 8" not in day
     assert never.count("never ") == 8 and "never 8" not in never

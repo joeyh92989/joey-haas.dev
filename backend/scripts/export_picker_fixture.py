@@ -278,6 +278,8 @@ def _database_url() -> str:
     spec = importlib.util.spec_from_file_location(
         "migrate_neon", BACKEND / "scripts" / "migrate_neon.py"
     )
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load scripts/migrate_neon.py")
     migrate_neon = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migrate_neon)
     env = migrate_neon.main_checkout_env()
@@ -303,6 +305,8 @@ async def run(dry_run: bool, public_only: bool, coverage: int | None = None) -> 
         spec = importlib.util.spec_from_file_location(
             "facet_coverage", BACKEND / "scripts" / "facet_coverage.py"
         )
+        if spec is None or spec.loader is None:
+            raise ImportError("cannot load scripts/facet_coverage.py")
         facet_coverage = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(facet_coverage)
         clear = anonymise(rows, runs, datetime.now(UTC).date(), key=None)
@@ -315,7 +319,7 @@ async def run(dry_run: bool, public_only: bool, coverage: int | None = None) -> 
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="print counts only")
     parser.add_argument("--public-only", action="store_true", help="public rows only")
     parser.add_argument(

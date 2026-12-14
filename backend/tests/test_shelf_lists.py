@@ -269,7 +269,9 @@ async def test_entries_go_with_their_list_or_item(sessionmaker_for_test):
 
 
 async def test_public_payloads_hold_no_smoke_private_key(sessionmaker_for_test):
-    pattern = re.search(r"PRIVATE_KEYS='([^']*)'", SMOKE.read_text()).group(1)
+    keys = re.search(r"PRIVATE_KEYS='([^']*)'", SMOKE.read_text())
+    assert keys is not None
+    pattern = keys.group(1)
     one, two = await _items(
         sessionmaker_for_test, ("One", True, "c"), ("Two", True, "d")
     )

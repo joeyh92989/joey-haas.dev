@@ -36,6 +36,7 @@ def source_strings() -> set[tuple[str, str, str]]:
     ):
         for game in _igdb_games(json.loads((FIXTURES / f"{name}.json").read_text())):
             for kind in IGDB_KINDS:
+                assert game is not None
                 found |= {("igdb", kind, v) for v in _names(game.get(kind))}
     movie = json.loads((FIXTURES / "tmdb_movie.json").read_text())
     found |= {("tmdb", "genres", v) for v in _names(movie.get("genres"))}
@@ -196,6 +197,7 @@ def test_the_coverage_script_reads_the_export_and_applies_its_floor():
 
     path = Path(__file__).resolve().parent.parent / "scripts" / "facet_coverage.py"
     spec = importlib.util.spec_from_file_location("facet_coverage", path)
+    assert spec is not None and spec.loader is not None
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
     body = {

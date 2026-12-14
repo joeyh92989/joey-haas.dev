@@ -168,7 +168,11 @@ def parse_release(text: str | None) -> tuple[date | None, str | None, str | None
     for anchor in RELEASE_ANCHORS.finditer(flat):
         window = flat[anchor.end() : anchor.end() + ANCHOR_WINDOW].lstrip(" :")
         value, precision, phrase = find_date(window)
-        if value is not None and window.lower().startswith(phrase.lower()):
+        if (
+            value is not None
+            and phrase is not None
+            and window.lower().startswith(phrase.lower())
+        ):
             return value, precision, f"{anchor.group(0)} {phrase}".strip()
     return None, None, None
 

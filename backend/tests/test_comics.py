@@ -336,7 +336,8 @@ def test_next_issue_ignores_uncounted_numbers():
             Issue("73", store_date=date(2026, 11, 25)),
         ),
     )
-    assert next_issue(s, TODAY).number == "73"
+    upcoming = next_issue(s, TODAY)
+    assert upcoming is not None and upcoming.number == "73"
 
 
 # --- Pull list --------------------------------------------------------------

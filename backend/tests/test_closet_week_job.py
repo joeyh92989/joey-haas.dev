@@ -377,6 +377,7 @@ async def test_a_quick_plan_records_the_model_that_answered(sessionmaker_for_tes
             self.calls = 0
 
         async def complete_json(self, prompt, schema, images=None, *, trace=None, **_):
+            assert trace is not None
             trace.answered_by = MODEL
             return choose(
                 (

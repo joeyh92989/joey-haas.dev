@@ -168,7 +168,7 @@ async def disagreements(session) -> list[Disagreement]:
     found = []
     for item in items:
         note = item_note(item_view(item), editions.get(_igdb_id(item), []))
-        if note.agrees is False:
+        if note.agrees is False and note.edition is not None:
             found.append(
                 Disagreement(
                     item_id=str(item.id),

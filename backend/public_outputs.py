@@ -366,6 +366,8 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
     today = now.astimezone(UTC).date()
     inputs = await load_public_next_inputs(session, now)
     store = inputs.store
+    if store is None:  # load_public_next_inputs defaults to store=True
+        raise RuntimeError("public next inputs were loaded without the store")
     data = store.data
     # The games in hand, first: a Continue card leads Tonight, so its game
     # is neither a pick nor Up next (it is already the answer to "tonight").

@@ -100,6 +100,7 @@ async def test_the_loader_gives_what_the_separate_loaders_gave(sessionmaker_for_
         old_picks = await _old_public_inputs(session, NOW)
         old_times = await catalogue_times(session)
     store = inputs.store
+    assert store is not None
     assert [c.payload.id for c in store.data.candidates] == [
         c.payload.id for c in old_next.candidates
     ]
@@ -129,6 +130,7 @@ async def test_no_private_row_is_inside_the_loader(sessionmaker_for_test):
     async with sessionmaker_for_test() as session:
         inputs = await load_public_next_inputs(session, NOW)
     store = inputs.store
+    assert store is not None
     held = [
         *inputs.picks.rows.values(),
         *store.data.public_games,

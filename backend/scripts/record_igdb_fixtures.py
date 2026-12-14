@@ -186,7 +186,7 @@ async def _record(source: IgdbSource, game_ids: list[int]) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument(
         "game_ids",
         nargs="*",

@@ -458,10 +458,11 @@ def _seed_garment(
     row.status = GarmentStatus.UNTAGGED
     row.tag_source = None
     row.color_source = GarmentColorSource.VENDOR if row.color_name else None
-    snapshot = seed.get("row") if isinstance(seed.get("row"), dict) else {}
+    seed_row = seed.get("row")
+    snapshot = seed_row if isinstance(seed_row, dict) else {}
     if payload.get("link"):
         # The size is the piece's own: the stored row rebuilds the same key.
-        snapshot = {**snapshot, "size": payload.get("size")}  # pyright: ignore[reportGeneralTypeIssues]
+        snapshot = {**snapshot, "size": payload.get("size")}
     named = snapshot.get("name") or snapshot.get("title")
     product = GarmentProduct(
         garment_id=row.id,

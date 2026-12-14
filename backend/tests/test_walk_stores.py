@@ -16,6 +16,7 @@ from models import CatalogueRun, StoreListing
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "walk_stores.py"
 spec = importlib.util.spec_from_file_location("walk_stores", SCRIPT)
+assert spec is not None and spec.loader is not None
 walk_stores = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(walk_stores)
 

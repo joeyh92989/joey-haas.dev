@@ -519,6 +519,9 @@ class WoreIn(BaseModel):
 def _piece(
     row: Garment, last_worn: date | None, wears_30: int, dirty: bool = False
 ) -> closet.Piece:
+    if row.category is None:
+        # The closet query reads tagged garments only; a bare read raised here.
+        raise ValueError("garment has no category")
     category = row.category.value
     return closet.Piece(
         id=str(row.id),
@@ -3353,10 +3356,8 @@ def create_closet_today_router(
                 and kept.state == OutfitPlanState.PROJECTED
                 and kept.body.get("picked_by") == "full"
             )
-            if (
-                redo
-                or full
-                or (kept is not None and kept.state != OutfitPlanState.PROJECTED)
+            if kept is not None and (
+                redo or full or kept.state != OutfitPlanState.PROJECTED
             ):
                 # The week job's full pick (#560) is kept as a pinned row is:
                 # re-planning it with the quick model would overwrite it, and a

@@ -47,12 +47,15 @@ def _saga(*numbers: int) -> list[dict]:
 
 def test_parse_reprint_reads_name_year_number():
     parsed = parse_reprint("Saga (2012) #1")
+    assert parsed is not None
     assert (parsed.series_name, parsed.year, parsed.number) == ("Saga", 2012, 1)
 
 
 def test_parse_reprint_keeps_a_type_suffix_in_the_name_and_a_odd_number_raw():
-    assert parse_reprint("Saga TPB (2012) #1").series_name == "Saga TPB"
+    tpb = parse_reprint("Saga TPB (2012) #1")
+    assert tpb is not None and tpb.series_name == "Saga TPB"
     odd = parse_reprint("X-Men (1991) #1AU")
+    assert odd is not None
     assert (odd.number, odd.raw_number) == (None, "1AU")
 
 
@@ -215,6 +218,7 @@ async def test_fetch_issue_maps_the_saga_trade(monkeypatch):
     )
     issue = await _client().fetch_issue(52773)
     assert seen[0]["url"] == "https://metron.cloud/api/issue/52773/"
+    assert issue is not None
     assert (issue.isbn, issue.pages, issue.title) == (
         "9781607066019",
         160,
@@ -329,4 +333,5 @@ async def test_resource_url_is_kept_only_on_metron_cloud(monkeypatch, url, kept)
     payload = {**_fixture("metron_saga_tpb_issue.json"), "resource_url": url}
     _patch_http(monkeypatch, [_Response(200, payload)])
     issue = await _client().fetch_issue(52773)
+    assert issue is not None
     assert issue.resource_url == (url if kept else None)

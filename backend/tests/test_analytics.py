@@ -154,11 +154,15 @@ def test_a_path_that_is_not_a_public_route_is_dropped(path):
 
 
 def test_a_referrer_is_a_lower_case_hostname_direct_or_absent():
-    assert normalise(body(ref="News.YCombinator.com")).ref == "news.ycombinator.com"
-    assert normalise(body(ref="")).ref == ""
+    named = normalise(body(ref="News.YCombinator.com"))
+    assert named is not None and named.ref == "news.ycombinator.com"
+    blank = normalise(body(ref=""))
+    assert blank is not None and blank.ref == ""
     # A later view of the visit sends null, or no ref at all.
-    assert normalise(body(ref=None)).ref is None
-    assert normalise(b'{"path": "/", "device": "desktop"}').ref is None
+    null = normalise(body(ref=None))
+    assert null is not None and null.ref is None
+    absent = normalise(b'{"path": "/", "device": "desktop"}')
+    assert absent is not None and absent.ref is None
     for bad in ("https://x.com/", "x.com/path", "a b", "x" * 101, 7, "<script>"):
         assert normalise(body(ref=bad)) is None, bad
 

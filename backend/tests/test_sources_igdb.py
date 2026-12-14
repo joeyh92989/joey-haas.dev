@@ -92,6 +92,7 @@ def test_detail_maps_onto_a_source_detail():
     # creator is the developer, not the publisher: Annapurna published Outer
     # Wilds, Mobius Digital made it.
     assert detail.creator == "Mobius Digital"
+    assert detail.cover_url is not None
     assert detail.cover_url.startswith(
         "https://images.igdb.com/igdb/image/upload/t_cover_big/"
     )
@@ -540,6 +541,7 @@ def test_the_fixture_recorder_asks_for_the_same_fields():
         "record_igdb_fixtures",
         Path(__file__).parent.parent / "scripts" / "record_igdb_fixtures.py",
     )
+    assert spec is not None and spec.loader is not None
     recorder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(recorder)
     assert recorder.GAME_FIELDS == FIELDS

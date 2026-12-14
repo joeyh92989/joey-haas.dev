@@ -36,6 +36,7 @@ def test_normalize_folds_accents(title, expected):
 def test_an_unambiguous_match_is_exact():
     match = best_match("Inscryption", None, [r("1", "Inscryption"), r("2", "Cryptid")])
     assert match.confidence is Confidence.EXACT
+    assert match.result is not None
     assert match.result.external_id == "1"
 
 
@@ -58,6 +59,7 @@ def test_year_filters_candidates_before_ranking():
     # before ranking is what keeps the margin meaningful.
     match = best_match("Dune", 2021, [r("1", "Dune", 1984), r("2", "Dune", 2021)])
     assert match.confidence is Confidence.EXACT
+    assert match.result is not None
     assert match.result.external_id == "2"
 
 
@@ -65,6 +67,7 @@ def test_year_tolerance_allows_a_year_of_drift():
     # Release years disagree across sources routinely: festival versus general
     # release, regional publication dates, a board game's print run.
     match = best_match("Dune", 2020, [r("2", "Dune", 2021)])
+    assert match.result is not None
     assert match.result.external_id == "2"
 
 
@@ -107,6 +110,7 @@ def test_a_tie_keeps_the_source_ordering():
     match = best_match(
         "The Thing", None, [r("1091", "The Thing", 1982), r("83533", "The Thing", 2011)]
     )
+    assert match.result is not None
     assert match.result.external_id == "1091"
     assert match.confidence is Confidence.UNCERTAIN
 
@@ -118,4 +122,5 @@ def test_a_tie_still_prefers_the_better_scoring_candidate_over_order():
         None,
         [r("1", "Gloomhaven: Jaws of the Lion"), r("2", "Gloomhaven")],
     )
+    assert match.result is not None
     assert match.result.external_id == "2"

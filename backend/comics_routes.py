@@ -576,6 +576,7 @@ def create_comics_router(
                             != OwnedFormat.NONE,
                         }
                         for row in week.rows
+                        if row.issue.store_date is not None
                     ],
                 }
                 for week in listing.weeks
@@ -946,6 +947,8 @@ def create_comics_router(
                 stopped = "no model"
         started = _monotonic()
         for row_id in queue[:allowed] if provider is not None else ():
+            if provider is None:  # the loop above only runs with a provider
+                break
             if _monotonic() - started >= TAG_RUN_SECONDS:
                 stopped = "time"
                 break
@@ -1819,7 +1822,11 @@ def create_comics_router(
             plan.append(
                 (
                     row,
-                    row.source if unchanged else "metron" if fresh_metron else "typed",
+                    row.source
+                    if row is not None and unchanged
+                    else "metron"
+                    if fresh_metron
+                    else "typed",
                 )
             )
         if body.kind != volume.kind:

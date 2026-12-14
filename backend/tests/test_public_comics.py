@@ -388,6 +388,7 @@ async def test_the_item_page_carries_the_comic_block(sessionmaker_for_test):
     assert comic["issue_count"] == 75
     assert comic["read_to"] == 30
     assert comic["read_next"] == 31
+    assert saga.shelf_format is not None
     assert comic["shelf_format"] == saga.shelf_format.value
 
 

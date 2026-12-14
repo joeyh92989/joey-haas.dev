@@ -269,8 +269,10 @@ def test_the_copy_picks_its_edition_by_cart_id_then_format():
         edition("code_in_box", region="EUR"),
     ]
     by_cart = item_note(item(None, None, cart_id="LP-AAMBA-EUR-0", region="EUR"), rows)
+    assert by_cart.edition is not None
     assert by_cart.edition.physical_format == "game_key_card"
     by_format = item_note(item("code_in_box", "manual", region="EUR"), rows)
+    assert by_format.edition is not None
     assert (by_format.agrees, by_format.edition.physical_format) == (
         True,
         "code_in_box",
