@@ -112,3 +112,24 @@ checked against the code (paths above) before acceptance.
 | 8 | Important | no control below 1024 px or on touch | accepted: `LampToggle` on all viewports |
 | 9 | Important | `aria-pressed` switch inside the zoom `<nav>` | accepted: toggle outside the rail (departs from D1's "rail button", recorded) |
 | 10 | Minor | click clears hover; READMEs and content not listed | accepted |
+
+Gate: final review (B-tier) · `gemini-4-neon-high` · verdict **fix first**. G1 was checked against `Shelf3D.jsx` before
+acceptance; fixes in 0bfd5715.
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| 1 | Critical | Zoomed desktop's Back bar (`left-3 top-3 z-10`) covers the toggle | accepted: while zoomed the toggle renders inside the Back bar (my call), one copy only; page test and e2e at `?at=n64` |
+| 2 | Important | A theme flip while unset fades at the new theme's levels | accepted: the fade snaps on a theme change; only a toggle fades |
+| 3 | Important | Unclamped `delta` skips or snaps the fade after a pause | accepted: step clamped to `min(delta, 0.05)` |
+| 4 | Important | `RoomScene` `lampOn = false` default defeats the theme fallback; dead lamp proxy without `onLamp` | accepted |
+| 5 | Important | Two Shelf3DLamp tests can't tell override from theme-following | accepted: rewritten to discriminate |
+| 6 | Important | No test of RoomScene → RoomMotion/HitProxies wiring or HitProxies' ref stability | accepted |
+| 7 | Important | `LAMP_LIGHT_ON` tuned on the low tier only | resolved: the Opus review shot `?quality=high` (bloom threshold 1.5; bulb ≈1.59 just crosses, halo matches dark-on) |
+| 8 | Minor | e2e accepts either initial `aria-pressed` | accepted: dark load starts `true` |
+| 9 | Minor | `onAction` not dispatched by id | accepted |
+| 10 | Minor | RoomMotion rig lacks the prop group | accepted |
+
+Not changed: the off bulb's `max(0.5, …)` clamp is the pre-existing look.
+
+Opus whole-branch review (stands in for /code-review): approve, 6 Minor; #1, #3, #4 and #5 (changelog wording) fixed in
+0bfd5715, #2 (peach washes lighter on high) and #6 (Shelf3D re-renders on a theme flip) noted.
