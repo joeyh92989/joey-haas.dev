@@ -1032,6 +1032,29 @@ async def test_make_week_reports_a_row_worn_while_its_delete_was_declined(
     assert days[1]["plan"]["lead"] is None
 
 
+async def test_a_day_worn_after_the_load_is_counted_for_the_days_after_it(
+    sessionmaker_for_test, monkeypatch
+):
+    """#1123: a day the store declined because it was worn after the snapshot
+    is not in the snapshot's wears; the later days of the run must still avoid
+    its top."""
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 3)
+
+    async def wore():
+        await wear_it(sessionmaker_for_test, 1)
+
+    after_load(monkeypatch, wore)
+    async with edit_client(sessionmaker_for_test) as client:
+        assert (await week(client, 0, 3)).status_code == 200
+    worn = await row_on(sessionmaker_for_test, 1)
+    after = await row_on(sessionmaker_for_test, 2)
+    assert worn is not None and worn.state == OutfitPlanState.WORN
+    assert after is not None
+    assert tops_of(after.body) != tops_of(worn.body)
+
+
 @pytest.mark.parametrize("mode", ["replace", "fill", "redo"])
 async def test_the_snapshot_holds_the_rows_the_run_wrote(
     sessionmaker_for_test, monkeypatch, mode

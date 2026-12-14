@@ -114,7 +114,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from fastapi import (
     APIRouter,
@@ -129,6 +129,7 @@ from fastapi import (
 from pydantic import BaseModel, Field
 from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.elements import ColumnElement
@@ -1878,7 +1879,7 @@ def create_closet_today_router(
                 )
             )
             await session.commit()
-            if gone.rowcount == 0:  # type: ignore[attr-defined]
+            if cast(CursorResult[Any], gone).rowcount == 0:
                 current = await session.get(
                     OutfitPlan, (day, occasion, bike), populate_existing=True
                 )
@@ -2182,6 +2183,7 @@ def create_closet_today_router(
         days: int,
         mode: str = "replace",
         rekeyed: bool = False,
+        used: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Plan `start .. start + days - 1` with the rule picks only. Days
         from today to before `start` with a stored, unworn plan seed the projection
@@ -2210,6 +2212,8 @@ def create_closet_today_router(
             session, start, start + timedelta(days=max(days - 1, 6))
         )
         profile = snapshot.profile
+        if used is not None:
+            used["profile"] = profile  # the profile this run planned from
         window = _window(profile)
 
         async def row_for(day: date) -> OutfitPlan | None:
@@ -2238,6 +2242,28 @@ def create_closet_today_router(
             history.append(seeded)
             if row.state != OutfitPlanState.WORN:  # worn: in `wears` already
                 projection.append(seeded)
+
+        async def adopt(day: date, occasion: str, bike: bool) -> OutfitPlan | None:
+            """A row that changed after the snapshot (a wore, a pin) and that
+            a write was declined for: read it again, put it in the snapshot,
+            and count its day for the days after it, as the snapshot's own
+            rows are counted (a row worn since is not in its wears) (#1123).
+            None when the row is gone."""
+            current = await session.get(
+                OutfitPlan, (day, occasion, bike), populate_existing=True
+            )
+            if current is None:
+                snapshot.drop_plan((day, occasion, bike))
+                return None
+            snapshot.set_plan(current)
+            mine, _ = await _body_day(session, day, dict(current.body), snapshot)
+            if mine is not None:
+                history.append(mine)
+                if current.state in (OutfitPlanState.WORN, OutfitPlanState.PINNED):
+                    projection.append(mine)
+                if rekeyed and current.state == OutfitPlanState.PINNED:
+                    changed.append(mine)
+            return current
 
         async def kept(row: OutfitPlan | None) -> bool:
             """A pinned or worn row the run keeps. A pinned one naming a piece
@@ -2388,15 +2414,14 @@ def create_closet_today_router(
                     stored_row = await store(session, body, skip_worn=True)
                     if stored_row is None:
                         # Worn since the snapshot: the wear record is the day.
-                        worn_row = await session.get(OutfitPlan, (day, occasion, bike))
-                        assert worn_row is not None
-                        snapshot.set_plan(worn_row)
-                        state = worn_row.state
-                        body = dict(worn_row.body)
-                        notes = list(body.get("notes") or [])
-                        worn_day, _ = await _body_day(session, day, body, snapshot)
-                        if worn_day is not None:
-                            history.append(worn_day)  # worn: in `wears` already
+                        worn_row = await adopt(day, occasion, bike)
+                        if worn_row is None:  # gone since: no plan
+                            state = OutfitPlanState.PROJECTED
+                            body = {**body, "lead": None}
+                        else:
+                            state = worn_row.state
+                            body = dict(worn_row.body)
+                            notes = list(body.get("notes") or [])
                     else:
                         snapshot.set_plan(stored_row)
                         if (
@@ -2425,10 +2450,7 @@ def create_closet_today_router(
                         state = spared.state
                         body = dict(spared.body)
                         notes = list(body.get("notes") or [])
-                        if state == OutfitPlanState.WORN:
-                            worn_day, _ = await _body_day(session, day, body, snapshot)
-                            if worn_day is not None:
-                                history.append(worn_day)  # worn: in `wears` already
+                        await adopt(day, occasion, bike)
             out.append(
                 {
                     "day": day,
@@ -2562,8 +2584,12 @@ def create_closet_today_router(
                 session.expire_all()
             elif stored_row is None:
                 # Worn since the snapshot: the wear record stays, not moved.
-                worn_row = await session.get(OutfitPlan, (current, occasion, bike))
-                if worn_row is not None:
+                worn_row = await session.get(
+                    OutfitPlan, (current, occasion, bike), populate_existing=True
+                )
+                if worn_row is None:
+                    snapshot.drop_plan((current, occasion, bike))
+                else:
                     snapshot.set_plan(worn_row)
                 continue
             else:
@@ -2826,18 +2852,28 @@ def create_closet_today_router(
                 break
             if (day, occasion, bike) in sent:
                 continue
-            row = await session.get(OutfitPlan, (day, occasion, bike))
+            # Locked, as `wore` locks it: a wore committing between this read
+            # and the RUNNING write must not get the row a model call (#1123).
+            # Every `continue` below ends the transaction, releasing the lock.
+            row = await session.get(
+                OutfitPlan,
+                (day, occasion, bike),
+                with_for_update=True,
+                populate_existing=True,
+            )
             if row is None:
+                await session.rollback()
                 continue  # deleted since the list was read
-            await session.refresh(row)
             if (
                 row.queue_state != OutfitPlanQueue.WAITING
                 or row.state != OutfitPlanState.PROJECTED
             ):
+                await session.rollback()
                 continue  # pinned, worn or changed since the list was read
             if (day, occasion, bike) != target and not await _current(
                 session, profile, [(day, occasion, bike)]
             ):
+                await session.rollback()
                 continue  # an override made it nobody's day meanwhile
             sent.add((day, occasion, bike))
             row.queue_state = OutfitPlanQueue.RUNNING
@@ -2900,7 +2936,7 @@ def create_closet_today_router(
                 calls += 1
                 if await store(session, plan, auto=True):
                     result["ranked"] += 1
-                else:  # pinned or worn while it ran: the owner's row stays
+                else:  # defensive: the row is locked, so it cannot have changed
                     await session.refresh(row)
                     if row.queue_state == OutfitPlanQueue.RUNNING:
                         row.queue_state = OutfitPlanQueue.NONE
@@ -4114,13 +4150,13 @@ def create_closet_today_router(
         summary["note"] = None
         # The rule week is the base: `fill` keeps pinned, worn and valid stored
         # days, so a failed call leaves exactly the week the queue drains.
-        week = await make_week(session, start, closet_week.WEEK_DAYS, "fill")
-        # One profile from end to end (#1123): the snapshot read it again,
-        # and the week's keys came from that read. A weekly-pattern PATCH
-        # between the two reads would make `_current` call those days stale.
-        # The snapshot loaded it with `populate_existing`, so this is the
-        # same row, from the identity map.
-        profile = profile_out(await load_profile(session))
+        used: dict[str, Any] = {}
+        week = await make_week(session, start, closet_week.WEEK_DAYS, "fill", used=used)
+        # One profile from end to end (#1123): the week's keys came from the
+        # snapshot's profile, so ranking and the weather check use that one,
+        # not the read at the top of the job. A weekly-pattern PATCH between
+        # the two reads would make `_current` call those days stale.
+        profile = used["profile"]
         keys = [
             (entry["day"], entry["occasion"], entry["bike"])
             for entry in week["days"]

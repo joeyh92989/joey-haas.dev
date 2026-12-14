@@ -459,6 +459,13 @@ async def _pause_in_the_plan(monkeypatch):
     return entered, release
 
 
+async def _settle(task) -> None:
+    """Leave no background request behind a failed paused test."""
+    if not task.done():
+        task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+
+
 async def _pack_by_id(factory, garment_id: str) -> None:
     async with factory() as session:
         garment = await session.get(Garment, uuid.UUID(garment_id))
@@ -481,15 +488,19 @@ async def _unpin_replan_with_a_wore(factory, monkeypatch, *, pack_everything: bo
         await _pack_by_id(factory, lead_top)
         entered, release = await _pause_in_the_plan(monkeypatch)
         today_call = asyncio.create_task(client.get("/api/closet/today"))
-        await asyncio.wait_for(entered.wait(), 5)
-        body = _wore_body(ids)
-        body["garments"][0]["id"] = pick
-        worn = await client.post("/api/closet/wore", json=body)
-        assert worn.status_code == 201
-        if pack_everything:
-            await pack_all(factory, ids)
-        release.set()
-        today = await today_call
+        try:
+            await asyncio.wait_for(entered.wait(), 5)
+            body = _wore_body(ids)
+            body["garments"][0]["id"] = pick
+            worn = await client.post("/api/closet/wore", json=body)
+            assert worn.status_code == 201
+            if pack_everything:
+                await pack_all(factory, ids)
+            release.set()
+            today = await today_call
+        finally:
+            release.set()
+            await _settle(today_call)
     return pinned, body, today
 
 
@@ -566,6 +577,9 @@ async def test_store_skip_worn_spares_a_row_that_went_worn_after_its_read(
     row = await _today_row(sessionmaker_for_test)
     assert row.state == OutfitPlanState.WORN
     assert row.body == worn_body
+    day = replanned.json()["days"][0]
+    assert day["state"] == "worn"
+    assert day["plan"] == row.body
 
 
 class _PausingProvider(FakeProvider):
@@ -582,19 +596,65 @@ class _PausingProvider(FakeProvider):
         raise LLMError("The model did not answer")
 
 
-async def _any_backend_waits_on_a_lock(factory) -> None:
+async def _until_waiting_on_a_plan_lock(factory, task) -> None:
+    """Wait until `task` is done or a backend waits on a lock in a statement on
+    `outfit_plans`; fail when neither happens."""
     for _ in range(200):
+        if task.done():
+            return
         async with factory() as session:
             waiting = await session.scalar(
                 text(
                     "SELECT count(*) FROM pg_stat_activity WHERE datname ="
                     " current_database() AND wait_event_type = 'Lock'"
+                    " AND query LIKE '%outfit_plans%'"
                 )
             )
         if waiting:
             return
         await asyncio.sleep(0.05)
-    raise AssertionError("no request waited on the row lock")
+    raise AssertionError("the request neither finished nor waited on a plan lock")
+
+
+async def _lock_today_as_worn(session) -> None:
+    """What a Wore this does before it commits: lock today's row, mark it worn."""
+    row = await session.scalar(
+        select(OutfitPlan).where(OutfitPlan.day == DAY_TODAY).with_for_update()
+    )
+    assert row is not None
+    row.body = {**row.body, "worn_garments": ["a-wore"]}
+    row.state = OutfitPlanState.WORN
+    await session.flush()
+
+
+async def test_a_wore_before_the_queue_write_gets_no_model_call(
+    sessionmaker_for_test,
+):
+    """The drain's read before its call is locked too: a wore committing
+    between that read and the RUNNING write used to leave the worn row a model
+    call and a budget slot."""
+    await seed_week(sessionmaker_for_test)
+    provider = FakeProvider()
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+    async with (
+        client_for(sessionmaker_for_test, provider) as client,
+        sessionmaker_for_test() as wore,  # a wore, mid-transaction
+    ):
+        await _lock_today_as_worn(wore)
+        drain = asyncio.create_task(client.post("/api/closet/plans/queue/run"))
+        try:
+            await _until_waiting_on_a_plan_lock(sessionmaker_for_test, drain)
+            await wore.commit()
+            result = await drain
+        finally:
+            await _settle(drain)
+    assert result.status_code == 200
+    assert provider.calls == []
+    row = await _today_row(sessionmaker_for_test)
+    assert row.state == OutfitPlanState.WORN
+    assert row.queue_state != OutfitPlanQueue.RUNNING
+    assert row.queue_attempts == 0
 
 
 async def test_a_wore_during_a_queue_call_earns_no_strike(sessionmaker_for_test):
@@ -607,64 +667,97 @@ async def test_a_wore_during_a_queue_call_earns_no_strike(sessionmaker_for_test)
         await plan_week(client, 0, 1)
     async with client_for(sessionmaker_for_test, provider) as client:
         drain = asyncio.create_task(client.post("/api/closet/plans/queue/run"))
-        await asyncio.wait_for(provider.entered.wait(), 5)
-        async with sessionmaker_for_test() as wore:  # a wore, mid-transaction
-            row = await wore.scalar(
-                select(OutfitPlan).where(OutfitPlan.day == DAY_TODAY).with_for_update()
-            )
-            assert row is not None
-            row.body = {**row.body, "worn_garments": ["a-wore"]}
-            row.state = OutfitPlanState.WORN
-            await wore.flush()
+        try:
+            await asyncio.wait_for(provider.entered.wait(), 5)
+            async with sessionmaker_for_test() as wore:  # a wore, mid-transaction
+                await _lock_today_as_worn(wore)
+                provider.release.set()
+                await _until_waiting_on_a_plan_lock(sessionmaker_for_test, drain)
+                await wore.commit()
+            result = await drain
+        finally:
             provider.release.set()
-            await _any_backend_waits_on_a_lock(sessionmaker_for_test)
-            await wore.commit()
-        result = await drain
+            await _settle(drain)
     assert result.status_code == 200
+    assert result.json()["struck"] == 0
     row = await _today_row(sessionmaker_for_test)
     assert row.state == OutfitPlanState.WORN
     assert row.queue_state == OutfitPlanQueue.NONE
     assert row.queue_attempts == 0
 
 
-async def test_a_weekly_change_during_the_week_job_does_not_drop_days_from_the_call(
-    sessionmaker_for_test, monkeypatch
-):
-    """A weekly-pattern PATCH lands between the job's profile read and the
-    snapshot's: the week is planned from the new pattern, so the model must be
-    asked about that day, not told it is no longer current."""
-    await seed_week(sessionmaker_for_test)
-    wednesday = WEEK_START + timedelta(days=3)
+async def _week_job_with_a_patch(factory, monkeypatch, *, before_load: bool):
+    """Run the week job with a weekly-pattern PATCH (Wednesday to wfh) landing
+    just before, or just after, the snapshot's load."""
     real = closet_snapshot.load_snapshot
     patched = []
 
-    async def patch_then_load(*args, **kwargs):
-        if not patched:
-            patched.append(1)
-            async with closet_client_for(sessionmaker_for_test) as other:
-                week = ["office", "office", "wfh", "office", "office", "weekend"]
-                week.append("weekend")
-                saved = await other.patch(
-                    "/api/closet/profile", json={"weekly_occasions": week}
-                )
-                assert saved.status_code == 200
-        return await real(*args, **kwargs)
+    async def patch() -> None:
+        patched.append(1)
+        async with closet_client_for(factory) as other:
+            week = ["office", "office", "wfh", "office", "office", "weekend"]
+            week.append("weekend")
+            saved = await other.patch(
+                "/api/closet/profile", json={"weekly_occasions": week}
+            )
+            assert saved.status_code == 200
 
-    monkeypatch.setattr(closet_snapshot, "load_snapshot", patch_then_load)
+    async def load_with_a_patch(*args, **kwargs):
+        if before_load and not patched:
+            await patch()
+        loaded = await real(*args, **kwargs)
+        if not before_load and not patched:
+            await patch()
+        return loaded
+
+    monkeypatch.setattr(closet_snapshot, "load_snapshot", load_with_a_patch)
     provider = WeekProvider()
-    async with week_client(sessionmaker_for_test, provider) as client:
+    async with week_client(factory, provider) as client:
         response = await client.post("/api/closet/jobs/week")
     assert response.status_code == 200
     assert patched
-    (prompt, _, _), *_ = provider.calls
-    assert f"\n{wednesday.isoformat()} (" in prompt
-    # The answer for that day is stored, not counted "changed" and dropped.
-    body = response.json()
-    assert (body["days_full"], body["note"]) == (7, None)
-    async with sessionmaker_for_test() as session:
-        row = await session.scalar(
+    return response.json(), provider
+
+
+async def _wednesday_row(factory, occasion: str) -> OutfitPlan | None:
+    async with factory() as session:
+        return await session.scalar(
             select(OutfitPlan).where(
-                OutfitPlan.day == wednesday, OutfitPlan.occasion == "wfh"
+                OutfitPlan.day == WEEK_START + timedelta(days=3),
+                OutfitPlan.occasion == occasion,
             )
         )
+
+
+async def test_a_weekly_change_during_the_week_job_stores_every_answered_day(
+    sessionmaker_for_test, monkeypatch
+):
+    """A weekly-pattern PATCH lands between the job's profile read and the
+    snapshot's: the week is planned from the new pattern. `days_full` and
+    `note` are the fix: before it, ranking used the old pattern, called that
+    day "changed" and left it rule-planned. (The prompt lists the day either
+    way.)"""
+    await seed_week(sessionmaker_for_test)
+    body, provider = await _week_job_with_a_patch(
+        sessionmaker_for_test, monkeypatch, before_load=True
+    )
+    (prompt, _, _), *_ = provider.calls
+    assert f"\n{(WEEK_START + timedelta(days=3)).isoformat()} (" in prompt
+    assert (body["days_full"], body["note"]) == (7, None)
+    row = await _wednesday_row(sessionmaker_for_test, "wfh")
+    assert row is not None and row.body["ranked_by"] == "model"
+
+
+async def test_a_first_profile_save_after_the_snapshot_does_not_change_the_runs_week(
+    sessionmaker_for_test, monkeypatch
+):
+    """No profile row exists, and the first save lands after the snapshot
+    loaded the defaults: the week was planned from the defaults, so ranking and
+    the weather check must use those, not a second read that finds the save."""
+    await seed_week(sessionmaker_for_test)
+    body, _ = await _week_job_with_a_patch(
+        sessionmaker_for_test, monkeypatch, before_load=False
+    )
+    assert (body["days_full"], body["note"]) == (7, None)
+    row = await _wednesday_row(sessionmaker_for_test, "office")
     assert row is not None and row.body["ranked_by"] == "model"
