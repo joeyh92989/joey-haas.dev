@@ -23,11 +23,26 @@ export const loginUrl = `${API_URL}/api/auth/login`
  * else the status. A 409 from the catalogue means another refresh holds the
  * lock, which is worth saying plainly; a caller whose 409s mean something
  * else (intake's sittings) passes `ownConflicts` to read the detail instead.
+ * A caller whose 409s are the route's own refusal ("not in the closet",
+ * "already answered") passes `conflictFallback`: a 409 then reads the API's
+ * string `detail`, else those words (#1077). Other statuses read as usual.
  *
  * @param {Response} response
- * @param {{ownConflicts?: boolean}} [options]
+ * @param {{ownConflicts?: boolean, conflictFallback?: string}} [options]
  */
-export async function errorMessage(response, { ownConflicts = false } = {}) {
+export async function errorMessage(
+  response,
+  { ownConflicts = false, conflictFallback } = {},
+) {
+  if (response.status === 409 && conflictFallback !== undefined) {
+    try {
+      const body = await response.json()
+      if (typeof body?.detail === 'string') return body.detail
+    } catch {
+      // Not JSON; the caller's words.
+    }
+    return conflictFallback
+  }
   if (response.status === 409 && !ownConflicts) {
     return 'A refresh is already running'
   }

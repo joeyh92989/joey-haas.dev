@@ -328,20 +328,19 @@ export default function AdminItem() {
     try {
       const response = await request()
       if (!response.ok) {
+        const fallback = `Couldn’t change that ${runWords(item?.type).run}.`
+        if (response.status === 409) {
+          setError(await errorMessage(response, { conflictFallback: fallback }))
+          return false
+        }
         const detail =
-          response.status === 404 ||
-          response.status === 409 ||
-          response.status === 422
+          response.status === 404 || response.status === 422
             ? await response
                 .json()
                 .then((payload) => payload?.detail)
                 .catch(() => null)
             : null
-        setError(
-          typeof detail === 'string'
-            ? detail
-            : `Couldn’t change that ${runWords(item?.type).run}.`,
-        )
+        setError(typeof detail === 'string' ? detail : fallback)
         return false
       }
       setItem(await response.json())
@@ -375,16 +374,19 @@ export default function AdminItem() {
       if (!response.ok) {
         // A 409 is the server explaining a rule, such as the favourites
         // cap, in words worth showing. The form keeps the unsaved values.
+        const fallback = 'Couldn’t save those changes.'
+        if (response.status === 409) {
+          setError(await errorMessage(response, { conflictFallback: fallback }))
+          return
+        }
         const detail =
-          response.status === 409 || response.status === 422
+          response.status === 422
             ? await response
                 .json()
                 .then((payload) => payload?.detail)
                 .catch(() => null)
             : null
-        setError(
-          typeof detail === 'string' ? detail : 'Couldn’t save those changes.',
-        )
+        setError(typeof detail === 'string' ? detail : fallback)
         return
       }
       const updated = await response.json()
