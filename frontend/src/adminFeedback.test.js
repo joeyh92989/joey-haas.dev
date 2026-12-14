@@ -38,10 +38,10 @@ const PAGES = readdirSync(dir)
   .map((f) => ({ name: f, text: readFileSync(join(dir, f), 'utf8') }))
 
 // #1030: the components the admin pages render show errors too. Every
-// component (and intake/) that uses role="alert" is read; the public
-// components that do so are listed with the reason they are not admin.
-const PUBLIC_ALERTS = new Set([
-  'components/AccountMenu.jsx', // the visitor's account menu, a public page
+// component (and intake/) that uses role="alert" is read; one with a reason
+// to keep its own error look is listed here with that reason.
+const EXEMPT_ALERTS = new Set([
+  'components/AccountMenu.jsx', // uses its own admin error class (ACCT_ERROR)
   'components/RecommendGame.jsx', // the visitor's recommend form, a public page
 ])
 const componentFiles = (sub) =>
@@ -56,7 +56,7 @@ const COMPONENTS = ['', 'intake']
     name: `components/${f}`,
     text: readFileSync(join(SRC, 'components', f), 'utf8'),
   }))
-  .filter(({ name }) => !PUBLIC_ALERTS.has(name))
+  .filter(({ name }) => !EXEMPT_ALERTS.has(name))
 
 describe('admin feedback and confirmation primitives', () => {
   it('finds a bare alert and a loading line with no role (the guard can fail)', () => {
