@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 249
+---
 # Comic and tag screens: browser check against the mockups (#234)
 
 Status: shipped with this PR. Kind: ui-fix. Mode: auto.

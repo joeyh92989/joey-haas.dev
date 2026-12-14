@@ -1,5 +1,7 @@
 ---
-status: approved
+type: design
+status: done
+pr: 308
 kind: plan
 mode: auto
 ---

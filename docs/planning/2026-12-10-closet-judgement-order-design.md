@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 803
 kind: feature
 mode: auto
 ---

@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 114
 mockups: docs/planning/mockups/2026-11-09-outfit/
 chosen: chosen.html
 shell: d-admin-areas.html

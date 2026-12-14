@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 89
 ---
 
 # Quick play: one move to Playing

@@ -1,5 +1,7 @@
 ---
-status: planned
+type: plan
+status: done
+pr: 150
 topic: comic-series-display
 date: 2026-11-11
 spec: 2026-11-11-comic-series-display-design.md

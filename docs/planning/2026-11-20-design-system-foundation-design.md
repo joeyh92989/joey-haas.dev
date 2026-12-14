@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 526
+epic: 519
+pr: 541
 kind: architectural (build setup), no visible UI
 mode: auto
-issue: "#526, epic #519"
 ---
 
 # Design system foundation: Tailwind v4 and shadcn/ui on main

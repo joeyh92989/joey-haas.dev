@@ -1,3 +1,8 @@
+---
+type: note
+status: done
+pr: 37
+---
 # Site design — a second look now that Spine is most of it (2026-10-05)
 
 Reviewed the live site on 2026-10-05: Home, About, Projects, `/spine`, an

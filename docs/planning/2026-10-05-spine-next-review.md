@@ -1,3 +1,8 @@
+---
+type: review
+status: done
+pr: 37
+---
 # Spine public-surface review — what to expose next, and why it is empty (2026-10-05)
 
 Reviewed `origin/main` at `cf5551d` (Switch 1 catalogue and the store list, #36)

@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 20
+---
 # Tracker Enhancement — Shelf Redesign, Play Next, Discover, Radar
 
 Design spec for the next round of media tracker work: a visual overhaul of the

@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 379
 kind: refactor
 mode: auto
 ---

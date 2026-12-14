@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: chore
 mode: auto

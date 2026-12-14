@@ -1,3 +1,8 @@
+---
+type: plan
+status: done
+pr: 27
+---
 # Registry title keys — Fix Plan
 
 A bug fix to E7c, found on the first production Refresh registry

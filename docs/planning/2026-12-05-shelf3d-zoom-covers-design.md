@@ -1,5 +1,7 @@
 ---
+type: design
 status: superseded
+superseded_by: 2026-12-06-shelf3d-bookcase-design.md
 kind: UI/UX
 mode: auto
 ---

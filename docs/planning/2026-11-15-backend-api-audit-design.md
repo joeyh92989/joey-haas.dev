@@ -1,5 +1,6 @@
 ---
-status: shipped
+type: design
+status: done
 kind: fix
 mode: auto
 ---

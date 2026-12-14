@@ -1,5 +1,7 @@
 ---
-status: planned
+type: plan
+status: done
+pr: 152
 date: 2026-11-11
 topic: llm-fallback-chain
 spec: 2026-11-11-llm-fallback-chain-design.md

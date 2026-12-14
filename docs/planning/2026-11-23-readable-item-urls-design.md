@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 628
+---
 # Readable item URLs (#479)
 
 Backlog batch 7. Part of #468.

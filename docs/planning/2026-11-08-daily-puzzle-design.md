@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 106
 mockups: docs/planning/mockups/2026-11-08-daily-puzzle/
 chosen: c-shelfle.html
 ---

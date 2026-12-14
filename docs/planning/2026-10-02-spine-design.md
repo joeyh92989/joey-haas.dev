@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 35
+---
 # Spine: naming, positioning and site polish — design
 
 Date: 2026-10-02 · Branch: `spine` · Brief: `docs/planning/2026-10-02-spine-brief.md`

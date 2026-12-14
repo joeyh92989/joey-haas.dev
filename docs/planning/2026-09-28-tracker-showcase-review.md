@@ -1,3 +1,8 @@
+---
+type: review
+status: done
+pr: 33
+---
 # Site design review and public-exposure recommendations (2026-09-28)
 
 Reviewed the live site at joey-haas.dev on 2026-09-28 (desktop, dark theme,

@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 25
+---
 # Tracker E7c — Physical Catalogue — Design
 
 Date: 2026-09-23. Parent spec:

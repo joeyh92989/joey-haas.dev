@@ -1,7 +1,10 @@
 ---
-status: proposed
+type: spike-findings
+status: done
+issue: 980
+epic: 960
 kind: spike (decision record, no production code)
-issue: "#980 (epic #960, Backend database, cache, and HTTP performance)"
+issue_note: #980 (epic #960, Backend database, cache, and HTTP performance)
 ---
 
 # Spike: PublicNextCache invalidation and shared public shelf inputs

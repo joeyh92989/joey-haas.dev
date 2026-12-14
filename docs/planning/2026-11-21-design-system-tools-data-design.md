@@ -1,8 +1,10 @@
 ---
+type: design
 status: done
+issue: 534
+epic: 519
 kind: UI (page bodies)
 mode: auto
-issue: "#534, epic #519"
 ---
 
 # Design system: tools and data pages

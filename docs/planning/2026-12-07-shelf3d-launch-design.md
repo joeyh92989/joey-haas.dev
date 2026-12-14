@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 777
 kind: feature
 mode: gated
 ---

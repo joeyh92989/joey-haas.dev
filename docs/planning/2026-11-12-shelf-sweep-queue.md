@@ -1,5 +1,7 @@
 ---
-status: queued
+type: note
+status: done
+pr: 219
 topic: shelf-sweep-queue
 date: 2026-11-12
 source: docs/planning/2026-11-12-shelf-design-sweep.md

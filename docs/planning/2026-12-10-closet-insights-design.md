@@ -1,5 +1,6 @@
 ---
-status: planned
+type: design
+status: done
 kind: feature (admin read routes + admin page), additive migration
 mode: gated
 ---

@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 527
+epic: 519
+pr: 542
 kind: UI (tokens), no component or page restyling
 mode: auto
-issue: "#527, epic #519"
 ---
 
 # Design system tokens, type and theme

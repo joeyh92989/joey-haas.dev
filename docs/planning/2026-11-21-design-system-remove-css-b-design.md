@@ -1,8 +1,12 @@
 ---
-status: planned
+type: design
+status: done
+issue: 536
+epic: 519
+pr: 580
 kind: refactor (delete dead CSS)
 mode: auto
-issue: "#536 slice B, epic #519"
+issue_note: #536 slice B, epic #519
 ---
 
 # Remove the old CSS, slice B: delete the dead rules

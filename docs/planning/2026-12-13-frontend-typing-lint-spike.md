@@ -1,7 +1,10 @@
 ---
-status: proposed
+type: spike-findings
+status: done
+issue: 998
+epic: 964
 kind: spike (decision record, no production code)
-issue: "#998 (epic #964, Engineering standards, static safety, and dead-code cleanup)"
+issue_note: #998 (epic #964, Engineering standards, static safety, and dead-code cleanup)
 ---
 
 # Spike: frontend typing strategy, eslint-plugin-jsx-a11y and knip

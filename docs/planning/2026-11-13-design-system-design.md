@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: docs
 mode: auto (Joey's stops from the shelf sweep run)

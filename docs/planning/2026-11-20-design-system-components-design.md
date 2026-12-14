@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 528
+epic: 519
+pr: 543
 kind: UI (shared components), no page layouts
 mode: auto
-issue: "#528, epic #519"
 ---
 
 # Design system core components

@@ -288,6 +288,20 @@ jobs:
           if [ "$CHECKS" = success ]; then exit 0; fi
           [ "$CHECKS" = skipped ] && [ "$CHANGES" = success ] && [ "$HEAVY" = false ]
 
+  # Planning docs: frontmatter schema, ADR numbering and an up-to-date
+  # docs/planning/INDEX.md (scripts/docs-index.py; stdlib only, no install).
+  # Runs on every PR, docs-only included, since plan PRs are docs-only.
+  # Not a required check (yet). Red: run `python3 scripts/docs-index.py check`
+  # locally; a stale index is fixed by `python3 scripts/docs-index.py write`.
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: docs-index check
+        run: python3 scripts/docs-index.py check
+
   # The shell helpers' own tests, against a fake `gh` (no network, no secrets).
   # Not a required check: read it when scripts/ changes.
   scripts:

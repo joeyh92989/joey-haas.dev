@@ -1,4 +1,5 @@
 ---
+type: design
 status: planned
 kind: feature (read-only admin route + admin UI), plus one bug fix
 mode: gated

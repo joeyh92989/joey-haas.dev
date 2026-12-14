@@ -1,8 +1,9 @@
 ---
+type: design
 status: superseded
+superseded_by: 2026-11-09-recommendation-engine-design.md
 date: 2026-11-09
 topic: live-tonight-picks
-superseded_by: docs/planning/2026-11-09-recommendation-engine-design.md
 ---
 
 > **Folded into the recommendation engine design (2026-11-09).** The review

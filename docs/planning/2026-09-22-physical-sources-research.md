@@ -1,3 +1,8 @@
+---
+type: note
+status: done
+pr: 20
+---
 # Physical-Release Data Sources — stores, Game-Key Card detection, N64
 
 Research conducted 2026-09-22 for the physical-first revision of the tracker

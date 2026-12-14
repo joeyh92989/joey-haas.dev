@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 535
+epic: 519
+pr: 569
 kind: UI (admin shell, first slice of #535)
 mode: auto
-issue: "#535, epic #519"
 ---
 
 # Design system: admin shell (slice 1 of #535)

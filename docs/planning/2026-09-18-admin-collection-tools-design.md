@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 18
+---
 # Admin Collection Tools — Publish, Edit, Cover Art
 
 Design spec for making the imported collection actually manageable: publishing

@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 29
+---
 # Tracker E8c — Radar — Design
 
 Parent spec: `docs/planning/2026-09-22-tracker-enhancement-design.md` §8

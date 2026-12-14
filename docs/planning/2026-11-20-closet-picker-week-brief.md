@@ -1,3 +1,7 @@
+---
+type: brief
+status: planned
+---
 # Closet: a picker that can't starve, per-piece feedback, and a week view (brief)
 
 Date: 2026-11-20 · Repo: joey-haas.dev · Reviewed against `main` at `78c40c94`

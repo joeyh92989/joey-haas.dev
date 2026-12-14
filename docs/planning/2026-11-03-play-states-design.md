@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 88
 mockups: docs/planning/mockups/2026-11-03-play-states/
 chosen: chosen.html
 ---

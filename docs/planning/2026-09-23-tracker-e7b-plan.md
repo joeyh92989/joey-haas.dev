@@ -1,3 +1,8 @@
+---
+type: plan
+status: done
+pr: 22
+---
 # Tracker E7b — Metadata Depth and the Copy Fields — Implementation Plan
 
 Spec: `docs/planning/2026-09-23-tracker-e7b-design.md` (the spec wins over

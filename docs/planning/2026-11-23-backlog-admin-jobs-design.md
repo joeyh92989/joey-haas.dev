@@ -1,8 +1,12 @@
 ---
-status: planned
+type: design
+status: done
+issue: [488, 492]
+epic: 366
+pr: 616
 kind: UI fix (admin Jobs in one place, readable rows, steady navigation)
 mode: auto
-issue: "#488, #492 (epic #366, batch 3)"
+issue_note: #488, #492 (epic #366, batch 3)
 ---
 
 # Backlog batch 3: admin Jobs in one place, with purpose and run times

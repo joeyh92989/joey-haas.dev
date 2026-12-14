@@ -1,8 +1,9 @@
 ---
-status: shipped
+type: design
+status: done
+issue: 224
 kind: ui-fix
 mode: auto
-issue: 224
 ---
 
 # Item page while the API is cold

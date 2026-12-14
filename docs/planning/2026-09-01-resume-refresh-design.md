@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 11
+---
 # Resume refresh — site copy and About page
 
 Date: 2026-09-01

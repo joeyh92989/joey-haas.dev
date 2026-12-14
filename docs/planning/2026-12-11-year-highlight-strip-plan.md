@@ -1,4 +1,5 @@
 ---
+type: plan
 status: done
 kind: UI / UX (public page, snapshot data only)
 mode: auto

@@ -1,3 +1,8 @@
+---
+type: plan
+status: done
+pr: 20
+---
 # Tracker Enhancement E7a — Shelf & Showcase — Implementation Plan
 
 Spec: `docs/planning/2026-09-22-tracker-enhancement-design.md`, §4 and §9.

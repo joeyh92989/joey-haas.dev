@@ -1,4 +1,5 @@
 ---
+type: plan
 status: done
 kind: feature (pure logic, no UI)
 mode: auto

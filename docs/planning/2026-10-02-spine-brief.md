@@ -1,3 +1,8 @@
+---
+type: brief
+status: done
+pr: 35
+---
 # Brief for Claude Code — Spine: naming, positioning and site polish (paste as the opening prompt)
 
 We're starting a short phase called **Spine**. The tracker is now the bulk of the engineering on this site and sits in the top nav, but it goes by three names (nav "Collection", Projects "Media Collection", Home "What I'm playing"), nothing on its page says it is something I built, and the Projects card is one dense paragraph. This phase gives it one name, says plainly what it is everywhere it appears, publishes the "how it works" post the showcase phase deferred, and tidies the site-wide things a hiring manager notices (page titles, meta, footer).

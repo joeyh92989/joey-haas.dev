@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 78
+---
 # Shopify walk on the nightly runner — design
 
 Date: 2026-10-22. Follows #76 (429 diagnostics) and #77 (wait out a 60s

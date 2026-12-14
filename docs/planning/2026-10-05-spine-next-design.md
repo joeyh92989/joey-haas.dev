@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 37
+---
 # Spine Next — Design
 
 Input: `docs/planning/2026-10-05-spine-next-brief.md` (scope, items 1–23),

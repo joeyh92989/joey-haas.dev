@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 465
 kind: ui + feature
 mode: auto
 ---

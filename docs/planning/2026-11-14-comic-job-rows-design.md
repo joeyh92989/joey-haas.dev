@@ -1,8 +1,9 @@
 ---
-status: shipped
+type: design
+status: done
+issue: 230
 kind: feature
 mode: auto
-issue: 230
 ---
 
 # Jobs rows for the comics refresh and comic tags

@@ -24,3 +24,5 @@ assignees: ''
 ## Notes
 
 <!-- Prior art, links, constraints discovered while writing this up. -->
+
+Plan: <!-- docs/planning/<date>-<topic>-design.md once one exists -->

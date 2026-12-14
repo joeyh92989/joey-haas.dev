@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: UI / UX + feature + architectural (routes change)
 mode: auto

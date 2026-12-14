@@ -1,3 +1,7 @@
+---
+type: brief
+status: done
+---
 # Closet: real products, seed import, and a ranker that sees the clothes (brief)
 
 Date: 2026-11-16 · Repo: joey-haas.dev · Reviewed against `main` at `aae92fa`.

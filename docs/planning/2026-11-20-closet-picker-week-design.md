@@ -1,4 +1,5 @@
 ---
+type: design
 status: planned
 kind: spike (planning; no code change)
 mode: auto

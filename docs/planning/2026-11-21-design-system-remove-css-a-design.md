@@ -1,8 +1,12 @@
 ---
-status: planned
+type: design
+status: done
+issue: 536
+epic: 519
+pr: 581
 kind: refactor (CSS moves, no visible change)
 mode: auto
-issue: "#536 slice A, epic #519"
+issue_note: #536 slice A, epic #519
 ---
 
 # Remove the old CSS, slice A: tokens, base, print and keyframes leave index.css

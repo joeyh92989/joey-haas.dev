@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 84
 mockups: docs/planning/mockups/2026-10-30-tonight-picks/
 chosen: chosen.html
 ---

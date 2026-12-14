@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 316
+---
 # /denver with no spots (#278)
 
 status: approved (Joey, 2026-11-15) · kind: bug · mode: auto

@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 532
+epic: 519
+pr: 572
 kind: UI (page bodies, new alternative view)
 mode: auto
-issue: "#532, epic #519"
 ---
 
 # Design system: shelf lists

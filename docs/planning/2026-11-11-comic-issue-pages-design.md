@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 173
 topic: comic-issue-pages
 date: 2026-11-11
 mockups: docs/planning/mockups/2026-11-11-comic-issue-pages/

@@ -89,36 +89,29 @@ PR #173 · PR #773
 PR #657 · PR #773 · PR #250
 
 ### 2026-12-04 · decision · Public route chunks are checked for admin class modules after every build
-The public item page loaded `closetClasses`, `adminDataClasses` and `adminShelfClasses` two hops away, through `PlaythroughTable`'s edit rows, which a source grep missed. `check-entry-chunk.mjs` now follows the built chunk graph from each public route chunk; shared button looks moved to `ui/button-looks.js`, and a component used on both sides splits its admin parts into their own file.
-PR #724 · PR #730 · PR #732 · frontend/CLAUDE.md
+→ docs/adr/0011-public-route-chunks-are-checked-for-admin-class-modules.md
 
 ### 2026-11-30 · decision · A what-if is the picker with a given weather read and no store
-What-if calls `make_plan(use_model=False, read=…)` with a typed `WeatherRead` and writes nothing, so it cannot disagree with Today's picker. Cost: a `make_plan` keyword only one route uses, and the week's planned days are not counted as projected wears.
-PR #564 · docs/planning/2026-11-30-closet-whatif-design.md
+→ docs/adr/0010-a-what-if-is-the-picker-with-a-given-weather-read-and-no.md
 
 ### 2026-11-29 · decision · The funnel is stored per plan, from one shared rules table
-Today's "how the pieces were picked" counts are computed once in `make_plan` from the same ordered `RULES` table that `eligible` and `slot_pool` read, and stored in the plan body. Cost: a plan stored earlier has no funnel until re-planned, and `footnote.fit` now means the sum of the final pools.
-PR #552 · PR #553 · docs/planning/2026-11-29-closet-today-feedback-funnel-design.md
+→ docs/adr/0007-the-funnel-is-stored-per-plan-from-one-shared-rules-table.md
 
 ### 2026-11-29 · decision · Plan state lives on the plan row, and effective() picks the day's row
-Week plans add `state` (projected, pinned, worn) to `outfit_plans` plus a `closet_day_overrides` table, rather than a `week_plans` table or a re-keyed `outfit_plans` (destructive). Cost: `effective()` is the only way any code picks the day's row.
-PR #660 · docs/planning/2026-11-29-closet-week-engine-design.md
+→ docs/adr/0008-plan-state-lives-on-the-plan-row-and-effective-picks-the-day.md
 
 ### 2026-11-29 · decision · A read-only page gets its own GET; a redo re-queues in place
-`POST /api/closet/week/plan` plans and stores, so the Week page reads `GET /api/closet/week?day=`, which commits nothing and labels a stale plan. A `mode: "redo"` keeps a valid plan on screen and sets its queue row to `waiting`, rather than showing rule picks while the model is out of quota. Cost: every writer of the row must agree what `waiting` means, and a page must say "waiting" over a model plan.
-PR #562 · PR #563 · docs/planning/2026-11-30-closet-week-page-edit-design.md
+→ docs/adr/0009-a-read-only-page-gets-its-own-get-a-redo-re-queues-in-place.md
 
 ### 2026-11-29 · lesson · A new row state must be checked against every old writer; an outage is not a strike
 Adding `pinned` and `worn` left the nightly job, `GET /today` and `POST /plan` overwriting pinned rows through the old `store()` upsert; only the branch-wide review caught it. List every insert, update and delete of a table that gains a state, and say what each does per state. The queue also counted provider outages as strikes; outages now stop the run with no strike, and only an unusable answer counts.
 PR #660 · PR #558 · docs/planning/2026-11-29-closet-week-engine-design.md
 
 ### 2026-11-24 · decision · Piece feedback is its own table, and a lock beats it
-A turn-down is a `garment_feedback` row (kind, optional occasion, optional day), not columns on `garments` or a one-piece `outfits` row: it holds every scope and gives the Closet page its history. A lock keeps the piece, being the newer and more explicit choice; feedback never edits a tag.
-PR #657 · docs/planning/2026-11-24-closet-piece-feedback-design.md
+→ docs/adr/0006-piece-feedback-is-its-own-table-and-a-lock-beats-it.md
 
 ### 2026-11-20 · decision · Places and outings: built, parked, then removed
-Epic #339 shipped 12 PRs with 0 spots and 0 visits in production, was parked when the plan moved to international trips, and was removed from main (restore tag `places-outings-2026-11-20`). Kept: a new external service gets its own client name, and check where `area` and `kinds_for` are used before a story claims a new kind needs no migration.
-Epic #339 · PR #443 · docs/planning/2026-11-20-places-outings-retrospective.md
+→ docs/adr/0005-places-and-outings-built-parked-then-removed.md
 
 ### 2026-11-18 · lesson · A column drop is two releases: unmap, then drop
 Deploy API runs the migration before the new code is live, so dropping a column the running code still maps makes every query on the table 500 (#453). Merge the PR that unmaps it first (and have `_diff_against_models` ignore the column), then the drop.
@@ -133,12 +126,10 @@ PRs #428 to #442 · PR #409 · PR #413 · PR #415 · docs/planning/2026-11-17-co
 PR #428
 
 ### 2026-11-17 · decision · The frontend audit gate covers shipped dependencies only, until picomatch is patched
-A new picomatch ReDoS advisory (GHSA-fc5q-39xc-vjpf) lists every version as affected, and `npm audit fix` offered only a vitest downgrade. Chose `--omit=dev` in the CI step (Joey's call) over a one-advisory suppression. Cost: dev-tooling advisories no longer fail a PR. Revert to the full audit once a patched picomatch exists.
-PR #428
+→ docs/adr/0003-the-frontend-audit-gate-covers-shipped-dependencies-only.md
 
 ### 2026-11-17 · decision · `strict` is off; the deploy waits for that commit's CI instead
-Epic #392 merged serially under `strict` (seven PRs, 80 minutes). Dropped `strict` (Joey's call) after shipping `wait-for-ci` (#419): Deploy API waits for `backend` and `frontend` on the pushed commit. Cost: about 5 minutes before each deploy, and a red `main` blocks deploys. A required aggregate check appears late, so a guard must wait for it (#418). Restore: `required_status_checks` `strict=true`.
-Epic #392 · PRs #414 #416 #418 #419 · docs/planning/2026-11-16-deploy-gate-design.md
+→ docs/adr/0004-strict-is-off-the-deploy-waits-for-that-commit-s-ci-instead.md
 
 ### 2026-11-17 · lesson · A test fake must copy the server, on both sides of an API
 A mocked page kept a sitting id the server had deleted, and a fixture held a row the API drops; both suites passed. Build fixtures from the backend's response shape and lifecycle (deletes, 404s, 409s), and have reviewers compare the page's calls with the real routes.
@@ -149,12 +140,10 @@ PR #443 · PR #173
 PR #256 · run 43672179895
 
 ### 2026-11-14 · decision · Deploy the API from GitHub Actions: migrate, then the deploy hook
-Chose `deploy.yml` (alembic upgrade on Neon, then Render's hook at the merged SHA, then `/api/version` and smoke) over a migration in `buildCommand` (every rebuild, no gate) and over `preDeployCommand` and previews (paid-only). A failed migration stops before any new code is live; it gives up Render's auto-deploy of the API.
-PR #253 · docs/planning/2026-11-14-ephemeral-ci-migrations-design.md
+→ docs/adr/0002-deploy-the-api-from-github-actions-migrate-then-the-deploy.md
 
 ### 2026-11-12 · decision · Browser tests run on Playwright against the built site, and admin tests sign in through a local-only test route
-Chose `@playwright/test` over Vitest browser mode and an ad hoc script: it exercises the built, prerendered `dist`, and one setup serves CI (smoke + axe on every PR) and design reviews (`npm run shots`). Admin tests sign in through `POST /api/auth/test-login`, mounted only with `E2E_TEST_LOGIN=1` and refused at config load unless `FRONTEND_URL` is localhost, over minting Starlette's cookie in Node or mocking every `/api` call. The admin suite runs against its own `joeyhaas_e2e` database, locally and in CI (`e2e-admin`, #216).
-docs/planning/2026-11-12-playwright-e2e-design.md · docs/planning/2026-11-12-admin-e2e-design.md
+→ docs/adr/0001-browser-tests-run-on-playwright-against-the-built-site-and.md
 
 ### 2026-11-12 · lesson · A client-side state guard cannot see a server-side claim
 The server claimed a photo before the client knew, so a client-only guard almost never fired. Guard state-dependent writes on the server (lock the row, 409 on the claimed state); the client check is UX only.

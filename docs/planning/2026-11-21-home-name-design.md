@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 589
+epic: 519
+pr: 590
 kind: UI (Home hero) + writing (one heading)
 mode: gated (the owner chose direction B and asked for it in this run)
-issue: "#589, epic #519"
 ---
 
 # Design system: Home shows my name

@@ -1,5 +1,7 @@
 ---
-status: 5a, 5b, 5c done (5c implemented, awaiting merge)
+type: design
+status: done
+pr: 223
 kind: ui
 mode: auto (Joey's stops from the shelf sweep run; design approved 13 Nov 2026)
 ---

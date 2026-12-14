@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 87
 mockups: docs/planning/mockups/2026-11-01-comics/
 chosen: chosen.html
 ---

@@ -1,8 +1,9 @@
 ---
-status: shipped-in-pr
+type: design
+status: done
+issue: [282, 283, 284, 287]
 kind: fix
 mode: auto
-issues: [282, 283, 284, 287]
 ---
 
 # Dates, naming, /now date, hero buttons

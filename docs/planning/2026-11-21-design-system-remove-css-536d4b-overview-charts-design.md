@@ -1,8 +1,12 @@
 ---
-status: planned
+type: design
+status: done
+issue: 536
+epic: 519
+pr: 587
 kind: refactor (delete or port legacy CSS, no visible change)
 mode: auto
-issue: "#536 slice 536d4b-overview-charts, epic #519"
+issue_note: #536 slice 536d4b-overview-charts, epic #519
 ---
 
 # Remove the old CSS, slice 536d4b-overview-charts: shelf overview, charts and stat tiles

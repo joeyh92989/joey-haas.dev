@@ -1,8 +1,10 @@
 ---
-status: review
+type: note
+status: done
+pr: 219
+kind: findings and direction (not a spec; UI design happens in the planning session)
 topic: shelf-design-sweep
 date: 2026-11-12
-kind: findings and direction (not a spec; UI design happens in the planning session)
 ---
 
 # Shelf design sweep, 12 Nov 2026

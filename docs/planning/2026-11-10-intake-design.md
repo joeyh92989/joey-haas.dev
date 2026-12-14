@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 141
 mockups: docs/planning/mockups/2026-11-10-intake/
 chosen: chosen.html
 demo: d-public-demo.html

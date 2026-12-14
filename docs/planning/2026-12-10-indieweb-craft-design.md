@@ -1,4 +1,5 @@
 ---
+type: design
 status: planned
 kind: UI / UX (public pages) + architectural (first moderated public write), additive migration
 mode: gated

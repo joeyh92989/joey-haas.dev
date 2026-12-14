@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 624
+---
 # Backlog batch 2: shelf chrome (#470, #473, #474)
 
 Sub-issues of epic #366 (the 2026-11-19 blind walkthrough). Spec and plan in

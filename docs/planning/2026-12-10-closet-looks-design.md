@@ -1,4 +1,5 @@
 ---
+type: design
 status: planned
 kind: feature (backend + admin UI + ranking prompt), additive migration
 mode: gated

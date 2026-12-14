@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: feature
 mode: auto (Joey approved the tag sets and public-at-once, 13 Nov 2026)

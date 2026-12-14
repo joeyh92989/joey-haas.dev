@@ -2,7 +2,7 @@
 
 | File | Runs | What it does |
 |---|---|---|
-| `ci.yml` | every PR and push to `main` | `changes` (docs-only detection, below), `backend` (an aggregate of `backend-tests` and `backend-migrations`, which run in parallel), `frontend` (an aggregate of `frontend-checks`), `scripts` (the shell helpers' tests; not required), `e2e` and `e2e-admin` (aggregates of sharded jobs, below), and `neon-rehearsal` |
+| `ci.yml` | every PR and push to `main` | `changes` (docs-only detection, below), `backend` (an aggregate of `backend-tests` and `backend-migrations`, which run in parallel), `frontend` (an aggregate of `frontend-checks`), `scripts` (the shell helpers' tests; not required), `docs` (`scripts/docs-index.py check`, every PR including docs-only; not required), `e2e` and `e2e-admin` (aggregates of sharded jobs, below), and `neon-rehearsal` |
 | `deploy.yml` | push to `main` (after cutover), or by hand | push only: wait for that commit's `backend` and `frontend` CI jobs (`scripts/wait-for-ci.sh`); then migrate Neon, deploy the API, wait, smoke. A manual run skips the wait |
 | `update-visual-baselines.yml` | by hand (`workflow_dispatch`) | regenerate the visual baselines on ubuntu and commit them to the branch it ran on; the only workflow with `contents: write`, and it refuses `main` |
 | `pr-closed.yml` | a PR closes | delete the PR's Neon rehearsal branch |
@@ -36,7 +36,7 @@ The four aggregates (`backend`, `frontend`, `e2e`, `e2e-admin`) pass when their
 parts are `success`, **or** when their parts are `skipped` **and** `changes`
 succeeded **and** `heavy` is `false`. A skipped part beside a failed, cancelled
 or skipped `changes` fails the aggregate, so the gate cannot open by accident.
-`scripts` and `neon-rehearsal` are not gated.
+`scripts`, `docs` and `neon-rehearsal` are not gated.
 
 - **Why not `paths-ignore`**: a workflow that does not run reports no checks, and
   a required check that never reports stays pending forever, blocking the merge.

@@ -1,4 +1,5 @@
 ---
+type: plan
 status: done
 kind: fix (test only)
 mode: auto

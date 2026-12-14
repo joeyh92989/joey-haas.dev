@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 517
 kind: UI/UX (small, existing row pattern; no mockup)
 mode: auto
 ---

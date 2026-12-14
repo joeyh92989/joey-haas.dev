@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 22
+---
 # Tracker E7b — Metadata Depth and the Copy Fields — Design
 
 Date: 2026-09-23. Parent spec:

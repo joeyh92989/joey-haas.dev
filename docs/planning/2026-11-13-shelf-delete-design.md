@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: feature
 mode: auto (Joey's stops from the shelf sweep run; no stop on item 4)

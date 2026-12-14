@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 90
 ---
 
 # Now Playing: the game I'm playing, up front

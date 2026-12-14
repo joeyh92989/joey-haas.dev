@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: UI/UX
 mode: auto (Joey, 2026-12-06: "implement this in full auto mode while im asleep")

@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 598
+pr: 599
 kind: chore (CI speed)
 mode: auto
-issue: "#598 (part 2 of 2)"
+issue_note: #598 (part 2 of 2)
 ---
 
 # Shard the browser-test CI jobs

@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 508
 kind: UI/UX (small fixes, no new design)
 mode: auto
 ---

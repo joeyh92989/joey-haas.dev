@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 531
+epic: 519
+pr: 570
 kind: UI (page bodies)
 mode: auto
-issue: "#531, epic #519"
 ---
 
 # Design system: prose pages

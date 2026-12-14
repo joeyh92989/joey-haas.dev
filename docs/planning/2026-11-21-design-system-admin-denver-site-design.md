@@ -1,8 +1,10 @@
 ---
+type: design
 status: done
+issue: 535
+epic: 519
 kind: UI (admin page bodies, slice 3 of #535)
 mode: auto
-issue: "#535, epic #519"
 ---
 
 # Design system: admin Denver and Site areas (slice 3 of #535)

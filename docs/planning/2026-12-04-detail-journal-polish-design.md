@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: fix + UI/UX
 mode: auto

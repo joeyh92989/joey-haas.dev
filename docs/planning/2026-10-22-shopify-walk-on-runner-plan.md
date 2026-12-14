@@ -1,3 +1,8 @@
+---
+type: plan
+status: done
+pr: 78
+---
 # Shopify walk on the nightly runner — plan
 
 Spec: `2026-10-22-shopify-walk-on-runner-design.md`. Branch

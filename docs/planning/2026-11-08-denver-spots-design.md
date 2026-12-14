@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 105
 mockups: docs/planning/mockups/2026-11-08-denver-spots/
 chosen: a-public-map.html
 plan: 2026-11-09, five-PR stack

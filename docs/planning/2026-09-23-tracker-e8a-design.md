@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 23
+---
 # Tracker E8a — Play Next — Design
 
 Date: 2026-09-23. Parent spec:

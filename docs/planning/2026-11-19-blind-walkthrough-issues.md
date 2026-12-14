@@ -1,8 +1,9 @@
 ---
-status: issues-opened
-issues: 468-505
+type: note
+status: done
 source: blind walkthrough, 2026-11-19 (five Sonnet agents with no repo access: a recruiter, a curious friend, a phone visitor, and a new admin twice, on a Playwright 1440px desktop and 390px phone; plus a scripted 390px sweep of 17 public routes)
 repo: joeyh92989/joey-haas.dev
+issue_note: 468-505
 ---
 
 # Blind walkthrough issues, 2026-11-19

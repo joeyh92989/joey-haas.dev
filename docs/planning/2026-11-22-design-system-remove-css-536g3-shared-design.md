@@ -1,8 +1,12 @@
 ---
-status: planned
+type: design
+status: done
+issue: 536
+epic: 519
+pr: 596
 kind: refactor (delete or port legacy CSS, no visible change)
 mode: auto
-issue: "#536 group 536g3-shared, epic #519"
+issue_note: #536 group 536g3-shared, epic #519
 ---
 
 # Remove the old CSS, group G3: the last ~1,900 lines of `index.css`

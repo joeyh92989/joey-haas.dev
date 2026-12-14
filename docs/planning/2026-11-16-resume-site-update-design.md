@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 391
 kind: UI + writing
 mode: gated
 ---
