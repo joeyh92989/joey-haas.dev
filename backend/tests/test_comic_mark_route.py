@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from comics import plan_mark, read_to_of
 from models import ComicIssue, Item, ItemType, OwnedFormat
-from tests.test_comic_marks_paths import marks
+from tests.test_comic_marks_paths import marks, sync_all_marks
 from tests.test_comics_routes import FakeComicVine
 from tests.test_comics_routes import _seed as seed_comic
 from tests.test_comics_routes import client_for as comics_client
@@ -82,7 +82,7 @@ async def test_missing_removes_the_single_and_its_read_mark(sessionmaker_for_tes
         read_to=2,
     )
     async with comics_client(sessionmaker_for_test, FakeComicVine()) as client:
-        await client.post("/api/comics/marks/backfill")  # reads follow read_to
+        await sync_all_marks(sessionmaker_for_test)  # reads follow read_to
         response = await tap(client, item_id, 2, "missing")
     assert response.json()["issues_owned"] == "1"
     assert (await row(sessionmaker_for_test, item_id)).read_to == 1
@@ -95,7 +95,7 @@ async def test_undo_posts_the_previous_state_back(sessionmaker_for_test):
         sessionmaker_for_test, owned_format=OwnedFormat.PHYSICAL, issues_owned="1–2"
     )
     async with comics_client(sessionmaker_for_test, FakeComicVine()) as client:
-        await client.post("/api/comics/marks/backfill")
+        await sync_all_marks(sessionmaker_for_test)
         before = await marks(sessionmaker_for_test, item_id)
         for state, previous in (("read", "owned"), ("missing", "owned")):
             await tap(client, item_id, 2, state)
@@ -179,14 +179,13 @@ async def test_a_row_recorded_before_keeps_its_issues(sessionmaker_for_test):
         sessionmaker_for_test, owned_format=OwnedFormat.PHYSICAL, issues_owned="1–4"
     )
     async with comics_client(sessionmaker_for_test, FakeComicVine()) as client:
-        assert (await client.post("/api/comics/marks/backfill")).status_code == 200
+        await sync_all_marks(sessionmaker_for_test)
         before = await marks(sessionmaker_for_test, item_id)
         await tap(client, item_id, 5, "owned")
-        again = (await client.post("/api/comics/marks/backfill")).json()
+        await sync_all_marks(sessionmaker_for_test)
     after = await marks(sessionmaker_for_test, item_id)
     assert {n: after[n] for n in (1, 2, 3, 4)} == before
     assert (await row(sessionmaker_for_test, item_id)).issues_owned == "1–5"
-    assert again["mismatches"] == [] and again["rows_changed"] == 0
 
 
 async def test_a_series_with_a_synced_row_keeps_it(sessionmaker_for_test):
@@ -248,7 +247,7 @@ async def test_the_admin_wall_serves_a_private_series_and_never_a_skip(
         is_public=False,
     )
     async with comics_client(sessionmaker_for_test, FakeComicVine()) as client:
-        await client.post("/api/comics/marks/backfill")
+        await sync_all_marks(sessionmaker_for_test)
         await tap(client, item_id, 2, "read")
         body = (await client.get(f"/api/comics/{item_id}/wall")).json()
         missing = await client.get(

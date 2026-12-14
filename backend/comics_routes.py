@@ -36,14 +36,12 @@ from comics import (
     MAX_ISSUE,
     MarkRefused,
     MarksResult,
-    RangeError,
     comic_snapshot,
     expand,
     format_ranges,
     held_ranges,
     load_holds,
     load_holds_many,
-    mark_mismatches,
     owned_set,
     parse_ranges,
     plan_mark_range,
@@ -56,7 +54,6 @@ from comics import (
     volume_reads,
 )
 from comics_schemas import (
-    BackfillOut,
     ComicsStatusOut,
     ComicStateOut,
     ContentsParseIn,
@@ -396,6 +393,8 @@ def create_comics_router(
                 status_code=409, detail="Already on your shelf"
             ) from None
         await session.refresh(item)
+        # The refresh opened a transaction; the sync runs in its own session.
+        await release_transaction(session)
         await _sync_quietly(item)
         return item
 
@@ -598,7 +597,7 @@ def create_comics_router(
         """Adds the issue to the owned ranges (and out of the skipped ones).
         A followed-only or wanted row becomes an owned one, To read."""
         item = await _comic(session, item_id)
-        await got_issues(session, item, {number}, date.today())
+        await got_issues(session, item, {number}, _today())
         await session.commit()
         await session.refresh(item)
         return await _state_of(session, item)
@@ -724,66 +723,6 @@ def create_comics_router(
             ),
         }
 
-    @router.post("/marks/backfill", response_model=BackfillOut)
-    async def backfill_marks(
-        session: AsyncSession = Depends(get_session),
-    ) -> dict:
-        """Runs `sync_marks` on every comic row (the issue marks of 5b), run
-        once after the deploy; idempotent, so a second run changes nothing.
-
-        Derives only from what each row already records. Answers the parity
-        check: `mismatches` lists series whose stored marks still disagree
-        with their ranges (empty when the two agree), `errors` the series
-        whose stored ranges would not parse (left unmarked, the rest done).
-        Not a job route: it is run by hand, signed in."""
-        items = (
-            await session.scalars(
-                select(Item).where(Item.type == ItemType.COMIC).order_by(Item.title)
-            )
-        ).all()
-        total = MarksResult()
-        mismatches: list[dict] = []
-        errors: list[dict] = []
-        for item in items:
-            try:
-                async with session.begin_nested():
-                    total += await sync_marks(session, item)
-            except RangeError as error:
-                errors.append(
-                    {"id": str(item.id), "title": item.title, "error": str(error)}
-                )
-                continue
-            rows = (
-                await session.execute(
-                    select(
-                        ComicIssue.number,
-                        ComicIssue.owned,
-                        ComicIssue.read,
-                        ComicIssue.skipped,
-                    ).where(ComicIssue.item_id == item.id)
-                )
-            ).all()
-            wrong = mark_mismatches(
-                [tuple(r) for r in rows],
-                item.issues_owned,
-                item.issues_skipped,
-                held_ranges(await load_holds(session, item.id)),
-                item.read_to,
-            )
-            if wrong:
-                mismatches.append(
-                    {"id": str(item.id), "title": item.title, "numbers": wrong}
-                )
-        await session.commit()
-        return {
-            "series": len(items),
-            "rows_marked": total.rows_marked,
-            "stubs_added": total.stubs_added,
-            "rows_changed": total.rows_changed,
-            "mismatches": mismatches,
-            "errors": errors,
-        }
-
     async def _record_run(session: AsyncSession, run_id, **fields) -> None:
         """Finishes the run row `start_run` committed."""
         finished = await session.get(CatalogueRun, run_id)
@@ -887,15 +826,31 @@ def create_comics_router(
         session: AsyncSession = Depends(get_session),
     ) -> dict:
         """Refresh from Comic Vine: the volume record and its latest issues."""
-        item = await _comic(session, item_id)
+        # No row lock across the two Comic Vine requests (#942): read, end the
+        # transaction, fetch, then lock and re-check the link before writing.
+        item = await session.get(Item, item_id)
+        if item is None or item.type != ItemType.COMIC:
+            raise HTTPException(status_code=404, detail="No such comic")
         if item.external_source != SOURCE or not item.external_id:
             raise HTTPException(
                 status_code=409, detail="This comic is not linked to Comic Vine"
             )
-        detail, issues = await _fetch_series(item.external_id)
+        external_id = item.external_id
+        await release_transaction(session)
+        detail, issues = await _fetch_series(external_id)
+        item = await session.get(
+            Item, item_id, with_for_update=True, populate_existing=True
+        )
+        if item is None or item.type != ItemType.COMIC:
+            raise HTTPException(status_code=404, detail="No such comic")
+        if item.external_source != SOURCE or item.external_id != external_id:
+            raise HTTPException(
+                status_code=409, detail="This comic was relinked meanwhile; try again"
+            )
         _apply_series(item, detail, issues)
         await session.commit()
         await session.refresh(item)
+        await release_transaction(session)
         await _sync_quietly(item)
         return await _state_of(session, item)
 

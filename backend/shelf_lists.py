@@ -255,7 +255,7 @@ def create_shelf_lists_router(factory: async_sessionmaker[AsyncSession]) -> APIR
         await session.refresh(row)
         return await _detail(session, row)
 
-    @router.delete("/{list_id}", status_code=204)
+    @router.delete("/{list_id}", status_code=204, response_model=None)
     async def delete_list(
         list_id: uuid.UUID, session: AsyncSession = Depends(get_session)
     ) -> None:

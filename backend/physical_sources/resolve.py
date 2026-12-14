@@ -319,6 +319,10 @@ async def fill_games(session, igdb, ids: list[int] | None = None) -> int:
     wanted = missing + stale
     fetched = 0
     for start in range(0, len(wanted), BATCH):
+        # End the transaction (the reads, and the games the last batch
+        # stored) before the IGDB request; commit, not release: batches
+        # before a failure stay stored (#942).
+        await session.commit()
         batch = [str(igdb_id) for igdb_id in wanted[start : start + BATCH]]
         fetched += await store_games(session, await igdb.fetch_many(batch))
     return fetched
@@ -390,6 +394,9 @@ async def resolve_batch(session, igdb, limit: int = RESOLVE_LIMIT) -> ResolveRes
     keys = await pending_keys(session, limit)
     upgrades = await _switch_2_editions(session, keys)
     for title_normalized, platform_id, year, title in keys:
+        # No transaction across the IGDB search (#942): the decisions so far
+        # are committed, one key at a time, so a press that dies keeps them.
+        await session.commit()
         platform = PLATFORM_NAMES[platform_id]
         if (title_normalized, platform_id) in upgrades:
             # IGDB tags the base game Switch 1 only and dates it years before

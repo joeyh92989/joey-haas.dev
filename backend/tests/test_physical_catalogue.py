@@ -11,7 +11,6 @@ from models import CatalogueGame, CatalogueRun, PhysicalEdition, StoreListing
 from physical_sources.base import EditionRow, StoreProduct
 from physical_sources.catalogue import (
     archive_retired_stores,
-    consecutive_failures,
     count_live,
     failure_streaks,
     finish_run,
@@ -100,23 +99,6 @@ async def test_runs_record_and_read_back(session):
     assert await previous_rows_seen(session, "super_rare") == 10
     latest = await latest_runs(session)
     assert latest["super_rare"].errors == [{"code": "info", "detail": "x"}]
-
-
-@pytest.mark.asyncio
-async def test_consecutive_failures_count_back_to_the_last_success(session):
-    now = datetime.now(UTC)
-    for minutes, ok in ((50, True), (40, False), (30, False), (20, None)):
-        session.add(
-            CatalogueRun(
-                source="atlus", started_at=now - timedelta(minutes=minutes), ok=ok
-            )
-        )
-    await session.commit()
-    # The open run started 20 minutes ago is still running, not failed...
-    assert await consecutive_failures(session, "atlus", now) == 2
-    # ...until it is older than STALE_RUN_MINUTES.
-    later = now + timedelta(minutes=15)
-    assert await consecutive_failures(session, "atlus", later) == 3
 
 
 # --- Editions ---------------------------------------------------------------
@@ -360,7 +342,7 @@ async def test_count_live(session):
 
 
 @pytest.mark.asyncio
-async def test_failure_streaks_agree_with_consecutive_failures(session):
+async def test_failure_streaks_count_back_to_each_sources_last_success(session):
     now = datetime.now(UTC)
     for source, history in {
         "a": (True, False, False),
@@ -377,8 +359,6 @@ async def test_failure_streaks_agree_with_consecutive_failures(session):
             )
     await session.commit()
     streaks = await failure_streaks(session, now)
-    for source in ("a", "b", "c"):
-        assert streaks[source] == await consecutive_failures(session, source, now)
     assert streaks == {"a": 2, "b": 0, "c": 0}
 
 

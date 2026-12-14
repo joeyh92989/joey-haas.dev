@@ -28,7 +28,7 @@ The Tailwind v4 and shadcn/ui build setup (layers, Preflight, adding a component
 | **Detail** | One thing: a game, a comic series | Breadcrumb · detail head (cover beside `PageHeader`'s title and facts) · sections as `item-card` panels · source attribution | Full, sections at reading width |
 | **Sub-detail** | One part of a detail: a comic issue or edition | Breadcrumb · detail head · description with its source · neighbours (`NeighbourStrip`) | Full, text at reading width |
 | **Tool** | Something you use: Daily game, Pick for me, the admin pages | Area band where the page has one · page header (`PageHeader`; a kicker may carry the day) · for a game, one `Card` holding its controls and its result; Pick for me keeps chips over its results · the result's buttons (`Button`, one primary) · a muted status line. See [Charts and tools](#charts-and-tools) | Reading for a game |
-| **Prose** | Something you read: posts, TIL, About, Colophon | The page's own `h1` (title, optional lede), then the text. See [Prose pages](#prose-pages) | Reading |
+| **Prose** | Something you read: About, Colophon | The page's own `h1` (title, optional lede), then the text. See [Prose pages](#prose-pages) | Reading |
 
 A list page has no breadcrumb: the area band's tabs are its way around. A
 detail or sub-detail page has no tabs.
@@ -80,7 +80,6 @@ tab shows only while the build's snapshot holds a public row of that type.
 | Label | `Badge` (`components/ui/badge.jsx`) | A small mono label with an outline: a tag, a count, a version. `accent` is the one filled variant. A badge names a thing; it is not a status (see Status mark) and not a match confidence (see below). |
 | Text field | `Input` (`components/ui/input.jsx`) | A one-line field: 1px ink outline on the card colour. Always with a visible or `aria-label`led label. |
 | Tabs | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | **Sections of one page** that swap in place: a rule under the list and a 3px accent bar under the active tab; arrow keys move focus, Enter or Space selects. Where the choices are other pages, they are links (`SpineHeader`), not tabs. |
-| Rule | `Separator` | A divider between two groups inside one block: 1px `--line`, `role="separator"`. A section's own heading rule and a card's inner rules are CSS, not a `Separator`. |
 | Card | `Card` (`components/ui/card.jsx`) | A box on the card colour: 1px `--line` outline, 6px radius, no shadow. Rules inside it use `--line-card`. |
 | Panel | `Panel` | A titled section on an admin page: Card's surface (1px outline, 6px radius, the card colour) with a serif 18px title over a hairline and an optional header link (24px tall, 44px on a phone, the 2px ring). `AdminPageHeader` keeps its markup, ids, aria and heading level: only its look changed (serif title, hairline under it). Strings in `components/adminHomeClasses.js`. |
 | Record card | `RecordCard` | One record in a **numbered collection**: a mono label strip (catalogue number left, type or status right), a 3px accent left edge, the body below. A card that is not part of a collection is a `Card`. It takes Card's shell from `ui/card-classes.js` (the same string `Card` uses), with no padding of its own, and joins classes with `lib/cx.js`, so it is safe in the entry chunk. |
@@ -290,8 +289,8 @@ sheet (`classCollisions.test.js` fails any such join). Whole-link rings on the
 neighbour strip are drawn inside the tile (`NEIGHBOUR_RING`), because the strip
 scrolls and would clip an outward outline.
 
-`Breadcrumb` is restyled in utilities, and it is shared: blog posts, TIL notes
-and the admin comic and book pages draw it too, so they have the same
+`Breadcrumb` is restyled in utilities, and it is shared: the admin comic and
+book pages draw it too, so they have the same
 trail (13px, the current crumb in ink and medium weight, the trail wraps and
 breaks a long word, the owner's Edit link sits to the right and drops under
 the trail when it does not fit). `Breadcrumb` and `PageHeader` are eager files.
@@ -486,9 +485,8 @@ line length is unchanged.
 ## Masthead
 
 One masthead on every public route: Home, About, Projects, My Shelf, then
-Blog while it exists, then **More**, a disclosure button that
-opens a panel of Now, Stats, TIL, Daily game and Colophon. TIL
-shows only while a note exists. The list lives in one place,
+**More**, a disclosure button that
+opens a panel of Now, Stats, Daily game and Colophon. The list lives in one place,
 `lib/navMore.js` (`moreItems`), and feeds both the desktop panel and the
 phone sheet's More group, so a new public page is added there. More is
 underlined when the route is one of its pages, except Daily game, a My Shelf
@@ -717,8 +715,6 @@ it up).
 | `/` | Home | prose | live |
 | `/about`, `/projects`, `/now`, `/colophon` | About, Projects, Now, Colophon | prose | live |
 | `/stats` | Stats | list | live |
-| `/blog`, `/blog/:slug` | Blog, post | list, prose | live |
-| `/til`, `/til/:slug` | TIL, note | list, prose | live |
 | `/daily` | Daily game | tool | live |
 | `/shelf` | redirect to `/shelf/games` until the grouped Shelf page exists | — | live |
 | `/shelf/games` | Games (Owned and Want list tabs, `?show=want`) | list | live |

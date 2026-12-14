@@ -161,28 +161,9 @@ def run_failed(run: CatalogueRun, now: datetime | None = None) -> bool:
     return run.ok is False
 
 
-async def consecutive_failures(
-    session, source: str, now: datetime | None = None
-) -> int:
-    """Failed runs of `source` since its last successful one."""
-    runs = await session.scalars(
-        select(CatalogueRun)
-        .where(CatalogueRun.source == source)
-        .order_by(CatalogueRun.started_at.desc())
-        .limit(50)
-    )
-    count = 0
-    for run in runs:
-        if run.ok is True:
-            break
-        if run_failed(run, now):
-            count += 1
-    return count
-
-
 async def failure_streaks(session, now: datetime | None = None) -> dict[str, int]:
-    """consecutive_failures for every source in one query: each source's
-    last 50 runs, newest first, counted back to its last success."""
+    """Failed runs since the last success, for every source in one query: each
+    source's last 50 runs, newest first, counted back to its last success."""
     recent = (
         select(
             CatalogueRun,

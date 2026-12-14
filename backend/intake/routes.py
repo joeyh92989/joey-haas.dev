@@ -30,9 +30,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import intake.garment_kind  # noqa: F401  (registers the closet's kind)
 import intake.shelf_kinds  # noqa: F401  (registers the shelf's kinds)
+import playthroughs
 from closet_images import make_garment_image, make_reading_copy, make_thumbnail
 from closet_routes import add_garment_photo, check_media_type, convert_upload
 from config import Config
+from db import release_transaction
 from intake.budget import budget_state
 from intake.comic_books import (
     BookEditError,
@@ -297,6 +299,24 @@ def create_intake_router(
             raise HTTPException(404, "No such sitting")
         return sitting
 
+    async def _lock_sitting_for_photo(session: AsyncSession, sitting_id: uuid.UUID):
+        """The sitting, locked and read again after a photo was decoded with
+        no transaction open: it may have gone, or filled up, meanwhile."""
+        sitting = await session.scalar(
+            select(IntakeSitting)
+            .where(IntakeSitting.id == sitting_id)
+            .with_for_update(key_share=True)  # FOR NO KEY UPDATE: child inserts proceed
+            .execution_options(populate_existing=True)
+        )
+        if sitting is None:
+            raise HTTPException(404, "No such sitting")
+        held = await session.scalar(
+            select(func.count()).where(IntakePhoto.sitting_id == sitting.id)
+        )
+        if held >= PHOTO_LIMIT:
+            raise HTTPException(409, PHOTO_LIMIT_DETAIL)
+        return sitting
+
     async def _sitting_json(session: AsyncSession, sitting: IntakeSitting) -> dict:
         photos = (
             await session.scalars(
@@ -350,7 +370,7 @@ def create_intake_router(
         `series_grew` reporting that series on its own; 422 with
         `refused` (and the first message as `detail`) when the write rules
         refuse it, writing nothing."""
-        today = body.today or date.today()
+        today = body.today or playthroughs.server_today()
         outcome = await commit_one(
             session,
             body.kind,
@@ -508,10 +528,15 @@ def create_intake_router(
             raise HTTPException(409, PHOTO_LIMIT_DETAIL)
         check_media_type(photo)
         filename = (photo.filename or "")[:255] or None
-        if sitting.area is IntakeArea.SHELF:
+        area = sitting.area
+        # No transaction across the multi-second decode (#942); the sitting is
+        # locked and counted again before anything is written.
+        await release_transaction(session)
+        if area is IntakeArea.SHELF:
             reading, thumb = await convert_upload(
                 photo, make_reading_copy, make_thumbnail
             )
+            sitting = await _lock_sitting_for_photo(session, sitting_id)
             row = IntakePhoto(
                 sitting_id=sitting.id,
                 filename=filename,
@@ -523,6 +548,7 @@ def create_intake_router(
             session.add(row)
         else:
             (thumb,) = await convert_upload(photo, make_garment_image)
+            sitting = await _lock_sitting_for_photo(session, sitting_id)
             garment = await add_garment_photo(session, thumb, datetime.now(UTC))
             row = IntakePhoto(
                 sitting_id=sitting.id,
@@ -793,7 +819,7 @@ def create_intake_router(
         (`intake/commit.py`). A refused row answers 422 with the same shape,
         `refused` naming each entry, and writes nothing. A sitting already
         committed or discarded, as from a second device, is a 409."""
-        today = body.today if body and body.today else date.today()
+        today = body.today if body and body.today else playthroughs.server_today()
         try:
             outcome = await commit_sitting(session, sitting_id, today=today)
         except SittingGone:

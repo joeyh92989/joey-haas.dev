@@ -21,7 +21,7 @@ A route that reads, then waits on HTTP or a model, calls `db.release_transaction
 (a commit with nothing pending) first: Neon pins a connection per open transaction. The write
 after the call starts a new transaction, so it must re-read or lock what it depends on
 (`_replace_pending` and `import_links` do; `_create` leans on `ux_items_external`). With `expire_on_commit=False`, objects loaded before the release keep stale attributes even under `FOR UPDATE` unless re-selected with `populate_existing=True` (as `comics_routes._refresh_followed` does, with `with_for_update=True` plus `populate_existing=True`).
-`tests/test_no_transaction_across_slow_calls.py` shows the probe. `closet_today_routes.make_plan` reads the
+`tests/test_no_transaction_across_slow_calls.py` shows the probe; `..._942.py` adds the item refresh and enrichment, comic refresh (no row lock across Comic Vine), opinion job, photo decodes, seed images and the catalogue refreshes. Where a loop talks to a source one key or batch at a time (`resolve_batch`, `fill_games`), each step commits before its request. A route that decodes an upload releases first and re-locks its row after. `closet_today_routes.make_plan` reads the
 `rank.images` setting before its commit and `store` and `_record_wore` lock and re-read the plan row with
 `populate_existing=True`.
 
@@ -349,7 +349,7 @@ only while its item is public. Admin routes stay keyed by id.
 - **On an existing garment** (`closet_product.py`): `POST
   /garments/{id}/photo` adds or replaces the photo and touches no field;
   `POST /garments/{id}/product` reads a link and writes nothing; `PATCH
-  /garments/{id}/product` (PATCH, because CORS allows no PUT) re-resolves the
+  /garments/{id}/product` (PATCH by convention; CORS allows PUT since #638) re-resolves the
   link itself and takes only the chosen colour id and size, so the client
   cannot send a price, colour or image address. A hand-set colour, size or
   brand is kept unless its `replace_*` flag is sent, and an existing photo is
@@ -882,8 +882,7 @@ only while its item is public. Admin routes stay keyed by id.
   other title's issues; a volume with `read` marks those issues read; text-only
   or unlinked collects mark nothing. `comics.load_holds` is the one query,
   `held_ranges` turns it into the `{from, to, label}` entries the pure
-  functions always took for editions, and `held_through(session, item_id,
-  number)` lists the owned volumes covering an issue. **The public issue page body** (`GET /api/public/items/{id}/issues/{n}`, #332) has no single-edition `held_as`/`edition` fields; it carries `held_single` (the number is in `issues_owned`, so the page can say single only, volumes only or both) and `also_in`, a list (empty when none) of every OWNED volume, of any PUBLIC title (`items.is_public`), that has a LINKED collects entry (`item_id` = this title, `from_number <= n <= to_number`), as `{slug, label, kind, line_number, title_id, title, same_title}`: one query in `public_issues._also_in` (it needs the volume's kind and title, which `load_holds` does not carry), each volume once, same title first, then title name, `line_number` nulls last, position. A text-only or unlinked entry, an unowned volume and a private title's volume never appear, and the private title's id and name never leak; no skip, intake id, `edited`, `source`, position or collects text is in the body. The links go to `/shelf/<title_id>/<slug>/`. **Volume writes:** `PATCH /api/comics/volumes/{id}`
+  functions always took for editions. **The public issue page body** (`GET /api/public/items/{id}/issues/{n}`, #332) has no single-edition `held_as`/`edition` fields; it carries `held_single` (the number is in `issues_owned`, so the page can say single only, volumes only or both) and `also_in`, a list (empty when none) of every OWNED volume, of any PUBLIC title (`items.is_public`), that has a LINKED collects entry (`item_id` = this title, `from_number <= n <= to_number`), as `{slug, label, kind, line_number, title_id, title, same_title}`: one query in `public_issues._also_in` (it needs the volume's kind and title, which `load_holds` does not carry), each volume once, same title first, then title name, `line_number` nulls last, position. A text-only or unlinked entry, an unowned volume and a private title's volume never appear, and the private title's id and name never leak; no skip, intake id, `edited`, `source`, position or collects text is in the body. The links go to `/shelf/<title_id>/<slug>/`. **Volume writes:** `PATCH /api/comics/volumes/{id}`
   `{owned?, read?}` is the volume's own write: it re-syncs every title the
   collects touch and keeps `read_to` in step. `shown_status` takes
   `volumes_owned`/`volumes_read` (owned unread volumes are never caught up;
@@ -1094,10 +1093,8 @@ only while its item is public. Admin routes stay keyed by id.
   unless `include_stubs`, so Check and the build's index ignore them. From 5c
   the public wall and issue page read owned and read from these rows (a held
   stub is a numbered blank cover; a skipped one is no page) and `skipped`
-  stays private. **After deploy:** `POST
-  /api/comics/marks/backfill` once, signed in (not a job route): it answers
-  `{series, rows_marked, stubs_added, rows_changed, mismatches, errors}`;
-  `mismatches` empty means the marks agree with the ranges. Idempotent.
+  stays private. The one-shot `POST /api/comics/marks/backfill` that seeded them
+  after the 5b deploy is retired (#996); `sync_marks` is idempotent.
 - **The marks are the record (5c, comics-book design).** Read is per
   book: a tap sets one issue's mark, and `sync_marks` keeps every `read`
   mark of a row that stays owned unless the write set `read_to`

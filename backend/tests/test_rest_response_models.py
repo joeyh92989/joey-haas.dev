@@ -9,7 +9,6 @@ from analytics_routes import create_analytics_router, create_track_router
 from auth import create_auth_router
 from config import Config
 from e2e_login import create_e2e_login_router
-from importer import create_import_router
 from items import create_items_router
 from journal_routes import create_journal_router
 from tests.test_auth import BASE
@@ -23,7 +22,6 @@ MODELLED = {
     ("get", "/api/auth/me"),
     ("get", "/api/analytics"),
     ("post", "/api/analytics/rollup"),
-    ("post", "/api/import/photos"),
 }
 # Allowed response_model=None: no JSON body to pin.
 NO_BODY = {
@@ -45,7 +43,6 @@ def _spec() -> dict:
     app.include_router(create_track_router(None, "s"))
     app.include_router(create_analytics_router(None))
     app.include_router(create_journal_router(None))
-    app.include_router(create_import_router({}, lambda: None))
     app.include_router(create_items_router(None))
     return app.openapi()
 
@@ -80,9 +77,3 @@ def test_the_models_name_todays_keys():
     assert set(schemas["AdminBestDayOut"]["properties"]) == {
         "day", "views", "referrer",
     }  # fmt: skip
-    assert set(schemas["ImportRowOut"]["properties"]) == {
-        "index", "detected_title", "media_type", "detected_year",
-        "detected_platform", "platform_id", "status", "confidence", "reason",
-        "match", "candidates",
-    }  # fmt: skip
-    assert set(schemas["ImportPhotosOut"]["properties"]) == {"detections"}

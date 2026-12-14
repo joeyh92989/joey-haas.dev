@@ -22,7 +22,7 @@
 - **The profile is one row** (`closet_profile`, `id = 1`). GET answers the
   defaults before it is first saved; PATCH validates every field it is
   given and writes the row. PATCH rather than PUT because the API's CORS
-  policy (`main.py`) allows GET, POST, PATCH and DELETE only.
+  policy (`main.py`) also allows PUT (#638); PATCH stays the convention here.
 - **Tagging is a queue.** `untagged`, `tag_source IS NULL`, fewer than
   `closet_tag.MAX_ATTEMPTS` failed answers, with a photo, oldest first.
   `POST /api/closet/tag` (the page's button) tags one batch;
@@ -114,6 +114,7 @@ from closet_schemas import (
     TagNowOut,
     UploadOut,
 )
+from db import release_transaction
 from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
 from llm import Image, LLMError, LLMProvider
@@ -792,7 +793,7 @@ def create_closet_router(
         return found is not None
 
     async def _one_out(session: AsyncSession, row: Garment) -> GarmentOut:
-        since = datetime.now(OWNER_TZ).date() - timedelta(days=365)
+        since = owner_today() - timedelta(days=365)
         count = await session.scalar(
             select(func.count(Wear.id)).where(
                 Wear.garment_id == row.id, Wear.worn_on > since
@@ -818,7 +819,7 @@ def create_closet_router(
     ) -> dict[str, Any]:
         """Every garment, newest first, with its wears over twelve months and
         the counts the header and the area badge read."""
-        since = datetime.now(OWNER_TZ).date() - timedelta(days=365)
+        since = owner_today() - timedelta(days=365)
         rows = (
             await session.scalars(
                 select(Garment).order_by(Garment.created_at.desc(), Garment.id)
@@ -855,7 +856,7 @@ def create_closet_router(
             if (row.in_hamper_since is not None or row.id in dirty)
             and row.status in LAUNDRY_STATUSES
         )
-        owner_day = datetime.now(OWNER_TZ).date()
+        owner_day = owner_today()
         flagged = (
             await session.execute(
                 select(
@@ -1177,6 +1178,9 @@ def create_closet_router(
         field, status or source moves."""
         await _found(session, garment_id)
         check_media_type(photo)
+        # No transaction across the multi-second decode (#942); the garment
+        # is locked and read again below.
+        await release_transaction(session)
         [image] = await convert_upload(photo, make_garment_image)
         try:
             # Locked and read again: the garment may have gone, or another
@@ -1218,8 +1222,8 @@ def create_closet_router(
         session: AsyncSession = Depends(get_session),
     ) -> dict[str, Any]:
         """Attaches the chosen colour (see `closet_product.py`). PATCH, not
-        PUT: the API's CORS policy (`main.py`) allows GET, POST, PATCH and
-        DELETE only, and the POST above is the read-only preview."""
+        PUT: the attach is a partial write by convention (CORS allows PUT
+        since #638), and the POST above is the read-only preview."""
         try:
             row, photo, product, kept = await closet_product.attach(
                 session,

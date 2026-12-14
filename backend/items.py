@@ -33,6 +33,7 @@ from comics import (
     sync_marks,
     title_shape,
 )
+from db import release_transaction
 from formats import CopyFieldError, apply_copy_fields
 from models import (
     ComicIssue,
@@ -652,42 +653,77 @@ def _release_date(snapshot: dict) -> date | None:
     return None
 
 
-async def _refresh_in_batches(adapter, linked: list[Item]) -> tuple[int, int, int]:
-    """Games: fetch_many per REFRESH_BATCH; (updated, skipped, failed)."""
-    updated = skipped = failed = 0
-    for start in range(0, len(linked), REFRESH_BATCH):
-        batch = linked[start : start + REFRESH_BATCH]
+# What a refresh fetched while no transaction was open: row id -> (the
+# external id it was fetched for, the source's record).
+Fetched = dict[uuid.UUID, tuple[str, object]]
+
+
+async def _fetch_in_batches(
+    adapter, targets: list[tuple[uuid.UUID, str]]
+) -> tuple[Fetched, int, int]:
+    """Games: fetch_many per REFRESH_BATCH; (fetched, skipped, failed)."""
+    fetched: Fetched = {}
+    skipped = failed = 0
+    for start in range(0, len(targets), REFRESH_BATCH):
+        batch = targets[start : start + REFRESH_BATCH]
         try:
-            details = await adapter.fetch_many([row.external_id for row in batch])
+            details = await adapter.fetch_many([external for _, external in batch])
         except SourceError as error:
             logger.warning("bulk refresh batch failed: %s", error)
             failed += len(batch)
             continue
         by_id = {detail.external_id: detail for detail in details}
-        for row in batch:
-            detail = by_id.get(row.external_id)
+        for row_id, external in batch:
+            detail = by_id.get(external)
             if detail is None:
                 skipped += 1
                 continue
-            _apply_detail(row, detail)
-            _backfill_platform(row)
-            updated += 1
-    return updated, skipped, failed
+            fetched[row_id] = (external, detail)
+    return fetched, skipped, failed
 
 
-async def _refresh_one_by_one(adapter, linked: list[Item]) -> tuple[int, int, int]:
+async def _fetch_one_by_one(
+    adapter, targets: list[tuple[uuid.UUID, str]]
+) -> tuple[Fetched, int, int]:
     """Comics and movies: one fetch each; a failed fetch is one failure."""
-    updated = failed = 0
-    for row in linked:
+    fetched: Fetched = {}
+    failed = 0
+    for row_id, external in targets:
         try:
-            detail = await adapter.fetch(row.external_id)
+            fetched[row_id] = (external, await adapter.fetch(external))
         except SourceError as error:
-            logger.warning("bulk refresh of %s failed: %s", row.id, error)
+            logger.warning("bulk refresh of %s failed: %s", row_id, error)
             failed += 1
+    return fetched, 0, failed
+
+
+async def _write_fetched(
+    session: AsyncSession, fetched: Fetched, *, backfill_platform: bool = False
+) -> int:
+    """Writes records fetched with no transaction open (#942).
+
+    The rows are locked and re-read (`populate_existing`) in id order, and a
+    row relinked or deleted during the fetch is skipped: its record belongs to
+    another link now. Returns the rows written; the caller commits."""
+    if not fetched:
+        return 0
+    rows = await session.scalars(
+        select(Item)
+        .where(Item.id.in_(list(fetched)))
+        .order_by(Item.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    written = 0
+    for row in rows:
+        external, detail = fetched[row.id]
+        if row.external_id != external:
             continue
         _apply_detail(row, detail)
-        updated += 1
-    return updated, 0, failed
+        if backfill_platform:
+            _backfill_platform(row)
+        written += 1
+    return written
 
 
 def _apply_detail(item: Item, detail) -> None:
@@ -771,36 +807,42 @@ async def _enrich(
             Item.external_id.is_not(None),
         )
     )
-    linked = list(result.scalars())
+    linked = [(i.id, i.type, i.title, i.external_id) for i in result.scalars()]
     if not linked:
         return 0
 
-    grouped: dict[ItemType, list[Item]] = defaultdict(list)
-    for item in linked:
-        grouped[item.type].append(item)
+    grouped: dict[ItemType, list[tuple[uuid.UUID, str, str]]] = defaultdict(list)
+    for row_id, item_type, title, external in linked:
+        grouped[item_type].append((row_id, title, external))
+    # No transaction across the source calls (#942): the rows are read, the
+    # wait is free, and `_write_fetched` locks and re-reads before writing.
+    await release_transaction(session)
 
-    async def enrich_group(item_type: ItemType, group: list[Item]) -> int:
+    async def enrich_group(
+        item_type: ItemType, group: list[tuple[uuid.UUID, str, str]]
+    ) -> Fetched:
+        got: Fetched = {}
         try:
             adapter = adapter_for(registry, item_type)
         except SourceError as error:
             logger.info("bulk enrich skipped %s: %s", item_type.value, error)
-            return 0
-
-        done = 0
-        for item in group:
+            return got
+        for row_id, title, external in group:
             try:
-                _apply_detail(item, await adapter.fetch(item.external_id))
-                done += 1
+                got[row_id] = (external, await adapter.fetch(external))
             except SourceError as error:
-                logger.info("bulk enrich failed for %s: %s", item.title, error)
-        return done
+                logger.info("bulk enrich failed for %s: %s", title, error)
+        return got
 
-    counts = await asyncio.gather(
+    groups = await asyncio.gather(
         *(enrich_group(item_type, group) for item_type, group in grouped.items())
     )
+    fetched: Fetched = {}
+    for got in groups:
+        fetched.update(got)
+    total = await _write_fetched(session, fetched)
     await session.commit()
 
-    total = sum(counts)
     logger.info("bulk enrich: %d of %d linked rows", total, len(linked))
     return total
 
@@ -1001,9 +1043,14 @@ def create_items_router(
             on_visibility_change()
 
     async def _load(
-        session: AsyncSession, item_id: uuid.UUID, lock: bool = False
+        session: AsyncSession,
+        item_id: uuid.UUID,
+        lock: bool = False,
+        refetch: bool = False,
     ) -> Item:
-        item = await session.get(Item, item_id, with_for_update=lock)
+        item = await session.get(
+            Item, item_id, with_for_update=lock, populate_existing=refetch
+        )
         if item is None:
             raise HTTPException(status_code=404, detail="Not found")
         return item
@@ -1093,7 +1140,7 @@ def create_items_router(
         await _write_or_conflict(session, session.flush)
         await sync_marks(session, item)
         try:
-            await playthroughs.seed_rows(session, item, date.today())
+            await playthroughs.seed_rows(session, item, playthroughs.server_today())
         except playthroughs.PlaythroughError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         await _write_or_conflict(session, session.commit)
@@ -1228,7 +1275,9 @@ def create_items_router(
         """Creates many items at once through commit_items, skipping ones
         already in the collection and reporting them as duplicates."""
         try:
-            result = await commit_items(session, payload.items, today=date.today())
+            result = await commit_items(
+                session, payload.items, today=playthroughs.server_today()
+            )
         except RowRefused as refused:
             title = payload.items[refused.index].title
             raise HTTPException(
@@ -1316,12 +1365,19 @@ def create_items_router(
             .where(Item.external_id.is_not(None))
             .order_by(Item.created_at)
         )
-        linked = list(result.scalars())
+        targets = [(row.id, row.external_id) for row in result.scalars()]
+        # No transaction across the source requests (#942).
+        await release_transaction(session)
 
         if type is ItemType.GAME:
-            updated, skipped, failed = await _refresh_in_batches(adapter, linked)
+            fetched, skipped, failed = await _fetch_in_batches(adapter, targets)
         else:
-            updated, skipped, failed = await _refresh_one_by_one(adapter, linked)
+            fetched, skipped, failed = await _fetch_one_by_one(adapter, targets)
+        updated = await _write_fetched(
+            session, fetched, backfill_platform=type is ItemType.GAME
+        )
+        # A row relinked or deleted meanwhile was fetched but not written.
+        skipped += len(fetched) - updated
 
         await session.commit()
         logger.info(
@@ -1376,13 +1432,21 @@ def create_items_router(
             raise HTTPException(
                 status_code=409, detail="This item is not linked to a source"
             )
+        item_type, external_id = item.type, item.external_id
+        # No transaction across the source request (#942).
+        await release_transaction(session)
 
         try:
-            adapter = adapter_for(registry, item.type)
-            detail = await adapter.fetch(item.external_id)
+            adapter = adapter_for(registry, item_type)
+            detail = await adapter.fetch(external_id)
         except SourceError as error:
             raise _http_error_for(error) from error
 
+        item = await _load(session, item_id, lock=True, refetch=True)
+        if item.external_id != external_id:
+            raise HTTPException(
+                status_code=409, detail="This item was relinked meanwhile; try again"
+            )
         _apply_detail(item, detail)
         await session.commit()
         await session.refresh(item)
