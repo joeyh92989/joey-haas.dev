@@ -486,6 +486,9 @@ def create_closet_fitcheck_router(
             )
         except Exception as error:
             logger.warning("closet fit-check gap read failed: %s", error)
+            # A failed statement aborts the transaction; nothing was written,
+            # so roll back rather than let the commit below raise.
+            await session.rollback()
             gaps = None
         await session.commit()
         return {

@@ -185,3 +185,25 @@ band sweep was run in the venv.
 | 6 | Whitespace-only colour keys as "", key case | Important | accepted: strip first, None when empty, key built from the tuple |
 | 7 | Overlap order nondeterministic | Minor | accepted: `(-wears_30, -last_worn, name, id)`, image tested |
 | 8 | Tests belong in `test_closet_cull.py`; the no-colour test needs `PIPE` | Minor | accepted |
+
+## Finish review
+
+Reviews: `/code-review high`, an Opus whole-branch review ("ready with fixes") and the Gemini
+final ("fix first", conversation 16e575f3). All three found the same Important issue. Fixed in
+`4a46046f` and `28b9190d`, plus the gap-read rollback; security: no new fetch surface (the
+blocks read only the closet and `outfit_plans`).
+
+| # | Finding (source) | Severity | Disposition |
+|---|---|---|---|
+| 1 | `gap_bands` swept `low == high`, but `top` reads the high and `bottom` the average while a gap row is banded by its low (all three) | Important | accepted: each low swept over the Denver `NORMALS` daily swings (`GAP_SWINGS`, 26..31); a 0..40 swing was rejected because every band then matches a top |
+| 2 | A failed gap read 500s a paid fit check (code-review) | Minor | accepted: logged, `gap: null`, session rolled back before the commit |
+| 3 | An unknown occasion fits by default (code-review) | Nit | rejected: `fits_occasion`'s default is the picker's own; the fit check judges as the picker does |
+| 4 | Shorts and linen "fill" a cold-band gap the season rule would cut (Gemini) | Important | accepted: `fills` also needs `not clearly_out_of_season` at the band's warmest low |
+| 5 | A warmth 1-3 outer never matches (Gemini) | Important | partial: kept on purpose (the picker never asks for it), stated in the docstring and `backend/CLAUDE.md` |
+| 6 | `profile=` skip untested (Opus, Gemini) | Minor | accepted: `load_profile` patched to raise |
+| 7 | No multi-match order test (Gemini) | Important | accepted: four groups, two bands, mixed `fills` |
+| 8 | Colour normalisation and uncoloured owned pieces untested (Gemini) | Minor | accepted |
+| 9 | Bands sorted as ASCII (Gemini) | Minor | accepted: coldest first |
+| 10 | Probe claim, fake `warmth` rule name (Gemini) | Minor | accepted: wording fixed, `season` used |
+| 11 | `overlap` / `gap` defaulted to None (Gemini) | Minor | accepted: required keys |
+| 12 | Duplicate plan sections, Scope wording (Opus, Gemini) | Minor | accepted |
