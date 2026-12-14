@@ -61,5 +61,21 @@ export const KITCHEN_CARD_TITLE =
 export const KITCHEN_CARD_LINK =
   "text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-ring"
 
-/** The card summary and the count line: muted, no outer margin. */
+/** The card summary: muted, no outer margin. */
 export const KITCHEN_CARD_SUMMARY = 'm-0 text-muted-foreground'
+
+/** The controls card: three labelled chip rows, spaced. */
+export const KITCHEN_CONTROLS = 'gap-3 p-4'
+
+/** A chip row's chips: wrap on a narrow screen. */
+export const KITCHEN_CHIPS = 'flex flex-wrap gap-2'
+
+/** The wake-lock status line under the controls: muted, small gap above. */
+export const KITCHEN_STATUS = 'muted mt-2 mb-0'
+
+/** The Cook mode progress line and Start over, side by side. */
+export const KITCHEN_PROGRESS_BAR =
+  'mb-2 flex flex-wrap items-center justify-between gap-3'
+
+/** The notes list: plain bullets in the reading column. */
+export const KITCHEN_NOTES = 'pl-5'
