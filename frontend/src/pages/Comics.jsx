@@ -23,7 +23,7 @@ import {
   STATUS_SWATCH,
   statusFill,
 } from '../components/overview-classes.js'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import BarList from '../components/BarList.jsx'
 import ComicCardRun from '../components/ComicCardRun.jsx'
@@ -263,6 +263,7 @@ export default function Comics() {
   const [sort, setSort] = useState(() => storedPref(PREF.sort, COMIC_SORTS))
   const [publisher, setPublisher] = useState(null)
   const [picked, setPicked] = useState(() => noTags('comic'))
+  const searchField = useRef(null)
   const [query, setQuery] = useState('')
   // The spine view lives only in the URL (?view=spines), never stored.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -363,6 +364,8 @@ export default function Comics() {
   function clearAll() {
     changeFilters({})
     setQuery('')
+    // Clear filters unmounts itself; focus would fall to the body.
+    searchField.current?.focus()
   }
 
   return (
@@ -391,6 +394,7 @@ export default function Comics() {
             <label className={`shelf-search ${SHELF_SEARCH}`}>
               <span className="visually-hidden">{copy.search}</span>
               <Input
+                ref={searchField}
                 id="shelf-search"
                 name="q"
                 type="search"

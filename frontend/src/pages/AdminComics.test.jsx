@@ -790,3 +790,92 @@ describe('AdminComics look (#532 b)', () => {
     expect(box.closest('label').className).toContain('min-h-6')
   })
 })
+
+// Twin parity with the public Comics page, and the busy flag (#954, #955, #958).
+describe('AdminComics twin parity and busy flags', () => {
+  it('links a public series by its slug, not its id (#954)', async () => {
+    stubApi({
+      items: [comic('s', 'Saga', { slug: 'saga' }), comic('m', 'Monstress')],
+    })
+    await renderPage()
+    const saga = screen
+      .getByText('Saga', { selector: '.poster-grid .poster-title' })
+      .closest('.poster-card')
+    expect(saga.querySelector('a.poster-link')).toHaveAttribute(
+      'href',
+      '/shelf/saga/',
+    )
+  })
+
+  it('tells same-title series apart with a qualifier line, as the public card does (#954)', async () => {
+    stubApi({
+      items: [
+        comic('a', 'Saga', { year: 2012 }),
+        comic('b', 'Saga', { year: 2024 }),
+        comic('c', 'Monstress', { year: 2015 }),
+      ],
+    })
+    await renderPage()
+    expect(
+      [...document.querySelectorAll('.poster-qualifier')].map(
+        (node) => node.textContent,
+      ),
+    ).toEqual(expect.arrayContaining(['2012', '2024', '']))
+    expect(document.querySelectorAll('.poster-qualifier')).toHaveLength(3)
+  })
+
+  it('reserves the volume lines on every card when any card has them (#954)', async () => {
+    stubApi({
+      items: [
+        comic('a', 'Saga', {
+          comic_run: run({
+            kind: 'both',
+            volumes_owned: 2,
+            volume_numbers: [1, 2],
+          }),
+        }),
+        comic('b', 'Monstress'),
+      ],
+    })
+    await renderPage()
+    const reserved = [...document.querySelectorAll('.comic-card-kind')].map(
+      (node) => node.parentElement,
+    )
+    expect(reserved).toHaveLength(2)
+    for (const node of reserved) expect(node.className).toContain('min-h-')
+  })
+
+  it('moves focus to the search box when Clear filters removes itself (#958)', async () => {
+    stubApi()
+    await renderPage()
+    await userEvent.type(screen.getByRole('searchbox'), 'Saga')
+    await userEvent.click(screen.getByRole('button', { name: /Clear filters/ }))
+    expect(screen.getByRole('searchbox')).toHaveFocus()
+  })
+
+  it('keeps the bulk buttons busy until the reload after a write finishes (#955)', async () => {
+    let release
+    let reads = 0
+    const mock = vi.fn(async (url, options = {}) => {
+      const method = options.method ?? 'GET'
+      const ok = (body) => ({ ok: true, status: 200, json: async () => body })
+      if (method === 'GET') {
+        reads += 1
+        if (reads === 1) return ok(ITEMS)
+        await new Promise((resolve) => {
+          release = resolve
+        })
+        return ok(ITEMS)
+      }
+      return ok({})
+    })
+    vi.stubGlobal('fetch', mock)
+    await renderPage()
+    const hide = screen.getByRole('button', { name: adminCopy.comics.hideAll })
+    await userEvent.click(hide)
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    expect(hide).toBeDisabled()
+    release()
+    await waitFor(() => expect(hide).toBeEnabled())
+  })
+})
