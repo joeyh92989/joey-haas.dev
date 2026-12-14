@@ -92,6 +92,21 @@ function changedFields(item, form) {
   )
 }
 
+/**
+ * The server's fields laid over the form, except those the owner has edited
+ * since the page last synced: `before` is the form as last synced.
+ */
+function syncUntouched(before, current, fresh) {
+  return Object.fromEntries(
+    Object.keys(fresh).map((key) => [
+      key,
+      JSON.stringify(before[key]) === JSON.stringify(current[key])
+        ? fresh[key]
+        : current[key],
+    ]),
+  )
+}
+
 /** A refusal's own words when the API gave them. */
 async function detailOf(response) {
   return response
@@ -179,11 +194,25 @@ export default function AdminComic() {
   }
 
   /** The stored row and the wall again, after a write that changes both. */
-  const reread = useCallback(async () => {
-    const [result, built] = await Promise.all([fetchItem(), fetchWall()])
-    if (result.item) setItem(result.item)
-    if (built) setWall(built)
-  }, [fetchItem, fetchWall])
+  const reread = useCallback(
+    async (before = null) => {
+      const [result, built] = await Promise.all([fetchItem(), fetchWall()])
+      if (result.item) {
+        setItem(result.item)
+        // A write that changes the series itself (a relink) also moves the
+        // fields the form mirrors; untouched ones follow the server.
+        if (before) {
+          setForm((current) =>
+            current
+              ? syncUntouched(before, current, toForm(result.item))
+              : current,
+          )
+        }
+      }
+      if (built) setWall(built)
+    },
+    [fetchItem, fetchWall],
+  )
 
   /** One tap on a cover: the mark route, then everything it changes. */
   const markIssue = useCallback(
@@ -314,7 +343,9 @@ export default function AdminComic() {
         setError('Couldn’t link that record.')
         return
       }
-      const refreshed = await apiFetch(`/api/items/${id}/refresh-metadata`, {
+      // The comics route, not /refresh-metadata: only it replaces the issue
+      // snapshot, so the cover wall follows the new volume.
+      const refreshed = await apiFetch(`/api/comics/${id}/refresh`, {
         method: 'POST',
       })
       if (!refreshed.ok) {
@@ -324,7 +355,7 @@ export default function AdminComic() {
         )
         return
       }
-      await reread()
+      await reread(toForm(item))
     } catch {
       setError(ACTION_ERROR)
     } finally {
@@ -656,7 +687,7 @@ export default function AdminComic() {
               <CoverWall
                 wall={wall.wall}
                 detail={{ comic }}
-                series={{ id: item.id, title: item.title }}
+                series={{ id: item.id, slug: item.slug, title: item.title }}
                 skipped={skipped}
                 onMark={markIssue}
                 linked={Boolean(item.is_public)}
