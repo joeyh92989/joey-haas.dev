@@ -620,8 +620,8 @@ only while its item is public. Admin routes stay keyed by id.
 - **Pick for me** (`/shelf/next#pick-for-me`, README → `GET
   /api/public/pick-for-me`) is `picker.public_pick_table` (pure, no model)
   served by `public_pick_for_me.py` through a second `PublicNextCache` on
-  `/next`'s fingerprint, so anything new it reads must join that
-  fingerprint too. All 88 size and mood combinations are precomputed; the
+  `/next`'s key, so anything new it reads must have a
+  revision trigger (see the cache section below). All 88 size and mood combinations are precomputed; the
   band only looks one up. It publishes `score` and `terms` and nothing else
   `/next` forbids. `frontend/src/lib/pick-for-me-keys.json` is the key
   contract both test suites read: regenerate it when `combo_keys` changes.
@@ -1073,8 +1073,8 @@ only while its item is public. Admin routes stay keyed by id.
   `GET /api/public/items/{id}/editions/{slug}` endpoint is gone (#329 PR 3b),
   because migrated `ed-*` volumes keep their slug and serve the same URLs (it
   also ignored `comic_volumes.owned`). The prerender reads `volumes`. The wall
-  (`/issues`) still lists `editions` for its book tiles, from owned volumes. Both tables join the
-  `/api/public/next` fingerprint (`public_next_cache`). `analytics.py`
+  (`/issues`) still lists `editions` for its book tiles, from owned volumes. Both tables have
+  `/api/public/next` revision triggers (`public_next_cache`). `analytics.py`
   counts `/shelf/<key>/vol-<n>` (key = id or slug; the `vol-[1-9][0-9]{0,3}` part, beside `ed-*`,
   in `_PATTERNS` and `ITEM_PATH`); App.jsx must accept the same part when the
   page ships. `test_public_issues.py` checks every new key against
@@ -1151,7 +1151,7 @@ only while its item is public. Admin routes stay keyed by id.
   The owner saves tags with `PATCH /api/items/{id}` `{tags: [...]}`, checked
   against the type's vocabulary (422 otherwise), which sets `tags_edited`.
   `tags` is on `PublicItemOut` (so the item list, the detail and, through the
-  items row's xmin, the `/api/public/next` fingerprint) and on
+  items trigger, the `/api/public/next` key) and on
   `PublicComicRow`; `tags_edited` is never public. `facets_of` reads the
   curated tags as facets too (`("curated", "group/tag")` pairs from
   `facets.snapshot_tags`) for a comic always, and for a game only when
@@ -1215,19 +1215,32 @@ only while its item is public. Admin routes stay keyed by id.
   scan (no private game named, numeral and edition variants included).
   `/shelf/next` paints `/snapshot/next.json` when present; `fetch-snapshot`
   writes it as an optional snapshot.
-- **`/api/public/next` is cached on a data fingerprint**
-  (`backend/public_next_cache.py`, one entry per app); admin routes are not,
-  and the store list stays live. The fingerprint is the UTC day, a count and
-  an `(id, xmin)` digest of every `items`, `recommendations`,
-  `playthroughs`, `play_sessions` and `comic_issues` row (Tonight's comic
-  progress counts read marks) (the Continue card reads the open
-  run and its journal, which touch neither the item's xmin nor its
-  updated_at), the
-  catalogue's finished runs, and the windowed shown and skipped pick events
-  dated before midnight, for a Play Next commit that spans it. xmin, not `max(updated_at)`: SQL written by hand
-  skips the ORM's `onupdate`, and an earlier transaction can commit after a
-  later one. Anything new the body reads must join the fingerprint, or the
-  page serves it stale. A restored "never" shows at the next UTC midnight.
+- **`/api/public/next` is cached on a revision counter** (#1008,
+  `backend/public_next_cache.py`, one entry per app; Pick for me has its own
+  instance on the same key); admin routes are not, and the store list stays
+  live. The key is `(UTC day, public_revision.rev)`, so a cache hit is one
+  primary-key read. `rev` is bumped by triggers (migration 0043, and the same
+  DDL attached to `Base.metadata` so `create_all` test databases have it) on
+  every INSERT, UPDATE and DELETE of `items`, `recommendations`,
+  `playthroughs`, `play_sessions`, `comic_issues`, `comic_volumes`,
+  `comic_volume_collects` and `catalogue_runs`, and on TRUNCATE of each. The
+  list is `models.PUBLIC_REVISION_TABLES`. **Anything new either body reads
+  must have a trigger**: add the table to that tuple and write a migration
+  that creates its two triggers (copy 0043), or the page serves it stale.
+  `test_public_revision.py` writes to every table in the tuple and checks it
+  against the tables the old xmin fingerprint covered. The row trigger is a
+  deferred constraint trigger: it fires at the writer's COMMIT, once per
+  transaction (`bumped_txid` skips repeats), so the counter row is locked only
+  at the commit instant and two transactions writing different covered tables
+  never queue on it (a statement-level trigger would hold the lock to commit;
+  `test_a_transaction_open_on_one_table_does_not_block_a_write_to_another`
+  fails with it). The bump commits with the data, so it covers every writer
+  (ORM, bulk SQL, `psql`, scripts, a second worker) and an earlier
+  transaction committing later; no sequence, because a sequence is bumped
+  before the data commits. The Continue card's open run and journal and
+  Tonight's comic read marks are covered because their tables are. The old
+  xmin digest is kept as `legacy_fingerprint` until a rollback is no longer
+  needed. A restored "never" shows at the next UTC midnight.
 
 ## Shelf lists and the take (migration 0036)
 
