@@ -270,7 +270,7 @@ async def run(
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """The command line: the photo, where to write, and what to leave out."""
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("photo", type=Path, help="the shelf photo (JPEG, PNG, HEIC)")
     parser.add_argument("--out", type=Path, default=OUTPUT)
     parser.add_argument(

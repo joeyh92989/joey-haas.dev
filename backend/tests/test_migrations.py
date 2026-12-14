@@ -22,6 +22,7 @@ import pytest
 import pytest_asyncio
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
+from alembic.script import Script
 from conftest import TEST_DATABASE_URL, mark_schema_dirty
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -456,7 +457,7 @@ async def test_read_only_commands_do_not_wait_for_the_lock(clean_database):
     assert result.returncode == 0, result.stderr
 
 
-def _revisions_in_chain() -> list[object]:
+def _revisions_in_chain() -> list[Script]:
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 

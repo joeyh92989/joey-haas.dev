@@ -181,14 +181,14 @@ def _ranges(numbers: list[int]) -> list[str]:
     pieces: list[str] = []
     start = prev = None
     for number in sorted(set(numbers)):
-        if start is None:
+        if start is None or prev is None:
             start = prev = number
-        elif prev is not None and number == prev + 1:
+        elif number == prev + 1:
             prev = number
         else:
             pieces.append(_piece(start, prev))
             start = prev = number
-    if start is not None:
+    if start is not None and prev is not None:
         pieces.append(_piece(start, prev))
     return pieces
 

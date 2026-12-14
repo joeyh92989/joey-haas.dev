@@ -67,9 +67,10 @@ typeCheckingMode = "basic"
 # and picker.py are not yet (see README -> Type checking).
 strict = ["formats.py"]
 
-# Two rules are still off: SQLAlchemy's column types and the plain values the
-# code passes disagree in many call sites, and fixing them means retyping
-# models and call sites. Everything else in basic is on and clean. README ->
-# Type checking has the ratchet plan: switch one rule back on, fix, repeat.
+# Two rules are still off. reportArgumentType: Optional or broad values passed
+# to typed parameters. reportAttributeAccessIssue: protocol and attribute
+# mismatches such as PickerItem against the Tagged protocol. Everything else in
+# basic is on and clean. README -> Type checking has the ratchet plan: switch
+# one rule back on, fix, repeat.
 reportArgumentType = false
 reportAttributeAccessIssue = false

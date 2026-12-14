@@ -81,7 +81,9 @@ async def test_four_waterworld_photos_are_four_entries_with_their_numbers(
     assert {e.payload["number_source"] for e in entries} == {"read"}
     assert {e.kind for e in entries} == {"comic"}
     assert all(e.chosen is not None for e in entries)
-    assert {e.chosen["external_id"] for e in entries if e.chosen} == {"4050-1"}
+    assert {e.chosen["external_id"] for e in entries if e.chosen is not None} == {
+        "4050-1"
+    }
     # the match carries the volume's issue count for the run check
     assert entries[0].chosen is not None
     assert entries[0].chosen["issue_count"] == 4

@@ -319,7 +319,7 @@ async def run(dry_run: bool, public_only: bool, coverage: int | None = None) -> 
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--dry-run", action="store_true", help="print counts only")
     parser.add_argument("--public-only", action="store_true", help="public rows only")
     parser.add_argument(

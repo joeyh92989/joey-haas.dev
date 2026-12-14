@@ -346,7 +346,7 @@ def _row_problem(product, key: str, prefix: str) -> str | None:
     return None
 
 
-def run_out(run) -> RunOut:
+def run_out(run: CatalogueRun) -> RunOut:
     return RunOut(
         source=run.source,
         name=SOURCE_NAMES.get(run.source, run.source),
@@ -680,18 +680,20 @@ def create_physical_router(
             try:
                 synced = await sync_items(session)
                 sheet_run = await session.get(CatalogueRun, sheet_id)
-                if sheet_run is not None:
-                    sheet_run.items_synced = synced
+                if sheet_run is None:
+                    raise RuntimeError("the sheet's catalogue run is gone")
+                sheet_run.items_synced = synced
                 await session.commit()
             except Exception as error:
                 logger.exception("registry sync failed")
                 await session.rollback()
                 sheet_run = await session.get(CatalogueRun, sheet_id)
-                if sheet_run is not None:
-                    sheet_run.errors = [
-                        *(sheet_run.errors or []),
-                        {"code": "sync_failed", "detail": type(error).__name__},
-                    ]
+                if sheet_run is None:
+                    raise
+                sheet_run.errors = [
+                    *(sheet_run.errors or []),
+                    {"code": "sync_failed", "detail": type(error).__name__},
+                ]
                 await session.commit()
             sheet_out = run_out(sheet_run)
         return RefreshOut(
