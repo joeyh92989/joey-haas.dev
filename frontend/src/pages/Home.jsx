@@ -26,7 +26,7 @@ import { DAY as SHORT_DAY } from '../lib/formatDate.js'
  *  only), put on a plain link, so the eager Home takes no Base UI. Full width
  *  of its grid cell, so the six sit in even rows. */
 const action = (variant) =>
-  `${buttonVariants({ variant })} w-full max-[700px]:min-h-11`
+  `${buttonVariants({ variant })} w-full tap-phone`
 
 const SECTION = 'pt-14 max-[700px]:pt-10'
 const SECTION_HEAD =

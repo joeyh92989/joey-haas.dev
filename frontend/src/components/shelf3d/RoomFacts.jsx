@@ -4,7 +4,7 @@ import { figuresLine } from '../../lib/shelfFigures.js'
 
 // A phone target on each row's own item (docs/learnings.md, 2026-12-04).
 const LINK =
-  'inline-flex items-center underline underline-offset-2 max-[700px]:min-h-11'
+  'inline-flex items-center underline underline-offset-2 tap-phone'
 
 /**
  * The room's text without the rail (#778): what the TV, the console and the
