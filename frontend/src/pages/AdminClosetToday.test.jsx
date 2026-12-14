@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminClosetToday from './AdminClosetToday.jsx'
 import { adminCopy } from '../content/adminCopy.js'
+import { READ, URL0 } from '../testing/fitCheckFixture.js'
 
 function tile(slot, id, name, extra = {}) {
   return {
@@ -961,6 +962,55 @@ describe('AdminClosetToday', () => {
       bike: false,
       lock: 'b2',
     })
+  })
+
+  it('checks a product link in the sheet, and the closet grid goes away', async () => {
+    const calls = stub({
+      'GET /api/closet/today': answer(),
+      'GET /api/closet/garments': {
+        garments: [
+          { id: 'b2', name: 'jeans', category: 'bottom', status: 'active' },
+        ],
+        counts: {},
+      },
+      'POST /api/closet/fit-check': READ,
+    })
+    renderPage()
+    await screen.findByText('navy oxford')
+    await userEvent.click(
+      screen.getByRole('button', { name: adminCopy.closetToday.matchThis }),
+    )
+    const sheet = await screen.findByRole('dialog')
+    const closet = within(sheet).getByRole('button', {
+      name: adminCopy.closetToday.fromCloset,
+    })
+    const link = within(sheet).getByRole('button', {
+      name: adminCopy.closetToday.fromLink,
+    })
+    expect(link).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(closet)
+    await within(sheet).findByRole('button', { name: /jeans/ })
+    await userEvent.click(link)
+    expect(link).toHaveAttribute('aria-pressed', 'true')
+    expect(closet).toHaveAttribute('aria-pressed', 'false')
+    expect(within(sheet).queryByRole('button', { name: /jeans/ })).toBeNull()
+    await userEvent.type(
+      within(sheet).getByLabelText(adminCopy.closetToday.linkLabel),
+      URL0,
+    )
+    await userEvent.click(
+      within(sheet).getByRole('button', { name: adminCopy.closetToday.check }),
+    )
+    expect(await within(sheet).findByText('Oxford shirt')).toBeInTheDocument()
+    const post = calls.find((c) => c.path === '/api/closet/fit-check')
+    expect(post.method).toBe('POST')
+    expect(post.body).toMatchObject({ url: URL0 })
+    // Back to the closet: the grid returns, the link answer is gone.
+    await userEvent.click(closet)
+    expect(
+      await within(sheet).findByRole('button', { name: /jeans/ }),
+    ).toBeInTheDocument()
+    expect(within(sheet).queryByText('Oxford shirt')).toBeNull()
   })
 
   it('matches a photo, then saves the piece as owned and wears it', async () => {

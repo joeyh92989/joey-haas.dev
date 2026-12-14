@@ -495,8 +495,8 @@ export const FIT_ROW_OK = 'border-l-(--ok)'
 export const FIT_ROW_WARN = 'border-l-(--warn)'
 export const FIT_HEAD =
   'flex min-h-11 w-full flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-3 text-left font-sans text-base leading-snug font-medium text-foreground'
-/** The head of a row that opens: a button with an inset ring. */
-export const FIT_HEAD_BTN = `${FIT_HEAD} cursor-pointer bg-transparent [border:0] [font:inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring`
+/** The head of a row that opens: a button with a ring outside it. */
+export const FIT_HEAD_BTN = `${FIT_HEAD} cursor-pointer bg-transparent [border:0] [font:inherit] focus-ring`
 export const FIT_CARET = 'w-[0.9rem] shrink-0 text-[0.8125rem] text-(--text-2)'
 export const FIT_BODY = 'grid gap-3 border-t border-t-border p-3'
 export const FIT_OCC =

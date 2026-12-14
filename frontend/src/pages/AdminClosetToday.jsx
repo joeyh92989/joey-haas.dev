@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
+import ClosetFitCheck from '../components/ClosetFitCheck.jsx'
 import FilterChips from '../components/FilterChips.jsx'
 import OutfitBoard from '../components/OutfitBoard.jsx'
 import WeatherStrip from '../components/WeatherStrip.jsx'
@@ -154,6 +155,11 @@ function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
     }
   }, [mode, garments])
 
+  function switchMode(next) {
+    setError(null)
+    setMode(next)
+  }
+
   function pickPhoto(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -175,9 +181,17 @@ function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
           className={`${btn()} ${PRESSED}`}
           aria-pressed={mode === 'closet'}
           data-autofocus
-          onClick={() => setMode('closet')}
+          onClick={() => switchMode('closet')}
         >
           {adminCopy.closetToday.fromCloset}
+        </button>
+        <button
+          type="button"
+          className={`${btn()} ${PRESSED}`}
+          aria-pressed={mode === 'link'}
+          onClick={() => switchMode('link')}
+        >
+          {adminCopy.closetToday.fromLink}
         </button>
         <label className={`${btn()} ${FILE_PICK}`}>
           {adminCopy.closetToday.fromPhoto}
@@ -203,7 +217,8 @@ function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
       {mode === 'closet' && garments?.length === 0 && (
         <EmptyState title={adminCopy.closetNoPieces} />
       )}
-      {garments?.length > 0 && (
+      {mode === 'link' && <ClosetFitCheck />}
+      {mode === 'closet' && garments?.length > 0 && (
         <ul className={`garment-grid today-picker ${GARMENT_GRID}`}>
           {garments.map((garment) => (
             <li key={garment.id}>

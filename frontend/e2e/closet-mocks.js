@@ -5,6 +5,7 @@
 // except Today's feedback and re-plan, which are stateful per page (#552),
 // and the Week's Wore this (#562), which marks today worn per page.
 
+import { NO_PHOTO, READ } from '../src/testing/fitCheckFixture.js'
 import { LITERAL_FUNNEL } from '../src/testing/funnelFixture.js'
 import { WEEK_EDIT } from '../src/testing/weekEditFixture.js'
 import { WEEK_READ } from '../src/testing/weekFixture.js'
@@ -630,6 +631,13 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
         body: Buffer.from(PIXEL, 'base64'),
         contentType: 'image/png',
       })
+    if (pathname === '/api/closet/fit-check' && request.method() === 'POST') {
+      // Fit check (#844): the second colour has no readable photo.
+      const { colour } = request.postDataJSON() ?? {}
+      return json(
+        colour === READ.colours[1].external_id ? { ...NO_PHOTO, colour } : READ,
+      )
+    }
     if (pathname === '/api/closet/feedback' && request.method() === 'POST') {
       const body = request.postDataJSON()
       const tileOf = TODAY.plan.lead.garments.find(
