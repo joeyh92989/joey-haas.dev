@@ -209,3 +209,76 @@ for #837's matching and the UI. Applying an "office" look to a weekend day is al
 Separate commit, already made: `backend/CLAUDE.md`'s Closet notes are brought up to date
 with #1123's rules (folded in at the coordinator's request; the file was free once #1127
 merged).
+
+## Changes from the plan gate (binding; where they differ, they win over the text above)
+
+1. **Apply clears `alternatives`.** The owner replaced the whole outfit. `names_inactive`
+   also checks alternatives on pinned rows, so a stale alternative would later unpin the
+   look. Test: apply onto a day whose alternative names a packed piece. `GET /today` and
+   `GET /week` must keep the day pinned and not stale.
+2. **Apply locks and re-checks.**
+   - Lock order: the plan row `FOR UPDATE`, then the look `FOR UPDATE`, then the look's
+     garments `FOR SHARE ORDER BY id`.
+   - Step 5 also checks `garment.category == slot`, with a 422 "The {slot} is no longer a
+     {slot}".
+   - After `load_pieces`, a missing piece is a 422 naming the slot, as swap guards it.
+   - The lock exemption covers only the plan's lock piece itself
+     (`str(garment.id) == str(plan.get("lock"))`), never the rest of the look.
+   - `lead["look_id"]` is `str(look.id)`.
+3. **Migration test parity.** In `tests/test_migrations.py`'s `_diff_against_models`, add a
+   `version < "0044"` carve-out for the `looks` / `look_garments` tables and indexes, the
+   same way earlier additions are carved out. Add a `0044` cycle test:
+   - upgrade;
+   - a garment delete cascades its look slot;
+   - downgrade leaves `garment_category` and every other table in place.
+4. **Route census.**
+   - `DELETE /looks/{id}` declares `response_model=None` and goes in `NO_MODEL`.
+   - The looks router joins the census list.
+   - The pinned count becomes 47 + 6 = 53.
+5. **CRUD concurrency.**
+   - `PATCH` and `DELETE` read the look `FOR UPDATE`.
+   - `POST` / `PATCH` catch `IntegrityError` at commit (a garment deleted mid-request),
+     roll back, and answer 422 "A piece of that look is gone".
+   - `PATCH` with garments deletes the old slots and inserts the new ones in that one
+     locked transaction.
+6. **Migration and model details.**
+   - The migration uses `postgresql.ENUM(..., name="garment_category", create_type=False)`,
+     and downgrade never drops the type.
+   - `bike` has `server_default="false"` in both the model and the migration.
+   - `slot` is part of the PK: extend `_enum_column` to pass `primary_key`, or declare it
+     directly.
+   - **No `ix_looks_last_applied` index.** The table holds tens of rows, and a
+     `NULLS LAST` index invites false `compare_metadata` diffs. The list orders in SQL
+     without it.
+7. **Serialization and validation.**
+   - `LookGarmentOut.name` is `str | None`.
+   - `PATCH` uses `model_fields_set`: an explicit null clears `occasion` and `note`; an
+     explicit null for `name`, `bike` or `garments` is a 422.
+   - A garment is `available` only when it is active *and* its category equals the slot.
+8. **Factory signature.** `create_closet_looks_router(factory)` takes no `today`. The has-photo
+   flag comes from an `exists()` column on the garments query, so the list is 2 statements
+   whatever the number of looks. The test pins that.
+9. **Downstream.**
+   - `swap_plan` pops `lead["look_id"]` when the piece actually changes.
+   - Each garment in a look body carries `in_wash` (`in_hamper_since` set, or
+     `derived_dirty`; batched for the list, not per garment), so #836 can grey a piece
+     before the owner taps Apply.
+   - The look-level `available` stays status, category and core slots only. Laundry is
+     shown, not blocking, in the list.
+10. **More tests.**
+    - The lock exemption.
+    - Apply keeps or recomputes the repeat and weather notes as swap does.
+    - A real concurrent Wore this survives an apply, modelled on
+      `test_a_wore_during_a_swap_is_kept`.
+    - Signed-out requests get 401 on all six routes.
+    - `PATCH` null handling; note length and blank normalization; cross-occasion apply.
+    - The `neon-rehearsal` diff may carry the known
+      `ALTER DEFAULT PRIVILEGES … neon_superuser` noise hunk (`backend/migrations/README.md`).
+      Anything else beyond the two tables is a stop.
+
+## Second opinion
+
+Plan gate: Gemini via Antigravity, conversation `1d73b4ef-e58d-4b4d-926a-49aa27164528`.
+Verdict **fix first**, 10 findings, all accepted. They are
+folded in above as changes 1-10; finding 6's index point is accepted as "drop the index".
+No denied actions.
