@@ -2856,10 +2856,17 @@ def create_closet_today_router(
                 projected=projected,
                 reserved=held,
             )
-            row = await session.get(OutfitPlan, (day, occasion, bike))
+            # Locked, as `wore` locks it: read plainly, a wore committing
+            # between this read and the queue write below left a worn row
+            # waiting or struck (#1123).
+            row = await session.get(
+                OutfitPlan,
+                (day, occasion, bike),
+                with_for_update=True,
+                populate_existing=True,
+            )
             if row is None:
                 continue  # deleted while the call ran
-            await session.refresh(row)
             note = plan["model_note"]
             no_call = note in NO_CALL_NOTES
             outage = is_outage(note)

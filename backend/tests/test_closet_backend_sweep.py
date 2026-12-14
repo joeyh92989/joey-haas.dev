@@ -16,17 +16,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import closet_resolver
 import closet_routes
 import closet_today_routes
+from llm import LLMError
 from models import (
     ClosetDayOverride,
     Garment,
     GarmentStatus,
     OutfitPlan,
+    OutfitPlanQueue,
     OutfitPlanState,
 )
 from tests.test_closet_routes import client_for as closet_client_for
 from tests.test_closet_routes import photos
 from tests.test_closet_today import DAY as DAY_TODAY
-from tests.test_closet_today import _webp, client_for, seed
+from tests.test_closet_today import FakeProvider, _webp, client_for, seed
 from tests.test_closet_week import iso, pack_all, pin, plan_week, seed_week
 from tests.test_closet_week_read import read_client, seed_the_week
 
@@ -560,3 +562,62 @@ async def test_store_skip_worn_spares_a_row_that_went_worn_after_its_read(
     row = await _today_row(sessionmaker_for_test)
     assert row.state == OutfitPlanState.WORN
     assert row.body == worn_body
+
+
+class _PausingProvider(FakeProvider):
+    """A provider whose first call waits for `release`, then fails."""
+
+    def __init__(self):
+        super().__init__()
+        self.entered = asyncio.Event()
+        self.release = asyncio.Event()
+
+    async def complete_json(self, *args, **kwargs):
+        self.entered.set()
+        await self.release.wait()
+        raise LLMError("The model did not answer")
+
+
+async def _any_backend_waits_on_a_lock(factory) -> None:
+    for _ in range(200):
+        async with factory() as session:
+            waiting = await session.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity WHERE datname ="
+                    " current_database() AND wait_event_type = 'Lock'"
+                )
+            )
+        if waiting:
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError("no request waited on the row lock")
+
+
+async def test_a_wore_during_a_queue_call_earns_no_strike(sessionmaker_for_test):
+    """A Wore this holds today's row lock while the drain's call returns: the
+    drain must read the row locked, wait, and see it worn. Read plainly it saw
+    a projected row, and its queue write then struck the worn one."""
+    await seed_week(sessionmaker_for_test)
+    provider = _PausingProvider()
+    async with client_for(sessionmaker_for_test, no_model=True) as client:
+        await plan_week(client, 0, 1)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        drain = asyncio.create_task(client.post("/api/closet/plans/queue/run"))
+        await asyncio.wait_for(provider.entered.wait(), 5)
+        async with sessionmaker_for_test() as wore:  # a wore, mid-transaction
+            row = await wore.scalar(
+                select(OutfitPlan).where(OutfitPlan.day == DAY_TODAY).with_for_update()
+            )
+            assert row is not None
+            row.body = {**row.body, "worn_garments": ["a-wore"]}
+            row.state = OutfitPlanState.WORN
+            await wore.flush()
+            provider.release.set()
+            await _any_backend_waits_on_a_lock(sessionmaker_for_test)
+            await wore.commit()
+        result = await drain
+    assert result.status_code == 200
+    row = await _today_row(sessionmaker_for_test)
+    assert row.state == OutfitPlanState.WORN
+    assert row.queue_state == OutfitPlanQueue.NONE
+    assert row.queue_attempts == 0
