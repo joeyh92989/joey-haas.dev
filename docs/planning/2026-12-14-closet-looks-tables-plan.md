@@ -1,7 +1,8 @@
 ---
 type: plan
-status: active
+status: done
 issue: 835
+pr: 1134
 epic: 808
 kind: feature (admin routes), additive migration
 mode: auto
