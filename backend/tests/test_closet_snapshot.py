@@ -1069,3 +1069,24 @@ async def test_a_run_with_a_week_to_follow_runs_no_expire_all(
         out = await router.make_week(session, DAY + timedelta(days=1), 1)  # type: ignore[attr-defined]
     assert out["moved"] == [DAY + timedelta(days=3)]
     assert calls == 0
+
+
+async def test_a_pin_after_the_load_keeps_a_day_from_being_deleted(
+    sessionmaker_for_test, monkeypatch
+):
+    await seed_week(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 2)
+    async with sessionmaker_for_test() as session:  # nothing fits any more
+        await session.execute(update(Garment).values(status=GarmentStatus.PACKED))
+        await session.commit()
+
+    async def pinned():
+        await edit_row(sessionmaker_for_test, 0, state=OutfitPlanState.PINNED)
+
+    after_load(monkeypatch, pinned)
+    async with edit_client(sessionmaker_for_test) as client:
+        await week(client, 0, 2)
+    kept = await row_on(sessionmaker_for_test, 0)
+    assert kept is not None and kept.state == OutfitPlanState.PINNED
+    assert await row_on(sessionmaker_for_test, 1) is None  # no pin: deleted

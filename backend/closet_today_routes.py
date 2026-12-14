@@ -2159,7 +2159,8 @@ def create_closet_today_router(
 
         Returns `{days, moved, queued}`: `moved` is the later days of the
         week the follow-on check planned again, `queued` the days now
-        waiting for the model because of this call."""
+        waiting for the model because of this call. A `redo` requeue skipped
+        because the row was worn mid-run is not listed in `queued`."""
         # One read of everything the run needs (#982). `last` reaches the end
         # of `start`'s week (`follow_on`'s `through`, at most `start + 6`) as
         # well as the run's own last day.
@@ -2556,12 +2557,14 @@ def create_closet_today_router(
         row: OutfitPlan,
     ) -> None:
         """Delete the row of a day nothing fits any more, unless it was worn
-        since the snapshot (the wear record stays). Locked and read again."""
+        since the snapshot (the wear record stays) or changed state (a pin
+        landed). Locked and read again."""
         key = (row.day, row.occasion, row.bike)
+        state = row.state
         fresh = await session.get(
             OutfitPlan, key, with_for_update=True, populate_existing=True
         )
-        if fresh is not None and fresh.state != OutfitPlanState.WORN:
+        if fresh is not None and fresh.state == state != OutfitPlanState.WORN:
             await session.delete(fresh)
             snapshot.drop_plan(key)
         elif fresh is None:
