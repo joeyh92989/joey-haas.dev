@@ -400,3 +400,29 @@ are binding and override the text above wherever they differ.
   - The Vitest and e2e fixtures are written from `FitCheckOut` as the backend builds it: equal low
     and high, a decimal-string price, machine `top_stage.rule`, and nulls where the schema allows
     them. All content is synthetic.
+
+## Finish review
+
+The reviews:
+- **Task reviews (Sonnet):** Task 1 was clean with 7 minors; six were fixed in `4cadbb0b`, and the seventh (panels shut after a failed re-check) is accepted.
+- **Opus whole-branch review:** "ready with fixes".
+- **`/code-review high`:** 2 important findings and 6 nits.
+- **Gemini final:** skipped, quota (exit 5).
+
+The finish findings were fixed in `9b5dfb0a`. Task 2's focus-ring state found an inset ring that did not paint; `FIT_HEAD_BTN` now uses `focus-ring`.
+
+| # | Finding (source) | Severity | Disposition |
+|---|---|---|---|
+| 1 | Production CSP `img-src` blocks the store's photo, leaving an empty thumbnail (code-review) | Important | accepted: the thumbnail draws the piece colour, with no remote `<img>`; a served thumbnail is follow-up #1136 |
+| 2 | The `border-l-transparent` base can beat the ok and warn bar colours (code-review) | Important | accepted: one side-colour class per row (`FIT_ROW_NONE`) |
+| 3 | Try again unmounts itself, so focus drops to the body (Opus, code-review) | Important | accepted: focus moves to the link field first |
+| 4 | "Fits N" with an ok bar while an occasion has no outfits (code-review) | Nit | accepted: counts occasions with outfits; otherwise neutral "Suits N occasions, but nothing to wear it with yet" |
+| 5 | A blank gap summary when no match fills (code-review) | Nit | accepted |
+| 6 | Read summary wording; a null title (code-review) | Nit | accepted |
+| 7 | `<h3>` inside a `<span>` (Opus, code-review) | Minor | accepted |
+| 8 | No `maxLength` (code-review) | Nit | accepted: 2000, the server's cap |
+| 9 | The no_photo fixture wording differs from the backend (Opus) | Minor | accepted: exact backend text |
+| 10 | Mode order differs from the mockup (Opus) | Minor | accepted: closet, photo, link |
+| 11 | A 429 on a new link clears the old answer, against screen 10 (Opus) | Minor | kept as a deviation: the old answer belongs to another link; a chip re-check still restores it |
+| 12 | The backend's messages say "colour" (Opus) | Minor | out of scope (no backend change in #844): follow-up #1136 |
+| 13 | Dead `answer.price` branch; weak unmount test; a duplicated e2e URL; "inset" in the design-system wording (Opus) | Minor | accepted |
