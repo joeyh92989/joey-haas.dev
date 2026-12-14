@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import comic_contents
 import comic_metron
 import tags as tag_words
-from comic_issues import sync_series
+from comic_issues import load_issues, sync_series
 from comics import (
     MARK_STATES,
     MAX_ISSUE,
@@ -98,8 +98,8 @@ from models import (
 )
 from physical_sources.catalogue import finish_run, run_failed, start_run
 from playthroughs import apply_status
-from public_comics import comic_detail, owned_volumes_of, read_marks_count
-from public_issues import _line_order, build_wall
+from public_comics import comic_detail, owned_volumes_of
+from public_issues import _line_order, wall_of
 from sources.base import SourceError
 from sources.cv_text import paragraphs
 from sources.registry import adapter_for
@@ -699,23 +699,17 @@ def create_comics_router(
         if item is None or item.type != ItemType.COMIC:
             raise HTTPException(status_code=404, detail="No such comic")
         today = _today()
-        built = await build_wall(session, item_id, today, public_only=False)
-        read_numbers = set(
-            await session.scalars(
-                select(ComicIssue.number).where(
-                    ComicIssue.item_id == item_id,
-                    ComicIssue.owned.is_(True),
-                    ComicIssue.read.is_(True),
-                )
-            )
-        )
         holds = await load_holds(session, item_id)
+        every = await load_issues(session, item_id, include_stubs=True)
+        built = wall_of(item, holds, every, today)
+        # The owned, read marks are in the rows the wall was drawn from.
+        read_numbers = {r.number for r in every if r.owned and r.read}
         return {
             "wall": built,
             "comic": comic_detail(
                 item,
                 today,
-                await read_marks_count(session, item_id),
+                len(read_numbers),
                 volumes=volume_counts(holds, read_numbers, item.read_to),
                 owned_volumes=await owned_volumes_of(session, item_id),
                 held=held_ranges(holds),

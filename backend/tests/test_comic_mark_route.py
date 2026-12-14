@@ -297,3 +297,39 @@ async def test_a_tap_on_a_want_reports_what_it_moved_so_undo_can_restore(
     assert first["previous"] == {"owned_format": "none"}
     assert first["owned_format"] == "physical"
     assert second["previous"] is None
+
+
+async def test_the_admin_wall_reads_each_table_once_per_need(
+    engine, sessionmaker_for_test
+):
+    """GET /wall draws from one issues read and one holds read (#983); it used
+    to read comic_issues three times and the holds twice."""
+    from sqlalchemy import event
+
+    item_id = await seed_comic(
+        sessionmaker_for_test,
+        owned_format=OwnedFormat.PHYSICAL,
+        issues_owned="1-3",
+        is_public=True,
+    )
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, *rest):
+        seen.append(statement)
+
+    async with comics_client(sessionmaker_for_test, FakeComicVine()) as client:
+        await sync_all_marks(sessionmaker_for_test)
+        await tap(client, item_id, 2, "read")
+        event.listen(engine.sync_engine, "before_cursor_execute", record)
+        try:
+            response = await client.get(f"/api/comics/{item_id}/wall")
+        finally:
+            event.remove(engine.sync_engine, "before_cursor_execute", record)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["comic"]["read"] == 1
+    assert len([q for q in seen if "FROM comic_issues" in q]) == 1
+    holds = [
+        q for q in seen if "FROM comic_volumes" in q and "comic_volume_collects" in q
+    ]
+    assert len(holds) == 1

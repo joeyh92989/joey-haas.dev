@@ -71,7 +71,7 @@ from intake.link_import import is_link
 from intake.seed_import import imported_keys, take_summary
 from intake.volume_plan import (
     VolumePlan,
-    already_held,
+    already_held_many,
     book_plan,
     books_preview,
     existing_volumes,
@@ -181,6 +181,8 @@ class SeriesGrew:
     before: dict[str, Any]
     added: list[int]
     already: list[int]
+    # The issues held before the write: what a caller judges gains against.
+    held: set[int] = field(default_factory=set)
     books_added: list[dict] = field(default_factory=list)
     after_owned_text: str = ""
 
@@ -196,12 +198,23 @@ class SeriesGrew:
             before=_run_of(item, ranges),
             added=sorted(issues - held),
             already=sorted(issues & held),
+            held=held,
         )
 
+    @staticmethod
+    async def after_write_many(session: AsyncSession, grown: list[SeriesGrew]) -> None:
+        """Called after `sync_marks`, so the volumes carry what was written.
+        One holds read for every series."""
+        holds = await load_holds_many(session, [g.item.id for g in grown])
+        for grew in grown:
+            ranges = held_ranges(holds[grew.item.id])
+            grew.after_owned_text = format_ranges(
+                owned_set(grew.item.issues_owned, ranges)
+            )
+
     async def after_write(self, session: AsyncSession) -> None:
-        """Called after `sync_marks`, so the volumes carry what was written."""
-        ranges = held_ranges(await load_holds(session, self.item.id))
-        self.after_owned_text = format_ranges(owned_set(self.item.issues_owned, ranges))
+        """`after_write_many` for one series."""
+        await self.after_write_many(session, [self])
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -676,6 +689,8 @@ async def series_on_shelf_for(
         )
     )
     items = {(item.external_source, item.external_id): item for item in found}
+    if not items:
+        return {}
     # The highest issue the synced issue rows know, for Check's run check.
     issue_max = dict(
         (
@@ -753,7 +768,7 @@ async def comic_adds_for(
             if _key(row) is None and is_book(entry.payload)
         ],
     )
-    shown: dict[uuid.UUID, dict[str, Any]] = {}
+    planned: dict[uuid.UUID, tuple[Item | None, VolumePlan | None]] = {}
     for entry_id, (entry, row) in rows.items():
         payload = entry.payload or {}
         key = _key(row)
@@ -763,8 +778,19 @@ async def comic_adds_for(
         else:
             item = manual.get(title_key(row["title"])) if book else None
         plan = book_plan(payload, row, item, entry.chosen) if book else None
-        held = await already_held(session, item, plan, payload) if plan else None
-        shown[entry_id] = preview(payload, plan, item, held)
+        planned[entry_id] = (item, plan)
+    held = await already_held_many(
+        session,
+        {
+            entry_id: (item, plan, rows[entry_id][0].payload or {})
+            for entry_id, (item, plan) in planned.items()
+            if plan
+        },
+    )
+    shown: dict[uuid.UUID, dict[str, Any]] = {}
+    for entry_id, (entry, row) in rows.items():
+        item, plan = planned[entry_id]
+        shown[entry_id] = preview(entry.payload or {}, plan, item, held.get(entry_id))
         if entry_id in typed:
             shown[entry_id]["books_preview"] = books_preview(typed[entry_id])
     return shown
@@ -911,10 +937,7 @@ async def commit_one(
         if on_shelf is not None:
             issues = expand(parse_ranges(made.issues_owned))
             grew = await SeriesGrew.before_write(session, on_shelf, issues)
-            gained = issues - owned_set(
-                on_shelf.issues_owned,
-                held_ranges(await load_holds(session, on_shelf.id)),
-            )
+            gained = issues - grew.held
             if made.shelf_format is not None:
                 on_shelf.shelf_format = made.shelf_format
             wrote = 0
@@ -1044,27 +1067,24 @@ async def commit_sitting(
     seeds: list[SeedGarment] = []
     # Held photos of the sitting's seed entries, and the pieces already
     # imported since the file was read (another sitting committed first).
-    seed_photos = {
-        photo.id: photo
-        for photo in (
-            await session.execute(
-                select(
-                    IntakePhoto.id,
-                    IntakePhoto.thumb_webp,
-                    IntakePhoto.width,
-                    IntakePhoto.height,
-                ).where(
-                    IntakePhoto.id.in_(
-                        [
-                            entry.photo_id
-                            for entry in entries
-                            if is_seed(entry) and entry.photo_id
-                        ]
-                    )
+    seed_photo_ids = [
+        entry.photo_id for entry in entries if is_seed(entry) and entry.photo_id
+    ]
+    seed_photos = {}
+    if seed_photo_ids:
+        seed_photos = {
+            photo.id: photo
+            for photo in (
+                await session.execute(
+                    select(
+                        IntakePhoto.id,
+                        IntakePhoto.thumb_webp,
+                        IntakePhoto.width,
+                        IntakePhoto.height,
+                    ).where(IntakePhoto.id.in_(seed_photo_ids))
                 )
-            )
-        ).all()
-    }
+            ).all()
+        }
     seed_sources = {
         record[1]
         for entry in entries
@@ -1217,9 +1237,7 @@ async def commit_sitting(
             # What the typed issues add is judged against the volumes the
             # title had, so they are written loose exactly as typed (as in
             # `commit_one`).
-            gained = issues - owned_set(
-                item.issues_owned, held_ranges(await load_holds(session, item.id))
-            )
+            gained = issues - grew.held
             grew.books_added = [
                 _typed_json(p) for _, _, p in found.fresh if p.source == "typed"
             ]
@@ -1335,8 +1353,7 @@ async def commit_sitting(
             synced[item.id] = item
     for item_id in sorted(synced, key=str):
         await sync_marks(session, synced[item_id])
-    for grew in outcome.series_grew:
-        await grew.after_write(session)
+    await SeriesGrew.after_write_many(session, outcome.series_grew)
     outcome.created = [*result.created, *loose_made]
     outcome.added += len(outcome.created) + len(garments) + len(seeds)
     outcome.already_owned += result.existing

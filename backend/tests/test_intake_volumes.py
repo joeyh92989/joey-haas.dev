@@ -10,7 +10,7 @@ import uuid
 from datetime import date
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 import comic_contents
 from intake.commit import commit_one
@@ -1141,3 +1141,103 @@ async def test_typed_books_of_a_retried_add_are_written_once(sessionmaker_for_te
         await client.post("/api/intake/add", json=body)
         await client.post("/api/intake/add", json=body)
     assert await _count(sessionmaker_for_test, ComicVolume) == 2
+
+
+# --- Query counts (#983) ----------------------------------------------------
+
+HELD_BOOK = [{"kind": "TPB", "label": "Book", "from": 1, "to": 6}]
+
+
+class _Statements:
+    def __init__(self, engine):
+        self.engine = engine
+        self.seen: list[str] = []
+
+    def _record(self, conn, cursor, statement, *rest):
+        self.seen.append(statement)
+
+    def __enter__(self):
+        event.listen(self.engine.sync_engine, "before_cursor_execute", self._record)
+        return self
+
+    def __exit__(self, *exc):
+        event.remove(self.engine.sync_engine, "before_cursor_execute", self._record)
+
+    def reading(self, table: str) -> list[str]:
+        return [q for q in self.seen if f"FROM {table}" in q]
+
+
+async def _shelf_with_series(factory, count: int) -> range:
+    """`count` series on the shelf, numbered apart from any made before."""
+    first = 100 * count
+    numbers = range(first, first + count)
+    for n in numbers:
+        await _seed_series(factory, n=n, editions=HELD_BOOK)
+    return numbers
+
+
+@pytest.mark.asyncio
+async def test_find_manual_titles_with_no_names_runs_no_query(
+    engine, sessionmaker_for_test
+):
+    from intake.volume_plan import find_manual_titles
+
+    async with sessionmaker_for_test() as session:
+        with _Statements(engine) as sql:
+            assert await find_manual_titles(session, []) == {}
+    assert sql.seen == []
+
+
+@pytest.mark.asyncio
+async def test_check_reads_held_books_in_one_query_however_many_entries(
+    engine, sessionmaker_for_test
+):
+    reads = {}
+    for count in (1, 3):
+        numbers = await _shelf_with_series(sessionmaker_for_test, count)
+        entries = [("comic", S.OWNED, _trade(1, 6), _series(n)) for n in numbers]
+        sitting_id = await _seed(sessionmaker_for_test, entries=entries)
+        with _Statements(engine) as sql:
+            shown = await _adds_of(sessionmaker_for_test, sitting_id)
+        assert all(e["already_held"] is not None for e in shown)
+        reads[count] = len(sql.reading("comic_volumes"))
+    assert reads[3] == reads[1]
+
+
+@pytest.mark.asyncio
+async def test_a_commit_does_not_reread_a_grown_series_holds(
+    engine, sessionmaker_for_test
+):
+    reads = {}
+    for count in (1, 3):
+        numbers = await _shelf_with_series(sessionmaker_for_test, count)
+        entries = [("comic", S.EXACT, _book(9), _series(n)) for n in numbers]
+        sitting_id = await _seed(sessionmaker_for_test, entries=entries)
+        with _Statements(engine) as sql:
+            async with client_for(sessionmaker_for_test) as client:
+                response = await _commit(client, sitting_id)
+        assert response.status_code == 200, response.text
+        assert len(response.json()["series_grew"]) == count
+        reads[count] = len(
+            [q for q in sql.seen if "LEFT OUTER JOIN comic_volume_collects" in q]
+        )
+    # Per extra series: its before_write read plus two inside the write itself
+    # (sync_marks, in comics.py). It was five: the gained check re-read what
+    # before_write had just read, and after_write read once per series. Now
+    # after_write_many is one read for all of them.
+    assert reads[3] - reads[1] == 6
+
+
+@pytest.mark.asyncio
+async def test_a_sitting_with_no_seed_photos_asks_for_none(
+    engine, sessionmaker_for_test
+):
+    sitting_id = await _seed(
+        sessionmaker_for_test,
+        entries=[("comic", S.EXACT, _book(1), _series())],
+    )
+    with _Statements(engine) as sql:
+        async with client_for(sessionmaker_for_test) as client:
+            response = await _commit(client, sitting_id)
+    assert response.status_code == 200, response.text
+    assert not [q for q in sql.seen if "intake_photos" in q and "thumb_webp" in q]

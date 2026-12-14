@@ -14,10 +14,13 @@ the catalogue vanished.
 from __future__ import annotations
 
 import dataclasses
+import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
-from sqlalchemy.orm.attributes import flag_modified
+from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.orm.attributes import flag_modified, set_committed_value
+from sqlalchemy.sql.expression import any_, literal
 
 from models import CatalogueRun, PhysicalEdition, StoreListing
 from physical_sources.base import EditionRow, StoreProduct
@@ -235,6 +238,7 @@ async def upsert_editions(
         )
     }
     changed = 0
+    unchanged: dict[uuid.UUID, PhysicalEdition] = {}
     for row in rows:
         values = _edition_values(row)
         current = existing.get(row.source_ref)
@@ -261,8 +265,12 @@ async def upsert_editions(
         if row.igdb_id is not None and current.igdb_id is None:
             current.igdb_id = row.igdb_id
             differs = True
-        current.last_seen_at = now
         current.retired_at = None
+        if differs:
+            current.last_seen_at = now
+            unchanged.pop(current.id, None)
+        elif current.last_seen_at != now:
+            unchanged[current.id] = current
         changed += differs
 
     retired = 0
@@ -273,7 +281,32 @@ async def upsert_editions(
                 edition.retired_at = now
                 retired += 1
     await session.flush()
+    await _stamp_seen(session, PhysicalEdition, unchanged, now)
     return changed, retired
+
+
+async def _stamp_seen(session, model, rows: dict, now: datetime) -> None:
+    """One UPDATE for every unchanged row's last_seen_at.
+
+    Writing the column row by row cost one UPDATE per row on every refresh,
+    even when nothing changed. A listing's own updated_at is written back as
+    stored, so the model's onupdate does not stamp it: "updated" keeps meaning
+    "something changed". The loaded objects are told the new value, as the
+    ORM would have.
+    """
+    if not rows:
+        return
+    values = {"last_seen_at": now}
+    if hasattr(model, "updated_at"):
+        values["updated_at"] = model.updated_at
+    await session.execute(
+        update(model)
+        .where(model.id == any_(literal(list(rows), ARRAY(UUID(as_uuid=True)))))
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    for row in rows.values():
+        set_committed_value(row, "last_seen_at", now)
 
 
 # --- Listings ---------------------------------------------------------------
@@ -331,6 +364,7 @@ async def upsert_listings(
         )
     }
     changed = 0
+    unchanged: dict[uuid.UUID, StoreListing] = {}
     for product in products:
         current = existing.get(product.variant_id)
         if current is None:
@@ -364,14 +398,19 @@ async def upsert_listings(
         _unlink_if_rekeyed(current, values)
         for field, value in values.items():
             setattr(current, field, value)
-        current.last_seen_at = now
         if differs:
+            current.last_seen_at = now
             current.updated_at = now
+            unchanged.pop(current.id, None)
         else:
-            # last_seen_at always changes, so an UPDATE is issued, and the
-            # model's onupdate would stamp updated_at on it. Writing the
-            # stored value back keeps "updated" meaning "something changed".
-            flag_modified(current, "updated_at")
+            if session.is_modified(current):
+                # Only raw moved: the ORM issues an UPDATE for it, and the
+                # model's onupdate would stamp updated_at on it. Writing the
+                # stored value back keeps "updated" meaning "something
+                # changed".
+                flag_modified(current, "updated_at")
+            if current.last_seen_at != now:
+                unchanged[current.id] = current
         changed += differs
 
     archived = 0
@@ -383,6 +422,7 @@ async def upsert_listings(
                 listing.updated_at = now
                 archived += 1
     await session.flush()
+    await _stamp_seen(session, StoreListing, unchanged, now)
     return changed, archived
 
 
@@ -465,5 +505,10 @@ async def status_counts(session, sources: tuple[str, ...]) -> dict:
         ),
         "titles": titles,
         "platforms": platforms,
-        "listings": (await count_live(session))["live_listings"],
+        "listings": await session.scalar(
+            select(func.count())
+            .select_from(StoreListing)
+            .where(StoreListing.availability != "archived")
+        )
+        or 0,
     }

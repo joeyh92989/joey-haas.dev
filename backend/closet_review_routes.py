@@ -243,8 +243,14 @@ def create_closet_review_router(
         profile = profile_out(await load_profile(session))
         held, rows, wears, last = await _load(session, day)
         turn, is_open = await _turn_state(session, day, profile)
-        cards = closet.deck(held, day, is_open, await _kept_since(session, turn.on))
-        return cards, held, rows, {"profile": profile, "turn": turn, "open": is_open}
+        kept = await _kept_since(session, turn.on)
+        cards = closet.deck(held, day, is_open, kept)
+        return (
+            cards,
+            held,
+            rows,
+            {"profile": profile, "turn": turn, "open": is_open, "kept": kept},
+        )
 
     @router.get("/review", response_model=ReviewOut)
     async def review(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
@@ -272,7 +278,7 @@ def create_closet_review_router(
                 product_price=prices.get(row.id),
             )
 
-        kept = await _kept_since(session, turn.on)
+        kept = state["kept"]
         members = [h for h in closet.turn_members(held, day) if h.id not in kept]
         banner = None
         if is_open and members:

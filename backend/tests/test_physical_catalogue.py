@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from models import CatalogueGame, CatalogueRun, PhysicalEdition, StoreListing
 from physical_sources.base import EditionRow, StoreProduct
@@ -402,3 +402,166 @@ async def test_a_new_key_unlinks_the_listing(session):
     )
     (row,) = await _listings(session)
     assert row.igdb_id == 9
+
+
+# --- Bulk last_seen_at (#983) -----------------------------------------------
+
+FIRST = datetime(2026, 1, 1, 12, tzinfo=UTC)
+SECOND = datetime(2026, 2, 1, 12, tzinfo=UTC)
+
+
+def _freeze(monkeypatch, moment):
+    from physical_sources import catalogue
+
+    monkeypatch.setattr(catalogue, "_now", lambda: moment)
+
+
+class _Updates:
+    def __init__(self):
+        self.statements: list[str] = []
+
+    def record(self, conn, cursor, statement, parameters, context, executemany):
+        """One entry per row written: an executemany batch is still N UPDATEs."""
+        if statement.lstrip().upper().startswith("UPDATE"):
+            self.statements.extend(
+                [statement] * (len(parameters) if executemany else 1)
+            )
+
+
+def _count_updates(engine):
+    counter = _Updates()
+    event.listen(engine.sync_engine, "before_cursor_execute", counter.record)
+    return counter
+
+
+@pytest.mark.asyncio
+async def test_edition_refresh_stamps_only_what_the_loop_stamped(session, monkeypatch):
+    """Equivalence: unchanged and changed rows get last_seen_at; absent ones don't."""
+    rows = [edition("same"), edition("moves"), edition("gone"), edition("back")]
+    _freeze(monkeypatch, FIRST)
+    await upsert_editions(session, rows, "nscollectors", retire=True)
+    await upsert_editions(
+        session, rows[:3], "nscollectors", retire=True
+    )  # back retires
+    await session.commit()
+    _freeze(monkeypatch, SECOND)
+    refresh = [
+        edition("same"),
+        edition("moves", fmt="game_key_card"),
+        edition("back"),
+        edition("new"),
+    ]
+    assert await upsert_editions(session, refresh, "nscollectors", retire=True) == (
+        3,
+        1,
+    )
+    await session.commit()
+    stored = {e.source_ref: e for e in await _editions(session)}
+    assert stored["same"].last_seen_at == SECOND
+    assert stored["moves"].last_seen_at == SECOND
+    assert stored["back"].last_seen_at == SECOND and stored["back"].retired_at is None
+    assert stored["new"].first_seen_at == stored["new"].last_seen_at == SECOND
+    assert stored["gone"].last_seen_at == FIRST
+    assert stored["gone"].retired_at == SECOND
+
+
+@pytest.mark.asyncio
+async def test_unchanged_editions_are_stamped_in_one_update(
+    engine, session, monkeypatch
+):
+    rows = [edition(f"r{i}") for i in range(20)]
+    _freeze(monkeypatch, FIRST)
+    await upsert_editions(session, rows, "nscollectors", retire=True)
+    await session.commit()
+    _freeze(monkeypatch, SECOND)
+    counter = _count_updates(engine)
+    try:
+        assert await upsert_editions(session, rows, "nscollectors", retire=True) == (
+            0,
+            0,
+        )
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", counter.record)
+    assert len(counter.statements) == 1
+    await session.commit()
+    assert {e.last_seen_at for e in await _editions(session)} == {SECOND}
+
+
+@pytest.mark.asyncio
+async def test_listing_refresh_stamps_last_seen_and_keeps_updated_at(
+    session, monkeypatch
+):
+    _freeze(monkeypatch, FIRST)
+    await upsert_listings(
+        session,
+        [listing("same"), listing("price"), listing("raw"), listing("gone")],
+        "super_rare",
+        archive=True,
+    )
+    await session.commit()
+    _freeze(monkeypatch, SECOND)
+    refresh = [
+        listing("same"),
+        listing("price", price=Decimal("1.00")),
+        listing("raw", raw={"body": "changed"}),
+        listing("new"),
+    ]
+    assert await upsert_listings(session, refresh, "super_rare", archive=True) == (
+        2,
+        1,
+    )
+    await session.commit()
+    stored = {r.variant_id: r for r in await _listings(session)}
+    assert (stored["same"].last_seen_at, stored["same"].updated_at) == (SECOND, FIRST)
+    assert (stored["raw"].last_seen_at, stored["raw"].updated_at) == (SECOND, FIRST)
+    assert stored["raw"].raw == {"body": "changed"}
+    assert (stored["price"].last_seen_at, stored["price"].updated_at) == (
+        SECOND,
+        SECOND,
+    )
+    assert stored["new"].last_seen_at == stored["new"].updated_at == SECOND
+    assert (stored["gone"].last_seen_at, stored["gone"].updated_at) == (FIRST, SECOND)
+
+
+@pytest.mark.asyncio
+async def test_unchanged_listings_are_stamped_in_one_update(
+    engine, session, monkeypatch
+):
+    rows = [listing(str(i)) for i in range(20)]
+    _freeze(monkeypatch, FIRST)
+    await upsert_listings(session, rows, "super_rare", archive=True)
+    await session.commit()
+    _freeze(monkeypatch, SECOND)
+    counter = _count_updates(engine)
+    try:
+        assert await upsert_listings(session, rows, "super_rare", archive=True) == (
+            0,
+            0,
+        )
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", counter.record)
+    assert len(counter.statements) == 1
+    await session.commit()
+    stored = await _listings(session)
+    assert {r.last_seen_at for r in stored} == {SECOND}
+    assert {r.updated_at for r in stored} == {FIRST}
+
+
+@pytest.mark.asyncio
+async def test_status_counts_reads_only_the_listings_it_needs(engine, session):
+    from physical_sources.catalogue import status_counts
+
+    await upsert_listings(session, [listing("1")], "super_rare", archive=True)
+    await session.commit()
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, *rest):
+        seen.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        counts = await status_counts(session, ("nscollectors",))
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+    assert counts["listings"] == 1
+    assert not any("physical_editions" in s and "count(*)" in s.lower() for s in seen)

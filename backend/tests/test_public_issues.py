@@ -1403,3 +1403,65 @@ async def test_a_typed_row_gives_no_credit(sessionmaker_for_test):
         await session.commit()
     body = (await _get(sessionmaker_for_test, _vol_path(item_id, "vol-1"))).json()
     assert "metron_credit" not in body
+
+
+# --- Query counts (#983) ----------------------------------------------------
+
+
+async def _volume_page_with_links(factory, linked: int):
+    """A volume whose collects link `linked` other public titles, each with
+    synced issues. Returns the volume page path."""
+    item_id, (vol,) = await _seed_volumes(factory, lambda i: _volume(i, "vol-1", 1))
+    targets = []
+    for k in range(linked):
+        target_id, _ = await _seed_volumes(
+            factory,
+            item=_series(title=f"Other {k}"),
+            issues=(1, 2, 3),
+        )
+        targets.append(target_id)
+    async with factory() as session:
+        session.add_all(
+            _collect(vol, k + 1, item_id=t, from_number=1, to_number=3)
+            for k, t in enumerate(targets)
+        )
+        await session.commit()
+    return _vol_path(item_id, "vol-1")
+
+
+async def test_volume_page_queries_do_not_grow_with_linked_titles(
+    sessionmaker_for_test, statements
+):
+    few = await _volume_page_with_links(sessionmaker_for_test, 1)
+    many = await _volume_page_with_links(sessionmaker_for_test, 5)
+    statements.clear()
+    body = (await _get(sessionmaker_for_test, few)).json()
+    assert [c["link"] is not None for c in body["collects"]] == [True]
+    one = len(statements)
+    statements.clear()
+    body = (await _get(sessionmaker_for_test, many)).json()
+    assert [c["link"] is not None for c in body["collects"]] == [True] * 5
+    assert len(statements) == one
+
+
+async def test_volume_descriptions_are_read_for_one_volume_only(
+    sessionmaker_for_test, statements
+):
+    item_id, _ = await _seed_volumes(
+        sessionmaker_for_test,
+        *[lambda i, k=k: _volume(i, f"vol-{k}", k) for k in range(1, 5)],
+    )
+    statements.clear()
+    response = await _get(sessionmaker_for_test, _vol_path(item_id, "vol-2"))
+    assert response.json()["volume"]["description"] == [
+        "First paragraph.",
+        "Second paragraph.",
+    ]
+    assert len([q for q in statements if "comic_volumes.description" in q]) == 1
+    statements.clear()
+    assert (
+        await _get(sessionmaker_for_test, "/api/public/comic-issues")
+    ).status_code == 200
+    # The index's own owned-volumes read; the holds read is shared code.
+    owned = [q for q in statements if "comic_volumes.owned IS true" in q]
+    assert owned and all("comic_volumes.description" not in q for q in owned)
