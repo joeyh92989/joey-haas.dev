@@ -3189,7 +3189,7 @@ def create_closet_today_router(
         photo: UploadFile = File(),
         attributes: str = Form(),
         session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
+    ) -> GarmentOut:
         """Save as owned: the matched photo and its tags as an active
         garment, the model's tags kept as they were."""
         try:
@@ -3219,9 +3219,7 @@ def create_closet_today_router(
         )
         await session.commit()
         await session.refresh(row)
-        # The route returns GarmentOut under response_model=GarmentOut; its
-        # `-> dict` annotation is frozen with the signature.
-        return garment_out(row, has_image=True)  # pyright: ignore[reportReturnType]
+        return garment_out(row, has_image=True)
 
     @router.post("/wore", status_code=201, response_model=WoreOut)
     async def wore(body: WoreIn, session: AsyncSession = Depends(get_session)) -> dict:
