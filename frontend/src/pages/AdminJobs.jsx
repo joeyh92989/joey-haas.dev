@@ -83,7 +83,9 @@ export default function AdminJobs() {
             </table>
           </div>
         ) : (
-          <p className="muted">{items ? 'Nothing yet.' : 'Loading…'}</p>
+          <p className="muted" role="status">
+            {items ? 'Nothing yet.' : 'Loading…'}
+          </p>
         )}
       </Panel>
     </section>

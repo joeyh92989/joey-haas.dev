@@ -432,7 +432,9 @@ export default function AdminPullList() {
     <section className="pull-list">
       {header}
       {state === 'loading' && (
-        <p className="muted">{slow ? WAKING : 'Loading…'}</p>
+        <p className="muted" role="status">
+          {slow ? WAKING : 'Loading…'}
+        </p>
       )}
       {state === 'error' && <LoadState failed onRetry={retry} />}
       <p

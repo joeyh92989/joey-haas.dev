@@ -213,7 +213,9 @@ function ClosetCard({ review, untagged, round, onFailure }) {
               meta={outfitMeta(plan)}
             />
           ) : (
-            <p className="muted">{failed ? COULDNT_READ : 'Loading…'}</p>
+            <p className="muted" role="status">
+              {failed ? COULDNT_READ : 'Loading…'}
+            </p>
           )
         }
         figures={[

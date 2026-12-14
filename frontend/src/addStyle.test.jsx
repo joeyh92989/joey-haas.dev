@@ -179,7 +179,6 @@ describe('Add and recommend pages, on the Button and Card looks', () => {
     const confirms = [
       ['components/intake/UnfinishedList.jsx', 'Yes, discard', 1],
       ['components/intake/AddSection.jsx', 'Yes, discard', 1],
-      ['components/intake/GarmentCheck.jsx', 'Yes, remove', 2],
       ['components/intake/LinkCheck.jsx', '{words.removeYes}', 1],
       ['components/intake/SeedCheck.jsx', '{words.dontOwnYes}', 1],
     ]
@@ -199,5 +198,8 @@ describe('Add and recommend pages, on the Button and Card looks', () => {
       }
       expect(found, `${file}: ${text}`).toBe(count)
     }
+    // GarmentCheck asks through ConfirmDelete (#976), one per remove button.
+    const check = read('components/intake/GarmentCheck.jsx')
+    expect(check.match(/confirm: ibtn\('danger'/g)).toHaveLength(2)
   })
 })
