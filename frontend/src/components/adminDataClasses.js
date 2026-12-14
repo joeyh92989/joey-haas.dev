@@ -44,7 +44,7 @@ export const FORM_GRID =
 
 /** A form's label: small and muted, the field's name. */
 export const LABEL =
-  'text-[0.8125rem] text-muted-foreground max-[700px]:flex tap-phone max-[700px]:items-center'
+  'text-[0.8125rem] text-muted-foreground [@media(max-width:700px)]:flex tap-phone [@media(max-width:700px)]:items-center'
 
 /** A form's own note or message, across both columns. */
 export const FORM_NOTE = 'col-span-full m-0 text-sm text-muted-foreground'

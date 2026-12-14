@@ -76,7 +76,7 @@ export default function FinishedBy({ items, headingLevel = 3 }) {
                       {to ? (
                         <Link
                           to={to}
-                          className="min-w-0 underline decoration-primary underline-offset-[3px] max-[700px]:flex tap-phone max-[700px]:items-center"
+                          className="min-w-0 underline decoration-primary underline-offset-[3px] [@media(max-width:700px)]:flex tap-phone [@media(max-width:700px)]:items-center"
                         >
                           <span className="min-w-0 truncate">{row.label}</span>
                         </Link>

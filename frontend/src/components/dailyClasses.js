@@ -108,7 +108,7 @@ export const MONTH_NAV = 'mt-2'
 export const MONTH_INDEX =
   'mt-4 mb-2 grid max-w-[45rem] grid-cols-[repeat(12,1fr)] max-[700px]:grid-cols-6 list-none [border-block:1px_solid_var(--line)] p-0'
 const MONTH_CELL =
-  'grid justify-items-center border-b-2 px-0 pt-2 pb-1 leading-[1.3] [font-size:var(--fs-12)] tap-phone max-[700px]:content-center'
+  'grid justify-items-center border-b-2 px-0 pt-2 pb-1 leading-[1.3] [font-size:var(--fs-12)] tap-phone [@media(max-width:700px)]:content-center'
 export const MONTH_CELL_PLAIN = `${MONTH_CELL} border-b-transparent text-(--text-3)`
 export const MONTH_CELL_LINK = `${MONTH_CELL} border-b-transparent text-accent-text`
 /** The current month: its rule is the accent. */
