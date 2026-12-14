@@ -5,12 +5,12 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buttonVariants, mastButton } from './components/ui/button-variants.js'
 import { badgeVariants } from './components/ui/badge-variants.js'
-import * as siteAdmin from './components/siteAdminClasses.js'
+import * as adminShell from './components/adminShellClasses.js'
 import * as closet from './components/closetClasses.js'
 
-// Every class module, found by name (#993): `*Classes.js` and `*-classes.js`
+// Every class module, found by name (#993): `*Classes.js`
 // under components/. A new module is scanned without editing this file.
-const MODULES = import.meta.glob('./components/**/*{Classes,-classes}.js', {
+const MODULES = import.meta.glob('./components/**/*Classes.js', {
   eager: true,
 })
 
@@ -149,7 +149,7 @@ function evaluate(statement, own = {}) {
   // `${box} text-sm ...`.
   for (const m of statement.matchAll(/\$\{(\w+)\}/g)) {
     if (typeof own[m[1]] === 'string') parts.push(own[m[1]])
-    else if (typeof siteAdmin[m[1]] === 'string') parts.push(siteAdmin[m[1]])
+    else if (typeof adminShell[m[1]] === 'string') parts.push(adminShell[m[1]])
     else if (typeof closet[m[1]] === 'string') parts.push(closet[m[1]])
   }
   // A name the statement declares itself is its own, not a module's.
@@ -256,7 +256,7 @@ describe('class strings joined without a merge', () => {
   it('finds the class modules, closetClasses.js among them', () => {
     const names = Object.keys(MODULES).map((p) => p.split('/').pop())
     expect(names).toContain('closetClasses.js')
-    expect(names).toContain('shelf-classes.js')
+    expect(names).toContain('shelfClasses.js')
     expect(names.length).toBeGreaterThan(30)
   })
 

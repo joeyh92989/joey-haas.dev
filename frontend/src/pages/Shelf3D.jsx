@@ -48,7 +48,7 @@ import {
   SHELF_LINKS,
   SHELF_SEARCH,
   SHELF_TOP,
-} from '../components/shelf-classes.js'
+} from '../components/shelfClasses.js'
 import { SHELF_SORTS, writeShelfPref } from '../lib/shelf.js'
 import { presetCounts } from '../lib/shelf3dCamera.js'
 import { matchSet } from '../lib/shelf3dMatch.js'

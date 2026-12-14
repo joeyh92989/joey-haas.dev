@@ -29,7 +29,7 @@ import { isValidSnapshot } from '../lib/snapshot.js'
 import { useSnapshotThenLive } from '../lib/useSnapshotThenLive.js'
 import { itemRowPath } from '../lib/spinePaths.js'
 import EmptyState from '../components/EmptyState.jsx'
-import { ATTRIBUTION } from '../components/shelf-classes.js'
+import { ATTRIBUTION } from '../components/shelfClasses.js'
 import {
   NEXT_FRESH,
   NEXT_H2,

@@ -4,7 +4,7 @@ import {
   QUICK_RATE,
   QUICK_RATE_STAR,
   QUICK_RATE_TARGET,
-} from './shelf-classes.js'
+} from './shelfClasses.js'
 
 const TARGETS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 

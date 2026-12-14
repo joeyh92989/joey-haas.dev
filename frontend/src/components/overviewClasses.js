@@ -176,3 +176,17 @@ export const NOW_PLAYING_META = 'text-[0.875rem] text-muted-foreground'
 export const NOW_PLAYING_CARD_WRAPPABLE = 'pb-16'
 /** Wrap up is a sibling of the link, laid over the card's bottom corner. */
 export const NOW_PLAYING_WRAP = 'absolute right-3 bottom-3'
+
+// ---- Stats page and its changelog (was statsClasses.js, #995) ----------------
+// Moved from adminPageClasses.js (#877): a public page must not load an admin
+// class module.
+
+export const SITE_STATS =
+  '[&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:text-[length:var(--fs-18)]'
+
+export const SITE_STATS_STATUS = 'mt-3 text-[0.8125rem]'
+
+export const CHANGELOG_LIST =
+  'grid list-none gap-3 [&_time]:text-(--text-2) [&_time]:text-[0.8125rem] [&_time]:leading-[normal] [&_time]:font-mono [&_ul]:list-[circle] [&_ul]:pl-4 [&_ul_li+li]:mt-1'
+
+export const CHANGES_FEED = 'mb-3'

@@ -16,7 +16,7 @@ import {
   PHONE_TARGET,
   SOURCE_LINE,
   PAGE_WRAP,
-} from '../components/detail-classes.js'
+} from '../components/detailClasses.js'
 import { cx } from '../lib/cx.js'
 import { spine } from '../content/spine.js'
 import { apiFetch } from '../lib/api.js'

@@ -9,7 +9,7 @@ import StatusMark from '../StatusMark.jsx'
 const optionId = (id) => `shelf3d-option-${id}`
 
 const LIST =
-  'relative m-0 max-h-[60vh] list-none overflow-y-auto border border-line-card bg-surface p-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
+  'relative m-0 max-h-[60vh] list-none overflow-y-auto border border-line-card bg-surface p-0 focus-ring'
 const OPTION =
   'flex min-h-11 cursor-pointer items-center justify-between gap-3 border-b border-line-card px-4 py-2 last:border-b-0 md:min-h-0'
 const ACTIVE =

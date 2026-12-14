@@ -9,7 +9,7 @@ import EmptyState from './EmptyState.jsx'
 import LoadState from './LoadState.jsx'
 import PosterGrid from './PosterGrid.jsx'
 import StatTile, { StatTiles } from './StatTile.jsx'
-import { SECTION_HEAD } from './prose-classes.js'
+import { SECTION_HEAD } from './proseClasses.js'
 import {
   POSTER_ART,
   POSTER_CARD,
@@ -18,7 +18,7 @@ import {
   POSTER_META,
   POSTER_TITLE,
   UPCOMING_RIBBON,
-} from './shelf-classes.js'
+} from './shelfClasses.js'
 
 const copy = spine.games.want
 const COUNT = new Intl.NumberFormat('en')

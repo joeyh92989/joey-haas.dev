@@ -82,7 +82,7 @@ tab shows only while the build's snapshot holds a public row of that type.
 | Tabs | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | **Sections of one page** that swap in place: a rule under the list and a 3px accent bar under the active tab; arrow keys move focus, Enter or Space selects. Where the choices are other pages, they are links (`SpineHeader`), not tabs. |
 | Card | `Card` (`components/ui/card.jsx`) | A box on the card colour: 1px `--line` outline, 6px radius, no shadow. Rules inside it use `--line-card`. |
 | Panel | `Panel` | A titled section on an admin page: Card's surface (1px outline, 6px radius, the card colour) with a serif 18px title over a hairline and an optional header link (24px tall, 44px on a phone, the 2px ring). `AdminPageHeader` keeps its markup, ids, aria and heading level: only its look changed (serif title, hairline under it). Strings in `components/adminHomeClasses.js`. |
-| Record card | `RecordCard` | One record in a **numbered collection**: a mono label strip (catalogue number left, type or status right), a 3px accent left edge, the body below. A card that is not part of a collection is a `Card`. It takes Card's shell from `ui/card-classes.js` (the same string `Card` uses), with no padding of its own, and joins classes with `lib/cx.js`, so it is safe in the entry chunk. |
+| Record card | `RecordCard` | One record in a **numbered collection**: a mono label strip (catalogue number left, type or status right), a 3px accent left edge, the body below. A card that is not part of a collection is a `Card`. It takes Card's shell from `ui/cardClasses.js` (the same string `Card` uses), with no padding of its own, and joins classes with `lib/cx.js`, so it is safe in the entry chunk. |
 | Catalogue number | `CatalogueNumber` | "No. 007": decorative (`aria-hidden`), mono, on a record card's strip, **collections only**, plus the one place a game's own page repeats it: the `RecordHeader` strip, from `shelf_number` (the API's number, the same rule as `lib/catalogue.js`; none on a snapshot preview, and then none is drawn). Still decorative. A want-list card has no number. It never stands in for a title or an id, and no page draws one by hand. |
 | Status mark | `StatusMark` | A small outlined square with three fills: `live` is the highlighter (`--highlight`), `active` (playing or reading) is `--status-active` green, `finished` is ink (`--text`); every other status stays outlined. **Always with its word beside it**: colour never carries the meaning alone. The word's text colour is `--text-2`, never `--accent`. It is for a record card's status; the words and colours of a thing's state on the shelf (owned, read, missing) stay with `StatePill` on the detail pages; the public Games and Comics cards are `RecordCard`s whose strip holds the number and a `StatusMark` (`active` draws green; the spine key names all three). The Closet Week's day states (projected, pinned, worn, not planned) are words first: a glyph (◇ ◆ ✓ ○) only repeats the word and is hidden from a screen reader. |
 | Record header | `RecordHeader` | The top of a game's page, drawn as its `RecordCard`: a strip with No. NNN (`shelf_number`, left) and the heart and `StatusMark` with its word (right); then the cover, the title, "Released Sep 30, 1998 · Studio" (or "Coming Dec 10, 2026") and my rating, large. The only detail page with a catalogue number. Controls (the owner's Edit link) go under the rating. |
@@ -272,7 +272,7 @@ to walk the same list and say where it came from.
 
 (#533.) The item page, the comic title page, an issue, a book and the Year and
 Month in review take their look from utility strings in
-`components/detail-classes.js`, not from a stylesheet. The detail head is
+`components/detailClasses.js`, not from a stylesheet. The detail head is
 the cover beside a `PageHeader` (kicker, title, one muted line), under the
 `Breadcrumb`; a long word in the title breaks inside its box rather than push
 the page sideways (`PAGE_WRAP` on each page's root). A game's and a comic
@@ -391,7 +391,7 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
   3:1 mark on the card; the fill is `--chart` (3:1 or better on the track in
   both themes), or `--accent` for a score meter. The day chart's bars are
   `--chart` on the card. `contrast.test.js` holds every pair. The list and day
-  bars' classes are `components/overview-classes.js` (`BAR_TRACK`, `BAR_FILL`,
+  bars' classes are `components/overviewClasses.js` (`BAR_TRACK`, `BAR_FILL`,
   `DAY_BAR`), which the test reads.
 - **A chart's words are text tokens**: labels and numbers in `--text` or
   `--text-2`, never `--chart` as text, and never faded with `opacity`. A bar is
@@ -514,6 +514,10 @@ rest of the naming rules.
 | A comic book | the series title and `#n` | the same | "issue" in sentences, never "book" in a heading. |
 | A collected edition | Trade, Omnibus, … (its kind) | the same | |
 | Future types | Film & TV, Board games | the same | A type gets a tab, a chip or an admin page only once it has rows. |
+
+In code, a class module is `components/<area>Classes.js` (camelCase, one per
+area; `frontend/CLAUDE.md` has the rules), and the paper palette in
+`styles/print.css` is generated from `tokens.css`.
 
 ## The twin rule
 

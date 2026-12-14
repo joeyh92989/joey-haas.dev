@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
-import { STAT_CARD } from './shelf-classes.js'
-import { BAR_FILL, BAR_TRACK, STAT_HEAD } from './overview-classes.js'
+import { STAT_CARD } from './shelfClasses.js'
+import { BAR_FILL, BAR_TRACK, STAT_HEAD } from './overviewClasses.js'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs.jsx'
 import { spine } from '../content/spine.js'
 import { linkableChips, platformLink, tagLink } from '../lib/gameShelf.js'

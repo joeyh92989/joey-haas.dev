@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { cx } from '../lib/cx.js'
 import { listPath } from '../lib/spinePaths.js'
 import { gameSheet } from '../content/gameSheet.js'
-import { CAPTION, PANEL_HEAD } from './detail-classes.js'
+import { CAPTION, PANEL_HEAD } from './detailClasses.js'
 import { LIST_LINK } from './shelfListClasses.js'
 import { FACTS_PANEL } from './FactsRail.jsx'
 

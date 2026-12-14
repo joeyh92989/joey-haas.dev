@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { PANEL_HEAD } from './detail-classes.js'
+import { PANEL_HEAD } from './detailClasses.js'
 import { Link } from 'react-router'
 import { spine } from '../content/spine.js'
 import { expandRanges, monthYear } from '../lib/comics.js'
@@ -9,7 +9,7 @@ import CoverImage from './CoverImage.jsx'
 import CoverTile from './CoverTile.jsx'
 import EmptyState from './EmptyState.jsx'
 import StatePill from './StatePill.jsx'
-import { CTL_LABEL, CTL_ROW } from './shelf-classes.js'
+import { CTL_LABEL, CTL_ROW } from './shelfClasses.js'
 import { CHIP, CHIP_COUNT } from './chipClasses.js'
 import {
   COVER_STACK,

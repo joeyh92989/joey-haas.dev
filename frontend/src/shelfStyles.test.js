@@ -9,9 +9,9 @@ import {
   TOUR_STOP_WHY,
   TOUR_TOC,
 } from './components/tourClasses.js'
-import { POSTER_HEART } from './components/shelf-classes.js'
+import { POSTER_HEART } from './components/shelfClasses.js'
 import { NOW_FINISHED, PROSE_LIST } from './components/sharedClasses.js'
-import { BAR, BAR_FILL, DAY_BAR } from './components/overview-classes.js'
+import { BAR, BAR_FILL, DAY_BAR } from './components/overviewClasses.js'
 import {
   DAILY_LEDE,
   MONTH_INDEX,

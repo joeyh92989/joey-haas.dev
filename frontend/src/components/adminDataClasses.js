@@ -1,7 +1,7 @@
 import { buttonVariants } from './ui/button-variants.js'
-import { FIELD_LOOK } from './ui/field-classes.js'
+import { FIELD_LOOK } from './ui/fieldClasses.js'
 import { btn, chipBtn, closetCard, PRESSED } from './closetClasses.js'
-import { PANEL, PANEL_HEAD } from './detail-classes.js'
+import { PANEL, PANEL_HEAD } from './detailClasses.js'
 import { ACTION, ARMED, DANGER } from './adminShelfClasses.js'
 
 // Class strings for the admin Shelf data and edit pages (#535): Sources, the

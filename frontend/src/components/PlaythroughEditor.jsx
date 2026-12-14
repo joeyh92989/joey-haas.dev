@@ -7,7 +7,7 @@ import {
   PLAYTHROUGHS_ACTIONS,
   PLAYTHROUGHS_ADD_FORM,
 } from './adminPageClasses.js'
-import { PLAYTHROUGHS_NOTE } from './detail-classes.js'
+import { PLAYTHROUGHS_NOTE } from './detailClasses.js'
 import { runWords } from '../lib/shelf.js'
 import {
   DANGER,

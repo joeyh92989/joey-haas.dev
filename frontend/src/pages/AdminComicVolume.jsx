@@ -44,7 +44,7 @@ import {
   replaceVolume,
   toFacts,
 } from '../lib/volumeEdits.js'
-import { TEXT_LINK } from '../components/detail-classes.js'
+import { TEXT_LINK } from '../components/detailClasses.js'
 import {
   ADMIN_COMIC_HEAD,
   ADMIN_VOLUME_BODY,

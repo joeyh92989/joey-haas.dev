@@ -1,5 +1,5 @@
 import { btn } from './ui/button-looks.js'
-import { FIELD_LOOK } from './ui/field-classes.js'
+import { FIELD_LOOK } from './ui/fieldClasses.js'
 import { GARMENT_NAME_TEXT, GARMENT_STAT } from './ui/garment-text.js'
 
 export { btn, chipBtn } from './ui/button-looks.js'

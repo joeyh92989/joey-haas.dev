@@ -14,7 +14,7 @@ function walk(dir) {
     const path = join(dir, name)
     if (statSync(path).isDirectory())
       return name === 'node_modules' ? [] : walk(path)
-    return /(Classes|-classes|-variants)\.js$/.test(name) ? [path] : []
+    return /(Classes|-variants)\.js$/.test(name) ? [path] : []
   })
 }
 

@@ -1,4 +1,4 @@
-import { STAT_CARD } from './shelf-classes.js'
+import { STAT_CARD } from './shelfClasses.js'
 import { cx } from '../lib/cx.js'
 import {
   BAR,
@@ -25,7 +25,7 @@ import {
   STATUS_SEGMENT,
   STATUS_SWATCH,
   statusFill,
-} from './overview-classes.js'
+} from './overviewClasses.js'
 import { Link } from 'react-router'
 import CoverImage from './CoverImage.jsx'
 import { ownerMonth, ownerYear } from '../lib/formatDate.js'

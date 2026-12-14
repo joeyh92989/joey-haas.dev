@@ -70,8 +70,8 @@ import {
   SECTION_H2,
   SOURCE_LINE,
   PAGE_WRAP,
-} from '../components/detail-classes.js'
-import { SKELETON_BLOCK, SKELETON_COVER } from '../components/shelf-classes.js'
+} from '../components/detailClasses.js'
+import { SKELETON_BLOCK, SKELETON_COVER } from '../components/shelfClasses.js'
 import { cx } from '../lib/cx.js'
 import CoverImage from '../components/CoverImage.jsx'
 import {

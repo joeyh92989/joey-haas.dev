@@ -118,8 +118,7 @@ const TILE =
 
 const CELL = `${TILE} w-[2.1rem] rounded-[2px] font-mono [@container(max-width:26rem)]:h-8 [@container(max-width:26rem)]:w-[calc((100%-27px)/10)]`
 
-const PRESS =
-  'cursor-pointer focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--accent) focus-visible:outline-offset-2'
+const PRESS = 'cursor-pointer focus-ring'
 
 const MARK_READ =
   "text-[0.75rem] after:absolute after:bottom-px after:right-[2px] after:text-[0.5rem] after:content-['✓']"
@@ -229,8 +228,7 @@ const TILE_GREY =
 /** A stacked edge for a book, drawn with the sunken and line tones. */
 export const BOOK_STACK =
   '[&_.cover]:mt-0 [&_.cover]:mr-2 [&_.cover]:mb-2 [&_.cover]:ml-0 [&_.cover]:w-[calc(100%-9px)] [&_.cover]:[box-shadow:4px_4px_0_var(--sunken),5px_5px_0_var(--line-strong),8px_8px_0_var(--sunken),9px_9px_0_var(--line-strong)]'
-const TILE_RING =
-  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--accent) focus-visible:outline-offset-2'
+const TILE_RING = 'focus-ring'
 
 /**
  * A tile's root.
@@ -329,7 +327,7 @@ export const TILE_DO =
 
 /** A run of missing issues folded into one stack, or its fold tile. */
 const STACK =
-  'flex aspect-[2/3] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-[4px] border-[1.5px] bg-transparent p-2 text-center text-[0.75rem] leading-[1.3] font-medium font-mono [&:hover]:border-(--accent) [&:hover]:text-(--text) focus-visible:border-(--accent) focus-visible:text-(--text) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--accent) focus-visible:outline-offset-2'
+  'flex aspect-[2/3] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-[4px] border-[1.5px] bg-transparent p-2 text-center text-[0.75rem] leading-[1.3] font-medium font-mono [&:hover]:border-(--accent) [&:hover]:text-(--text) focus-visible:border-(--accent) focus-visible:text-(--text) focus-ring'
 export const COVER_STACK = `${STACK} border-dashed border-(--run-missing) text-(--text-2)`
 export const COVER_STACK_FOLD = `${STACK} border-solid border-(--run-missing) text-(--text-2)`
 

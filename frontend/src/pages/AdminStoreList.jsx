@@ -18,7 +18,7 @@ import {
   NOTE_BOX,
   STATUS_LINE,
 } from '../components/adminDataClasses.js'
-import { TEXT_LINK } from '../components/detail-classes.js'
+import { TEXT_LINK } from '../components/detailClasses.js'
 import { NEXT_GROUP_H3, NEXT_ROWS } from '../components/tonightClasses.js'
 
 /** The server's sections, in the order a store visit reads them. */

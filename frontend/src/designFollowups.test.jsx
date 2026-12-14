@@ -4,8 +4,8 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import JumpNav from './components/JumpNav.jsx'
 import { readCss } from './testing/readCss.js'
-import { POSTER_DIMMED } from './components/shelf-classes.js'
-import { STAT_DETAIL } from './components/overview-classes.js'
+import { POSTER_DIMMED } from './components/shelfClasses.js'
+import { STAT_DETAIL } from './components/overviewClasses.js'
 import { segmentLink } from './components/adminShellClasses.js'
 import { tileClass } from './components/comicClasses.js'
 import { WRAP_DATE } from './components/wrapUpClasses.js'
@@ -30,7 +30,7 @@ describe('#598 follow-ups', () => {
   it('dims only the cover of a finished card, so its marks keep their contrast', () => {
     expect(POSTER_DIMMED).toContain('.poster-art_.cover]:opacity-45')
     expect(POSTER_DIMMED).not.toMatch(/\.poster-art\]:opacity/)
-    expect(src('components/shelf-classes.js')).not.toContain(
+    expect(src('components/shelfClasses.js')).not.toContain(
       'POSTER_DIMMED_COVER',
     )
   })

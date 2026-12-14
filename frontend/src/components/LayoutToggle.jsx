@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router'
 import { spine } from '../content/spine.js'
 import { cn } from '../lib/utils.js'
-import { PRESSED_FILL } from './shelf-classes.js'
+import { PRESSED_FILL } from './shelfClasses.js'
 import { Button } from './ui/button.jsx'
 import { CHIP_TAP } from './chipClasses.js'
 import { carriedSearch, viewLinkClick } from '../lib/viewSwitch.js'

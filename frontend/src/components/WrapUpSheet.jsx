@@ -4,7 +4,7 @@ import CoverImage from './CoverImage.jsx'
 import QuickRate from './QuickRate.jsx'
 import { btn } from './ui/button-looks.js'
 import { cx } from '../lib/cx.js'
-import { STATUS_SWATCH_LARGE, statusFill } from './overview-classes.js'
+import { STATUS_SWATCH_LARGE, statusFill } from './overviewClasses.js'
 import {
   WRAP_ACTS,
   WRAP_BODY,

@@ -13,7 +13,7 @@ import {
   DIARY_DAY_ROW,
   SECTION_H2,
   PAGE_WRAP,
-} from '../components/detail-classes.js'
+} from '../components/detailClasses.js'
 import { cx } from '../lib/cx.js'
 import { spine } from '../content/spine.js'
 import MonthIndex from '../components/MonthIndex.jsx'

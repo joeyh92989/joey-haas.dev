@@ -22,7 +22,7 @@ import {
   YEAR_CHIP,
   YEAR_COLUMNS,
   PAGE_WRAP,
-} from '../components/detail-classes.js'
+} from '../components/detailClasses.js'
 import { cx } from '../lib/cx.js'
 import {
   BAR,
@@ -33,7 +33,7 @@ import {
   BAR_AXIS_MONTHS,
   BAR_COLUMN,
   BAR_COUNT_FIGURE,
-} from '../components/overview-classes.js'
+} from '../components/overviewClasses.js'
 import { cn } from '../lib/utils.js'
 import { spine } from '../content/spine.js'
 import { usePageTitle } from '../lib/usePageTitle.js'

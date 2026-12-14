@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ITEM_COVER_CELL } from '../components/adminPageClasses.js'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
-import { SHELF_BAR_SEARCH } from '../components/shelf-classes.js'
+import { SHELF_BAR_SEARCH } from '../components/shelfClasses.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import {
   HEAD_BULK,

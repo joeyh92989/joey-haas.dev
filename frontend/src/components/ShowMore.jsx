@@ -1,5 +1,5 @@
 import { spine } from '../content/spine.js'
-import { PAGER } from './shelf-classes.js'
+import { PAGER } from './shelfClasses.js'
 import { CHIP } from './chipClasses.js'
 
 const copy = spine.shelf

@@ -8,7 +8,7 @@
 // and a bare `[&_x]:` would beat it. `max-[Npx]` is strict, so an inclusive
 // query is `[@media(max-width:Npx)]`.
 
-import { SECTION_BOX, SECTION_HEAD as SECTION_H2 } from './detail-classes.js'
+import { SECTION_BOX, SECTION_HEAD as SECTION_H2 } from './detailClasses.js'
 
 // ---- The item edit page (AdminItem, AdminComic) ---------------------------
 

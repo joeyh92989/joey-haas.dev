@@ -40,7 +40,7 @@ import { kindWord } from '../lib/titleKind.js'
 import { setStatus as postStatus, statusMoves } from '../lib/statusMoves.js'
 import { adminListPath } from '../lib/shelf.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
-import { TEXT_LINK } from '../components/detail-classes.js'
+import { TEXT_LINK } from '../components/detailClasses.js'
 import {
   ADMIN_COMIC_ADD,
   ADMIN_COMIC_COLS,

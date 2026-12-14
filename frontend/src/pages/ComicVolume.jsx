@@ -17,7 +17,7 @@ import {
   SOURCE_LINE,
   SUB_HEAD,
   PAGE_WRAP,
-} from '../components/detail-classes.js'
+} from '../components/detailClasses.js'
 import {
   BOOK_STACK,
   COMIC_VOLUME,

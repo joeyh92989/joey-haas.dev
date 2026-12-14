@@ -4,7 +4,7 @@ import {
   SHELF_SEARCH,
   SHELF_TOP,
   STAT_CARD,
-} from '../components/shelf-classes.js'
+} from '../components/shelfClasses.js'
 import { cx } from '../lib/cx.js'
 import {
   BAR,
@@ -22,7 +22,7 @@ import {
   STATUS_SEGMENT,
   STATUS_SWATCH,
   statusFill,
-} from '../components/overview-classes.js'
+} from '../components/overviewClasses.js'
 import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import BarList from '../components/BarList.jsx'
@@ -38,7 +38,7 @@ import PosterGrid from '../components/PosterGrid.jsx'
 import SpineCard from '../components/SpineCard.jsx'
 import SpineKey from '../components/SpineKey.jsx'
 import { Input } from '../components/ui/input.jsx'
-import { SECTION_HEAD } from '../components/prose-classes.js'
+import { SECTION_HEAD } from '../components/proseClasses.js'
 import ResultBar from '../components/ResultBar.jsx'
 import { RunKey } from '../components/RunLanes.jsx'
 import { StatusBar } from '../components/ShelfOverview.jsx'

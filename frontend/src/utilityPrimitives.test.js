@@ -49,23 +49,10 @@ describe('utility primitives', () => {
       return /\.jsx?$/.test(e.name) && !/\.test\./.test(e.name) ? [path] : []
     })
 
-  // Home.jsx and shelf3d/RoomFacts.jsx are owned by another change and take
-  // the primitive when it lands; a new file must not add a hand-written one.
-  const PENDING = new Set([
-    'pages/Home.jsx',
-    'components/shelf3d/RoomFacts.jsx',
-  ])
-  const RING_PENDING = new Set([
-    'components/comicClasses.js',
-    'components/shelf3d/RoomSheet.jsx',
-    'components/shelf3d/RoomWantList.jsx',
-    'components/shelf3d/ShelfList.jsx',
-  ])
   it('repeats no tap-target or focus-ring string the primitives replace', () => {
     const bad = []
     for (const path of files(SRC)) {
       const name = relative(SRC, path)
-      if (PENDING.has(name)) continue
       const text = readFileSync(path, 'utf8')
       for (const m of text.matchAll(
         /(?<![\w@-])(max-\[700px\]|max-\[900px\]|\[@media\(max-width:700px\)\]):min-h-11(?![\w-])/g,
@@ -73,7 +60,7 @@ describe('utility primitives', () => {
         bad.push(`${name}: ${m[0]}`)
       // components/ui/ strings pass through `cn`, whose merge knows the
       // Tailwind utilities but not `focus-ring`; they keep the long form.
-      if (name.startsWith('components/ui/') || RING_PENDING.has(name)) continue
+      if (name.startsWith('components/ui/')) continue
       for (const str of text.matchAll(/(['"`])((?:(?!\1)[^\n])*)\1/g)) {
         const t = new Set(str[2].split(/\s+/))
         if (

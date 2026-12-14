@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { volume as COPY } from '../content/adminVolume.js'
 import { collectBody, draftBody } from '../lib/volumeEdits.js'
 import ConfirmDelete from './ConfirmDelete.jsx'
-import { TEXT_LINK } from './detail-classes.js'
+import { TEXT_LINK } from './detailClasses.js'
 import {
   FIELD,
   GHOST,

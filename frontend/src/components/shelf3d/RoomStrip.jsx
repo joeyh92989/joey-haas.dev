@@ -9,7 +9,7 @@ import { bandCounts } from '../../lib/next.js'
 import { isStale } from '../../lib/shelfFigures.js'
 import { useSnapshotThenLive } from '../../lib/useSnapshotThenLive.js'
 import { cn } from '../../lib/utils.js'
-import { SHELF_BEHIND, SHELF_LINKS } from '../shelf-classes.js'
+import { SHELF_BEHIND, SHELF_LINKS } from '../shelfClasses.js'
 
 const COUNT = new Intl.NumberFormat('en')
 const copy = spine.shelf
