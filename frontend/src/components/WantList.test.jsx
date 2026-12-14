@@ -1,4 +1,4 @@
-import { POSTER_ART } from './shelf-classes.js'
+import { POSTER_ART } from './shelfClasses.js'
 import '@testing-library/jest-dom'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'

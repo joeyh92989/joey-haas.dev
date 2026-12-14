@@ -7,7 +7,7 @@ import {
   POSTER_MIN,
   RECORD_GRID,
   SPINE_GRID,
-} from './shelf-classes.js'
+} from './shelfClasses.js'
 
 const NARROW = '(max-width: 34rem)'
 /** Rows in a page: four on a desktop, six on a phone (three covers a row). */

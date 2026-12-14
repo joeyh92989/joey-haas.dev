@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { REVIEW_BAR } from './components/closetReviewClasses.js'
 import { readCss } from './testing/readCss.js'
-import { BAR_FILL, BAR_TRACK, DAY_BAR } from './components/overview-classes.js'
+import { BAR_FILL, BAR_TRACK, DAY_BAR } from './components/overviewClasses.js'
 import { TOUR_BAR, TOUR_BAR_FILL } from './components/tourClasses.js'
 import { PICK_TERM_BAR } from './components/tonightClasses.js'
 import { SHELFLE_CELL } from './components/dailyClasses.js'
@@ -171,7 +171,7 @@ describe('theme blocks', () => {
   // #534: a chart's track is --sunken with a --line-card outline, so the fill
   // is measured against the track (above) and the track against the card.
   it('draws every bar track on --sunken with a --line-card outline', () => {
-    // The list track is a class string now (overview-classes.js).
+    // The list track is a class string now (overviewClasses.js).
     expect(BAR_TRACK.split(' ')).toContain('bg-(--sunken)')
     expect(BAR_TRACK.split(' ')).toContain('border')
     expect(BAR_TRACK.split(' ')).toContain('border-line-card')

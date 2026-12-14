@@ -8,7 +8,7 @@ import {
   SORT_SELECT,
   SORT_SELECT_FIELD,
   SORT_BUTTON,
-} from './shelf-classes.js'
+} from './shelfClasses.js'
 import { CHIP } from './chipClasses.js'
 import { cn } from '../lib/utils.js'
 

@@ -1,9 +1,9 @@
 import { cx } from '../lib/cx.js'
-import { CARD_SHELL } from './ui/card-classes.js'
+import { CARD_SHELL } from './ui/cardClasses.js'
 import CatalogueNumber from './CatalogueNumber.jsx'
 
 // Card's shell with its spacing left out (the strip and body pad themselves)
-// and a 3px accent edge: the shell string is Card's own (ui/card-classes.js),
+// and a 3px accent edge: the shell string is Card's own (ui/cardClasses.js),
 // so a restyle of Card reaches record cards, and no class here needs a merge
 // to win. Card's `data-size` and image-first padding do not apply.
 const CARD = `${CARD_SHELL} border-l-[3px] border-l-primary`

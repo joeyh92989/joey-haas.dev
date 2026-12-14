@@ -101,18 +101,18 @@ describe('check-entry-chunk', () => {
   const PUBLIC_CLASS_MODULES = [
     'aboutClasses',
     'archClasses',
-    'card-classes',
+    'cardClasses',
     'chipClasses',
     'comicClasses',
     'dailyClasses',
-    'detail-classes',
-    'field-classes',
+    'detailClasses',
+    'fieldClasses',
     'intakeDemoClasses',
-    'overview-classes',
+    'overviewClasses',
     'pickListClasses',
-    'prose-classes',
+    'proseClasses',
     'sharedClasses',
-    'shelf-classes',
+    'shelfClasses',
     'shelfListClasses',
     'statsClasses',
     'tasteMatchClasses',
@@ -125,7 +125,7 @@ describe('check-entry-chunk', () => {
     const dir = (sub) =>
       readdirSync(new URL(`../src/components/${sub}`, import.meta.url))
     const modules = [...dir(''), ...dir('ui')]
-      .filter((f) => /(Classes|-classes)\.js$/.test(f))
+      .filter((f) => /Classes\.js$/.test(f))
       .map((f) => f.replace(/\.js$/, ''))
     for (const name of ADMIN_CLASS_CHUNKS) expect(modules).toContain(name)
     const unsorted = modules.filter(

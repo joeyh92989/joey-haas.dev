@@ -24,7 +24,7 @@ import {
   TabsTrigger,
 } from '../components/ui/tabs.jsx'
 import WantList, { wantTotal } from '../components/WantList.jsx'
-import { SECTION_HEAD } from '../components/prose-classes.js'
+import { SECTION_HEAD } from '../components/proseClasses.js'
 import {
   ATTRIBUTION,
   DISCLOSURE,
@@ -37,7 +37,7 @@ import {
   SKELETON_GRID,
   SKELETON_LINE,
   SKELETON_LINE_SHORT,
-} from '../components/shelf-classes.js'
+} from '../components/shelfClasses.js'
 import ResultBar from '../components/ResultBar.jsx'
 import ShelfToolbar from '../components/ShelfToolbar.jsx'
 import SpineHeader from '../components/SpineHeader.jsx'
@@ -50,7 +50,7 @@ import {
   lastTwelveMonths,
 } from '../components/ShelfOverview.jsx'
 import StatTile, { StatTiles } from '../components/StatTile.jsx'
-import { SHELF_STATS } from '../components/overview-classes.js'
+import { SHELF_STATS } from '../components/overviewClasses.js'
 import { cx } from '../lib/cx.js'
 import { daily } from '../content/daily.js'
 import { spine } from '../content/spine.js'

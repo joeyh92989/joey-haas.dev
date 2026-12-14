@@ -1,6 +1,6 @@
 import { cn } from '../lib/utils.js'
 import { buttonVariants } from './ui/button-variants.js'
-import { PRESSED_FILL } from './shelf-classes.js'
+import { PRESSED_FILL } from './shelfClasses.js'
 
 // Class strings for the admin Games and Comics lists (#532, slice b), the
 // controls the shared shelf pieces do not draw. Everything comes from the

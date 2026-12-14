@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 import FinishedBy from './FinishedBy.jsx'
-import { BAR_FILL, BAR_TRACK } from './overview-classes.js'
+import { BAR_FILL, BAR_TRACK } from './overviewClasses.js'
 
 afterEach(cleanup)
 

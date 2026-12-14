@@ -11,7 +11,7 @@ import {
   SPINE_TITLE_LONG,
   SPINE_TITLE_LONGEST,
   SPINE_TITLE_USUAL,
-} from './shelf-classes.js'
+} from './shelfClasses.js'
 
 /**
  * One spine on the shelf's spine view (3b2): an upright label standing on a

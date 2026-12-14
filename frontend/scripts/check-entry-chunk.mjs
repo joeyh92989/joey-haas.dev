@@ -36,7 +36,7 @@ export const ENTRY_FORBIDDEN_SOURCES = [
   'changelog.md',
   'src/components/PosterCard.jsx',
   'src/components/comicClasses.js',
-  'src/components/shelf-classes.js',
+  'src/components/shelfClasses.js',
   'src/content/changelog.js',
   'src/content/spine.js',
   'src/lib/shelf.js',
@@ -98,7 +98,7 @@ export const EAGER_PAGES = ['About', 'Colophon', 'Home', 'NotFound', 'Projects']
 /**
  * Admin-only class modules no public route chunk may load. A module a public
  * page needs belongs in a public one (`sharedClasses.js`, `comicClasses.js`,
- * `detail-classes.js`, ...); `wrapUpClasses.js` is shared with Next, so it is
+ * `detailClasses.js`, ...); `wrapUpClasses.js` is shared with Next, so it is
  * not listed.
  */
 export const ADMIN_CLASS_CHUNKS = [

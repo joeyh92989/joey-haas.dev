@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { volume as COPY } from '../content/adminVolume.js'
 import { collectBody, findMetronContents } from '../lib/volumeEdits.js'
 import { LINK_BTN, MUTED, SMALL } from './adminDataClasses.js'
-import { TEXT_LINK } from './detail-classes.js'
+import { TEXT_LINK } from './detailClasses.js'
 import {
   ADMIN_COLLECT,
   ADMIN_COLLECT_ACTIONS,

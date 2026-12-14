@@ -5,7 +5,7 @@ import StatusMark from './StatusMark.jsx'
 import PageHeader from './PageHeader.jsx'
 import CoverImage from './CoverImage.jsx'
 import Rating from './Rating.jsx'
-import { DETAIL_BELOW, DETAIL_COVER } from './detail-classes.js'
+import { DETAIL_BELOW, DETAIL_COVER } from './detailClasses.js'
 import { spine } from '../content/spine.js'
 
 /**

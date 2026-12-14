@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   SHELF_ACTIONS_HOVER,
   SHELF_ACTIONS_SHEET,
-} from './components/shelf-classes.js'
+} from './components/shelfClasses.js'
 
 // The admin card's panel is utilities on CardActionsShell (#536, slice D4);
 // these pin what the old rules in index.css guarded.

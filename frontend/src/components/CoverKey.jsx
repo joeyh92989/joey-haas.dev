@@ -1,7 +1,7 @@
 import { spine } from '../content/spine.js'
 import { STATUS_LABEL } from '../lib/shelf.js'
 import { cx } from '../lib/cx.js'
-import { POSTER_HEART, REPLAY_MARK, STATUS_MARK } from './shelf-classes.js'
+import { POSTER_HEART, REPLAY_MARK, STATUS_MARK } from './shelfClasses.js'
 
 const copy = spine.shelf.key
 

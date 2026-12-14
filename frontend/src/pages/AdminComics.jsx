@@ -4,10 +4,10 @@ import {
   COMIC_ACTIONS,
   SHELF_ACTIONS_DANGER,
   SHELF_ACTIONS_ROW,
-} from '../components/shelf-classes.js'
+} from '../components/shelfClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { Link, useNavigate } from 'react-router'
-import { SHELF_BAR_SEARCH } from '../components/shelf-classes.js'
+import { SHELF_BAR_SEARCH } from '../components/shelfClasses.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import {
   HEAD_BULK,

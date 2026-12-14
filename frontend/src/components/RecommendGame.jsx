@@ -6,7 +6,7 @@ import { SLOW_LOAD_AFTER_S } from '../lib/waits.js'
 import { ACTION_ERROR, SUBMIT_REJECTED, WAKING } from '../content/status.js'
 import { Button } from './ui/button.jsx'
 import { Input } from './ui/input.jsx'
-import { FIELD_LOOK } from './ui/field-classes.js'
+import { FIELD_LOOK } from './ui/fieldClasses.js'
 import { NEXT_SKIP, NEXT_SKIP_SUMMARY } from './tonightClasses.js'
 
 const SENT = 'Thanks — I read every one.'

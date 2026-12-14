@@ -10,7 +10,7 @@ import {
   MUTED,
   PRIMARY,
 } from '../components/adminDataClasses.js'
-import { TEXT_LINK } from '../components/detail-classes.js'
+import { TEXT_LINK } from '../components/detailClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { ACTION_ERROR } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'

@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { cn } from 'cn'
-import { CARD_SHELL, CARD_SPACING } from './card-classes.js'
+import { CARD_SHELL, CARD_SPACING } from './cardClasses.js'
 
 function Card({ className, size = 'default', ...props }) {
   return (

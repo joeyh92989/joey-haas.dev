@@ -22,7 +22,7 @@ import {
   TH,
   TH_ROW,
 } from '../components/adminDataClasses.js'
-import { TEXT_LINK } from '../components/detail-classes.js'
+import { TEXT_LINK } from '../components/detailClasses.js'
 
 const copy = adminCopy.catalogue
 

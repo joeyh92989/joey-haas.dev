@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { cwd } from 'node:process'
 import { describe, expect, it } from 'vitest'
 import { FIELD, FIELD_AUTO, FIELD_CELL } from './adminDataClasses.js'
-import { TEXT_LINK } from './detail-classes.js'
+import { TEXT_LINK } from './detailClasses.js'
 
 // The admin Shelf data and edit pages draw from the Button, Card and Input
 // looks (#535). The legacy `.btn`, `.chip`, `.panel` and `.link-button`

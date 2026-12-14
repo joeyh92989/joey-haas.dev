@@ -11,7 +11,7 @@ import {
   FILTERS_BUTTON,
   FILTERS_PANEL,
   SHELF_CONTROLS,
-} from './shelf-classes.js'
+} from './shelfClasses.js'
 
 const copy = spine.shelf
 

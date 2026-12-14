@@ -17,7 +17,7 @@ import {
   NOW_PLAYING_TITLE,
   NOW_PLAYING_WRAP,
   STAT_HEAD,
-} from './overview-classes.js'
+} from './overviewClasses.js'
 
 const copy = spine.nowPlaying
 

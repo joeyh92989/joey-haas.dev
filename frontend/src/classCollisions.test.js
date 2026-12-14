@@ -8,9 +8,9 @@ import { badgeVariants } from './components/ui/badge-variants.js'
 import * as siteAdmin from './components/siteAdminClasses.js'
 import * as closet from './components/closetClasses.js'
 
-// Every class module, found by name (#993): `*Classes.js` and `*-classes.js`
+// Every class module, found by name (#993): `*Classes.js`
 // under components/. A new module is scanned without editing this file.
-const MODULES = import.meta.glob('./components/**/*{Classes,-classes}.js', {
+const MODULES = import.meta.glob('./components/**/*Classes.js', {
   eager: true,
 })
 
@@ -256,7 +256,7 @@ describe('class strings joined without a merge', () => {
   it('finds the class modules, closetClasses.js among them', () => {
     const names = Object.keys(MODULES).map((p) => p.split('/').pop())
     expect(names).toContain('closetClasses.js')
-    expect(names).toContain('shelf-classes.js')
+    expect(names).toContain('shelfClasses.js')
     expect(names.length).toBeGreaterThan(30)
   })
 

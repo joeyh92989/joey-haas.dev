@@ -12,7 +12,7 @@ import {
   PROSE_H1,
   RECORD_TITLE,
   TITLE_LINK,
-} from '../components/prose-classes.js'
+} from '../components/proseClasses.js'
 import { projects } from '../content/projects.js'
 import { DAY_YEAR } from '../lib/formatDate.js'
 
