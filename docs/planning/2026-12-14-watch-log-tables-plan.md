@@ -63,8 +63,8 @@ intake (story 6 calls `link`). No TMDB key or env var is read.
 - **The item routes for a linked movie** call `watch_log`: `item_status` (apply_status as today, and when it adds a
   finished run, the stopped row is closed or a `disc` watch is added and linked), `item_add_past` (a dated past run
   adds a linked `disc` watch; an undated one adds none, since `watched_on` is required), `item_edit_dates` (moves
-  the linked watch to the run's new finish, or removes it when the finish is cleared), `item_delete_run` (the
-  cascade removes the watch). An unlinked item takes the routes exactly as today.
+  the linked watch to the run's new finish, or removes it when the finish is cleared), `item_delete_run` (finds
+  the run's watch first, then deletes it with the run). An unlinked item takes the routes exactly as today.
 - **Rating** (spike decision 4). `set_rating(session, title, rating)` writes the title and the linked item.
   `PATCH /api/items/{id}` with `rating` on a linked movie calls it.
 - **Linking** (`link(session, title, item)`): a movie title to a movie item, neither already linked. The title's
