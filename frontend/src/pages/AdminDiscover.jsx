@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { RADAR } from '../components/adminPageClasses.js'
 import { Link, useOutletContext } from 'react-router'
 import LoadState from '../components/LoadState.jsx'
@@ -132,6 +132,15 @@ export default function AdminDiscover() {
   const [emptyNote, setEmptyNote] = useState(null)
   const [error, setError] = useState(null)
   const [attempt, setAttempt] = useState(0)
+  // Generate reads the list again after it settles; a page that has gone
+  // reads nothing.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   const apply = useCallback((result) => {
     setState(result.state)
@@ -160,6 +169,7 @@ export default function AdminDiscover() {
 
   async function generate() {
     setBusy(true)
+    let failed = false
     setError(null)
     setMessage(null)
     try {
@@ -176,6 +186,7 @@ export default function AdminDiscover() {
       })
       if (!response.ok) {
         setError(await errorMessage(response))
+        failed = true
         return
       }
       const result = await response.json()
@@ -183,10 +194,16 @@ export default function AdminDiscover() {
       setEmptyNote(result.count ? null : result.model_note)
     } catch {
       setError(ACTION_ERROR)
+      failed = true
     } finally {
-      // Read the picks before the buttons come back, so an answer pressed
-      // now is not undone by an older list arriving after it.
-      apply(await fetchDiscover())
+      // Read the list before the buttons come back, so an answer pressed
+      // now is not undone by an older list arriving after it. A reload that
+      // fails after a failed generate must not replace its error.
+      if (mounted.current) {
+        const result = await fetchDiscover()
+        if (mounted.current && !(failed && result.state === 'error'))
+          apply(result)
+      }
       setBusy(false)
     }
   }
