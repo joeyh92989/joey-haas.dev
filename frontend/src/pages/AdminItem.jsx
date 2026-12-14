@@ -80,6 +80,22 @@ const EDITABLE = [
   'tags',
 ]
 
+/** Fields only a game has; the form hides them for any other type (#971, #1035). */
+const GAME_ONLY = [
+  'platform_id',
+  'physical_format',
+  'cart_id',
+  'region',
+  'completeness',
+  'tags',
+]
+
+/** The fields the form shows for this type, so a hidden edit is never sent (#1035). */
+const editableFor = (type) =>
+  type === 'game'
+    ? EDITABLE
+    : EDITABLE.filter((key) => !GAME_ONLY.includes(key))
+
 /** A form value as the API wants it: an empty string means "not set". */
 const orNull = (value) => (value === '' ? null : value)
 
@@ -140,9 +156,11 @@ function changedFields(original, form) {
   const before = toPayload(toForm(original))
   const after = toPayload(form)
   return Object.fromEntries(
-    EDITABLE.filter(
-      (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
-    ).map((key) => [key, after[key]]),
+    editableFor(after.type)
+      .filter(
+        (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+      )
+      .map((key) => [key, after[key]]),
   )
 }
 

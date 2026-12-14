@@ -207,7 +207,7 @@ export const ROW_ANSWER_BTN =
   'whitespace-normal! max-[700px]:px-1 max-[700px]:text-[0.75rem] max-[700px]:leading-[1.25] @max-[700px]:min-h-11 @max-[700px]:px-1 @max-[700px]:text-[0.75rem] @max-[700px]:leading-[1.25] [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:px-1 [.admin-app-phone_&]:text-[0.75rem] [.admin-app-phone_&]:leading-[1.25]'
 /** Undo, in the status line: a 44px target on a phone. */
 export const ROW_UNDO =
-  'tap-phone max-[700px]:min-w-11 @max-[700px]:min-h-11 @max-[700px]:min-w-11 [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:min-w-11'
+  'tap-phone [@media(max-width:700px)]:min-w-11 @max-[700px]:min-h-11 @max-[700px]:min-w-11 [.admin-app-phone_&]:min-h-11 [.admin-app-phone_&]:min-w-11'
 /** The qualifier under a row's usage line ("in for the ..."): mono, muted. */
 export const ROW_IN_FOR = `${GARMENT_STAT}`
 /** The status line under a row: marked by the highlighter bar. */

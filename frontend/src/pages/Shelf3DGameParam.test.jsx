@@ -1,14 +1,13 @@
 import '@testing-library/jest-dom'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { FLAGS } from '../lib/flags.js'
+import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../lib/webgl.js', () => ({
   hasWebGL: () => true,
   isSoftwareGL: () => false,
 }))
-vi.mock('../components/shelf3d/Scene.jsx', () => ({ default: () => null }))
+vi.mock('../components/shelf3d/RoomScene.jsx', () => ({ default: () => null }))
 
 const game = (id) => ({
   id,
@@ -44,6 +43,8 @@ vi.mock('../lib/useGamesShelf.js', () => ({
     setSeed: () => {},
     game: read.game,
     setGame: read.setGame,
+    at: null,
+    setAt: () => {},
     search: '',
     groups: [],
     toggles: [],
@@ -53,14 +54,6 @@ vi.mock('../lib/useGamesShelf.js', () => ({
 }))
 
 import Shelf3D from './Shelf3D.jsx'
-
-const original = { ...FLAGS }
-beforeAll(() => {
-  FLAGS.shelf3dRoom = 'off'
-})
-afterAll(() => {
-  Object.assign(FLAGS, original)
-})
 
 const page = () => (
   <MemoryRouter initialEntries={['/shelf/3d']}>

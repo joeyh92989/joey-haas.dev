@@ -696,7 +696,7 @@ function Description({ text, expanded, onToggle }) {
           type="button"
           className={cx(
             buttonVariants({ variant: 'link', size: 'bare' }),
-            'max-[700px]:inline-flex tap-phone max-[700px]:min-w-11 max-[700px]:items-center',
+            '[@media(max-width:700px)]:inline-flex tap-phone [@media(max-width:700px)]:min-w-11 [@media(max-width:700px)]:items-center',
           )}
           aria-expanded={expanded}
           onClick={onToggle}

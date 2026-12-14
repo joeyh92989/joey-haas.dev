@@ -100,7 +100,7 @@ export const AGAIN_TAG =
 export const PHONE_TARGET = 'tap-phone'
 
 export const PHONE_LINK =
-  'max-[700px]:inline-flex tap-phone max-[700px]:items-center'
+  '[@media(max-width:700px)]:inline-flex tap-phone [@media(max-width:700px)]:items-center'
 
 // ---- Fact rows (Home's At a glance card, About's facts) ---------------------
 

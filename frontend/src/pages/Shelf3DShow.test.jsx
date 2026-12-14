@@ -8,7 +8,6 @@ vi.mock('../lib/webgl.js', () => ({
   isSoftwareGL: () => false,
 }))
 vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
-vi.mock('../components/shelf3d/Scene.jsx', () => ({ default: () => null }))
 vi.mock('../components/shelf3d/RoomScene.jsx', () => ({ default: () => null }))
 vi.mock('../lib/snapshot.js', async (importOriginal) => ({
   ...(await importOriginal()),

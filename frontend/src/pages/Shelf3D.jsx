@@ -28,13 +28,11 @@ import {
 import { isTarget } from '../components/shelf3d/room/targets.js'
 import { cartridgeGame } from '../components/shelf3d/RoomProps.jsx'
 import RoomSceneView from '../components/shelf3d/RoomScene.jsx'
-import SceneView from '../components/shelf3d/Scene.jsx'
 import ShelfErrorBoundary from '../components/shelf3d/ShelfErrorBoundary.jsx'
 import {
   shelf3dCopy,
   shelf3dHoverLabels,
   shelf3dPage,
-  shelf3dPresets,
   shelf3dRail,
 } from '../content/shelf3d.js'
 import { spine } from '../content/spine.js'
@@ -50,11 +48,8 @@ import {
   SHELF_TOP,
 } from '../components/shelfClasses.js'
 import { SHELF_SORTS, writeShelfPref } from '../lib/shelf.js'
-import { presetCounts } from '../lib/shelf3dCamera.js'
 import { matchSet } from '../lib/shelf3dMatch.js'
-import { useFlag } from '../lib/flags.js'
 import { shelfFigures } from '../lib/shelfFigures.js'
-import { layoutShelf } from '../lib/shelf3dLayout.js'
 import { useMediaQuery } from '../lib/useMediaQuery.js'
 import { usePrefersReducedMotion } from '../lib/usePrefersReducedMotion.js'
 import { useElementAspect } from '../lib/useElementAspect.js'
@@ -75,45 +70,19 @@ export default function Shelf3D() {
   const shelf = useGamesShelf({ ownedOnly: true })
   const { itemsRead, failed, liveItems, retry, ordered, visible, numbers } =
     shelf
-  // The cozy room is the scene for everyone (the `shelf3dRoom` flag, `?flags=shelf3dRoom` in dev).
-  const roomFlag = useFlag('shelf3dRoom')
-  const room = roomFlag === true
-  const checking = roomFlag === 'checking'
   // `?q=`, `?hud=1` and `?poster=1`; a canvas that runs too slowly asks for the poster too.
   const [params] = useSearchParams()
   const quality = useMemo(() => parseQuality(params), [params])
   const [tooSlow, setTooSlow] = useState(false)
   const onPoster = useCallback(() => setTooSlow(true), [])
-  // With the room on, the still image replaces both the canvas and the old
-  // no-WebGL page, and the list stays beside it.
+  // Where the room cannot run, the still image replaces the canvas and the
+  // list stays beside it.
   // A CPU rasteriser draws the room at 0.65 to 1 core-second a frame: it gets the
   // poster up front, with no canvas built, unless `?quality=` asks for the room.
   const [software] = useState(isSoftwareGL)
   const poster =
-    room &&
-    (!webgl ||
-      quality.poster ||
-      tooSlow ||
-      (software && quality.pinned === null))
-  const [stage, aspect] = useElementAspect()
-  const [preset, setPreset] = useState(null)
-  // The flat scene's camera presets and layout: the room does not read either.
-  const counts = useMemo(
-    () => (room ? NO_COUNTS : presetCounts(ordered)),
-    [room, ordered],
-  )
-  // The layout holds every game in the current sort, whatever the search and
-  // filters say, so a search dims cases in place and never moves one. Keyed on
-  // what the layout reads, not on `ordered`'s identity (a fresh array every
-  // render), so the slots keep their identity and memo(Case) hits.
-  const layoutKey = ordered
-    .map((i) => [i.id, i.platform, i.disc_format, i.status, i.favorite].join())
-    .join('|')
-  const layout = useMemo(
-    () => (room ? null : layoutShelf(ordered, { aspect })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [room, layoutKey, aspect],
-  )
+    !webgl || quality.poster || tooSlow || (software && quality.pinned === null)
+  const [stage] = useElementAspect()
   // The lit cases. A new Set only when the matching ids change, so the memoised
   // scene does not re-render on a hover.
   const visibleKey = visible.map((i) => i.id).join('|')
@@ -123,26 +92,18 @@ export default function Shelf3D() {
     [visibleKey, shelf.filtered],
   )
   // The room's bookcase stands platform first, then the page's sort (so its
-  // sections exist whatever the sort); the cards and the flat scene keep the
-  // sort as is. The rail and the hit proxies read the same plan and sections.
-  const roomItems = useMemo(
-    () => (room ? platformFirst(ordered) : ordered),
-    [room, ordered],
-  )
-  const planKey = room
-    ? roomItems
-        .map((i) => [i.id, i.platform, i.disc_format, i.status].join())
-        .join('|')
-    : ''
+  // sections exist whatever the sort); the cards keep the sort as is. The
+  // rail and the hit proxies read the same plan and sections.
+  const roomItems = useMemo(() => platformFirst(ordered), [ordered])
+  const planKey = roomItems
+    .map((i) => [i.id, i.platform, i.disc_format, i.status].join())
+    .join('|')
   const plan = useMemo(
-    () => (room ? planBookcase(roomItems) : null),
+    () => planBookcase(roomItems),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [planKey],
   )
-  const sections = useMemo(
-    () => (plan ? bookcaseSections(plan) : NO_SECTIONS),
-    [plan],
-  )
+  const sections = useMemo(() => bookcaseSections(plan), [plan])
   // The zoom target rides in the URL (`at=n64`). Phones keep their stages and
   // ignore it; an `at` the room does not have is no target.
   // Below `lg` (and on a touch screen) the room has no rail, no clickable
@@ -151,13 +112,13 @@ export default function Shelf3D() {
   const touchy = useMediaQuery('(pointer: coarse), (max-width: 767px)')
   const zoomOff = useMediaQuery('(pointer: coarse), (max-width: 1023px)')
   const { at, setAt } = shelf
-  const target = room && !zoomOff && isTarget(at, sections) ? at : null
+  const target = !zoomOff && isTarget(at, sections) ? at : null
   // An `at` that names nothing the room has (an unknown id, a section the
   // data no longer makes) is dropped once the games are known.
   const known = itemsRead.data != null
   useEffect(() => {
-    if (room && !zoomOff && known && at && !isTarget(at, sections)) setAt(null)
-  }, [room, zoomOff, known, at, sections, setAt])
+    if (!zoomOff && known && at && !isTarget(at, sections)) setAt(null)
+  }, [zoomOff, known, at, sections, setAt])
   const zoomOut = useCallback(() => setAt(null), [setAt])
   // The want list without the rail (a phone, or under 1024 px): a bottom sheet
   // opened by the button over the want box, with no camera move (the rail opens
@@ -173,11 +134,11 @@ export default function Shelf3D() {
   const onSelect = useCallback(
     (id) => {
       setWantOpen(false)
-      if (!room || zoomOff) return
+      if (zoomOff) return
       const to = sectionForSelect({ id, plan, sections, target })
       if (to) setAt(to.id)
     },
-    [room, zoomOff, plan, sections, target, setAt],
+    [zoomOff, plan, sections, target, setAt],
   )
   const fallback = (
     <EmptyState
@@ -193,14 +154,12 @@ export default function Shelf3D() {
     <section data-view-page="3d">
       <SpineHeader />
       <PageHeader title="3D shelf" lede={shelf3dCopy.lede} />
-      {!webgl && !room && !checking ? (
-        fallback
-      ) : !itemsRead.data ? (
+      {!itemsRead.data ? (
         <LoadState loading={!failed} failed={failed} onRetry={retry} />
       ) : (
         <>
           <LoadState failed={failed} stale live={liveItems} onRetry={retry} />
-          <WantSource room={room}>
+          <RoomWantProvider enabled>
             <SelectionProvider
               zoomed={target != null}
               onZoomOut={zoomOut}
@@ -219,45 +178,28 @@ export default function Shelf3D() {
                 zoomOff={zoomOff}
                 visible={visible}
                 numbers={numbers}
-                layout={layout}
                 stage={stage}
-                counts={counts}
-                preset={preset}
-                room={room}
                 poster={poster}
                 quality={quality}
                 onPoster={onPoster}
-                checking={checking}
-                setPreset={setPreset}
                 fallback={fallback}
                 wantOpen={wantOpen}
                 setWantOpen={setWantOpen}
               />
             </SelectionProvider>
-          </WantSource>
+          </RoomWantProvider>
         </>
       )}
     </section>
   )
 }
 
-/**
- * The want list's data, read only while the room is on. The provider is always
- * there, so the tree under it keeps its place when the room's flag resolves.
- */
-function WantSource({ room, children }) {
-  return <RoomWantProvider enabled={room}>{children}</RoomWantProvider>
-}
-
-const NO_SECTIONS = []
-const NO_COUNTS = { all: 0, playing: 0, favorites: 0 }
 const NO_ENTRIES = []
 const STAGE_ID = 'shelf3d-stage'
 const LIST_ID = 'shelf3d-list'
 
 // Memoised: ShelfBody re-renders on every hover (it reads the selection
 // context), and the canvas tree only needs to follow its own props.
-const Scene = memo(SceneView)
 const RoomScene = memo(RoomSceneView)
 
 /**
@@ -277,16 +219,10 @@ function ShelfBody({
   zoomOff,
   visible,
   numbers,
-  layout,
   stage,
-  counts,
-  preset,
-  room,
   poster,
   quality,
   onPoster,
-  checking,
-  setPreset,
   fallback,
   wantOpen,
   setWantOpen,
@@ -296,7 +232,7 @@ function ShelfBody({
   // The desktop rail and the stage's own clicks: a new target puts a shown
   // case back first (it flies relative to the camera). null is the whole room.
   const hoverLabels = useMemo(() => shelf3dHoverLabels(), [])
-  const railed = room && !zoomOff && !checking && !poster
+  const railed = !zoomOff && !poster
   const pickTarget = useCallback(
     (id) => {
       deselect()
@@ -355,12 +291,11 @@ function ShelfBody({
   const selected = index >= 0 ? visible[index] : null
   // Previous and Next walk the shelf the viewer is looking at: in the room,
   // the bookcase's own order (the games the room stands, as `RoomScene` gets
-  // them); on the cards and the plain scene, the page's sort.
+  // them).
   const walk = useMemo(() => {
-    if (!room) return visible
     const shown = new Set(visible.map((item) => item.id))
     return (zoomOff ? ordered : roomItems).filter((item) => shown.has(item.id))
-  }, [room, zoomOff, ordered, roomItems, visible])
+  }, [zoomOff, ordered, roomItems, visible])
   const walkIndex = walk.findIndex((item) => item.id === selectedId)
   // A selection whose game left the visible list would reopen its drawer if
   // the game came back; clear it.
@@ -435,10 +370,8 @@ function ShelfBody({
   // the button's flag; a pick with the rail takes the camera to its section), so
   // closing the sheet does not bring the list back.
   const wantShown =
-    room &&
     want != null &&
     !poster &&
-    !checking &&
     selected == null &&
     ((railed && target === 'want') || (zoomOff && wantOpen))
   const wantFocus = useRef(null)
@@ -467,12 +400,7 @@ function ShelfBody({
   // again (the sheet stays open).
   const sidePanel = useMediaQuery('(min-width: 1024px)')
   const reduced = usePrefersReducedMotion()
-  const sheetOpen =
-    room &&
-    !poster &&
-    !checking &&
-    !sidePanel &&
-    (selected != null || wantShown)
+  const sheetOpen = !poster && !sidePanel && (selected != null || wantShown)
   useEffect(() => {
     if (!sheetOpen) return
     if (selected != null && origin.current === 'list') return
@@ -492,10 +420,9 @@ function ShelfBody({
     />
   ) : null
   const canvasLayer = useRef(null)
-  const canvasReady = useCanvasReady(canvasLayer, !poster && !checking)
-  // The stage is full width at 16:9 (3:4 on a phone) with the room on, and the
-  // sheet overlays its right edge from lg up (a bottom sheet below); with the
-  // room off the old two columns.
+  const canvasReady = useCanvasReady(canvasLayer, !poster)
+  // The stage is full width at 16:9 (3:4 on a phone), and the sheet overlays
+  // its right edge from lg up (a bottom sheet below).
   const stageBlock = (
     <BrowseContext.Provider value={closeWantSheet}>
       <ShelfErrorBoundary fallback={fallback}>
@@ -506,13 +433,9 @@ function ShelfBody({
           onPointerDown={() => {
             origin.current = 'stage'
           }}
-          className={
-            room
-              ? 'relative aspect-[3/4] w-full focus:outline-none md:aspect-video'
-              : 'relative aspect-[3/4] max-h-[75vh] w-full focus:outline-none md:aspect-[4/3]'
-          }
+          className="relative aspect-[3/4] w-full focus:outline-none md:aspect-video"
         >
-          {checking ? null : poster ? (
+          {poster ? (
             <RoomPoster />
           ) : (
             <>
@@ -531,41 +454,31 @@ function ShelfBody({
                   canvasReady ? 'opacity-100' : 'opacity-0',
                 )}
               >
-                {room ? (
-                  <RoomScene
-                    items={zoomOff ? ordered : roomItems}
-                    plan={zoomOff ? null : plan}
-                    target={target}
-                    onTarget={zoomOff ? undefined : pickTarget}
-                    sections={sections}
-                    labels={hoverLabels}
-                    numbers={numbers}
-                    matched={matched}
-                    dimFinished={shelf.dim}
-                    figures={figures}
-                    wantCounts={want?.counts ?? null}
-                    onWant={openWant}
-                    wantOpen={wantShown}
-                    staged={zoomOff}
-                    quality={quality}
-                    onPoster={onPoster}
-                  />
-                ) : (
-                  <Scene
-                    layout={layout}
-                    items={ordered}
-                    numbers={numbers}
-                    matched={matched}
-                    preset={preset}
-                  />
-                )}
+                <RoomScene
+                  items={zoomOff ? ordered : roomItems}
+                  plan={zoomOff ? null : plan}
+                  target={target}
+                  onTarget={zoomOff ? undefined : pickTarget}
+                  sections={sections}
+                  labels={hoverLabels}
+                  numbers={numbers}
+                  matched={matched}
+                  dimFinished={shelf.dim}
+                  figures={figures}
+                  wantCounts={want?.counts ?? null}
+                  onWant={openWant}
+                  wantOpen={wantShown}
+                  staged={zoomOff}
+                  quality={quality}
+                  onPoster={onPoster}
+                />
               </div>
             </>
           )}
           {/* Nothing matches: say so on the stage, with the cards page's words
             and Clear. Visual only (no live region): the list below keeps the
             announced empty state. */}
-          {room && !checking && visible.length === 0 && (
+          {visible.length === 0 && (
             <div
               data-stage-empty
               className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
@@ -586,34 +499,6 @@ function ShelfBody({
       </ShelfErrorBoundary>
     </BrowseContext.Provider>
   )
-  const presetBlock =
-    !room && !checking ? (
-      <div
-        role="group"
-        aria-label={shelf3dCopy.presetsLabel}
-        className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1"
-      >
-        {shelf3dPresets.map(({ name, label, empty }) => {
-          const none = counts[name] === 0
-          return (
-            <span key={name} className="inline-flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={none}
-                aria-pressed={(preset?.name ?? 'all') === name}
-                onClick={() => setPreset((p) => ({ name, n: (p?.n ?? 0) + 1 }))}
-              >
-                {label}
-              </Button>
-              {none && (
-                <span className="text-sm text-muted-foreground">{empty}</span>
-              )}
-            </span>
-          )
-        })}
-      </div>
-    ) : null
   const drawer = selected ? (
     <RoomSheet
       item={selected}
@@ -626,7 +511,7 @@ function ShelfBody({
       }
       to={withFrom(itemPath(selected), new URLSearchParams(shelf.search))}
       focusOnMount={false}
-      placement={room ? 'stage' : 'inline'}
+      placement="stage"
       onSelect={select}
       onClose={deselect}
       returnFocus={() => {
@@ -749,97 +634,84 @@ function ShelfBody({
         sorts={SHELF_SORTS}
         seed={shelf.seed}
         onShuffle={() => shelf.setSeed((current) => current + 1)}
-        showDim={room}
+        showDim
         dim={shelf.dim}
         onDimChange={(next) => {
           shelf.setDim(next)
           writeShelfPref('shelf.public.dim', next)
         }}
       />
-      {room ? (
-        <div className="mt-4 flex flex-col gap-4">
-          <div
-            className={cn(
-              'min-w-0',
-              railed && 'lg:grid lg:grid-cols-[10.5rem_minmax(0,1fr)] lg:gap-4',
-            )}
-          >
-            {railed && (
-              <RoomRail
-                sections={sections}
-                target={target}
-                onTarget={pickTarget}
-                playing={playing}
-                cartridge={cartridge}
-                figures={figures}
-                extraRoomEntries={wantEntries}
-              />
-            )}
-            <div className="min-w-0">
-              {/* The stage, its overlays and the panels in one positioned box,
+      <div className="mt-4 flex flex-col gap-4">
+        <div
+          className={cn(
+            'min-w-0',
+            railed && 'lg:grid lg:grid-cols-[10.5rem_minmax(0,1fr)] lg:gap-4',
+          )}
+        >
+          {railed && (
+            <RoomRail
+              sections={sections}
+              target={target}
+              onTarget={pickTarget}
+              playing={playing}
+              cartridge={cartridge}
+              figures={figures}
+              extraRoomEntries={wantEntries}
+            />
+          )}
+          <div className="min-w-0">
+            {/* The stage, its overlays and the panels in one positioned box,
                   so a panel's lg height bound is the stage's, not the column's
                   (which also holds the strip and the facts). */}
-              <div data-stage-box className="relative">
-                {stageBlock}
-                {railed && target != null && (
-                  <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
+            <div data-stage-box className="relative">
+              {stageBlock}
+              {railed && target != null && (
+                <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    className="bg-background/90"
+                    onClick={backToRoom}
+                  >
+                    {shelf3dRail.back}
+                  </Button>
+                  {target === 'board' && (
                     <Button
-                      type="button"
                       variant="outline"
                       size="lg"
                       className="bg-background/90"
-                      onClick={backToRoom}
+                      nativeButton={false}
+                      render={<Link to={shelf3dRail.overviewTo} />}
                     >
-                      {shelf3dRail.back}
+                      {shelf3dRail.openOverview}
                     </Button>
-                    {target === 'board' && (
-                      <Button
-                        variant="outline"
-                        size="lg"
-                        className="bg-background/90"
-                        nativeButton={false}
-                        render={<Link to={shelf3dRail.overviewTo} />}
-                      >
-                        {shelf3dRail.openOverview}
-                      </Button>
-                    )}
-                  </div>
-                )}
-                {drawer}
-                {wantPanel}
-              </div>
-              {!checking && <RoomStrip items={roomItems} />}
-              {room && !checking && !railed && (
-                <RoomFacts
-                  playing={playing}
-                  cartridge={cartridge}
-                  figures={figures}
-                  linkFor={(game) =>
-                    withFrom(itemPath(game), new URLSearchParams(shelf.search))
-                  }
-                />
+                  )}
+                </div>
               )}
-              {room && touchy && !poster && !checking && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {shelf3dCopy.touchHint}
-                </p>
-              )}
+              {drawer}
+              {wantPanel}
             </div>
+            <RoomStrip items={roomItems} />
+            {!railed && (
+              <RoomFacts
+                playing={playing}
+                cartridge={cartridge}
+                figures={figures}
+                linkFor={(game) =>
+                  withFrom(itemPath(game), new URLSearchParams(shelf.search))
+                }
+              />
+            )}
+            {touchy && !poster && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {shelf3dCopy.touchHint}
+              </p>
+            )}
           </div>
-          {listBlock}
         </div>
-      ) : (
-        <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start">
-          <div className="min-w-0">
-            {presetBlock}
-            {stageBlock}
-          </div>
-          <div className="flex min-w-0 flex-col gap-4">
-            {selected && drawer}
-            {listBlock}
-          </div>
-        </div>
-      )}
+        {listBlock}
+      </div>
     </>
   )
 }

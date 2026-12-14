@@ -33,8 +33,8 @@ describe('Breadcrumb', () => {
     for (const name of ['My Shelf', 'Comics']) {
       expect(screen.getByRole('link', { name })).toHaveClass(
         'tap-phone',
-        'max-[700px]:inline-flex',
-        'max-[700px]:items-center',
+        '[@media(max-width:700px)]:inline-flex',
+        '[@media(max-width:700px)]:items-center',
       )
     }
   })

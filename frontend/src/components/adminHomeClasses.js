@@ -74,7 +74,7 @@ export const HEAD_STATUS = 'flex flex-wrap items-center gap-x-3 gap-y-2'
 /** The nightly headline as a link (Home to Jobs): underlined, 24px tall (44px on a phone, the margin taking back the extra height),
  *  the underline in the words' own colour, the ring. */
 export const HEAD_STATUS_LINK =
-  'inline-flex min-h-6 items-center text-muted-foreground underline underline-offset-4 hover:no-underline focus-ring max-[700px]:-my-2.5 tap-phone'
+  'inline-flex min-h-6 items-center text-muted-foreground underline underline-offset-4 hover:no-underline focus-ring [@media(max-width:700px)]:-my-2.5 tap-phone'
 
 /** A link in running chrome ("Today →", "Jobs →"): the accent link, 24px
  *  tall on a desktop and 44px on a phone. */
@@ -233,7 +233,7 @@ export const TD_WHEN = `${JOBS_TD} font-mono text-xs text-muted-foreground min-[
 
 /** A link in a table cell: the item's name, underlined in the accent. */
 export const JOBS_TEXT_LINK =
-  'inline-block py-1 text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 outline-none hover:no-underline focus-ring tap-phone max-[700px]:py-3'
+  'inline-block py-1 text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 outline-none hover:no-underline focus-ring tap-phone [@media(max-width:700px)]:py-3'
 
 /** The swap sheet. */
 export const SWAP_BODY = 'grid gap-3 p-4'

@@ -1,5 +1,7 @@
-// Class strings the public shelf lists share (#532). Plain strings, no
-// imports: safe in the entry chunk (PosterCard reaches it through Now).
+// Class strings the public shelf lists share (#532). Plain strings and one
+// import of another plain-string module: safe in the entry chunk (PosterCard
+// reaches it through Now).
+import { PHONE_LINK } from './sharedClasses.js'
 
 /** The link that covers a record card. Its `::after` fills the card (the
  *  card is `relative`), and the keyboard ring is drawn inside it
@@ -312,8 +314,7 @@ export const ATTRIBUTION =
 
 /** The Games page's charts toggle on a phone: a full-width bar with a + that
  *  turns into a dash when it is open. */
-export const DISCLOSURE =
-  "flex w-full cursor-pointer items-center justify-between rounded-[var(--radius,8px)] border border-(--line-strong) [background:none] px-3 py-2 mb-4 text-foreground [font-family:inherit] [font-style:inherit] [font-weight:inherit] [font-size:var(--fs-14)] [line-height:inherit] after:content-['+'] aria-expanded:after:content-['–'] focus-ring [@media(max-width:700px)]:inline-flex tap-phone [@media(max-width:700px)]:items-center"
+export const DISCLOSURE = `flex w-full cursor-pointer items-center justify-between rounded-[var(--radius,8px)] border border-(--line-strong) [background:none] px-3 py-2 mb-4 text-foreground [font-family:inherit] [font-style:inherit] [font-weight:inherit] [font-size:var(--fs-14)] [line-height:inherit] after:content-['+'] aria-expanded:after:content-['–'] focus-ring ${PHONE_LINK}`
 
 /** Delete and Redo sit on their own line at the foot of a card's panel. */
 export const SHELF_ACTIONS_DANGER = '[border-top:1px_solid_var(--line)] pt-2'

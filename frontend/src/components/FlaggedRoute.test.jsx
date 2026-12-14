@@ -20,7 +20,7 @@ function renderRoute(session) {
           <Route
             path="/p"
             element={
-              <FlaggedRoute flag="shelf3dRoom" fallback={<h1>Not found</h1>}>
+              <FlaggedRoute flag="testFlag" fallback={<h1>Not found</h1>}>
                 <Page />
               </FlaggedRoute>
             }
@@ -31,22 +31,22 @@ function renderRoute(session) {
   )
 }
 
-const original = { ...FLAGS }
+// FLAGS is empty in the app; each test adds its own flag.
 afterEach(() => {
-  Object.assign(FLAGS, original)
+  delete FLAGS.testFlag
   loaded.mockClear()
 })
 
 describe('FlaggedRoute', () => {
   it('shows a status line while the session is checking', () => {
-    FLAGS.shelf3dRoom = 'admin'
+    FLAGS.testFlag = 'admin'
     renderRoute('checking')
     expect(screen.getByRole('status')).toHaveTextContent('Loading…')
     expect(loaded).not.toHaveBeenCalled()
   })
 
   it('shows the fallback and never loads the page when the flag is off', () => {
-    FLAGS.shelf3dRoom = 'admin'
+    FLAGS.testFlag = 'admin'
     renderRoute('out')
     expect(
       screen.getByRole('heading', { name: 'Not found' }),
@@ -55,7 +55,7 @@ describe('FlaggedRoute', () => {
   })
 
   it('shows the page when the flag is on', async () => {
-    FLAGS.shelf3dRoom = 'admin'
+    FLAGS.testFlag = 'admin'
     renderRoute('in')
     expect(
       await screen.findByRole('heading', { name: 'Flagged page' }),

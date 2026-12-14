@@ -27,7 +27,7 @@ import { parseQuality, useQuality } from './useQuality.js'
 import { useRoomCovers } from './useRoomCovers.js'
 
 /**
- * The cozy-room 3D shelf's canvas (`shelf3dRoom` flag): a fixed camera on a
+ * The cozy-room 3D shelf's canvas: a fixed camera on a
  * bedroom at dusk (dark) or in the afternoon (light), lit by a striped sun
  * through the window blinds, with the bookcase and every game's case on it
  * (`RoomCases`), and the props (`RoomProps`: TV, CRT, N64, lamp). Takes `items`

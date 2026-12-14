@@ -28,7 +28,6 @@ export const shelf3dCopy = {
   cardsTo: '/shelf/games',
   spinesLink: 'Spines',
   spinesLinkName: 'Spines view of the games shelf',
-  presetsLabel: 'Camera view',
   skipLink: 'Skip to the list of games',
   listLabel: 'Games on the shelf',
   drawerOpen: 'Open the game page',
@@ -127,14 +126,3 @@ export const shelf3dPage = {
   description:
     'My games as cases on a 3D bookcase: hover to pull one out, select it to see its cover, status and rating, and filter the shelf like the games list.',
 }
-
-// Camera presets above the canvas (#715); `empty` shows when none match.
-export const shelf3dPresets = [
-  { name: 'all', label: 'All', empty: 'No games on the shelf.' },
-  {
-    name: 'playing',
-    label: 'Playing',
-    empty: 'Nothing is being played right now.',
-  },
-  { name: 'favorites', label: 'Favorites', empty: 'No favorites yet.' },
-]

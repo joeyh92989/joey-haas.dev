@@ -2,7 +2,6 @@ import '@testing-library/jest-dom'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FLAGS } from '../lib/flags.js'
 
 const { scene, media } = vi.hoisted(() => ({
   scene: { props: null },
@@ -20,7 +19,6 @@ vi.mock('../lib/useMediaQuery.js', () => ({
     return media.coarse || !media.wide
   },
 }))
-vi.mock('../components/shelf3d/Scene.jsx', () => ({ default: () => null }))
 vi.mock('../components/shelf3d/RoomScene.jsx', () => ({
   default: (props) => {
     scene.props = props
@@ -41,17 +39,14 @@ import { useGamesShelf } from '../lib/useGamesShelf.js'
 import { withFrom } from '../lib/shelfFrom.js'
 import Shelf3D from './Shelf3D.jsx'
 
-const original = { ...FLAGS }
 let scrollIntoView
 beforeEach(() => {
   media.coarse = false
   media.wide = true
-  FLAGS.shelf3dRoom = 'admin'
   scrollIntoView = vi.fn()
   Element.prototype.scrollIntoView = scrollIntoView
 })
 afterEach(() => {
-  Object.assign(FLAGS, original)
   delete Element.prototype.scrollIntoView
 })
 
@@ -137,14 +132,6 @@ describe('Previous and Next in the room', () => {
     // The phone's room stands the games as the scene is given them.
     const given = scene.props.items.map((g) => g.id)
     expect(sheet()).toHaveTextContent(`Game ${given[1]}`)
-  })
-
-  it('walk the page sort with the room off', () => {
-    FLAGS.shelf3dRoom = 'off'
-    mount()
-    pick('Game s0')
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    expect(sheet()).toHaveTextContent('Game n0')
   })
 })
 

@@ -99,7 +99,7 @@ describe('Projects', () => {
     renderProjects()
     expect(screen.getByRole('link', { name: 'My Shelf' })).toHaveClass(
       'tap-phone',
-      'max-[700px]:inline-flex',
+      '[@media(max-width:700px)]:inline-flex',
     )
   })
 

@@ -1,7 +1,6 @@
 import {
   BackSide,
   DataTexture,
-  LineBasicMaterial,
   MeshBasicMaterial,
   MeshToonMaterial,
   NearestFilter,
@@ -34,11 +33,6 @@ export function gradientMap(steps = 3) {
     maps.set(steps, tex)
   }
   return maps.get(steps)
-}
-
-/** A line material for the crease accents, in the ink colour. */
-export function edgeMaterial(color) {
-  return new LineBasicMaterial({ color })
 }
 
 /** A cel-shaded material in a token colour. Callers dispose it on change. */

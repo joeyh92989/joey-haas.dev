@@ -1,8 +1,7 @@
 import '@testing-library/jest-dom'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FLAGS } from '../lib/flags.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { scene } = vi.hoisted(() => ({ scene: { props: null } }))
 vi.mock('../lib/webgl.js', () => ({
@@ -13,7 +12,6 @@ vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
 vi.mock('../lib/useSnapshotThenLive.js', () => ({
   useSnapshotThenLive: () => ({ data: null }),
 }))
-vi.mock('../components/shelf3d/Scene.jsx', () => ({ default: () => null }))
 vi.mock('../components/shelf3d/RoomScene.jsx', () => ({
   default: (props) => {
     scene.props = props
@@ -24,14 +22,6 @@ vi.mock('../lib/useGamesShelf.js', () => ({ useGamesShelf: vi.fn() }))
 
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import Shelf3D from './Shelf3D.jsx'
-
-const original = { ...FLAGS }
-beforeEach(() => {
-  FLAGS.shelf3dRoom = 'on'
-})
-afterEach(() => {
-  Object.assign(FLAGS, original)
-})
 
 const games = Array.from({ length: 8 }, (_, i) => ({
   id: `g${i}`,

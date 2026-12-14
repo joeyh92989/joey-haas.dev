@@ -1,8 +1,7 @@
 import '@testing-library/jest-dom'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FLAGS } from '../lib/flags.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { scene, media } = vi.hoisted(() => ({
   scene: { props: null },
@@ -15,7 +14,6 @@ vi.mock('../lib/webgl.js', () => ({
 vi.mock('../lib/useMediaQuery.js', () => ({
   useMediaQuery: () => media.touchy,
 }))
-vi.mock('../components/shelf3d/Scene.jsx', () => ({ default: () => null }))
 vi.mock('../components/shelf3d/RoomScene.jsx', () => ({
   default: (props) => {
     scene.props = props
@@ -27,12 +25,8 @@ vi.mock('../lib/useGamesShelf.js', () => ({ useGamesShelf: vi.fn() }))
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import Shelf3D from './Shelf3D.jsx'
 
-const original = { ...FLAGS }
 beforeEach(() => {
   media.touchy = false
-})
-afterEach(() => {
-  Object.assign(FLAGS, original)
 })
 
 const games = [
@@ -231,13 +225,5 @@ describe('the room page on a phone', () => {
     expect(
       screen.queryByRole('button', { name: 'Back to the room' }),
     ).toBeNull()
-  })
-})
-
-describe('the flat scene', () => {
-  it('has no rail with the flag off', () => {
-    FLAGS.shelf3dRoom = 'off'
-    mount({ at: 'n64' })
-    expect(screen.queryByRole('navigation', { name: /zoom/i })).toBeNull()
   })
 })

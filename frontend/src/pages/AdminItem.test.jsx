@@ -474,6 +474,69 @@ describe('AdminItem copy fields', () => {
     })
   })
 
+  it('does not send hidden game-only fields after switching to another type (#1035)', async () => {
+    const mock = stubApi()
+    renderPage()
+
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Platform'),
+      'Nintendo Switch 2',
+    )
+    await userEvent.type(screen.getByLabelText('Cart ID'), 'LP-AAC4B-USA-0')
+    await userEvent.type(screen.getByLabelText('Region'), 'eur')
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'movie')
+    expect(screen.queryByLabelText('Platform')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(JSON.parse(writeCalls(mock)[0][1].body)).toEqual({ type: 'movie' })
+    })
+  })
+
+  it('drops a tag edit after switching to another type, and keeps it back on game (#1035)', async () => {
+    const mock = stubApi()
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'RPG' }))
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'movie')
+    expect(
+      screen.queryByRole('button', { name: 'RPG' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(JSON.parse(writeCalls(mock)[0][1].body)).toEqual({ type: 'movie' })
+    })
+  })
+
+  it('keeps a tag edit when the type is back on game (#1035)', async () => {
+    const mock = stubApi()
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'RPG' }))
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'movie')
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'game')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => {
+      expect(JSON.parse(writeCalls(mock)[0][1].body)).toEqual({
+        tags: [{ group: 'play_style', tag: 'rpg' }],
+      })
+    })
+  })
+
+  it('still sends the game fields when the type is back on game (#1035)', async () => {
+    const mock = stubApi()
+    renderPage()
+
+    await userEvent.type(await screen.findByLabelText('Region'), 'eur')
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'movie')
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'game')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(JSON.parse(writeCalls(mock)[0][1].body)).toEqual({ region: 'eur' })
+    })
+  })
+
   it('shows a refused rule in words and keeps what was typed', async () => {
     const detail = 'That cart ID does not look like LX-XXXXX-XXX-X.'
     stubApi({
