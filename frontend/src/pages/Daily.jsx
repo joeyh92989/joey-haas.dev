@@ -239,11 +239,14 @@ export default function Daily() {
       <SpineHeader />
       <PageHeader
         title={copy.name}
+        // A non-breaking space holds the line until the snapshot gives the
+        // day, so the heading does not drop when the kicker arrives (#978).
         kicker={
-          pick &&
-          (practiceIso
-            ? copy.practice.kicker(dayLabel(practiceIso))
-            : dayKicker(pick.day, pick.isoDay))
+          pick
+            ? practiceIso
+              ? copy.practice.kicker(dayLabel(practiceIso))
+              : dayKicker(pick.day, pick.isoDay)
+            : '\u00a0'
         }
         lede={copy.lede}
         ledeClassName={`daily-lede ${DAILY_LEDE}`}
