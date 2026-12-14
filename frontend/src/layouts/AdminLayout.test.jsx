@@ -377,6 +377,54 @@ describe('AdminLayout intake badge', () => {
       ).toBeInTheDocument(),
     )
   })
+
+  it('reads the counts on sign-in and on entering Add, not on leaving it (#952)', async () => {
+    const fetch = vi.fn(async (url) => {
+      const path = String(url)
+      if (path.endsWith('/api/auth/me'))
+        return { ok: true, status: 200, json: async () => ({ email: 'a@b.c' }) }
+      if (path.endsWith('/api/intake/counts'))
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ shelf: 7, closet: 0 }),
+        }
+      return { ok: false, status: 404, json: async () => ({}) }
+    })
+    vi.stubGlobal('fetch', fetch)
+    const reads = () =>
+      fetch.mock.calls.filter(([url]) =>
+        String(url).endsWith('/api/intake/counts'),
+      ).length
+    render(
+      <MemoryRouter initialEntries={['/admin/collection/add']}>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route
+              path="collection/add"
+              element={<Link to="/admin/shelf/games">to games</Link>}
+            />
+            <Route
+              path="shelf/games"
+              element={<Link to="/admin/collection/add">to add</Link>}
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    const pages = await screen.findByRole('navigation', { name: 'Shelf pages' })
+    await waitFor(() =>
+      expect(
+        within(pages).getByRole('link', { name: 'Add, 7 to check' }),
+      ).toBeInTheDocument(),
+    )
+    expect(reads()).toBe(1)
+    fireEvent.click(screen.getByRole('link', { name: 'to games' }))
+    await screen.findByRole('link', { name: 'to add' })
+    expect(reads()).toBe(1)
+    fireEvent.click(screen.getByRole('link', { name: 'to add' }))
+    await waitFor(() => expect(reads()).toBe(2))
+  })
 })
 
 describe('AdminLayout submissions badge', () => {

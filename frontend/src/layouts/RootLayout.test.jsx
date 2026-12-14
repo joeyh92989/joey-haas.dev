@@ -143,7 +143,7 @@ describe('RootLayout page widths', () => {
 
 describe('RootLayout outlet context', () => {
   // #646: a slow mount-time check must not undo a sign-out AdminLayout reported.
-  it('ignores a late mount-time session answer after /admin reported a sign-out', async () => {
+  it('keeps the sign-out /admin reported and sends no quiet check after it (#646, #952)', async () => {
     let answerQuiet
     vi.stubGlobal(
       'fetch',
@@ -191,7 +191,9 @@ describe('RootLayout outlet context', () => {
           .find((link) => link.getAttribute('href') === '/'),
       )
       await screen.findByText('public home')
-      await act(async () => answerQuiet())
+      // The shell skipped the mount-time check, so there is no late answer to
+      // overwrite the sign-out, and leaving does not ask again.
+      expect(answerQuiet).toBeUndefined()
       const footer = within(screen.getByRole('contentinfo'))
       expect(footer.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
       expect(footer.queryByRole('link', { name: 'Admin' })).toBeNull()
@@ -256,6 +258,65 @@ describe('RootLayout outlet context', () => {
       </p>
     )
   }
+
+  describe('on a cold /admin load (#952)', () => {
+    const meCalls = (spy) =>
+      spy.mock.calls.filter(([url]) => String(url).includes('/api/auth/me'))
+
+    function stub() {
+      return vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+        const path = String(url)
+        if (path.includes('/api/auth/me'))
+          return new Response('{"signed_in":true,"email":"a@b.c"}', {
+            status: 200,
+          })
+        return new Response('[]', { status: 200 })
+      })
+    }
+
+    it('sends one /api/auth/me, AdminLayout asking and RootLayout leaving it', async () => {
+      const spy = stub()
+      render(
+        <MemoryRouter initialEntries={['/admin']}>
+          <Routes>
+            <Route element={<RootLayout />}>
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<p>admin page</p>} />
+              </Route>
+            </Route>
+          </Routes>
+        </MemoryRouter>,
+      )
+      await screen.findByText('admin page')
+      expect(meCalls(spy)).toHaveLength(1)
+      expect(String(meCalls(spy)[0][0])).not.toContain('quiet=1')
+    })
+
+    it('still checks the session when the visitor leaves the admin shell untold', async () => {
+      const spy = stub()
+      function Out() {
+        const navigate = useNavigate()
+        return <button onClick={() => navigate('/probe')}>leave</button>
+      }
+      render(
+        <MemoryRouter initialEntries={['/admin']}>
+          <Routes>
+            <Route element={<RootLayout />}>
+              <Route path="/admin" element={<Out />} />
+              <Route path="/probe" element={<Probe />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>,
+      )
+      await screen.findByText('leave')
+      expect(meCalls(spy)).toHaveLength(0)
+      fireEvent.click(screen.getByText('leave'))
+      expect(
+        await screen.findByText('signed in: true, session: in'),
+      ).toBeInTheDocument()
+      expect(meCalls(spy)).toHaveLength(1)
+    })
+  })
 
   function renderProbe() {
     return render(
