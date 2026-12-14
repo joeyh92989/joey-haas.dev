@@ -112,6 +112,8 @@ function SeriesSearch({ onFollowChange }) {
       })
       if (!response.ok) {
         const fallback = `Couldn’t ${action} ${result.title}.`
+        // A 409 is the route's own answer, named for its series; anything
+        // else reads as errorMessage words it (conflictFallback is 409-only).
         const why = await errorMessage(response, { conflictFallback: fallback })
         setError(response.status === 409 ? `${result.title}: ${why}` : why)
         return null

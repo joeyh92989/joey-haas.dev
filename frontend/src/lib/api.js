@@ -25,7 +25,8 @@ export const loginUrl = `${API_URL}/api/auth/login`
  * else (intake's sittings) passes `ownConflicts` to read the detail instead.
  * A caller whose 409s are the route's own refusal ("not in the closet",
  * "already answered") passes `conflictFallback`: a 409 then reads the API's
- * string `detail`, else those words (#1077). Other statuses read as usual.
+ * string `detail`, else those words (#1077); it wins over `ownConflicts`.
+ * Other statuses read as usual.
  *
  * @param {Response} response
  * @param {{ownConflicts?: boolean, conflictFallback?: string}} [options]

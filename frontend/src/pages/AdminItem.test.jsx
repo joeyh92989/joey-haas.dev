@@ -1094,6 +1094,50 @@ describe('AdminItem playthroughs', () => {
       await screen.findByText('That date is too far from today.'),
     ).toBeInTheDocument()
   })
+
+  // #1077: a run's 409 is the route's own refusal, read through errorMessage.
+  it('shows a refused move’s 409 in the route’s words, not the lock', async () => {
+    const detail = 'A playthrough is already open.'
+    stubApi({
+      item: REPLAYED,
+      onWrite: () => ({
+        ok: false,
+        status: 409,
+        json: async () => ({ detail }),
+      }),
+    })
+    renderPage()
+
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Status'),
+      'backlog',
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+  })
+
+  it('falls back to the generic line on a 409 with no detail', async () => {
+    stubApi({
+      item: REPLAYED,
+      onWrite: () => ({
+        ok: false,
+        status: 409,
+        json: async () => {
+          throw new Error('not json')
+        },
+      }),
+    })
+    renderPage()
+
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Status'),
+      'backlog',
+    )
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/Couldn’t change that/)
+    expect(alert).not.toHaveTextContent('A refresh is already running')
+  })
 })
 
 describe('AdminItem game-only fields (#971)', () => {

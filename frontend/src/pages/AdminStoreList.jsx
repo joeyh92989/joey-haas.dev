@@ -168,8 +168,7 @@ export default function AdminStoreList() {
         { method: 'POST' },
       )
       if (response.status === 409) {
-        // The suggestion's own answer ("Already on your shelf"), not the lock,
-        // so it stays off.
+        // The suggestion's own answer ("Already on your shelf"), not the lock.
         const why = await errorMessage(response, {
           conflictFallback: 'already answered',
         })

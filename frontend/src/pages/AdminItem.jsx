@@ -372,10 +372,11 @@ export default function AdminItem() {
         body: JSON.stringify(changes),
       })
       if (!response.ok) {
-        // A 409 is the server explaining a rule, such as the favourites
-        // cap, in words worth showing. The form keeps the unsaved values.
+        // The form keeps the unsaved values on any refusal.
         const fallback = 'Couldn’t save those changes.'
         if (response.status === 409) {
+          // The server explaining a rule, such as the favourites cap, in
+          // words worth showing.
           setError(await errorMessage(response, { conflictFallback: fallback }))
           return
         }
