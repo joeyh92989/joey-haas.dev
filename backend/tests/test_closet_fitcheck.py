@@ -7,8 +7,11 @@ replaced."""
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import json
+import threading
+import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
@@ -23,6 +26,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import closet
 import closet_fitcheck_routes
+import closet_images
 import closet_resolver as cr
 from closet_colors import colour_family
 from closet_fitcheck_routes import create_closet_fitcheck_router
@@ -270,12 +274,19 @@ async def test_the_first_colour_with_an_image_is_judged(
     assert network["fetch"] == [colours[1][1]]
 
 
-async def test_a_named_colour_is_the_one_fetched(sessionmaker_for_test, network):
+async def test_a_named_colour_is_the_one_fetched(sessionmaker_for_test, monkeypatch):
+    async def any_photo(url):
+        return jpeg(1600, 1200)
+
+    network = install_network(monkeypatch, photo=any_photo)
     provider = FakeProvider(tagged())
     async with client_for(sessionmaker_for_test, provider) as client:
         response = await client.post(URL, json={"url": MULTI, "colour": "13"})
-    assert response.status_code == 200
-    assert response.json()["colour"] == "13"
+    body = response.json()
+    assert response.status_code == 200, response.text
+    assert body["state"] == "read"
+    assert body["colour"] == "13"
+    assert body["piece"]["color_name"] == "Blue"
     assert network["fetch"] == [BLUE]
 
 
@@ -329,21 +340,28 @@ async def test_a_photo_host_that_cannot_be_encoded_is_no_photo_not_500(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["state"] == "no_photo"
-    assert (
-        body["message"] == "Could not read the photo: the photo's host does not resolve"
+    assert body["message"] == (
+        "Could not read the photo: the store's photo could not be fetched"
     )
     assert provider.calls == []
 
 
-async def test_a_photo_that_cannot_be_fetched_is_no_photo(
-    sessionmaker_for_test, network
+async def test_a_photo_that_cannot_be_fetched_is_no_photo_in_fixed_words(
+    sessionmaker_for_test, network, caplog
 ):
     async with client_for(sessionmaker_for_test, FakeProvider()) as client:
         response = await client.post(URL, json={"url": MULTI, "colour": "13"})
     body = response.json()
     assert response.status_code == 200
     assert body["state"] == "no_photo"
-    assert body["message"] == "Could not read the photo: the store answered 404"
+    assert body["message"] == (
+        "Could not read the photo: the store's photo could not be fetched"
+    )
+    assert "404" not in body["message"]
+    # The original text and the host are logged, never the path.
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert "the store answered 404" in logged and "cdn.test" in logged
+    assert "blue.jpg" not in logged
     assert (body["piece"], body["fits"]) == (None, [])
     assert [c["title"] for c in body["colours"]] == ["Red", "Blue"]
     assert body["colour"] == "13"
@@ -417,7 +435,10 @@ async def test_a_malformed_image_address_or_redirect_is_no_photo_not_500(
     async def public(host):
         return ["93.184.216.34"]
 
+    got: list[str] = []
+
     async def guarded(url, **_):
+        got.append(url)
         async with httpx2.AsyncClient(transport=httpx2.MockTransport(handler)) as http:
             return await fetch_image(
                 address, client=http, resolver=public, throttle=None
@@ -428,7 +449,112 @@ async def test_a_malformed_image_address_or_redirect_is_no_photo_not_500(
         response = await client.post(URL, json={"url": MULTI})
     assert response.status_code == 200, response.text
     assert response.json()["state"] == "no_photo"
-    assert "not a valid URL" in response.json()["message"]
+    assert response.json()["message"].endswith("could not be fetched")
+    # The chosen colour's image address is what the route hands the fetcher.
+    assert got == [RED]
+
+
+async def test_a_malformed_product_host_is_refused_by_the_real_resolver(
+    sessionmaker_for_test, monkeypatch
+):
+    monkeypatch.setattr(closet_fitcheck_routes, "resolve", cr.resolve)
+    provider = FakeProvider(tagged())
+    async with client_for(sessionmaker_for_test, provider) as client:
+        response = await client.post(URL, json={"url": "https://a..b.com/products/x"})
+    assert response.status_code == 200, response.text
+    assert response.json()["state"] == "refused"
+    assert provider.calls == []
+
+
+async def test_a_third_concurrent_fit_check_is_429_before_any_network(
+    sessionmaker_for_test, monkeypatch
+):
+    release = asyncio.Event()
+    started = 0
+    both = asyncio.Event()
+
+    async def slow_photo(url):
+        nonlocal started
+        started += 1
+        if started == closet_fitcheck_routes.MAX_IN_FLIGHT:
+            both.set()
+        await release.wait()
+        return jpeg(1600, 1200)
+
+    network = install_network(monkeypatch, photo=slow_photo)
+    async with client_for(sessionmaker_for_test, FakeProvider(tagged())) as client:
+        first = asyncio.create_task(client.post(URL, json={"url": MULTI}))
+        second = asyncio.create_task(client.post(URL, json={"url": MULTI}))
+        await asyncio.wait_for(both.wait(), 10)
+        seen = len(network["resolve"])
+        third = await client.post(URL, json={"url": MULTI})
+        assert third.status_code == 429
+        assert third.json()["detail"] == (
+            "A fit check is already running; try again in a moment"
+        )
+        assert len(network["resolve"]) == seen  # no network for the refused one
+        release.set()
+        assert (await first).status_code == 200
+        assert (await second).status_code == 200
+        # The slots were freed: a later request runs.
+        assert (await client.post(URL, json={"url": MULTI})).status_code == 200
+
+
+async def test_a_failed_fit_check_frees_its_slot(sessionmaker_for_test, monkeypatch):
+    async def boom(url):
+        raise RuntimeError("unexpected")
+
+    install_network(monkeypatch, photo=boom)
+    async with client_for(sessionmaker_for_test, FakeProvider(tagged())) as client:
+        for _ in range(closet_fitcheck_routes.MAX_IN_FLIGHT + 1):
+            with pytest.raises(RuntimeError):
+                await client.post(URL, json={"url": MULTI})
+
+
+async def test_decodes_never_overlap(sessionmaker_for_test, monkeypatch):
+    live = 0
+    peak = 0
+    lock = threading.Lock()
+
+    def slow_thumbnail(data, max_pixels=None):
+        nonlocal live, peak
+        with lock:
+            live += 1
+            peak = max(peak, live)
+        time.sleep(0.15)
+        with lock:
+            live -= 1
+        return closet_images.make_thumbnail(data, max_pixels or 16_000_000)
+
+    monkeypatch.setattr(closet_fitcheck_routes, "make_thumbnail", slow_thumbnail)
+    # A semaphore made on this test's loop (the module one binds to the first
+    # loop that contends for it).
+    monkeypatch.setattr(closet_fitcheck_routes, "_DECODE", asyncio.Semaphore(1))
+    async with client_for(sessionmaker_for_test, FakeProvider(tagged())) as client:
+        results = await asyncio.gather(
+            client.post(URL, json={"url": MULTI}),
+            client.post(URL, json={"url": MULTI}),
+        )
+    assert [r.status_code for r in results] == [200, 200]
+    assert peak == 1
+
+
+async def test_a_photo_above_the_remote_pixel_cap_is_no_photo(
+    sessionmaker_for_test, monkeypatch
+):
+    async def big(url):
+        return jpeg(1600, 1200)  # 1.92 MP
+
+    install_network(monkeypatch, photo=big)
+    monkeypatch.setattr(closet_fitcheck_routes, "REMOTE_MAX_PIXELS", 1_000_000)
+    provider = FakeProvider(tagged())
+    async with client_for(sessionmaker_for_test, provider) as client:
+        body = (await client.post(URL, json={"url": MULTI})).json()
+    assert body["state"] == "no_photo"
+    assert body["message"] == (
+        "Could not read the photo: the store's photo could not be read"
+    )
+    assert provider.calls == []
 
 
 async def test_a_tagged_photo_is_read_with_the_stores_title_and_colour(

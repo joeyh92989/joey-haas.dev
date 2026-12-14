@@ -23,6 +23,7 @@ from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from datetime import date
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -46,6 +47,14 @@ from recommendations_routes import _failure_note
 logger = logging.getLogger(__name__)
 
 NO_PHOTO = "Could not read the photo: "
+# Fit-checks running at once, per router: each holds a store fetch, a decode
+# and a model call, so a third is told to wait rather than queued.
+MAX_IN_FLIGHT = 2
+# A store's photo above this declared canvas is refused from its header.
+REMOTE_MAX_PIXELS = 16_000_000
+# One decode at a time in the process (a 16 MP decode is tens of MB).
+_DECODE = asyncio.Semaphore(1)
+FETCH_FAILED = "the store's photo could not be fetched"
 MAX_OCCASIONS = 3
 # A typed read in the middle of each warmth band (closet.warmth_for), so the
 # piece is judged in the weather it was made for.
@@ -57,6 +66,14 @@ def _reason(message: str | None) -> str:
     """The resolver's sentence without its intake tail ("; the link is kept")."""
     text = (message or "That link could not be read").split(";")[0]
     return text.strip()
+
+
+def _host(url: str) -> str:
+    """The host alone, for a log line: no path, query or credentials."""
+    try:
+        return urlsplit(url).hostname or "?"
+    except ValueError:
+        return "?"
 
 
 def _lower_first(text: str) -> str:
@@ -201,9 +218,19 @@ def create_closet_fitcheck_router(
         """The photo's attributes, or why there are none (the owner's words)."""
         try:
             data = await fetch_image(image_url)
-            thumbnail = await asyncio.to_thread(make_thumbnail, data)
+            async with _DECODE:
+                thumbnail = await asyncio.to_thread(
+                    make_thumbnail, data, REMOTE_MAX_PIXELS
+                )
         except ImageFetchError as error:
-            return None, str(error)
+            # The guard's text may carry a status or content type: the owner
+            # gets a fixed sentence, the log the host and the original text.
+            logger.warning(
+                "closet fit-check photo fetch failed (%s): %s",
+                _host(image_url),
+                error,
+            )
+            return None, FETCH_FAILED
         except ClosetImageError:
             return None, "the store's photo could not be read"
         try:
@@ -222,12 +249,15 @@ def create_closet_fitcheck_router(
             return None, "the model couldn’t judge its warmth or formality"
         return attributes, None
 
+    running = 0
+
     @router.post("/fit-check", response_model=FitCheckOut)
     async def fit_check(
         body: FitCheckIn, session: AsyncSession = Depends(get_session)
     ) -> dict[str, Any]:
         """Does this go with what I own? Reads the link, tags its photo and
         answers the piece. Nothing is written."""
+        nonlocal running
         if provider_factory is None:
             raise HTTPException(status_code=503, detail="No model is configured")
         try:
@@ -236,6 +266,20 @@ def create_closet_fitcheck_router(
             raise HTTPException(
                 status_code=503, detail=_failure_note(str(error))
             ) from error
+        if running >= MAX_IN_FLIGHT:
+            raise HTTPException(
+                status_code=429,
+                detail="A fit check is already running; try again in a moment",
+            )
+        running += 1
+        try:
+            return await check(body, session, provider)
+        finally:
+            running -= 1
+
+    async def check(
+        body: FitCheckIn, session: AsyncSession, provider: LLMProvider
+    ) -> dict[str, Any]:
         # Nothing is read yet; releasing anyway keeps a later read above this
         # line from being held through the network (#645).
         await release_transaction(session)

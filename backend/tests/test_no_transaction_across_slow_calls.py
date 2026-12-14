@@ -9,6 +9,7 @@ write afterwards still treats the change correctly.
 """
 
 import uuid
+from contextlib import asynccontextmanager
 
 import pytest
 from sqlalchemy import select
@@ -367,10 +368,30 @@ async def test_match_this_holds_no_transaction_through_the_tag_call(
     rec.assert_released()
 
 
+class Opening(Recorder):
+    """A recorder whose sessions already hold a transaction when the route
+    gets them, as a route that read before its slow call would: only the
+    route's own `release_transaction` can end it."""
+
+    def __call__(self):
+        factory = self._factory
+        made = self.made
+
+        @asynccontextmanager
+        async def opened():
+            async with factory() as session:
+                made.append(session)
+                await session.execute(select(1))
+                assert session.in_transaction()
+                yield session
+
+        return opened()
+
+
 async def test_fit_check_holds_no_transaction_through_resolve_fetch_or_tag(
     sessionmaker_for_test, monkeypatch
 ):
-    rec = Recorder(sessionmaker_for_test)
+    rec = Opening(sessionmaker_for_test)
     fitcheck.install_network(monkeypatch, on_call=rec.check)
 
     class Probe(closet_today.FakeProvider):
