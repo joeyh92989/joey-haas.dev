@@ -90,3 +90,27 @@ Counts re-measured: 31 + 3 ignores (my earlier 0 was a failed grep), `models.py`
 | 7 | Important | App vs tests/scripts split; cross-PR shared causes | accepted: split recorded, tests stay in scope, `Tagged`/`PickerItem` assigned to B/C |
 | 8 | Important | "No behaviour change" uncheckable; `ruff format --check` missing | accepted: concrete gate per task |
 | 9 | Minor | Separate B/C docs churn the index | accepted: one doc, sections |
+
+Gate: final review (B-tier: 87 files) · `gemini-4-neon-high` · verdict **fix first**. Findings checked against the code; fixes in
+bb910d62.
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| 1 | Important | `physical_routes` sheet-sync guard skipped the write, committed, then crashed in `run_out(None)` | accepted: a missing row raises inside the `try` (logged, rolled back); `run_out(run: CatalogueRun)` |
+| 2 | Important | `ComicSeries.id` typed `int \| str` but holds a UUID; `public_comics` works around it | rejected for PR A: the root retype belongs to the `reportArgumentType` family PR C turns on, and widening the field alone does not clear it (tried by the Opus review). Tracked in PR C below |
+| 3 | Important | `if e.chosen` truthiness weakened a test | accepted: `is not None` |
+| 4 | Important | Stale `reportOperatorIssue` ignores below new narrowing | accepted: removed |
+| 5 | Important | README / pyproject blame the wrong cause for the two off rules; a finding count remained | accepted: rewritten to the actual mismatches, count removed |
+| 6 | Minor | `(__doc__ or "").splitlines()[0]` still crashes under `-OO` | accepted: `.partition("\n")[0]` in 8 scripts |
+| 7 | Minor | `PublicNextCache` treats a `None` body as a miss | noted: every builder returns a model (task 3 review) |
+| 8 | Minor | Pixel tests keep `reportIndexIssue` ignores | accepted: `isinstance` narrowing, 3 ignores retired |
+| 9 | Minor | `_revisions_in_chain` typed `list[object]`; metron `_ranges` half-narrowed | accepted |
+
+Opus whole-branch review (stands in for the separate /code-review pass): approve, 9 Minor; the `ComicSeries.id` type and
+the repeated `or 0` on count scalars go to PR C. Ignores end at 23 `pyright: ignore` + 3 `type: ignore` (from 31 + 3).
+
+## PR C carry-over
+
+- Retype `ComicSeries.id` / `series_from_row` / `title` to the UUID it holds, and drop the `pairs[s.id][0].id` detour in
+  `public_comics.py` (Gemini final #2, Opus review).
+- A small helper for the `or 0` on count scalars (5 sites).
