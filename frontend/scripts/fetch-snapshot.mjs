@@ -19,10 +19,10 @@
  * removes the files an earlier run left, so a failed run never ships stale
  * ones. See scripts/README.md.
  */
-import { realpathSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isEntryPoint } from './entry-point.mjs'
 import {
   LIVE_PATHS,
   isComicIssuesBody,
@@ -262,19 +262,7 @@ export async function fetchSnapshot({
   return 'written'
 }
 
-/** True when this file was started directly, through symlinks or not. */
-function isEntryPoint() {
-  try {
-    return (
-      realpathSync(process.argv[1]) ===
-      realpathSync(fileURLToPath(import.meta.url))
-    )
-  } catch {
-    return false
-  }
-}
-
-if (isEntryPoint()) {
+if (isEntryPoint(import.meta.url)) {
   const here = path.dirname(fileURLToPath(import.meta.url))
   const apiUrl = (
     process.env.SNAPSHOT_API_URL ??
