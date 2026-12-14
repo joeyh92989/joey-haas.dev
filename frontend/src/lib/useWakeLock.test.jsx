@@ -174,9 +174,10 @@ describe('useWakeLock', () => {
       wrapper: StrictMode,
     })
     await flush()
+    expect(made).toHaveLength(2)
+    expect(made.map((s) => s.released)).toEqual([true, false])
     unmount()
     await flush()
-    expect(made.length).toBeGreaterThan(0)
     expect(made.every((s) => s.released)).toBe(true)
   })
 
@@ -188,5 +189,50 @@ describe('useWakeLock', () => {
     await flush()
     expect(() => unmount()).not.toThrow()
     await flush()
+  })
+  it('makes no request on mount while the page is hidden, then acquires on visible', async () => {
+    setVisibility('hidden')
+    renderHook(() => useWakeLock(true))
+    await flush()
+    expect(request).not.toHaveBeenCalled()
+    setVisibility('visible')
+    await flush()
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries after a rejection when a visible event arrived mid-request', async () => {
+    const d = deferred()
+    request.mockReturnValueOnce(d.promise)
+    const { result } = renderHook(() => useWakeLock(true))
+    setVisibility('visible')
+    expect(request).toHaveBeenCalledTimes(1)
+    await act(async () => d.reject(new DOMException('no', 'NotAllowedError')))
+    await flush()
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(result.current.error).toBeNull()
+  })
+
+  it('does not retry a pending visible event once the page is hidden again', async () => {
+    const d = deferred()
+    request.mockReturnValueOnce(d.promise)
+    renderHook(() => useWakeLock(true))
+    setVisibility('visible')
+    setVisibility('hidden')
+    await act(async () => d.resolve(sentinel()))
+    await flush()
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a synchronously throwing request and retries on a later visible', async () => {
+    request.mockImplementationOnce(() => {
+      throw new TypeError('sync boom')
+    })
+    const { result } = renderHook(() => useWakeLock(true))
+    await flush()
+    expect(result.current.error).toBe('TypeError')
+    setVisibility('visible')
+    await flush()
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(result.current.error).toBeNull()
   })
 })

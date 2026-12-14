@@ -232,4 +232,34 @@ describe('scaleIngredient', () => {
       unit: null,
     })
   })
+  it('uses gramsPerUnit for a quarter cup at half scale (15 g)', () => {
+    expect(
+      s({ amount: 0.25, unit: 'cup', gramsPerUnit: 120 }, 0.5, 'metric'),
+    ).toEqual({ amount: '15', unit: 'g' })
+  })
+
+  it('3 tsp doubled is 29 ml, not 30', () => {
+    expect(s({ amount: 3, unit: 'tsp' }, 2, 'metric')).toEqual({
+      amount: '29',
+      unit: 'ml',
+    })
+  })
+
+  it('imperial rolls over at the tsp/tbsp/cup boundaries', () => {
+    expect(s({ amount: 6, unit: 'tsp' }, 2, 'imperial')).toEqual({
+      amount: '¼',
+      unit: 'cup',
+    })
+    expect(s({ amount: 0.0625, unit: 'cup' }, 0.5, 'imperial')).toEqual({
+      amount: '1½',
+      unit: 'tsp',
+    })
+  })
+
+  it('998 g rounds up to 1 kg', () => {
+    expect(s({ amount: 998, unit: 'g' }, 1, 'metric')).toEqual({
+      amount: '1',
+      unit: 'kg',
+    })
+  })
 })

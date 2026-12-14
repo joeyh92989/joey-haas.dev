@@ -49,24 +49,55 @@ export function useWakeLock(active) {
       }
     }
 
-    const acquire = () => {
-      if (cancelled || inFlight) return
+    // A visible event that lands while a request is pending would be dropped
+    // by the in-flight guard; remember it and retry once that request settles.
+    let pendingRetry = false
+
+    const settle = () => {
+      inFlight = false
+      if (
+        !cancelled &&
+        pendingRetry &&
+        document.visibilityState === 'visible' &&
+        !(sentinel && !sentinel.released)
+      ) {
+        pendingRetry = false
+        acquire()
+      }
+    }
+
+    function acquire() {
+      if (cancelled) return
+      if (inFlight) {
+        pendingRetry = true
+        return
+      }
       if (sentinel && !sentinel.released) return
+      pendingRetry = false
       inFlight = true
-      navigator.wakeLock.request('screen').then(
+      /** @type {Promise<WakeLockSentinel>} */
+      let request
+      try {
+        request = navigator.wakeLock.request('screen')
+      } catch (e) {
+        inFlight = false
+        setFailure(describe(e))
+        return
+      }
+      request.then(
         (s) => {
-          inFlight = false
           if (cancelled) {
+            inFlight = false
             release(s)
             return
           }
           sentinel = s
           setFailure(null)
+          settle()
         },
         (/** @type {unknown} */ e) => {
-          inFlight = false
-          if (cancelled) return
-          setFailure(describe(e))
+          if (!cancelled) setFailure(describe(e))
+          settle()
         },
       )
     }
@@ -76,7 +107,8 @@ export function useWakeLock(active) {
     }
 
     document.addEventListener('visibilitychange', onVisible)
-    acquire()
+    // A hidden page cannot hold a lock; the listener acquires on visible.
+    if (document.visibilityState !== 'hidden') acquire()
     return () => {
       cancelled = true
       document.removeEventListener('visibilitychange', onVisible)

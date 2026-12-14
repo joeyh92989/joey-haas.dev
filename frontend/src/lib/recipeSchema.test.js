@@ -1,27 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { validateRecipe } from './recipeSchema'
+import { UNITS, validateRecipe } from './recipeSchema'
 import { scaleIngredient } from './recipeScale'
 
 const modules = import.meta.glob('../content/recipes/*.json', {
   eager: true,
   import: 'default',
 })
-const UNITS = [
-  'tsp',
-  'tbsp',
-  'cup',
-  'fl_oz',
-  'ml',
-  'l',
-  'oz',
-  'lb',
-  'g',
-  'kg',
-  'clove',
-  'can',
-  'pinch',
-  'whole',
-]
 
 const good = () => ({
   slug: 'test-dish',
@@ -129,7 +113,11 @@ describe('shipped recipes', () => {
       for (const factor of [0.5, 1, 2]) {
         for (const system of ['imperial', 'metric']) {
           const { amount, unit } = scaleIngredient(ing, factor, system)
-          if (ing.amount == null) continue
+          if (ing.amount == null) {
+            expect(amount).toBeNull()
+            expect(unit).toBe(ing.unit ?? null)
+            continue
+          }
           expect(amount).toBeTruthy()
           expect(amount).not.toBe('0')
           expect(amount).not.toMatch(/NaN|Infinity|undefined/)

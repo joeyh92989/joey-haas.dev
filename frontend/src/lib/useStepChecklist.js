@@ -1,5 +1,5 @@
 // @ts-check
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /** @param {string} slug */
 const keyFor = (slug) => `kitchen:steps:${slug}`
@@ -51,20 +51,28 @@ export function useStepChecklist(slug) {
     setState(current)
   }
 
+  // The latest committed value, so toggle can write to storage once, outside
+  // the state updater (which StrictMode runs twice).
+  const latest = useRef(current)
+  useEffect(() => {
+    latest.current = current
+  })
+
   /** @param {string} id */
   const toggle = (id) => {
-    setState((prev) => {
-      const base = prev.slug === slug ? prev.checked : read(slug)
-      const next = new Set(base)
-      if (!next.delete(id)) next.add(id)
-      write(slug, next)
-      return { slug, checked: next }
-    })
+    const next = new Set(latest.current.checked)
+    if (!next.delete(id)) next.add(id)
+    const value = { slug, checked: next }
+    latest.current = value
+    write(slug, next)
+    setState(value)
   }
 
   const reset = () => {
-    write(slug, new Set())
-    setState({ slug, checked: new Set() })
+    const value = { slug, checked: new Set() }
+    latest.current = value
+    write(slug, value.checked)
+    setState(value)
   }
 
   return { checked: current.checked, toggle, reset }

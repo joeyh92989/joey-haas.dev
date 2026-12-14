@@ -13,7 +13,7 @@
       "amount": 8,
       "unit": "oz",
       "item": "wheat noodles",
-      "prep": "dried or fresh"
+      "prep": "dried"
     },
     {
       "group": "Sauce",
@@ -55,12 +55,12 @@
       "text": "Bring a large pot of water to a boil and cook the noodles to the package time. Save a ladle of the cooking water, then drain."
     },
     {
-      "id": "sauce",
-      "text": "In a large bowl, stir together the garlic, chili crisp, soy sauce, rice vinegar and sugar."
+      "id": "sizzle",
+      "text": "Put the garlic and chili crisp in a large bowl. Heat the oil in a small pan until it shimmers, about 1 minute, then pour it over the garlic and chili crisp. It will sizzle."
     },
     {
-      "id": "sizzle",
-      "text": "Heat the oil in a small pan until it shimmers, about 1 minute, then pour it over the garlic mixture. It will sizzle."
+      "id": "sauce",
+      "text": "Stir the soy sauce, rice vinegar and sugar into the bowl."
     },
     {
       "id": "toss",

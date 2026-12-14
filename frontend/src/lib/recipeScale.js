@@ -79,7 +79,7 @@ function range(lo, hi) {
 /**
  * @param {number} amount
  * @param {number | null} max
- * @param {string} unit
+ * @param {string | null} unit
  * @param {(n: number) => string} fmt
  */
 function out(amount, max, unit, fmt) {
@@ -102,7 +102,7 @@ export function scaleIngredient(ing, factor, system) {
   let max = ing.amountMax == null ? null : ing.amountMax * effective
 
   if (unit === null || COUNTABLE.has(unit)) {
-    return out(amount, max, /** @type {string} */ (unit), formatFraction)
+    return out(amount, max, unit, formatFraction)
   }
 
   // Metric target: metric-native units, any system; imperial units in metric.

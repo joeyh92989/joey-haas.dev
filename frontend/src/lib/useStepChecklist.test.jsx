@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStepChecklist } from './useStepChecklist'
 
@@ -85,5 +86,14 @@ describe('useStepChecklist', () => {
     expect([...result.current.checked]).toEqual(['s1'])
     act(() => result.current.reset())
     expect(result.current.checked.size).toBe(0)
+  })
+  it('writes storage exactly once per toggle under StrictMode', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    const { result } = renderHook(() => useStepChecklist('a'), {
+      wrapper: StrictMode,
+    })
+    act(() => result.current.toggle('s1'))
+    expect(setItem).toHaveBeenCalledTimes(1)
+    expect([...result.current.checked]).toEqual(['s1'])
   })
 })

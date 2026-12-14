@@ -27,10 +27,9 @@
     { "amount": 0.5, "unit": "tsp", "item": "kosher salt" },
     { "amount": 1, "unit": "whole", "item": "lemon", "prep": "juiced" },
     {
-      "amount": 0.25,
-      "unit": "cup",
-      "item": "chopped fresh parsley or cilantro",
-      "scalable": false
+      "amount": null,
+      "unit": null,
+      "item": "chopped fresh parsley or cilantro, to finish"
     }
   ],
   "steps": [

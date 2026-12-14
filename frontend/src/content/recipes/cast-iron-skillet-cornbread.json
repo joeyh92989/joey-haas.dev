@@ -22,7 +22,13 @@
       "gramsPerUnit": 130,
       "item": "yellow cornmeal"
     },
-    { "group": "Dry", "amount": 2, "unit": "tbsp", "item": "sugar" },
+    {
+      "group": "Dry",
+      "amount": 2,
+      "unit": "tbsp",
+      "gramsPerUnit": 12.5,
+      "item": "sugar"
+    },
     { "group": "Dry", "amount": 2, "unit": "tsp", "item": "baking powder" },
     { "group": "Dry", "amount": 0.5, "unit": "tsp", "item": "kosher salt" },
     { "group": "Wet", "amount": 1, "unit": "cup", "item": "buttermilk" },
@@ -31,6 +37,7 @@
       "group": "Wet",
       "amount": 4,
       "unit": "tbsp",
+      "gramsPerUnit": 14.2,
       "item": "unsalted butter",
       "prep": "melted, plus more for the pan"
     }

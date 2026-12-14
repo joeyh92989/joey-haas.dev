@@ -6,7 +6,7 @@
  */
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const UNITS = [
+export const UNITS = [
   'tsp',
   'tbsp',
   'cup',
