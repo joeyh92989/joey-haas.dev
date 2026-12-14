@@ -75,7 +75,7 @@ export function volumePath(ref, slug) {
 }
 
 /** `/shelf/lists`, the Lists index (no slash: it is a declared static route). */
-export function listsPath() {
+function listsPath() {
   return `${spine.path}/lists`
 }
 

@@ -3,8 +3,8 @@ import { createKit, inert, xf, xfs } from './buildProps.js'
 import { createTracker, makeCanvas } from './tracker.js'
 
 /** Where the console sits on the rug, and the controller in front of it (the mockup's). */
-export const N64_AT = { x: 4.55, z: 5.9, ry: -0.5 }
-export const PAD_AT = { x: 0.25, z: 8.7, ry: -0.85 }
+const N64_AT = { x: 4.55, z: 5.9, ry: -0.5 }
+const PAD_AT = { x: 0.25, z: 8.7, ry: -0.85 }
 
 const LABEL = { w: 184, h: 90 }
 

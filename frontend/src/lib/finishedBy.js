@@ -17,7 +17,7 @@ export const FINISHED_BY_TABS = [
 ]
 
 /** Rows a tab draws at most: the biggest groups. */
-export const FINISHED_BY_ROWS = 8
+const FINISHED_BY_ROWS = 8
 
 /** The group keys a game falls in for one tab. */
 function keysOf(item, tab) {

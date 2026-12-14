@@ -47,7 +47,7 @@ function skimHeading(entries) {
  * the API marked `on_shelf`. These leave the skim grid for their own
  * group, "Already on the shelf · adds issues".
  */
-export function addsToSeries(entry) {
+function addsToSeries(entry) {
   return Boolean(entry.on_shelf) && inSkim(entry) && entry.kind === 'comic'
 }
 

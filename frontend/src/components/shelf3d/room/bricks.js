@@ -43,7 +43,7 @@ export const RY = (a) => matrix().makeRotationY(a)
 /** Rotation about z. */
 export const RZ = (a) => matrix().makeRotationZ(a)
 /** Scale matrix. */
-export const S = (x, y, z) => matrix().makeScale(x, y, z)
+const S = (x, y, z) => matrix().makeScale(x, y, z)
 /** Product of matrices left to right, without changing any of them. */
 export const mul = (...ms) => ms.reduce((a, b) => a.clone().multiply(b))
 

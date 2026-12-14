@@ -20,7 +20,7 @@ const field = (key, label, control, options = []) => ({
   required: false,
 })
 
-export const KINDS = [
+const KINDS = [
   {
     key: 'game',
     area: 'shelf',
@@ -85,7 +85,7 @@ const sittingRow = (id, area, kind, label, extra = {}) => ({
   ...extra,
 })
 
-export const SITTINGS = {
+const SITTINGS = {
   shelf: [
     sittingRow('s1', 'shelf', 'game', `${LONG} sitting`),
     sittingRow('s2', 'shelf', 'comic', UNBROKEN),
@@ -102,7 +102,7 @@ const photo = (id, state, extra = {}) => ({
   ...extra,
 })
 
-export const SITTING = {
+const SITTING = {
   id: 's1',
   area: 'shelf',
   kind: 'game',
@@ -169,7 +169,7 @@ const gameEntry = (id, photo, state, extra = {}) => ({
 })
 
 /** A sitting on Check: three titles to ask about, the first with a 60-char name. */
-export const CHECK_SITTING = {
+const CHECK_SITTING = {
   ...SITTING,
   id: 'chk',
   step: 'check',
@@ -188,7 +188,7 @@ export const CHECK_SITTING = {
 }
 
 /** A sitting on Details: matched titles, one with a 60-char name. */
-export const DETAILS_SITTING = {
+const DETAILS_SITTING = {
   ...SITTING,
   id: 'det',
   step: 'details',
@@ -237,7 +237,7 @@ const rec = (id, title, extra = {}) => ({
   ...extra,
 })
 
-export const RADAR = {
+const RADAR = {
   generated_at: '2026-11-19T10:00:00Z',
   personalised: true,
   catalogue: { stores_at: '2026-11-18T10:00:00Z', registry_at: null },
@@ -261,7 +261,7 @@ export const RADAR = {
   },
 }
 
-export const WATCHING = [
+const WATCHING = [
   {
     item: {
       id: 'w1',
@@ -278,7 +278,7 @@ export const WATCHING = [
   },
 ]
 
-export const DISCOVER = {
+const DISCOVER = {
   generated_at: '2026-11-19T10:00:00Z',
   personalised: true,
   ranked_by: 'model',
@@ -290,7 +290,7 @@ export const DISCOVER = {
   ],
 }
 
-export const FINISHED = [
+const FINISHED = [
   LONG,
   UNBROKEN,
   'Hades',
@@ -324,7 +324,7 @@ const issue = (title, number, extra = {}) => ({
   ...extra,
 })
 
-export const PULL = {
+const PULL = {
   following: 114,
   last_refresh: '2026-11-19',
   weeks: [
@@ -342,7 +342,7 @@ export const PULL = {
   undated: [{ item_id: 'id-Paper Girls', title: 'Paper Girls' }],
 }
 
-export const SEARCH = [
+const SEARCH = [
   {
     external_id: '49901',
     title: LONG,
@@ -369,7 +369,7 @@ export const SEARCH = [
   },
 ]
 
-export const PLAYING = ['Hades', 'Tunic', LONG].map((title, index) => ({
+const PLAYING = ['Hades', 'Tunic', LONG].map((title, index) => ({
   id: `p${index}`,
   type: 'game',
   title,

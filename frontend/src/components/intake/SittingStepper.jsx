@@ -1,6 +1,6 @@
 import { INTAKE_STEPS } from '../intakeClasses.js'
 /** Each step's name, as the stepper and the step's heading say it. */
-export const STEP_LABELS = {
+const STEP_LABELS = {
   shoot: 'Shoot',
   check: 'Check',
   details: 'Details',

@@ -18,7 +18,7 @@ export const INITIAL_SELECTION = { hoveredId: null, selectedId: null }
  * `SHAPES`; see the test. While a case is selected, hovering another does
  * not pull it, since a 0.35 pull would cut through the selected one.
  */
-export const HOVER_Z = 0.35
+const HOVER_Z = 0.35
 export const SELECT_Z = 1.85
 export const SELECT_ROT_Y = 0.61
 

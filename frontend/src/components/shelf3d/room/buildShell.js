@@ -10,7 +10,7 @@ export const RX = 11
  * at the mockup's positions. The bookcase faces -x from the right wall; its z is
  * the mockup's `SHELF_ZC` for a case about 8 wide.
  */
-export const BOOKCASE_AT = { x: RX - 0.16, z: 6.94, ry: -Math.PI / 2 }
+const BOOKCASE_AT = { x: RX - 0.16, z: 6.94, ry: -Math.PI / 2 }
 export const TV_STAND_AT = { x: 2.9, z: 0.3 }
 
 // The window opening in the back wall.

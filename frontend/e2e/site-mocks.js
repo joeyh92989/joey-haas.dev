@@ -11,7 +11,7 @@ const days = (n) =>
     views: 1000 + ((i * 7919) % 40000),
   }))
 
-export const analytics = (range) => {
+const analytics = (range) => {
   const n = { '7d': 7, '30d': 30, '90d': 90, all: 120 }[range] ?? 30
   const series = days(n)
   return {

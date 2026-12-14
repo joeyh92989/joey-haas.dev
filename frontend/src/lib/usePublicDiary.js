@@ -54,14 +54,3 @@ export function usePublicDiaryState(year) {
 
   return { ...(state.year === year ? state : PENDING), retry }
 }
-
-/**
- * A year of play sessions; see `usePublicDiaryState`. The Year in review
- * page reads complete without it.
- *
- * @param {number|null} year Null asks for nothing.
- * @returns {object[]} The year's sessions, most recent first.
- */
-export function usePublicDiary(year) {
-  return usePublicDiaryState(year).sessions
-}

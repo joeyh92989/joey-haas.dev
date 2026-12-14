@@ -10,9 +10,6 @@ import { DAY, DENVER_TIME, WEEKDAY_LONG_DAY, denverDay } from './formatDate.js'
 /** The grid/list choice, under the admin namespace like the shelf's own. */
 export const VIEW_PREF = 'shelf.admin.closet.view'
 
-/** A rack from the phone, one request: `MAX_UPLOAD_PHOTOS` in closet_routes. */
-export const MAX_UPLOAD_PHOTOS = 24
-
 /**
  * One photo's byte cap, checked before uploading: `MAX_PHOTO_BYTES` in
  * backend/closet_images.py is the authority (a 413 past it).
@@ -54,7 +51,7 @@ export const STATUSES = [
 export const HAND_STATUSES = STATUSES.filter((s) => s.value !== 'untagged')
 
 /** Warm and Smart: the attribute chips, 4 or 5 on their 1–5 scale. */
-export const HIGH = 4
+const HIGH = 4
 
 /** The tag queue gives a garment up after this many unusable answers. */
 export const MAX_ATTEMPTS = 3
@@ -669,7 +666,7 @@ const BOARD_ORDER = ['outer', 'mid', 'top', 'bottom', 'shoes', 'accessory']
 const labelOf = (key) => categoryLabel(key) ?? key
 
 /** The funnel's rules in the order closet.py's `RULES` runs them. */
-export const FUNNEL_RULES = [
+const FUNNEL_RULES = [
   'turned_down',
   'laundry',
   'held',
@@ -681,7 +678,7 @@ export const FUNNEL_RULES = [
 ]
 
 /** The steps a short slot relaxes, in the order `RELAX_STEPS` tries them. */
-export const FUNNEL_RELAX_STEPS = ['formality', 'season', 'untagged']
+const FUNNEL_RELAX_STEPS = ['formality', 'season', 'untagged']
 
 /**
  * The funnel table for a plan (#552, #553), or null when the plan has no

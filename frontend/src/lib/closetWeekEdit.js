@@ -132,7 +132,7 @@ export function undoAnswer(id, options) {
 }
 
 /** `POST /api/closet/plans/queue/run`: one model call for the day's plan. */
-export function tryNow(entry, options) {
+function tryNow(entry, options) {
   return send(
     '/api/closet/plans/queue/run',
     'POST',

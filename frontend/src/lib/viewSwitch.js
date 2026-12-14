@@ -14,7 +14,7 @@ export function toolbarTop() {
 }
 
 /** The page root each view draws (`data-view-page`): cards and spines are one page. */
-export const pageOf = (view) => (view === '3d' ? '3d' : 'cards')
+const pageOf = (view) => (view === '3d' ? '3d' : 'cards')
 
 /**
  * Resolves once the target view's page root is in the document with its

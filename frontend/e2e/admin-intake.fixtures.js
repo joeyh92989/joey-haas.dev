@@ -82,7 +82,7 @@ const HELD = {
 }
 
 /** A comic sitting on Check: one to ask about, books, series that grow, a grid. */
-export const COMIC_CHECK = base('ck', [
+const COMIC_CHECK = base('ck', [
   comic(
     'q1',
     'p1',
@@ -239,7 +239,7 @@ export const COMIC_CHECK = base('ck', [
 ])
 
 /** The same sitting on Details. */
-export const COMIC_DETAILS = base(
+const COMIC_DETAILS = base(
   'cd',
   [
     comic(
@@ -273,7 +273,7 @@ export const COMIC_DETAILS = base(
 )
 
 /** A sitting on Shoot with every photo state, typed titles and a refusal. */
-export const SHOOT_ALL = {
+const SHOOT_ALL = {
   ...COMIC_CHECK,
   id: 'sh',
   step: 'shoot',
@@ -312,7 +312,7 @@ const closetBase = (id, entries) => ({
 })
 
 /** Closet sitting at Check: tagged garments, one to ask about, one queued. */
-export const CLOSET_CHECK = closetBase('cl', [
+const CLOSET_CHECK = closetBase('cl', [
   garmentEntry('e1', 'a'),
   garmentEntry('e2', 'b'),
   garmentEntry('e3', 'x1'),
@@ -320,7 +320,7 @@ export const CLOSET_CHECK = closetBase('cl', [
 ])
 
 /** The garments the sitting's Check reads: one the tagger gave up on. */
-export const EXTRA_GARMENTS = [
+const EXTRA_GARMENTS = [
   {
     id: 'x1',
     name: null,
@@ -348,7 +348,7 @@ const seedPayload = (extra = {}) => ({
 })
 
 /** A seed-file sitting: a piece with a photo, one without, one failed. */
-export const CLOSET_SEED = closetBase('cs', [
+const CLOSET_SEED = closetBase('cs', [
   {
     ...garmentEntry('s1', null),
     payload: seedPayload(),
@@ -375,7 +375,7 @@ const color = (id, name, sizes) => ({
 })
 
 /** A pasted-links sitting: a colour to choose, a kept link, one done. */
-export const CLOSET_LINKS = closetBase('cp', [
+const CLOSET_LINKS = closetBase('cp', [
   {
     ...garmentEntry('l1', null),
     candidates: [

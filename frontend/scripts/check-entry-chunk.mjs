@@ -13,10 +13,10 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** Property names of the `cn` engine's tables; they survive minification. */
-export const MARKERS = ['orderSensitiveModifiers', 'postfixLookupGroups']
+const MARKERS = ['orderSensitiveModifiers', 'postfixLookupGroups']
 
 /** A string three.js keeps through minification (a class name it registers). */
-export const THREE_MARKERS = ['WebGLRenderer']
+const THREE_MARKERS = ['WebGLRenderer']
 
 /**
  * Strings that only the full changelog and the full spine dictionary carry,
@@ -119,7 +119,7 @@ export const ADMIN_CLASS_CHUNKS = [
 ]
 
 /** Known leaks, `{ chunk: [admin chunk, ...] }`, each with its issue. Empty since #729. */
-export const EXCEPTIONS = {}
+const EXCEPTIONS = {}
 
 /**
  * The files a chunk imports statically (`import"./x.js"`, `from"./x.js"`).

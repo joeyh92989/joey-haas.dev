@@ -1,7 +1,7 @@
 import { chipBtn } from './siteAdminClasses.js'
 
 /** The ranges the analytics read accepts, in order, with their labels. */
-export const RANGES = [
+const RANGES = [
   ['7d', '7d'],
   ['30d', '30d'],
   ['90d', '90d'],

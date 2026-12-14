@@ -183,7 +183,7 @@ export function BookRows({ rows, onChange, error, idPrefix = 'comic' }) {
  * @param {number|null} [props.released] - Comic Vine's released count, for the hint.
  * @param {Record<string, string>} [props.errors] - API errors by field.
  */
-export function ComicFields({ value, onChange, released = null, errors = {} }) {
+function ComicFields({ value, onChange, released = null, errors = {} }) {
   const set = (field) => (event) =>
     onChange({
       ...value,

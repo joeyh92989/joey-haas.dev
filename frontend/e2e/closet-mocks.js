@@ -84,7 +84,7 @@ const INSIGHTS = {
   },
 }
 
-export function garment(id, name, fields = {}) {
+function garment(id, name, fields = {}) {
   return {
     id,
     name,
@@ -182,7 +182,7 @@ const FUNNEL = withoutTurnedDown(LITERAL_FUNNEL)
 const fitOf = (funnel) =>
   Object.values(funnel).reduce((sum, slot) => sum + slot.pool, 0)
 
-export const TODAY = {
+const TODAY = {
   plan: {
     day: '2026-11-09',
     occasion: 'office',
@@ -230,7 +230,7 @@ const rev = (id, name, flags) => ({
   size: 'M',
 })
 
-export const REVIEW = {
+const REVIEW = {
   day: '2026-11-10',
   turn: { name: 'autumn', on: '2026-10-25', open: true },
   next_turn: 'late April',
@@ -259,7 +259,7 @@ export const REVIEW = {
   ],
 }
 
-export const PROFILE = {
+const PROFILE = {
   sizes: { top: 'M' },
   coloring: {},
   build_fit: null,
@@ -286,7 +286,7 @@ export const PROFILE = {
 }
 
 // The plan after a turned-down top: another top leads, the funnel shows it.
-export const REPLANNED = {
+const REPLANNED = {
   ...TODAY,
   planned_just_now: true,
   plan: {
@@ -311,7 +311,7 @@ const shiftDay = (iso, n) =>
  * moved with it. `today` is the server's, so it never moves. Today's row
  * is not stale, so it can be marked worn; once it is, its row is worn.
  */
-export function weekBody(day, { today, worn }) {
+function weekBody(day, { today, worn }) {
   const weeks = Math.floor(
     (Date.parse(`${day}T00:00:00Z`) -
       Date.parse(`${WEEK_READ.start}T00:00:00Z`)) /
@@ -348,7 +348,7 @@ export function weekBody(day, { today, worn }) {
 // bug it guards, so each rule here has the server's name.
 
 /** What the drain writes into a waiting row's note when the model is out. */
-export const OUTAGE_NOTE = 'Gemini’s daily quota is used up'
+const OUTAGE_NOTE = 'Gemini’s daily quota is used up'
 
 const clone = (value) => JSON.parse(JSON.stringify(value))
 

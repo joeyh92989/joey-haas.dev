@@ -15,7 +15,7 @@ const BOOKS = spine.comics.books
  *   volumes?: object[]}} comic - The public comic block.
  * @returns {object[]} Tiles for `CoverTile`.
  */
-export function bookTiles(comic) {
+function bookTiles(comic) {
   const volumes = comic.volumes ?? []
   const bySlug = new Map(volumes.map((volume) => [volume.slug, volume]))
   const placed = new Set()

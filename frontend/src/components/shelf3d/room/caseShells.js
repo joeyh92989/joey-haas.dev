@@ -22,7 +22,7 @@ export const HOVER_SLIDE = 0.45
 /** The share of a pick's flight spent coming all the way out of the slot. */
 export const OUT_PART = 0.42
 /** A pick's flight takes about this long, seconds. */
-export const FLY_SECONDS = 0.7
+const FLY_SECONDS = 0.7
 /** The Playing game on its easel lifts out along its `out` vector by this much. */
 const FACE_LIFT = 0.22
 /** A stand-up case, fully out, clears the shelf's front by its depth times this. */
@@ -137,7 +137,7 @@ const INSET = { switch: 0.0045, switch2: 0.0045, disc: 0.006, n64: 0.003 }
 const Z = new THREE.Vector3(0, 0, 1)
 
 /** The spine and front face rectangles of a case, inset from its box. */
-export function facesOf(kind, size) {
+function facesOf(kind, size) {
   const inset = INSET[kind]
   return {
     spineW: size[0] - inset * 2,
@@ -246,7 +246,7 @@ export function showDistance(fovDegrees, tall, near, fill = 0.6) {
 }
 
 /** The record sheet's panel on a wide stage: `w-80` (320 px) and its 12 px inset (`RoomPanel`); the case stays clear of it. */
-export const SHEET_WIDTH_PX = 320
+const SHEET_WIDTH_PX = 320
 export const SHEET_PANEL_PX = SHEET_WIDTH_PX + 12
 /**
  * Below `lg` the sheet is a bottom sheet of up to 64% of the viewport, over a

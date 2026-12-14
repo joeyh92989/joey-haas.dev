@@ -19,13 +19,12 @@ export const isBook = (entry) =>
   entry.kind === 'comic' && entry.payload?.number_source !== undefined
 
 /** A book the sitting would write: ticked, not removed. */
-export const isTicked = (entry) =>
-  isBook(entry) && COUNTED.includes(entry.state)
+const isTicked = (entry) => isBook(entry) && COUNTED.includes(entry.state)
 
 export const isCollected = (entry) => entry.payload?.format === 'collected'
 
 /** The series a book belongs to, for repeats and sums. */
-export function seriesKey(entry) {
+function seriesKey(entry) {
   const chosen = entry.chosen
   return chosen?.external_id
     ? `${chosen.external_source}:${chosen.external_id}`

@@ -14,7 +14,7 @@ import {
 const COPY = spine.comics
 
 /** The mini lanes for a public list row, or nothing for a want or no run. */
-export function RowLanes({ row }) {
+function RowLanes({ row }) {
   const lines = cardLines(row, shortDate)
   if (!lines.lanes) return null
   const spans = laneSpansFromRow(row)

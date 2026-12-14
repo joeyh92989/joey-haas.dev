@@ -126,7 +126,7 @@ export const STATIC_PAGES = [
  * pages (the resume file, the contact line on About), so they stay out of
  * `STATIC_PAGES`, the prerender and the sitemap.
  */
-export const SEARCH_ONLY_PAGES = [
+const SEARCH_ONLY_PAGES = [
   row('/resume.pdf', 'Resume (PDF)', '', 'My resume as a PDF.'),
   row('/about#contact', 'Contact', '', 'My email and LinkedIn.'),
 ]

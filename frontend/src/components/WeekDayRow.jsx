@@ -38,13 +38,13 @@ import OutfitSwatches from './OutfitSwatches.jsx'
 const copy = adminCopy.closetWeek
 
 /** "Office, by bike". */
-export function occasionWords(entry) {
+function occasionWords(entry) {
   const label = OCCASION_LABELS[entry.occasion] ?? entry.occasion
   return `${label}${entry.bike ? copy.bikeSuffix : ''}`
 }
 
 /** "34° to 51°, forecast" or "34° to 51°, December normals: no forecast...". */
-export function weatherWords(entry) {
+function weatherWords(entry) {
   const weather = weatherFor(entry)
   if (weather.forecast) return copy.weatherForecast(weather.low, weather.high)
   return copy.weatherNormals(

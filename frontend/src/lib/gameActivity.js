@@ -6,8 +6,8 @@
 
 const DAY_MS = 86_400_000
 /** A strip longer than this many days draws a square a week, then a month. */
-export const MAX_DAY_SQUARES = 120
-export const MAX_WEEK_SQUARES = 120
+const MAX_DAY_SQUARES = 120
+const MAX_WEEK_SQUARES = 120
 
 /** A "YYYY-MM-DD" as a UTC day number, so no day shifts by zone. */
 function dayNumber(value) {

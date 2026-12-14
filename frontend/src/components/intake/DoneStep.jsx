@@ -25,7 +25,7 @@ import {
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** One `series_grew` report as the row's growth: before, after, the split. */
-export function reportGrowth(grew) {
+function reportGrowth(grew) {
   const { before } = grew
   return {
     before: {

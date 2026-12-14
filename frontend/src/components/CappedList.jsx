@@ -7,8 +7,8 @@ import { NEXT_ROWS } from './tonightClasses.js'
 const copy = spine.next.capped
 
 /** Rows shown before "Show all": six at desktop widths, four on a phone. */
-export const DESKTOP_CAP = 6
-export const PHONE_CAP = 4
+const DESKTOP_CAP = 6
+const PHONE_CAP = 4
 
 /**
  * A long list of rows cut short, with "Show all N" under it (and "Show fewer"

@@ -128,7 +128,7 @@ function matchLength(page, pathname) {
 }
 
 /** Whether `pathname` is the page or, unless `end`, nested under it. */
-export function onPage(page, pathname) {
+function onPage(page, pathname) {
   return matchLength(page, pathname) >= 0
 }
 
@@ -172,7 +172,7 @@ export function areaFor(pathname) {
 }
 
 /** A page by its path, from any area. */
-export function pageAt(to) {
+function pageAt(to) {
   for (const area of ADMIN_AREAS) {
     const page = area.pages.find((p) => p.to === to)
     if (page) return page

@@ -33,8 +33,11 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   (`aria-activedescendant`); and wrappers that only observe bubbling events (dialog, menu, drawer,
   radiogroup with roving tabIndex).
   The plugin declares an ESLint ^9 peer range; `overrides` in `package.json` pins it to our ESLint 10.
-- **Dead code (#1012).** `npm run knip` (CI step, needs `VITE_DAILY_SALT`) fails on unused files and
-  dependencies and only reports unused exports (`knip.json`, `rules`; gating them is #1013). Entries
+- **Dead code (#1012).** `npm run knip` (CI step, needs `VITE_DAILY_SALT`) fails on unused files,
+  dependencies and unused exports (`knip.json`, `rules`; exports went from warn to error in #1013, with
+  no baseline: all 133 were pruned). An export counts as used when the app, a test, a spec or a
+  hand-run tool imports it, so a unit-tested helper stays exported. An export used only inside its own
+  module loses the `export`; one used nowhere is deleted. Unused types are still warn-only. Entries
   are explicit: app, tests, `e2e/tools/**`, the hand-run `scripts/project-heroes.mjs` and
   `scripts/closet/stitchfix-export.console.js`, Playwright configs and vite plugins. Specs, `scripts/`
   run by npm, and their imports come from knip's plugins, so a dead helper under `e2e/` or

@@ -1,6 +1,6 @@
 // @ts-check
 /** Room for a meta description (a search engine's snippet); longer is cut at a sentence, clause or word. */
-export const DESCRIPTION_LIMIT = 160
+const DESCRIPTION_LIMIT = 160
 
 /** Shortest cut worth keeping when it ends a sentence or a clause. */
 const MIN_SENTENCE = 60

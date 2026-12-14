@@ -15,7 +15,7 @@ import { INTAKE_SHOT, INTAKE_SHOT_BLANK, SHOT_STATE } from '../intakeClasses.js'
  * many waiting photos are read before this one; `seconds` how long its
  * read has gone on.
  */
-export function photoWords(photo, titles, budgetSpent, ahead = 0, seconds = 0) {
+function photoWords(photo, titles, budgetSpent, ahead = 0, seconds = 0) {
   switch (photo.state) {
     case 'uploaded':
       return budgetSpent ? BUDGET_WAITING : photoQueued(ahead)
