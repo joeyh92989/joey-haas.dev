@@ -30,16 +30,16 @@ export const MAX_GUESSES = 6
 export const RECENT_DAYS = 7
 
 /** A year this close to the answer's grades close. */
-export const YEAR_CLOSE = 2
+const YEAR_CLOSE = 2
 
 /** The last line of the share text. */
-export const SHARE_URL = 'joey-haas.dev/daily'
+const SHARE_URL = 'joey-haas.dev/daily'
 
 /** The graded columns, in board and share order. The title is never graded. */
 export const GRADE_KEYS = ['platform', 'year', 'genre', 'size']
 
 /** The share grid's cell per state. */
-export const SHARE_EMOJI = { match: '🟩', close: '🟨', no: '⬛' }
+const SHARE_EMOJI = { match: '🟩', close: '🟨', no: '⬛' }
 
 /**
  * Platforms that grade close against each other, keyed on the ten strings

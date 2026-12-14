@@ -28,7 +28,7 @@ export const TEMP_MIN = -20
 export const TEMP_MAX = 110
 
 /** The route's earliest day: this many days before today (`WEEK_READ_BACK`). */
-export const WHATIF_BACK = 7
+const WHATIF_BACK = 7
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 const WHOLE = /^-?\d+$/

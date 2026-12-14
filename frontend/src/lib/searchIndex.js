@@ -11,7 +11,7 @@
 import { normalize } from './normalize.js'
 
 /** Result groups, in display order. Each shows at most GROUP_LIMIT rows. */
-export const GROUPS = [
+const GROUPS = [
   { key: 'pages', label: 'Pages' },
   { key: 'shelf', label: 'Shelf' },
   { key: 'comics', label: 'Comics' },
@@ -21,7 +21,7 @@ export const GROUP_LIMIT = 5
 
 const GROUP_ORDER = Object.fromEntries(GROUPS.map((g, index) => [g.key, index]))
 
-export const INDEX_URL = '/search-index.json'
+const INDEX_URL = '/search-index.json'
 
 /**
  * A page row from content/pages.js's shape, the same entry the index

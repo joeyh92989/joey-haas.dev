@@ -161,7 +161,7 @@ export function walker(kit, m) {
  * The snow base: `BASE.w` x `BASE.d` studs with stepped banks (bricks, slopes
  * and tiles), ice, a trench wall and a dish turret. Origin at its back-left corner.
  */
-export function snowBase(kit, m, snow) {
+function snowBase(kit, m, snow) {
   const { top: W, side: W1, base: W2, ice: ICE } = snow
   const DG = COL.dgrey
   const p = kit.part()
@@ -204,7 +204,7 @@ export function snowBase(kit, m, snow) {
 }
 
 /** A small wedge-shaped speeder, facing +z. */
-export function speeder(kit, m) {
+function speeder(kit, m) {
   const { white: W, orange: OR, lgrey: LG, dgrey: DG, glass: GL } = COL
   const p = kit.part()
   p.b(-3, 0, -3, 6, 3, 1, W).b(-2, 0, 0, 4, 2, 1, W).b(-1, 0, 2, 2, 2, 1, W)
@@ -217,7 +217,7 @@ export function speeder(kit, m) {
 }
 
 /** A clear stand: a foot and a rod `h` plates tall. */
-export function clearStand(kit, m, h) {
+function clearStand(kit, m, h) {
   kit
     .part()
     .b(-1, 0, -1, 2, 2, 1, 0x9fd2ee)

@@ -278,7 +278,7 @@ export default function PosterCard({
  *
  * @param {{count?: number}} props
  */
-export function ReplayMark({ count }) {
+function ReplayMark({ count }) {
   if (!(count > 1)) return null
   return (
     <span

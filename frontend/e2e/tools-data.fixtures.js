@@ -36,7 +36,7 @@ const summary = (views, visitors) => ({
   live_since: '2026-01-01',
 })
 
-export const SITE_STATS = { thirty: summary(214, 118), all: summary(1834, 902) }
+const SITE_STATS = { thirty: summary(214, 118), all: summary(1834, 902) }
 
 const card = (id, title, hours) => ({
   item_id: id,

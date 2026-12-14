@@ -5,7 +5,7 @@ import { apiFetch, errorMessage } from './api.js'
  * `payload.unticked`. (An unticked one is the skim grid's untick and stays
  * listed; a removed one is shown nowhere and a commit clears it.)
  */
-export function isRemoved(entry) {
+function isRemoved(entry) {
   return entry.state === 'ignored' && entry.payload?.unticked !== true
 }
 
@@ -19,7 +19,7 @@ export const live = (entries) => entries.filter((entry) => !isRemoved(entry))
  * @param {object} entry
  * @returns {Promise<Response>}
  */
-export function removeEntryRequest(entry) {
+function removeEntryRequest(entry) {
   const payload = { ...entry.payload }
   delete payload.unticked
   delete payload.was

@@ -191,7 +191,7 @@ export function inert(mesh) {
  * Soft dark patches under things (the cheap stand-in for ambient occlusion),
  * merged into one transparent mesh. Each blob is `[x, z, w, d, y, strength]`.
  */
-export function buildBlobs(track, blobs) {
+function buildBlobs(track, blobs) {
   const { canvas, context } = makeCanvas(128, 128)
   if (context) {
     const grad = context.createRadialGradient(64, 64, 0, 64, 64, 64)

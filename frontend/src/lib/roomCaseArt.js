@@ -11,20 +11,11 @@
 import { padNumber } from './spineText.js'
 
 /** The Switch red. A plain colour, not a logo. */
-export const SWITCH_RED = '#e4000f'
+const SWITCH_RED = '#e4000f'
 const N64_RED = '#c9211c'
 const PAPER = '#f4f0e6'
 const INK = '#231f1a'
 const FOIL = ['#fff3b0', '#e8b923', '#9a6a08']
-/** Dark card colours for a game with no cover colour of its own. */
-export const TINTS = [
-  '#1d1d22',
-  '#1e2a4a',
-  '#3a1f4d',
-  '#16402f',
-  '#5a1a1a',
-  '#3d3320',
-]
 
 /** FNV-1a hash of a string: a stable per-game seed. */
 export function hashId(id) {

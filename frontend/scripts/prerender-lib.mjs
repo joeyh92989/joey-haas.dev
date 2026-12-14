@@ -27,7 +27,7 @@ import {
   yearInReview,
 } from '../src/lib/yearInReview.js'
 
-export const SITE_URL = 'https://joey-haas.dev'
+const SITE_URL = 'https://joey-haas.dev'
 
 const DEFAULT_IMAGE = {
   url: `${SITE_URL}/og-card.png`,
@@ -108,7 +108,7 @@ export function assertDailyPool(items) {
 }
 
 /** Escapes text for an HTML attribute or element body. */
-export function escapeHtml(value) {
+function escapeHtml(value) {
   return String(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -168,7 +168,7 @@ function itemDate(item) {
  *   The title's comic-issues index row.
  * @returns {string}
  */
-export function comicLead(row) {
+function comicLead(row) {
   const say = spine.comics.books.preview
   const books = Array.isArray(row?.volumes) ? row.volumes.length : 0
   const issues = Array.isArray(row?.issues) ? row.issues.length : 0

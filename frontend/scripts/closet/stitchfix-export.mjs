@@ -108,12 +108,4 @@ function toCsv(rows) {
 }
 // ---- END SHARED ----
 
-export {
-  COLUMNS,
-  categoryHint,
-  csvField,
-  dayOf,
-  largeImage,
-  rowsFromOrder,
-  toCsv,
-}
+export { COLUMNS, categoryHint, csvField, largeImage, rowsFromOrder, toCsv }

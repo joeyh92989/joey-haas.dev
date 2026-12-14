@@ -76,7 +76,7 @@ export function monthYear(iso) {
 }
 
 /** Owned issues the read marker has not reached yet. */
-export const isUnread = (row) => !row.wanted && row.read < row.owned
+const isUnread = (row) => !row.wanted && row.read < row.owned
 
 /** Kinds that hold books, and kinds that hold single issues (`title_kind`). */
 const HOLDS_BOOKS = ['book_line', 'single_book', 'both']

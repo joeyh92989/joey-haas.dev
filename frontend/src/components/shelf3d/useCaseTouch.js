@@ -11,7 +11,7 @@ import {
 } from './room/stages.js'
 
 /** A tap that misses every case takes the nearest one within this share of the stage's width. */
-export const SNAP_RADIUS = 0.07
+const SNAP_RADIUS = 0.07
 
 const _ray = new THREE.Raycaster()
 const _ndc = new THREE.Vector2()

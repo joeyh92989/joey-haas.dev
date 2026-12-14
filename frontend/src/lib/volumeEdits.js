@@ -6,7 +6,7 @@
  */
 import { apiFetch } from './api.js'
 
-export class VolumeError extends Error {
+class VolumeError extends Error {
   /**
    * @param {string} message
    * @param {Record<string, string>} [fields]
@@ -33,7 +33,7 @@ const tidy = (msg) => String(msg).replace(/^Value error, /, '')
  * @param {unknown} detail
  * @returns {Record<string, string>}
  */
-export function fieldErrors(detail) {
+function fieldErrors(detail) {
   if (!Array.isArray(detail)) return {}
   const out = {}
   for (const entry of detail) {

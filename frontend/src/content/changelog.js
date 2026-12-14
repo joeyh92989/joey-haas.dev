@@ -37,7 +37,7 @@ export function isRouterPath(href) {
 }
 
 /** Pages that no longer exist; old entries that link to them keep their text. */
-export const REMOVED_PAGES = ['/denver']
+const REMOVED_PAGES = ['/denver']
 
 /**
  * One changelog line as React nodes: text, with each markdown link a

@@ -24,7 +24,7 @@ import {
 } from './closetReviewClasses.js'
 
 /** The four outcomes, in order, with the sub-label under each. */
-export const OUTCOMES = [
+const OUTCOMES = [
   { value: 'keep', label: 'Keep', hint: 'clear until next season' },
   { value: 'pack', label: 'Pack away', hint: 'pick a month' },
   { value: 'sell', label: 'Sell', hint: 'listing checklist' },
@@ -50,7 +50,7 @@ export function deckStat(card) {
  * model's opinion last. The bullets' shapes are decorative; the word
  * "Opinion:" is what marks the last one as the model's.
  */
-export function EvidenceList({ flags, opinion }) {
+function EvidenceList({ flags, opinion }) {
   return (
     <ul className={`evidence ${EVIDENCE}`}>
       {flags.map((flag) => (
@@ -72,7 +72,7 @@ export function EvidenceList({ flags, opinion }) {
  * border and fill, and by ", suggested" in its name, since a reader gets
  * neither.
  */
-export function OutcomeRow({ suggested, busy, onChoose, packRef }) {
+function OutcomeRow({ suggested, busy, onChoose, packRef }) {
   return (
     <div className={`outcomes ${OUTCOME_ROW}`} role="group" aria-label="Decide">
       {OUTCOMES.map((outcome) => {

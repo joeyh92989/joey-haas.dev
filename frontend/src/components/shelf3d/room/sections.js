@@ -20,7 +20,7 @@
 import { SIDE } from './buildBookcase.js'
 
 export const MIN_RUN = 6
-export const MAX_SECTIONS = 5
+const MAX_SECTIONS = 5
 
 const ROW_NAMES = {
   1: ['Shelf'],

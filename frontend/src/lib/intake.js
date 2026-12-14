@@ -266,7 +266,7 @@ export const SEED_FIELD_KEYS = [
 ]
 
 /** The seed file's size limit, as the server holds it (intake/seed_file.py). */
-export const MAX_SEED_BYTES = 1024 * 1024
+const MAX_SEED_BYTES = 1024 * 1024
 
 /** An entry made from a seed file row: the server's own `seed` record. */
 export function isSeedEntry(entry) {

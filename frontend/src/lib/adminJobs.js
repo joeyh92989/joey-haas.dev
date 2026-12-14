@@ -9,7 +9,7 @@ export const REENABLE_URL =
   'https://github.com/joeyh92989/joey-haas.dev#nightly-job'
 
 /** The API's state in the header, as a status and its words. */
-export const API_WORDS = {
+const API_WORDS = {
   checking: { state: 'unknown', words: 'Checking the API' },
   awake: { state: 'ok', words: 'API awake' },
   'signed-out': {
@@ -97,7 +97,7 @@ async function comicsRun() {
  * Never rejects. A status that cannot be read leaves `status` null, and the
  * jobs list says so rather than reading as a stopped schedule.
  */
-export async function loadNightly() {
+async function loadNightly() {
   const meta = readSnapshot('meta')
   let api = 'unreachable'
   let status = null

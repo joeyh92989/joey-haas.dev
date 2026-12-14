@@ -10,7 +10,7 @@ import { finishRows } from './finishes.js'
 const TOP_GENRES = 5
 
 /** A game on the shelf, not a want: the year is about games played. */
-export function isOwnedGame(item) {
+function isOwnedGame(item) {
   return item.type === 'game' && !item.wanted
 }
 

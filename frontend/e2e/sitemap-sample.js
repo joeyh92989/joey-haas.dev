@@ -8,14 +8,14 @@
  * (`catherine-full-body`, #479) or, for an item whose snapshot had none, its
  * UUID. Not the shelf's own pages (`/shelf/games/`, `/shelf/next/`...).
  */
-export const ID =
+const ID =
   '(?!(?:games|comics|intake|next|how|year|journal|daily)/)[0-9a-z][0-9a-z-]*'
 
 /**
  * One path pattern per dynamic route kind, in the order `sampleRoutes`
  * returns them: shelf item, year, month, volume, issue.
  */
-export const KINDS = [
+const KINDS = [
   new RegExp(`^/shelf/${ID}/$`),
   /^\/shelf\/year\/[^/]+\/$/,
   /^\/shelf\/journal\/[^/]+\/$/,

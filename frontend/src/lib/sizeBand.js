@@ -7,7 +7,7 @@
  * the two in step: the Size filter, the pill and the daily puzzle's Size
  * column all read this table.
  */
-export const SIZE_BANDS = [
+const SIZE_BANDS = [
   [6, 'Short'],
   [15, 'Medium'],
   [Infinity, 'Long'],

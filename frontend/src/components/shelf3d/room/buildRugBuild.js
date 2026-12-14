@@ -14,7 +14,7 @@ import { createTracker, makeCanvas, rng } from './tracker.js'
 
 /** Height of the rug's top surface, and the size of one stud on the rug, in room units. */
 export const RUG_Y = 0.09
-export const RUG_STUD = 0.11
+const RUG_STUD = 0.11
 
 /** A half-built grey hull with its coloured inner bricks showing. `m` places its near-left corner. */
 function hull(kit, m) {

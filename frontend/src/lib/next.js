@@ -21,11 +21,7 @@ export function weekdayWords(value) {
 }
 
 /** In stores now's console groups (`buy_now`), in a store visit's order. */
-export const NEXT_PLATFORMS = [
-  'Nintendo Switch 2',
-  'Nintendo Switch',
-  'Nintendo 64',
-]
+const NEXT_PLATFORMS = ['Nintendo Switch 2', 'Nintendo Switch', 'Nintendo 64']
 
 /**
  * Rows grouped by platform: the known consoles first, in order, then any

@@ -6,12 +6,12 @@ import { itemKey } from './spinePaths.js'
 import { TAG_WEIGHTS } from './tasteMatch.js'
 
 /** The groups that count toward a score, heaviest first. */
-export const GROUPS = Object.freeze(['play_style', 'setting', 'tone'])
+const GROUPS = Object.freeze(['play_style', 'setting', 'tone'])
 
 const sortTitle = (item) => item.title.replace(/^the\s+/i, '').toLowerCase()
 
 /** An owned game: a game not on the want list (as tasteMatch.js reads it). */
-export const isOwnedGame = (item) => item?.type === 'game' && !item.wanted
+const isOwnedGame = (item) => item?.type === 'game' && !item.wanted
 
 /**
  * The games a visitor can pick: owned games, by title (a leading "The" is

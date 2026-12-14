@@ -3,7 +3,7 @@ import { COVER_CACHE_MAX, createCoverCache } from '../../lib/coverCache.js'
 import { disposeCoverImage, loadCoverImage } from './coverLoader.js'
 
 /** Covers kept beyond one per game. */
-export const ROOM_HEADROOM = 8
+const ROOM_HEADROOM = 8
 
 /**
  * The room's one cover cache (#979): `RoomCases` (the Playing game on the

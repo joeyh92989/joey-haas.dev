@@ -6,17 +6,17 @@ import { RX } from './buildShell.js'
 import { createTracker, rng } from './tracker.js'
 
 /** Bookcase proportions, from the mockup (1 unit = 10 cm). */
-export const PLANK = 0.2
-export const GAP = 0.012
+const PLANK = 0.2
+const GAP = 0.012
 export const DEPTH = 2.2
 export const SIDE = 0.24
-export const PLINTH = 0.5
+const PLINTH = 0.5
 /** Row pitch: the tallest case (1.72), a plank and the clearance above. */
-export const PITCH = 1.72 + PLANK + 0.26
+const PITCH = 1.72 + PLANK + 0.26
 /** z (in the bookcase's own frame) of the cases' fronts. */
 export const FRONT_Z = DEPTH - 0.07
 /** The bookcase always has this many rows, however few games there are. */
-export const MIN_ROWS = 3
+const MIN_ROWS = 3
 /** The narrowest the shelves go; they grow until all games fit in three rows. */
 const MIN_WIDTH = 7.0
 /** x of the bookcase's frame: against the right wall, facing -x. */

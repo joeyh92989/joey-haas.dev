@@ -12,7 +12,7 @@
 import { expandRanges } from './comics.js'
 
 /** A run of this many issues or fewer draws a block per issue. */
-export const SHORT_RUN = 12
+const SHORT_RUN = 12
 
 /** Consecutive same-state issues outside an edition fold into a bundle. */
 export const BUNDLE_MIN = 12
@@ -405,8 +405,8 @@ export function cardLines(row, formatDate) {
 }
 
 /** The near-cells strip: this many issues before an added one, and after. */
-export const NEAR_BEFORE = 3
-export const NEAR_AFTER = 2
+const NEAR_BEFORE = 3
+const NEAR_AFTER = 2
 
 /**
  * What an intake row brings to a series already on the shelf: the issues

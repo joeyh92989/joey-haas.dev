@@ -12,7 +12,7 @@ import { useShelfSelectionActions } from './SelectionContext.jsx'
 export { isSoftwareRenderer }
 
 /** The picture's size in pixels: a 4:3 tube. */
-export const SCREEN_PX = { w: 320, h: 240 }
+const SCREEN_PX = { w: 320, h: 240 }
 
 const MONO = (px) => `500 ${px}px "JetBrains Mono", monospace`
 const SANS = (px) => `700 ${px}px "Inter", sans-serif`
@@ -183,7 +183,7 @@ const FRAGMENT = `
  * phosphor mask, chromatic fringing, a slow rolling bar and a flicker. Its
  * `time` uniform drives all motion; `still` (1) freezes every moving part.
  */
-export function createCrtMaterial(map = null) {
+function createCrtMaterial(map = null) {
   return new THREE.ShaderMaterial({
     uniforms: {
       map: { value: map },

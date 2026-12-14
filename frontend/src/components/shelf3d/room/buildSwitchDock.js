@@ -3,7 +3,7 @@ import { STAND, createKit, xf } from './buildProps.js'
 import { createTracker } from './tracker.js'
 
 /** On the TV stand, left of the CRT (the mockup's position and yaw). */
-export const DOCK_AT = {
+const DOCK_AT = {
   x: STAND.x - 2.2,
   y: STAND.h,
   z: STAND.z0 + 2.9,

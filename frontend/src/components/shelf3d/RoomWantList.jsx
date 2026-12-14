@@ -9,7 +9,7 @@ import CoverImage from '../CoverImage.jsx'
 import LoadState from '../LoadState.jsx'
 import RoomPanel from './RoomPanel.jsx'
 
-export const WANT_TITLE_ID = 'shelf3d-want-title'
+const WANT_TITLE_ID = 'shelf3d-want-title'
 
 // Said after the title of a row that leaves for IGDB; the arrow beside it is for
 // the eye. Kept here, not in content/shelf3d.js, which this change does not own.
@@ -37,7 +37,7 @@ function inTextField(target) {
  * want list listens in the capture phase, before those layers' own Escape
  * handlers can run or call `preventDefault`, so it has to look at the page.
  */
-export function otherLayerOpen(doc = document) {
+function otherLayerOpen(doc = document) {
   return Boolean(
     doc.querySelector(
       'dialog[open], [role~=dialog], [aria-modal="true"], header.mast [aria-expanded="true"]',

@@ -41,7 +41,7 @@ import {
 } from './adminShellClasses.js'
 
 /** Below this width the rail and page list give way to tabs and segments. */
-export const PHONE_QUERY = '(max-width: 900px)'
+const PHONE_QUERY = '(max-width: 900px)'
 
 /**
  * An area's pending count as a warn badge, read out as part of the area's

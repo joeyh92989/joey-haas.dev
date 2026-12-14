@@ -6,7 +6,7 @@ import CatalogueNumber from '../CatalogueNumber.jsx'
 import StatusMark from '../StatusMark.jsx'
 
 /** The option id for a game; stable per item, shared with the drawer's wiring. */
-export const optionId = (id) => `shelf3d-option-${id}`
+const optionId = (id) => `shelf3d-option-${id}`
 
 const LIST =
   'relative m-0 max-h-[60vh] list-none overflow-y-auto border border-line-card bg-surface p-0 focus-ring'

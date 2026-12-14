@@ -7,7 +7,7 @@ const HOUR = 3600 * 1000
 const ago = (hours) => new Date(Date.now() - hours * HOUR).toISOString()
 const UNBROKEN = 'Supercalifragilisticexpialidocious_Unbreakable_Name_Of_60Ch'
 
-export const ITEMS = [
+const ITEMS = [
   [
     'The Legend of Zelda: Tears of the Kingdom – Collector’s Edition Deluxe Anniversary Remaster',
     'game',
@@ -44,7 +44,7 @@ const tile = (slot, id, name, hex) => ({
   transient: false,
 })
 
-export const LEAD = {
+const LEAD = {
   garments: [
     tile(
       'top',
@@ -59,7 +59,7 @@ export const LEAD = {
   ranked_by: 'model',
 }
 
-export const CANDIDATES = [
+const CANDIDATES = [
   tile('top', 't2', 'Grey tee', '#888888'),
   tile('top', 't3', `Striped linen ${UNBROKEN}`, '#aa8866'),
   tile('top', 't4', 'White tee', '#f4f4f4'),

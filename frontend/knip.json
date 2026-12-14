@@ -11,7 +11,7 @@
   ],
   "project": ["src/**/*.{js,jsx}", "scripts/**", "e2e/**", "*.js"],
   "rules": {
-    "exports": "warn",
+    "exports": "error",
     "types": "warn",
     "nsExports": "warn",
     "nsTypes": "warn",
