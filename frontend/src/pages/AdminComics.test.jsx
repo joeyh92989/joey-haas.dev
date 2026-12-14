@@ -192,6 +192,32 @@ describe('AdminComics', () => {
     expect(card).toHaveTextContent('54/72+')
   })
 
+  // #1006: the admin items route sends `comic_run.caught_up`, and the card's
+  // status mark reads "Caught up" in place of the status when it is true.
+  it('marks a caught-up series Caught up, and an unfinished one by its status', async () => {
+    stubApi({
+      items: [
+        comic('c', 'Invincible', {
+          status: 'active',
+          comic_run: run({ caught_up: true }),
+        }),
+        comic('u', 'Paper Girls', {
+          status: 'active',
+          comic_run: run({ caught_up: false }),
+        }),
+      ],
+    })
+    await renderPage()
+    const card = (title) =>
+      [...document.querySelectorAll('.poster-card')].find((c) =>
+        c.textContent.includes(title),
+      )
+    expect(
+      within(card('Invincible')).getAllByText('Caught up').length,
+    ).toBeGreaterThan(0)
+    expect(within(card('Paper Girls')).queryByText('Caught up')).toBeNull()
+  })
+
   it('always tags a private series, and never a public one', async () => {
     stubApi()
     await renderPage()

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CONFIRM_DETAIL } from './adminFormClasses.js'
+import { btn } from './ui/button-looks.js'
 
 /**
  * A Delete button that asks in place before it deletes: pressing it swaps
@@ -114,7 +115,7 @@ export default function ConfirmDelete({
       )}
       <button
         type="button"
-        className={armedClassName?.confirm ?? 'btn danger'}
+        className={armedClassName?.confirm ?? btn('danger', 'sm')}
         aria-label={
           subject
             ? confirmLabel === 'Delete for good'
@@ -133,7 +134,7 @@ export default function ConfirmDelete({
       <button
         type="button"
         ref={keepRef}
-        className={armedClassName?.keep ?? 'btn ghost'}
+        className={armedClassName?.keep ?? btn('ghost', 'sm')}
         aria-label={subject ? `Keep ${subject}` : undefined}
         disabled={busy}
         onKeyDown={escapeKeeps}

@@ -37,6 +37,27 @@ const PAGES = readdirSync(dir)
   .filter((f) => /^(Admin.*|PlayNext)\.jsx$/.test(f))
   .map((f) => ({ name: f, text: readFileSync(join(dir, f), 'utf8') }))
 
+// #1030: the components the admin pages render show errors too. Every
+// component (and intake/) that uses role="alert" is read; one with a reason
+// to keep its own error look is listed here with that reason.
+const EXEMPT_ALERTS = new Set([
+  'components/AccountMenu.jsx', // uses its own admin error class (ACCT_ERROR)
+  'components/RecommendGame.jsx', // the visitor's recommend form, a public page
+])
+const componentFiles = (sub) =>
+  readdirSync(join(SRC, 'components', sub), { withFileTypes: true })
+    .filter(
+      (e) => e.isFile() && /\.jsx$/.test(e.name) && !/\.test\./.test(e.name),
+    )
+    .map((e) => join(sub, e.name))
+const COMPONENTS = ['', 'intake']
+  .flatMap(componentFiles)
+  .map((f) => ({
+    name: `components/${f}`,
+    text: readFileSync(join(SRC, 'components', f), 'utf8'),
+  }))
+  .filter(({ name }) => !EXEMPT_ALERTS.has(name))
+
 describe('admin feedback and confirmation primitives', () => {
   it('finds a bare alert and a loading line with no role (the guard can fail)', () => {
     expect(feedbackGaps('<p role="alert">{error}</p>')).toHaveLength(1)
@@ -68,6 +89,16 @@ describe('admin feedback and confirmation primitives', () => {
   it('gives every admin alert admin-error and every loading line role="status"', () => {
     const bad = PAGES.flatMap(({ name, text }) =>
       feedbackGaps(text).map((g) => `${name}: ${g}`),
+    )
+    expect(bad).toEqual([])
+  })
+
+  it('gives every component alert admin-error too', () => {
+    expect(COMPONENTS.length).toBeGreaterThan(30)
+    const bad = COMPONENTS.flatMap(({ name, text }) =>
+      feedbackGaps(text)
+        .filter((g) => g.startsWith('alert without'))
+        .map((g) => `${name}: ${g}`),
     )
     expect(bad).toEqual([])
   })

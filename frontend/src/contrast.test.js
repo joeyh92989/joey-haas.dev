@@ -249,22 +249,28 @@ describe('theme blocks', () => {
 describe.each(Object.keys(THEMES))(
   'admin shelf controls, %s theme',
   (theme) => {
-    it('Delete (--destructive) is at least 4.5:1 on --surface', () => {
-      const tailwind = readFileSync(
-        join(dirname(fileURLToPath(import.meta.url)), 'tailwind.css'),
-        'utf8',
-      )
-      const hex =
-        theme === 'dark'
-          ? tailwind.match(
-              /:root \{[\s\S]*?--destructive:\s*(#[0-9a-f]{6})/i,
-            )[1]
-          : tailwind.match(
-              /\[data-theme='light'\] \{[\s\S]*?--destructive:\s*(#[0-9a-f]{6})/i,
-            )[1]
-      const surface = rgb(resolve(THEMES[theme], '--surface'))
-      expect(ratio(rgb(hex), surface)).toBeGreaterThanOrEqual(4.5)
-    })
+    // The armed ConfirmDelete pair is `text-destructive` too, on the page
+    // (--bg: the edit forms), the card (--surface) and the hover fill
+    // (--sunken, shadcn's accent), so all three grounds are measured.
+    it.each(['--surface', '--bg', '--sunken'])(
+      'Delete (--destructive) is at least 4.5:1 on %s',
+      (ground) => {
+        const tailwind = readFileSync(
+          join(dirname(fileURLToPath(import.meta.url)), 'tailwind.css'),
+          'utf8',
+        )
+        const hex =
+          theme === 'dark'
+            ? tailwind.match(
+                /:root \{[\s\S]*?--destructive:\s*(#[0-9a-f]{6})/i,
+              )[1]
+            : tailwind.match(
+                /\[data-theme='light'\] \{[\s\S]*?--destructive:\s*(#[0-9a-f]{6})/i,
+              )[1]
+        const surface = rgb(resolve(THEMES[theme], ground))
+        expect(ratio(rgb(hex), surface)).toBeGreaterThanOrEqual(4.5)
+      },
+    )
 
     // The comics panel's "Cover wall" and "Edit" are accent-text links on the
     // card (4.5, as text), and a pressed heart is a non-text mark in

@@ -5,6 +5,18 @@ import { describe, expect, it, vi } from 'vitest'
 import ConfirmDelete from './ConfirmDelete.jsx'
 
 describe('ConfirmDelete', () => {
+  // #1029: the default armed buttons carry the 44px phone tap target
+  // (jsdom cannot compute the media query; the class is what is pinned).
+  it('gives the default armed buttons the phone tap target', async () => {
+    render(<ConfirmDelete onConfirm={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    for (const name of ['Delete for good', 'Keep it']) {
+      const button = screen.getByRole('button', { name })
+      expect(button, name).toHaveClass('tap-phone')
+      expect(button, name).not.toHaveClass('btn')
+    }
+  })
+
   it('asks in place and does not delete on the first press', async () => {
     const onConfirm = vi.fn()
     render(<ConfirmDelete onConfirm={onConfirm} />)
@@ -109,21 +121,6 @@ describe('ConfirmDelete', () => {
     const keep = screen.getByRole('button', { name: 'Keep Star Fox' })
     expect(sure).toHaveTextContent('Delete for good')
     expect(keep).toHaveTextContent('Keep it')
-  })
-
-  it('uses the shared button classes for the confirm pair', async () => {
-    render(<ConfirmDelete onConfirm={() => {}} />)
-
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-
-    expect(screen.getByRole('button', { name: 'Delete for good' })).toHaveClass(
-      'btn',
-      'danger',
-    )
-    expect(screen.getByRole('button', { name: 'Keep it' })).toHaveClass(
-      'btn',
-      'ghost',
-    )
   })
 
   it('logs an error from onConfirm instead of swallowing it', async () => {

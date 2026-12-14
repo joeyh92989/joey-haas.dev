@@ -114,7 +114,11 @@ export default function RateAFew({ items, onRated }) {
         You finished these but never rated them. Each rating sharpens what
         Discover and Play next suggest.
       </p>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="admin-error" role="alert">
+          {error}
+        </p>
+      )}
       <table className={`rate-a-few-table ${RATE_A_FEW_TABLE}`} ref={table}>
         <thead>
           <tr>

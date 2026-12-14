@@ -62,6 +62,19 @@ async function click(element) {
 }
 
 describe('ShareSheet', () => {
+  // #1028: the legacy `.btn` is 34px on a phone; the canonical looks carry
+  // `tap-phone` (44px at <= 700px), which jsdom cannot compute, so the class
+  // is what is pinned (utilityPrimitives.test.js pins what it resolves to).
+  it('gives Close and Copy the phone tap target, not the legacy btn', () => {
+    stubClipboard(vi.fn())
+    renderSheet()
+    for (const name of ['Close', 'Copy']) {
+      const button = screen.getByRole('button', { name })
+      expect(button, name).toHaveClass('tap-phone')
+      expect(button, name).not.toHaveClass('btn')
+    }
+  })
+
   it('shows the board, the words and copies the exact text', async () => {
     const writeText = vi.fn(async () => {})
     stubClipboard(writeText)
