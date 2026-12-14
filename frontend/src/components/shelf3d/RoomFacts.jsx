@@ -1,6 +1,10 @@
 import { Link } from 'react-router'
+import { daily as dailyCopy } from '../../content/daily.js'
 import { shelf3dRail } from '../../content/shelf3d.js'
 import { figuresLine } from '../../lib/shelfFigures.js'
+import { cn } from '../../lib/utils.js'
+import { PRESSED_FILL } from '../shelfClasses.js'
+import { Button } from '../ui/button.jsx'
 
 // A phone target on each row's own item (docs/learnings.md, 2026-12-04).
 const LINK = 'inline-flex items-center underline underline-offset-2 tap-phone'
@@ -13,14 +17,20 @@ const LINK = 'inline-flex items-center underline underline-offset-2 tap-phone'
  *
  * @param {object} props
  * @param {{ title: string }|null} [props.playing] The game on the TV.
+ * @param {boolean} [props.daily] With nothing playing, the TV shows the Daily
+ *   (#855): the Now playing row says "Nothing on; today's Daily", linked.
  * @param {{ title: string }|null} [props.cartridge] The game in the N64.
+ * @param {{ pressed: boolean, onToggle: () => void }|null} [props.n64] The
+ *   "Show N64 games" toggle on the `platform` filter, beside the console's game (#855).
  * @param {object|null} [props.figures] `shelfFigures`'s result.
  * @param {(game: object) => string} [props.linkFor] The game's page path; with
  *   it the two game rows are links (#794).
  */
 export default function RoomFacts({
   playing = null,
+  daily = false,
   cartridge = null,
+  n64 = null,
   figures = null,
   linkFor = null,
 }) {
@@ -32,9 +42,39 @@ export default function RoomFacts({
     ) : (
       game.title
     )
+  const nowPlaying = playing
+    ? gameValue(playing)
+    : daily && (
+        <>
+          {shelf3dRail.nothingOn}{' '}
+          <Link to={dailyCopy.path} className={LINK}>
+            {shelf3dRail.todaysDaily}
+          </Link>
+        </>
+      )
   const rows = [
-    playing && [shelf3dRail.nowPlayingLabel, gameValue(playing)],
-    cartridge && [shelf3dRail.inConsoleLabel, gameValue(cartridge)],
+    nowPlaying && [shelf3dRail.nowPlayingLabel, nowPlaying],
+    cartridge && [
+      shelf3dRail.inConsoleLabel,
+      <>
+        {gameValue(cartridge)}
+        {n64 && (
+          <>
+            {' '}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={n64.pressed}
+              className={cn('ml-1 min-h-11', PRESSED_FILL)}
+              onClick={n64.onToggle}
+            >
+              {shelf3dRail.showN64}
+            </Button>
+          </>
+        )}
+      </>,
+    ],
     figures && [
       shelf3dRail.board,
       <>
