@@ -342,9 +342,17 @@ async def build_wall(
     if item is None:
         return None
     holds = await load_holds(session, item.id)
+    every = await load_issues(session, item.id, include_stubs=True)
+    return wall_of(item, holds, every, today)
+
+
+def wall_of(
+    item: Item, holds: list, every: list[ComicIssue], today: date
+) -> PublicWall:
+    """The wall from rows already read: `holds` (load_holds) and `every`
+    (load_issues with stubs), so a caller that needs them too reads them once."""
     series = series_of(item, held_ranges(holds))
     released = series.run().released
-    every = await load_issues(session, item.id, include_stubs=True)
     held = _held(series, every)
     numbers = set(_page_numbers(held, released, _upcoming(series, today)))
     # A stub is a book held that Comic Vine has not synced: drawn as a
