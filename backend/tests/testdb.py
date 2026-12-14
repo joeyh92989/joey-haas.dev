@@ -153,7 +153,7 @@ def ensure_database(url: str) -> None:
         asyncio.run(_create_if_missing(url))
     except (OSError, TimeoutError):
         return
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:
         warnings.warn(
             f"could not create the test database {url!r}: {error!r}", stacklevel=2
         )

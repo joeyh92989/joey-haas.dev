@@ -111,10 +111,7 @@ def isbn10_of(isbn13: str) -> str | None:
 _NUMBER_WORDS = {
     word: n
     for n, word in enumerate(
-        (
-            "one two three four five six seven eight nine ten eleven twelve "
-            "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
-        ).split(),
+        ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"],
         start=1,
     )
 }

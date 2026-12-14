@@ -56,7 +56,7 @@ def main() -> int:
     source = TmdbSource(SimpleNamespace(tmdb_api_token=token))
     try:
         print(asyncio.run(record(source)))
-    except Exception as error:  # noqa: BLE001 -- reported, redacted, not raised
+    except Exception as error:
         print(f"FAILED: {f'{type(error).__name__}: {error}'.replace(token, '***')}")
         return 1
     return 0

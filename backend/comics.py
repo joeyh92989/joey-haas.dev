@@ -216,8 +216,7 @@ FORMAT_WORDS = frozenset(
 # when they trail ("Saga Book Two", "Batman Vol. 3"), so "Year One" keeps its
 # "Year": "batman year" is not "batman".
 _NUMBER_WORDS = frozenset(
-    "one two three four five six seven eight nine ten eleven twelve "
-    "i ii iii iv v vi vii viii ix x xi xii".split()
+    ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"]
 )
 _ISSUE_NUMBERS = re.compile(r"(\d+)(?:\s*[-\u2013\u2014]\s*(\d+))?")
 

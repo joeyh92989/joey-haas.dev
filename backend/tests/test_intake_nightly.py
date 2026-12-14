@@ -116,7 +116,7 @@ async def test_a_recently_touched_photo_keeps_an_old_sitting(sessionmaker_for_te
         )
         await session.commit()
         assert await expire_sittings(session, NOW) == (0, 0)
-    assert EXPIRE_AFTER == timedelta(days=30)
+    assert timedelta(days=30) == EXPIRE_AFTER
 
 
 class RecordingProvider:

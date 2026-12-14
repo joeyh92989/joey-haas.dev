@@ -309,7 +309,7 @@ class CollectLinkIn(BaseModel):
     to_number: Annotated[int, Field(ge=1, le=MAX_ISSUE)]
 
     @model_validator(mode="after")
-    def _ordered(self) -> "CollectLinkIn":
+    def _ordered(self) -> CollectLinkIn:
         if self.from_number > self.to_number:
             raise ValueError("from_number must not be above to_number")
         return self

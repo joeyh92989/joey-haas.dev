@@ -71,7 +71,7 @@ class UsageRecorder:
             async with self._session_factory() as session:
                 await session.execute(statement)
                 await session.commit()
-        except Exception:  # noqa: BLE001 -- counting never fails the call
+        except Exception:
             logger.warning("could not record llm usage for %s", model, exc_info=True)
 
 

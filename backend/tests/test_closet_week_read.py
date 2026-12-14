@@ -314,12 +314,11 @@ async def test_the_read_writes_nothing_and_builds_no_provider(sessionmaker_for_t
 async def test_it_answers_while_the_job_lock_is_held(sessionmaker_for_test):
     await seed_the_week(sessionmaker_for_test)
     lock = asyncio.Lock()
-    async with lock:
-        async with read_client(sessionmaker_for_test, lock=lock) as client:
-            response = await client.get("/api/closet/week")
-            busy = await client.post(
-                "/api/closet/week/plan", json={"start": iso(0), "days": 1}
-            )
+    async with lock, read_client(sessionmaker_for_test, lock=lock) as client:
+        response = await client.get("/api/closet/week")
+        busy = await client.post(
+            "/api/closet/week/plan", json={"start": iso(0), "days": 1}
+        )
     assert response.status_code == 200
     assert busy.status_code == 409  # the lock really was held
 

@@ -28,7 +28,7 @@ def day_of(temps: dict[int, int], **kw) -> list[Hour]:
 
 def waking_day(temps: dict[int, int], fill: int = 40, **kw) -> list[Hour]:
     """Every waking hour cached (a forecast day, #561), `temps` over `fill`."""
-    every = {at: fill for at in closet.WAKING_HOURS}
+    every = dict.fromkeys(closet.WAKING_HOURS, fill)
     return day_of({**every, **temps}, **kw)
 
 

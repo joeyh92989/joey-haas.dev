@@ -1485,8 +1485,8 @@ def create_closet_today_router(
             pass  # no lock
         return any(
             i in facts.dirty
-            or (g := facts.garments.get(i)) is not None
-            and g.in_hamper_since is not None
+            or ((g := facts.garments.get(i)) is not None
+            and g.in_hamper_since is not None)
             for i in named
         )
 

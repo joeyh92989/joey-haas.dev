@@ -1,0 +1,49 @@
+# Tool configuration only. The backend has no packaging metadata (it is
+# deployed from requirements.txt, not built as a distribution), so there is no
+# [project] table here on purpose.
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+# E, F, I: pycodestyle errors, pyflakes, import sorting.
+# B: bugbear. UP: modern typing syntax. ASYNC: blocking calls in async code.
+# DTZ: naive datetimes. SIM: simplifications. C4: comprehensions. RUF: ruff's own.
+select = ["E", "F", "I", "B", "UP", "ASYNC", "DTZ", "SIM", "C4", "RUF"]
+ignore = [
+    # The ambiguous characters are deliberate: the text-normalising code and
+    # its fixtures match en dashes, curly quotes and fullwidth letters. Swapping
+    # them for ASCII would change what is matched.
+    "RUF001",
+    "RUF002",
+    "RUF003",
+    # class X(str, Enum) -> StrEnum changes str() and format() of the members,
+    # which would alter serialised output. Left as is.
+    "UP042",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency markers are meant to sit in argument defaults.
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.File",
+    "fastapi.Header",
+    "fastapi.Body",
+    "fastapi.Path",
+    "fastapi.Form",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.pyright]
+include = ["."]
+exclude = ["**/__pycache__", ".venv", "migrations/versions"]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
+# Pure domain modules, held to strict.
+strict = ["comics.py", "closet.py", "picker.py", "formats.py"]

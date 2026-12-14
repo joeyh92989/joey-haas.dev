@@ -10,7 +10,7 @@ from models import ItemType
 
 
 def test_every_builtin_kind_is_registered():
-    import intake.garment_kind  # noqa: F401
+    import intake.garment_kind
     import intake.shelf_kinds  # noqa: F401
 
     assert {"garment", "game", "movie", "comic", "boardgame"} <= set(REGISTRY)

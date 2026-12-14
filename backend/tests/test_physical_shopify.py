@@ -314,7 +314,7 @@ async def test_a_disallowed_path_is_never_requested():
 
 
 def test_catalogue_platforms_are_the_three():
-    assert CATALOGUE_PLATFORMS == {508, 130, 4}
+    assert {508, 130, 4} == CATALOGUE_PLATFORMS
 
 
 # --- The remaining Shopify stores (Task 10) ----------------------------------

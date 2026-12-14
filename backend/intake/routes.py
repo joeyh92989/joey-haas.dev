@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import intake.garment_kind  # noqa: F401  (registers the closet's kind)
+import intake.garment_kind
 import intake.shelf_kinds  # noqa: F401  (registers the shelf's kinds)
 import playthroughs
 from closet_images import make_garment_image, make_reading_copy, make_thumbnail

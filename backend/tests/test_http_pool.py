@@ -5,10 +5,10 @@ import http_pool
 import intake.seed_image  # noqa: F401  (each registers its client on import)
 import llm  # noqa: F401
 import schema_check
-import sources.comicvine  # noqa: F401
-import sources.igdb  # noqa: F401
-import sources.metron  # noqa: F401
-import sources.openlibrary  # noqa: F401
+import sources.comicvine
+import sources.igdb
+import sources.metron
+import sources.openlibrary
 import sources.tmdb  # noqa: F401
 
 

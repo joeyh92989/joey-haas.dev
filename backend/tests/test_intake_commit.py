@@ -230,7 +230,7 @@ async def test_rows_equal_what_bulk_writes_for_the_same_input(sessionmaker_for_t
 
     def shape(rows):
         return sorted(
-            (tuple(str(getattr(row, column)) for column in COMPARED) for row in rows)
+            tuple(str(getattr(row, column)) for column in COMPARED) for row in rows
         )
 
     assert shape(by_intake) == shape(by_bulk)

@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-import probe_comicvine_issues as probe  # noqa: E402
+import probe_comicvine_issues as probe
 
 
 def test_filter_held_needs_every_row_in_the_volume():

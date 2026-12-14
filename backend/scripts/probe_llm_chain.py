@@ -127,7 +127,7 @@ async def probe_one(client, api_key: str, candidate: Candidate) -> Result:
             json=build_body(candidate.thinking),
             headers={"x-goog-api-key": api_key},
         )
-    except Exception as error:  # noqa: BLE001 -- reported in the table
+    except Exception as error:
         return Result(
             candidate.model,
             candidate.thinking,

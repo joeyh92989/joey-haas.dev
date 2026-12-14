@@ -535,8 +535,8 @@ async def test_acquired_at_is_backfilled_from_created_at(clean_database):
 @pytest.mark.asyncio
 async def test_upgrade_adds_the_columns_and_types(clean_database):
     assert _alembic("upgrade", "0003").returncode == 0
-    assert NEW_COLUMNS <= await _columns(clean_database)
-    assert NEW_TYPES <= await _types(clean_database)
+    assert await _columns(clean_database) >= NEW_COLUMNS
+    assert await _types(clean_database) >= NEW_TYPES
 
 
 @pytest.mark.asyncio
@@ -636,8 +636,8 @@ async def test_0005_adds_the_catalogue_tables_and_types(clean_database):
     result = _alembic("upgrade", "0005")
     assert result.returncode == 0, result.stderr
 
-    assert CATALOGUE_TABLES <= await _tables(clean_database)
-    assert CATALOGUE_TYPES <= await _types(clean_database)
+    assert await _tables(clean_database) >= CATALOGUE_TABLES
+    assert await _types(clean_database) >= CATALOGUE_TYPES
 
 
 @pytest.mark.asyncio
@@ -651,7 +651,7 @@ async def test_0005_downgrade_removes_them_and_keeps_the_earlier_types(
     assert not CATALOGUE_TABLES & await _tables(clean_database)
     types = await _types(clean_database)
     assert not CATALOGUE_TYPES & types
-    assert EARLIER_TYPES <= types
+    assert types >= EARLIER_TYPES
 
 
 RECOMMENDATION_TYPES = {"recommendation_kind", "reason_source", "recommendation_status"}
@@ -662,7 +662,7 @@ async def test_0006_adds_the_recommendations_table_and_types(clean_database):
     result = _alembic("upgrade", "0006")
     assert result.returncode == 0, result.stderr
     assert "recommendations" in await _tables(clean_database)
-    assert RECOMMENDATION_TYPES <= await _types(clean_database)
+    assert await _types(clean_database) >= RECOMMENDATION_TYPES
 
 
 @pytest.mark.asyncio
@@ -675,7 +675,7 @@ async def test_0006_downgrade_removes_it_and_keeps_the_catalogue(clean_database)
     types = await _types(clean_database)
     assert not RECOMMENDATION_TYPES & types
     assert {"item_type", "physical_format", "format_source"} <= types
-    assert CATALOGUE_TABLES <= await _tables(clean_database)
+    assert await _tables(clean_database) >= CATALOGUE_TABLES
 
 
 @pytest.mark.asyncio
@@ -1003,7 +1003,7 @@ SPOT_TABLES = {
 async def test_0013_adds_the_spot_tables_and_type(clean_database):
     result = _alembic("upgrade", "0013")
     assert result.returncode == 0, result.stderr
-    assert SPOT_TABLES <= await _tables(clean_database)
+    assert await _tables(clean_database) >= SPOT_TABLES
     assert "candidate_source" in await _types(clean_database)
 
 
@@ -1099,8 +1099,8 @@ CLOSET_TYPES = {
 async def test_0014_adds_the_closet_tables_and_types(clean_database):
     result = _alembic("upgrade", "0014")
     assert result.returncode == 0, result.stderr
-    assert CLOSET_TABLES <= await _tables(clean_database)
-    assert CLOSET_TYPES <= await _types(clean_database)
+    assert await _tables(clean_database) >= CLOSET_TABLES
+    assert await _types(clean_database) >= CLOSET_TYPES
 
 
 @pytest.mark.asyncio
@@ -1193,8 +1193,8 @@ INTAKE_TYPES = {
 async def test_0015_adds_the_intake_tables_and_types(clean_database):
     result = _alembic("upgrade", "0015")
     assert result.returncode == 0, result.stderr
-    assert INTAKE_TABLES <= await _tables(clean_database)
-    assert INTAKE_TYPES <= await _types(clean_database)
+    assert await _tables(clean_database) >= INTAKE_TABLES
+    assert await _types(clean_database) >= INTAKE_TYPES
 
 
 @pytest.mark.asyncio
@@ -1205,7 +1205,7 @@ async def test_0015_downgrade_removes_them_and_keeps_the_closet(clean_database):
 
     tables = await _tables(clean_database)
     assert not INTAKE_TABLES & tables
-    assert CLOSET_TABLES <= tables
+    assert tables >= CLOSET_TABLES
     types = await _types(clean_database)
     assert not INTAKE_TYPES & types
     assert "garment_status" in types
@@ -2583,7 +2583,7 @@ async def test_0030_discards_rows_and_the_downgrade_restores_empty_structure(
     down = _alembic("downgrade", "0029")
     assert down.returncode == 0, down.stderr
     async with clean_database.connect() as connection:
-        assert DENVER_TABLES <= await _tables(clean_database)
+        assert await _tables(clean_database) >= DENVER_TABLES
         for table in sorted(DENVER_TABLES):
             count = await connection.scalar(text(f"SELECT count(*) FROM {table}"))
             assert count == 0

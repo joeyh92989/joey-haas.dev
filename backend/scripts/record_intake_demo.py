@@ -249,7 +249,7 @@ async def run(
         demo = await record(
             photo, provider, registry, session=session, clock=clock, today=today
         )
-    except Exception as error:  # noqa: BLE001 -- reported, never a traceback with keys
+    except Exception as error:
         print(f"FAILED: {type(error).__name__}: {error}", file=sys.stderr)
         return 1
     demo = trim(demo, skip=skip or [], alternatives=alternatives)
@@ -311,7 +311,7 @@ def main(argv: list[str]) -> int:
     try:
         photo = args.photo.read_bytes()
         provider, registry = build_provider(config), build_registry(config)
-    except Exception as error:  # noqa: BLE001 -- reported, never a traceback with keys
+    except Exception as error:
         print(f"FAILED: {type(error).__name__}: {error}", file=sys.stderr)
         return 1
 

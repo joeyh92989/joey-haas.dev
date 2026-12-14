@@ -151,7 +151,7 @@ def main() -> int:
     source = ComicVineSource(SimpleNamespace(comicvine_api_key=key))
     try:
         failures = asyncio.run(record(source, date.today()))
-    except Exception as error:  # noqa: BLE001 -- reported, redacted, not raised
+    except Exception as error:
         print(f"FAILED: {_redact(f'{type(error).__name__}: {error}', key)}")
         return 1
     return 1 if failures else 0

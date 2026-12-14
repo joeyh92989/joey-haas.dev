@@ -809,7 +809,7 @@ async def resolve(url: str, *, fetcher: Fetcher | None = None) -> Resolution:
         return Resolution(
             url, code="timeout", message="The store took too long; the link is kept"
         )
-    except Exception as error:  # noqa: BLE001  one odd link must never fail a paste
+    except Exception as error:
         # Host and exception type only: the path, the query and the exception's
         # own message can all carry the link's token.
         logger.warning(

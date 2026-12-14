@@ -236,7 +236,7 @@ async def test_the_new_stats_keys_dodge_the_smoke_private_keys(sessionmaker_for_
         text = (await client.get("/api/public/comics")).text
     assert private.search(text) is None
     assert not [f for f in STATS_FIELDS if private.search(f'"{f}":')]
-    assert NEW_FIELDS <= set(_keys((await _stats(sessionmaker_for_test))))
+    assert set(_keys(await _stats(sessionmaker_for_test))) >= NEW_FIELDS
 
 
 async def test_the_admin_rows_issues_read_agree_with_the_public_figure(

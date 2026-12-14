@@ -233,7 +233,7 @@ async def test_marks_equal_the_ranges_derivation(sessionmaker_for_test, name):
     read_to = fields.get("read_to")
     expected = {
         n: (True, read_to is not None and n <= read_to, False) for n in held
-    } | {n: (False, False, True) for n in skipped}
+    } | dict.fromkeys(skipped, (False, False, True))
     assert await marks(sessionmaker_for_test, item_id) == expected
     # and a second sync (the backfill) changes nothing
     await resync(sessionmaker_for_test, item_id)

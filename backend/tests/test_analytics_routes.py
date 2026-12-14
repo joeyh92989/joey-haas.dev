@@ -686,9 +686,8 @@ async def test_site_stats_reads_daily_stats_once(sessionmaker_for_test):
     factory = sessionmaker_for_test
     today = date(2026, 10, 20)
     await _view(factory, today, visitor="a")
-    async with client_for(factory) as client:
-        async with _statements(factory) as seen:
-            response = await client.get("/api/public/site-stats")
+    async with client_for(factory) as client, _statements(factory) as seen:
+        response = await client.get("/api/public/site-stats")
 
     assert response.status_code == 200
     assert sum("from daily_stats" in s for s in seen) == 1
