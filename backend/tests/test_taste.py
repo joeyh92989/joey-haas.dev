@@ -26,35 +26,37 @@ def item(id: str, *, tags: dict[str, list[str]] | None = None, **fields):
     """A PickerItem whose old tag fields and new `tags` agree, so the old and
     new affinity read the same game."""
     tags = tags or {}
-    base = dict(
-        id=id,
-        title=id.title(),
-        type="game",
-        status="backlog",
-        owned=True,
-        rating=None,
-        favorite=False,
-        pinned=False,
-        external_id=None,
-        year=None,
-        cover_url=None,
-        platform_id=None,
-        platform=None,
-        creator=None,
-        genres=tuple(tags.get("genres", ())),
-        themes=tuple(tags.get("themes", ())),
-        keywords=tuple(tags.get("keywords", ())),
-        game_modes=tuple(tags.get("game_modes", ())),
-        player_perspectives=(),
-        similar_games=(),
-        community_score=None,
-        time_to_beat_hours=None,
-        release_date=None,
-        acquired_at=None,
-        started_at=None,
-        source="igdb",
-        tags=tuple((kind, value) for kind, values in tags.items() for value in values),
-    )
+    base = {
+        "id": id,
+        "title": id.title(),
+        "type": "game",
+        "status": "backlog",
+        "owned": True,
+        "rating": None,
+        "favorite": False,
+        "pinned": False,
+        "external_id": None,
+        "year": None,
+        "cover_url": None,
+        "platform_id": None,
+        "platform": None,
+        "creator": None,
+        "genres": tuple(tags.get("genres", ())),
+        "themes": tuple(tags.get("themes", ())),
+        "keywords": tuple(tags.get("keywords", ())),
+        "game_modes": tuple(tags.get("game_modes", ())),
+        "player_perspectives": (),
+        "similar_games": (),
+        "community_score": None,
+        "time_to_beat_hours": None,
+        "release_date": None,
+        "acquired_at": None,
+        "started_at": None,
+        "source": "igdb",
+        "tags": tuple(
+            (kind, value) for kind, values in tags.items() for value in values
+        ),
+    }
     return PickerItem(**{**base, **fields})
 
 

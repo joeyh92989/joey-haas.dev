@@ -23,13 +23,14 @@ from __future__ import annotations
 
 import enum
 import re
+from typing import Any
 
 from models import FormatSource, Item, PhysicalFormat
 from physical_sources.limits import (  # noqa: F401  (re-exported)
     CART_ID_PATTERN,
-    CARTRIDGE_ONLY_PLATFORMS,
+    CARTRIDGE_ONLY_PLATFORMS,  # pyright: ignore[reportUnusedImport]
     FORMAT_WORDS,
-    HOME_REGION,
+    HOME_REGION,  # pyright: ignore[reportUnusedImport]
 )
 from sources.igdb import PLATFORM_NAMES
 
@@ -83,7 +84,7 @@ def _normalise_region(raw: str) -> str:
     return region
 
 
-def apply_registry_format(row: Item, edition_format: str | None) -> dict:
+def apply_registry_format(row: Item, edition_format: str | None) -> dict[str, Any]:
     """The change that records a registry edition's format on an owned row.
 
     {} when the edition states no format. Raises CopyFieldError when the row's
@@ -105,7 +106,9 @@ def apply_registry_format(row: Item, edition_format: str | None) -> dict:
     }
 
 
-def _adopt_registry_edition(changes: dict, row: Item | None) -> dict:
+def _adopt_registry_edition(
+    changes: dict[str, Any], row: Item | None
+) -> dict[str, Any]:
     """A request's edition_id turned into the format it names ("Use registry
     value"). The caller resolved the edition and put its format in
     edition_format; the edition's cart ID is never copied -- items.cart_id
@@ -132,7 +135,7 @@ def _adopt_registry_edition(changes: dict, row: Item | None) -> dict:
     return result
 
 
-def apply_copy_fields(changes: dict, row: Item | None) -> dict:
+def apply_copy_fields(changes: dict[str, Any], row: Item | None) -> dict[str, Any]:
     """Returns `changes` with the derived copy fields added.
 
     `changes` holds only the keys the request actually set. `row` is the
@@ -150,7 +153,7 @@ def apply_copy_fields(changes: dict, row: Item | None) -> dict:
         if key not in DERIVED_FIELDS and key != "edition_format"
     }
 
-    def current(field: str) -> object:
+    def current(field: str) -> Any:
         return _value(getattr(row, field, None)) if row is not None else None
 
     # 1. Platform: a known id, and its name resolved here.

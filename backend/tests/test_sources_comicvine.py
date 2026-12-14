@@ -25,16 +25,16 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def _config(**overrides) -> Config:
-    base = dict(
-        google_client_id="x",
-        google_client_secret="x",
-        session_secret="x",
-        admin_email="x@example.com",
-        frontend_url="http://localhost:5173",
-        database_url="postgresql://x",
-        database_url_direct="postgresql://x",
-        comicvine_api_key="key",
-    )
+    base = {
+        "google_client_id": "x",
+        "google_client_secret": "x",
+        "session_secret": "x",
+        "admin_email": "x@example.com",
+        "frontend_url": "http://localhost:5173",
+        "database_url": "postgresql://x",
+        "database_url_direct": "postgresql://x",
+        "comicvine_api_key": "key",
+    }
     return Config(**{**base, **overrides})
 
 
@@ -357,7 +357,7 @@ async def test_fetch_issue_page_parses_whole_numbers_only(monkeypatch):
     assert page.total == payload["number_of_total_results"]
     raw = recorded["issues"]["results"][:15]
     assert [i.number for i in page.issues] == [int(r["issue_number"]) for r in raw]
-    for issue, row in zip(page.issues, raw):
+    for issue, row in zip(page.issues, raw, strict=False):
         assert isinstance(issue, CvIssue)
         assert issue.cv_id == row["id"]
         assert issue.cover_url == row["image"]["medium_url"]

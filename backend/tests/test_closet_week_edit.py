@@ -329,7 +329,7 @@ async def test_every_row_state_in_every_mode(sessionmaker_for_test, mode):
     assert gone not in tops_of(after[5].body)
     assert after[5].body["ranked_by"] == "template"
     assert after[5].queue_state == OutfitPlanQueue.WAITING
-    queued = {d for d in response["queued"]}
+    queued = set(response["queued"])
     assert {iso(2), iso(5)} <= queued
     assert iso(0) not in queued and iso(1) not in queued
 

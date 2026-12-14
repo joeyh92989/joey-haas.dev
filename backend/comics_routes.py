@@ -171,7 +171,7 @@ async def got_issues(
 
 
 class MarkBody(BaseModel):
-    state: Literal[*MARK_STATES]
+    state: Literal[*MARK_STATES]  # pyright: ignore[reportInvalidTypeForm]
     # Through this number, for a whole book at once (the edition page's Read
     # to the end): every issue from the path's number to it gets the state.
     to: Annotated[int, Field(ge=1, le=MAX_ISSUE)] | None = None
@@ -1526,7 +1526,7 @@ def create_comics_router(
                 comic_contents.CONTENTS_SCHEMA,
                 budget_seconds=CONTENTS_CALL_SECONDS,
             )
-        except Exception as error:  # noqa: BLE001 -- a reason, never a 500
+        except Exception as error:
             logger.warning("comic contents: model call failed: %s", error)
             return [], True, "model_error"
         found = comic_contents.validate_model(payload, text)
@@ -2021,7 +2021,7 @@ def create_comics_router(
                         comic_contents.parse_contents(volume.description),
                         may_link=True,
                     )
-            except Exception:  # noqa: BLE001 -- the link stands without it
+            except Exception:
                 logger.warning("comic contents: link parse failed", exc_info=True)
         await _finish(session, items)
         await session.refresh(volume)

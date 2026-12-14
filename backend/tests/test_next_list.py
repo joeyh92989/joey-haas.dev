@@ -25,19 +25,19 @@ TODAY = date(2026, 10, 4)
 
 
 def cand(n, **fields) -> NextCandidate:
-    base = dict(
-        kind="radar",
-        igdb_id=str(n),
-        platform_id=508,
-        platform="Nintendo Switch 2",
-        title=f"Game {n}",
-        physical_format="game_card",
-        lane="dated",
-        release_date=date(2026, 9, 1),
-        release_precision="day",
-        release_source="registry",
-        score=50,
-    )
+    base = {
+        "kind": "radar",
+        "igdb_id": str(n),
+        "platform_id": 508,
+        "platform": "Nintendo Switch 2",
+        "title": f"Game {n}",
+        "physical_format": "game_card",
+        "lane": "dated",
+        "release_date": date(2026, 9, 1),
+        "release_precision": "day",
+        "release_source": "registry",
+        "score": 50,
+    }
     return NextCandidate(**{**base, **fields})
 
 
@@ -166,33 +166,33 @@ def test_an_unknown_format_is_left_out():
 
 
 def owned(item_id, title, **fields) -> PickerItem:
-    base = dict(
-        id=item_id,
-        title=title,
-        type="game",
-        status="finished",
-        owned=True,
-        rating=9,
-        favorite=False,
-        pinned=False,
-        external_id=None,
-        year=2020,
-        cover_url=None,
-        platform_id=130,
-        platform="Nintendo Switch",
-        creator=None,
-        genres=("Adventure",),
-        themes=("Mystery",),
-        keywords=("detective",),
-        game_modes=(),
-        player_perspectives=(),
-        similar_games=(),
-        community_score=None,
-        time_to_beat_hours=None,
-        release_date=None,
-        acquired_at=None,
-        started_at=None,
-    )
+    base = {
+        "id": item_id,
+        "title": title,
+        "type": "game",
+        "status": "finished",
+        "owned": True,
+        "rating": 9,
+        "favorite": False,
+        "pinned": False,
+        "external_id": None,
+        "year": 2020,
+        "cover_url": None,
+        "platform_id": 130,
+        "platform": "Nintendo Switch",
+        "creator": None,
+        "genres": ("Adventure",),
+        "themes": ("Mystery",),
+        "keywords": ("detective",),
+        "game_modes": (),
+        "player_perspectives": (),
+        "similar_games": (),
+        "community_score": None,
+        "time_to_beat_hours": None,
+        "release_date": None,
+        "acquired_at": None,
+        "started_at": None,
+    }
     return PickerItem(**{**base, **fields})
 
 

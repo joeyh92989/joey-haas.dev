@@ -450,7 +450,7 @@ async def read_next(
                 EXTRACTION_PROMPT, DETECTION_SCHEMA, [image]
             )
             detections = parse_detections(payload)
-    except Exception as error:  # noqa: BLE001 -- one photo fails, not the sitting
+    except Exception as error:
         logger.warning("intake read of photo %s failed: %s", photo_id, error)
         photo = await session.get(
             IntakePhoto,

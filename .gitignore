@@ -42,3 +42,4 @@ frontend/playwright-report-admin/
 frontend/playwright-report-visual/
 frontend/test-results-visual/
 frontend/e2e/.auth/
+*.whl

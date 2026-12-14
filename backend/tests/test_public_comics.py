@@ -108,15 +108,15 @@ def _issue(number: str, store_date: str | None) -> dict:
 
 
 def _comic(title: str, **fields) -> Item:
-    base = dict(
-        id=uuid.uuid4(),
-        type=ItemType.COMIC,
-        title=title,
-        status=ItemStatus.ACTIVE,
-        is_public=True,
-        owned_format=OwnedFormat.PHYSICAL,
-        created_at=datetime(2026, 10, 3, tzinfo=UTC),
-    )
+    base = {
+        "id": uuid.uuid4(),
+        "type": ItemType.COMIC,
+        "title": title,
+        "status": ItemStatus.ACTIVE,
+        "is_public": True,
+        "owned_format": OwnedFormat.PHYSICAL,
+        "created_at": datetime(2026, 10, 3, tzinfo=UTC),
+    }
     return make_item({**base, **fields})
 
 
@@ -354,7 +354,7 @@ async def test_comics_this_week_is_empty_with_nothing_dated_this_week(
     """Spec AC6: the section shows only when an issue is out this week."""
     saga = _saga()
     saga.source_metadata = {
-        **saga.source_metadata,
+        **saga.source_metadata,  # pyright: ignore[reportGeneralTypeIssues]
         "issues": [_issue("74", "2026-11-18")],
     }
     await _add(sessionmaker_for_test, saga)

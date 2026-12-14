@@ -116,7 +116,7 @@ def create_track_router(
             async with factory() as session:
                 session.add(row)
                 await session.commit()
-        except Exception as error:  # noqa: BLE001 -- the beacon never errors
+        except Exception as error:
             # The type only: the row's fields are not worth a log line.
             logger.warning("page view not stored: %s", type(error).__name__)
         return done

@@ -94,7 +94,7 @@ async def add_volume(
                     item_id=target,
                     from_number=low,
                     to_number=high,
-                )  # fmt: skip
+                )
             )
         await session.commit()
         return volume.id
@@ -164,7 +164,7 @@ async def test_volume_counts_read_by_flag_or_by_every_linked_issue_read():
 
 
 def shown(**kw):
-    base = dict(owned=5, read=5, released=5, ongoing=False, missing=0)
+    base = {"owned": 5, "read": 5, "released": 5, "ongoing": False, "missing": 0}
     return shown_status("backlog", **(base | kw))
 
 
@@ -202,21 +202,22 @@ async def test_a_stored_override_wins_over_volumes():
 # --- marks equal what the ranges and owned volumes give ------------------------
 
 FIXTURES = {
-    "singles only": dict(issues_owned="1-3, 7", issues_skipped="5", read_to=2),
-    "edition only": dict(editions=[ed("Book 1", 1, 6)], read_to=4),
-    "overlapping editions": dict(
-        editions=[ed("A", 1, 4), ed("B", 3, 8), ed("A again", 1, 4)], read_to=5
-    ),
-    "edition and singles": dict(
-        issues_owned="1, 9-10",
-        issues_skipped="2, 20",
-        editions=[ed("Book 1", 2, 4)],
-        read_to=1,
-    ),
-    "edition with cv_id": dict(
-        editions=[ed("Book 1", 1, 3, cv_id=1234, cover_url="https://c/1")],
-    ),
-    "single edition issue": dict(editions=[ed("One shot", 5, 5)], read_to=9),
+    "singles only": {"issues_owned": "1-3, 7", "issues_skipped": "5", "read_to": 2},
+    "edition only": {"editions": [ed("Book 1", 1, 6)], "read_to": 4},
+    "overlapping editions": {
+        "editions": [ed("A", 1, 4), ed("B", 3, 8), ed("A again", 1, 4)],
+        "read_to": 5,
+    },
+    "edition and singles": {
+        "issues_owned": "1, 9-10",
+        "issues_skipped": "2, 20",
+        "editions": [ed("Book 1", 2, 4)],
+        "read_to": 1,
+    },
+    "edition with cv_id": {
+        "editions": [ed("Book 1", 1, 3, cv_id=1234, cover_url="https://c/1")],
+    },
+    "single edition issue": {"editions": [ed("One shot", 5, 5)], "read_to": 9},
 }
 
 
@@ -233,7 +234,7 @@ async def test_marks_equal_the_ranges_derivation(sessionmaker_for_test, name):
     read_to = fields.get("read_to")
     expected = {
         n: (True, read_to is not None and n <= read_to, False) for n in held
-    } | {n: (False, False, True) for n in skipped}
+    } | dict.fromkeys(skipped, (False, False, True))
     assert await marks(sessionmaker_for_test, item_id) == expected
     # and a second sync (the backfill) changes nothing
     await resync(sessionmaker_for_test, item_id)

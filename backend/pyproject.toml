@@ -1,0 +1,85 @@
+# Tool configuration only. The backend has no packaging metadata (it is
+# deployed from requirements.txt, not built as a distribution), so there is no
+# [project] table here on purpose.
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+# E, F, I: pycodestyle errors, pyflakes, import sorting.
+# B: bugbear. UP: modern typing syntax. ASYNC: blocking calls in async code.
+# DTZ: naive datetimes. SIM: simplifications. C4: comprehensions. RUF: ruff's own.
+select = ["E", "F", "I", "B", "UP", "ASYNC", "DTZ", "SIM", "C4", "RUF"]
+ignore = [
+    # The ambiguous characters are deliberate: the text-normalising code and
+    # its fixtures match en dashes, curly quotes and fullwidth letters. Swapping
+    # them for ASCII would change what is matched.
+    "RUF001",
+    "RUF002",
+    "RUF003",
+    # class X(str, Enum) -> StrEnum changes str() and format() of the members,
+    # which would alter serialised output. Left as is.
+    "UP042",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency markers are meant to sit in argument defaults.
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.File",
+    "fastapi.Header",
+    "fastapi.Body",
+    "fastapi.Path",
+    "fastapi.Form",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Dev scripts and tests read the machine's own calendar day on purpose: a
+# script stamps the day it was run on the operator's machine, and a test
+# builds "today" the same way the fixture data was written. Making these
+# aware would not change what they test, so they are left naive. Production
+# code is not exempt; the server's day comes from playthroughs.server_today().
+"scripts/**" = ["DTZ005", "DTZ011"]
+"tests/**" = [
+    "DTZ005",
+    "DTZ011",
+    # Async tests that read a repo file or run a subprocess: blocking the
+    # test's own loop harms nothing. ASYNC109: test doubles mirror the
+    # provider protocol's `timeout` keyword.
+    "ASYNC109",
+    "ASYNC221",
+    "ASYNC240",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.pyright]
+include = ["."]
+exclude = ["**/__pycache__", ".venv", "migrations/versions"]
+# Tests import the scripts by name after a sys.path tweak pyright cannot follow.
+extraPaths = ["scripts"]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
+# Pure domain modules held to strict. formats.py is there; comics.py, closet.py
+# and picker.py are not yet (see README -> Type checking).
+strict = ["formats.py"]
+
+# The type-mismatch family is off for now. The models use SQLAlchemy columns
+# whose Optional and column-expression types do not line up with the plain
+# values the code passes (about 300 findings at the time of writing, roughly
+# 280 in application code and the rest in tests). Fixing them means
+# retyping models and call sites, which is a behaviour-risking change for a
+# lint PR. Everything else in basic (undefined names, unbound variables,
+# bad imports, index and operator errors) is on and clean. README -> Type
+# checking has the ratchet plan: switch one rule back on, fix, repeat.
+reportArgumentType = false
+reportAttributeAccessIssue = false
+reportCallIssue = false
+reportReturnType = false
+reportOptionalMemberAccess = false
+reportOptionalSubscript = false
+reportOptionalOperand = false
+reportOptionalIterable = false

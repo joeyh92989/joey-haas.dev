@@ -116,6 +116,11 @@ jobs:
       - name: Lint
         run: ruff check .
 
+      # Needs the installed packages to resolve imports, so it runs after the
+      # install step. Config lives in pyproject.toml.
+      - name: Type check
+        run: pyright
+
       # Everything but the migration tests, which run in backend-migrations.
       - name: Run tests
         env:

@@ -94,7 +94,7 @@ class _Signer(TimestampSigner):
 
 def _text(
     value: object, limit: int, *, required: bool, multiline: bool = False
-) -> str | None | bool:
+) -> str | bool | None:
     """The cleaned text, None for an optional empty field, or False if invalid."""
     if value is None and not required:
         return None

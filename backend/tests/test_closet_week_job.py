@@ -112,9 +112,7 @@ async def week_client(
 
 async def rows(factory):
     async with factory() as session:
-        return list(
-            (await session.scalars(select(OutfitPlan).order_by(OutfitPlan.day)))
-        )
+        return list(await session.scalars(select(OutfitPlan).order_by(OutfitPlan.day)))
 
 
 async def same_row(factory, row):
@@ -459,7 +457,7 @@ async def seed_forecast(factory, offset, low, high, hours=range(7, 19)):
     hour in `hours` at the mean, 7 am at `low` and 2 pm at `high`."""
     day = START + timedelta(days=offset)
     mean = (low + high) // 2
-    temps = {at: mean for at in hours}
+    temps = dict.fromkeys(hours, mean)
     if 7 in temps:
         temps[7] = low
     if 14 in temps:
@@ -561,7 +559,7 @@ async def test_every_moved_day_goes_in_one_call(sessionmaker_for_test):
 
 async def test_a_small_drift_is_not_replanned(sessionmaker_for_test):
     factory = sessionmaker_for_test
-    await plan_the_week(factory, {n: (45, 62) for n in range(7)})
+    await plan_the_week(factory, dict.fromkeys(range(7), (45, 62)))
     for offset in range(2, 7):  # warmer, colder, across the lines' neighbours
         await seed_forecast(factory, offset, 45 + 3 - 6 * (offset % 2), 62 - 3)
     before = bodies(await rows(factory))

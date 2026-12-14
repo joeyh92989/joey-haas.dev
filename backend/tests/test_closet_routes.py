@@ -133,7 +133,7 @@ async def test_an_upload_of_twelve_makes_twelve_untagged_garments_without_the_mo
 
 
 async def test_an_unreadable_photo_refuses_the_upload_whole(sessionmaker_for_test):
-    files = photos(2) + [("photos", ("broken.jpg", b"not a photo", "image/jpeg"))]
+    files = [*photos(2), ("photos", ("broken.jpg", b"not a photo", "image/jpeg"))]
     async with client_for(sessionmaker_for_test) as client:
         response = await client.post("/api/closet/garments/photos", files=files)
     assert response.status_code == 422
@@ -358,8 +358,15 @@ async def test_the_profile_reads_defaults_and_round_trips(sessionmaker_for_test)
                 "build_fit": "Slim through the shoulders",
                 "style_words": ["vintage", "understated", "Vintage", " "],
                 "dislikes": ["logos"],
-                "weekly_occasions": ["office", "wfh", "office", "wfh", "office"]
-                + ["weekend", "weekend"],
+                "weekly_occasions": [
+                    "office",
+                    "wfh",
+                    "office",
+                    "wfh",
+                    "office",
+                    "weekend",
+                    "weekend",
+                ],
                 "weekly_bike": [True, False, True, False, False, False, False],
                 "spring_turn": "04-20",
                 "autumn_turn": "10-30",

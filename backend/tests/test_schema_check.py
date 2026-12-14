@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import pytest
 from asyncpg.exceptions import CannotConnectNowError
 
@@ -59,7 +61,7 @@ def test_code_head_is_read_from_the_migrations_directory():
 class _FlakyEngine:
     """Fails to connect `failures` times across all engines, then answers."""
 
-    state = {"failures": 0, "connects": 0}
+    state: ClassVar[dict[str, int]] = {"failures": 0, "connects": 0}
 
     def connect(self):
         engine = self

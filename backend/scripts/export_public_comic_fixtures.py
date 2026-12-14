@@ -147,38 +147,38 @@ def comic_block(kind):
 
 def detail(kind):
     return PublicItemDetailOut.model_validate(
-        dict(
-            id=IDS[kind],
-            type="comic",
-            title=TITLES[kind],
-            year=2020,
-            creator="Fixture Press",
-            cover_url=None,
-            status="active",
-            rating=None,
-            favorite=False,
-            finished_at=None,
-            genres=[],
-            tags=[],
-            community_score=None,
-            platforms=[],
-            created_at="2026-01-01T00:00:00Z",
-            wanted=False,
-            release_date=None,
-            platform=None,
-            physical_format=None,
-            disc_format=None,
-            completeness=None,
-            time_to_beat_hours=None,
-            pinned=False,
-            description="An invented comic for the test fixture.",
-            community_votes=None,
-            started_at=None,
-            similar_in_collection=[],
-            themes=[],
-            time_to_beat=None,
-            comic=comic_block(kind).model_dump(mode="json"),
-        )
+        {
+            "id": IDS[kind],
+            "type": "comic",
+            "title": TITLES[kind],
+            "year": 2020,
+            "creator": "Fixture Press",
+            "cover_url": None,
+            "status": "active",
+            "rating": None,
+            "favorite": False,
+            "finished_at": None,
+            "genres": [],
+            "tags": [],
+            "community_score": None,
+            "platforms": [],
+            "created_at": "2026-01-01T00:00:00Z",
+            "wanted": False,
+            "release_date": None,
+            "platform": None,
+            "physical_format": None,
+            "disc_format": None,
+            "completeness": None,
+            "time_to_beat_hours": None,
+            "pinned": False,
+            "description": "An invented comic for the test fixture.",
+            "community_votes": None,
+            "started_at": None,
+            "similar_in_collection": [],
+            "themes": [],
+            "time_to_beat": None,
+            "comic": comic_block(kind).model_dump(mode="json"),
+        }
     )
 
 
@@ -254,22 +254,22 @@ for kind in IDS:
 write(
     "public-comic-wall-both.json",
     PublicWall.model_validate(
-        dict(
-            series_title=TITLES["both"],
-            publisher="Fixture Press",
-            issues=[
-                dict(
-                    number=n,
-                    owned=n <= 4,
-                    read=n <= 2,
-                    name=None,
-                    store_date="2020-01-01",
-                    cover_url=None,
-                )
+        {
+            "series_title": TITLES["both"],
+            "publisher": "Fixture Press",
+            "issues": [
+                {
+                    "number": n,
+                    "owned": n <= 4,
+                    "read": n <= 2,
+                    "name": None,
+                    "store_date": "2020-01-01",
+                    "cover_url": None,
+                }
                 for n in range(1, 9)
             ],
-            editions=[],
-        )
+            "editions": [],
+        }
     ),
 )
 
@@ -283,30 +283,30 @@ def issue_page(kind, number, books, *, state="owned"):
         if v.item_id is None:
             v.item_id = item.id
     return PublicIssuePage.model_validate(
-        dict(
-            series_id=IDS[kind],
-            series_title=TITLES[kind],
-            publisher="Fixture Press",
-            number=number,
-            name="First Light" if number == 1 else None,
-            store_date="2020-01-08",
-            cover_date="2020-03-01",
-            cover_url=None,
-            large_url=None,
-            description=["An invented issue for the test fixture."],
-            state=state,
-            owned=True,
-            read=False,
-            held_single=held_single(item, number),
-            also_in=[
+        {
+            "series_id": IDS[kind],
+            "series_title": TITLES[kind],
+            "publisher": "Fixture Press",
+            "number": number,
+            "name": "First Light" if number == 1 else None,
+            "store_date": "2020-01-08",
+            "cover_date": "2020-03-01",
+            "cover_url": None,
+            "large_url": None,
+            "description": ["An invented issue for the test fixture."],
+            "state": state,
+            "owned": True,
+            "read": False,
+            "held_single": held_single(item, number),
+            "also_in": [
                 a.model_dump()
                 for a in also_in_rows(item.id, {v.id: (v, t) for v, t in books})
             ],
-            released=8 if LOOSE[kind] else 3,
-            ongoing=bool(LOOSE[kind]),
-            neighbours=[dict(number=number, cover_url=None, state=state)],
-            source_url="https://comicvine.gamespot.com/",
-        )
+            "released": 8 if LOOSE[kind] else 3,
+            "ongoing": bool(LOOSE[kind]),
+            "neighbours": [{"number": number, "cover_url": None, "state": state}],
+            "source_url": "https://comicvine.gamespot.com/",
+        }
     )
 
 

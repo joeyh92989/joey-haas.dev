@@ -139,7 +139,7 @@ def create_shelf_lists_router(factory: async_sessionmaker[AsyncSession]) -> APIR
                 ShelfListEntry.list_id
             )
         )
-        return {list_id: count for list_id, count in rows}
+        return {list_id: count for list_id, count in rows}  # noqa: C416 -- a Result has keys(); dict(rows) would read it as a mapping
 
     def _out(row: ShelfList, count: int) -> ListOut:
         return ListOut(

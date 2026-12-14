@@ -521,9 +521,12 @@ def page_title(page: str) -> str | None:
     """`og:title`, else `<title>`, as plain text."""
     for tag in _META.findall(page):
         attrs = {k.lower(): v[1:-1] for k, v in _ATTR.findall(tag)}
-        if attrs.get("property", "").lower() == "og:title" and attrs.get("content"):
-            if title := _text(attrs["content"], 200):
-                return title
+        if (
+            attrs.get("property", "").lower() == "og:title"
+            and attrs.get("content")
+            and (title := _text(attrs["content"], 200))
+        ):
+            return title
     match = _TITLE.search(page)
     return _text(match.group(1), 200) if match else None
 
@@ -686,13 +689,16 @@ class Fetcher:
         home = urlsplit(url).hostname or ""
         for _ in range(MAX_REDIRECTS + 1):
             host = await check_url(url, self.resolver)
-            if own_site and urlsplit(url).path != "/robots.txt":
-                if not allowed(await self._robots_of(host), url):
-                    raise LinkError(
-                        "robots",
-                        f"{host} asks programs not to read that page "
-                        "(robots.txt); the link is kept as typed",
-                    )
+            if (
+                own_site
+                and urlsplit(url).path != "/robots.txt"
+                and not allowed(await self._robots_of(host), url)
+            ):
+                raise LinkError(
+                    "robots",
+                    f"{host} asks programs not to read that page "
+                    "(robots.txt); the link is kept as typed",
+                )
             if self.throttle is not None:
                 await self.throttle.wait(host)
             answer = await self._once(url, accept)
@@ -809,7 +815,7 @@ async def resolve(url: str, *, fetcher: Fetcher | None = None) -> Resolution:
         return Resolution(
             url, code="timeout", message="The store took too long; the link is kept"
         )
-    except Exception as error:  # noqa: BLE001  one odd link must never fail a paste
+    except Exception as error:
         # Host and exception type only: the path, the query and the exception's
         # own message can all carry the link's token.
         logger.warning(

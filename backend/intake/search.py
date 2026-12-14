@@ -93,7 +93,7 @@ async def search_area(
                 tuple_(Item.external_source, Item.external_id).in_(keys)
             )
         )
-        owned = {(source, eid): str(item_id) for item_id, source, eid in found.all()}
+        owned = {(source, eid): str(item_id) for item_id, source, eid in found.all()}  # pyright: ignore[reportAssignmentType]
     for row in results:
         row["owned_item_id"] = owned.get((row["external_source"], row["external_id"]))
     return {"results": results, "sources": sources}

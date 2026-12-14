@@ -315,7 +315,7 @@ async def already_held_many(
     """`already_held` for several entries in one query, keyed as `wants` is
     (every key is in the answer, None when nothing is held)."""
     keys = {key: _held_key(*want) for key, want in wants.items()}
-    out: dict[Any, dict[str, str] | None] = {key: None for key in wants}
+    out: dict[Any, dict[str, str] | None] = dict.fromkeys(wants)
     titles = {k[0] for k in keys.values() if k is not None}
     if not titles:
         return out

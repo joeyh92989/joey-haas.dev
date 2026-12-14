@@ -58,34 +58,34 @@ TODAY = NOW.date()
 
 
 def item(id: str, **fields) -> PickerItem:
-    base = dict(
-        id=id,
-        title=id.title(),
-        type="game",
-        status="backlog",
-        owned=True,
-        rating=None,
-        favorite=False,
-        pinned=False,
-        external_id=None,
-        year=None,
-        cover_url=None,
-        platform_id=None,
-        platform=None,
-        creator=None,
-        genres=(),
-        themes=(),
-        keywords=(),
-        game_modes=(),
-        player_perspectives=(),
-        similar_games=(),
-        community_score=None,
-        time_to_beat_hours=None,
-        release_date=None,
-        acquired_at=None,
-        started_at=None,
-        finished_at=None,
-    )
+    base = {
+        "id": id,
+        "title": id.title(),
+        "type": "game",
+        "status": "backlog",
+        "owned": True,
+        "rating": None,
+        "favorite": False,
+        "pinned": False,
+        "external_id": None,
+        "year": None,
+        "cover_url": None,
+        "platform_id": None,
+        "platform": None,
+        "creator": None,
+        "genres": (),
+        "themes": (),
+        "keywords": (),
+        "game_modes": (),
+        "player_perspectives": (),
+        "similar_games": (),
+        "community_score": None,
+        "time_to_beat_hours": None,
+        "release_date": None,
+        "acquired_at": None,
+        "started_at": None,
+        "finished_at": None,
+    }
     merged = {**base, **fields}
     # The engine reads facets from source tags, as to_picker_item builds them;
     # a fixture that names genres, themes or keywords gets the matching tags.
@@ -378,7 +378,7 @@ def test_acquired_dates_carry_information_once_they_span_90_days():
         item("a", acquired_at=start),
         item("b", acquired_at=start + timedelta(days=89)),
     ]
-    spread_90 = spread_89 + [item("c", acquired_at=start + timedelta(days=90))]
+    spread_90 = [*spread_89, item("c", acquired_at=start + timedelta(days=90))]
     assert acquired_dates_informative(spread_89) is False
     assert acquired_dates_informative(spread_90) is True
 
@@ -700,13 +700,14 @@ def test_the_third_slot_becomes_waited_longest_once_acquired_dates_spread():
 
 
 def test_a_stalled_game_in_progress_takes_the_third_slot():
-    games = shelf() + [
+    games = [
+        *shelf(),
         item(
             "stalled",
             title="Stalled",
             status="active",
             started_at=TODAY - timedelta(days=90),
-        )
+        ),
     ]
     third = recommend(games, [], PickRequest(), NOW, random.Random(1)).picks[2]
     assert third.slot == "pick_it_back_up"
@@ -715,14 +716,15 @@ def test_a_stalled_game_in_progress_takes_the_third_slot():
 
 
 def test_a_fresh_replay_of_an_old_game_is_not_stalled():
-    games = shelf() + [
+    games = [
+        *shelf(),
         item(
             "replay",
             title="Replay",
             status="active",
             started_at=TODAY - timedelta(days=700),
             run_started_on=TODAY - timedelta(days=1),
-        )
+        ),
     ]
     picks = recommend(games, [], PickRequest(), NOW, random.Random(1)).picks
     assert all(pick.slot != "pick_it_back_up" for pick in picks)
@@ -731,12 +733,13 @@ def test_a_fresh_replay_of_an_old_game_is_not_stalled():
 def test_a_game_in_progress_recently_shown_is_not_stalled():
     stalled = item("stalled", status="active", started_at=TODAY - timedelta(days=90))
     events = [PickerEvent("stalled", "shown", NOW - timedelta(days=3))]
-    third = recommend(shelf() + [stalled], events, PickRequest(), NOW, random.Random(1))
+    third = recommend([*shelf(), stalled], events, PickRequest(), NOW, random.Random(1))
     assert third.picks[2].slot != "pick_it_back_up"
 
 
 def test_a_paused_game_takes_pick_it_back_up_before_a_stalled_one():
-    games = shelf() + [
+    games = [
+        *shelf(),
         item("stalled", status="active", started_at=TODAY - timedelta(days=90)),
         item(
             "light",
@@ -927,7 +930,8 @@ def pace_shelf(finished_days_ago: int | None = 3) -> list[PickerItem]:
 
 
 def test_the_last_finish_is_the_latest_finished_at():
-    games = pace_shelf() + [
+    games = [
+        *pace_shelf(),
         item("older", status="finished", finished_at=TODAY - timedelta(days=90)),
         item("undated", status="finished"),
     ]
@@ -1050,14 +1054,14 @@ def test_diversity_relaxes_when_every_candidate_shares_a_lead():
 
 
 def comic(id_: str, **fields) -> PickerItem:
-    base = dict(
-        type="comic",
-        source="comicvine",
-        tags=(("concepts", "Time Travel"),),
-        issues_owned_count=10,
-        issues_read=2,
-        issues_span=10,
-    )
+    base = {
+        "type": "comic",
+        "source": "comicvine",
+        "tags": (("concepts", "Time Travel"),),
+        "issues_owned_count": 10,
+        "issues_read": 2,
+        "issues_span": 10,
+    }
     return item(id_, **{**base, **fields})
 
 

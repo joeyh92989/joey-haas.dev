@@ -1,7 +1,7 @@
 """Closet product storage (#393): store colour, colour source, size, the
 purchase date and the `garment_products` side table."""
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -35,7 +35,7 @@ async def test_a_product_row_round_trips_and_cascades(sessionmaker_for_test):
                 title="Oxford",
                 price=Decimal("48.50"),
                 snapshot={"sizes": ["M"]},
-                fetched_at=datetime(2026, 11, 1, tzinfo=timezone.utc),
+                fetched_at=datetime(2026, 11, 1, tzinfo=UTC),
             )
         )
         await session.commit()

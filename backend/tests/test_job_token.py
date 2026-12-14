@@ -127,7 +127,7 @@ async def real_client():
 
 
 async def test_the_whitelist_is_exactly_the_nightly_routes():
-    assert JOB_ROUTES == frozenset(EXPECTED)
+    assert frozenset(EXPECTED) == JOB_ROUTES
 
 
 async def test_every_whitelisted_route_exists_on_the_real_routers():
@@ -151,7 +151,7 @@ async def test_every_whitelisted_route_exists_on_the_real_routers():
         for path, operations in app.openapi()["paths"].items()
         for method in operations
     }
-    assert JOB_ROUTES <= real
+    assert real >= JOB_ROUTES
 
 
 @pytest.mark.parametrize(("method", "path"), sorted(EXPECTED))

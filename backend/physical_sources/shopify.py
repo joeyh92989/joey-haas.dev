@@ -220,7 +220,7 @@ def parse_product_page(html: str) -> PageFacts:
             name = raw_name
         value, precision, _ = parse_release(name)
         if value is not None and (earliest is None or value < earliest[0]):
-            earliest = (value, precision, name.strip())
+            earliest = (value, precision, name.strip())  # pyright: ignore[reportAssignmentType]
     if earliest is None:
         return PageFacts(key_card, None, None, None)
     value, precision, name = earliest
@@ -348,7 +348,8 @@ async def list_products(
             handles_of.setdefault(key, set()).add(handle)
 
     rows: list[StoreProduct] = []
-    today = today or date.today()
+    # The host's calendar day is the contract; an aware date could shift it.
+    today = today or date.today()  # noqa: DTZ011
     for key, product in found.items():
         try:
             exploded = explode(product, config, handles_of[key])

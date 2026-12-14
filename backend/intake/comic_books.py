@@ -182,7 +182,7 @@ def typed_books(payload: dict[str, Any] | None) -> list[dict[str, Any]]:
         low, high = row.get("from"), row.get("to")
         if not all(isinstance(n, int) and not isinstance(n, bool) for n in (low, high)):
             raise BookEditError(f"{label}: collects needs two issue numbers.", "books")
-        if not (1 <= low <= MAX_ISSUE and 1 <= high <= MAX_ISSUE):
+        if not (1 <= low <= MAX_ISSUE and 1 <= high <= MAX_ISSUE):  # pyright: ignore[reportOperatorIssue]
             raise BookEditError(
                 f"{label}: issue numbers run 1 to {MAX_ISSUE}.", "books"
             )

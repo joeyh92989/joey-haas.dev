@@ -17,6 +17,7 @@ Not a test module (no `test_` prefix), so pytest does not collect it.
 """
 
 import asyncio
+import contextlib
 import hashlib
 import os
 import re
@@ -128,10 +129,9 @@ async def _create_if_missing(url: str) -> None:
             "SELECT 1 FROM pg_database WHERE datname = $1", name
         )
         if not exists:
-            try:
+            # Created by a run that started a moment earlier.
+            with contextlib.suppress(asyncpg.DuplicateDatabaseError):
                 await connection.execute(f'CREATE DATABASE "{name}"')
-            except asyncpg.DuplicateDatabaseError:
-                pass  # created by a run that started a moment earlier
     finally:
         await connection.close()
 
@@ -153,7 +153,7 @@ def ensure_database(url: str) -> None:
         asyncio.run(_create_if_missing(url))
     except (OSError, TimeoutError):
         return
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:
         warnings.warn(
             f"could not create the test database {url!r}: {error!r}", stacklevel=2
         )

@@ -222,12 +222,11 @@ async def test_no_model_is_built_or_asked(sessionmaker_for_test):
 async def test_it_answers_while_the_job_lock_is_held(sessionmaker_for_test):
     await seed(sessionmaker_for_test)
     lock = asyncio.Lock()
-    async with lock:
-        async with read_client(sessionmaker_for_test, lock=lock) as client:
-            response = await get(client, low=30, high=50)
-            busy = await client.post(
-                "/api/closet/week/plan", json={"start": iso(0), "days": 1}
-            )
+    async with lock, read_client(sessionmaker_for_test, lock=lock) as client:
+        response = await get(client, low=30, high=50)
+        busy = await client.post(
+            "/api/closet/week/plan", json={"start": iso(0), "days": 1}
+        )
     assert response.status_code == 200
     assert busy.status_code == 409  # the lock really was held
 

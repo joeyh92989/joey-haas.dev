@@ -59,21 +59,21 @@ def igdb_row(igdb_id, name, year=2021):
 
 
 def listing(key, **extra):
-    fields = dict(
-        store="super_rare",
-        store_product_id=key,
-        variant_id=key,
-        handle=key.replace(" ", "-"),
-        url="https://example.test/x",
-        region="EUR",
-        title=key,
-        title_normalized=key,
-        platform_id=130,
-        platform="Nintendo Switch",
-        is_game=True,
-        currency="GBP",
-        availability="in_stock",
-    )
+    fields = {
+        "store": "super_rare",
+        "store_product_id": key,
+        "variant_id": key,
+        "handle": key.replace(" ", "-"),
+        "url": "https://example.test/x",
+        "region": "EUR",
+        "title": key,
+        "title_normalized": key,
+        "platform_id": 130,
+        "platform": "Nintendo Switch",
+        "is_game": True,
+        "currency": "GBP",
+        "availability": "in_stock",
+    }
     return StoreListing(**{**fields, **extra})
 
 

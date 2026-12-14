@@ -20,6 +20,7 @@ call time so a test can freeze it.
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import AsyncIterator
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -72,7 +73,7 @@ def band_for(low: float) -> str:
     edges = [below for below, _ in closet.LAYER_RULES]
     if low < edges[0]:
         return f"under {edges[0]}"
-    for lo, hi in zip(edges, edges[1:], strict=False):
+    for lo, hi in itertools.pairwise(edges):
         if low < hi:
             return f"{lo}-{hi - 1}"
     return f"{edges[-1]}+"

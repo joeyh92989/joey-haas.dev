@@ -171,7 +171,7 @@ async def test_public_lists_skip_private_lists_and_private_items(
         ("Two", True, "http://c/2"),
         ("Three", True, None),
     )
-    one, hidden, two, three = ids
+    one, _hidden, two, three = ids
     async with client_for(sessionmaker_for_test) as client:
         await _list(client, ids, notes={two: "the best"}, title="Ranked")
         await _list(client, [one], public=False, title="Secret")

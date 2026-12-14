@@ -211,7 +211,7 @@ def test_the_inputs_are_never_mutated():
 
 
 def test_cartridge_only_platforms_are_n64_and_switch():
-    assert CARTRIDGE_ONLY_PLATFORMS == frozenset({4, 130})
+    assert frozenset({4, 130}) == CARTRIDGE_ONLY_PLATFORMS
 
 
 @pytest.mark.parametrize("source", ["manual", "cart_id", "photo"])

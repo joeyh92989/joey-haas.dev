@@ -385,7 +385,7 @@ async def test_refresh_one_keeps_the_owners_fields(sessionmaker_for_test):
     assert row.title == "Saga (my title)"
     assert row.issues_owned == "1-54"
     assert row.source_metadata["fetched_on"] == "2026-11-06"
-    assert "publisher" in row.source_metadata
+    assert "publisher" in row.source_metadata  # pyright: ignore[reportOperatorIssue]
 
 
 async def test_refresh_metadata_keeps_the_issue_snapshot(sessionmaker_for_test):

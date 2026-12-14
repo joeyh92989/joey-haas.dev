@@ -13,13 +13,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-import probe_comicvine_issues as probe  # noqa: E402
+import probe_comicvine_issues as probe
 
 
 def test_filter_held_needs_every_row_in_the_volume():
     rows = [{"volume": {"id": 7}}, {"volume": {"id": 7}}]
     assert probe.filter_held({"results": rows}, 7) is True
-    assert probe.filter_held({"results": rows + [{"volume": {"id": 8}}]}, 7) is False
+    assert probe.filter_held({"results": [*rows, {"volume": {"id": 8}}]}, 7) is False
     assert probe.filter_held({"results": []}, 7) is False
 
 

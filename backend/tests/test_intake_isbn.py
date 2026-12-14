@@ -27,16 +27,16 @@ SAGA = "9781607066019"
 
 
 def _book(**over) -> openlibrary.IsbnBook:
-    fields = dict(
-        isbn=SAGA,
-        title="Saga",
-        subtitle="Volume One",
-        volume_number=1,
-        publisher="Image Comics",
-        year=2012,
-        pages=160,
-        cover_url="https://covers.openlibrary.org/b/id/12679639-M.jpg",
-    )
+    fields = {
+        "isbn": SAGA,
+        "title": "Saga",
+        "subtitle": "Volume One",
+        "volume_number": 1,
+        "publisher": "Image Comics",
+        "year": 2012,
+        "pages": 160,
+        "cover_url": "https://covers.openlibrary.org/b/id/12679639-M.jpg",
+    }
     return openlibrary.IsbnBook(**{**fields, **over})
 
 

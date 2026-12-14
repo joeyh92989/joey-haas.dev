@@ -588,7 +588,7 @@ def attribute_journal(
                 for run in runs
                 if run.started_on is not None
                 and run.started_on <= played_on
-                and (ends[run.number] is None or played_on <= ends[run.number])
+                and (ends[run.number] is None or played_on <= ends[run.number])  # pyright: ignore[reportOperatorIssue]
             ),
             fallback,
         )

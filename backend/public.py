@@ -96,7 +96,8 @@ REFRESH_SOURCES = (*STORES, registry.SOURCE, tracker.SOURCE, registry_switch1.SO
 # `time_to_beat` is read on the list only to derive time_to_beat_hours; the
 # object itself is published on the detail page alone.
 PUBLIC_METADATA_FIELDS = ("genres", "community_score", "platforms", "time_to_beat")
-PUBLIC_DETAIL_METADATA_FIELDS = PUBLIC_METADATA_FIELDS + (
+PUBLIC_DETAIL_METADATA_FIELDS = (
+    *PUBLIC_METADATA_FIELDS,
     "description",
     "community_votes",
     "themes",
@@ -365,7 +366,7 @@ async def _last_played(session: AsyncSession, *where) -> LastPlayed:
         .where(*where)
         .group_by(PlaySession.item_id)
     )
-    return {item_id: played_on for item_id, played_on in rows}
+    return {item_id: played_on for item_id, played_on in rows}  # noqa: C416 -- a Result has keys(); dict(rows) would read it as a mapping
 
 
 def _list_fields(
@@ -940,7 +941,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
         private keys both 404: a 403 would confirm that a private row exists
         at that key.
         """
-        item_id = await _resolve_key(session, item_id)
+        item_id = await _resolve_key(session, item_id)  # pyright: ignore[reportAssignmentType]
         if item_id is None:
             raise HTTPException(status_code=404, detail="Not found")
         item = await session.scalar(

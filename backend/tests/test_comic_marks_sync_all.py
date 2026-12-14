@@ -59,12 +59,12 @@ async def test_sync_marks_marks_every_comic_and_is_idempotent(
     await sync_all_marks(sessionmaker_for_test)
     first = await _all_marks(sessionmaker_for_test)
 
-    assert await marks(sessionmaker_for_test, waterworld.id) == {
-        n: (True, False, False) for n in (1, 2, 3, 4)
-    }
-    assert await marks(sessionmaker_for_test, trades.id) == {
-        n: (True, False, False) for n in (1, 2, 3)
-    }
+    assert await marks(sessionmaker_for_test, waterworld.id) == dict.fromkeys(
+        (1, 2, 3, 4), (True, False, False)
+    )
+    assert await marks(sessionmaker_for_test, trades.id) == dict.fromkeys(
+        (1, 2, 3), (True, False, False)
+    )
     assert await marks(sessionmaker_for_test, reading.id) == {
         1: (True, True, False),
         2: (True, True, False),

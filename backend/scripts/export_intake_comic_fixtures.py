@@ -22,14 +22,14 @@ from intake.volume_plan import book_plan, preview
 OUT = str(Path(__file__).resolve().parents[2] / "frontend/e2e/fixtures/api") + "/"
 SAGA = "11111111-1111-1111-1111-111111111111"
 VOL = "aaaaaaaa-0000-0000-0000-000000000002"
-MATCH = dict(
-    external_source="comicvine",
-    external_id="4050-1",
-    title="Saga",
-    year=2012,
-    publisher="Image",
-    issue_count=66,
-)
+MATCH = {
+    "external_source": "comicvine",
+    "external_id": "4050-1",
+    "title": "Saga",
+    "year": 2012,
+    "publisher": "Image",
+    "issue_count": 66,
+}
 
 
 def entry(n, payload, *, matched=True, on_title=True, held=None, note=None):
@@ -100,65 +100,70 @@ entries = [
     ),
 ]
 sitting = SittingOut.model_validate(
-    dict(
-        id="s1",
-        area="shelf",
-        kind="comic",
-        label="Box one",
-        step="check",
-        photos=[
-            dict(id=e["photo_id"], state="read", filename=f"{e['id']}.jpg", error=None)
+    {
+        "id": "s1",
+        "area": "shelf",
+        "kind": "comic",
+        "label": "Box one",
+        "step": "check",
+        "photos": [
+            {
+                "id": e["photo_id"],
+                "state": "read",
+                "filename": f"{e['id']}.jpg",
+                "error": None,
+            }
             for e in entries
         ],
-        entries=entries,
-    )
+        "entries": entries,
+    }
 )
 
 commit = CommitOut.model_validate(
-    dict(
-        series_new=[],
-        added=3,
-        already_owned=0,
-        issues_added=0,
-        series_grew=[],
-        skipped_kept=0,
-        photos_empty=0,
-        photos_waiting=0,
-        images_missing=0,
-        file_import=None,
-        refused=[],
-        created=[SAGA],
-        volumes_new=[
-            dict(
-                id=VOL,
-                slug="vol-2",
-                label="Saga Book Two",
-                kind="hardcover",
-                line_number=2,
-                title="Saga",
-                title_id=SAGA,
-                title_created=False,
-            ),
-            dict(
-                id="aaaaaaaa-0000-0000-0000-000000000009",
-                slug="vol-1",
-                label="Hidden Run",
-                kind="ogn",
-                line_number=None,
-                title="Hidden Run",
-                title_id="22222222-2222-2222-2222-222222222222",
-                title_created=True,
-            ),
+    {
+        "series_new": [],
+        "added": 3,
+        "already_owned": 0,
+        "issues_added": 0,
+        "series_grew": [],
+        "skipped_kept": 0,
+        "photos_empty": 0,
+        "photos_waiting": 0,
+        "images_missing": 0,
+        "file_import": None,
+        "refused": [],
+        "created": [SAGA],
+        "volumes_new": [
+            {
+                "id": VOL,
+                "slug": "vol-2",
+                "label": "Saga Book Two",
+                "kind": "hardcover",
+                "line_number": 2,
+                "title": "Saga",
+                "title_id": SAGA,
+                "title_created": False,
+            },
+            {
+                "id": "aaaaaaaa-0000-0000-0000-000000000009",
+                "slug": "vol-1",
+                "label": "Hidden Run",
+                "kind": "ogn",
+                "line_number": None,
+                "title": "Hidden Run",
+                "title_id": "22222222-2222-2222-2222-222222222222",
+                "title_created": True,
+            },
         ],
-        titles_created=[
-            dict(id="22222222-2222-2222-2222-222222222222", title="Hidden Run")
+        "titles_created": [
+            {"id": "22222222-2222-2222-2222-222222222222", "title": "Hidden Run"}
         ],
-    )
+    }
 )
 
 
 def w(name, model):
-    open(OUT + name, "w").write(
+    Path(OUT + name).write_text(
         json.dumps(json.loads(model.model_dump_json()), indent=2) + "\n"
     )
 

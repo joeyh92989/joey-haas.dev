@@ -336,7 +336,7 @@ def create_recommendations_router(
             ],
             batch_id,
         )
-        counts = {section: 0 for section in SECTIONS}
+        counts = dict.fromkeys(SECTIONS, 0)
         for suggestion in suggestions:
             counts[suggestion.section] += 1
         logger.info("radar generated %s (batch %s)", counts, batch_id)
