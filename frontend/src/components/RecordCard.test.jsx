@@ -2,7 +2,7 @@ import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import CatalogueNumber from './CatalogueNumber.jsx'
-import { CARD_SHELL } from './ui/card-classes.js'
+import { CARD_SHELL } from './ui/cardClasses.js'
 import RecordCard from './RecordCard.jsx'
 import StatusMark from './StatusMark.jsx'
 

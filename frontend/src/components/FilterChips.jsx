@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Button } from './ui/button.jsx'
 import { cn } from '../lib/utils.js'
-import { CHIP_ROWS, CTL_LABEL, CTL_ROW, PRESSED_FILL } from './shelf-classes.js'
+import { CHIP_ROWS, CTL_LABEL, CTL_ROW, PRESSED_FILL } from './shelfClasses.js'
 import { CHIP_COUNT, CHIP_TAP } from './chipClasses.js'
 
 // A labelled single-select row's chips are underline tabs (#532): no pill, the

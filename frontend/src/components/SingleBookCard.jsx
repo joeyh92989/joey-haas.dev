@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { PANEL_HEAD } from './detail-classes.js'
+import { PANEL_HEAD } from './detailClasses.js'
 import { spine } from '../content/spine.js'
 import { volumePath } from '../lib/spinePaths.js'
 import CoverImage from './CoverImage.jsx'

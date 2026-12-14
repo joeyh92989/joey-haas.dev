@@ -7,7 +7,7 @@ import {
   ITEM_STATUS_CONTROL,
   REGISTRY_LINE,
 } from '../components/adminPageClasses.js'
-import { ITEM_PLAYTHROUGHS } from '../components/detail-classes.js'
+import { ITEM_PLAYTHROUGHS } from '../components/detailClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
@@ -46,7 +46,7 @@ import {
   SMALL,
   TEXTAREA,
 } from '../components/adminDataClasses.js'
-import { TEXT_LINK } from '../components/detail-classes.js'
+import { TEXT_LINK } from '../components/detailClasses.js'
 import { itemPath } from '../lib/spinePaths.js'
 
 // A comic has its own page (`AdminComic`), so it is not offered here.

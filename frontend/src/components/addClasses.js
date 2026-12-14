@@ -7,6 +7,7 @@ import {
   textarea,
 } from './closetClasses.js'
 import { CHECKBOX } from './adminShelfClasses.js'
+import { PHONE_LINK } from './sharedClasses.js'
 import { cn } from '../lib/utils.js'
 
 // The Add, sitting, Discover, Radar and Pull list pages' controls (#535,
@@ -75,5 +76,4 @@ export function headBtn(kind = 'primary') {
 }
 
 /** A text link that is a target on a phone (Needs match). */
-export const PHONE_LINK =
-  'max-[700px]:inline-flex tap-phone max-[700px]:items-center'
+export { PHONE_LINK }

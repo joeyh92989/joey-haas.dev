@@ -4,6 +4,7 @@
  * `check-entry-chunk` fails a public route that loads an admin class module.
  * Utilities, written out whole.
  */
+import { PHONE_LINK } from './sharedClasses.js'
 
 const RING = 'focus-ring'
 
@@ -94,7 +95,7 @@ export const MATCH =
   'grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-md border border-border bg-card p-3'
 export const MATCH_TITLE =
   'm-0 leading-snug font-medium text-foreground [overflow-wrap:anywhere]'
-export const MATCH_LINK = `underline decoration-1 underline-offset-[0.18em] hover:no-underline ${RING} max-[700px]:inline-flex tap-phone max-[700px]:items-center`
+export const MATCH_LINK = `underline decoration-1 underline-offset-[0.18em] hover:no-underline ${RING} ${PHONE_LINK}`
 export const MATCH_FACTS =
   'block text-[0.8125rem] font-normal text-muted-foreground'
 export const MATCH_WHY =

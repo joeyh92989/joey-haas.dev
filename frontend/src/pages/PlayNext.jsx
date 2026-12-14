@@ -13,7 +13,7 @@ import LoadState from '../components/LoadState.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { EMPTY } from '../content/emptyStates.js'
 import { CHIP, CHIP_COUNT } from '../components/chipClasses.js'
-import { CTL_LABEL, CTL_ROW } from '../components/shelf-classes.js'
+import { CTL_LABEL, CTL_ROW } from '../components/shelfClasses.js'
 import {
   PICK_ACTIONS,
   PICK_BODY,

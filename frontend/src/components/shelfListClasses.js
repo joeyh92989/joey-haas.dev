@@ -3,6 +3,7 @@
  * cards and the list page's ranked rows. Utilities, so the stylesheet emits
  * only what is written here.
  */
+import { PHONE_LINK } from './sharedClasses.js'
 
 /** The index's column of cards. */
 export const LISTS_COLUMN = 'm-0 mt-6 grid list-none gap-4 p-0'
@@ -15,8 +16,7 @@ export const LIST_CARD_TITLE =
   'm-0 font-heading text-[1.25rem] leading-snug [overflow-wrap:anywhere]'
 
 /** The title link: underlined like a link in text, with the shelf's accent. */
-export const LIST_LINK =
-  'text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 hover:no-underline max-[700px]:inline-flex tap-phone max-[700px]:items-center'
+export const LIST_LINK = `text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 hover:no-underline ${PHONE_LINK}`
 
 export const LIST_CARD_TEXT = 'min-w-0'
 

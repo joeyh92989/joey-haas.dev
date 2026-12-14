@@ -6,16 +6,16 @@ import { describe, expect, it } from 'vitest'
 
 // Now.jsx is in the entry chunk and draws PosterCard in a PosterGrid, so
 // everything those two reach must stay free of `cn`, `ui/*` (but the
-// -variants and -classes files) and Base UI (#532). designConsistency.test.js
+// -variants and *Classes files) and Base UI (#532). designConsistency.test.js
 // holds the page files to the same rule; this holds the shelf pieces.
 const HERE = dirname(fileURLToPath(import.meta.url))
 const BANNED =
-  /lib\/utils(\.js)?['"]|from ['"]cn['"]|\/ui\/(?![\w-]*-(variants|classes)\.js['"])[\w-]+(\.jsx?)?['"]|@base-ui|\bcn\(/
+  /lib\/utils(\.js)?['"]|from ['"]cn['"]|\/ui\/(?![\w-]*(-variants|Classes)\.js['"])[\w-]+(\.jsx?)?['"]|@base-ui|\bcn\(/
 
 const EAGER_SHELF = [
   'PosterCard.jsx',
   'PosterGrid.jsx',
-  'shelf-classes.js',
+  'shelfClasses.js',
   'RecordCard.jsx',
   'StatusMark.jsx',
   'CatalogueNumber.jsx',

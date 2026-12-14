@@ -1,7 +1,7 @@
 import { tagGroupsOf, tagPicker } from '../content/tags.js'
 import { toggleTag } from '../lib/tags.js'
 import { MUTED, chipBtn } from './adminDataClasses.js'
-import { CTL_LABEL, CTL_ROW_WIDE } from './shelf-classes.js'
+import { CTL_LABEL, CTL_ROW_WIDE } from './shelfClasses.js'
 import { COMIC_HINT, TAG_PICKER } from './comicAdminClasses.js'
 
 /**

@@ -197,7 +197,7 @@ describe('shared component rules', () => {
   // import either. Only direct imports are checked here; the built entry
   // chunk is checked by scripts/check-entry-chunk.mjs after `npm run build`.
   const EAGER_BANNED =
-    /lib\/utils(\.js)?['"]|from ['"]cn['"]|\/ui\/(?![\w-]*-(variants|classes)\.js['"])[\w-]+(\.jsx?)?['"]|@base-ui|\bcn\(/
+    /lib\/utils(\.js)?['"]|from ['"]cn['"]|\/ui\/(?![\w-]*(-variants|Classes)\.js['"])[\w-]+(\.jsx?)?['"]|@base-ui|\bcn\(/
   const EAGER_FILES = [
     'components/SiteMast.jsx',
     'components/SearchButton.jsx',
@@ -259,7 +259,7 @@ describe('shared component rules', () => {
     for (const line of [
       "import { cx } from '../lib/cx.js'",
       "import { buttonVariants } from '../components/ui/button-variants.js'",
-      "import { CARD_SHELL } from './ui/card-classes.js'",
+      "import { CARD_SHELL } from './ui/cardClasses.js'",
       "import { badgeVariants } from './ui/badge-variants.js'",
     ]) {
       expect(EAGER_BANNED.test(line), line).toBe(false)

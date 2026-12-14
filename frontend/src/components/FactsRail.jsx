@@ -1,10 +1,10 @@
 import { Link } from 'react-router'
 import { cx } from '../lib/cx.js'
 import { badgeVariants } from './ui/badge-variants.js'
-import { CAPTION, CHIP_GROW, PANEL_HEAD } from './detail-classes.js'
+import { CAPTION, CHIP_GROW, PANEL_HEAD } from './detailClasses.js'
 
 /**
- * PANEL (detail-classes.js) without its bottom margin: the grid spaces it.
+ * PANEL (detailClasses.js) without its bottom margin: the grid spaces it.
  * `m-0` also beats base.css's `section + section` top margin, which would push
  * the rail 2rem below About's top.
  */

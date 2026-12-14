@@ -7,7 +7,7 @@ import {
   SHELF_ACTIONS_HOVER,
   SHELF_ACTIONS_SHEET,
   SHELF_SHEET,
-} from './shelf-classes.js'
+} from './shelfClasses.js'
 
 /**
  * The frame around an admin card's controls, shared by the Games and Comics

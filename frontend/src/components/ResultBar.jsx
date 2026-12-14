@@ -1,5 +1,5 @@
 import { spine } from '../content/spine.js'
-import { RESULTBAR } from './shelf-classes.js'
+import { RESULTBAR } from './shelfClasses.js'
 import { Button } from './ui/button.jsx'
 
 const copy = spine.shelf

@@ -1,6 +1,7 @@
 import { cn } from '../lib/utils.js'
 import { buttonVariants } from './ui/button-variants.js'
-import { PRESSED_FILL } from './shelf-classes.js'
+import { PRESSED_FILL } from './shelfClasses.js'
+import { PHONE_TARGET } from './sharedClasses.js'
 
 // Class strings for the admin Games and Comics lists (#532, slice b), the
 // controls the shared shelf pieces do not draw. Everything comes from the
@@ -12,7 +13,7 @@ import { PRESSED_FILL } from './shelf-classes.js'
 // only: `cn` and Base UI stay out of the entry chunk.
 
 /** Phone tap target: 44px, as the legacy controls had. */
-export const PHONE_TARGET = 'tap-phone'
+export { PHONE_TARGET }
 
 /**
  * Extra classes for a toggle `<Button variant="chip" size="chip">`: the ink

@@ -8,7 +8,7 @@ import {
   CLOSET_TOAST,
   CLOSET_TOAST_ACTS,
 } from '../components/closetReviewClasses.js'
-import { box } from '../components/siteAdminClasses.js'
+import { box } from '../components/adminShellClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { EMPTY } from '../content/emptyStates.js'
 import { apiFetch } from '../lib/api.js'

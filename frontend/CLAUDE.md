@@ -60,9 +60,18 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   `after:` and `before:` decorations; `classSpacing.test.js` bans an arbitrary
   padding, margin or gap that is exactly a `--space-*` step and holds the
   off-scale ones to a per-file count; `classCollisions.test.js` finds every
-  `*Classes.js` and `*-classes.js` module by name. Phone tap targets and the
+  `*Classes.js` module by name. Phone tap targets and the
   focus ring are the `tap-phone`, `tap-tablet` and `focus-ring` utilities
   (`styles/utilities.css`), not repeated strings.
+  Class modules are named `<area>Classes.js` in camelCase, with no `-classes`
+  spelling (#995); `classCollisions.test.js` and `check-entry-chunk.mjs` find
+  them by that suffix, so a differently named file is not scanned. A module
+  holds one area: add a constant to the module that already draws that
+  page rather than a new 10-line file, and put what a public and an admin page
+  both need in `sharedClasses.js`, never an admin module. The same constant
+  name in two modules means two different looks (`PANEL`, `TABLE`, `TH`);
+  say which in its doc line. The paper palette in `styles/print.css` is
+  generated from `tokens.css` (`node scripts/sync-print-tokens.mjs`).
 - `Sheet` is the one modal dialog shell: a native `<dialog>` opened with
   `showModal()`, focus moved in and back out, Escape and a backdrop press
   routed through `onClose`, and `canClose` to refuse a close (sync only). It
@@ -145,7 +154,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   imports them from `ui/`, never from `closetClasses.js`, `adminDataClasses.js` or
   `adminShelfClasses.js`: those are admin modules, and a static import puts them
   in the public chunk (#706, #727, #729) and a text field's look from
-  `ui/field-classes.js`, which `ui/input.jsx` shares. They carry the phone's 44px
+  `ui/fieldClasses.js`, which `ui/input.jsx` shares. They carry the phone's 44px
   targets (#276) as `max-[700px]:min-h-11` themselves, since the legacy `.chip`
   and `.btn.sm` media rule no longer reaches them, and a label over a hidden file
   input takes `FILE_PICK` for its ring (the legacy `.btn-file:focus-within` sits
@@ -180,7 +189,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   link with no Button variant under it: the pill, hover, ring, pressed and
   current states, the phone's 44px target), `CHIP_TAP` and `CHIP_COUNT` (for a
   `Button variant="chip"` and its count), `CHIP_LIST` and `CHIP_LIST_ITEM`;
-  `shelf-classes.js` holds `ATTRIBUTION` and `DISCLOSURE`. The `chip`,
+  `shelfClasses.js` holds `ATTRIBUTION` and `DISCLOSURE`. The `chip`,
   `chip-count`, `chip-list`, `result`, `disclosure` and `attribution` names stay
   on the elements as hooks. The phone step is `[@media(max-width:700px)]:`, not
   `max-[700px]:`, because the old rules were inclusive at 700 and Tailwind's
@@ -202,7 +211,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   `ibtn('danger')` everywhere, and the legacy `.btn` and `.chip` are gone from
   these pages. `adminShelfClasses.js` holds the admin shelf twins' strings.
   The Site pages (#535, slice 3: Analytics) take them
-  from `components/siteAdminClasses.js` (`chipBtn`, and `box`, which is
+  from `components/adminShellClasses.js` (`chipBtn`, and `box`, which is
   `closetCard`), with the same 44px
   targets, and a titled card from `components/SectionCard.jsx` (Card look, `mt-0`
   against the global `section + section` gap, no `overflow`). Utilities sit above
@@ -275,7 +284,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   `ResultBar`, `CoverKey`, `ShowMore`, `JumpNav`, `CappedList` and
   `EmptyState` (the one empty state).
   The shelf cards draw from utilities, with no rule in `index.css` (#536,
-  slice D4): the class strings are in `components/shelf-classes.js`
+  slice D4): the class strings are in `components/shelfClasses.js`
   (`POSTER_*`, `STATUS_MARK`, `FORMAT_MARK`, `REPLAY_MARK`, `UPCOMING_RIBBON`,
   `POSTER_HEART`, the `QUICK_RATE*` and `SHELF_ACTIONS_*` strings, `SHELF_SHEET`).
   `.poster-grid`, `.poster-card`, `.poster-link`, `.poster-art`,
@@ -679,7 +688,7 @@ look: flat, 1px outlines, radius 4 to 6px, no shadow, no opacity on text (a disa
 Tabs use `disabled:opacity-55`), a
 `chip` button variant for `FilterChips`. Running `shadcn add` again on one of
 them overwrites the look. `RecordCard`, `CatalogueNumber` and `StatusMark` sit
-on top in `src/components/` and are eager-safe (they join classes with `cx`, below; `RecordCard` takes Card's shell from `ui/card-classes.js`, shared with `ui/card.jsx`); the rules for using them are in
+on top in `src/components/` and are eager-safe (they join classes with `cx`, below; `RecordCard` takes Card's shell from `ui/cardClasses.js`, shared with `ui/card.jsx`); the rules for using them are in
 `docs/design-system.md` → One of each. Tailwind utilities beat the
 `base` layer, so a rebuilt component keeps its old class names (tests and other
 CSS read them) and sets only the properties it means to change: leave
@@ -691,7 +700,7 @@ shadcn button's look but not its component: they import `buttonVariants` (and
 `mastButton`, the bar's size) from `components/ui/button-variants.js`, cva
 only, and put the classes on a plain `<button>` or `<a>`, because the Base UI
 `Button` and `cn` add 34.6KB raw to the entry chunk, which loads on every page
-(`designConsistency.test.js` holds the eager shell files to it). `ui/badge-variants.js` is the same split for the badge (#531): eager pages draw tags, chips and the draft mark with `badgeVariants` (`TagList`), never `Badge`. `shadcn add badge` regenerates `badge.jsx` with its own copy of the cva: re-point it at `badge-variants.js` afterwards, or the two looks drift. The guard bans any `components/ui/*` import from an eager file except the `*-variants.js` and `*-classes.js` ones. `Button` keeps
+(`designConsistency.test.js` holds the eager shell files to it). `ui/badge-variants.js` is the same split for the badge (#531): eager pages draw tags, chips and the draft mark with `badgeVariants` (`TagList`), never `Badge`. `shadcn add badge` regenerates `badge.jsx` with its own copy of the cva: re-point it at `badge-variants.js` afterwards, or the two looks drift. The guard bans any `components/ui/*` import from an eager file except the `*-variants.js` and `*Classes.js` ones. `Button` keeps
 `variant="quiet"` (the masthead control) and `nav` (a nav trigger); `nav` and
 `link` take `size="bare"` (no height or padding of their own), which `Button`
 picks by itself. Tailwind sorts same-property utilities by name, not by
@@ -733,7 +742,7 @@ entry chunk if any eager file imports it. Eager files (the shell, `Home`, the
 pages `App.jsx` imports directly, `RecordCard`, `CatalogueNumber`,
 `StatusMark`) join classes with `cx` from `lib/cx.js`, a plain join that merges
 nothing, so a component using it must not need one class to beat another: put
-each property on one side only (this is why `ui/card-classes.js` splits Card's
+each property on one side only (this is why `ui/cardClasses.js` splits Card's
 shell from its spacing, and why `button-variants.js` has no base background).
 Lazy `components/ui` code keeps `cn`. `designConsistency.test.js` forbids `cn`,
 `ui/button`, `ui/card` and Base UI imports in the eager files, and
@@ -750,7 +759,7 @@ chunk hides an eager leak: Rollup folds a module shared with a lazy page into it
 walk resolves `@/`, extensionless and index imports, fails on one it cannot resolve, and follows
 the lazy imports of public files (RootLayout's `SearchDialog`), not `App.jsx`'s. A class string a public page or
 a shared component uses lives in a public module (`sharedClasses.js`, `comicClasses.js`,
-`detail-classes.js`, `statsClasses.js`, `pickListClasses.js`, `intakeDemoClasses.js`), never an
+`detailClasses.js`, `overviewClasses.js`, `tonightClasses.js`, `intakeDemoClasses.js`), never an
 admin one. A component used on both sides splits its admin
 parts into their own file, as `PlaythroughEditor.jsx` does for `PlaythroughTable.jsx`.
 

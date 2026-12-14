@@ -6,7 +6,7 @@ import {
   DAY_BARS_AXIS,
   DAY_BARS_CHART,
   DAY_BARS_PEAK,
-} from './overview-classes.js'
+} from './overviewClasses.js'
 
 /** Most axis labels under the chart; the rest of the days go unlabelled. */
 const AXIS_LABELS = 5

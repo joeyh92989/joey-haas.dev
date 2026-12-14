@@ -42,7 +42,7 @@ import {
   STATUS_LINE,
   WAIT,
 } from '../components/tasteMatchClasses.js'
-import { FIELD_LOOK } from '../components/ui/field-classes.js'
+import { FIELD_LOOK } from '../components/ui/fieldClasses.js'
 import { tasteMatch } from '../content/tasteMatch.js'
 import { readSnapshot } from '../lib/snapshot.js'
 import { itemKey } from '../lib/spinePaths.js'

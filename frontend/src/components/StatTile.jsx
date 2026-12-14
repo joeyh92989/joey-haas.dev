@@ -12,7 +12,7 @@ import {
   STAT_TILES_MARGIN,
   STAT_TILE_FIGURES,
   STAT_VALUE,
-} from './overview-classes.js'
+} from './overviewClasses.js'
 
 /** A tile is a flat card: 1px outline, the card colour, 16px inside. */
 const TILE = 'gap-0 px-4 text-[1rem] text-muted-foreground'

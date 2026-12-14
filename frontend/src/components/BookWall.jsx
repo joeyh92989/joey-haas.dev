@@ -1,5 +1,5 @@
 import { spine } from '../content/spine.js'
-import { PANEL_HEAD } from './detail-classes.js'
+import { PANEL_HEAD } from './detailClasses.js'
 import CoverTile from './CoverTile.jsx'
 import { BOOK_WALL_HAVE, COVER_WALL_GRID, ITEM_CARD } from './comicClasses.js'
 

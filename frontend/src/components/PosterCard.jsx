@@ -25,7 +25,7 @@ import {
   REPLAY_MARK,
   STATUS_MARK,
   UPCOMING_RIBBON,
-} from './shelf-classes.js'
+} from './shelfClasses.js'
 
 /** A small key, drawn in currentColor so it takes the mark's token. */
 function KeyGlyph() {

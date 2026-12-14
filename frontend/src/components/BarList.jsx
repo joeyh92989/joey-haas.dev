@@ -9,7 +9,7 @@ import {
   BAR_ROW_STACKED,
   BAR_ROW_WIDE,
   BAR_TRACK,
-} from './overview-classes.js'
+} from './overviewClasses.js'
 
 /**
  * A ranked list with proportional bars: label, bar, number. The bar is

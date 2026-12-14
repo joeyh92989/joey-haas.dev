@@ -2,7 +2,7 @@ import { gameSheet } from '../content/gameSheet.js'
 import { cx } from '../lib/cx.js'
 import { activityOf } from '../lib/gameActivity.js'
 import { DAY_YEAR } from '../lib/formatDate.js'
-import { CAPTION, PANEL_HEAD } from './detail-classes.js'
+import { CAPTION, PANEL_HEAD } from './detailClasses.js'
 import { FACTS_PANEL } from './FactsRail.jsx'
 
 const COPY = gameSheet.activity

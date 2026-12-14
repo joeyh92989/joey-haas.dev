@@ -16,14 +16,13 @@ export const WANT_TITLE_ID = 'shelf3d-want-title'
 const OPENS_IGDB = ', opens IGDB'
 
 const BTN =
-  'inline-flex min-h-11 items-center justify-center border border-line-card bg-surface px-4 py-2 text-sm text-foreground hover:bg-(--accent-soft) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) lg:min-h-9'
+  'inline-flex min-h-11 items-center justify-center border border-line-card bg-surface px-4 py-2 text-sm text-foreground hover:bg-(--accent-soft) focus-ring lg:min-h-9'
 const PRIMARY =
-  'inline-flex min-h-11 items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground no-underline hover:opacity-90 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent) lg:min-h-9'
+  'inline-flex min-h-11 items-center justify-center bg-primary px-4 py-2 text-sm font-medium text-primary-foreground no-underline hover:opacity-90 focus-ring lg:min-h-9'
 const ROW =
   'flex min-h-11 items-center gap-3 py-1.5 text-foreground no-underline'
 // Only a row that is a link takes the hover wash and the focus ring.
-const ROW_LINK =
-  'hover:bg-(--accent-soft) focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
+const ROW_LINK = 'hover:bg-(--accent-soft) focus-ring'
 
 /** Whether a key press came from a field that takes text (Escape is the field's). */
 function inTextField(target) {

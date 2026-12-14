@@ -3,7 +3,7 @@ import { PROSE_LIST } from '../components/sharedClasses.js'
 import { profile } from '../content/profile.js'
 import { spineMeta as spine } from '../content/spineMeta.js'
 import ArchitectureFigure from '../components/ArchitectureFigure.jsx'
-import { PROSE_H1, PROSE_H2 } from '../components/prose-classes.js'
+import { PROSE_H1, PROSE_H2 } from '../components/proseClasses.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 
 /**

@@ -12,7 +12,7 @@ import LoadState from './LoadState.jsx'
 import Panel from './Panel.jsx'
 import StatePill from './StatePill.jsx'
 import { FIELD, LABEL, MUTED, PLAIN } from './adminDataClasses.js'
-import { TEXT_LINK } from './detail-classes.js'
+import { TEXT_LINK } from './detailClasses.js'
 import {
   ADMIN_BOOK,
   ADMIN_BOOKS,

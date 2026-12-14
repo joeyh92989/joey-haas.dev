@@ -8,7 +8,7 @@ import {
   SHELF_TOOLBAR,
   SHELF_TOOLBAR_ROW,
   SHELF_VIEW_CONTROLS,
-} from './shelf-classes.js'
+} from './shelfClasses.js'
 import ShelfControls from './ShelfControls.jsx'
 import SortControl from './SortControl.jsx'
 import { activeFilterCount } from '../lib/shelf.js'

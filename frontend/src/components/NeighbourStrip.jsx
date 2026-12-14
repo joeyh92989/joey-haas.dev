@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { spine } from '../content/spine.js'
 import CoverTile from './CoverTile.jsx'
 import { cx } from '../lib/cx.js'
-import { NEIGHBOUR_RING } from './detail-classes.js'
+import { NEIGHBOUR_RING } from './detailClasses.js'
 import { NEIGHBOUR_STRIP } from './comicClasses.js'
 
 const COPY = spine.comics.issue

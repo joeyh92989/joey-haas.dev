@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { spine } from '../content/spine.js'
 import { buttonVariants } from './ui/button-variants.js'
 import { cx } from '../lib/cx.js'
-import { DESCRIPTION } from './detail-classes.js'
+import { DESCRIPTION } from './detailClasses.js'
 
 const COPY = spine.comics.issue
 
