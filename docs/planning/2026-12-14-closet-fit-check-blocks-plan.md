@@ -1,6 +1,7 @@
 ---
 type: plan
-status: active
+status: done
+pr: 1127
 issue: 843
 epic: 812
 kind: feature (admin read route)

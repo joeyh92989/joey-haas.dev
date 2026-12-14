@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-14 | [Closet fit check: overlap and gap blocks (#843, epic #812)](2026-12-14-closet-fit-check-blocks-plan.md) | plan | active | #843 | #812 |
 | 2026-12-14 | [Pyright ratchet: the disabled basic rules back on, three modules strict](2026-12-14-pyright-ratchet-design.md) | design | active | #1047 | #964 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
@@ -98,6 +97,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-14 | [Closet fit check: overlap and gap blocks (#843, epic #812)](2026-12-14-closet-fit-check-blocks-plan.md) | plan | done | #843 | #812 |
 | 2026-12-14 | [Closet fit check: fit-check route (#842, epic #812)](2026-12-14-closet-fit-check-route-plan.md) | plan | done | #842 | #812 |
 
 ### Epic #910
