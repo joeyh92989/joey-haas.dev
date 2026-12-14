@@ -50,6 +50,7 @@ export default function QuickRate({ value, onChange }) {
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- a radiogroup with roving tabIndex: the checked radio (a button inside) takes focus, not this wrapper; the handler only moves it
     <div
       className={cx('quick-rate', QUICK_RATE)}
       role="radiogroup"

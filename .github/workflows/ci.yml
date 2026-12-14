@@ -230,6 +230,14 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # Unused files and dependencies fail the build; unused exports are listed
+      # with their count and do not (their own story, #1013). vite.config.js
+      # loads under knip and refuses to without the salt, as in the build.
+      - name: Dead code (knip)
+        run: npm run knip
+        env:
+          VITE_DAILY_SALT: ci
+
       - name: Run tests
         run: npm test
 

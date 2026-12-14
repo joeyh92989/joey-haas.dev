@@ -173,6 +173,7 @@ export default function SearchDialog({ open, onClose }) {
               {group.rows.map((row) => {
                 const mine = position++
                 return (
+                  // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- keyboard selection is handled on the owning input via aria-activedescendant; focus stays on the owning input via aria-activedescendant
                   <div
                     key={`${row.g}:${row.href}`}
                     id={optionId(mine)}

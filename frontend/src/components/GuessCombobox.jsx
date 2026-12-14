@@ -140,6 +140,7 @@ export default function GuessCombobox({
         hidden={rows.length === 0}
       >
         {rows.map((item, index) => (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard selection is handled on the owning input via aria-activedescendant
           <li
             key={item.id}
             className={GUESS_OPTION}
