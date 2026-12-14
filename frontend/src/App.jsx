@@ -4,7 +4,6 @@ import RootLayout from './layouts/RootLayout.jsx'
 import About from './pages/About.jsx'
 import Colophon from './pages/Colophon.jsx'
 import Home from './pages/Home.jsx'
-import Now from './pages/Now.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Projects from './pages/Projects.jsx'
 import { gamesPath, itemPath, monthPath, yearPath } from './lib/spinePaths.js'
@@ -25,6 +24,7 @@ const HowItWorks = lazy(() => import('./pages/HowItWorks.jsx'))
 const Item = lazy(() => import('./pages/Item.jsx'))
 const MonthInReview = lazy(() => import('./pages/MonthInReview.jsx'))
 const Next = lazy(() => import('./pages/Next.jsx'))
+const Now = lazy(() => import('./pages/Now.jsx'))
 const Shelf3D = lazy(() => import('./pages/Shelf3D.jsx'))
 const Stats = lazy(() => import('./pages/Stats.jsx'))
 const YearInReview = lazy(() => import('./pages/YearInReview.jsx'))

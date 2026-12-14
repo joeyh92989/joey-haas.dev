@@ -1,4 +1,4 @@
-import { spine } from './spine.js'
+import { spineMeta as spine } from './spineMeta.js'
 
 /** The display name of each source a recording can name. */
 const SOURCE_NAMES = {

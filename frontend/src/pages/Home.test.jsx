@@ -6,14 +6,12 @@ import { strayMf2Roots } from '../test-mf2.js'
 import { profile } from '../content/profile.js'
 import Home from './Home.jsx'
 
-const changes = vi.hoisted(() => ({ CHANGELOG: [] }))
-vi.mock('../content/changelog.js', () => changes)
+const shipped = vi.hoisted(() => ({ lastShippedDate: null }))
+vi.mock('../lib/lastShipped.js', () => shipped)
 const snapshots = vi.hoisted(() => ({ items: null }))
 vi.mock('../lib/snapshot.js', () => ({
   readSnapshot: vi.fn(async (name) => snapshots[name]),
 }))
-
-const entry = (lines) => ({ date: '2026-10-02', lines })
 
 function game(id, fields) {
   return { id, type: 'game', title: `Game ${id}`, wanted: false, ...fields }
@@ -37,7 +35,7 @@ function facts() {
 }
 
 afterEach(() => {
-  changes.CHANGELOG.length = 0
+  shipped.lastShippedDate = null
   snapshots.items = null
 })
 
@@ -276,7 +274,7 @@ describe('Home', () => {
   })
 
   it('dates Last shipped from the newest changelog entry, linking to the changes', () => {
-    changes.CHANGELOG.push(entry(['The [shelf](/shelf) pages load faster.']))
+    shipped.lastShippedDate = '2026-10-02'
     renderHome()
     expect(facts()['Last shipped']).toBe('Oct 2')
     expect(screen.getByRole('link', { name: 'Oct 2' })).toHaveAttribute(
