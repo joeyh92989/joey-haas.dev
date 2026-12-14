@@ -15,6 +15,7 @@ header.
 | `ci-changes.test.sh` | tests for `ci-changes.sh` |
 | `install-chromium.sh` | `playwright install --with-deps chromium` with a time cap and retries (used by the browser shards in `ci.yml`) |
 | `install-chromium.test.sh` | tests for `install-chromium.sh` against a fake `npx` |
+| `docs-index.py` | check planning-doc frontmatter and ADR numbering, or (re)write `docs/planning/INDEX.md` (`check` / `write`; used by `ci.yml`'s `docs` job). Vendored from `~/.claude/skills/sdlc/scripts/`, whose README holds the schema; change it there and copy it back |
 
 ## merge-train.sh
 

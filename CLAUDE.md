@@ -84,9 +84,14 @@ before pushing.
   parses it again at module load (`content/changelog.js`).
 - Specs and plans live in `docs/planning/`, committed alongside the code they
   describe: `<date>-<topic>-design.md` for the spec, `<date>-<topic>-plan.md`
-  for the plan. Mockups and the `.superpowers/` execution scratch stay out of
-  git — the first are disposable once the UI exists, the second is process
-  telemetry.
+  for the plan. Each starts with YAML frontmatter (`type`, `status`, `issue`,
+  `epic`, `pr`…; schema in `~/.claude/skills/sdlc/scripts/README.md`), and
+  `docs/planning/INDEX.md` is generated from it: read INDEX.md first, and
+  after adding or changing a doc run `python3 scripts/docs-index.py write`
+  (the `docs` CI job fails on a stale index). Decisions live as ADRs in
+  `docs/adr/NNNN-<topic>.md`; `docs/learnings.md` keeps lessons. Mockups and
+  the `.superpowers/` execution scratch stay out of git — the first are
+  disposable once the UI exists, the second is process telemetry.
 - The resume PDF lives at `frontend/public/resume.pdf` and is served unhashed at
   `/resume.pdf`. The filename is load-bearing — it is the URL pasted into job
   applications — so replace the file in place rather than renaming it. Publish
@@ -182,7 +187,10 @@ before pushing.
   `frontend` to pass on the PR, and no longer requires the branch to be up to
   date with `main` (strict off since 2026-11-17: after another PR merges, no
   update-branch or second CI run is needed). A conflict still needs a rebase. `e2e`, `e2e-admin` and `neon-rehearsal` are
-  not required, so a red one does not block a merge: read them anyway.
+  not required, so a red one does not block a merge: read them anyway. `docs`
+  (`scripts/docs-index.py check`: frontmatter, ADR numbering, a current
+  `docs/planning/INDEX.md`) runs on every PR, docs-only included, and is not
+  required either.
 - **Known flaky tests** (issue #244): Admin* suites in `npm test` time out under
   load (AdminLayout's focus-target test has failed on CI; it passes on a rerun
   with no frontend change). One rerun of a failed job with a named, unrelated
@@ -206,7 +214,7 @@ before pushing.
       requests in late 2025 and now returns 401 for everything; it needs a
       registered app and `BGG_TOKEN`. `sources/bgg.py` reports itself
       unavailable and board games import as manual rows until then
-- History of shipped work lives in `git log` and `docs/planning/` (specs and plans); the
+- History of shipped work lives in `git log` and `docs/planning/INDEX.md` (specs and plans); the
   migration list is `backend/migrations/versions/`.
 
 ## Where the detail lives
