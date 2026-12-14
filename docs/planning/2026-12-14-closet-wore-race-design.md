@@ -7,102 +7,189 @@ kind: fix
 mode: auto
 ---
 
-# Closet: Today's unpin path spares a concurrent Wore this (#1123)
+# Closet: Today, the queue drain and the weekly job spare a concurrent Wore this (#1123)
 
 ## Problem
 
 #1123 names three write paths that can undo a `POST /api/closet/wore` running at the same
 time. `wore` runs under `wore_lock(day)` and locks today's effective plan row `FOR UPDATE`.
 
-1. **`make_week`** rewrote or deleted rows it read plainly. **Already closed by #982**
+1. **`make_week`** rewrote or deleted rows it had read plainly. **Mostly closed by #982**
    (PR #1128, fbc24798): the week planner re-reads each row locked before a rewrite or delete
-   (`_rewrite`, `_delete_locked`), and `store(skip_worn=True)` leaves a row worn since the
-   snapshot alone. Its tests are in `tests/test_closet_snapshot.py`. This PR changes nothing
-   there.
+   (`_rewrite`, `_delete_locked`), and `store(skip_worn=True)` leaves alone a row that was worn
+   after the snapshot. One gap is left in the response, not the data. When `_delete_locked`
+   spares a row worn after the snapshot, `make_week` still reports that day as
+   `projected` with no lead.
 2. **`get_today`'s unpin path** (`GET /api/closet/today`). A pinned row that names an
    inactive or washing piece is unpinned and planned again. `get_today` takes no lock, and
-   the model call (or the rules plan) runs between the read and the write. Two writes follow,
-   and neither expects a row that went `WORN` in that window:
+   the plan runs between the read and the write. Neither of the two writes that follow
+   expects a row that went `WORN` in between:
    - **A new lead:** `store(session, plan, auto=False)`. `auto=False` is what lets it replace
-     its own pin, but on a worn row it also replaces the worn record's body (keeping only
-     `worn_garments`). Wore first and Today second would have served the worn row untouched
-     (`kept`), so this outcome matches neither order.
+     its own pin, but on a worn row it also replaces the worn record's body, keeping only
+     `worn_garments`. If the wore ran first and Today second, Today would have served the
+     worn row untouched (`kept`). So this outcome matches neither order.
    - **No new lead:** `UPDATE outfit_plans SET state = 'projected' WHERE day, occasion, bike`
-     has no state guard, so a worn row flips to projected and the following
-     `DELETE … WHERE state = 'projected'` deletes the day's wear record.
+     has no state guard. A worn row flips to projected, and the
+     `DELETE … WHERE state = 'projected'` that follows deletes the day's wear record.
 3. **`PATCH /api/closet/profile`** changes `weekly_occasions` / `weekly_bike` (inputs to
    `effective()`) without `job_lock` or `wore_lock`.
 
+The Gemini plan gate found two more, in the same file:
+
+4. **`_drain`** (`POST /plans/queue/run`, which can rank today; runs under `job_lock`, not
+   `wore_lock`). After the model call it reads the row with `session.get` plus `refresh`,
+   with no lock, then writes the queue fields. A wore that commits between that read and
+   the commit leaves a worn row marked `waiting` or `failed` with a strike. Only the queue
+   columns are written, so the body and state survive.
+5. **`_plan_week`** (the nightly week job) reads the profile once (P1), then `make_week`'s
+   snapshot loads it again (P2). The week's keys come from P2, but `_rank_days` and the
+   closing `_weather_check` are handed the P1 dict. If a weekly-pattern PATCH lands between
+   the two reads, `_current` sees the P2 keys as no longer current under P1 and drops those
+   days from the model call. They stay rule-planned and queued: nothing is lost, but no
+   sequential order produces that run.
+
 ## Scope
 
-- In: `get_today`'s two writes (item 2) and their tests, plus a ruling on item 3.
-- Out: `make_week` (done in #982); `POST /plan` (explicit re-plan), whose store of a worn
-  row keeping `worn_garments` is the documented rule and matches wore-then-replan; the
-  fit-check files and `backend/CLAUDE.md`, which lane I (#1127) owns right now.
+- In: items 1 (the response gap), 2, 4 and 5, their tests, and a ruling on item 3.
+- Out, with a reason:
+  - **`follow_on` without a snapshot** (the `row.body = body` write and
+    `store(skip_worn=False)`) and **`_weather_check`'s projected-note strip** (`row.body = …`
+    with no lock). Both act only on days after today: `follow_on` re-plans days after a
+    changed day, which is today or later, and `_weather_check` starts at tomorrow. A wore
+    only ever writes today's row, so these two can race it only across midnight. They are
+    noted in the PR, not changed.
+  - **`store()`'s `auto` early return keeps its row lock** until the caller's next commit.
+    This was on main before #982 and was rejected there as pre-existing. Its callers commit
+    soon after, and it is not a wore race.
+  - **`POST /plan`** (the explicit re-plan) stores over a worn row and keeps
+    `worn_garments`. That is the documented rule, and the result matches wore-then-replan.
+  - The fit-check files and `backend/CLAUDE.md`, which lane I (#1127) owns.
 
 ## Solution
 
-All changes are in `backend/closet_today_routes.py`, inside `get_today`.
+All code changes are in `backend/closet_today_routes.py`.
 
-- **New lead:** `store(session, plan, auto=not unpinned, skip_worn=unpinned)`. A row that
-  went worn is left alone (`store` commits and returns None), and the existing "not written"
-  branch re-reads the row with `populate_existing` and serves its body. With `auto=True` the
-  worn row was already skipped, so the flag matters only on the unpin path.
-- **No new lead:** the unpin `UPDATE` gains `OutfitPlan.state == OutfitPlanState.PINNED`.
-  A worn row stays worn, and the projected-only `DELETE` cannot touch it. After the commit,
-  if a row is still stored under the key (it went worn, or was pinned again), Today serves
-  its body with `stale = False`, as the `kept` branch would have. Otherwise it answers "no
-  plan", as now.
+- **`store()`**: with `skip_worn`, the upsert's `ON CONFLICT DO UPDATE` also gets
+  `WHERE outfit_plans.state != 'worn'`. The case it covers: no row existed at the locked
+  read, then another request inserted one and a wore marked it worn before this `INSERT`.
+  Without the guard the conflict branch would overwrite that worn row, because the
+  `worn_garments` carry-over only runs when the locked read found a row. With the guard,
+  `RETURNING` gives nothing and `store` returns None, which `skip_worn` callers already
+  handle. The docstring changes from "`skip_worn` is for the week planner" to name both
+  callers.
+- **`get_today`, new lead**:
+  `store(session, plan, auto=not unpinned, skip_worn=unpinned)`. A row that went worn is
+  left alone, and the existing "not written" branch re-reads it with `populate_existing` and
+  serves its body. With `auto=True` a worn row was already skipped, so the new flag only
+  matters on the unpin path.
+- **`get_today`, no new lead** (the whole `elif stale:` branch, unpinned or not): one
+  statement,
+  `DELETE … WHERE day, occasion, bike AND state IN ('projected', 'pinned')` when `unpinned`,
+  or `state = 'projected'` when not, then commit. This replaces the unguarded `UPDATE` and
+  the projected-only `DELETE`. If it deleted nothing (`rowcount == 0`), re-read the key with
+  `populate_existing=True`. If a row is there (worn in the meantime, or a projected row
+  pinned in the meantime), serve its body with `planned_just_now=False`, as the `kept` branch
+  would. Otherwise answer "no plan" as now.
+  - One case the guard cannot tell apart: an unpinned row that the owner pins again while
+    the plan runs is still deleted, as on main. A pin is the owner's own action and can be
+    redone; a wear record cannot.
+- **`_drain`**: the read after the model call becomes
+  `session.get(..., with_for_update=True, populate_existing=True)`, replacing `get` plus
+  `refresh`. A row worn during the call is seen as worn, so its queue goes to `none` with
+  no strike (the existing `state != PROJECTED` branch).
+- **`_plan_week`**: after `make_week`, re-read `profile = profile_out(await
+  load_profile(session))` before `_rank_days` and the closing `_weather_check`.
+  - The snapshot loaded the profile with `populate_existing`, so the identity map holds the
+    same P2 the week was planned from, and the plain re-read returns it with no query.
+  - The run then uses one profile from end to end. A PATCH after the snapshot is the
+    run-then-PATCH order.
+- **`make_week`'s delete branch**: `_delete_locked` returns the row it kept (or None). When
+  it kept one, `make_week` reports that row's state, body and notes, and a worn day goes into
+  `history`, as the `store`-returned-None branch already does.
 
-### PATCH /profile: no lock (ruling)
+### PATCH /profile: no lock (ruling, narrowed)
 
 `PATCH /profile` writes one row, `closet_profile`. It never reads or writes `outfit_plans`
-and unpins nothing, unlike the day override routes, which unpin the old key's pinned row and
-refuse a key change on a worn day (#1027). Every reader of the weekly pattern reads it once
-per request: `wore` once, `get_today` once, a week run once (the #982 snapshot). So any
-interleaving gives the same result as running the PATCH just before or just after the
-reader:
+and unpins nothing, unlike the day override routes. Those unpin the old key's pinned row and
+refuse a key change on a worn day (#1027). Once item 5 is fixed, every reader that acts on
+the weekly pattern reads it once per request, as far as that request's writes go:
 
-- Wore reads P1, then the PATCH commits P2, then wore marks the P1-key row worn. That is
-  exactly wore-then-PATCH.
-- A week run reads P1, then the PATCH lands mid-run. That is exactly run-then-PATCH: the run
-  plans with P1, and the next run uses P2.
+- `wore` reads it once.
+- `get_today` reads it once to pick its key.
+- A week run uses the snapshot's copy throughout.
 
-No state is reachable that a sequential order cannot produce, so a lock would buy nothing.
-It would also mean sharing `job_lock` and `wore_lock` across two router factories
-(`closet_routes`, `closet_today_routes`) through `main.py`. The behaviour that does exist,
-where a weekly change after today's wore leaves the worn row under the old key, is not a race
-and is the same as on main. A change that makes PATCH /profile refuse when today is worn
-would be a feature, not this bug, so it is not filed here.
+So, for wore and PATCH: wore reads P1, the PATCH commits P2, then wore marks the P1-key row
+worn. That is exactly wore-then-PATCH. For a run and PATCH: a PATCH after the snapshot is
+run-then-PATCH.
+
+A lock would also mean sharing `job_lock` and `wore_lock` between two router factories
+(`closet_routes` and `closet_today_routes`) through `main.py`.
+
+What remains is not a race. A weekly change made after today's wore leaves the worn row
+under the old key, the same as on main. Making PATCH /profile refuse that case would be a
+feature, not this bug.
+
+There is also a first-save edge case: before the profile row exists, `get_today` can see
+the defaults for its key and a new profile inside the plan. It only happens when the very
+first profile save lands while Today is open, it produces a default-week plan, and it is
+not addressed.
 
 ## Decisions and tradeoffs
 
 | Decision | Why | Cost if wrong |
 |---|---|---|
-| Use `skip_worn`, not a new lock in `get_today` | Today is a read route and the model call can take seconds. A lock would stall Wore this behind it. `store` already locks the row before writing. | None: `skip_worn` was built for this window (#982) |
-| Serve the worn row after a skipped write | Same answer as wore-then-Today (`kept`) | The visitor sees the worn outfit, not a fresh plan, which is the right answer |
-| No lock on PATCH /profile | It is linearizable (see above) | Low: a later feature can add a worn-day refusal |
-| Re-pin during the model call | `store(auto=False, skip_worn=True)` still resets a pin made in that window. Pinning goes through `pin_plan` / `swap_plan` under `job_lock`, and a pin landing during Today's own unpin is a much narrower case than a wear. The owner can pin again. | Noted, out of #1123's scope (wear records only) |
+| `skip_worn`, not a new lock, in `get_today` | Today is a read route and its plan can take seconds; a lock would stall Wore this behind it. `store` already locks the row before it writes. | None: `skip_worn` was built for this window (#982) |
+| Serve the surviving row after a declined write | Same answer as wore-then-Today (`kept`) | Today shows the worn outfit, which is the right answer |
+| One guarded `DELETE` in place of `UPDATE` + `DELETE` | One round trip; the state guard is in the same statement | None: same rows deleted as before, minus worn ones |
+| No lock on PATCH /profile | Linearizable once `_plan_week` is fixed | Low: a later feature can add a worn-day refusal |
+| Midnight-only races noted, not fixed | Scope: a wore writes only today | A wore at 23:59 during a nightly run could lose notes (`_weather_check`); file it if it ever shows |
 
-## Tests (TDD, fail first)
+## Tests (TDD: each fails first, for the stated reason)
 
-New tests go in `backend/tests/test_closet_backend_sweep.py`, next to the #1026 / #1027
-probes. Each test pauses `get_today` inside its plan by monkeypatching the module-level
-`closet_today_routes.load_pieces` (`make_plan`'s first query). It pauses on the first call
-only, after the stale check, which uses no `load_pieces`. While paused, it runs a Wore this
-to completion, then releases.
+These go in `backend/tests/test_closet_backend_sweep.py`, next to the #1026 / #1027 probes.
 
-1. `test_a_wore_during_todays_unpin_replan_is_kept`: plan today, pin it, pack the pinned
-   lead's top (unpinned = True). Pause in the re-plan and wear another active top. After the
-   release, the row is `WORN`, its `lead` is the pinned lead (body not replaced) and
-   `worn_garments` is the wore's. Today serves the worn body. On main this fails: the body is
-   replaced.
-2. `test_a_wore_during_todays_unpin_with_no_lead_is_kept`: same setup, but while paused,
-   after the wore, pack every garment so the re-plan finds no lead. The row must still exist,
-   `WORN`, with the wore's `worn_garments`. On main this fails: the row is deleted.
-3. Regression: `test_a_pinned_row_with_dead_pieces_and_no_new_lead_is_unpinned_first`
-   (test_closet_week.py) still passes, which checks the guard does not stop the normal unpin
-   and delete.
+The `get_today` tests pause inside the plan by monkeypatching the module-level
+`closet_today_routes.load_pieces`. It pauses on the first call only, which is inside
+`make_plan`, after the stale check: the check's helpers call no `load_pieces`. While paused,
+the test runs a Wore this to completion, then releases.
+
+1. `test_a_wore_during_todays_unpin_replan_is_kept`:
+   - Setup: plan today, pin it, pack the pinned lead's top (so `unpinned` is true).
+   - While paused: wear an outfit built from another active top (not `_wore_body`, whose
+     `top 0` may be the packed one).
+   - After the release: the row is `WORN`, its `lead` is the pinned lead (body not
+     replaced), and `worn_garments` is the wore's. Today's response has `plan` equal to the
+     row's body and `planned_just_now` false.
+   - On main: fails, because the body is replaced.
+2. `test_a_wore_during_todays_unpin_with_no_lead_is_kept`:
+   - Setup: the same.
+   - While paused: after the wore, pack every garment so the plan finds no lead.
+   - After the release: the row still exists, `WORN`, with the wore's `worn_garments`, and
+     the response asserts the same as test 1.
+   - On main: fails, because the row is deleted.
+3. `test_a_wore_during_a_queue_call_earns_no_strike`:
+   - Setup: today queued (`waiting`, rules plan), a provider whose call pauses.
+   - While paused: run a wore.
+   - After the release: the row is `WORN` with `queue_state` `none` and no attempt added.
+   - On main: fails, because the worn row is struck.
+   - Pause point: the drain's model call; the implementer uses the existing queue tests'
+     provider fakes.
+4. `test_a_weekly_change_during_the_week_job_does_not_drop_days_from_the_call`:
+   - Setup: pause the week job between its profile read and `make_week`'s snapshot by
+     monkeypatching `closet_snapshot.load_snapshot`. While paused, PATCH a day's
+     `weekly_occasions`.
+   - After the release: that day is in the model call's days, not dropped as changed.
+   - On main: fails.
+   - This test confirms item 5. If it cannot fail on main, stop and report rather than fix
+     blind.
+5. `test_make_week_reports_a_row_worn_while_its_delete_was_declined`: in
+   `tests/test_closet_snapshot.py`, alongside the #982 race tests.
+6. `store`'s conflict guard: a direct test that `store(..., skip_worn=True)` returns None
+   and leaves the row alone when the conflict target is worn. Make a worn row appear between
+   the locked read and the insert by monkeypatching `session.get` for that one call, or by
+   calling with a key whose row is inserted worn after the read. Pick the simpler.
+- Regression: `test_a_pinned_row_with_dead_pieces_and_no_new_lead_is_unpinned_first` and
+  `test_the_stale_delete_spares_a_worn_row` (test_closet_week.py) still pass.
 
 ## Smoke check
 
@@ -110,11 +197,28 @@ None changes: no public route, title or header moves.
 
 ## Plan
 
-One task, sonnet implementer, TDD:
+One task, sonnet implementer, TDD, in this order: tests 1-2 then `get_today`; test 6 then
+`store`; test 3 then `_drain`; test 4 then `_plan_week`; test 5 then `make_week` and
+`_delete_locked`. Then:
 
-1. Add the two failing tests, run them and confirm they fail for the stated reason.
-2. Make the two `get_today` changes and update its docstring and comment.
-3. Gates from `backend/` with the venv: `ruff format --check`, `ruff check`, `pyright` (0
-   errors), `pytest -n 3 tests/test_closet_*.py`. Then `python3 scripts/docs-index.py check`
-   at the root.
-4. The changelog is not touched: no visible feature.
+- Gates from `backend/` with the venv: `ruff format --check`, `ruff check`, `pyright` (0
+  errors), `pytest -n 3 tests/test_closet_*.py`.
+- `python3 scripts/docs-index.py check` at the root.
+- No changelog entry: nothing visible changes.
+
+## Second opinion
+
+Plan gate: Gemini via Antigravity, conversation `e2a58440-ba69-4191-aa63-a1491db182b5`,
+verdict **fix first**, 9 findings. No denied actions.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | `store(skip_worn)`'s upsert is unguarded when the locked read found no row | **accepted**: `WHERE state != 'worn'` with `skip_worn` |
+| 2 | The PATCH /profile ruling was wrong for `_plan_week` (P1 passed to `_rank_days`; keys from P2) | **accepted**: item 5, re-read after `make_week`; ruling narrowed. The first-save edge case is noted, not fixed |
+| 3 | `_drain`, `follow_on` without a snapshot, and `_weather_check` write without a row lock | **accepted for `_drain`** (item 4). **Rejected for the other two**: they act only on days after today, so they can race a wore only across midnight. Noted in Scope |
+| 4 | No-lead branch spec: `populate_existing`, the `planned_just_now` name, the re-pin claim, the whole `elif stale:` | **accepted**, all four |
+| 5 | Test assertions on the response; `_wore_body`'s `top 0` may be packed; `load_pieces` is not the first query | **accepted** (assertions, payload, wording) |
+| 6 | Fold `UPDATE` + `DELETE` into one guarded `DELETE` | **accepted** |
+| 7 | `store`'s `auto` early return keeps the row lock | **rejected**: pre-existing, rejected in #982 too, and not a wore race |
+| 8 | `make_week` reports a spared row as projected with no lead | **accepted** (item 1's gap) |
+| 9 | `store()` docstring names only the week planner for `skip_worn` | **accepted** |
