@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.jsx",
+    "src/**/*.test.{js,jsx}",
+    "scripts/project-heroes.mjs",
+    "scripts/closet/stitchfix-export.console.js",
+    "e2e/tools/**/*.mjs",
+    "playwright*.config.js",
+    "vite-plugin-*.js"
+  ],
+  "project": ["src/**/*.{js,jsx}", "scripts/**", "e2e/**", "*.js"],
+  "rules": {
+    "exports": "warn",
+    "types": "warn",
+    "nsExports": "warn",
+    "nsTypes": "warn",
+    "duplicates": "warn",
+    "enumMembers": "warn"
+  },
+  "ignoreDependencies": ["shadcn", "tailwindcss", "tw-animate-css"]
+}

@@ -341,6 +341,7 @@ export default function YearInReview() {
                           </span>
                         </Link>
                       ) : (
+                        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the bar is focusable by design so a keyboard user reaches its value; its aria-label carries it (Games.test.jsx pins this)
                         <span key={month} role="img" tabIndex={0} {...bar}>
                           {figure}
                         </span>

@@ -255,6 +255,7 @@ export function RatingHistogram({ histogram, average, headingLevel = 2 }) {
                   key={rating}
                   className={cx('rating-bar', BAR)}
                   role="img"
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the bar is focusable by design so a keyboard user reaches its value; its aria-label carries it (Games.test.jsx pins this)
                   tabIndex={0}
                   aria-label={label}
                   title={label}
@@ -313,6 +314,7 @@ export function FinishesStrip({
                   key={month.key}
                   className={cx('month-bar', BAR)}
                   role="img"
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the bar is focusable by design so a keyboard user reaches its value; its aria-label carries it (Games.test.jsx pins this)
                   tabIndex={0}
                   aria-label={label}
                   title={label}

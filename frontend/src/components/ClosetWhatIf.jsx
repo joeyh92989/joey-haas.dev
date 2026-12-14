@@ -466,6 +466,7 @@ export default function ClosetWhatIf() {
             className={WEEK_CHIPS}
             role="group"
             aria-labelledby={`${problemId}-occasion`}
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a keyboard must be able to scroll this region (axe scrollable-region-focusable)
             tabIndex={0}
             onFocus={keepChipWhole}
           >

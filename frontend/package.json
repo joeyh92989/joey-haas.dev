@@ -17,7 +17,8 @@
     "typecheck": "tsc -p tsconfig.check.json && echo \"typecheck ok: $(grep -rl '^// @ts-check' src | wc -l | tr -d ' ') files tagged with // @ts-check\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "doctor": "node scripts/doctor.mjs"
+    "doctor": "node scripts/doctor.mjs",
+    "knip": "knip"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -29,14 +30,16 @@
     "@zxing/library": "0.23.0",
     "class-variance-authority": "^0.7.1",
     "cn": "0.5.2",
-    "lucide-react": "^1.77.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router": "^8.5.3",
     "three": "^0.187.0"
   },
   "overrides": {
-    "playwright-core": "1.64.1"
+    "playwright-core": "1.64.1",
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    }
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
@@ -50,10 +53,12 @@
     "axe-core": "4.14.0",
     "eslint": "^10.9.1",
     "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-jsx-a11y": "6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "espree": "^11.2.0",
     "globals": "^17.11.0",
     "jsdom": "^30.0.1",
+    "knip": "6.56.0",
     "prettier": "^3.9.6",
     "shadcn": "^4.23.0",
     "sharp": "0.35.5",

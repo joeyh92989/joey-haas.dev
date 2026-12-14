@@ -44,6 +44,7 @@ function StopCapture({ capture }) {
       {capture.code && (
         <pre
           className={`tour-code ${TOUR_CODE}`}
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a keyboard must be able to scroll this region (axe scrollable-region-focusable)
           tabIndex={0}
           aria-label="Code"
         >

@@ -1,6 +1,7 @@
 import js from '@eslint/js'
 import prettierConfig from 'eslint-config-prettier/flat'
 import reactHooks from 'eslint-plugin-react-hooks'
+import jsxA11y from 'eslint-plugin-jsx-a11y'
 import globals from 'globals'
 
 /**
@@ -59,6 +60,58 @@ export default [
           message: 'Use ConfirmDelete or ShelfConfirm, not a browser dialog.',
         },
       ],
+    },
+  },
+
+  // Accessibility markup (#1011): jsx-a11y recommended, at error. The plugin only
+  // knows DOM elements, so the shared wrappers are mapped to what they render.
+  // eslint-plugin-jsx-a11y declares an ESLint ^9 peer range; package.json
+  // `overrides` lets it install on ESLint 10 until the plugin widens it.
+  {
+    ...jsxA11y.flatConfigs.recommended,
+    files: ['src/**/*.{js,jsx}'],
+    rules: {
+      ...jsxA11y.flatConfigs.recommended.rules,
+      // Link and NavLink render anchors but take `to`, not `href`. anchor-has-content
+      // is not extended to them: it flags every `render={<Link to=... />}`, whose
+      // content the Button supplies.
+      'jsx-a11y/anchor-is-valid': [
+        'error',
+        { components: ['Link', 'NavLink'], specialLink: ['to'] },
+      ],
+      // The explicit roles are deliberate: Safari's VoiceOver drops list
+      // semantics from `list-style: none` lists, and the grid-styled job tables
+      // (display: grid on thead/tbody/tr/td) lose their table semantics the
+      // same way. Any other redundant role is still an error.
+      'jsx-a11y/no-redundant-roles': [
+        'error',
+        {
+          ul: ['list'],
+          ol: ['list'],
+          thead: ['rowgroup'],
+          tbody: ['rowgroup'],
+        },
+      ],
+      // Same reason: grid-styled tables restate their cell and row roles.
+      'jsx-a11y/no-interactive-element-to-noninteractive-role': [
+        'error',
+        {
+          tr: ['none', 'presentation', 'row'],
+          td: ['cell'],
+          th: ['rowheader', 'columnheader'],
+        },
+      ],
+    },
+    settings: {
+      'jsx-a11y': {
+        // Button is the shared button wrapper. Link and NavLink are deliberately
+        // not mapped (see anchor-is-valid above): the plugin reads `href`, react-router
+        // takes `to`, so a mapped Link is flagged as a non-interactive anchor when it
+        // has an onClick and as an empty anchor in `render={<Link to=... />}`.
+        components: {
+          Button: 'button',
+        },
+      },
     },
   },
 
