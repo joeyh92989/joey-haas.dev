@@ -598,7 +598,7 @@ def create_comics_router(
         """Adds the issue to the owned ranges (and out of the skipped ones).
         A followed-only or wanted row becomes an owned one, To read."""
         item = await _comic(session, item_id)
-        await got_issues(session, item, {number}, date.today())
+        await got_issues(session, item, {number}, _today())
         await session.commit()
         await session.refresh(item)
         return await _state_of(session, item)

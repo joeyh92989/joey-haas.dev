@@ -349,7 +349,7 @@ only while its item is public. Admin routes stay keyed by id.
 - **On an existing garment** (`closet_product.py`): `POST
   /garments/{id}/photo` adds or replaces the photo and touches no field;
   `POST /garments/{id}/product` reads a link and writes nothing; `PATCH
-  /garments/{id}/product` (PATCH, because CORS allows no PUT) re-resolves the
+  /garments/{id}/product` (PATCH by convention; CORS allows PUT since #638) re-resolves the
   link itself and takes only the chosen colour id and size, so the client
   cannot send a price, colour or image address. A hand-set colour, size or
   brand is kept unless its `replace_*` flag is sent, and an existing photo is

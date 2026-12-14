@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import intake.garment_kind  # noqa: F401  (registers the closet's kind)
 import intake.shelf_kinds  # noqa: F401  (registers the shelf's kinds)
+import playthroughs
 from closet_images import make_garment_image, make_reading_copy, make_thumbnail
 from closet_routes import add_garment_photo, check_media_type, convert_upload
 from config import Config
@@ -350,7 +351,7 @@ def create_intake_router(
         `series_grew` reporting that series on its own; 422 with
         `refused` (and the first message as `detail`) when the write rules
         refuse it, writing nothing."""
-        today = body.today or date.today()
+        today = body.today or playthroughs.server_today()
         outcome = await commit_one(
             session,
             body.kind,
@@ -793,7 +794,7 @@ def create_intake_router(
         (`intake/commit.py`). A refused row answers 422 with the same shape,
         `refused` naming each entry, and writes nothing. A sitting already
         committed or discarded, as from a second device, is a 409."""
-        today = body.today if body and body.today else date.today()
+        today = body.today if body and body.today else playthroughs.server_today()
         try:
             outcome = await commit_sitting(session, sitting_id, today=today)
         except SittingGone:

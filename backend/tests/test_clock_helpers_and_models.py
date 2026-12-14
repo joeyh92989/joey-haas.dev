@@ -1,0 +1,84 @@
+"""Source guards for #974 and #975.
+
+The clock helpers exist so a test can freeze one function; a direct
+`date.today()` or `datetime.now(OWNER_TZ)` in a route bypasses them. A 204
+route names `response_model=None` so the intent is explicit.
+"""
+
+import ast
+from pathlib import Path
+
+import pytest
+
+BACKEND = Path(__file__).resolve().parent.parent
+CLOCK_FILES = [
+    "items.py",
+    "intake/routes.py",
+    "comics_routes.py",
+    "closet_routes.py",
+    "closet_today_routes.py",
+]
+NO_CONTENT_FILES = ["closet_today_routes.py", "shelf_lists.py"]
+
+
+def _calls(path: str):
+    tree = ast.parse((BACKEND / path).read_text())
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            yield node
+
+
+def _is_date_today(call: ast.Call) -> bool:
+    f = call.func
+    return (
+        isinstance(f, ast.Attribute)
+        and f.attr == "today"
+        and isinstance(f.value, ast.Name)
+        and f.value.id == "date"
+    )
+
+
+def _is_now_owner_tz(call: ast.Call) -> bool:
+    f = call.func
+    return (
+        isinstance(f, ast.Attribute)
+        and f.attr == "now"
+        and any(isinstance(a, ast.Name) and a.id == "OWNER_TZ" for a in call.args)
+    )
+
+
+@pytest.mark.parametrize("path", CLOCK_FILES)
+def test_no_direct_clock_calls_in_routes(path):
+    allowed = {("closet_routes.py", "owner_today")}
+    bad = []
+    tree = ast.parse((BACKEND / path).read_text())
+    for fn in ast.walk(tree):
+        if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        if (path, fn.name) in allowed:
+            continue
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Call) and (
+                _is_date_today(node) or _is_now_owner_tz(node)
+            ):
+                bad.append((fn.name, node.lineno))
+    assert not bad, f"use the shared clock helper, not a direct call: {bad}"
+
+
+@pytest.mark.parametrize("path", NO_CONTENT_FILES)
+def test_204_routes_declare_response_model_none(path):
+    tree = ast.parse((BACKEND / path).read_text())
+    missing = []
+    for fn in ast.walk(tree):
+        if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        for deco in fn.decorator_list:
+            if not isinstance(deco, ast.Call):
+                continue
+            kw = {k.arg: k.value for k in deco.keywords}
+            status = kw.get("status_code")
+            if isinstance(status, ast.Constant) and status.value == 204:
+                rm = kw.get("response_model")
+                if not (isinstance(rm, ast.Constant) and rm.value is None):
+                    missing.append(fn.name)
+    assert not missing, missing

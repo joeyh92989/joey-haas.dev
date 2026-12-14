@@ -3109,7 +3109,7 @@ def create_closet_today_router(
         profile = profile_out(await load_profile(session))
         return {**_day_out(profile, day, row), "unpinned": unpinned}
 
-    @router.delete("/days/{day}", status_code=204)
+    @router.delete("/days/{day}", status_code=204, response_model=None)
     async def delete_day(
         day: date, session: AsyncSession = Depends(get_session)
     ) -> Response:

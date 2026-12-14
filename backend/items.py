@@ -1093,7 +1093,7 @@ def create_items_router(
         await _write_or_conflict(session, session.flush)
         await sync_marks(session, item)
         try:
-            await playthroughs.seed_rows(session, item, date.today())
+            await playthroughs.seed_rows(session, item, playthroughs.server_today())
         except playthroughs.PlaythroughError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         await _write_or_conflict(session, session.commit)
@@ -1228,7 +1228,9 @@ def create_items_router(
         """Creates many items at once through commit_items, skipping ones
         already in the collection and reporting them as duplicates."""
         try:
-            result = await commit_items(session, payload.items, today=date.today())
+            result = await commit_items(
+                session, payload.items, today=playthroughs.server_today()
+            )
         except RowRefused as refused:
             title = payload.items[refused.index].title
             raise HTTPException(
