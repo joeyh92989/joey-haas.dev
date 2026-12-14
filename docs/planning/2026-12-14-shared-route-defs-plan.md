@@ -1,10 +1,11 @@
 ---
 type: plan
-status: active
+status: done
 issue: 990
 epic: 962
 kind: refactor
 mode: auto
+pr: 1131
 ---
 
 # Share snapshot validators, LIVE_PATHS and route definitions between scripts/ and src/ (#990)
