@@ -10,6 +10,9 @@ and the tag call. Every outcome that is not the owner's mistake is a 200 with
 a `state` (`refused`, `no_photo`); only a bad body, a colour the product does
 not offer, and a missing model are errors.
 
+Overlap (#843): the owned pieces alike to it (same category, colour and
+formality), warned about from two. `gap` is reserved, null until its block lands.
+
 The store's colour name wins over the model's colour (D1), and a tag that
 leaves warmth or formality null is never guessed at: it is `no_photo`.
 """
@@ -35,7 +38,7 @@ from closet_colors import colour_family
 from closet_fitcheck_schemas import FitCheckIn, FitCheckOut
 from closet_images import ClosetImageError, make_thumbnail
 from closet_resolver import Colour, Product, resolve
-from closet_routes import load_profile, owner_today, profile_out
+from closet_routes import _image_url, load_profile, owner_today, profile_out
 from closet_today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
 from db import release_transaction
 from intake.seed_image import ImageFetchError, fetch_image
@@ -59,6 +62,9 @@ MAX_OCCASIONS = 3
 # A typed read in the middle of each warmth band (closet.warmth_for), so the
 # piece is judged in the weather it was made for.
 BAND_MIDDLE = {1: 85, 2: 74, 3: 61, 4: 47, 5: 30}
+# Owned pieces alike from which a buy is warned about (D2): lower than the
+# cull's `closet.DUPLICATE_MAX`, since this is a buying decision.
+OVERLAP_WARN = 2
 NO_OCCASION = "Its formality fits none of the usual occasions."
 
 
@@ -138,6 +144,48 @@ def typed_read(piece: closet.Piece) -> closet.WeatherRead:
     return closet.WeatherRead(
         low=temp, high=temp, wet=False, snow=False, forecast=False, typed=True
     )
+
+
+def overlap_for(
+    piece: closet.Piece,
+    pieces: list[closet.Piece],
+    rows: dict[str, Any],
+    photos: set[str],
+) -> dict[str, Any]:
+    """The owned pieces alike to `piece` (same category, colour and
+    formality, hamper ones included), most worn first. No colour, no guess."""
+    key = closet.duplicate_key(piece.category, piece.primary_color, piece.formality)
+    if key is None:
+        return {"key": None, "count": 0, "warn": False, "pieces": []}
+    alike = sorted(
+        (
+            p
+            for p in pieces
+            if closet.duplicate_key(p.category, p.primary_color, p.formality) == key
+        ),
+        key=lambda p: (
+            -p.wears_30,
+            -(p.last_worn or date.min).toordinal(),
+            p.name.lower(),
+            p.id,
+        ),
+    )
+    return {
+        "key": {"category": key[0], "primary_color": key[1], "formality": key[2]},
+        "count": len(alike),
+        "warn": len(alike) >= OVERLAP_WARN,
+        "pieces": [
+            {
+                "id": p.id,
+                "name": p.name,
+                "primary_color": p.primary_color,
+                "color_name": p.color_name,
+                "primary_hex": p.primary_hex,
+                "image": _image_url(rows[p.id], p.id in photos),
+            }
+            for p in alike
+        ],
+    }
 
 
 async def standing_never(session: AsyncSession) -> dict[str, set[str]]:
@@ -297,6 +345,8 @@ def create_closet_fitcheck_router(
             "piece": None,
             "weather": None,
             "fits": [],
+            "overlap": None,
+            "gap": None,
         }
         if product is None:
             return {**answer, "message": _reason(resolution.message)}
@@ -347,6 +397,7 @@ def create_closet_fitcheck_router(
                 "sentence": closet.read_sentence(read, False),
             },
             "fits": fits,
+            "overlap": overlap_for(piece, found_pieces, rows, photos),
         }
 
     return router

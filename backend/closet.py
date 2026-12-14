@@ -1154,17 +1154,28 @@ def _times(count: int) -> str:
     return {1: "once", 2: "twice"}.get(count, f"{count} times")
 
 
+def duplicate_key(
+    category: str | None, primary_color: str | None, formality: int | None
+) -> tuple[str, str, int] | None:
+    """What makes two pieces alike for the cull and the fit check: category,
+    colour (stripped, lower-cased) and formality. None when any is missing; a
+    whitespace-only colour is missing."""
+    colour = (primary_color or "").strip().lower()
+    if not category or not colour or formality is None:
+        return None
+    return (category, colour, formality)
+
+
 def duplicate_clusters(pieces: Sequence[Held]) -> list[list[Held]]:
     """Active garments sharing category, colour and formality, more than
     `DUPLICATE_MAX` of them, each most-worn first (the one to keep)."""
     groups: dict[tuple[str, str, int], list[Held]] = {}
     for held in pieces:
-        if held.status != "active" or not held.category:
+        if held.status != "active":
             continue
-        if not held.primary_color or held.formality is None:
-            continue
-        key = (held.category, held.primary_color.strip().lower(), held.formality)
-        groups.setdefault(key, []).append(held)
+        key = duplicate_key(held.category, held.primary_color, held.formality)
+        if key is not None:
+            groups.setdefault(key, []).append(held)
 
     def most_worn(held: Held) -> tuple:
         return (-held.wears_12mo, -(held.last_worn or date.min).toordinal(), held.id)

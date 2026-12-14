@@ -38,6 +38,7 @@ from models import (
     GarmentCategory,
     GarmentFeedback,
     GarmentFeedbackKind,
+    GarmentImage,
     GarmentProduct,
     GarmentStatus,
     IntakeEntry,
@@ -641,9 +642,8 @@ async def add(factory, name, category, warmth=2, formality=3, **fields):
             warmth=warmth,
             formality=formality,
             seasons=[],
-            status=GarmentStatus.ACTIVE,
             tag_attempts=0,
-            **fields,
+            **{"status": GarmentStatus.ACTIVE, **fields},
         )
         session.add(row)
         await session.commit()
@@ -817,3 +817,119 @@ async def test_a_closet_without_shoes_has_no_outfits(sessionmaker_for_test):
     office = fit(body, "office")
     assert office["outfits"] == []
     assert counts(office)["shoes"] == 0
+
+
+# --- the overlap block -------------------------------------------------------
+
+
+async def red_top(factory, name, **fields):
+    """A SYNTHETIC red top at formality 3: the key MULTI's red photo reads as."""
+    fields.setdefault("primary_color", "red")
+    return await add(factory, name, "top", **fields)
+
+
+async def test_two_alike_owned_warn_and_both_are_listed(sessionmaker_for_test):
+    await red_top(sessionmaker_for_test, "red tee")
+    await red_top(sessionmaker_for_test, "red polo", primary_color=" Red ")
+    body = await check(sessionmaker_for_test)
+    overlap = body["overlap"]
+    assert overlap["key"] == {
+        "category": "top",
+        "primary_color": "red",
+        "formality": 3,
+    }
+    assert (overlap["count"], overlap["warn"]) == (2, True)
+    assert {p["name"] for p in overlap["pieces"]} == {"red tee", "red polo"}
+    assert body["gap"] is None
+
+
+async def test_one_alike_owned_does_not_warn(sessionmaker_for_test):
+    await red_top(sessionmaker_for_test, "red tee")
+    overlap = (await check(sessionmaker_for_test))["overlap"]
+    assert (overlap["count"], overlap["warn"]) == (1, False)
+
+
+async def test_a_different_formality_colour_or_category_is_not_alike(
+    sessionmaker_for_test,
+):
+    await red_top(sessionmaker_for_test, "formal red", formality=4)
+    await red_top(sessionmaker_for_test, "blue tee", primary_color="blue")
+    await add(sessionmaker_for_test, "red pants", "bottom", primary_color="red")
+    overlap = (await check(sessionmaker_for_test))["overlap"]
+    assert (overlap["count"], overlap["pieces"]) == (0, [])
+    assert overlap["key"]["primary_color"] == "red"
+
+
+async def test_inactive_and_packed_pieces_are_not_counted(sessionmaker_for_test):
+    await red_top(sessionmaker_for_test, "packed", status=GarmentStatus.PACKED)
+    await red_top(sessionmaker_for_test, "gone", status=GarmentStatus.GONE)
+    await red_top(sessionmaker_for_test, "listed", status=GarmentStatus.LISTED)
+    assert (await check(sessionmaker_for_test))["overlap"]["count"] == 0
+
+
+async def test_a_hamper_piece_is_owned_and_counted(sessionmaker_for_test):
+    await red_top(sessionmaker_for_test, "washing", in_hamper_since=DAY)
+    await red_top(sessionmaker_for_test, "folded")
+    overlap = (await check(sessionmaker_for_test))["overlap"]
+    assert (overlap["count"], overlap["warn"]) == (2, True)
+
+
+async def test_the_stores_colour_decides_the_key(sessionmaker_for_test):
+    """The model says green; the store's "Red" is the family that counts."""
+    await red_top(sessionmaker_for_test, "red tee")
+    await red_top(sessionmaker_for_test, "green tee", primary_color="green")
+    body = await check(sessionmaker_for_test)
+    assert body["piece"]["primary_color"] == "red"
+    assert [p["name"] for p in body["overlap"]["pieces"]] == ["red tee"]
+
+
+async def test_no_colour_means_no_key_and_no_guess(sessionmaker_for_test):
+    await red_top(sessionmaker_for_test, "red tee")
+    await red_top(sessionmaker_for_test, "red polo")
+    body = await check(
+        sessionmaker_for_test, {"primary_color": None, "primary_hex": None}, url=PIPE
+    )
+    assert body["state"] == "read" and body["piece"]["primary_color"] is None
+    assert body["overlap"] == {"key": None, "count": 0, "warn": False, "pieces": []}
+
+
+async def test_owned_pieces_are_most_worn_first_with_their_photos(
+    sessionmaker_for_test,
+):
+    quiet = await red_top(sessionmaker_for_test, "b quiet")
+    older = await red_top(sessionmaker_for_test, "a older")
+    recent = await red_top(sessionmaker_for_test, "c recent")
+    busy = await red_top(sessionmaker_for_test, "d busy")
+    async with sessionmaker_for_test() as session:
+        for garment, days in ((older, (20,)), (recent, (2,)), (busy, (3, 4))):
+            for ago in days:
+                session.add(
+                    Wear(
+                        garment_id=uuid.UUID(garment),
+                        worn_on=DAY - timedelta(days=ago),
+                    )
+                )
+        session.add(
+            GarmentImage(garment_id=uuid.UUID(busy), webp=b"RIFF", width=4, height=5)
+        )
+        await session.commit()
+    pieces = (await check(sessionmaker_for_test))["overlap"]["pieces"]
+    assert [p["id"] for p in pieces] == [busy, recent, older, quiet]
+    assert pieces[0]["image"].startswith(f"/api/closet/garments/{busy}/image?v=")
+    assert all(p["image"] is None for p in pieces[1:])
+
+
+async def test_refused_and_no_photo_answer_no_overlap(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test, FakeProvider(tagged())) as client:
+        refused = (await client.post(URL, json={"url": REFUSED})).json()
+        no_photo = (await client.post(URL, json={"url": NOCOLOUR})).json()
+    assert (refused["state"], refused["overlap"], refused["gap"]) == (
+        "refused",
+        None,
+        None,
+    )
+    assert (no_photo["state"], no_photo["overlap"], no_photo["gap"]) == (
+        "no_photo",
+        None,
+        None,
+    )

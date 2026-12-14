@@ -280,3 +280,18 @@ def test_due_back_is_packed_with_its_month_come():
         held("active", back_on=None),
     ]
     assert [h.id for h in closet.due_back(pieces, DAY)] == ["due"]
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (("top", " Navy ", 3), ("top", "navy", 3)),
+        ((None, "navy", 3), None),
+        (("", "navy", 3), None),
+        (("top", None, 3), None),
+        (("top", "   ", 3), None),
+        (("top", "navy", None), None),
+    ],
+)
+def test_duplicate_key(args, expected):
+    assert closet.duplicate_key(*args) == expected
