@@ -85,6 +85,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-14 | [Closet plan locks: swap and day overrides lock the plan row (#1026, #1027)](2026-12-14-closet-plan-locks-design.md) | design | done | #1026, #1027 | #539 |
+| 2026-12-14 | [Closet: Today, the queue drain and the weekly job spare a concurrent Wore this (#1123)](2026-12-14-closet-wore-race-design.md) | design | done | #1123 | #539 |
 
 ### Epic #601
 
