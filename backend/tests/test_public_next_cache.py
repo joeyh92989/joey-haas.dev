@@ -672,3 +672,41 @@ async def test_a_volume_or_collects_write_moves_the_fingerprint(
         await session.commit()
     async with sessionmaker_for_test() as session:
         assert await next_fingerprint(session, NOW) != after_collect
+
+
+async def test_a_stale_miss_never_regresses_the_key(monkeypatch):
+    """Request A reads K2, a write lands, request B reads K3 and builds; A then
+    takes the lock. A must see K3 is current, not rebuild and store K2 (#944)."""
+    import public_next_cache
+
+    database = {"key": "K2"}
+    first_read_done = asyncio.Event()
+    let_a_go = asyncio.Event()
+    reads = {"n": 0}
+
+    async def fingerprint(session, now):
+        reads["n"] += 1
+        if reads["n"] == 1:  # request A's read, taken before the write
+            key = database["key"]
+            first_read_done.set()
+            await let_a_go.wait()
+            return key
+        return database["key"]
+
+    monkeypatch.setattr(public_next_cache, "next_fingerprint", fingerprint)
+    cache = PublicNextCache()
+    builds = []
+
+    async def build(session, now):
+        builds.append(database["key"])
+        return database["key"]
+
+    task_a = asyncio.create_task(cache.get(None, NOW, build))
+    await first_read_done.wait()
+    database["key"] = "K3"
+    assert await cache.get(None, NOW, build) == "K3"
+    let_a_go.set()
+    await task_a
+
+    assert cache._key == "K3"
+    assert builds == ["K3"]
