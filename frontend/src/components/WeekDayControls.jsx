@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { adminCopy } from '../content/adminCopy.js'
+import { cn } from '../lib/utils.js'
 import { OCCASION_LABELS } from '../lib/closet.js'
 import { answerKindsFor } from '../lib/closetWeekEdit.js'
 import { WEEKDAY_LONG } from '../lib/formatDate.js'
@@ -68,7 +69,7 @@ export default function WeekDayControls({
           <button
             key={key}
             type="button"
-            className={`${chipBtn} ${PRESSED} ${WEEK_TAP}`}
+            className={cn(chipBtn, PRESSED, WEEK_TAP)}
             aria-pressed={entry.occasion === key}
             disabled={busy}
             onClick={() => entry.occasion !== key && onOccasion(key)}
@@ -80,7 +81,7 @@ export default function WeekDayControls({
       <div className={WEEK_CONTROL_ROW}>
         <button
           type="button"
-          className={`${chipBtn} ${PRESSED} ${WEEK_TAP}`}
+          className={cn(chipBtn, PRESSED, WEEK_TAP)}
           aria-pressed={entry.bike}
           disabled={busy}
           onClick={onBike}

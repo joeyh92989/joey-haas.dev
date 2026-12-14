@@ -357,7 +357,9 @@ export default function GarmentCheck({ sitting, kind, onRemoved }) {
                   <li key={piece.entry.id}>
                     {imageUrl(piece.garment) && (
                       <img
-                        src={imageUrl(piece.garment)}
+                        src={imageUrl(piece.garment, { size: 'thumb' })}
+                        loading="lazy"
+                        decoding="async"
                         alt={piece.garment.name || 'A piece'}
                       />
                     )}

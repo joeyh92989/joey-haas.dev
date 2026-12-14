@@ -24,7 +24,7 @@ export function Swatch({
   garment,
   className = `outfit-swatch ${OUTFIT_SWATCH}`,
 }) {
-  const src = imageUrl(garment)
+  const src = imageUrl(garment, { size: 'thumb' })
   if (src) {
     return (
       <span className={className}>

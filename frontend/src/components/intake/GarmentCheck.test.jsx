@@ -198,4 +198,17 @@ describe('GarmentCheck (Clothes · Check)', () => {
     // The pieces that have a photo still show it.
     expect(within(others).getAllByRole('img')).toHaveLength(2)
   })
+
+  it("asks for the thumbnail rendition on the other photos' strip (#938)", async () => {
+    fakeIntakeApi({ sittings: [SITTING], garments: GARMENTS })
+    renderCheck()
+    await screen.findByRole('heading', { name: /Check 1 of 2/ })
+    const others = screen.getByRole('list', { name: 'Other photos' })
+    const images = within(others).getAllByRole('img')
+    expect(images.length).toBeGreaterThan(0)
+    for (const img of images) {
+      expect(img.getAttribute('src')).toContain('size=thumb')
+      expect(img).toHaveAttribute('loading', 'lazy')
+    }
+  })
 })

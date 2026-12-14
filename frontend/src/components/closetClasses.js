@@ -250,7 +250,7 @@ export const FUNNEL_TH_ROW =
   'sticky left-0 z-[1] border-b border-b-border bg-card px-2 py-[0.4rem] text-left align-top font-normal max-[700px]:min-w-28 max-[700px]:px-1'
 /** Regular and muted on every row, whatever the row's own colour. */
 export const FUNNEL_NOTE =
-  'block font-mono text-[0.6875rem] font-normal text-(--text-2)'
+  'block font-mono text-[0.75rem] font-normal text-(--text-2)'
 export const FUNNEL_TD =
   'border-b border-b-border px-2 py-[0.4rem] text-right align-top font-mono max-[700px]:px-1'
 /** One colour per cell, never two (they would fight in the cascade): muted
@@ -260,10 +260,10 @@ export const FUNNEL_MUTED = 'text-(--text-2)'
 export const FUNNEL_CUT = 'font-semibold text-foreground'
 export const FUNNEL_RELAXED = 'font-semibold text-(--badge)'
 export const FUNNEL_BADGE =
-  'ml-1 inline-block rounded-[4px] border border-current px-[0.35rem] font-mono text-[0.6875rem] leading-normal font-normal'
+  'ml-1 inline-block rounded-[4px] border border-current px-[0.35rem] font-mono text-[0.75rem] leading-normal font-normal'
 export const FUNNEL_POOL = 'font-semibold text-foreground'
 export const FUNNEL_SHORT =
-  'block text-[0.6875rem] font-normal text-(--warn-text)'
+  'block text-[0.75rem] font-normal text-(--warn-text)'
 /** Lines up with the table's row labels: the wrap pads 0.5rem, the label 0.5rem (0.25rem on a phone). */
 export const FUNNEL_FOOT =
   'm-0 px-2 pt-2 pb-3 text-[0.8125rem] text-(--text-2) max-[700px]:px-1'
@@ -322,7 +322,7 @@ export const WEEK_MARK =
   'font-sans text-[0.8125rem] font-normal text-[color:var(--text-2)] @max-[400px]:order-last @max-[400px]:col-span-2'
 /** "Today": the highlighter on its ink, as the status mark draws it. */
 export const WEEK_TODAY_MARK =
-  'rounded-[4px] bg-(--highlight) px-[0.35rem] @max-[400px]:order-last @max-[400px]:col-span-2 font-mono text-[0.6875rem] leading-normal font-semibold text-(--highlight-ink)'
+  'rounded-[4px] bg-(--highlight) px-[0.35rem] @max-[400px]:order-last @max-[400px]:col-span-2 font-mono text-[0.75rem] leading-normal font-semibold text-(--highlight-ink)'
 export const WEEK_WHAT = '[grid-area:what] grid min-w-0 gap-[0.05rem]'
 /** The row's text sits in the day's h2: set the family and weight here. A
  *  worn day mutes it with the colour, never an opacity. */

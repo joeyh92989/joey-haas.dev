@@ -24,6 +24,20 @@ function setup(entry, props = {}) {
 }
 
 describe('WeekDayControls', () => {
+  it('gives each chip one aria-pressed colour set (#939)', () => {
+    setup(WED)
+    for (const name of ['Office', edit.bike]) {
+      const cls = screen.getByRole('button', { name }).className.split(/\s+/)
+      for (const family of ['border', 'font', 'text']) {
+        const set = cls.filter((c) => c.startsWith(`aria-pressed:${family}-`))
+        expect(set, `${name} ${family}`).toHaveLength(1)
+        // The pressed look (PRESSED) wins over the chip variant's.
+        if (family === 'border')
+          expect(set).toEqual(['aria-pressed:border-primary'])
+      }
+    }
+  })
+
   it('presses the occasion chips, Bike and Pin', async () => {
     const h = setup(WED)
     const group = screen.getByRole('group', { name: 'Occasion for Wednesday' })

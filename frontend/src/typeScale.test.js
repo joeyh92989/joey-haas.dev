@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { runCell } from './components/comicClasses.js'
 import { readCss } from './testing/readCss.js'
@@ -123,5 +126,30 @@ describe('type scale', () => {
       if (weights.some((w) => w > 500)) heavy.push(selector.trim())
     }
     expect(heavy).toEqual([])
+  })
+
+  // #941: Tailwind arbitrary sizes in the JS class modules and components
+  // were never read, so 11px notes shipped. A variant prefix (`after:`) marks
+  // a decoration whose name is carried elsewhere; the intake demo's drawn
+  // spines are the one drawing exempt by file (intakeStyles.test.js pins them).
+  it('has no readable Tailwind text size under 12px in src', () => {
+    const SRC = dirname(fileURLToPath(import.meta.url))
+    const DRAWN = new Set(['intakeDemoClasses.js'])
+    const files = (dir) =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const path = join(dir, e.name)
+        if (e.isDirectory()) return files(path)
+        return /\.jsx?$/.test(e.name) && !/\.test\./.test(e.name) ? [path] : []
+      })
+    const small = []
+    for (const path of files(SRC)) {
+      if (DRAWN.has(path.split('/').pop())) continue
+      const text = readFileSync(path, 'utf8')
+      for (const m of text.matchAll(/(?<![\w:-])text-\[([\d.]+)(rem|px)\]/g)) {
+        const px = Number(m[1]) * (m[2] === 'rem' ? 16 : 1)
+        if (px < 12) small.push(`${relative(SRC, path)}: ${m[0]}`)
+      }
+    }
+    expect(small).toEqual([])
   })
 })

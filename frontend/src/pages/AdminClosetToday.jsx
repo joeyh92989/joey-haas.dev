@@ -747,7 +747,20 @@ export default function AdminClosetToday() {
       const wash = kind === 'needs_wash'
       // A locked piece can already be in the hamper: Undo must not clear a
       // flag that was there before this tap.
-      const already = wash && (await inHamperNow(tile.id))
+      // Hold the same lock the other actions check while that read is in
+      // flight (#940); call() takes it again straight after, with no await
+      // between, so no other action can slip in.
+      let already = false
+      if (wash) {
+        busyRef.current = true
+        setBusy(true)
+        try {
+          already = await inHamperNow(tile.id)
+        } finally {
+          busyRef.current = false
+          setBusy(false)
+        }
+      }
       // Already in the wash (stamped or derived): no write, or the piece would
       // gain a stamp the owner never chose and Undo would leave it there.
       const saved = already
