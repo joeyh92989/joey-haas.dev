@@ -54,6 +54,21 @@ Diff: 4 files, +121 / -148, plus the module.
 
 Stopped at the 35 minute cap with those 8 failing.
 
+**Follow-up after the second opinion (20 minute box, 12:46 to 12:47 by the clock).** Finding 4
+said the fake-timer failures were never diagnosed. Re-run in the scratch copy:
+
+| Change | `AdminCloset` tests |
+|---|---|
+| test `QueryClient` with `retry: false` and `gcTime: Infinity` | 33/41: still the same 8 failing |
+| plus `notifyManager.setScheduler(queueMicrotask)` (react-query batches its notifications on `setTimeout(0)`, which a fake clock never runs) | **41/41** |
+| scheduler line kept, test client back to the production retry policy | 40/41 (the follow-up-read-fails case waits on a retry) |
+
+So the claim "each fake-timer suite needs rework" was wrong. The real test cost of (a) is
+three fixed pieces: the scheduler line once in `src/test-setup.js`, a test client with
+`retry: false`, and a provider wrapper (one shared `renderWithAdminClient` helper) in each
+standalone admin page test whose page adopts. With them, (a) also runs 111/111 across the
+four suites.
+
 ### Option (b): keyed cache beside `useLiveRead`
 
 Port: `lib/apiCache.js` (166 lines formatted, `// @ts-check`): a module-level `Map` of
@@ -123,58 +138,108 @@ Moved `AdminCloset.jsx` and its test, `GarmentTile.jsx`, `GarmentTable.jsx` and
 
 ## What it shows
 
-1. **(b) passes every gate the card set; (a) fails two.** Admin-chunk cost: 11.9 KB gzip
-   for (a), over the 10 KB gate, against 1.0 KB for (b). Invariants: (a) needs a provider
-   wrapper in every standalone page test and breaks fake-timer suites; (b) needs one
-   global reset line. Both dedupe the shared read, keep the route-enter refetch contract,
-   clear on sign-out and do not retry 401/403. (b) deleted more page plumbing (-141 lines
-   against -148, with 76 fewer added). The tie-break (no new dependency) also points to (b).
-2. **Mutations do not need a mutation abstraction yet.** In both ports the writes kept their
-   own `withDeadline`, 409 and toast handling and only swapped "re-read and call the
-   layout's setter" for `invalidate(key)`. The generic `useApiMutation` the epic names
-   would add API without removing code; shared 409 parsing belongs to the twin stories.
-3. **The cache must stay out of public chunks.** Public pages already have `useLiveRead` and
-   `useSnapshotThenLive`; the cache is admin state (it is cleared on sign-out). It lives in
-   its own module that no public page imports, and a guard should say so.
-4. **A counts route is worth one endpoint.** On every admin route the layout downloads two
-   full collections it does not render, plus the whole review deck for one number, over
-   four round trips on a cold free-tier API.
-5. **Moving files is cheap for the bundle and costly for the guards.** Output is identical,
-   but four tests fail and four guards go blind. Guards first, then moves, and only when a
-   story is already touching the file.
+1. **The fake-timer argument against (a) did not hold up; the deciding evidence is how much
+   (b) has to grow.** After the follow-up both options pass 111/111 and both dedupe the shared
+   read (2 requests down to 1). The second opinion then listed what a production cache needs
+   that the 166-line prototype lacks, and the code confirms each one: a fixed writer
+   inventory per key (finding 1), a newer read beating an older in-flight one on
+   `invalidate()` (2), an imperative read for non-React callers such as
+   `lib/closetLaundry.js` `loadHamperIds` and `AdminClosetProfile`'s `piecesInWash()` (2),
+   an awaitable re-read for writers that hold `busy` until fresh data lands (2), eviction
+   for parameterised keys (2), and a purge on a mid-session 401/403 (10). React-query 5
+   already has each one: `invalidateQueries` cancels an in-flight refetch
+   (`cancelRefetch` defaults to true) and resolves once the re-read lands; there are
+   `fetchQuery` / `ensureQueryData` for imperative reads, `gcTime` for eviction, and
+   `QueryCache` `onError` for the 401 purge. Built by hand in (b), that is about the size of
+   query-core, and nobody else would maintain it.
+2. **The card's size gate fails (a) by 1.9 KB, and I am overriding it.** The gate (at most
+   10 KB gzip in the admin chunk) was set when (b) was expected to stay near 200 lines. (a)
+   costs 11,860 B gzip in a lazy chunk that only the signed-in owner downloads, and 0 B in
+   the entry and every public chunk. Against that, (b) would mean several hundred lines of
+   custom concurrency code. The card's tie-break ("no new dependency") only applied to a
+   tie, and this is not one.
+3. **Mutations stay hand-written.** In both ports the writes kept their own `withDeadline`,
+   409 and toast handling and only replaced "re-read and call the layout's setter" with an
+   invalidation. `useMutation` adds nothing there yet; 409 wording goes through
+   `errorMessage` (finding 7).
+4. **The cache must stay out of public chunks.** It holds admin data, is cleared on sign-out
+   and on 401/403, and is not needed by public pages, which keep `useLiveRead` /
+   `useSnapshotThenLive`. Today `check-entry-chunk.mjs` has no react-query marker, so a
+   built-chunk guard is needed as well as the source walk.
+5. **One combined counts route is the wrong cut (finding 5).** `/api/intake/counts` and
+   `/api/submissions/count` are already cheap. Folding them in would re-run the closet
+   review deck on every intake or submissions invalidation, and one failing query would
+   drop every badge. Only the closet numbers are expensive: `flagged` needs the deck (`_load`
+   / `_deck`, trapped inside `create_closet_review_router`'s closure at
+   `backend/closet_review_routes.py:192`) and `untagged` comes from the full garment list.
+6. **Moving files is cheap for the bundle and costly for the guards.** The build output is
+   byte-identical, but four tests fail loudly and several guards go blind. `adminCopyScan`
+   reads one directory level and only `^Admin…\.jsx` names, so an extracted
+   `features/shelf/admin/CollectionTable.jsx` would be invisible even after widening the
+   directory list. `adminFeedback` runs its status/elapsed/`window.confirm` checks on
+   `pages/` only. `designConsistency.test.js` pins `pages/Next.jsx` in `H1_ALLOWED`.
 
 ## Recommendation
 
-- **Layer: option (b).** `lib/apiCache.js` with `useCachedRead`, `invalidate`, `setData`,
-  `clearCache`, `HttpError`; reset in `src/test-setup.js`; admin code only. Public pages keep
-  `useLiveRead` / `useSnapshotThenLive`. No `@tanstack/react-query`, no `useApiMutation`:
-  writes call `invalidate` after they land.
-- **Counts: add `GET /api/admin/counts`** returning `{closet_review, closet_untagged,
-  intake: {shelf, closet}, submissions}`, computed by the same functions as the source routes
-  and pinned equal to them by backend tests. The layout reads only that (via the cache, key
-  `/api/admin/counts`); writes that move a count invalidate it. `/api/items` moves to Home
-  and Jobs through `useCachedRead`, so other routes never load it. The five `Outlet`
-  callbacks (`setClosetUntagged`, `setClosetReview`, `refreshIntakeCounts`, `refreshItems`,
-  `setSubmissionsPending`) become `invalidate` calls and are deleted.
+- **Layer: `@tanstack/react-query` 5, admin code only.** One `QueryClient` made in a small
+  wrapper above `AdminLayout` (the provider must sit above the component that calls
+  `useQuery`; the first port's mistake). `lib/adminQueries.js` holds the client factory,
+  `readJson(path)` on `withDeadline(READ_DEADLINE_MS)`, the key table, and
+  `readCached(client, key)` (a `fetchQuery` wrapper) for imperative callers such as
+  `closetLaundry`. Policy: no retry on 401/403. `QueryCache` `onError` clears the client and
+  sends the session-ended path on a 401/403. `client.clear()` runs on sign-out. Writes
+  `await client.invalidateQueries(...)` before they clear `busy`.
+- **`staleTime: 0` per key until its writers are all wired.** A key gets a non-zero
+  `staleTime` only in the PR that makes every writer in the inventory below invalidate it.
+  Until then every mount revalidates, which keeps today's freshness and the route-enter
+  refetch contract (`AdminLayout.jsx:211-224`).
+- **Writer inventory** (from `grep` of `method: 'POST'|'PATCH'|'PUT'|'DELETE'` callers at
+  `2d624558`; files that build the path in a variable are marked †, and each adoption story
+  re-greps):
+
+  | Key | Writers that must invalidate it |
+  |---|---|
+  | `/api/items` | `AdminCollection` (edit, bulk, bulk-delete, visibility, redo), `AdminComics` (follow, visibility, redo, delete), `AdminItem` (PATCH, status, playthroughs, refresh-metadata, never, delete), `AdminComic` (PATCH, refresh, wall, relink), `lib/statusMoves.js`, `RateAFew`, `WrapUpSheet`, `PlayJournal` and `Admin.jsx` (sessions), `intake/DoneStep` (visibility), `AddSection` (`/api/intake/add`), `AdminSitting` (commit), `AdminDiscover` (own/want answer †), `EditionLinkPicker` †, `lib/comicEdits.js` †, `lib/volumeEdits.js` †, `AdminPullList` (follow) |
+  | `/api/closet/garments` | `AdminCloset` (tag), `AdminClosetToday` (garment PATCH), `AdminClosetProfile` (profile save), `AdminGarment` (PATCH, hamper, DELETE), `intake/GarmentCheck` (PATCH, tag), `lib/closetLaundry.js` (hamper, laundry, undo), `lib/intakeRemove.js` (garment DELETE), `AdminClosetReview` (pack, sell, donate, unpack, undo †), `Admin.jsx` and `WeekDayDetails` (`/api/closet/wore`: wears), `GarmentProductPanel` † (price), `AddSection` and `AdminSitting` (closet commits) |
+  | `/api/closet/counts` (new) | every garments writer above, plus the nightly (so the key is re-read on entering the Closet area, as today) |
+  | `/api/intake/counts` | `AddSection`, `AdminSitting`, `AdminNewBatch`, `AdminAdd`, intake step components (`CheckStep`, `DetailsStep`, `LinkCheck`, `SeedCheck`, `ShootStep`), `lib/intakeRemove.js`, `lib/useReadNext.js` |
+  | `/api/submissions/count` | `AdminSubmissions` (decide), which also keeps its mount-time re-read |
+
+- **Counts: no `/api/admin/counts`.** Add only `GET /api/closet/counts` →
+  `{flagged, untagged}`: move `_load` / `_deck` out of the router closure into a module
+  function shared with `GET /api/closet/review`, and count `untagged` in SQL. The layout reads
+  three independent cached keys (closet counts, intake counts, submissions count), so one
+  failure costs one badge. Home reads `/api/closet/counts` and `/api/items` itself.
+  `items`, `closetUntagged` and `closetReview` leave the `Outlet` context, and the five
+  callbacks become invalidations.
+- **Deploy order.** The frontend story that switches the layout to `/api/closet/counts` merges
+  only after the backend story is live in production (`GET /api/version` reports it). Roll
+  back the frontend first, then the backend.
+- **409 wording.** Extend `errorMessage` in `lib/api.js` with an optional
+  `conflictFallback` next to `ownConflicts`, and move the hand-rolled 409 parsers
+  (`closetLaundry`, `AdminClosetReview`, `AdminItem`, `AdminComic`, `AdminCollection`,
+  `AdminDiscover`) onto it. No second refusal helper.
 - **Layout, target tree:**
 
   ```
   src/
     pages/            route shells only: what App.jsx lazy-imports (chunk names stay)
     features/<area>/  hooks and sub-components extracted from a page of that area
-      admin/          admin-only pieces; no public page may reach them
-    components/       shared UI and every *Classes.js module (stay here: ADR 0011 scans)
-    lib/              pure logic and shared hooks (apiCache.js is admin-only)
+      admin/          admin-only pieces; no public or eager page may reach them
+    components/       shared UI and every *Classes.js module (ADR 0011 scans stay)
+      intake/, shelf3d/   grandfathered feature folders: they stay, new work may extend them
+    lib/              pure logic and shared hooks
   ```
 
-  Areas: `closet`, `shelf` (collection, comics, items, catalogue), `recs` (Discover, Radar,
-  Play Next, Next), `item` (the public title page). Rules: a route file stays in `pages/` under
-  its current name; a new extracted piece goes in `features/<area>/`; an existing
-  `components/` file moves only when a story already edits it; class modules do not move.
-  Import layers: `features/` may import `lib`, `components`, `content`; `lib` and
-  `components` may not import `features`; `features/*/admin/**` and `lib/apiCache.js` are
-  unreachable from `PUBLIC_CHUNKS` and `EAGER_PAGES`.
-- **A shell around 200-350 lines per decomposed page** stays the epic's target.
+  Areas: `closet`, `shelf` (collection, comics, items and the public title page),
+  `recs` (Discover, Radar, Play Next, Next), `intake`, `lists`, `site` (Home, Jobs,
+  analytics, submissions). Rules: a route file stays in `pages/` under its name; a new
+  extracted piece goes in `features/<area>/` (or extends a grandfathered folder of the same
+  area); an existing file moves only when a story already edits it; class modules do not
+  move. Import layers: `features/` may import `lib`, `components`, `content`; `lib` and
+  `components` may not import `features`; `features/*/admin/**`, `lib/adminQueries.js` and
+  `@tanstack/react-query` are unreachable from `PUBLIC_CHUNKS` and `EAGER_PAGES`.
+- **Shell target:** about 200-350 lines per decomposed route file.
 
 ## Implementation stories
 
@@ -182,112 +247,152 @@ In dependency order. Each is one PR and leaves `npm test`, `npm run lint`,
 `npm run typecheck`, `knip`, the build and `check-entry-chunk.mjs` green.
 
 1. **Frontend arch: share snapshot validators, `LIVE_PATHS` and route definitions between
-   `scripts/` and `src/`.** Keeps **#990** unchanged; independent of everything below and can
-   run any time. AC as written in #990.
+   `scripts/` and `src/`.** Keeps **#990** unchanged; independent; any time. AC as in #990.
 
-2. **Frontend arch: guards that see `src/features/`.** Before any file moves. Extend
-   `eslint.config.js` with the import-layer rules above; widen `adminCopyScan.test.js` and
-   `adminFeedback.test.js` to `features/**`; add a `check-entry-chunk.test.mjs` case that no
-   public or eager page reaches `features/*/admin/**` or `lib/apiCache.js` in the source walk.
-   AC: a deliberately misplaced fixture file fails each widened guard (shown in the PR); no
-   file moves in this PR; `frontend/CLAUDE.md` documents the tree and rules. New story.
+2. **Frontend arch: guards that see `src/features/`.** No file moves. `eslint.config.js` gets
+   the import-layer rules above. `adminCopyScan.test.js` walks `features/**` recursively with
+   no `^Admin` name filter there (a fixture named `CollectionTable.jsx` under
+   `features/x/admin/` must fail). `adminFeedback.test.js` runs its full `feedbackGaps` and
+   `window.confirm` checks on `features/*/admin/**`. `check-entry-chunk.mjs` gains a
+   react-query marker string, failing if it appears in the entry or a `PUBLIC_CHUNKS`
+   chunk. `check-entry-chunk.test.mjs` adds the source-walk ban, and its class-module scan and
+   `classCollisions.test.js`'s glob widen to `features/**`. `frontend/CLAUDE.md` documents the
+   tree, the rules and the path-keyed lists a move must update (`classSpacing` baseline,
+   `closetStyle`, `designConsistency` `H1_ALLOWED` and eager lists, `adminCopyBaseline.json`).
+   AC: each widened guard fails on a planted fixture (shown in the PR, then removed). New.
 
-3. **Frontend arch: `lib/apiCache.js`, the admin read cache.** The module from option (b),
-   productionised: `// @ts-check`, unit tests for dedupe, last-subscriber abort, `staleMs`,
-   `invalidate(prefix)`, `setData`, `clearCache`, a failed re-read keeping data, 401/403
-   surfaced as `HttpError` with no retry; `beforeEach(clearCache)` in `src/test-setup.js`;
-   a `frontend/CLAUDE.md` rule ("admin reads go through `useCachedRead`; public pages keep
-   `useLiveRead`"). No adopters. AC: the module's tests pass and the built entry and public
-   chunks do not contain it. New story (the layer half of **#992**). Fix what the prototype
-   got wrong on a self-review: `getSnapshot` creates entries during render (move creation to
-   `subscribe`); `clearCache()` drops entries that mounted subscribers still hold (bump a
-   generation and re-subscribe, with a test); an aborted read leaves `pending` false and no
-   data (treat it as not started, and re-read on the next subscribe).
+3. **Frontend arch: the admin query client.** Add `@tanstack/react-query` 5. Add
+   `lib/adminQueries.js` (`// @ts-check`: client factory, `readJson`, `readCached`, key table,
+   no retry on 401/403, `QueryCache` `onError` purge on 401/403, `staleTime: 0` default), an
+   `AdminQueryRoot` wrapper above `AdminLayout` in `App.jsx`, `client.clear()` on sign-out, the
+   scheduler line in `src/test-setup.js`, and a `renderWithAdminClient` test helper with
+   `retry: false`. No page adopts yet. AC: unit tests for the 401/403 purge and no-retry, and
+   for sign-out clearing; the built entry and public chunks carry no react-query marker
+   (story 2's guard); admin chunk cost recorded in the PR. Depends on 2. The layer half of
+   **#992**.
 
-4. **Frontend arch: `GET /api/admin/counts`.** Backend route (admin session required) returning
-   the four counts from the same functions the source routes use, without building images,
-   prices or the full rows. AC: backend tests pin each count equal to the matching field of
-   `/api/closet/review`, `/api/closet/garments`, `/api/intake/counts`,
-   `/api/submissions/count` on the same fixture; 401 when signed out; `smoke.sh` unaffected.
-   New story.
+4. **Frontend arch: one 409 wording through `errorMessage`.** Add `conflictFallback` and
+   migrate the six hand-rolled 409 parsers. AC: each page's existing 409 test keeps its words;
+   `grep` finds no other `status === 409` body parser. Refines **#991** (the closet part of
+   its third AC). Independent.
 
-5. **Frontend arch: `AdminLayout` reads counts, Home and Jobs read items.** The layout reads
-   `/api/admin/counts` through the cache (re-read on entering Closet and the Add pages, as
-   today), `clearCache()` on sign-out; Home and Jobs read `/api/items` themselves through
-   `useCachedRead`; the `Outlet` callbacks stay as thin `invalidate` wrappers for now. AC: on
-   a non-Home admin route the layout makes no `/api/items`, `/api/closet/garments` or
-   `/api/closet/review` request (test); `AdminLayout.test.jsx`'s refetch-on-enter cases
-   pass, rewritten for the new route; badges and Home figures unchanged. Depends on 3, 4.
+5. **Frontend arch: `GET /api/closet/counts`.** Backend: `_load` / `_deck` move to a module
+   function used by `/api/closet/review` and the new route; `untagged` is a SQL count;
+   admin session required. AC: backend tests pin `flagged` equal to `/api/closet/review`'s
+   `tiles.flagged`, and `untagged` equal to `/api/closet/garments`' `counts.untagged`, on one
+   fixture; 401 signed out; `/api/closet/review`'s own tests unchanged. New.
 
-6. **Frontend arch: retire the layout's `Outlet` callbacks.** The 8 callers (`AdminCloset`,
+6. **Frontend arch: `AdminLayout` and Home on the query client.** Only after story 5 is live in
+   production (`GET /api/version`); roll back this one first. The layout reads
+   `/api/closet/counts`, `/api/intake/counts` and `/api/submissions/count` as three keys
+   (re-read on entering Closet and the Add pages, as today). Home reads `/api/closet/counts`
+   and `/api/items`, and Jobs reads `/api/items`, all `staleTime: 0`. `items`,
+   `closetUntagged` and `closetReview` leave the `Outlet` context; the five callbacks
+   remain as thin invalidation wrappers. AC: on a non-Home admin route no `/api/items`,
+   `/api/closet/garments` or `/api/closet/review` request (test); `AdminLayout.test.jsx`'s
+   `Outlet` and refetch-on-enter cases rewritten and passing; badges and Home figures
+   unchanged. Depends on 3, 5.
+
+7. **Frontend arch: retire the layout's `Outlet` callbacks.** The 8 callers (`AdminCloset`,
    `AdminClosetReview`, `AdminSubmissions`, `AdminCollection`, `AdminSitting`,
-   `AdminNewBatch`, `AdminAdd`, `AddSection`) call `invalidate('/api/admin/counts')` or
-   `invalidate('/api/items')` after a write; the five callbacks are deleted from the context.
-   AC: a test per caller shows the badge or figure follows its write; `grep` finds no
-   `setClosetUntagged|setClosetReview|refreshIntakeCounts|refreshItems|setSubmissionsPending`.
-   Depends on 5.
+   `AdminNewBatch`, `AdminAdd`, `AddSection`) invalidate the matching count key or
+   `/api/items` and await it; `AdminSubmissions` keeps its mount-time re-read. AC: a test per
+   caller shows the badge or figure following its write; `grep` finds none of the five
+   callback names. Depends on 6.
 
-7. **Frontend arch: closet pages share the garments read.** `AdminCloset`,
-   `AdminClosetToday`, `AdminClosetProfile`, `GarmentCheck` and `lib/closetLaundry.js` read
-   `/api/closet/garments` through `useCachedRead` (writes `invalidate` or `setData`). AC: one
-   garments request when moving between these pages within `staleMs` (test); existing suites
-   green without edits beyond fixtures. Depends on 3.
+8. **Frontend arch: closet pages share the garments read.** `AdminCloset`, `AdminClosetToday`,
+   `AdminClosetProfile`, `AdminGarment`, `GarmentCheck` read through `useQuery`;
+   `closetLaundry.loadHamperIds` and `piecesInWash()` use `readCached`. Every garments writer
+   in the inventory invalidates `/api/closet/garments` and `/api/closet/counts`; only then
+   does the key get `staleTime` 30 s. AC: one garments request moving between these pages
+   (test); a delete in `AdminGarment` is absent on return to the Closet (test); existing
+   suites green, wrapped in `renderWithAdminClient`. Depends on 3, 7.
 
-8. **Frontend arch: shelf pages share the items read.** `AdminCollection`, `AdminComics` and
-   `PlayNext` read `/api/items` through `useCachedRead`; their `loadSeq` / `live` guards go.
-   AC: as story 7, for `/api/items`. Depends on 3 (and 5 for the shared key).
+9. **Frontend arch: shelf pages share the items read.** `AdminCollection`, `AdminComics`,
+   `PlayNext` read `/api/items` through `useQuery`; every items writer in the inventory
+   invalidates it; then `staleTime` 30 s. AC as story 8, plus: `PlayNext`'s `round` re-reads
+   items with `/api/picker/continuing` and `/api/picker/skipped-today` after pin and Never
+   (test); `AdminCollection` keeps its 401 `unauthorized` state and awaits the re-read before
+   clearing `saving`. Depends on 3, 6.
 
-9. **Frontend arch: one recommendations hook for Discover and Radar.**
-   `features/recs/admin/useAdminRecommendations.js` on the cache, owning fetch, abort,
-   generate, answer, 409 and drop for both pages. Refines **#991** (first AC). AC: both pages'
-   suites green; the shared hook has its own tests including the `#955` `finally` race.
-   Depends on 2, 3.
+10. **Frontend arch: one recommendations hook for Discover and Radar.**
+    `features/recs/admin/useAdminRecommendations.js` on the query client: fetch, abort,
+    generate, answer, 409, drop. Refines **#991** (first AC). AC: both suites green; the hook's
+    own tests include the `#955` `finally` race. Depends on 2, 3.
 
-10. **Frontend arch: shared shelf actions for Collection and Comics.**
+11. **Frontend arch: shared shelf actions for Collection and Comics.**
     `features/shelf/admin/useAdminShelfActions.js` (bulk visibility, refresh, redo, delete),
-    with the comic refresh route kept (`#950`). Refines **#991** (second AC). Depends on 2, 8.
+    keeping the comic refresh route (`#950`). Refines **#991** (second AC). Depends on 2, 9.
 
-11. **Frontend arch: shared form diff and relink for the detail twins, one 409 parser.**
-    `AdminItem` / `AdminComic` share diff and relink helpers; `AdminClosetReview` and
-    `lib/closetLaundry.js` share one refusal parser. Refines **#991** (third AC). Depends on 2.
+12. **Frontend arch: shared form diff and relink for the detail twins.** `AdminItem` and
+    `AdminComic` share diff and relink helpers in `features/shelf/admin/`. Refines **#991**
+    (third AC, form half). Depends on 2, 4.
 
-12. **Frontend arch: decompose `AdminCollection`.** Route shell in `pages/` around 200-350
-    lines; state hook and sub-components in `features/shelf/`. AC: `wc -l` of the shell in
-    range, suites green, chunk name unchanged. Depends on 10. Replaces part of **#992**.
+13. **Frontend arch: decompose `AdminCollection`.** Shell in `pages/` at 200-350 lines; hook
+    and sub-components in `features/shelf/admin/`. AC: `wc -l` in range; suites green; chunk
+    name unchanged. Depends on 11. Part of **#992**.
 
-13. **Frontend arch: decompose `AdminClosetToday`.** As 12, in `features/closet/`. Depends on 7.
+14. **Frontend arch: decompose `AdminClosetToday`.** As 13, in `features/closet/admin/`.
+    Depends on 8.
 
-14. **Frontend arch: decompose `AdminClosetWeek`.** As 12, in `features/closet/`. Depends on 7.
+15. **Frontend arch: decompose `AdminClosetWeek`.** As 13, in `features/closet/admin/`.
+    Depends on 8.
 
-15. **Frontend arch: decompose `AdminItem`.** As 12, in `features/shelf/`. Depends on 11.
+16. **Frontend arch: decompose `AdminItem`.** As 13, in `features/shelf/admin/`. Depends on 12.
 
-16. **Frontend arch: decompose the public `Item` page.** As 12, in `features/item/`; no cache
-    (public), `useLiveRead` stays; the `Item` chunk name and `PUBLIC_CHUNKS` entry unchanged.
+17. **Frontend arch: decompose the public `Item` page.** As 13, in `features/shelf/`; no query
+    client (public), `useLiveRead` stays; `Item` chunk name and `PUBLIC_CHUNKS` entry unchanged.
     Depends on 2.
 
-17. **Frontend arch: decompose the public `Next` and `Shelf3D` pages.** As 16, `features/recs/`
-    and the existing `components/shelf3d/`. Depends on 2.
+18. **Frontend arch: decompose the public `Next` page.** As 17, in `features/recs/`; update
+    `designConsistency.test.js` `H1_ALLOWED` if the `<h1>` moves. Depends on 2.
 
-18. **Frontend arch: re-measure and close out the remaining long pages.** After 9-17, re-count
-    `AdminComics`, `AdminComic`, `PlayNext`, `AdminCatalogue`, `AdminComicVolume`; split any
-    still over 700 lines as in 12, or record why not. Closes the rest of **#992**.
+19. **Frontend arch: decompose the public `Shelf3D` page.** As 17, extending the grandfathered
+    `components/shelf3d/`. Depends on 2.
 
-**Mapping:** #990 kept as story 1. #991 replaced by stories 9, 10 and 11. #992 replaced by
-stories 3 and 5-8 (the shared-state half) and 12-18 (the decomposition half). Stories 2 and 4
-are new. #989's own AC ("stories filed as sub-issues") is left to the epic flow: this spike
-files nothing.
+20. **Frontend arch: decompose `AdminComics`.** As 13, `features/shelf/admin/`; re-measure first,
+    since story 11 shrinks it, and close with a recorded reason if it is already under 700 lines.
+    Depends on 11.
+
+21. **Frontend arch: decompose `AdminComic`.** As 20. Depends on 12.
+
+22. **Frontend arch: decompose `PlayNext`.** As 13, `features/recs/admin/`. Depends on 9.
+
+23. **Frontend arch: decompose `AdminCatalogue`.** As 13, `features/shelf/admin/`. Depends on 2.
+
+24. **Frontend arch: decompose `AdminComicVolume`.** As 13, `features/shelf/admin/`. Depends on 2.
+
+**Mapping:** #990 is kept as story 1. #991 is replaced by stories 4, 10, 11 and 12. #992 is
+replaced by stories 3 and 6-9 (shared state) and 13-24 (one page per PR). Stories 2 and 5 are
+new. This spike files nothing.
 
 ## Questions
 
-None that need Joey: no paid service, external account or secret is involved.
+None that need Joey: no paid service, external account or secret is involved. One decision
+to review: the layer is react-query, which reverses this doc's first draft and overrides the
+card's 10 KB gate (see What it shows, 1 and 2).
 
 ## Second opinion
 
-Gate: spike findings. Model: Gemini (`gemini-4-neon-high`, Antigravity). Conversation
-`138e9d94-7b1b-4ffb-8fd5-4e32ba73b1d7`.
+Gate: spike findings. Model: Gemini (`gemini-4-neon-high`, Antigravity). The first call
+(`138e9d94-7b1b-4ffb-8fd5-4e32ba73b1d7`) failed with exit 3 (a denied `Bash` command ended the
+headless turn), which is a tooling defect. The coordinator's rerun succeeded: conversation
+`66e8a284-c9b9-4e22-9478-73c986f0367a`, verdict **fix first**. Claude checked every claim
+against the code before disposing of it.
 
-Second opinion: skipped (exit 3: a denied `Bash` command ended the headless turn with an
-empty response). Not retried, per `second-opinion.md`; listed as a tooling defect in the run
-summary. In its place Claude re-read the option (b) prototype against the findings; the three
-defects it found are now acceptance criteria on story 3. The card gate's findings (above, in
-the card) still shaped the experiments.
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| 1 | Critical | Cached `/api/items` and `/api/closet/garments` would go stale: many writers (`AdminGarment`, `AdminClosetReview`, `Admin.jsx`, `AdminItem`, `AdminComic`, `AdminDiscover`, `AdminSitting`, `AddSection`) were not in the stories | **accepted:** writer inventory per key in the recommendation; `staleTime: 0` until every writer of a key invalidates it; stories 8 and 9 wire the writers before raising it |
+| 2 | Critical | The cache design missed imperative callers (`closetLaundry.loadHamperIds`, `piecesInWash`), sequencing on `invalidate()`, awaitable re-reads and eviction | **accepted:** verified (`closetLaundry.js:1-4`, `AdminClosetProfile.jsx:119,128`). These are what moved the layer to react-query (`fetchQuery` as `readCached`, `cancelRefetch`, awaited `invalidateQueries`, `gcTime`) |
+| 3 | Critical | Story 2 leaves guards blind: `adminCopyScan` is non-recursive with a `^Admin` filter; `adminFeedback` checks pages only; no built-chunk marker; `H1_ALLOWED` pins `pages/Next.jsx` | **accepted:** story 2 rewritten with recursive scans, no name filter under `features/`, full feedback checks, a built-chunk marker, and the path-keyed lists documented |
+| 4 | Important | The react-query rejection rested on an undiagnosed fake-timer failure; the 10 KB gate pre-excluded it; (b) broke the card's "not a third abstraction" rule | **accepted:** tested in a 20 minute box. `retry: false` alone left 8 failing; adding `notifyManager.setScheduler(queueMicrotask)` gave 41/41. With the fake-timer reason gone and findings 1, 2 and 10 growing (b), the recommendation is now react-query, with the gate override stated |
+| 5 | Important | `/api/admin/counts` still runs the review deck and couples four subsystems; `closet_untagged` is not a shell badge; `_deck` is trapped in a closure | **accepted:** combined route cut; only `GET /api/closet/counts` with `_load`/`_deck` extracted and a SQL `untagged`; intake and submissions counts stay separate keys |
+| 6 | Important | Stories 5 and 6 broke Home/Jobs freshness, the `Outlet` contract, `AdminLayout.test.jsx` assertions and `AdminSubmissions`' mount refresh | **accepted:** `staleTime: 0` for Home/Jobs items; story 6 removes `items`/`closetUntagged`/`closetReview` from context and rewrites those tests; story 7 keeps the mount-time re-read |
+| 7 | Important | A new 409 parser duplicated `errorMessage(…, {ownConflicts: true})` | **accepted:** story 4 extends `errorMessage` with `conflictFallback` and migrates all six parsers |
+| 8 | Important | Stories 17 and 18 were not one PR each; `Shelf3D` contradicted the tree; areas missed `intake`, `lists`, `site` | **accepted:** one page per story (18-24); `components/shelf3d/` and `components/intake/` named grandfathered; `item` folded into `shelf`; `intake`, `lists`, `site` added |
+| 9 | Minor | Story 8 understated `PlayNext`'s `round` and `AdminCollection`'s 401 state and await-before-clear | **accepted:** AC added to story 9 |
+| 10 | Minor | No purge on a mid-session 401/403; no deploy-order gate for the counts switch | **accepted:** `QueryCache` `onError` purge in story 3; story 6 waits for story 5 live, with rollback order |
+
+Also kept from the first draft: three defects in the option (b) prototype found on Claude's
+self-review (entry creation during render, `clearCache` orphaning subscribers, an aborted read
+left with no data). They no longer become stories, because (b) is not chosen.
