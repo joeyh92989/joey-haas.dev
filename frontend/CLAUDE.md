@@ -820,7 +820,7 @@ session only), `'on'` (everyone).
 - `useFlag(name)` returns `'checking' | true | false`. It reads `session` (`'checking' |
   'in' | 'out'`) from RootLayout's outlet context, so it works under any route inside
   RootLayout. An unknown name throws.
-- In `npm run dev` only, `?flags=shelf3dRoom,other` turns the named flags on for that tab, so
+- In `npm run dev` only, `?flags=name,other` turns the named flags on for that tab, so
   local work needs no sign-in. A production build drops that branch.
 - `components/FlaggedRoute.jsx` wraps a route's page: `'checking'` shows the loading line,
   `false` shows its `fallback` prop (pass `<NotFound />`; a component may not import a page), `true` renders its children in `Suspense`. Pass a `lazy()` page so
@@ -834,7 +834,7 @@ session only), `'on'` (everyone).
   `analytics._EXACT_PATHS` (as `3d` has).
 - Removing a flag: delete its `FLAGS` entry, replace `FlaggedRoute` with the page in
   `App.jsx`, and drop its tests.
-- The `shelf3d` flag (the 3D shelf at `/shelf/3d`, epic #708) is gone (#720): the route is plain in `App.jsx`. `shelf3dRoom` (the cozy room scene) is the one flag left; `FlaggedRoute` has no route using it today and stays for the next flag.
+- `FLAGS` is empty today: the `shelf3d` flag (#720) and `shelf3dRoom` (#1036, with the old flat scene and drei) are both gone. The mechanism stays (`useFlag`, `FlaggedRoute`, the dev `?flags=` override), tested with a throwaway flag in `flags.test.jsx` and `FlaggedRoute.test.jsx`. A new flag is an entry in `FLAGS` (start at `'admin'`) and a `FlaggedRoute` around its page; no route uses one now.
 - The cards and 3D views are one shelf (#756). `useGamesShelf` reads its state from the URL
   on mount and writes it back with replace (`lib/shelfUrl.js`: `q`, `status`, `platform`,
   `tag`, `want`, `sort`, `dir`, `seed` for Random, `dim`, plus `game` and `at` for the 3D

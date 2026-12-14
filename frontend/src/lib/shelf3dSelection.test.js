@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { OUTLINE_OFFSET } from '../components/shelf3d/Outlined.jsx'
 import { SHAPES } from './shelf3dLayout.js'
 import {
   INITIAL_SELECTION,
@@ -9,6 +8,9 @@ import {
   escapeStep,
   selectionReducer,
 } from './shelf3dSelection.js'
+
+/** The outline hull's growth per side, in scene units (1 unit = 10 cm). */
+const OUTLINE_OFFSET = 0.028
 
 const run = (state, ...actions) => actions.reduce(selectionReducer, state)
 

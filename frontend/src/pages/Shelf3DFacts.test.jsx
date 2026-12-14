@@ -2,7 +2,6 @@ import '@testing-library/jest-dom'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FLAGS } from '../lib/flags.js'
 
 const { media } = vi.hoisted(() => ({
   media: { touchy: false, narrow: false },
@@ -20,7 +19,6 @@ vi.mock('../lib/useMediaQuery.js', () => ({
 vi.mock('../lib/useSnapshotThenLive.js', () => ({
   useSnapshotThenLive: () => ({ data: null }),
 }))
-vi.mock('../components/shelf3d/Scene.jsx', () => ({ default: () => null }))
 vi.mock('../components/shelf3d/RoomScene.jsx', () => ({
   default: () => <p>room scene</p>,
 }))
@@ -29,16 +27,13 @@ vi.mock('../lib/useGamesShelf.js', () => ({ useGamesShelf: vi.fn() }))
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import Shelf3D from './Shelf3D.jsx'
 
-const original = { ...FLAGS }
 beforeEach(() => {
-  FLAGS.shelf3dRoom = 'on'
   media.touchy = false
   media.narrow = false
   gl.ok = true
 })
 afterEach(() => {
   cleanup()
-  Object.assign(FLAGS, original)
 })
 
 const games = Array.from({ length: 8 }, (_, i) => ({
@@ -139,14 +134,6 @@ describe('the room text without the rail (#778)', () => {
       screen.queryByRole('navigation', { name: 'Zoom to a place in the room' }),
     ).toBeNull()
     expect(facts()).toHaveTextContent(line)
-  })
-
-  it('is not rendered when the room flag is off (the old scene)', () => {
-    FLAGS.shelf3dRoom = 'off'
-    media.narrow = true
-    mount()
-    expect(facts()).toBeNull()
-    expect(document.querySelector('[data-room-facts]')).toBeNull()
   })
 
   it('links the playing game to its page and the board to the overview (#794)', () => {

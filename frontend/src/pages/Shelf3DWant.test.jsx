@@ -8,8 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FLAGS } from '../lib/flags.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { scene, media, next } = vi.hoisted(() => ({
   scene: { props: null },
@@ -27,7 +26,6 @@ vi.mock('../lib/useMediaQuery.js', () => ({
       ? media.narrow
       : media.touchy,
 }))
-vi.mock('../components/shelf3d/Scene.jsx', () => ({ default: () => null }))
 vi.mock('../components/shelf3d/RoomScene.jsx', async () => {
   const { useContext } = await import('react')
   const { BrowseContext } =
@@ -54,20 +52,14 @@ vi.mock('../lib/useSnapshotThenLive.js', () => ({
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import Shelf3D from './Shelf3D.jsx'
 
-const original = { ...FLAGS }
 const setAt = vi.fn()
 beforeEach(() => {
   media.touchy = false
   media.narrow = null
   next.data = null
   next.failed = false
-  FLAGS.shelf3dRoom = 'admin'
   setAt.mockClear()
 })
-afterEach(() => {
-  Object.assign(FLAGS, original)
-})
-
 const make = (platform, count, prefix) =>
   Array.from({ length: count }, (_, i) => ({
     id: `${prefix}${i}`,

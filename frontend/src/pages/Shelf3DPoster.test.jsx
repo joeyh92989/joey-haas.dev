@@ -2,7 +2,6 @@ import '@testing-library/jest-dom'
 import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FLAGS } from '../lib/flags.js'
 
 const { gl, scene } = vi.hoisted(() => ({
   gl: { ok: true, software: false },
@@ -12,9 +11,6 @@ const { gl, scene } = vi.hoisted(() => ({
 vi.mock('../lib/webgl.js', () => ({
   hasWebGL: () => gl.ok,
   isSoftwareGL: () => gl.software,
-}))
-vi.mock('../components/shelf3d/Scene.jsx', () => ({
-  default: () => <p>old scene</p>,
 }))
 vi.mock('../components/shelf3d/RoomScene.jsx', () => ({
   default: (props) => {
@@ -27,9 +23,7 @@ vi.mock('../lib/useGamesShelf.js', () => ({ useGamesShelf: vi.fn() }))
 import { useGamesShelf } from '../lib/useGamesShelf.js'
 import Shelf3D from './Shelf3D.jsx'
 
-const original = { ...FLAGS }
 afterEach(() => {
-  Object.assign(FLAGS, original)
   gl.ok = true
   gl.software = false
   scene.props = null
@@ -101,14 +95,6 @@ describe('the room page: poster routing', () => {
     expect(screen.getByText(/3D is off on this device/)).toBeInTheDocument()
   })
 
-  it('keeps the old no-WebGL page when the room flag is off', () => {
-    FLAGS.shelf3dRoom = 'off'
-    gl.ok = false
-    mount({ session: 'out' })
-    expect(screen.getByText(/needs WebGL/)).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: /cozy bedroom/ })).toBeNull()
-  })
-
   it('shows the poster with ?poster=1, even with WebGL', () => {
     mount({ search: '?poster=1' })
     expect(
@@ -127,13 +113,6 @@ describe('the room page: poster routing', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('room scene')).toBeNull()
     expect(screen.getByRole('listbox')).toBeInTheDocument()
-  })
-
-  it('does not show the poster to a visitor without the room flag', () => {
-    FLAGS.shelf3dRoom = 'admin'
-    mount({ session: 'out', search: '?poster=1' })
-    expect(screen.getByText('old scene')).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: /cozy bedroom/ })).toBeNull()
   })
 
   it('hands the scene ?quality= and ?hud=1', () => {

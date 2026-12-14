@@ -8,8 +8,8 @@ import { useOutletContext, useSearchParams } from 'react-router'
  *   'on'    on for everyone
  */
 export const FLAGS = {
-  // The cozy-room 3D shelf (epic #708, plan 2026-12-05-shelf3d-cozy-room).
-  shelf3dRoom: 'on',
+  // Empty since #1036 retired `shelf3dRoom`. A new flag is one entry here,
+  // `name: 'admin'` to start (see "Feature flags" in frontend/CLAUDE.md).
 }
 
 /** The dev-only `?flags=a,b` override. A production build drops the branch. */
