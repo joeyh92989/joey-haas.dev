@@ -86,6 +86,12 @@
 | 2026-11-23 | [Skip the heavy CI steps on docs-only PRs](2026-11-23-docs-only-gating-plan.md) | plan | done | #604 | #601 |
 | 2026-11-23 | [Speed up the focus-ring helpers without dropping a case](2026-11-23-ring-helper-plan.md) | plan | done | #603 | #601 |
 
+### Epic #910
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-11 | [Zero-Fluff Recipe Box & Cook Mode (`/kitchen`) (epic #910, spike #911)](2026-12-11-kitchen-recipes-design.md) | spike-findings | done | #911 | #910 |
+
 ### Epic #960
 
 | Date | Title | Type | Status | Issue | Epic |
