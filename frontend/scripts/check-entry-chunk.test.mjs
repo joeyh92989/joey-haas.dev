@@ -108,6 +108,7 @@ describe('check-entry-chunk', () => {
     'detailClasses',
     'fieldClasses',
     'intakeDemoClasses',
+    'kitchenClasses',
     'overviewClasses',
     'proseClasses',
     'sharedClasses',
