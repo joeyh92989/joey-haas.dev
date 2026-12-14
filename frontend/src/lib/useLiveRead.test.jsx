@@ -108,4 +108,38 @@ describe('useLiveRead', () => {
     unmount()
     expect(signal.aborted).toBe(true)
   })
+
+  it('retry resolves failed at once while there is nothing to read (#970)', async () => {
+    const { result } = renderHook(() => useLiveRead(null))
+    let landed
+    act(() => {
+      landed = result.current.retry()
+    })
+    await expect(landed).resolves.toEqual({ failed: true })
+  })
+
+  it('retry resolves failed when the read it started is superseded (#970)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url, options) =>
+        String(url).endsWith('/a') && !options?.signal?.aborted
+          ? ok({ a: 1 })
+          : new Promise(() => {}),
+      ),
+    )
+    const { result, rerender } = renderHook(({ path }) => useLiveRead(path), {
+      initialProps: { path: '/api/public/a' },
+    })
+    await waitFor(() => expect(result.current.live).toBe(true))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    )
+    let landed
+    act(() => {
+      landed = result.current.retry()
+    })
+    rerender({ path: '/api/public/b' })
+    await expect(landed).resolves.toEqual({ failed: true })
+  })
 })

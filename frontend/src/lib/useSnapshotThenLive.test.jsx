@@ -250,4 +250,33 @@ describe('useSnapshotThenLive', () => {
     })
     await expect(landed).resolves.toEqual({ failed: false })
   })
+
+  it('retry resolves failed at once while disabled (#970)', async () => {
+    const { result } = renderHook(() =>
+      useSnapshotThenLive('next', { enabled: false }),
+    )
+    let landed
+    act(() => {
+      landed = result.current.retry()
+    })
+    await expect(landed).resolves.toEqual({ failed: true })
+  })
+
+  it('retry resolves failed when a name change supersedes it (#970)', async () => {
+    vi.mocked(readSnapshot).mockResolvedValue(null)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    )
+    const { result, rerender } = renderHook(
+      ({ name }) => useSnapshotThenLive(name),
+      { initialProps: { name: 'next' } },
+    )
+    let landed
+    act(() => {
+      landed = result.current.retry()
+    })
+    rerender({ name: 'items' })
+    await expect(landed).resolves.toEqual({ failed: true })
+  })
 })

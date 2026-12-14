@@ -147,21 +147,25 @@ export function useSnapshotThenLive(name, { enabled = true } = {}) {
     }
   }, [name, attempt, update, enabled])
 
-  // Nothing is left waiting on a read that will never land.
+  // Nothing is left waiting on a read that will never land: a different name,
+  // the hook switched off, or unmount supersedes the one a retry started. A
+  // retry alone does not: its own attempt change is not in these deps.
   useEffect(
     () => () => {
       const list = waiting.current
       waiting.current = []
       list.forEach((resolve) => resolve({ failed: true }))
     },
-    [],
+    [name, enabled],
   )
 
   const retry = useCallback(() => {
+    // Disabled makes no read, so nothing will ever land.
+    if (!enabled) return Promise.resolve({ failed: true })
     setState((s) => (s.name === name ? { ...s, failed: false } : s))
     setAttempt((a) => a + 1)
     return new Promise((resolve) => waiting.current.push(resolve))
-  }, [name])
+  }, [name, enabled])
 
   return { ...(enabled && state.name === name ? state : EMPTY), retry }
 }

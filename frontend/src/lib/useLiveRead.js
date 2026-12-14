@@ -82,20 +82,26 @@ export function useLiveRead(source, deps = []) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, attempt])
 
-  // Nothing is left waiting on a read that will never land.
+  // Nothing is left waiting on a read that will never land: a different read
+  // (the key changed) or unmount supersedes the one a retry started. A retry
+  // alone does not: its own attempt change is not in these deps.
   useEffect(
     () => () => {
       const list = waiting.current
       waiting.current = []
       list.forEach((resolve) => resolve({ failed: true }))
     },
-    [],
+    [key],
   )
 
   const retry = useCallback(() => {
+    // Nothing to read, so nothing will ever land.
+    if (source === null) return Promise.resolve({ failed: true })
     setState((s) => (s.key === key ? { ...s, failed: false } : s))
     setAttempt((a) => a + 1)
     return new Promise((resolve) => waiting.current.push(resolve))
+    // `source` is represented by `key`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
   return { ...(state.key === key ? state : EMPTY), retry }
