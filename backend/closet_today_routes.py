@@ -4102,6 +4102,12 @@ def create_closet_today_router(
         # The rule week is the base: `fill` keeps pinned, worn and valid stored
         # days, so a failed call leaves exactly the week the queue drains.
         week = await make_week(session, start, closet_week.WEEK_DAYS, "fill")
+        # One profile from end to end (#1123): the snapshot read it again,
+        # and the week's keys came from that read. A weekly-pattern PATCH
+        # between the two reads would make `_current` call those days stale.
+        # The snapshot loaded it with `populate_existing`, so this is the
+        # same row, from the identity map.
+        profile = profile_out(await load_profile(session))
         keys = [
             (entry["day"], entry["occasion"], entry["bike"])
             for entry in week["days"]

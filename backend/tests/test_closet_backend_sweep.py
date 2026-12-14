@@ -8,6 +8,7 @@ import asyncio
 import logging
 import threading
 import uuid
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import delete, event, select, text
@@ -15,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import closet_resolver
 import closet_routes
+import closet_snapshot
 import closet_today_routes
 from llm import LLMError
 from models import (
@@ -30,6 +32,8 @@ from tests.test_closet_routes import photos
 from tests.test_closet_today import DAY as DAY_TODAY
 from tests.test_closet_today import FakeProvider, _webp, client_for, seed
 from tests.test_closet_week import iso, pack_all, pin, plan_week, seed_week
+from tests.test_closet_week_job import START as WEEK_START
+from tests.test_closet_week_job import WeekProvider, week_client
 from tests.test_closet_week_read import read_client, seed_the_week
 
 pytestmark = pytest.mark.asyncio
@@ -621,3 +625,46 @@ async def test_a_wore_during_a_queue_call_earns_no_strike(sessionmaker_for_test)
     assert row.state == OutfitPlanState.WORN
     assert row.queue_state == OutfitPlanQueue.NONE
     assert row.queue_attempts == 0
+
+
+async def test_a_weekly_change_during_the_week_job_does_not_drop_days_from_the_call(
+    sessionmaker_for_test, monkeypatch
+):
+    """A weekly-pattern PATCH lands between the job's profile read and the
+    snapshot's: the week is planned from the new pattern, so the model must be
+    asked about that day, not told it is no longer current."""
+    await seed_week(sessionmaker_for_test)
+    wednesday = WEEK_START + timedelta(days=3)
+    real = closet_snapshot.load_snapshot
+    patched = []
+
+    async def patch_then_load(*args, **kwargs):
+        if not patched:
+            patched.append(1)
+            async with closet_client_for(sessionmaker_for_test) as other:
+                week = ["office", "office", "wfh", "office", "office", "weekend"]
+                week.append("weekend")
+                saved = await other.patch(
+                    "/api/closet/profile", json={"weekly_occasions": week}
+                )
+                assert saved.status_code == 200
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(closet_snapshot, "load_snapshot", patch_then_load)
+    provider = WeekProvider()
+    async with week_client(sessionmaker_for_test, provider) as client:
+        response = await client.post("/api/closet/jobs/week")
+    assert response.status_code == 200
+    assert patched
+    (prompt, _, _), *_ = provider.calls
+    assert f"\n{wednesday.isoformat()} (" in prompt
+    # The answer for that day is stored, not counted "changed" and dropped.
+    body = response.json()
+    assert (body["days_full"], body["note"]) == (7, None)
+    async with sessionmaker_for_test() as session:
+        row = await session.scalar(
+            select(OutfitPlan).where(
+                OutfitPlan.day == wednesday, OutfitPlan.occasion == "wfh"
+            )
+        )
+    assert row is not None and row.body["ranked_by"] == "model"
