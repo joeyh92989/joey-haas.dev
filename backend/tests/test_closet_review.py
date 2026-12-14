@@ -639,3 +639,26 @@ async def test_a_deck_card_carries_the_garments_own_size_before_the_profiles(
         body = (await client.get("/api/closet/review")).json()
     sizes = {c["garment"]["name"]: c["size"] for c in body["deck"]}
     assert sizes == {"never worn": "M", "linen shirt": "Large", "shorts": "32"}
+
+
+async def test_the_review_reads_the_kept_decisions_once(sessionmaker_for_test):
+    """#983: the deck and the banner both need the turn's kept set; it is one
+    read, shared."""
+    from sqlalchemy import event
+
+    await seed(sessionmaker_for_test)
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, *rest):
+        if "FROM garment_decisions" in statement and "outcome = $1" in statement:
+            seen.append(statement)
+
+    engine = sessionmaker_for_test.kw["bind"].sync_engine
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        async with client_for(sessionmaker_for_test) as client:
+            response = await client.get("/api/closet/review")
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    assert response.status_code == 200
+    assert len(seen) == 1
