@@ -30,7 +30,6 @@ from config import allowed_origins, configure_logging, load_config
 from db import create_engine_and_sessionmaker, engine_lifespan
 from e2e_login import mount_e2e_login
 from errors import add_json_errors
-from importer import create_import_router
 from intake.budget import UsageRecorder
 from intake.routes import create_intake_router
 from items import create_items_router
@@ -238,12 +237,6 @@ app.include_router(
 # Insights: wear, price and plan figures, read-only, no model call (#839).
 app.include_router(create_closet_insights_router(session_factory))
 app.include_router(create_submissions_admin_router(session_factory))
-# The provider is built per request rather than here, so an absent model key
-# is a failure of the import route alone rather than a service that will not
-# boot -- the same reasoning as the lazy source checks.
-app.include_router(
-    create_import_router(registry, lambda: build_provider(config, recorder))
-)
 # The three unauthenticated routers. Every query in the public one filters on
 # is_public, so the gate is the data rather than the caller. The site-stats
 # read serves the analytics summary with its public reductions, cached for an

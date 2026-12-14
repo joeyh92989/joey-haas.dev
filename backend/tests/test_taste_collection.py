@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 from facets import TAG_KINDS, facets_of
-from picker import PickRequest, build_taste, diversify, recommend, score_pool
+from picker import PickRequest, build_taste, next_diverse, recommend, score_pool
 from picker_items import PickerItem, PlayRecord
 from public_picks import build_public_sets, public_pool
 from strategies import ADMIN, strategy_for
@@ -235,7 +235,7 @@ def test_after_the_platformer_the_public_picks_differ(collection, balan):
 
 
 def test_diversity_holds_down_the_whole_ranking(collection, balan):
-    """The rule, not the luck of the top three: diversify over the full
+    """The rule, not the luck of the top three: next_diverse over the full
     admin pool still keeps one echo of the last finish at most."""
     taste = build_taste(collection, EXPORT_DAY)
     pool = [
@@ -244,7 +244,9 @@ def test_diversity_holds_down_the_whole_ranking(collection, balan):
         if item.type == "game" and strategy_for("game").pool(item, ADMIN)
     ]
     ranked = score_pool(pool, taste, strategy_for("game"), "any", EXPORT_DAY)
-    picks = diversify(ranked, 3, facets_of(balan))
+    picks: list = []
+    while len(picks) < 3 and (entry := next_diverse(ranked, picks, facets_of(balan))):
+        picks.append(entry)
     leads, echoes = _leading_shape(picks, facets_of(balan))
 
     assert echoes <= 1

@@ -230,12 +230,6 @@ def _title_words(text: object) -> list[str]:
     return re.sub(r"[\W_]+", " ", plain).split()
 
 
-def title_core(text: object) -> str:
-    """A book's title with its volume and format words removed (see
-    `FORMAT_WORDS`) and trailing numbers and number words removed."""
-    return title_stages(text)[-1]
-
-
 def title_stages(text: object) -> list[str]:
     """The title with format words removed, then with each trailing number
     word or numeral removed in turn, so a series that itself ends in a number
@@ -382,16 +376,6 @@ def volume_reads(holds: Iterable[VolumeHold] | None) -> set[int]:
     )
 
 
-def holds_covering(holds: Iterable[VolumeHold] | None, number: int) -> list[dict]:
-    """`{slug, label}` of every owned volume whose linked ranges cover the
-    number, in the holds' order."""
-    return [
-        {"slug": hold.slug, "label": hold.label}
-        for hold in holds or []
-        if hold.owned and any(low <= number <= high for low, high in hold.ranges)
-    ]
-
-
 def volume_counts(
     holds: Iterable[VolumeHold] | None,
     read_numbers: Iterable[int],
@@ -507,14 +491,6 @@ async def load_holds(session: AsyncSession, item_id: object) -> list[VolumeHold]
     """Every volume that can hold issues of this row: its own, and any other
     title's volume with a collects entry linked to it. One query."""
     return (await load_holds_many(session, [item_id]))[item_id]
-
-
-async def held_through(
-    session: AsyncSession, item_id: object, number: int
-) -> list[dict]:
-    """`{slug, label}` of the owned volumes that cover issue `number` of this
-    row (pure data; the issue page's "Also in" reads it, #332)."""
-    return holds_covering(await load_holds(session, item_id), number)
 
 
 # --- Writes ------------------------------------------------------------------
@@ -781,31 +757,6 @@ async def sync_marks(
             changed += 1
     await session.flush()
     return MarksResult(len(plan), added, changed, removed)
-
-
-def mark_mismatches(
-    rows: Iterable[tuple[int, bool, bool, bool]],
-    issues_owned: str | None,
-    issues_skipped: str | None,
-    editions: Sequence[dict] | None,
-    read_to: int | None,
-) -> list[int]:
-    """The numbers where the stored marks `rows` ((number, owned, read,
-    skipped) of every row of the series) disagree with what the ranges say
-    (`editions` is the owned volumes' `held_ranges`),
-    worked out from `series_from_row` as the readers do rather than from
-    `mark_plan`, so the two derivations check each other."""
-    series = series_from_row(
-        0, "", None, issues_owned, issues_skipped, editions, read_to, None, True, False
-    )
-    # Read is per book from 5c, so only ownership and skips are compared,
-    # and a read mark on a book that is not owned (a stray) is a mismatch.
-    expected = {n: (True, False, False) for n in series.owned}
-    expected.update({n: (False, True, False) for n in series.skipped - series.owned})
-    stored = {n: (o, s, r and not o) for n, o, r, s in rows if o or r or s}
-    return sorted(
-        n for n in expected.keys() | stored.keys() if expected.get(n) != stored.get(n)
-    )
 
 
 # --- One book's mark (5c) ----------------------------------------------------

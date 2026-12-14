@@ -1,4 +1,7 @@
-"""Turning photographs of shelves into reviewable, resolvable rows.
+"""The model's photo prompts and schemas, parsing, and resolution of titles.
+
+The shared half of intake (`intake/reader.py`) and the closet. The standalone
+`POST /api/import/photos` route that once fronted it was retired (#996).
 
 The collection being tracked is physical -- discs, boxes, and comics on
 shelves -- and there is no export to import from. Typing several hundred titles
@@ -11,9 +14,7 @@ adapters the picker uses. That makes the expensive nondeterministic step a pure
 function of the image, and the entire resolution path testable with no model
 calls at all.
 
-Nothing is persisted by this module. The browser holds the detections between
-upload and commit, and the photographs are not kept beyond the request
-(Starlette spools one over 1 MB to a temporary file until the request ends).
+Nothing is persisted by this module.
 """
 
 from __future__ import annotations
@@ -24,13 +25,8 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-
 from comics import MAX_ISSUE, RangeError, parse_ranges
-from items import require_admin
-from llm import MAX_REQUEST_BYTES, Image, LLMError, LLMProvider
 from matching import Confidence, best_match
-from misc_schemas import ImportPhotosOut
 from models import ItemType
 from sources.base import SourceAdapter, SourceError, SourceResult
 from sources.igdb import platform_id
@@ -43,17 +39,10 @@ ACCEPTED_MEDIA_TYPES = frozenset(
     {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
 )
 
-# A shelf is a handful of photographs, not an album. The cap exists because the
-# whole batch travels inline in one request under a 20 MB ceiling.
-MAX_PHOTOS = 20
-# Per photo, checked as the upload is parsed, before it is handed on. A phone
+# Per photo, checked as the upload is parsed (closet intake). A phone
 # photo is 2-8 MB. Base64 adds a third, so 14 MB encodes to under Gemini's
 # 20 MB inline limit with room left for the prompt; 15 MB would not.
 MAX_PHOTO_BYTES = 14 * 1024 * 1024
-# Raw bytes whose base64 form still fits the provider's inline request limit,
-# less an allowance for the prompt and schema that travel in the same request.
-PROMPT_ALLOWANCE_BYTES = 256 * 1024
-MAX_BATCH_BYTES = (MAX_REQUEST_BYTES - PROMPT_ALLOWANCE_BYTES) * 3 // 4
 
 MEDIA_TYPE_VALUES = [t.value for t in ItemType]
 
@@ -421,101 +410,3 @@ async def resolve_detections(
     rows = [row for group in groups for row in group]
     rows.sort(key=lambda row: row["index"])
     return rows
-
-
-def create_import_router(
-    registry: dict[ItemType, SourceAdapter],
-    provider_factory,
-) -> APIRouter:
-    """Builds the photo import route.
-
-    The provider is built per request through a factory rather than at import
-    time, so an absent GEMINI_API_KEY is a 502 on this one route instead of a
-    service that will not boot.
-    """
-    router = APIRouter(
-        prefix="/api/import",
-        tags=["import"],
-        dependencies=[Depends(require_admin)],
-    )
-
-    @router.post("/photos", response_model=ImportPhotosOut)
-    async def import_photos(photos: list[UploadFile] = File()) -> dict:
-        """Reads titles off shelf photographs and resolves them to candidates."""
-        if not photos:
-            raise HTTPException(status_code=422, detail="No photos were uploaded")
-        if len(photos) > MAX_PHOTOS:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Upload at most {MAX_PHOTOS} photos at a time",
-            )
-
-        images: list[Image] = []
-        batch_remaining = MAX_BATCH_BYTES
-        try:
-            for upload in photos:
-                if upload.content_type not in ACCEPTED_MEDIA_TYPES:
-                    raise HTTPException(
-                        status_code=415,
-                        detail=(
-                            f"{upload.filename or 'file'} is {upload.content_type}; "
-                            "upload JPEG, PNG, WebP, or HEIC images"
-                        ),
-                    )
-                # `upload.size` is None when a part carries no Content-Length,
-                # so the cap is enforced on the read itself: at most one byte
-                # past the tighter of the photo and batch limits is ever read.
-                data = await upload.read(min(MAX_PHOTO_BYTES, batch_remaining) + 1)
-                if len(data) > MAX_PHOTO_BYTES:
-                    raise HTTPException(
-                        status_code=413,
-                        detail=(
-                            f"{upload.filename or 'file'} is over "
-                            f"{MAX_PHOTO_BYTES // (1024 * 1024)} MB; upload "
-                            "smaller photos"
-                        ),
-                    )
-                if len(data) > batch_remaining:
-                    raise HTTPException(
-                        status_code=413,
-                        detail=(
-                            "These photos are too large to send together; "
-                            "upload fewer per batch"
-                        ),
-                    )
-                batch_remaining -= len(data)
-                # Straight from the request into the provider payload, and not
-                # kept: Render's free tier loses its disk on restart anyway,
-                # and the photographs have no value once the titles are read.
-                images.append(Image(upload.content_type, data))
-        finally:
-            for upload in photos:
-                await upload.close()
-
-        try:
-            provider: LLMProvider = provider_factory()
-            payload = await provider.complete_json(
-                EXTRACTION_PROMPT, DETECTION_SCHEMA, images
-            )
-        except LLMError as error:
-            logger.warning("import extraction failed: %s", error)
-            raise HTTPException(
-                status_code=502, detail=f"Extraction failed, try again. ({error})"
-            ) from error
-
-        detections = parse_detections(payload)
-        rows = await resolve_detections(registry, detections)
-
-        # One line per batch, never one per detection: a 200-item import must
-        # not flood the log sink.
-        matched = sum(1 for row in rows if row["status"] == "matched")
-        logger.info(
-            "import: %d photos, %d detections, %d matched, %d unresolved",
-            len(images),
-            len(rows),
-            matched,
-            len(rows) - matched,
-        )
-        return {"detections": rows}
-
-    return router

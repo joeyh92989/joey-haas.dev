@@ -12,8 +12,6 @@ from comics import (
     VolumeHold,
     expand,
     held_ranges,
-    held_through,
-    holds_covering,
     load_holds,
     mark_plan,
     parse_ranges,
@@ -135,9 +133,6 @@ async def test_volume_helpers_count_only_owned_volumes_and_linked_ranges():
     ]
     assert held_ranges(holds) == [{"from": 1, "to": 3, "label": "A", "slug": "a"}]
     assert volume_reads(holds) == {1, 2, 3}
-    assert holds_covering(holds, 2) == [{"slug": "a", "label": "A"}]
-    assert holds_covering(holds, 5) == []  # not owned
-    assert holds_covering(holds, 9) == []
 
 
 async def test_a_single_and_a_volume_count_once():
@@ -364,21 +359,7 @@ async def test_a_cross_series_link_marks_the_other_titles_issues(
         assert [(h.slug, h.own, h.ranges) for h in holds] == [
             ("vol-1", False, ((2, 3),))
         ]
-        assert [h["label"] for h in await held_through(session, other, 3)] == ["Book"]
-        assert await held_through(session, other, 1) == []
     assert (await marks(sessionmaker_for_test, other))[3] == (True, True, False)
-
-
-async def test_held_through_lists_owned_volumes_only(sessionmaker_for_test):
-    item_id = await make(sessionmaker_for_test, issues_owned="3")
-    await add_volume(sessionmaker_for_test, item_id, "vol-1", [(item_id, 3, 4)])
-    await add_volume(
-        sessionmaker_for_test, item_id, "vol-2", [(item_id, 3, 3)], owned=False
-    )
-    async with sessionmaker_for_test() as session:
-        assert await held_through(session, item_id, 3) == [
-            {"slug": "vol-1", "label": "Book"}
-        ]
 
 
 async def test_the_mark_route_refuses_missing_on_a_volume_held_issue(

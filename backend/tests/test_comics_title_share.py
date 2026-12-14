@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from comics import SHARE_MIN_FRACTION, collect_issue_count, shares_title, title_core
+from comics import SHARE_MIN_FRACTION, collect_issue_count, shares_title
 
 
 def _from(series: str, text: str):
@@ -53,13 +53,6 @@ def test_the_threshold_is_sixty_percent():
 def test_the_title_decides_when_the_contents_are_unknown(book, series, shares):
     assert shares_title(book, series, None) is shares
     assert shares_title(book, series, []) is shares
-
-
-def test_title_core_drops_format_words_and_trailing_numbers():
-    assert title_core("Saga Book Two") == "saga"
-    assert title_core("Batman Vol. 3") == "batman"
-    assert title_core("Batman: Year One") == "batman year"
-    assert title_core("The Saga Omnibus") == "saga"
 
 
 def test_an_issue_count_is_the_length_of_its_ranges():

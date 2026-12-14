@@ -35,8 +35,9 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
             if schema in (None, {}) or schema == {"type": "object"}:
                 unpinned.append(f"{method.upper()} {path}")
     # 18 + eight volume-editor routes (#334) + contents parse (#327), less the
-    # retired edition link, plus Find contents from Metron (#337).
-    assert seen == 27
+    # retired edition link, plus Find contents from Metron (#337), less the
+    # retired marks backfill (#996).
+    assert seen == 26
     assert unpinned == []
 
 
@@ -89,10 +90,5 @@ async def test_job_bodies_keep_their_exact_keys(sessionmaker_for_test):
         assert set(refresh) == {"ok", "refreshed", "errors"}
         sync = (await client.post("/api/comics/issues/sync")).json()
         assert set(sync) == {"ok", "series", "requests"}
-        backfill = (await client.post("/api/comics/marks/backfill")).json()
-        assert set(backfill) == {
-            "series", "rows_marked", "stubs_added", "rows_changed",
-            "mismatches", "errors",
-        }  # fmt: skip
         pull = (await client.get("/api/comics/pull-list")).json()
         assert set(pull) == {"following", "last_refresh", "weeks", "undated"}
