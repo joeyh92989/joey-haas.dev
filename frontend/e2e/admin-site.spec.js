@@ -505,6 +505,40 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     }
   })
 
+  // #854: the Lamp toggle is a real button, reached by keyboard, and the choice
+  // survives a reload (`shelf.public.room.lamp`). Run with and without reduced
+  // motion (the fade snaps under it); the preference is the whole assertion, so
+  // CI's software GL needs no frame to be read.
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    test(`3D shelf lamp toggle: Tab and Enter flip it and a reload keeps it (${reducedMotion})`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000)
+      await page.emulateMedia({ reducedMotion })
+      await load(page, '')
+      const lamp = page.getByRole('button', { name: 'Lamp', exact: true })
+      await expect(lamp).toBeVisible({ timeout: 30_000 })
+      const before = await lamp.getAttribute('aria-pressed')
+      expect(['true', 'false']).toContain(before)
+      const after = before === 'true' ? 'false' : 'true'
+
+      // Tab until the Lamp button has focus (bounded, so a missing stop fails).
+      await page.locator('body').click({ position: { x: 1, y: 1 } })
+      for (let i = 0; i < 60; i++) {
+        if (await lamp.evaluate((el) => el === document.activeElement)) break
+        await page.keyboard.press('Tab')
+      }
+      await expect(lamp).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(lamp).toHaveAttribute('aria-pressed', after)
+
+      await page.reload()
+      const again = page.getByRole('button', { name: 'Lamp', exact: true })
+      await expect(again).toBeVisible({ timeout: 30_000 })
+      await expect(again).toHaveAttribute('aria-pressed', after)
+    })
+  }
+
   test('3D shelf zoom: no rail below lg, and the stage keeps its width', async ({
     page,
   }) => {

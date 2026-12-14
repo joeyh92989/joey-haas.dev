@@ -57,7 +57,7 @@ export const THEMES = {
  * The lamp's levels when it is on in the light theme (which has no lamp of its
  * own at `lampI: 0`). Tuned by screenshot: change them here only.
  */
-export const LAMP_LIGHT_ON = { lampI: 30, shade: 0.85, bulb: 1.4 }
+export const LAMP_LIGHT_ON = { lampI: 80, shade: 1.1, bulb: 1.8 }
 
 /** The lamp's levels when it is off, in both themes (the light theme's own look). */
 export const LAMP_OFF = { lampI: 0, shade: 0.12, bulb: 0.1 }
