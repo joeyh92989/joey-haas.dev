@@ -6,7 +6,7 @@
  * every one is turned into words here, and a null is dropped, never printed.
  */
 import { adminCopy } from '../content/adminCopy.js'
-import { bandWords, ruleWords } from '../content/closetInsights.js'
+import { INSIGHTS, bandWords, ruleWords } from '../content/closetInsights.js'
 import { OCCASION_LABELS, categoryLabel } from './closet.js'
 
 const copy = adminCopy.closetToday
@@ -231,14 +231,15 @@ export function gapRead(plans) {
 }
 
 /**
- * The rule that cut the most, in the funnel's words; null with none.
+ * The rule that cut the most, worded as the Insights page words it; null
+ * with none.
  *
- * @param {{rule: string}|null} stage
+ * @param {{rule: string, removed: number}|null} stage
  * @param {string} occasion
  */
 export function topStageLine(stage, occasion) {
   if (!stage) return null
-  return fill(copy.topStage, { rule: ruleWords(stage.rule, occasion) })
+  return INSIGHTS.gaps.cutMost(ruleWords(stage.rule, occasion), stage.removed)
 }
 
 /**

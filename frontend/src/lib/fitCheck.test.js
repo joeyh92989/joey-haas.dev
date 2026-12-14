@@ -168,7 +168,7 @@ describe('gap lines', () => {
   })
   it('words the top stage by its machine key', () => {
     expect(topStageLine({ rule: 'formality', removed: 4 }, 'office')).toBe(
-      'Most often cut by: fits Office',
+      '“fits Office” cut the most: about 4 pieces a plan.',
     )
     expect(topStageLine(null, 'office')).toBeNull()
   })

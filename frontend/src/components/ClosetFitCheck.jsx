@@ -27,6 +27,7 @@ import {
   btn,
   FIT_ASK,
   FIT_BODY,
+  FIT_ALERT,
   FIT_BUSY,
   FIT_CARET,
   FIT_CHIP,
@@ -404,7 +405,11 @@ export default function ClosetFitCheck() {
         {status}
       </p>
       {alert && (
-        <p id={alertId} className="admin-error static m-0" role="alert">
+        <p
+          id={alertId}
+          className={`admin-error static m-0 ${FIT_ALERT}`}
+          role="alert"
+        >
           <span>{alert.text}</span>
           {alert.retry && (
             <button

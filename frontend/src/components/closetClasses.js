@@ -466,6 +466,8 @@ export const FIT_FIELD_ROW = 'flex items-start gap-2'
 export const FIT_LABEL = 'text-[0.8125rem] font-medium text-foreground'
 /** A control held by a request in flight: it stays focusable and says so with
  *  `aria-disabled`, so focus never jumps. */
+/** The fit check's alert: the message, then Try again beside or under it. */
+export const FIT_ALERT = 'flex flex-wrap items-center gap-2'
 export const FIT_BUSY =
   'aria-disabled:cursor-default aria-disabled:opacity-55 aria-disabled:hover:brightness-100'
 /** The answer: one column that may shrink. */

@@ -254,7 +254,7 @@ describe('ClosetFitCheck read', () => {
     expect(screen.getByText(copy.gapFillsTag)).toBeInTheDocument()
     expect(screen.getByText(copy.gapNoFillTag)).toBeInTheDocument()
     expect(
-      screen.getByText('Most often cut by: fits Office'),
+      screen.getByText('“fits Office” cut the most: about 4 pieces a plan.'),
     ).toBeInTheDocument()
     expect(
       screen.getByText('From 5 plans in the last 90 days'),

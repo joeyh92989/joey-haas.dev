@@ -465,7 +465,6 @@ export const adminCopy = {
     gapReadNone: 'No plans in the last 90 days yet',
     gapFillsTag: 'Fills it',
     gapNoFillTag: 'Would not fill it',
-    topStage: 'Most often cut by: {rule}',
     readSummary: '{title}: {answers}',
     tryAgain: 'Try again',
     fromPhoto: 'From a photo',
