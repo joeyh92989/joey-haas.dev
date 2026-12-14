@@ -44,9 +44,11 @@ The Gemini plan gate found two more, in the same file:
 5. **`_plan_week`** (the nightly week job) reads the profile once (P1), then `make_week`'s
    snapshot loads it again (P2). The week's keys come from P2, but `_rank_days` and the
    closing `_weather_check` are handed the P1 dict. If a weekly-pattern PATCH lands between
-   the two reads, `_current` sees the P2 keys as no longer current under P1 and drops those
-   days from the model call. They stay rule-planned and queued: nothing is lost, but no
-   sequential order produces that run.
+   the two reads, the day is still asked of the model, but `_current` under P1 counts its P2
+   key "changed" and the answer is not stored (the run's note says a day "was pinned or worn
+   during the call"). It stays rule-planned and queued: nothing is lost, but no sequential
+   order produces that run. (Corrected during execution: the plan first said the day was
+   dropped from the call.)
 
 ## Scope
 
@@ -222,3 +224,14 @@ verdict **fix first**, 9 findings. No denied actions.
 | 7 | `store`'s `auto` early return keeps the row lock | **rejected**: pre-existing, rejected in #982 too, and not a wore race |
 | 8 | `make_week` reports a spared row as projected with no lead | **accepted** (item 1's gap) |
 | 9 | `store()` docstring names only the week planner for `skip_worn` | **accepted** |
+
+## Execution notes
+
+- One sonnet implementer, TDD; every test failed first on the old code for the stated reason
+  (failures in the task report).
+- Test 3 does not use a real Wore this: a wore that commits during the model call is already
+  seen by the old `get` + `refresh`, so it would pass on main. The real window is between the
+  drain's post-call read and its commit; the test holds the row `FOR UPDATE` from a raw
+  session, marks it worn and commits once the drain is blocked on that lock.
+- Test 6 goes through `POST /week/plan` with `AsyncSession.get` patched for the one locked
+  read, since `store` is a closure in the router factory.
