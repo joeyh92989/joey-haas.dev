@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1056
 epic: 910
 kind: UI / UX
 mode: auto
+pr: 1125
 ---
 
 # Kitchen: the `/kitchen` index and the `/kitchen/:slug` recipe page
