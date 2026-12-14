@@ -34,6 +34,7 @@ from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
     Session,
+    defer,
     mapped_column,
     object_session,
 )
@@ -1479,6 +1480,18 @@ class IntakePhoto(Base):
     height: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     created_at: Mapped[datetime] = _now_column()
     updated_at: Mapped[datetime] = _updated_column()
+
+
+def photo_blobs_deferred(*keep: str) -> tuple:
+    """Loader options for a read that needs a photo's metadata, not its image
+    bytes (#943): `reading_jpeg` runs to 1-2 MB a photo. Name the blob a route
+    does serve (`"thumb_webp"`) to leave it loaded. Per query rather than on
+    the mapping, so no async lazy load can ever fire on an unloaded column."""
+    return tuple(
+        defer(getattr(IntakePhoto, name))
+        for name in ("reading_jpeg", "thumb_webp")
+        if name not in keep
+    )
 
 
 class IntakeEntry(Base):

@@ -59,6 +59,7 @@ from models import (
     IntakeSitting,
     Item,
     ItemType,
+    photo_blobs_deferred,
 )
 from sources.base import SourceAdapter, SourceRateLimited, SourceUnavailable
 
@@ -425,7 +426,16 @@ async def read_next(
     await session.commit()
     if photo_id is None:
         return ReadOutcome("idle")
-    photo = await session.get(IntakePhoto, photo_id, populate_existing=True)
+    photo = await session.get(
+        IntakePhoto,
+        photo_id,
+        populate_existing=True,
+        options=photo_blobs_deferred("reading_jpeg"),
+    )
+    if photo is None:
+        # Removed between the claim and this read: nothing to read.
+        await session.rollback()
+        return ReadOutcome("idle")
     image = Image("image/jpeg", photo.reading_jpeg)
     await session.commit()
 
@@ -442,7 +452,12 @@ async def read_next(
             detections = parse_detections(payload)
     except Exception as error:  # noqa: BLE001 -- one photo fails, not the sitting
         logger.warning("intake read of photo %s failed: %s", photo_id, error)
-        photo = await session.get(IntakePhoto, photo_id, populate_existing=True)
+        photo = await session.get(
+            IntakePhoto,
+            photo_id,
+            populate_existing=True,
+            options=photo_blobs_deferred(),
+        )
         if photo is None:
             return ReadOutcome("idle")
         photo.state = IntakePhotoState.FAILED
@@ -458,7 +473,12 @@ async def read_next(
     )
     # The photo may have been removed while the model was reading it: the
     # read is discarded, not written against a row that is gone.
-    photo = await session.get(IntakePhoto, photo_id, populate_existing=True)
+    photo = await session.get(
+        IntakePhoto,
+        photo_id,
+        populate_existing=True,
+        options=photo_blobs_deferred(),
+    )
     if photo is None:
         await session.rollback()
         return ReadOutcome("idle")

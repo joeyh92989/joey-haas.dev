@@ -107,6 +107,7 @@ from models import (
     IntakeSetting,
     IntakeSitting,
     Item,
+    photo_blobs_deferred,
 )
 
 PHOTO_LIMIT = 200
@@ -300,6 +301,7 @@ def create_intake_router(
         photos = (
             await session.scalars(
                 select(IntakePhoto)
+                .options(*photo_blobs_deferred())
                 .where(IntakePhoto.sitting_id == sitting.id)
                 .order_by(IntakePhoto.created_at, IntakePhoto.id)
             )
@@ -564,7 +566,10 @@ def create_intake_router(
         # Locked, so a reader finishing at this moment waits for the delete
         # (or the delete sees the state it left).
         photo = await session.scalar(
-            select(IntakePhoto).where(IntakePhoto.id == photo_id).with_for_update()
+            select(IntakePhoto)
+            .options(*photo_blobs_deferred())
+            .where(IntakePhoto.id == photo_id)
+            .with_for_update()
         )
         if photo is None or photo.sitting_id != sitting.id:
             raise HTTPException(404, "No such photo")
@@ -871,7 +876,9 @@ def create_intake_router(
         entry.state = IntakeEntryState.IGNORED
         entry.payload = payload
         if entry.photo_id is not None:
-            photo = await session.get(IntakePhoto, entry.photo_id)
+            photo = await session.get(
+                IntakePhoto, entry.photo_id, options=photo_blobs_deferred()
+            )
             entry.photo_id = None
             if photo is not None:
                 await session.delete(photo)
@@ -904,7 +911,7 @@ def create_intake_router(
         photo_id: uuid.UUID, session: AsyncSession = Depends(get_session)
     ) -> dict[str, Any]:
         """Put a failed photo back in the reading queue."""
-        photo = await session.get(IntakePhoto, photo_id)
+        photo = await session.get(IntakePhoto, photo_id, options=photo_blobs_deferred())
         if photo is None:
             raise HTTPException(404, "No such photo")
         if photo.state is not IntakePhotoState.FAILED:
@@ -920,7 +927,9 @@ def create_intake_router(
         photo_id: uuid.UUID, session: AsyncSession = Depends(get_session)
     ) -> Response:
         """The photo's thumbnail."""
-        photo = await session.get(IntakePhoto, photo_id)
+        photo = await session.get(
+            IntakePhoto, photo_id, options=photo_blobs_deferred("thumb_webp")
+        )
         if photo is None:
             raise HTTPException(404, "No such photo")
         return Response(
