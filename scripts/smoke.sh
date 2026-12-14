@@ -660,6 +660,11 @@ check_equals "GET /api/closet/garments/{id}/image unauthenticated" \
 check_equals "POST /api/closet/jobs/tag unauthenticated" \
   "$(curl -s -o /dev/null -m 90 -w '%{http_code}' -X POST "$API_URL/api/closet/jobs/tag")" \
   "401"
+check_equals "POST /api/closet/fit-check unauthenticated" \
+  "$(curl -s -o /dev/null -m 90 -w '%{http_code}' -X POST \
+    -H 'Content-Type: application/json' -d '{"url":"https://example.com/x"}' \
+    "$API_URL/api/closet/fit-check")" \
+  "401"
 check_equals "GET /api/closet/today unauthenticated" \
   "$(http_status "$API_URL/api/closet/today")" "401"
 check_equals "GET /api/closet/week unauthenticated" \

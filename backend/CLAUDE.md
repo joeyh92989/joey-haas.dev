@@ -169,6 +169,37 @@ only while its item is public. Admin routes stay keyed by id.
   one query; `GET /garments`, `_one_out` and `GET /review` use it, so the other
   `garment_out` callers (create, upload, Today) leave `product_price` null. Both fields are
   admin-only: no public serializer carries them.
+- **Fit check** (#842, `closet_fitcheck_routes.py`, `closet_fitcheck_schemas.py`): admin-only
+  `POST /api/closet/fit-check {url, colour?}`, "does this go with what I own", writes nothing
+  (no garment, product, intake entry or plan). 503 before any network call when no
+  `provider_factory` is passed or it raises `LLMError`; 422 for a bad body (`url` stripped, 1..2000
+  chars; `colour` 1..200) or a `colour` that is not an `external_id` of the product. Everything
+  else is a 200 with a `state`: `read`, `refused` (the resolver gave no product; `message` is
+  its sentence with the intake tail cut) or `no_photo` (no image for the colour, fetch or decode
+  failed, the tag call failed or was unusable, or the tag left warmth or formality null: never
+  guessed). The provider is built first, `release_transaction` runs before `resolve`,
+  `fetch_image` (the guard above) and the one-photo `closet_tag` call, and the closet is read
+  only after, ending in an empty `session.commit()` (probe in
+  `test_no_transaction_across_slow_calls.py`). The store's title and colour name win over
+  the model's (`store_piece`; the family from `closet_colors.colour_family` when it maps).
+  The weather is a typed dry read in the middle of the piece's warmth band (`BAND_MIDDLE`),
+  and the day is a neutral one: hamper pieces count, `repeat_top_days=0`, no recent outfits,
+  only standing `never_for_occasion` feedback excludes (`standing_never`). Occasions are the
+  week's, most frequent first, kept when `closet.fits_occasion`, at most 3 (none: `fits`
+  `[]` and a message). Per occasion, `pairs` is the uncapped `closet.slot_pool` size (with
+  its relax steps) for each core slot but the piece's own, never a product of pool sizes;
+  `outfits` (up to 3, from `closet.candidates` and `closet.template`) is `[]` when any slot
+  pairs with 0 and drops any outfit missing a core slot; the reason is "Built around the
+  <name>." `closet_today_routes.py` is untouched: its module-level helpers (`load_pieces`,
+  `_transient`, `_outfit_out`, `TRANSIENT_ID`) are imported as they are, and since its
+  `make_plan` is a closure the rule-only plan is assembled here from `closet.py`.
+  Load limits: at most `MAX_IN_FLIGHT` (2) fit-checks run per router, a third is a 429
+  ("A fit check is already running; try again in a moment") checked before any network
+  call; the photo decode runs behind a module-level `Semaphore(1)` (one at a time); the
+  store's photo above `REMOTE_MAX_PIXELS` (16 MP, `make_thumbnail(max_pixels=)`) is refused
+  from its header and is `no_photo`. A fetch failure is the fixed fragment "the store's photo
+  could not be fetched" (the original text and host are logged); a `refused` message is the
+  resolver's sentence about the owner's own link, kept as it is.
 - **Insights** (#839, `closet_insights_routes.py`, `closet_insights_schemas.py`): admin-only
   `GET /api/closet/insights?window=30|90` (any other value 422), read-only, no model call.
   Active means `status = active` (`packed` is out, as `counts` keeps it apart). Price is
@@ -344,11 +375,22 @@ only while its item is public. Admin routes stay keyed by id.
   duplicate and not-owned keys carry size and colour, so a re-export never
   asks twice. The server-only payload keys (`seed`, `link`, `image`,
   `image_error`) are never taken from a client (`keep_server_keys`).
-- **Every server-side fetch of an address goes through `intake/seed_image.py`'s
-  guard** (https on 443, no userinfo, every resolved address public, NAT64
-  refused, redirects followed by hand and re-checked, total deadline, no
-  compression, byte cap); robots and the per-host throttle come from
-  `physical_sources`. DNS rebinding is an accepted limit (admin-only routes).
+- **Every server-side fetch of an address applies one address rule**,
+  `intake/seed_image._public` (every resolved address globally routable: private, loopback,
+  link-local, multicast, reserved and unspecified refused, also inside an IPv4-mapped
+  address; NAT64 refused), reached two ways: `seed_image.fetch_image` for photos (https on
+  443, no userinfo, redirects followed by hand and re-checked, total deadline, no
+  compression, byte cap) and `closet_resolver`'s own `check_url` / `Fetcher` for product
+  pages (`LinkError` instead of `ImageFetchError`). Both parse once with
+  `seed_image.parse_https_url` (`httpx2.URL`; backslash and control characters refused),
+  resolve that parse's `raw_host` and hand the same parsed URL to the transport, so the
+  address checked is the address fetched. A malformed address or redirect target is an
+  error of the module's own class, never a 500. Guard messages are generic (no status,
+  content type or exception text reach an owner); the class and host are logged, never the
+  path or query. Robots and the per-host throttle come from `physical_sources`. Pinning the
+  connection to the checked IP was rejected (it needs a custom transport for SNI and
+  Host); DNS rebinding is an accepted limit (admin-only routes, third-party pages and
+  images decoded as images only).
 - **On an existing garment** (`closet_product.py`): `POST
   /garments/{id}/photo` adds or replaces the photo and touches no field;
   `POST /garments/{id}/product` reads a link and writes nothing; `PATCH

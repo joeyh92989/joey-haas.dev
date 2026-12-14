@@ -38,12 +38,21 @@ import socket
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from itertools import islice
 from typing import Any
-from urllib.parse import parse_qs, quote, unquote, urljoin, urlsplit, urlunsplit
+from urllib.parse import (
+    SplitResult,
+    parse_qs,
+    quote,
+    unquote,
+    urljoin,
+    urlsplit,
+    urlunsplit,
+)
 
 import httpx2
 
-from intake.seed_image import _public
+from intake.seed_image import _public, parse_https_url, plain_https
 from physical_sources.base import HostThrottle
 from physical_sources.courtesy import Robots, allowed, robots_for
 from physical_sources.limits import MAX_PRICE, USER_AGENT
@@ -58,6 +67,10 @@ TIMEOUT = httpx2.Timeout(8.0, connect=4.0)
 MAX_URL_CHARS = 2000
 # Colours and sizes kept per product: a page that lists more is not a garment.
 MAX_COLOURS = 40
+# Variants read from a product: the rest of a longer list is ignored.
+MAX_VARIANTS = 250
+# How deep `_ld_offers` follows nested `offers`.
+MAX_OFFER_DEPTH = 5
 MAX_SIZES = 60
 
 Resolver = Callable[[str], Awaitable[list[str]]]
@@ -158,10 +171,18 @@ class Resolution:
     title: str | None = None
 
 
+def _split(url: str) -> SplitResult:
+    """`urlsplit`, but an unparsable string reads as an empty URL."""
+    try:
+        return urlsplit(url)
+    except ValueError:
+        return urlsplit("")
+
+
 def source_for(url: str) -> str:
     """`garment_products.source` for a link's host: the store when it is one
     with its own source, else `link`."""
-    host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+    host = (_split(url).hostname or "").lower().removeprefix("www.")
     return STORE_SOURCES.get(host, "link")
 
 
@@ -171,7 +192,7 @@ def source_for(url: str) -> str:
 def shopify_handle(url: str) -> tuple[str, str] | None:
     """(origin, handle) for a `/products/<handle>` link, also behind
     `/collections/x` or a locale prefix; None for any other path."""
-    parts = urlsplit(url)
+    parts = _split(url)
     segments = [segment for segment in parts.path.split("/") if segment]
     if "products" not in segments:
         return None
@@ -193,7 +214,7 @@ def item_ref(url: str, external_id: str) -> str:
     product: the store's own ids are only unique inside a product (a JSON-LD
     page without a sku is `c0` everywhere), so the host and path scope them.
     Cut to the column's 80 characters, hashed when it would overflow."""
-    parts = urlsplit(url)
+    parts = _split(url)
     host = (parts.hostname or "").lower().removeprefix("www.")
     full = f"{host}{parts.path.rstrip('/').lower()}|{external_id}"
     if len(full) <= 80:
@@ -203,7 +224,7 @@ def item_ref(url: str, external_id: str) -> str:
 
 def link_variant(url: str) -> str | None:
     """The `?variant=` id a store link carries, if any."""
-    values = parse_qs(urlsplit(url).query).get("variant")
+    values = parse_qs(_split(url).query).get("variant")
     return values[0] if values else None
 
 
@@ -279,7 +300,13 @@ def parse_shopify_json(payload: Any, url: str) -> Product | None:
     product = payload.get("product") if isinstance(payload, dict) else None
     if not isinstance(product, dict):
         return None
-    variants = [v for v in (product.get("variants") or []) if isinstance(v, dict)]
+    # Capped before any grouping, sorting or image lookup: a page cannot make
+    # the event loop do quadratic work.
+    variants = [
+        v
+        for v in islice(iter(product.get("variants") or []), MAX_VARIANTS)
+        if isinstance(v, dict)
+    ]
     title = _text(product.get("title"), 200)
     if not variants or not title:
         return None
@@ -288,7 +315,11 @@ def parse_shopify_json(payload: Any, url: str) -> Product | None:
     colour_at = next(
         (i for i, name in enumerate(names) if name in COLOUR_OPTIONS), None
     )
-    images = [i for i in (product.get("images") or []) if isinstance(i, dict)]
+    images = [
+        i
+        for i in islice(iter(product.get("images") or []), MAX_VARIANTS)
+        if isinstance(i, dict)
+    ]
     by_id = {i.get("id"): _https(i.get("src")) for i in images}
     first_image = next(
         (_https(i.get("src")) for i in images if _https(i.get("src"))), None
@@ -336,9 +367,8 @@ def parse_shopify_json(payload: Any, url: str) -> Product | None:
                 )
             )
         lead = group[0]
-        ordered = sorted(
-            group, key=lambda v: (v.get("available") is not True, group.index(v))
-        )
+        # sorted is stable: in stock first, each keeping its place.
+        ordered = sorted(group, key=lambda v: v.get("available") is not True)
         colours.append(
             Colour(
                 external_id=_text(lead.get("id"), 40) or f"c{len(colours)}",
@@ -410,12 +440,14 @@ def _ld_image(value: Any, base: str) -> str | None:
     return _https(value, base)
 
 
-def _ld_offers(value: Any) -> list[dict]:
+def _ld_offers(value: Any, depth: int = 0) -> list[dict]:
+    if depth > MAX_OFFER_DEPTH:
+        return []
     if isinstance(value, dict):
         nested = value.get("offers")
-        return _ld_offers(nested) if nested else [value]
+        return _ld_offers(nested, depth + 1) if nested else [value]
     if isinstance(value, list):
-        return [o for item in value for o in _ld_offers(item)]
+        return [o for item in value for o in _ld_offers(item, depth + 1)]
     return []
 
 
@@ -534,7 +566,7 @@ def page_title(page: str) -> str | None:
 def name_from_link(url: str) -> str:
     """A readable name for a link nothing could be read from: its product
     handle in words, else its host."""
-    parts = urlsplit(url)
+    parts = _split(url)
     found = shopify_handle(url)
     if found:
         return found[1].replace("-", " ").replace("_", " ").strip().capitalize()[:120]
@@ -549,14 +581,15 @@ async def resolve_host(host: str) -> list[str]:
     loop = asyncio.get_running_loop()
     try:
         infos = await loop.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-    except OSError:
+    except (OSError, UnicodeError):  # UnicodeError: a host IDNA cannot encode
         raise LinkError("unreachable", f"{host} does not resolve") from None
     return sorted({str(info[4][0]) for info in infos})
 
 
-async def check_url(url: str, resolver: Resolver = resolve_host) -> str:
-    """The URL's host once it is known to be an https address on the public
-    internet, else LinkError."""
+async def check_url(url: str, resolver: Resolver = resolve_host) -> httpx2.URL:
+    """The parsed URL once its host is known to be an https address on the
+    public internet, else LinkError. The host checked is the one the HTTP
+    client connects to (it parses the URL the same way)."""
     try:
         parts = urlsplit(url)
         port = parts.port
@@ -565,7 +598,7 @@ async def check_url(url: str, resolver: Resolver = resolve_host) -> str:
     if not parts.scheme or not parts.hostname:
         raise LinkError("not_a_link", "That is not a valid link")
     decoded = unquote(url)
-    if any(c.isspace() or not c.isprintable() for c in decoded):
+    if any(c.isspace() or c == "\\" or not c.isprintable() for c in decoded):
         raise LinkError("not_a_link", "That link has characters a link cannot hold")
     if parts.scheme != "https":
         raise LinkError(
@@ -577,14 +610,20 @@ async def check_url(url: str, resolver: Resolver = resolve_host) -> str:
         or port not in (None, 443)
     ):
         raise LinkError("not_https", "Only plain https links are read")
-    host = parts.hostname
+    try:
+        parsed = parse_https_url(url)
+    except ValueError:
+        raise LinkError("not_a_link", "That is not a valid link") from None
+    if plain_https(url, parsed):
+        raise LinkError("not_https", "Only plain https links are read")
+    host = parsed.raw_host.decode("ascii")
     try:
         addresses = [str(ipaddress.ip_address(host))]
     except ValueError:
         addresses = await resolver(host)
     if not addresses or not all(_public(address) for address in addresses):
         raise LinkError("private_address", "That link is not on the public internet")
-    return host
+    return parsed
 
 
 @dataclass
@@ -641,11 +680,11 @@ class Fetcher:
             await self.client.aclose()
             self.client = None
 
-    async def _once(self, url: str, accept: str) -> Answer:
+    async def _once(self, target: httpx2.URL, accept: str, url: str) -> Answer:
         assert self.client is not None
         try:
             async with self.client.stream(
-                "GET", url, headers={"Accept": accept}
+                "GET", target, headers={"Accept": accept}
             ) as response:
                 if response.is_redirect:
                     return Answer(
@@ -676,9 +715,14 @@ class Fetcher:
                     encoding=response.charset_encoding or "utf-8",
                 )
         except (httpx2.HTTPError, httpx2.InvalidURL) as error:
+            # The class name is for the log, never the owner's sentence.
+            logger.warning(
+                "closet_resolver fetch failed for %s: %s",
+                target.host,
+                type(error).__name__,
+            )
             raise LinkError(
-                "unreachable",
-                f"The store could not be reached ({type(error).__name__})",
+                "unreachable", "The store could not be reached; the link is kept"
             ) from None
 
     async def get(self, url: str, accept: str, *, own_site: bool = True) -> Answer:
@@ -686,12 +730,13 @@ class Fetcher:
         robots.txt itself) robots. A redirect off the store's own site is
         refused when `own_site`, since that host's robots were never read.
         Any status comes back as an Answer; only a refusal to ask raises."""
-        home = urlsplit(url).hostname or ""
+        home = _split(url).hostname or ""
         for _ in range(MAX_REDIRECTS + 1):
-            host = await check_url(url, self.resolver)
+            parsed = await check_url(url, self.resolver)
+            host = parsed.raw_host.decode("ascii")
             if (
                 own_site
-                and urlsplit(url).path != "/robots.txt"
+                and _split(url).path != "/robots.txt"
                 and not allowed(await self._robots_of(host), url)
             ):
                 raise LinkError(
@@ -701,17 +746,22 @@ class Fetcher:
                 )
             if self.throttle is not None:
                 await self.throttle.wait(host)
-            answer = await self._once(url, accept)
+            answer = await self._once(parsed, accept, url)
             if answer.location is None:
                 return answer
             if not answer.location:
                 raise LinkError("unreadable", "The link redirects nowhere")
-            url = urljoin(url, answer.location)
-            if own_site and not _same_site(home, urlsplit(url).hostname):
+            try:
+                url = urljoin(url, answer.location)
+                landed = urlsplit(url).hostname
+            except ValueError:
+                raise LinkError(
+                    "unreadable", "The link redirects somewhere that is not a link"
+                ) from None
+            if own_site and not _same_site(home, landed):
                 raise LinkError(
                     "redirected",
-                    f"The link redirects to {urlsplit(url).hostname}, "
-                    "which is not read",
+                    f"The link redirects to {landed}, which is not read",
                 )
         raise LinkError("unreadable", "The link redirects too often")
 
@@ -775,7 +825,7 @@ async def _resolve(url: str, fetcher: Fetcher) -> Resolution:
     product = await _shopify(fetcher, url)
     if product is not None:
         return Resolution(url, product=product)
-    host = urlsplit(url).hostname or ""
+    host = _split(url).hostname or ""
     answer = await fetcher.get(url, "text/html,application/xhtml+xml")
     if answer.status_code != 200:
         raise _refusal(host, answer.status_code)
@@ -802,7 +852,14 @@ def normalise(url: str) -> str:
 async def resolve(url: str, *, fetcher: Fetcher | None = None) -> Resolution:
     """Reads one product link; see the module doc. Never raises for a store's
     behaviour. Pass a `fetcher` to share robots across several links."""
-    url = normalise(url)
+    try:
+        url = normalise(url)
+    except ValueError:  # urlsplit: "https://[bad"
+        return Resolution(
+            url.strip(),
+            code="invalid",
+            message="That is not a link that can be read; the link is kept as typed",
+        )
     try:
         async with asyncio.timeout(DEADLINE_SECONDS):
             if fetcher is not None:
@@ -820,7 +877,7 @@ async def resolve(url: str, *, fetcher: Fetcher | None = None) -> Resolution:
         # own message can all carry the link's token.
         logger.warning(
             "closet_resolver failed for %s: %s",
-            urlsplit(url).hostname,
+            _split(url).hostname,
             type(error).__name__,
         )
         return Resolution(

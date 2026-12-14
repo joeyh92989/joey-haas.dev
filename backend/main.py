@@ -22,6 +22,7 @@ from analytics_routes import (
     create_track_router,
 )
 from auth import admin_identity, create_auth_router
+from closet_fitcheck_routes import create_closet_fitcheck_router
 from closet_insights_routes import create_closet_insights_router
 from closet_review_routes import create_closet_review_router
 from closet_routes import create_closet_router
@@ -240,6 +241,14 @@ app.include_router(
 )
 # Insights: wear, price and plan figures, read-only, no model call (#839).
 app.include_router(create_closet_insights_router(session_factory))
+# Fit check: a product link against the closet (#842); one photo tag call per
+# check, built per call, nothing written.
+app.include_router(
+    create_closet_fitcheck_router(
+        session_factory,
+        provider_factory=lambda: build_provider(config, recorder),
+    )
+)
 app.include_router(create_submissions_admin_router(session_factory))
 # The three unauthenticated routers. Every query in the public one filters on
 # is_public, so the gate is the data rather than the caller. The site-stats

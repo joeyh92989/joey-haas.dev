@@ -93,6 +93,12 @@
 | 2026-11-23 | [Skip the heavy CI steps on docs-only PRs](2026-11-23-docs-only-gating-plan.md) | plan | done | #604 | #601 |
 | 2026-11-23 | [Speed up the focus-ring helpers without dropping a case](2026-11-23-ring-helper-plan.md) | plan | done | #603 | #601 |
 
+### Epic #812
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-14 | [Closet fit check: fit-check route (#842, epic #812)](2026-12-14-closet-fit-check-route-plan.md) | plan | done | #842 | #812 |
+
 ### Epic #910
 
 | Date | Title | Type | Status | Issue | Epic |

@@ -108,9 +108,10 @@ def _flatten(image: Image.Image) -> Image.Image:
     return flat
 
 
-def _upright(data: bytes, long_edge: int) -> Image.Image:
+def _upright(data: bytes, long_edge: int, max_pixels: int | None = None) -> Image.Image:
     """The photo shrunk to `long_edge`, turned upright and flattened onto
-    white, or a `ClosetImageError` worded for the owner."""
+    white, or a `ClosetImageError` worded for the owner. `max_pixels` is the
+    declared-canvas cap, read from the header before any decode."""
     if len(data) > MAX_PHOTO_BYTES:
         raise _too_large()
     unreadable = ClosetImageError(
@@ -124,10 +125,10 @@ def _upright(data: bytes, long_edge: int) -> Image.Image:
         # DecompressionBombError (past twice its limit) is caught below.
         with Image.open(io.BytesIO(data), formats=OPEN_FORMATS) as source:
             width, height = source.size
-            if width * height > MAX_PIXELS:
+            cap = MAX_PIXELS if max_pixels is None else max_pixels
+            if width * height > cap:
                 raise ClosetImageError(
-                    f"That photo is too large: at most {MAX_PIXELS // 1_000_000} "
-                    "megapixels"
+                    f"That photo is too large: at most {cap // 1_000_000} megapixels"
                 )
             # In place, and before the turn: only the small image is
             # decoded at full depth and transposed.
@@ -152,9 +153,13 @@ def _webp(image: Image.Image) -> Thumbnail:
     return Thumbnail(webp=out.getvalue(), width=image.width, height=image.height)
 
 
-def make_thumbnail(data: bytes) -> Thumbnail:
-    """The photo as an upright WebP whose long edge is at most 400px."""
-    return _webp(_upright(data, LONG_EDGE))
+def make_thumbnail(data: bytes, max_pixels: int | None = None) -> Thumbnail:
+    """The photo as an upright WebP whose long edge is at most 400px.
+
+    `max_pixels` lowers the declared-canvas cap for a photo from a third
+    party (the fit-check route passes `REMOTE_MAX_PIXELS`); uploads keep the
+    default."""
+    return _webp(_upright(data, LONG_EDGE, max_pixels))
 
 
 def resize_webp(webp: bytes, long_edge: int = LONG_EDGE) -> bytes:

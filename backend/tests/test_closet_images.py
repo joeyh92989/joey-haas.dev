@@ -277,3 +277,19 @@ def test_a_garment_image_keeps_800px_and_a_thumbnail_stays_400():
     assert GARMENT_LONG_EDGE == 800
     assert stored.size == (800, 533)
     assert max(_decode(make_thumbnail(source)).size) == LONG_EDGE
+
+
+def test_make_thumbnail_takes_a_lower_pixel_cap_and_defaults_unchanged(monkeypatch):
+    data = _jpeg_with_orientation(1600, 1200, 1)  # 1.92 MP, far under the cap
+    assert make_thumbnail(data).width == 400
+    with pytest.raises(ClosetImageError, match="at most 1 megapixels"):
+        make_thumbnail(data, max_pixels=1_000_000)
+    assert make_thumbnail(data, max_pixels=2_000_000).width == 400
+
+    def no_decode(*_args, **_kwargs):
+        raise AssertionError("a canvas over the cap was decoded")
+
+    monkeypatch.setattr(Image.Image, "load", no_decode)
+    # 5000 x 5000 is 25 MP: fine for an upload, over a 16 MP remote cap.
+    with pytest.raises(ClosetImageError, match="at most 16 megapixels"):
+        make_thumbnail(_png_header(5000, 5000), max_pixels=16_000_000)

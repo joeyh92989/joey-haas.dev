@@ -9,6 +9,7 @@ write afterwards still treats the change correctly.
 """
 
 import uuid
+from contextlib import asynccontextmanager
 
 import pytest
 from sqlalchemy import select
@@ -28,6 +29,7 @@ from models import (
 )
 from sources import openlibrary
 from sources.base import SourceError
+from tests import test_closet_fitcheck as fitcheck
 from tests import test_closet_today as closet_today
 from tests import test_comics_routes as comics
 from tests import test_discover_routes as discover
@@ -363,6 +365,48 @@ async def test_match_this_holds_no_transaction_through_the_tag_call(
             files={"photo": ("shirt.webp", closet_today._webp(), "image/webp")},
         )
     assert response.status_code == 200, response.text
+    rec.assert_released()
+
+
+class Opening(Recorder):
+    """A recorder whose sessions already hold a transaction when the route
+    gets them, as a route that read before its slow call would: only the
+    route's own `release_transaction` can end it."""
+
+    def __call__(self):
+        factory = self._factory
+        made = self.made
+
+        @asynccontextmanager
+        async def opened():
+            async with factory() as session:
+                made.append(session)
+                await session.execute(select(1))
+                assert session.in_transaction()
+                yield session
+
+        return opened()
+
+
+async def test_fit_check_holds_no_transaction_through_resolve_fetch_or_tag(
+    sessionmaker_for_test, monkeypatch
+):
+    rec = Opening(sessionmaker_for_test)
+    fitcheck.install_network(monkeypatch, on_call=rec.check)
+
+    class Probe(closet_today.FakeProvider):
+        async def complete_json(self, prompt, schema, images=None, **kwargs):
+            rec.check()
+            return await super().complete_json(prompt, schema, images, **kwargs)
+
+    async with fitcheck.client_for(rec, Probe(fitcheck.tagged())) as client:
+        response = await client.post(
+            "/api/closet/fit-check", json={"url": fitcheck.MULTI}
+        )
+    assert response.status_code == 200, response.text
+    assert response.json()["state"] == "read"
+    # resolve, the photo fetch and the tag call: a short-circuit cannot pass.
+    assert len(rec.held_during_calls) == 3
     rec.assert_released()
 
 
