@@ -1,0 +1,71 @@
+// @ts-check
+import { useState } from 'react'
+
+/** @param {string} slug */
+const keyFor = (slug) => `kitchen:steps:${slug}`
+
+/**
+ * @param {string} slug
+ * @returns {Set<string>}
+ */
+function read(slug) {
+  try {
+    const raw = sessionStorage.getItem(keyFor(slug))
+    if (raw === null) return new Set()
+    const value = JSON.parse(raw)
+    if (!Array.isArray(value) || !value.every((v) => typeof v === 'string')) {
+      return new Set()
+    }
+    return new Set(value)
+  } catch {
+    return new Set()
+  }
+}
+
+/**
+ * @param {string} slug
+ * @param {Set<string>} checked
+ */
+function write(slug, checked) {
+  try {
+    if (checked.size === 0) sessionStorage.removeItem(keyFor(slug))
+    else sessionStorage.setItem(keyFor(slug), JSON.stringify([...checked]))
+  } catch {
+    // storage blocked: the list still works until reload
+  }
+}
+
+/**
+ * The ticked-off steps of one recipe, kept in `sessionStorage` so a reload
+ * mid-cook keeps them. Switching recipes re-reads that recipe's own list.
+ *
+ * @param {string} slug
+ * @returns {{ checked: Set<string>, toggle: (id: string) => void, reset: () => void }}
+ */
+export function useStepChecklist(slug) {
+  const [state, setState] = useState(() => ({ slug, checked: read(slug) }))
+  // Re-read while rendering, so a new slug never shows the old one's checks.
+  let current = state
+  if (state.slug !== slug) {
+    current = { slug, checked: read(slug) }
+    setState(current)
+  }
+
+  /** @param {string} id */
+  const toggle = (id) => {
+    setState((prev) => {
+      const base = prev.slug === slug ? prev.checked : read(slug)
+      const next = new Set(base)
+      if (!next.delete(id)) next.add(id)
+      write(slug, next)
+      return { slug, checked: next }
+    })
+  }
+
+  const reset = () => {
+    write(slug, new Set())
+    setState({ slug, checked: new Set() })
+  }
+
+  return { checked: current.checked, toggle, reset }
+}
