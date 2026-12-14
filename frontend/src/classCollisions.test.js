@@ -9,10 +9,12 @@ import * as adminShell from './components/adminShellClasses.js'
 import * as closet from './components/closetClasses.js'
 
 // Every class module, found by name (#993): `*Classes.js`
-// under components/. A new module is scanned without editing this file.
-const MODULES = import.meta.glob('./components/**/*Classes.js', {
-  eager: true,
-})
+// under components/ and, since #1075, under features/. A new module is
+// scanned without editing this file.
+const MODULES = import.meta.glob(
+  ['./components/**/*Classes.js', './features/**/*Classes.js'],
+  { eager: true },
+)
 
 // A class string joined with `cx` or a template has no merge, so two utilities
 // of one family under one variant (`aria-pressed:bg-card` and
