@@ -1926,6 +1926,136 @@ class PublicSubmission(Base):
     )
 
 
+# --- The watch log (#1061, spike #934). --------------------------------------
+#
+# A title is a film or a show by its TMDB id; a watch is one sitting with it.
+# `watch_log.py` is the only writer of both, and keeps a linked disc's
+# playthroughs and rating in step (docs/planning/2026-12-14-watch-log-tables-plan.md).
+
+WATCH_MEDIA_TYPES = ("movie", "tv")
+WATCH_STATES = ("watching", "finished", "dropped")
+WATCH_WHERE = ("disc", "prime", "hbo_max", "disney_plus", "other")
+
+
+def _in_check(column: str, values: tuple[str, ...]) -> str:
+    listed = ", ".join(f"'{value}'" for value in values)
+    return f"{column} IN ({listed})"
+
+
+class WatchTitle(Base):
+    """A film or show in the watch log (migration 0044).
+
+    Keyed by `(media_type, tmdb_id)`: TMDB's film and TV ids overlap. A film
+    may link to the disc item on the shelf (`item_id`, unique, cleared when
+    the item is deleted); a show never does, since TV is not an item type.
+    `rating` is the one rating: for a linked film `watch_log.set_rating`
+    writes it and the item's together. `seen_before` marks a title rated
+    with no dated watch. `state` is a show's (watching, finished, dropped).
+    `is_public` gates the public diary; a title linked to a private item is
+    hidden whatever it says.
+    """
+
+    __tablename__ = "watch_titles"
+    __table_args__ = (
+        UniqueConstraint("media_type", "tmdb_id", name="ux_watch_titles_tmdb"),
+        CheckConstraint(
+            _in_check("media_type", WATCH_MEDIA_TYPES),
+            name="watch_titles_media_type",
+        ),
+        CheckConstraint(
+            "state IS NULL OR " + _in_check("state", WATCH_STATES),
+            name="watch_titles_state",
+        ),
+        CheckConstraint(
+            "rating IS NULL OR (rating >= 1 AND rating <= 10)",
+            name="watch_titles_rating_range",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    media_type: Mapped[str] = mapped_column(String(5), nullable=False)
+    tmdb_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    item_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("items.id", ondelete="SET NULL"),
+        nullable=True,
+        unique=True,
+    )
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    year: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    poster_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    snapshot: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    rating: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    seen_before: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    state: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    is_public: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    snapshot_fetched_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = _now_column()
+    updated_at: Mapped[datetime] = _updated_column()
+
+
+class Watch(Base):
+    """One sitting with a title (migration 0044).
+
+    `minutes_in` is null for a finished watch and the minutes reached for a
+    stopped film; a title has at most one stopped watch
+    (`ux_watches_one_open`), which the next finish closes. `season` and
+    `episode` are a show's. `where_watched` and `note` are private.
+    `playthrough_id` is the linked disc's run this watch is (deleting the run
+    deletes the watch), so the two stay in step without matching dates.
+    """
+
+    __tablename__ = "watches"
+    __table_args__ = (
+        Index(
+            "ux_watches_one_open",
+            "title_id",
+            unique=True,
+            postgresql_where=text("minutes_in IS NOT NULL"),
+        ),
+        Index("ix_watches_title_watched_on", "title_id", "watched_on"),
+        CheckConstraint(
+            "where_watched IS NULL OR " + _in_check("where_watched", WATCH_WHERE),
+            name="watches_where_watched",
+        ),
+        CheckConstraint(
+            "minutes_in IS NULL OR minutes_in > 0", name="watches_minutes_in_positive"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    title_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("watch_titles.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    watched_on: Mapped[date] = mapped_column(Date, nullable=False)
+    where_watched: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    minutes_in: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    season: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    episode: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    playthrough_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("playthroughs.id", ondelete="CASCADE"),
+        nullable=True,
+        unique=True,
+    )
+    created_at: Mapped[datetime] = _now_column()
+
+
 # --- The public revision counter (#1008). ------------------------------------
 #
 # One row, bumped by triggers on every table GET /api/public/next and

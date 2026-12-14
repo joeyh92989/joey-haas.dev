@@ -111,6 +111,7 @@ def _diff_against_models(connection) -> list:
     before_hot_indexes = version is not None and version < "0042"
     before_revision = version is not None and version < "0043"
     before_looks = version is not None and version < "0044"
+    before_watch_log = version is not None and version < "0045"
     return [
         entry
         for entry in diff
@@ -134,10 +135,21 @@ def _diff_against_models(connection) -> list:
         and not (before_hot_indexes and _is_hot_index_addition(entry))
         and not (before_revision and _is_public_revision_addition(entry))
         and not (before_looks and _is_looks_addition(entry))
+        and not (before_watch_log and _is_watch_log_addition(entry))
     ]
 
 
 LOOK_TABLES = frozenset({"looks", "look_garments"})
+
+
+WATCH_LOG_TABLES = {"watch_titles", "watches"}
+
+
+def _is_watch_log_addition(entry) -> bool:
+    """The autogenerate entries for 0045's watch_titles and watches tables."""
+    if entry[0] == "add_table":
+        return entry[1].name in WATCH_LOG_TABLES
+    return entry[0] == "add_index" and entry[1].table.name in WATCH_LOG_TABLES
 
 
 def _is_looks_addition(entry) -> bool:
@@ -3482,6 +3494,107 @@ async def test_0044_cycle_is_additive_cascades_and_leaves_the_enum_alone(
             )
             == columns_before
         )
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0045: the watch log (#1061). ------------------------------------
+
+
+async def _watch_log_objects(connection) -> tuple[set[str], set[str]]:
+    tables = await connection.execute(
+        text(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_name IN ('watch_titles', 'watches')"
+        )
+    )
+    indexes = await connection.execute(
+        text(
+            "SELECT indexname FROM pg_indexes "
+            "WHERE tablename IN ('watch_titles', 'watches')"
+        )
+    )
+    return {row[0] for row in tables}, {row[0] for row in indexes}
+
+
+@pytest.mark.asyncio
+async def test_0045_cycle_adds_the_watch_log_and_its_rules(clean_database):
+    assert _alembic("upgrade", "0044").returncode == 0
+    async with clean_database.connect() as connection:
+        columns_before = await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        )
+    up = _alembic("upgrade", "0045")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        tables, indexes = await _watch_log_objects(connection)
+        assert tables == WATCH_LOG_TABLES
+        assert {"ux_watch_titles_tmdb", "ux_watches_one_open"} <= indexes
+        # Additive: only the two new tables' columns were added.
+        new_columns = await connection.scalar(
+            text(
+                "SELECT count(*) FROM information_schema.columns "
+                "WHERE table_name IN ('watch_titles', 'watches')"
+            )
+        )
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM information_schema.columns")
+            )
+            == columns_before + new_columns
+        )
+        title_id = await connection.scalar(
+            text(
+                "INSERT INTO watch_titles (id, media_type, tmdb_id, title) "
+                "VALUES (gen_random_uuid(), 'movie', 438631, 'Dune') RETURNING id"
+            )
+        )
+        row = (
+            await connection.execute(
+                text("SELECT is_public, seen_before, snapshot FROM watch_titles")
+            )
+        ).one()
+        assert (row.is_public, row.seen_before, row.snapshot) == (True, False, {})
+        # The same TMDB id as a show is another title: the ids overlap.
+        await connection.execute(
+            text(
+                "INSERT INTO watch_titles (id, media_type, tmdb_id, title) "
+                "VALUES (gen_random_uuid(), 'tv', 438631, 'Another')"
+            )
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO watches (id, title_id, watched_on, minutes_in) "
+                "VALUES (gen_random_uuid(), :id, '2026-12-01', 40)"
+            ),
+            {"id": title_id},
+        )
+        # A second stopped watch of one title is refused...
+        with pytest.raises(IntegrityError):
+            async with connection.begin_nested():
+                await connection.execute(
+                    text(
+                        "INSERT INTO watches (id, title_id, watched_on, minutes_in) "
+                        "VALUES (gen_random_uuid(), :id, '2026-12-02', 50)"
+                    ),
+                    {"id": title_id},
+                )
+        # ...and finished watches are not limited.
+        for day in ("2026-12-03", "2026-12-04"):
+            await connection.execute(
+                text(
+                    "INSERT INTO watches (id, title_id, watched_on) "
+                    "VALUES (gen_random_uuid(), :id, :day)"
+                ),
+                {"id": title_id, "day": date.fromisoformat(day)},
+            )
+        await connection.execute(text("DELETE FROM watch_titles"))
+    down = _alembic("downgrade", "0044")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert await _watch_log_objects(connection) == (set(), set())
         assert await connection.run_sync(_diff_against_models) == []
     again = _alembic("upgrade", "head")
     assert again.returncode == 0, again.stderr
