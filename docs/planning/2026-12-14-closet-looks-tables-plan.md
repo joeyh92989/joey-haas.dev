@@ -320,3 +320,9 @@ No denied actions.
   before building.
 - **`/security-review`:** not run. These are admin-only routes behind `require_admin` with
   no new auth, secret or deploy surface; 401 when signed out is tested on every route.
+- **Fix wave (F1-F5):** four commits. A scoped sonnet re-review found all five addressed
+  and no new breakage. Notes:
+  - F1 keeps `funnel`, `photos`, `ranked_by`, `picked_by` and `answered_by`, because
+    Insights reads stored funnels. After an apply they describe the planner's pool for that
+    day, not the look.
+  - A non-bool `bike` still gets pydantic's list-shaped 422.
