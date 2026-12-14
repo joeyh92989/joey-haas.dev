@@ -626,6 +626,45 @@ async def test_two_concurrent_identical_posts_store_one_row(sessionmaker_for_tes
     assert await count(sessionmaker_for_test) == 1
 
 
+class Rendezvous:
+    """Holds each session's duplicate check until both requests have made it,
+    so both pass it and the unique index alone decides which insert wins."""
+
+    def __init__(self, factory, parties=2):
+        self.factory = factory
+        self.barrier = asyncio.Barrier(parties)
+
+    @asynccontextmanager
+    async def __call__(self):
+        async with self.factory() as session:
+            real = session.scalar
+
+            async def scalar(*args, **kwargs):
+                found = await real(*args, **kwargs)
+                await self.barrier.wait()
+                return found
+
+            session.scalar = scalar
+            yield session
+
+
+async def test_a_concurrent_duplicate_takes_one_cap_slot(sessionmaker_for_test):
+    """#1034: the insert that DO NOTHING drops must give its slot back."""
+    clock = Clock()
+    factory = Rendezvous(sessionmaker_for_test)
+    async with client_for(factory, clock) as client:
+        token = await fresh_token(client, clock)
+        same = payload(token)
+        first, second = await asyncio.gather(send(client, same), send(client, same))
+        assert (first.status_code, second.status_code) == (202, 202)
+        assert await count(sessionmaker_for_test) == 1
+        factory.barrier = asyncio.Barrier(1)  # later posts pass straight through
+        # The pair used one slot, so four of the five are left.
+        for _ in range(4):
+            assert (await send(client, payload(token))).status_code == 202
+        assert (await send(client, payload(token))).status_code == 429
+
+
 async def test_a_recursion_error_while_parsing_is_422(
     sessionmaker_for_test, monkeypatch
 ):

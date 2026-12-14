@@ -222,7 +222,7 @@ def create_submissions_router(
                 taken = True
                 # DO NOTHING covers the race the SELECT cannot: two concurrent
                 # POSTs with one request_id both pass it, and one insert loses.
-                await session.execute(
+                stored = await session.execute(
                     insert(PublicSubmission)
                     .values(
                         kind=SubmissionKind.GAME,
@@ -235,6 +235,9 @@ def create_submissions_router(
                     .on_conflict_do_nothing(index_elements=["request_id"])
                 )
                 await session.commit()
+                if stored.rowcount == 0:
+                    # The duplicate lost the race: the winner holds the slot.
+                    cap.refund(ip_hash, day)
                 remember(request_id)
         except Exception as error:
             # The type only: the row's text and the IP stay out of the log.
