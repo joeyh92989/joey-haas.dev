@@ -184,16 +184,17 @@ async def test_an_unexpected_resolver_error_is_logged_without_the_query(
     monkeypatch, caplog
 ):
     async def explode(url, fetcher):
-        raise RuntimeError("surprise")
+        raise RuntimeError("failed for https://shop.test/p?key=SECRET")
 
     monkeypatch.setattr(closet_resolver, "_resolve", explode)
     with caplog.at_level(logging.WARNING, logger="closet_resolver"):
         found = await closet_resolver.resolve(
-            "https://shop.test/products/t?token=secret", fetcher=object()
+            "https://shop.test/products/t?token=SECRET", fetcher=object()
         )
     assert found.code == "unreadable"
-    assert "shop.test" in caplog.text and "secret" not in caplog.text
-    assert any(r.exc_info for r in caplog.records)
+    assert "shop.test" in caplog.text and "RuntimeError" in caplog.text
+    assert "SECRET" not in caplog.text
+    assert all(r.exc_info is None for r in caplog.records)
 
 
 # --- #982 (part): a weekly run resizes each piece's photo once ------------------

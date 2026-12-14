@@ -219,7 +219,7 @@ only while its item is public. Admin routes stay keyed by id.
   DELETE is 204 and gives no body) and answers 409 "This day is already worn" for a worn
   one. `POST /week/plan` takes 1-7 days, runs under `job_lock` and answers 409 when
   busy, and commits per day: a failed run leaves earlier days stored and a re-run
-  converges. `POST /plans/{day}/pin` (#936): 422 outside today..+14, 409 while `job_lock` is held or when worn, 404 with no row; it takes `job_lock` and reads the row `FOR UPDATE`, like swap. None of these
+  converges. `POST /plans/{day}/pin` (#936): 422 outside today..+14, 409 while `job_lock` is held or when worn, 404 with no row; it takes `job_lock`, like swap, and reads the row `FOR UPDATE`. None of these
   routes is in `JOB_ROUTES`. **`GET /week?day=` (#562) is the read-only week:** seven
   days from the Sunday of `day` (`week_span`, `WEEK_START`; day within 7 back to 14
   ahead, else 422), each day's stored row under `effective()`'s key with `read_row`'s

@@ -2684,7 +2684,7 @@ def create_closet_today_router(
     ) -> dict[str, Any]:
         """Pin the day's plan so a re-plan keeps it, or unpin it. 422 for a day
         outside today..+14, 409 while the planner holds `job_lock` or when the
-        outfit was worn; the row is read locked, like `swap_plan`."""
+        outfit was worn; the row is read `FOR UPDATE` (`swap_plan` reads it plain)."""
         _check_override_day(day)
         if job_lock.locked():
             raise HTTPException(status_code=409, detail="Planning is already running")

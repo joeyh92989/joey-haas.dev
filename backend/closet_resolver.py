@@ -805,10 +805,13 @@ async def resolve(url: str, *, fetcher: Fetcher | None = None) -> Resolution:
         return Resolution(
             url, code="timeout", message="The store took too long; the link is kept"
         )
-    except Exception:  # noqa: BLE001  one odd link must never fail a paste
-        # Host only: the path and query can carry a token.
+    except Exception as error:  # noqa: BLE001  one odd link must never fail a paste
+        # Host and exception type only: the path, the query and the exception's
+        # own message can all carry the link's token.
         logger.warning(
-            "closet_resolver failed for %s", urlsplit(url).hostname, exc_info=True
+            "closet_resolver failed for %s: %s",
+            urlsplit(url).hostname,
+            type(error).__name__,
         )
         return Resolution(
             url,
