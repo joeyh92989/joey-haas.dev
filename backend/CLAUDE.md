@@ -922,7 +922,7 @@ only while its item is public. Admin routes stay keyed by id.
   a number. **Deploy order:** apply
   `0010` to Neon, merge, follow series on `/admin/pull-list`, then Refresh
   followed once (or wait for the nightly).
-- **The watch log** (migration `0044`, #1061, epic #933; spike
+- **The watch log** (migration `0045`, #1061, epic #933; spike
   `docs/planning/2026-12-14-watching-spike-findings.md`): `watch_titles` (a film or show by
   `(media_type, tmdb_id)`, optionally linked to a disc item by a unique `item_id`, SET NULL on
   delete; `rating` 1..10, `seen_before`, a show's `state`, `is_public`) and `watches` (one row

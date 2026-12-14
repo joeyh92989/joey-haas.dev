@@ -20,7 +20,7 @@ no route of its own, no TMDB call.
 
 ## Scope
 
-In: additive migration 0044 (`watch_titles`, `watches`); their models; `backend/watch_log.py` (pure rules plus the
+In: additive migration 0045 (`watch_titles`, `watches`); their models; `backend/watch_log.py` (pure rules plus the
 one writer); routing a linked movie's rating (`PATCH /api/items/{id}`), status control
 (`POST /{id}/status`) and playthrough edits (`POST/PATCH/DELETE /{id}/playthroughs…`) through it; link-time
 reconciliation; tests. Out: every page and route of stories 3 to 14, TV parsing, the pool and queue, linking from
@@ -81,8 +81,8 @@ None changes (no route, no public field).
 
 ## Plan
 
-1. **Migration and models.** `0044_watch_log.py` and `WatchTitle`, `Watch` in `models.py`. Tests:
-   `test_migrations.py` (schema matches models, cycle, one head); a 0044 test that the tables, the unique keys and
+1. **Migration and models.** `0045_watch_log.py` and `WatchTitle`, `Watch` in `models.py`. Tests:
+   `test_migrations.py` (schema matches models, cycle, one head); a 0045 test that the tables, the unique keys and
    the one-open index exist and are gone after downgrade.
 2. **`undo_misclick`.** `plan_transition` and `apply_status` keyword. Tests in `test_playthroughs.py`: a same-day
    replay-then-finish with the rule off is a second finished run.
@@ -96,9 +96,9 @@ None changes (no route, no public field).
    keep the watch in step; an unlinked movie and a game are unchanged.
 5. **Docs.** `backend/CLAUDE.md` note on the log and its one writer; the models' docstrings.
 
-Ship notes: additive migration 0044 (CREATE TABLE and CREATE INDEX only; downgrade drops both tables). Lane H's
-closet looks migration may also take 0044: before every push, check `origin/main`'s versions and renumber to a
-single head. No backend route, no public field, no frontend change, no changelog (nothing visible ships).
+Ship notes: additive migration 0045 (CREATE TABLE and CREATE INDEX only; downgrade drops both tables). Lane H's
+closet looks (#1134) merged first as 0044, so this one was renumbered to 0045 (down_revision 0044) with the head pin
+in `tests/test_schema_check.py`. No backend route, no public field, no frontend change, no changelog (nothing visible ships).
 
 ## Second opinion
 

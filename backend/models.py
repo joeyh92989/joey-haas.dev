@@ -1943,7 +1943,7 @@ def _in_check(column: str, values: tuple[str, ...]) -> str:
 
 
 class WatchTitle(Base):
-    """A film or show in the watch log (migration 0044).
+    """A film or show in the watch log (migration 0045).
 
     Keyed by `(media_type, tmdb_id)`: TMDB's film and TV ids overlap. A film
     may link to the disc item on the shelf (`item_id`, unique, cleared when
@@ -2005,7 +2005,7 @@ class WatchTitle(Base):
 
 
 class Watch(Base):
-    """One sitting with a title (migration 0044).
+    """One sitting with a title (migration 0045).
 
     `minutes_in` is null for a finished watch and the minutes reached for a
     stopped film; a title has at most one stopped watch
