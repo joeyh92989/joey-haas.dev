@@ -1,4 +1,5 @@
 ---
+type: design
 status: planned
 kind: UI / UX (public pages, static data only)
 mode: gated

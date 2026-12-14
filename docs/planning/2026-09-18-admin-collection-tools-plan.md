@@ -1,3 +1,8 @@
+---
+type: plan
+status: done
+pr: 18
+---
 # Admin Collection Tools — Implementation Plan
 
 Spec: `docs/planning/2026-09-18-admin-collection-tools-design.md`

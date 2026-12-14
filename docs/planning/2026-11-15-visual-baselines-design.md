@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 365
+---
 # Visual baselines (#217)
 
 Status: in progress · Kind: chore (test infrastructure) · Mode: auto

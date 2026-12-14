@@ -1,8 +1,10 @@
 ---
-status: planned
+type: design
+status: done
+issue: 805
+pr: 828
 kind: feature / fix (removal)
 mode: gated
-issue: 805
 ---
 
 # Remove the travel log

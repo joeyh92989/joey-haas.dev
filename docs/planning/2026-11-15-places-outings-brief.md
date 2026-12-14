@@ -1,3 +1,7 @@
+---
+type: brief
+status: done
+---
 # Places and outings: one way in, a history of what we did, and a finder that uses it (brief)
 
 Date: 2026-11-15 · Repo: joey-haas.dev · For Claude Code's planning session.

@@ -1,5 +1,7 @@
 ---
-status: in-progress
+type: design
+status: done
+pr: 245
 kind: chore
 mode: auto
 ---

@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 70
 mockups: docs/planning/mockups/2026-10-19-site-refresh/
 chosen: chosen.html
 ---

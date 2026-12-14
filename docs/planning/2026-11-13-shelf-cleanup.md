@@ -1,4 +1,5 @@
 ---
+type: note
 status: done
 kind: chore
 mode: auto (Joey's keep / redo / delete marks, 13 Nov 2026)

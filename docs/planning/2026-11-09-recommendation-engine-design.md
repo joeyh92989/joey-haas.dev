@@ -1,10 +1,12 @@
 ---
-status: planned
+type: design
+status: done
+pr: 113
+supersedes: 2026-11-09-live-tonight-picks-design.md
 date: 2026-11-09
 topic: recommendation-engine
 mockups: docs/planning/mockups/2026-11-09-recommendation-engine/
 chosen: chosen.html
-supersedes: docs/planning/2026-11-09-live-tonight-picks-design.md
 ---
 
 # A recommendation engine for the whole shelf (design)

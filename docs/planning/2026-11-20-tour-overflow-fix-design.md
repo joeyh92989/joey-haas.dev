@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: Feature/fix
 mode: auto

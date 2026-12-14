@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 598
+pr: 610
 kind: fix (small accessibility and visual follow-ups from the design-system migration)
 mode: auto
-issue: "#598 (part 1 of 2)"
+issue_note: #598 (part 1 of 2)
 ---
 
 # Design-system follow-ups: the small UI and accessibility fixes

@@ -1,8 +1,10 @@
 ---
-status: issues-opened
-issues: 179-205
+type: note
+status: done
+pr: 206
 source: site review, 2026-11-12 (production screenshots from `npm run shots`, the e2e and axe suites, a code sweep of frontend/src)
 repo: joeyh92989/joey-haas.dev
+issue_note: 179-205
 ---
 
 # Site review issues, 2026-11-12

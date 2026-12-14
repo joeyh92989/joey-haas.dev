@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 150
 topic: comic-series-display
 date: 2026-11-11
 mockups: docs/planning/mockups/2026-11-11-comic-series-display/

@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 771
 kind: UI/UX + feature (two additive migrations)
 mode: auto (cards waves A–C, approved 2026-12-06; was engaged through planning)
 ---

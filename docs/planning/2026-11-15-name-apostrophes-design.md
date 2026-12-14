@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 317
+---
 # Name on About and curly apostrophes
 
 Status: in progress. Kind: copy fix. Mode: auto.

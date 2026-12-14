@@ -1,3 +1,8 @@
+---
+type: plan
+status: done
+pr: 75
+---
 # Spine Tour Implementation Plan
 
 > **For agentic workers:** execute task by task with `sdlc-execution`. Steps

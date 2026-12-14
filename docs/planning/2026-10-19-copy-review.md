@@ -1,3 +1,8 @@
+---
+type: review
+status: done
+pr: 70
+---
 # Copy review — joey-haas.dev (2026-10-19)
 
 Read against `main` at `dd77ca7`, alongside the site-refresh design doc.

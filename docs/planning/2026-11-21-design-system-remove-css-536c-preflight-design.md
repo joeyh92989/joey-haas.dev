@@ -1,8 +1,12 @@
 ---
-status: planned
+type: design
+status: done
+issue: 536
+epic: 519
+pr: 585
 kind: refactor (turn Preflight on in a layer below legacy, keep output)
 mode: auto
-issue: "#536 slice C, epic #519"
+issue_note: #536 slice C, epic #519
 ---
 
 # Remove the old CSS, slice C: Preflight on, below the legacy layer

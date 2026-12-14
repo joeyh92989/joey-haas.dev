@@ -1,4 +1,5 @@
 ---
+type: note
 status: done
 kind: retrospective
 ---

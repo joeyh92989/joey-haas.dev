@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: UI / UX (admin only)
 mode: auto

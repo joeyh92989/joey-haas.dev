@@ -1,3 +1,8 @@
+---
+type: plan
+status: done
+pr: 31
+---
 # Discover follow-ups — Plan
 
 Spec: `docs/planning/2026-09-28-discover-followups-design.md`. Branch

@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 770
 kind: feature (removal)
 mode: auto
 ---

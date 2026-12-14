@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 748
 kind: UI/UX
 mode: gated
 ---

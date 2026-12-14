@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 11
+---
 # Media Tracker — Barebones Vertical Slice
 
 Design spec for taking the media collection tracker from admin-gated CRUD on a

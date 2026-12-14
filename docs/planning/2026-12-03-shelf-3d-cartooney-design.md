@@ -1,5 +1,6 @@
 ---
-status: draft
+type: design
+status: planned
 kind: UI + 3D
 mode: gated
 ---

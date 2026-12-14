@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: feature (a setting control; small UI on existing pages)
 mode: auto

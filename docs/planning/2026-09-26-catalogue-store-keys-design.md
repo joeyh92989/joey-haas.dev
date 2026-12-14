@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 28
+---
 # Catalogue store keys — Design
 
 A fix to E7c, found on the first production store refresh (2026-09-26).

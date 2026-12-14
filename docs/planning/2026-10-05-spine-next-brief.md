@@ -1,3 +1,8 @@
+---
+type: brief
+status: done
+pr: 37
+---
 # Brief for Claude Code — Spine: What's next, and the nightly job (paste as the opening prompt)
 
 We're starting a tracker phase called **Next**. Three things, in this order: a nightly job so nothing on the public site waits for me to press a button; a public "What's next" page that shows what the admin store list already shows me — tonight's picks, what to buy now, what's coming to cartridge — without store names, prices or buttons; and, because that page rebuilds the Spine header anyway, the chrome fixes from the design second look (a compact masthead on tracker routes, one nav row on a phone, one shared Spine header block). The shelf page goes back to being the shelf. The palette and type do not change.

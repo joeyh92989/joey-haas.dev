@@ -1,8 +1,11 @@
 ---
+type: design
 status: done
+issue: [532, 535]
+epic: 519
 kind: UI (admin page bodies, slice b of #532)
 mode: auto
-issue: "#532 (slice b) and #535, epic #519"
+issue_note: #532 (slice b) and #535, epic #519
 ---
 
 # Design system: admin shelf twins (slice b of #532)

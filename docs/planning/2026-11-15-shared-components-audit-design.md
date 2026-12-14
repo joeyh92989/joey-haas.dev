@@ -1,5 +1,6 @@
 ---
-status: shipped-in-pr
+type: design
+status: done
 kind: chore
 mode: auto
 ---

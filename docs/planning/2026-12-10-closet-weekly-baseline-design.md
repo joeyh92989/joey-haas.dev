@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 804
 kind: feature (backend + a small admin field)
 mode: auto
 ---

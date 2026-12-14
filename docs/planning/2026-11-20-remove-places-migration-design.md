@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 538
 kind: migration (destructive in form; no rows in production)
 mode: auto, at Joey's request
 ---

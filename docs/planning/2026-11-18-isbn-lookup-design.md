@@ -1,5 +1,6 @@
 ---
-status: built
+type: design
+status: done
 kind: feature
 mode: auto
 ---

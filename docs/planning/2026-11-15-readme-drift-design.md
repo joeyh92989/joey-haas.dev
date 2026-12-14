@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 367
 kind: docs
 mode: auto
 ---

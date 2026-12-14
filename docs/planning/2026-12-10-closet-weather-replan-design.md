@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 827
 kind: feature (backend)
 mode: auto
 ---

@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 75
 mockups: docs/planning/mockups/2026-10-21-spine-tour/
 chosen: chosen.html
 ---

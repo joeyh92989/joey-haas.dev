@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 36
+---
 # Switch 1 physical catalogue and the store list — design
 
 Date: 2026-10-04 · Branch: `switch1-catalogue`

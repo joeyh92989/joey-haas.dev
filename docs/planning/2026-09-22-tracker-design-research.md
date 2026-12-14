@@ -1,3 +1,8 @@
+---
+type: note
+status: done
+pr: 20
+---
 # Tracker Design Research — how game/media trackers look and how they recommend
 
 Research conducted 2026-09-22 to inform the media tracker's visual overhaul and

@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 419
 kind: architectural
 mode: gated
 ---

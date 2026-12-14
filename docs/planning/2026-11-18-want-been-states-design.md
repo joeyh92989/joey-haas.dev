@@ -1,4 +1,5 @@
 ---
+type: design
 status: done
 kind: ui (small, frontend only)
 mode: auto

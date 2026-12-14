@@ -1,4 +1,5 @@
 ---
+type: design
 status: planned
 kind: architectural (new batch pipeline, new dependency off the web service) + UI
 mode: gated

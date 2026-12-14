@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 53
 ---
 
 # Review follow-ups: a stack of six PRs

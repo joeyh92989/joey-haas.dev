@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 315
+---
 # Comic status follows the read marks (#277)
 
 status: approved (Joey, 2026-11-15) · kind: bug · mode: auto

@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 634
+---
 # Drop the Denver tables (migration 0030)
 
 Story #632 of epic #630. PR #633 removed the code and models; this is the

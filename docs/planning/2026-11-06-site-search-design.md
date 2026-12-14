@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 92
 mockups: none
 chosen: none
 ---

@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 19
+---
 # Resume copy sync — About, Home, and the published PDF
 
 Date: 2026-09-18

@@ -1,8 +1,11 @@
 ---
-status: planned
+type: plan
+status: done
+issue: 604
+epic: 601
+pr: 614
 kind: chore (CI speed)
 mode: gated
-issue: "#604 (epic #601)"
 ---
 
 # Skip the heavy CI steps on docs-only PRs

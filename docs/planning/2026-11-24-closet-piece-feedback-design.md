@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 657
 kind: architectural (new table) + feature
 mode: auto
 ---

@@ -1,4 +1,5 @@
 ---
+type: plan
 status: done
 kind: architectural + UI
 mode: auto

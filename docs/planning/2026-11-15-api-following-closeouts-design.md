@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 320
+---
 # API: private `following`, error shape, and test closeouts
 
 Status: building. Kind: fix. Mode: auto. Refs #301, #244, #275.

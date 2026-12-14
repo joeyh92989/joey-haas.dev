@@ -1,3 +1,8 @@
+---
+type: plan
+status: done
+pr: 23
+---
 # Tracker E8a — Play Next — Implementation Plan
 
 Spec: `docs/planning/2026-09-23-tracker-e8a-design.md` (wins over the parent

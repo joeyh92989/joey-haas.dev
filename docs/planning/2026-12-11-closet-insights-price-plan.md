@@ -1,4 +1,5 @@
 ---
+type: plan
 status: done
 kind: feature (additive migration + admin form field)
 mode: auto

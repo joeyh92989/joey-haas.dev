@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 97
 ---
 
 # Pick for me: a public backlog spinner — spec and plan

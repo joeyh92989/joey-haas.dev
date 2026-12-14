@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 802
 kind: ui-ux / fix
 mode: auto
 ---

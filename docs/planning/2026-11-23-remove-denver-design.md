@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 633
 kind: refactor (removal)
 mode: auto, at Joey's request
 ---

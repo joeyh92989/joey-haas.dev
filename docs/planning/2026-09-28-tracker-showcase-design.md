@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 33
+---
 # Tracker Showcase — Design
 
 Input: `docs/planning/2026-09-28-tracker-showcase-review.md` (findings in

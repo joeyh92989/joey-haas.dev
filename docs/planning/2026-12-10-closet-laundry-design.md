@@ -1,5 +1,6 @@
 ---
-status: planned
+type: design
+status: done
 kind: feature (backend rule + admin UI), additive migration
 mode: gated
 ---

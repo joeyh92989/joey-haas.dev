@@ -1,8 +1,10 @@
 ---
-status: issues-opened
-issues: 118-129
+type: note
+status: done
+pr: 139
 source: site walk-through, 2026-11-09 (live site, main)
 repo: joeyh92989/joey-haas.dev
+issue_note: 118-129
 ---
 
 # Site review issues, 2026-11-09

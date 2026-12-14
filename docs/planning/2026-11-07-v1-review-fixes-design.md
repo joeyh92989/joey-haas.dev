@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 95
 ---
 
 # V1 review fixes — spec and plan

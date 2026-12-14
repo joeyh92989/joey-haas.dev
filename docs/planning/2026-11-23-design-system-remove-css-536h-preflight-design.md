@@ -1,8 +1,11 @@
 ---
+type: design
 status: done
+issue: 536
+epic: 519
 kind: refactor (finish the old-CSS removal: Preflight really on, no visible change)
 mode: auto
-issue: "#536 final slice 536h-preflight, epic #519"
+issue_note: #536 final slice 536h-preflight, epic #519
 ---
 
 # Remove the old CSS, final slice H: delete `index.css`, `layer(legacy)` and the Preflight shim

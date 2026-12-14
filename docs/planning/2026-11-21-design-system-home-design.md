@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: [530, 525]
+epic: 519
+pr: 568
 kind: UI (Home page body)
 mode: auto
-issue: "#530 (and #525), epic #519"
 ---
 
 # Design system: Home page

@@ -1,3 +1,8 @@
+---
+type: plan
+status: done
+pr: 25
+---
 # Tracker E7c — Physical Catalogue — Implementation Plan
 
 Spec: `docs/planning/2026-09-23-tracker-e7c-design.md` (wins over the parent

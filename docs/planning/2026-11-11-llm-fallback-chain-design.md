@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 152
 date: 2026-11-11
 topic: llm-fallback-chain
 mockups: none (backend only, no UI change)

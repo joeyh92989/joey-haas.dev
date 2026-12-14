@@ -1,3 +1,7 @@
+---
+type: note
+status: done
+---
 # Tracker — Roadmap Handoff (after E8a)
 
 Date: 2026-09-23. For a design and planning session, before any more code.

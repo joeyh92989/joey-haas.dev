@@ -1,4 +1,5 @@
 ---
+type: design
 status: planned
 kind: feature (pure solver + admin routes + admin page), additive migration
 mode: gated

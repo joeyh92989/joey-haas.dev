@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 31
+---
 # Discover follow-ups: one pick per game, the overload note, Rate a few as a table — Design
 
 Follow-up to E8b (`2026-09-27-tracker-e8b-discover-design.md`), from the

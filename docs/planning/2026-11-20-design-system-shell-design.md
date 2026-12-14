@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 529
+epic: 519
+pr: 567
 kind: UI (site shell)
 mode: auto
-issue: "#529, epic #519"
 ---
 
 # Design system: site shell

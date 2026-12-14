@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 626
+---
 # Closet: colour from a `| colour` title suffix (#422)
 
 ## Gap, verified on main 7b8edf3c

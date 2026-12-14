@@ -1,5 +1,6 @@
 ---
-status: planned
+type: design
+status: done
 kind: chore (CI speed)
 mode: gated
 ---

@@ -1,8 +1,12 @@
 ---
-status: planned
+type: design
+status: done
+issue: 536
+epic: 519
+pr: 583
 kind: refactor (delete or port legacy CSS, no visible change)
 mode: auto
-issue: "#536 slice 536d4-shelf-lists-tools, epic #519"
+issue_note: #536 slice 536d4-shelf-lists-tools, epic #519
 ---
 
 # Remove the old CSS, slice 536d4-shelf-lists-tools: shelf lists, tools and charts

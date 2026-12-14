@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 66
 ---
 
 # Shareable Spine: copy pass, month pages, link previews

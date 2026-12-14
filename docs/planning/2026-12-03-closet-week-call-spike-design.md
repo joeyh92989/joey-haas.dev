@@ -1,5 +1,7 @@
 ---
-status: planned
+type: design
+status: done
+pr: 707
 kind: spike (kept script)
 mode: gated
 ---

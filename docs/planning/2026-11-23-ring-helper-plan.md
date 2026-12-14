@@ -1,8 +1,11 @@
 ---
-status: planned
+type: plan
+status: done
+issue: 603
+epic: 601
+pr: 615
 kind: chore (CI speed)
 mode: auto
-issue: "#603 (epic #601)"
 ---
 
 # Speed up the focus-ring helpers without dropping a case

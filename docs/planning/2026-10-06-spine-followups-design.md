@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 49
+---
 # Spine follow-ups — Design
 
 Input: the follow-up issues filed after Spine Next, #40–#46. The copy pass

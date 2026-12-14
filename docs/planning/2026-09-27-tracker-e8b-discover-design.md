@@ -1,3 +1,8 @@
+---
+type: design
+status: done
+pr: 30
+---
 # Tracker E8b — Discover — Design
 
 Parent spec: `docs/planning/2026-09-22-tracker-enhancement-design.md` §7

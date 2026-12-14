@@ -1,8 +1,11 @@
 ---
-status: planned
+type: design
+status: done
+issue: 520
+epic: 519
 kind: spike + UI
 mode: gated
-issue: "#520 (spike), epic #519"
+issue_note: #520 (spike), epic #519
 ---
 
 # Design system spike: Tailwind v4, shadcn/ui, and the new look
