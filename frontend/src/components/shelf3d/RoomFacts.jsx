@@ -56,24 +56,21 @@ export default function RoomFacts({
     nowPlaying && [shelf3dRail.nowPlayingLabel, nowPlaying],
     (cartridge || n64) && [
       shelf3dRail.inConsoleLabel,
-      <>
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
         {cartridge && gameValue(cartridge)}
         {n64 && (
-          <>
-            {' '}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-pressed={n64.pressed}
-              className={cn('ml-1 min-h-11', PRESSED_FILL)}
-              onClick={n64.onToggle}
-            >
-              {shelf3dRail.showN64}
-            </Button>
-          </>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={n64.pressed}
+            className={cn('h-auto min-h-11', PRESSED_FILL)}
+            onClick={n64.onToggle}
+          >
+            {shelf3dRail.showN64}
+          </Button>
         )}
-      </>,
+      </span>,
     ],
     figures && [
       shelf3dRail.board,

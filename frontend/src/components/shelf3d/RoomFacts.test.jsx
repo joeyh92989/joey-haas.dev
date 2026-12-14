@@ -112,6 +112,8 @@ describe('RoomFacts', () => {
     )
     const toggle = screen.getByRole('button', { name: 'Show N64 games' })
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    // A 44 px target: the facts show on phones and touch screens.
+    expect(toggle).toHaveClass('min-h-11')
     fireEvent.click(toggle)
     expect(onToggle).toHaveBeenCalledTimes(1)
     rerender(

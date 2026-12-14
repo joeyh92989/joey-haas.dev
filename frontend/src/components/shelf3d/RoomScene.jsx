@@ -58,7 +58,8 @@ import { useRoomCovers } from './useRoomCovers.js'
  * zoomed view's bar, where the corner is taken); `RoomMotion` fades the light to `lampOn`.
  *
  * CRT Daily (#855): `onDaily()` opens the Daily; with nothing playing and a
- * Daily pool, the CRT shows the Daily card and a click on it calls this.
+ * Daily pool, the CRT shows the Daily card and a click on it calls this (not
+ * in a staged canvas's shelf view, where a tap is for the bookcase).
  *
  * `dimFinished` is the toolbar's Dim finished: finished cases dim on the shelf.
  *
@@ -207,7 +208,7 @@ export default function RoomScene({
             figures={figures}
             wantCounts={wantCounts}
             covers={covers}
-            onDaily={onDaily}
+            onDaily={staged && view === 'shelf' ? undefined : onDaily}
           />
           <WantTap stage={stage} active={staged && onWant != null} />
           <RoomBricks theme={tokens.theme} items={items} plan={plan} />

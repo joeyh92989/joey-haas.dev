@@ -144,6 +144,10 @@ describe('the idle TV shows the Daily (#855)', () => {
     const { unmount } = mount({ at: 'board' })
     expect(scene.props.onDaily).toBeUndefined()
     unmount()
+    // The whole room: the TV's hit box takes the click (it zooms).
+    const room = mount()
+    expect(scene.props.onDaily).toBeUndefined()
+    room.unmount()
     mount({ at: 'tv' })
     expect(scene.props.onDaily).toBeTypeOf('function')
     act(() => scene.props.onDaily())
@@ -188,6 +192,15 @@ describe('the idle TV shows the Daily (#855)', () => {
     expect(scene.props.onDaily).toBeUndefined()
   })
 
+  it('takes the CRT’s Daily click away while a case is shown on a staged canvas', () => {
+    media.narrow = true
+    mount()
+    expect(scene.props.onDaily).toBeTypeOf('function')
+    const list = screen.getByRole('listbox', { name: 'Games on the shelf' })
+    fireEvent.click(within(list).getAllByRole('option')[0])
+    expect(scene.props.onDaily).toBeUndefined()
+  })
+
   it('takes the CRT’s Daily click away while a case is shown', () => {
     mount({ at: 'tv' })
     expect(scene.props.onDaily).toBeTypeOf('function')
@@ -210,11 +223,17 @@ describe('the N64 zoom’s Show N64 games (#855)', () => {
   })
 
   it('is pressed while the filter is on, and clears it', () => {
-    mount({ at: 'n64', filters: { platform: 'Nintendo 64', status: null } })
+    mount({
+      at: 'n64',
+      filters: { platform: 'Nintendo 64', status: 'finished' },
+    })
     const toggle = screen.getByRole('button', { name: 'Show N64 games' })
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(toggle)
-    expect(setFilters).toHaveBeenCalledWith({ platform: null, status: null })
+    expect(setFilters).toHaveBeenCalledWith({
+      platform: null,
+      status: 'finished',
+    })
   })
 
   it('shows only on the N64 zoom, and only with an N64 game', () => {

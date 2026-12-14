@@ -40,7 +40,6 @@ import {
 import { spine } from '../content/spine.js'
 import { daily } from '../content/daily.js'
 import { dailyPool } from '../lib/daily.js'
-import { PRESSED_FILL } from '../components/shelfClasses.js'
 import ShelfList from '../components/shelf3d/ShelfList.jsx'
 import { parseQuality } from '../components/shelf3d/useQuality.js'
 import {
@@ -48,6 +47,7 @@ import {
   useShelfSelection,
 } from '../components/shelf3d/SelectionContext.jsx'
 import {
+  PRESSED_FILL,
   SHELF_LINKS,
   SHELF_SEARCH,
   SHELF_TOP,
@@ -735,7 +735,7 @@ function ShelfBody({
             <div data-stage-box className="relative">
               {stageBlock}
               {railed && target != null && (
-                <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
+                <div className="pointer-events-none absolute left-3 right-3 top-3 z-10 flex flex-wrap items-center gap-2 [&>*]:pointer-events-auto">
                   <Button
                     type="button"
                     variant="outline"

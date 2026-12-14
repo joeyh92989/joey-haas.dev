@@ -445,6 +445,9 @@ test.describe('3D shelf zoom rail on a desktop', () => {
 
     await rail.getByRole('button', { name: /^Console/ }).click()
     await expect(page).toHaveURL(/[?&]at=n64\b/)
+    await expect(
+      page.getByRole('link', { name: 'Open today’s Daily' }),
+    ).toHaveCount(0)
     const toggle = page.getByRole('button', { name: 'Show N64 games' })
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
     const count = page.locator('.resultbar .result strong')
@@ -456,6 +459,7 @@ test.describe('3D shelf zoom rail on a desktop', () => {
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
     await expect(page).not.toHaveURL(/[?&]platform=/)
+    await expect(count).not.toContainText(' of ')
   })
 
   test('3D shelf zoom: rail to N64, the cartridge game, Escape, and at= in the URL', async ({

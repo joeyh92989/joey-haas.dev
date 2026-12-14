@@ -18,13 +18,19 @@ const { builds, scene, invalidate } = vi.hoisted(() => ({
 }))
 
 const frame = vi.hoisted(() => ({ fn: null }))
+const crt = vi.hoisted(() => ({ props: null }))
 vi.mock('@react-three/fiber', () => ({
   useThree: (select) => select({ scene, invalidate }),
   useFrame: (fn) => {
     frame.fn = fn
   },
 }))
-vi.mock('./CrtScreen.jsx', () => ({ default: () => null }))
+vi.mock('./CrtScreen.jsx', () => ({
+  default: (props) => {
+    crt.props = props
+    return null
+  },
+}))
 // The room's shared cache resolves decoded images; a fake one stands in.
 const covers = {
   get: vi.fn((id, url) => Promise.resolve(url ? { url } : null)),
@@ -200,6 +206,14 @@ describe('RoomProps', () => {
     unmount()
     expect(builds.every((b) => b.disposed === 1)).toBe(true)
     expect(scene.added).toEqual([])
+  })
+})
+
+describe('RoomProps CRT', () => {
+  it('hands the CRT its onDaily (#855)', () => {
+    const onDaily = vi.fn()
+    render(<RoomProps theme="dark" items={[]} onDaily={onDaily} />)
+    expect(crt.props.onDaily).toBe(onDaily)
   })
 })
 

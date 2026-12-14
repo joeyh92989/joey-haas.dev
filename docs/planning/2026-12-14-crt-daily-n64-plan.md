@@ -112,3 +112,33 @@ Plan gate · Gemini (Antigravity `agy`) · conversation `1c71741d-4233-4367-8e19
 | 7 | Little sighted feedback on the N64 zoom; no explicit CRT screenshot step | Important | **accepted** the screenshot step (Task 3). **rejected** moving the camera: D2 has the toggle set the filter; the result bar above the stage is `aria-live` and the list follows |
 | 8 | INDEX regeneration, README rows for `RoomProps`/`RoomScene`, page-test coverage | Minor | **accepted** (Task 3, Task 2 tests) |
 | 9 | Straight apostrophes in the copy | Minor | **rejected:** `content/shelf3d.js` already uses `’`; the plan prose only quotes it plainly |
+
+## Finish review
+
+**Opus whole-branch review:** no Critical or Important findings. Minor, all **accepted:** a test for the "no case
+shown" gate; the stable-callback test now re-renders after a real change; imports grouped. One claim **rejected:** it
+said the e2e fixture has no Playing games, but `e2e/fixtures/snapshot/items.json` has four `active` games, so the e2e
+mapper that puts them back is needed.
+
+**`/code-review high`:** the idle CRT kept its Daily click under the want list's bottom sheet (Important, **accepted:**
+`!wantOpen` in the gate, with a test); the facts toggle depended on a covered N64 game (nit, **accepted:** the console
+row shows with the toggle alone); `N64_PLATFORM` replaces the literal in `cartridgeGame` and `platformLine` (nit,
+**accepted**); the CRT has no keyboard path to the Daily (nit, **noted:** by design, the facts link and the TV zoom's
+link are the keyboard routes).
+
+**Gemini final review** (B-tier: 5+ code files) · conversation `ab5450b5-008d-4909-b57e-f1727780abae` · verdict "fix first".
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | Daily click armed under the want sheet and in a staged canvas's shelf view | Important | **accepted:** `!wantOpen` (page) and no `onDaily` in the shelf view (`RoomScene`) |
+| 2 | No test for the selection and whole-room gates | Important | **accepted:** tests for whole room, a shown case (desktop and staged) and the want sheet |
+| 3 | The clear-filter test could not catch a wiped sibling filter | Important | **accepted:** mounts with `status: 'finished'` and expects it kept |
+| 4 | `onDaily` forwarding through `RoomProps` untested | Important | **accepted:** `RoomProps.test.jsx` captures the CRT's props |
+| 5 | Facts toggle `h-8` vs `min-h-11`, inline indent, no wrap | Minor | **accepted:** `h-auto min-h-11`, a wrapping flex value, a class assertion |
+| 6 | Zoomed bar can overflow with three buttons | Minor | **accepted:** `right-3 flex-wrap`, pointer events only on the buttons |
+| 7 | Two imports from `shelfClasses.js` | Minor | **accepted** |
+| 8 | e2e misses the Daily link leaving and the count returning | Minor | **accepted** |
+| 9 | README `CrtScreen` row contradicts itself; `Takes` lists stale | Minor | **accepted:** edited inline |
+
+Screenshots (desktop 1280 dark and light: TV zoom with the Daily card, N64 zoom with the toggle pressed, whole room;
+phone 390: room and the facts) were checked by eye: the card reads through the CRT shader in both themes.
