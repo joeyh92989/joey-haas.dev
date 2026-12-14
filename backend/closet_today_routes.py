@@ -1291,8 +1291,11 @@ def create_closet_today_router(
 
     async def store(
         session: AsyncSession, body: dict[str, Any], *, auto: bool = False
-    ) -> bool:
-        """Write the day's plan row; True when written.
+    ) -> OutfitPlan | None:
+        """Write the day's plan row; the stored row when written, else None
+        (`auto` skipped a pinned or worn row). The row comes from the upsert's
+        `RETURNING`, refreshed in the session's identity map, so a caller holds
+        what the database now says (#982).
 
         `auto` (the nightly step) never overwrites a pinned or worn row. An
         explicit write resets a pinned row to projected, and keeps a worn row
@@ -1320,7 +1323,7 @@ def create_closet_today_router(
         )
         if existing is not None:
             if auto and existing.state != OutfitPlanState.PROJECTED:
-                return False
+                return None
             if existing.state == OutfitPlanState.WORN and existing.body.get(
                 "worn_garments"
             ):
@@ -1341,7 +1344,7 @@ def create_closet_today_router(
                     queue["queue_state"] = OutfitPlanQueue.FAILED
         elif worn and body.get("ranked_by") != "model":
             queue = {}  # a worn row is the record: its queue is left alone
-        await session.execute(
+        stored_row = await session.scalar(
             insert(OutfitPlan)
             .values(**values, **queue)
             .on_conflict_do_update(
@@ -1360,9 +1363,11 @@ def create_closet_today_router(
                 },
                 where=(OutfitPlan.state == OutfitPlanState.PROJECTED) if auto else None,
             )
+            .returning(OutfitPlan)
+            .execution_options(populate_existing=True)
         )
         await session.commit()
-        return True
+        return stored_row
 
     async def stored(
         session: AsyncSession, day: date, occasion: str, bike: bool
