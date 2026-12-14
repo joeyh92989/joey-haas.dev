@@ -333,3 +333,38 @@ async def test_the_admin_wall_reads_each_table_once_per_need(
         q for q in seen if "FROM comic_volumes" in q and "comic_volume_collects" in q
     ]
     assert len(holds) == 1
+
+
+async def test_the_list_and_every_write_answer_agree_on_caught_up(
+    sessionmaker_for_test,
+):
+    """`comic_run.caught_up` rests on the same inputs on every path (#1006): a
+    title whose reads are marks, with read_to lagging, is caught up in the
+    admin list and in a write's answer alike."""
+    from tests import test_items_refresh_bulk as items_client
+
+    item_id = await seed_comic(
+        sessionmaker_for_test,
+        owned_format=OwnedFormat.PHYSICAL,
+        issues_owned="1–3",
+        source_metadata={"released": 3, "ongoing": True},
+    )
+    async with sessionmaker_for_test() as session:
+        session.add_all(
+            ComicIssue(item_id=item_id, number=n, owned=True, read=True)
+            for n in (1, 2, 3)
+        )
+        item = await session.get(Item, item_id)
+        item.read_to = None  # the marks say read; the marker lags
+        await session.commit()
+
+    async with comics_client(sessionmaker_for_test, FakeComicVine()) as client:
+        written = (await client.post(f"/api/comics/{item_id}/issues/9/skip")).json()
+    async with items_client.client_for(sessionmaker_for_test, {}) as client:
+        listed = next(
+            row
+            for row in (await client.get("/api/items")).json()
+            if row["id"] == str(item_id)
+        )
+    assert listed["comic_run"]["caught_up"] is True
+    assert written["comic_run"]["caught_up"] is listed["comic_run"]["caught_up"]

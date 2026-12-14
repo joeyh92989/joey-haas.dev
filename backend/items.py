@@ -31,7 +31,7 @@ from comics import (
     held_ranges,
     issues_read_many,
     load_holds_many,
-    row_run,
+    run_for_items,
     sync_marks,
     title_shape,
 )
@@ -1091,18 +1091,12 @@ def create_items_router(
         comic_ids = [i.id for i in items if i.type == ItemType.COMIC]
         holds = await load_holds_many(session, comic_ids)
         read_marks = await issues_read_many(session, comic_ids) if comic_ids else {}
+        comics = [i for i in items if i.type == ItemType.COMIC]
+        runs = await run_for_items(session, comics, holds)
         for item in items:
             item.comic_run = (
                 {
-                    **row_run(
-                        item.issues_owned,
-                        item.issues_skipped,
-                        held_ranges(holds[item.id]),
-                        item.read_to,
-                        item.source_metadata,
-                        status=item.status.value,
-                        read_marks=read_marks[item.id],
-                    ),
+                    **runs[item.id],
                     **title_shape(holds[item.id], item.issues_owned),
                     "issues_read": read_marks[item.id],
                 }

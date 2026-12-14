@@ -987,12 +987,14 @@ def row_run(
     read_to: int | None,
     metadata: dict | None,
     *,
-    status: str = "backlog",
-    read_marks: int = 0,
+    status: str,
+    read_marks: int,
+    volumes: tuple[int, int],
 ) -> dict:
-    """The admin read's run summary for one stored row. `status` is the row's
-    stored status and `read_marks` its marked-read count; with them
-    `caught_up` follows `shown_status`, the rule the public shelf uses."""
+    """The admin read's run summary for one stored row. `status`, `read_marks`
+    (owned issues marked read) and `volumes` ((owned, read), `volume_counts`)
+    are required so no caller can compute `caught_up` on other inputs; use
+    `run_for_items` unless the inputs are already in hand."""
     owned = owned_set(issues_owned, editions)
     run = run_summary(
         owned,
@@ -1008,6 +1010,8 @@ def row_run(
         released=snapshot_released(metadata),
         ongoing=run.ongoing,
         missing=run.missing,
+        volumes_owned=volumes[0],
+        volumes_read=volumes[1],
     )
     return {
         "owned": run.owned,
@@ -1021,6 +1025,52 @@ def row_run(
         "unread": reading.unread,
         "read_next": read_next(read_to, owned),
         "caught_up": caught_up,
+    }
+
+
+async def read_numbers_many(
+    session: AsyncSession, item_ids: Iterable[object]
+) -> dict[object, set[int]]:
+    """The owned issue numbers carrying a read mark, per title (every asked id
+    is a key): the series page's own definition of its read count."""
+    from sqlalchemy import select
+
+    from models import ComicIssue
+
+    ids = list(item_ids)
+    out: dict[object, set[int]] = {i: set() for i in ids}
+    if ids:
+        rows = await session.execute(
+            select(ComicIssue.item_id, ComicIssue.number).where(
+                ComicIssue.item_id.in_(ids),
+                ComicIssue.owned.is_(True),
+                ComicIssue.read.is_(True),
+            )
+        )
+        for item_id, number in rows:
+            out[item_id].add(number)
+    return out
+
+
+async def run_for_items(
+    session: AsyncSession, items: Sequence, holds: dict[object, list[VolumeHold]]
+) -> dict[object, dict]:
+    """`row_run` for each comic row, every caller on the same inputs: the
+    stored status, the read marks and the owned and read volumes. `holds` is
+    `load_holds_many`'s answer."""
+    read = await read_numbers_many(session, [item.id for item in items])
+    return {
+        item.id: row_run(
+            item.issues_owned,
+            item.issues_skipped,
+            held_ranges(holds[item.id]),
+            item.read_to,
+            item.source_metadata,
+            status=item.status.value,
+            read_marks=len(read[item.id]),
+            volumes=volume_counts(holds[item.id], read[item.id], item.read_to),
+        )
+        for item in items
     }
 
 

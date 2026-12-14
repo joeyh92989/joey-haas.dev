@@ -130,9 +130,13 @@ def test_comic_fields_are_refused_on_other_types_unless_empty():
     assert apply_comic_fields(quiet, is_comic=False) == quiet
 
 
+# row_run's required inputs, for tests that do not care about caught_up.
+QUIET = {"status": "backlog", "read_marks": 0, "volumes": (0, 0)}
+
+
 def test_the_admin_run_counts_editions_and_reads_the_snapshot():
     editions = [{"kind": "TPB", "label": "Vol. 1", "from": 1, "to": 6}]
-    run = row_run("7-10", "11", editions, 8, {"released": 12, "ongoing": True})
+    run = row_run("7-10", "11", editions, 8, {"released": 12, "ongoing": True}, **QUIET)
     assert run["owned_text"] == "1–10"
     assert (run["owned"], run["released"], run["missing"]) == (10, 12, 2)
     assert run["state"] == "gaps"
@@ -141,25 +145,33 @@ def test_the_admin_run_counts_editions_and_reads_the_snapshot():
 
 
 def test_an_unfetched_run_falls_back_to_the_volume_count():
-    assert row_run("1-3", None, None, None, {"issue_count": 5})["released"] == 5
-    assert row_run("1-3", None, None, None, None)["released"] == 3
+    assert (
+        row_run("1-3", None, None, None, {"issue_count": 5}, **QUIET)["released"] == 5
+    )
+    assert row_run("1-3", None, None, None, None, **QUIET)["released"] == 3
 
 
 def test_the_admin_run_says_caught_up_as_the_public_shelf_does():
     # Every owned issue read, run ongoing: backlog and caught up (#1006).
     ongoing = {"released": 3, "ongoing": True}
-    assert row_run("1-3", None, None, 3, ongoing)["caught_up"] is True
+
+    def caught_up(read_to=None, **given):
+        return row_run("1-3", None, None, read_to, ongoing, **(QUIET | given))[
+            "caught_up"
+        ]
+
+    assert caught_up(read_to=3) is True
     # Read marks count as well as read_to, as on the public row.
-    assert row_run("1-3", None, None, None, ongoing, read_marks=3)["caught_up"]
-    # An unread issue, an owner override, or nothing owned: not caught up.
-    assert row_run("1-3", None, None, 2, ongoing)["caught_up"] is False
-    assert (
-        row_run("1-3", None, None, 3, ongoing, status="reading")["caught_up"] is False
-    )
-    assert row_run(None, None, None, None, ongoing)["caught_up"] is False
+    assert caught_up(read_marks=3) is True
+    # An unread issue, an owner override, or an unread volume: not caught up.
+    assert caught_up(read_to=2) is False
+    assert caught_up(read_to=3, status="reading") is False
+    assert caught_up(read_to=3, volumes=(1, 0)) is False
+    assert caught_up(read_to=3, volumes=(1, 1)) is True
+    assert row_run(None, None, None, None, ongoing, **QUIET)["caught_up"] is False
     # A finished run (ended, nothing missing) is `finished`, not caught up.
     ended = {"released": 3, "ongoing": False}
-    assert row_run("1-3", None, None, 3, ended)["caught_up"] is False
+    assert row_run("1-3", None, None, 3, ended, **QUIET)["caught_up"] is False
 
 
 # --- Runs and reading -------------------------------------------------------
