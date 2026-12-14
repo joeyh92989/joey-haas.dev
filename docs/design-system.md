@@ -28,7 +28,7 @@ The Tailwind v4 and shadcn/ui build setup (layers, Preflight, adding a component
 | **Detail** | One thing: a game, a comic series | Breadcrumb · detail head (cover beside `PageHeader`'s title and facts) · sections as `item-card` panels · source attribution | Full, sections at reading width |
 | **Sub-detail** | One part of a detail: a comic issue or edition | Breadcrumb · detail head · description with its source · neighbours (`NeighbourStrip`) | Full, text at reading width |
 | **Tool** | Something you use: Daily game, Pick for me, the admin pages | Area band where the page has one · page header (`PageHeader`; a kicker may carry the day) · for a game, one `Card` holding its controls and its result; Pick for me keeps chips over its results · the result's buttons (`Button`, one primary) · a muted status line. See [Charts and tools](#charts-and-tools) | Reading for a game |
-| **Prose** | Something you read: posts, TIL, About, Colophon | The page's own `h1` (title, optional lede), then the text. See [Prose pages](#prose-pages) | Reading |
+| **Prose** | Something you read: About, Colophon | The page's own `h1` (title, optional lede), then the text. See [Prose pages](#prose-pages) | Reading |
 
 A list page has no breadcrumb: the area band's tabs are its way around. A
 detail or sub-detail page has no tabs.
@@ -290,8 +290,8 @@ sheet (`classCollisions.test.js` fails any such join). Whole-link rings on the
 neighbour strip are drawn inside the tile (`NEIGHBOUR_RING`), because the strip
 scrolls and would clip an outward outline.
 
-`Breadcrumb` is restyled in utilities, and it is shared: blog posts, TIL notes
-and the admin comic and book pages draw it too, so they have the same
+`Breadcrumb` is restyled in utilities, and it is shared: the admin comic and
+book pages draw it too, so they have the same
 trail (13px, the current crumb in ink and medium weight, the trail wraps and
 breaks a long word, the owner's Edit link sits to the right and drops under
 the trail when it does not fit). `Breadcrumb` and `PageHeader` are eager files.
@@ -486,9 +486,8 @@ line length is unchanged.
 ## Masthead
 
 One masthead on every public route: Home, About, Projects, My Shelf, then
-Blog while it exists, then **More**, a disclosure button that
-opens a panel of Now, Stats, TIL, Daily game and Colophon. TIL
-shows only while a note exists. The list lives in one place,
+**More**, a disclosure button that
+opens a panel of Now, Stats, Daily game and Colophon. The list lives in one place,
 `lib/navMore.js` (`moreItems`), and feeds both the desktop panel and the
 phone sheet's More group, so a new public page is added there. More is
 underlined when the route is one of its pages, except Daily game, a My Shelf
@@ -717,8 +716,6 @@ it up).
 | `/` | Home | prose | live |
 | `/about`, `/projects`, `/now`, `/colophon` | About, Projects, Now, Colophon | prose | live |
 | `/stats` | Stats | list | live |
-| `/blog`, `/blog/:slug` | Blog, post | list, prose | live |
-| `/til`, `/til/:slug` | TIL, note | list, prose | live |
 | `/daily` | Daily game | tool | live |
 | `/shelf` | redirect to `/shelf/games` until the grouped Shelf page exists | — | live |
 | `/shelf/games` | Games (Owned and Want list tabs, `?show=want`) | list | live |

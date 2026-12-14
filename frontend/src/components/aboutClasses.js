@@ -47,7 +47,3 @@ export const TIMELINE_POINTS =
 export const TIMELINE_ROLES = 'mt-6 list-none'
 export const TIMELINE_STEP_TITLE =
   'font-sans font-semibold leading-[1.2] text-foreground [font-size:var(--fs-16)]'
-
-/** A post's lede under its title. */
-export const POST_SUMMARY =
-  'mt-2 text-muted-foreground [font-size:var(--fs-18)]'
