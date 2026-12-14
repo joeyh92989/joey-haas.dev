@@ -1,10 +1,11 @@
 ---
 type: plan
-status: active
+status: done
 issue: 1057
 epic: 910
 kind: feature
 mode: auto
+pr: 1129
 ---
 
 # Kitchen: public route wiring, prerender and launch (#1057)
