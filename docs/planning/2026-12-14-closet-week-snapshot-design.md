@@ -1,7 +1,8 @@
 ---
 type: design
-status: active
+status: done
 issue: 982
+pr: 1128
 epic: 960
 kind: feature / fix (perf refactor, no behaviour change)
 mode: auto
