@@ -430,7 +430,9 @@ export default function AdminClosetReview() {
         />
       )}
       {!review && !error && (
-        <p className="muted">{slow ? WAKING : 'Loading…'}</p>
+        <p className="muted" role="status">
+          {slow ? WAKING : 'Loading…'}
+        </p>
       )}
 
       {review && (

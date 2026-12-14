@@ -8,7 +8,7 @@ import { buttonVariants } from './button-variants.js'
 
 // #276: 44px tall on a phone. The legacy `.chip` and `.btn.sm` carried this in
 // one media rule; a utility has to say it itself.
-export const TAP = 'max-[700px]:min-h-11'
+export const TAP = 'tap-phone'
 
 const VARIANTS = {
   primary: 'default',

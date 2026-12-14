@@ -53,7 +53,7 @@ export const accountPill = `${buttonVariants({ variant: 'quiet', size: 'bare' })
  * with the default cursor and no hover fill, which the legacy sheet cannot
  * say now that utilities sit above it.
  */
-export const accountRow = `${ghost} h-auto min-h-9 w-full justify-between! px-3 py-2 ${HOVER} aria-disabled:cursor-default! aria-disabled:hover:bg-transparent! max-[900px]:min-h-11 max-[900px]:text-base`
+export const accountRow = `${ghost} h-auto min-h-9 w-full justify-between! px-3 py-2 ${HOVER} aria-disabled:cursor-default! aria-disabled:hover:bg-transparent! tap-tablet max-[900px]:text-base`
 
 /** The sign-in link on the gate. */
 export const signInLink = buttonVariants({ variant: 'outline', size: 'lg' })

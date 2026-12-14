@@ -350,21 +350,28 @@ export default function AdminCloset() {
       <AddSection area="closet" onAdded={reread}>
         {(waiting > 0 || tagging) && (
           <div className={`intake-waiting ${INTAKE_WAITING}`}>
-            <span role="status">
+            <span>
               {tagging?.state === 'tagging' ? (
                 <>
-                  {taggingWait(tagging.count)} · {elapsed} s
-                  {elapsed >= STILL_WORKING_AFTER_S && <> {STILL_TAGGING}</>}
+                  <span role="status">{taggingWait(tagging.count)}</span>
+                  {/* The counter ticks every second: outside the live region. */}
+                  {' · '}
+                  {elapsed} s
+                  {elapsed >= STILL_WORKING_AFTER_S && (
+                    <span role="status"> {STILL_TAGGING}</span>
+                  )}
                 </>
               ) : tagging?.state === 'done' ? (
-                !tagging.failed && <>Tag now: {tagging.result}</>
+                !tagging.failed && (
+                  <span role="status">Tag now: {tagging.result}</span>
+                )
               ) : (
-                <>
+                <span role="status">
                   <b>
                     {waiting} {waiting === 1 ? 'photo' : 'photos'} waiting
                   </b>{' '}
                   for tags
-                </>
+                </span>
               )}
             </span>
             {tagging?.state === 'done' && tagging.failed && (

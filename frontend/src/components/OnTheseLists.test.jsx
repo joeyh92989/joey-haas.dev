@@ -28,7 +28,7 @@ describe('OnTheseLists', () => {
   it('underlines its links and gives them the phone hit height (#791)', () => {
     draw(LISTS)
     const link = screen.getByRole('link', { name: 'Best of 2026' })
-    expect(link).toHaveClass('underline', 'max-[700px]:min-h-11')
+    expect(link).toHaveClass('underline', 'tap-phone')
   })
 
   it('draws a row per list: position of count, and a link to the list', () => {

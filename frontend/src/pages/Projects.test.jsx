@@ -98,7 +98,7 @@ describe('Projects', () => {
   it('sizes the title links for a phone', () => {
     renderProjects()
     expect(screen.getByRole('link', { name: 'My Shelf' })).toHaveClass(
-      'max-[700px]:min-h-11',
+      'tap-phone',
       'max-[700px]:inline-flex',
     )
   })

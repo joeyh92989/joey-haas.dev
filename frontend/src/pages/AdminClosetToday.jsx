@@ -196,7 +196,9 @@ function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
         </p>
       )}
       {mode === 'closet' && !garments && !error && (
-        <p className="muted">{adminCopy.closetToday.loading}</p>
+        <p className="muted" role="status">
+          {adminCopy.closetToday.loading}
+        </p>
       )}
       {mode === 'closet' && garments?.length === 0 && (
         <EmptyState title={adminCopy.closetNoPieces} />
@@ -1039,13 +1041,17 @@ export default function AdminClosetToday() {
       )}
       {!answer && !error && (
         <p className="muted">
-          {elapsed < SLOW_LOAD_AFTER_S
-            ? 'Loading…'
-            : `${WAKING_OR_PLANNING} · ${elapsed} s`}
+          <span role="status">
+            {elapsed < SLOW_LOAD_AFTER_S ? 'Loading…' : WAKING_OR_PLANNING}
+          </span>
+          {/* The counter ticks every second: outside the live region. */}
+          {elapsed >= SLOW_LOAD_AFTER_S && <span> · {elapsed} s</span>}
         </p>
       )}
       {!answer && !error && elapsed >= STILL_PLANNING_AFTER_S && (
-        <p className="muted">{STILL_PLANNING}</p>
+        <p className="muted" role="status">
+          {STILL_PLANNING}
+        </p>
       )}
       <p className={`muted today-status ${TODAY_STATUS}`} role="status">
         {pending}

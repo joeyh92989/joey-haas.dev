@@ -87,7 +87,7 @@ describe('MonthIndex', () => {
     const list = within(nav).getByRole('list')
     expect(list).toHaveClass('max-[700px]:grid-cols-6')
     const cell = within(list).getByRole('link', { name: /^September 2026/ })
-    expect(cell).toHaveClass('max-[700px]:min-h-11')
+    expect(cell).toHaveClass('tap-phone')
     const step = nav.querySelector('.month-step')
     expect(step.className).toContain('max-[700px]:[&_a]:min-h-11')
   })

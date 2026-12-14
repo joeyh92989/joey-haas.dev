@@ -1065,7 +1065,9 @@ export default function AdminCollection() {
     return (
       <section>
         {header}
-        <p className="muted">{slow ? WAKING : 'Loading…'}</p>
+        <p className="muted" role="status">
+          {slow ? WAKING : 'Loading…'}
+        </p>
       </section>
     )
   }

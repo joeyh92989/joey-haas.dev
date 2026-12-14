@@ -39,7 +39,7 @@ export const NEXT_SECTION_HEAD = 'flex flex-wrap items-center gap-x-4 gap-y-1'
 /** "Not on cartridge": a details, closed by default. */
 export const NEXT_SKIP = `${SCROLL_CLEAR} mt-8 [border-top:1px_solid_var(--line)] pt-2`
 export const NEXT_SKIP_SUMMARY =
-  'cursor-pointer rounded-[4px] py-2 text-foreground font-sans [font-size:var(--fs-18)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
+  'cursor-pointer rounded-[4px] py-2 text-foreground font-sans [font-size:var(--fs-18)] focus-ring'
 /** A paragraph that is a direct child of the details. */
 export const NEXT_SKIP_P = 'mt-1 max-w-[min(45rem,68ch)]'
 
@@ -88,7 +88,7 @@ export const NEXT_GROUP_H3 = 'mt-4 mb-0 [font-size:var(--fs-18)]'
  *  lead. Its direct paragraphs keep the reading width and the section's own
  *  margin. */
 export const TONIGHT_SECTION =
-  '[&>p]:max-w-[min(45rem,68ch)] [&>p]:[margin:0.5rem_0_0] [&>p.picks-h]:max-w-none'
+  '[&>p]:max-w-[min(45rem,68ch)] [&>p]:[margin:var(--space-2)_0_0] [&>p.picks-h]:max-w-none'
 export const TONIGHT_SPLIT =
   'min-[48rem]:grid min-[48rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] min-[48rem]:gap-x-4 min-[48rem]:max-w-none min-[48rem]:[&>*]:[grid-column:1/-1] min-[48rem]:[&>.tonight-main]:[grid-column:1] min-[48rem]:[&>.tonight-lanes]:[grid-column:1] min-[48rem]:[&>.tonight-more]:[grid-column:2] min-[48rem]:[&>.tonight-more]:row-span-2 min-[48rem]:[&_.tonight-alts-h]:mt-0 min-[48rem]:[&_.tonight-alts]:grid-cols-[minmax(0,1fr)]'
 

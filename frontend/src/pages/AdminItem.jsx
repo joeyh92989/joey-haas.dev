@@ -568,7 +568,9 @@ export default function AdminItem() {
     return (
       <section>
         {header}
-        <p className={MUTED}>{slow ? WAKING : 'Loading…'}</p>
+        <p className={MUTED} role="status">
+          {slow ? WAKING : 'Loading…'}
+        </p>
       </section>
     )
   }
@@ -622,7 +624,11 @@ export default function AdminItem() {
           {error}
         </p>
       )}
-      {savedAt && <p className={MUTED}>{adminCopy.item.saved}</p>}
+      {savedAt && (
+        <p className={MUTED} role="status">
+          {adminCopy.item.saved}
+        </p>
+      )}
 
       <div className="mb-4 grid justify-items-start gap-2 [&_p]:m-0">
         {item.pinned_at ? (
@@ -681,7 +687,11 @@ export default function AdminItem() {
           <div className={`item-relink ${ITEM_RELINK}`}>
             <h2>{adminCopy.item.relink}</h2>
             <p className={MUTED}>{adminCopy.item.relinkHelp}</p>
-            {relinking && <p className={MUTED}>{adminCopy.item.relinking}</p>}
+            {relinking && (
+              <p className={MUTED} role="status">
+                {adminCopy.item.relinking}
+              </p>
+            )}
             <MetadataPicker type={form.type} onSelect={relink} />
           </div>
 

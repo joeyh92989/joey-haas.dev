@@ -5,8 +5,7 @@
  * Utilities, written out whole.
  */
 
-const RING =
-  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--accent) focus-visible:outline-offset-2'
+const RING = 'focus-ring'
 
 /** Picks beside the result; a result reached from a link puts the result first. */
 export const LAYOUT =
@@ -46,7 +45,7 @@ export const RESULT_ROW = 'border-t border-(--line-card) first:border-t-0'
 export const OPTION = `grid min-h-13 w-full cursor-pointer grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-0 bg-transparent px-3 py-1 text-left hover:bg-(--sunken) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--accent) max-[700px]:min-h-14`
 export const OPTION_ADD =
   'rounded-md border border-foreground px-2 py-1 text-[0.8125rem] font-medium text-foreground'
-export const LINK_BUTTON = `mt-3 cursor-pointer border-0 bg-transparent p-0 text-accent-text underline underline-offset-[0.18em] ${RING} max-[700px]:min-h-11`
+export const LINK_BUTTON = `mt-3 cursor-pointer border-0 bg-transparent p-0 text-accent-text underline underline-offset-[0.18em] ${RING} tap-phone`
 
 // ---- The result ------------------------------------------------------------
 
@@ -95,7 +94,7 @@ export const MATCH =
   'grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-md border border-border bg-card p-3'
 export const MATCH_TITLE =
   'm-0 leading-snug font-medium text-foreground [overflow-wrap:anywhere]'
-export const MATCH_LINK = `underline decoration-1 underline-offset-[0.18em] hover:no-underline ${RING} max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center`
+export const MATCH_LINK = `underline decoration-1 underline-offset-[0.18em] hover:no-underline ${RING} max-[700px]:inline-flex tap-phone max-[700px]:items-center`
 export const MATCH_FACTS =
   'block text-[0.8125rem] font-normal text-muted-foreground'
 export const MATCH_WHY =
@@ -111,7 +110,7 @@ export const ACTIONS = 'mt-6 flex flex-wrap items-center gap-3'
 export const COPIED = 'text-sm text-(--ok-text)'
 export const FALLBACK = 'mt-3 grid max-w-xl gap-1'
 export const FALLBACK_FIELD =
-  'h-10 w-full min-w-0 rounded-md border border-foreground bg-card px-3 font-mono text-sm text-foreground outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring'
+  'h-10 w-full min-w-0 rounded-md border border-foreground bg-card px-3 font-mono text-sm text-foreground outline-none focus-ring'
 export const METHOD = 'mt-5 max-w-[min(45rem,68ch)] text-sm'
 export const METHOD_SUMMARY = `w-fit cursor-pointer font-medium text-foreground ${RING} max-[700px]:py-3`
 export const METHOD_P = 'm-0 mt-2'

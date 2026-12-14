@@ -16,7 +16,7 @@ export const LIST_CARD_TITLE =
 
 /** The title link: underlined like a link in text, with the shelf's accent. */
 export const LIST_LINK =
-  'text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 hover:no-underline max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center'
+  'text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 hover:no-underline max-[700px]:inline-flex tap-phone max-[700px]:items-center'
 
 export const LIST_CARD_TEXT = 'min-w-0'
 

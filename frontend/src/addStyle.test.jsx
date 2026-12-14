@@ -74,8 +74,8 @@ describe('Add and recommend pages, on the Button and Card looks', () => {
   })
 
   it('give every intake button 44px up to 900px, and small ones on a phone', () => {
-    expect(ibtn('primary')).toContain('max-[900px]:min-h-11')
-    expect(ibtn('plain', 'sm')).toContain('max-[700px]:min-h-11')
+    expect(ibtn('primary')).toContain('tap-tablet')
+    expect(ibtn('plain', 'sm')).toContain('tap-phone')
     expect(bigBtn('plain')).toContain('min-h-11')
   })
 
@@ -120,7 +120,7 @@ describe('Add and recommend pages, on the Button and Card looks', () => {
     const armed = screen.getByRole('button', { name: 'Yes, discard' })
     expect(armed.className).toContain('border-destructive')
     expect(screen.getByRole('button', { name: 'Keep it' }).className).toContain(
-      'max-[700px]:min-h-11',
+      'tap-phone',
     )
   })
 
@@ -143,7 +143,7 @@ describe('Add and recommend pages, on the Button and Card looks', () => {
     const buttons = within(container).getAllByRole('button')
     expect(buttons).toHaveLength(3)
     for (const button of buttons)
-      expect(button.className).toContain('max-[700px]:min-h-11')
+      expect(button.className).toContain('tap-phone')
   })
 
   it('leaves no hand-written surface on the cards, or buttons in the CSS', () => {
@@ -179,7 +179,6 @@ describe('Add and recommend pages, on the Button and Card looks', () => {
     const confirms = [
       ['components/intake/UnfinishedList.jsx', 'Yes, discard', 1],
       ['components/intake/AddSection.jsx', 'Yes, discard', 1],
-      ['components/intake/GarmentCheck.jsx', 'Yes, remove', 2],
       ['components/intake/LinkCheck.jsx', '{words.removeYes}', 1],
       ['components/intake/SeedCheck.jsx', '{words.dontOwnYes}', 1],
     ]
@@ -199,5 +198,8 @@ describe('Add and recommend pages, on the Button and Card looks', () => {
       }
       expect(found, `${file}: ${text}`).toBe(count)
     }
+    // GarmentCheck asks through ConfirmDelete (#976), one per remove button.
+    const check = read('components/intake/GarmentCheck.jsx')
+    expect(check.match(/confirm: ibtn\('danger'/g)).toHaveLength(2)
   })
 })

@@ -6,7 +6,7 @@ import { closetCard } from './closetClasses.js'
 // them can take one.
 
 // #276: 44px tall on a phone. A utility has to say it itself, on every size.
-const TAP = 'max-[700px]:min-h-11'
+const TAP = 'tap-phone'
 
 /** A choice that can be pressed: the filter chip's look. The pressed one is
  *  marked by its border, weight and bar as well as its fill. */

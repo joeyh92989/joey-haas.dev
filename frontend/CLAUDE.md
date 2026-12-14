@@ -21,6 +21,14 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   except labels inside drawings that carry an accessible name elsewhere
   (intake demo spines, run-cell marks, map labels), listed in
   `typeScale.test.js`. `typeScale.test.js` and `spaceScale.test.js` enforce it.
+  The same floor holds in the JS class modules: `typeScale.test.js` flags a
+  `text-[...]` under 12px behind any variant (`max-[700px]:`), exempting only
+  `after:` and `before:` decorations; `classSpacing.test.js` bans an arbitrary
+  padding, margin or gap that is exactly a `--space-*` step and holds the
+  off-scale ones to a per-file count; `classCollisions.test.js` finds every
+  `*Classes.js` and `*-classes.js` module by name. Phone tap targets and the
+  focus ring are the `tap-phone`, `tap-tablet` and `focus-ring` utilities
+  (`styles/utilities.css`), not repeated strings.
 - `Sheet` is the one modal dialog shell: a native `<dialog>` opened with
   `showModal()`, focus moved in and back out, Escape and a backdrop press
   routed through `onClose`, and `canClose` to refuse a close (sync only). It

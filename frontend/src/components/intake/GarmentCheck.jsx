@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import ConfirmDelete from '../ConfirmDelete.jsx'
 import LoadState from '../LoadState.jsx'
 import {
   removeGarmentRequest,
@@ -60,8 +61,6 @@ export default function GarmentCheck({ sitting, kind, onRemoved }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
-  // The garment whose removal is being asked about: removing deletes it.
-  const [asking, setAsking] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -298,46 +297,21 @@ export default function GarmentCheck({ sitting, kind, onRemoved }) {
                   Skip
                 </button>
               </div>
-              {asking === current.garment.id ? (
-                <div
-                  className={`intake-actions ${INTAKE_ACTIONS} quiet`}
-                  role="group"
-                >
-                  <span>
-                    Remove {current.garment.name || 'this piece'}? The photo and
-                    the piece go with it.
-                  </span>
-                  <button
-                    type="button"
-                    className={ibtn('danger', 'sm')}
-                    disabled={busy}
-                    onClick={() => {
-                      setAsking(null)
-                      remove(current)
-                    }}
-                  >
-                    Yes, remove
-                  </button>
-                  <button
-                    type="button"
-                    className={ibtn('ghost', 'sm')}
-                    onClick={() => setAsking(null)}
-                  >
-                    Keep it
-                  </button>
-                </div>
-              ) : (
-                <div className={`intake-actions ${INTAKE_ACTIONS} quiet`}>
-                  <button
-                    type="button"
-                    className={ibtn('ghost')}
-                    disabled={busy}
-                    onClick={() => setAsking(current.garment.id)}
-                  >
-                    Remove this photo
-                  </button>
-                </div>
-              )}
+              <div className={`intake-actions ${INTAKE_ACTIONS} quiet`}>
+                <ConfirmDelete
+                  key={current.garment.id}
+                  label="Remove this photo"
+                  confirmLabel="Yes, remove"
+                  detail={`Remove ${current.garment.name || 'this piece'}? The photo and the piece go with it.`}
+                  className={ibtn('ghost')}
+                  armedClassName={{
+                    confirm: ibtn('danger', 'sm'),
+                    keep: ibtn('ghost', 'sm'),
+                  }}
+                  disabled={busy}
+                  onConfirm={() => remove(current)}
+                />
+              </div>
             </form>
           </div>
         </div>
@@ -364,44 +338,21 @@ export default function GarmentCheck({ sitting, kind, onRemoved }) {
                       />
                     )}
                     <span>{piece.garment.name || 'Untitled piece'}</span>
-                    {asking === piece.garment.id ? (
-                      <span
-                        className={`intake-actions ${INTAKE_ACTIONS} quiet`}
-                        role="group"
-                      >
-                        <span>
-                          Remove {name}? The photo and the piece go with it.
-                        </span>
-                        <button
-                          type="button"
-                          className={ibtn('danger', 'sm')}
-                          disabled={busy}
-                          onClick={() => {
-                            setAsking(null)
-                            remove(piece)
-                          }}
-                        >
-                          Yes, remove
-                        </button>
-                        <button
-                          type="button"
-                          className={ibtn('ghost', 'sm')}
-                          onClick={() => setAsking(null)}
-                        >
-                          Keep it
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
+                    <span className={`intake-actions ${INTAKE_ACTIONS} quiet`}>
+                      <ConfirmDelete
+                        label="Remove"
+                        name={`Remove ${piece.garment.name || 'photo'}`}
+                        confirmLabel="Yes, remove"
+                        detail={`Remove ${name}? The photo and the piece go with it.`}
                         className={ibtn('ghost', 'sm')}
-                        aria-label={`Remove ${piece.garment.name || 'photo'}`}
+                        armedClassName={{
+                          confirm: ibtn('danger', 'sm'),
+                          keep: ibtn('ghost', 'sm'),
+                        }}
                         disabled={busy}
-                        onClick={() => setAsking(piece.garment.id)}
-                      >
-                        Remove
-                      </button>
-                    )}
+                        onConfirm={() => remove(piece)}
+                      />
+                    </span>
                   </li>
                 )
               })}

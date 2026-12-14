@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RADAR } from '../components/adminPageClasses.js'
 import { Link, useOutletContext } from 'react-router'
+import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import PosterCard from '../components/PosterCard.jsx'
@@ -333,7 +334,11 @@ export default function AdminRadar() {
         <p className="muted">{copy.notPersonalised}</p>
       )}
       {message && <p role="status">{message}</p>}
-      {error && state !== 'error' && <p role="alert">{error}</p>}
+      {error && state !== 'error' && (
+        <p className="admin-error" role="alert">
+          {error}
+        </p>
+      )}
       <LoadState
         loading={state === 'loading'}
         failed={state === 'error'}
@@ -363,11 +368,11 @@ export default function AdminRadar() {
           )}
         />
       ) : (
-        <p className="muted">{copy.nothingWanted}</p>
+        <EmptyState title={copy.nothingWanted} />
       )}
 
       <h2>{copy.suggested}</h2>
-      {nothing && <p className="muted">{copy.nothingYet}</p>}
+      {nothing && <EmptyState title={copy.nothingYet} />}
       {byMonth(sections.suggested, localToday()).map(([group, rows]) => (
         <section key={group} aria-label={group}>
           <h3 className={`radar-month ${RADAR_MONTH}`}>{group}</h3>
@@ -379,7 +384,7 @@ export default function AdminRadar() {
       {sections.dated_later.length ? (
         <Cards rows={sections.dated_later} busy={busy} onAnswer={answer} />
       ) : (
-        <p className="muted">{copy.nothingDatedLater}</p>
+        <EmptyState title={copy.nothingDatedLater} />
       )}
 
       <details className={`radar-digital ${RADAR_DIGITAL}`}>

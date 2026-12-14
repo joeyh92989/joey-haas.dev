@@ -409,7 +409,9 @@ export default function AdminComic() {
     return (
       <section>
         {header}
-        <p className={MUTED}>{slow ? WAKING : 'Loading…'}</p>
+        <p className={MUTED} role="status">
+          {slow ? WAKING : 'Loading…'}
+        </p>
       </section>
     )
   }
@@ -731,7 +733,9 @@ export default function AdminComic() {
             <div className={`item-relink ${ITEM_RELINK}`}>
               <p className={MUTED}>{COPY.relinkLine}</p>
               {relinking && (
-                <p className={MUTED}>{adminCopy.comic.relinking}</p>
+                <p className={MUTED} role="status">
+                  {adminCopy.comic.relinking}
+                </p>
               )}
               <MetadataPicker type="comic" onSelect={relink} />
             </div>

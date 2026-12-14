@@ -88,7 +88,7 @@ describe('SpineCard', () => {
   it('draws the keyboard ring on the link, and lifts only for motion-safe', () => {
     renderSpine()
     const link = screen.getByRole('link')
-    expect(link.className).toContain('focus-visible:outline-2')
+    expect(link.className).toContain('focus-ring')
     expect(link.className).toContain('motion-safe:hover:-translate-y-1.5')
   })
 

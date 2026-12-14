@@ -125,9 +125,7 @@ describe('AdminList', () => {
     renderPage()
     await screen.findByLabelText(copy.titleLabel)
     for (const name of [copy.backToLists, copy.view]) {
-      expect(screen.getByRole('link', { name })).toHaveClass(
-        'max-[700px]:min-h-11',
-      )
+      expect(screen.getByRole('link', { name })).toHaveClass('tap-phone')
     }
   })
 

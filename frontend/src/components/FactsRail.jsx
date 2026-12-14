@@ -17,7 +17,7 @@ export const FACTS_PANEL =
  * phone. The chip's outline stays on the `li`.
  */
 const CHIP_LINK =
-  'text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center'
+  'text-foreground underline decoration-primary decoration-[1.5px] underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring max-[700px]:inline-flex tap-phone max-[700px]:items-center'
 
 /** One row of the rail: a mono label and its value, a hairline between rows. */
 function Row({ label, className, children }) {

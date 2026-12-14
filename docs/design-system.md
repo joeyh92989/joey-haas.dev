@@ -91,6 +91,8 @@ tab shows only while the build's snapshot holds a public row of that type.
 | Dialog | `Sheet` | The one modal (CLAUDE.md), and the only `role="dialog"`: the card action sheet on touch renders through it. A non-modal panel, such as the inline add drawer, is a labelled `aside`, not a dialog. |
 | Destructive confirm | `ConfirmDelete` (`ShelfConfirm` for rows) | Asks in place, never in a browser dialog, and names the row and what goes with it, with the real counts (`lib/deleteDetail.js`, words in `content/shelfDelete.js`). A delete that cannot read the counts does not go ahead. |
 
+The phone tap target and the focus ring are three `@utility` primitives in `styles/utilities.css` (#994), not strings to repeat: `tap-phone` (44px high at 700px and below), `tap-tablet` (the same up to 900px, for the admin shell and the intake flow) and `focus-ring` (2px solid `--accent`, 2px off). They are plain classes, not `:where()`, because each stands in for a utility and must tie with a sibling `min-h-*`; both breakpoints are inclusive, where Tailwind's `max-[700px]:` is strictly below. A ring at another offset or colour keeps its own utilities, and `components/ui/` strings keep the long form because `cn` does not know these names.
+
 ## Shelf lists
 
 (#532, slice a.) The public Games and Comics lists draw each title as a

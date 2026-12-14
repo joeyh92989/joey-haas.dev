@@ -51,7 +51,7 @@ export default function NavSheet({
           <span className="kicker">{label}</span>
           <button
             type="button"
-            className={`${buttonVariants({ variant: 'quiet', size: 'sm' })} max-[700px]:min-h-11`}
+            className={`${buttonVariants({ variant: 'quiet', size: 'sm' })} tap-phone`}
             onClick={onClose}
           >
             Close

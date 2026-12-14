@@ -486,7 +486,7 @@ describe('AdminClosetToday', () => {
       renderPage()
       await screen.findByText('navy oxford')
       const button = screen.getByRole('button', { name: 'Try now' })
-      expect(button.className).toContain('max-[700px]:min-h-11')
+      expect(button.className).toContain('tap-phone')
     })
 
     it.each(['none', 'running', 'failed'])(
@@ -1156,13 +1156,21 @@ describe('AdminClosetToday', () => {
         vi.advanceTimersByTime(3000)
       })
       expect(
-        screen.getByText('Waking the server or planning the day · 3 s'),
+        screen.getByText(
+          (_, el) =>
+            el.tagName === 'P' &&
+            el.textContent === 'Waking the server or planning the day · 3 s',
+        ),
       ).toBeInTheDocument()
       await act(async () => {
         vi.advanceTimersByTime(16000)
       })
       expect(
-        screen.getByText('Waking the server or planning the day · 19 s'),
+        screen.getByText(
+          (_, el) =>
+            el.tagName === 'P' &&
+            el.textContent === 'Waking the server or planning the day · 19 s',
+        ),
       ).toBeInTheDocument()
       expect(screen.queryByText(/Still working/)).not.toBeInTheDocument()
       await act(async () => {

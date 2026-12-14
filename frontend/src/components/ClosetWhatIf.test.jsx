@@ -378,7 +378,7 @@ describe('ClosetWhatIf', () => {
     renderAt()
     await screen.findByRole('region', { name: 'The picks' })
     expect(screen.getByRole('button', { name: copy.back }).className).toContain(
-      'max-[700px]:min-h-11',
+      'tap-phone',
     )
   })
 })

@@ -327,3 +327,35 @@
     padding: var(--space-3) var(--space-4);
   }
 }
+
+/*
+ * Shared primitives (#994). Unlike the rules above they are NOT in :where():
+ * each stands in for the Tailwind utilities it replaces, so it must tie with a
+ * sibling utility (`min-h-9 tap-phone`) the way `max-[700px]:min-h-11` did,
+ * and be ordered after it. Both are inclusive at their breakpoint, as the
+ * legacy rules were; Tailwind's `max-[700px]:` is strictly below.
+ */
+
+/* The 2px accent focus ring, 2px off the control (`--ring` is `--accent`).
+   A ring at another offset or colour keeps its own utilities. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Phone tap target (#276): 44px high at 700px and below. */
+@utility tap-phone {
+  @media (max-width: 700px) {
+    min-height: 2.75rem;
+  }
+}
+
+/* The same 44px target up to 900px, for the admin shell and the intake flow,
+   whose phone layout runs wider than the public site's. */
+@utility tap-tablet {
+  @media (max-width: 900px) {
+    min-height: 2.75rem;
+  }
+}

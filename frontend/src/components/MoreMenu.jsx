@@ -5,7 +5,7 @@ import { cx } from '../lib/cx.js'
 import { buttonVariants } from './ui/button-variants.js'
 
 const LINK =
-  'group grid items-center whitespace-nowrap rounded-[4px] px-3 py-2 text-foreground hover:bg-secondary hover:no-underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring'
+  'group grid items-center whitespace-nowrap rounded-[4px] px-3 py-2 text-foreground hover:bg-secondary hover:no-underline focus-ring'
 const LINK_CURRENT =
   'bg-secondary font-semibold [box-shadow:inset_2px_0_0_var(--accent)]'
 const LABEL =

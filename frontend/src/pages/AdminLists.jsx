@@ -103,10 +103,10 @@ export default function AdminLists() {
             {lists.map((list) => (
               <li
                 key={list.id}
-                className="admin-list-row flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-border bg-card px-4 py-3 max-[700px]:min-h-11"
+                className="admin-list-row flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-border bg-card px-4 py-3 tap-phone"
               >
                 <Link
-                  className={`${TEXT_LINK} font-medium max-[700px]:inline-flex max-[700px]:min-h-11 max-[700px]:items-center`}
+                  className={`${TEXT_LINK} font-medium max-[700px]:inline-flex tap-phone max-[700px]:items-center`}
                   to={`/admin/lists/${list.id}`}
                 >
                   {list.title}

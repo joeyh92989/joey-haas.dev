@@ -41,8 +41,8 @@ describe('JumpNav', () => {
     const nav = screen.getByRole('navigation', { name: 'On this page' })
     expect(nav.className).toContain('sticky')
     for (const link of nav.querySelectorAll('a')) {
-      expect(link.className).toContain('min-h-11')
-      expect(link.className).toContain('focus-visible:outline-ring')
+      expect(link.className).toContain('tap-phone')
+      expect(link.className).toContain('focus-ring')
     }
   })
 })

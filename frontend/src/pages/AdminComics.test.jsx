@@ -702,7 +702,7 @@ describe('AdminComics: the title kind and the Books and Single issues chips', ()
 // The design-system look (#532, slice b).
 describe('AdminComics look (#532 b)', () => {
   const RING = 'focus-visible:outline-solid'
-  const PHONE_TARGET = 'max-[700px]:min-h-11'
+  const PHONE_TARGET = 'tap-phone'
 
   it('draws each series as a record card numbered over the whole shelf', async () => {
     stubApi()

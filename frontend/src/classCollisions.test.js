@@ -5,15 +5,14 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buttonVariants, mastButton } from './components/ui/button-variants.js'
 import { badgeVariants } from './components/ui/badge-variants.js'
-import * as shelf from './components/shelf-classes.js'
-import * as detail from './components/detail-classes.js'
-import * as prose from './components/prose-classes.js'
 import * as siteAdmin from './components/siteAdminClasses.js'
-import * as home from './components/adminHomeClasses.js'
-import * as adminData from './components/adminDataClasses.js'
-import * as adminShelf from './components/adminShelfClasses.js'
-import * as adminShell from './components/adminShellClasses.js'
 import * as closet from './components/closetClasses.js'
+
+// Every class module, found by name (#993): `*Classes.js` and `*-classes.js`
+// under components/. A new module is scanned without editing this file.
+const MODULES = import.meta.glob('./components/**/*{Classes,-classes}.js', {
+  eager: true,
+})
 
 // A class string joined with `cx` or a template has no merge, so two utilities
 // of one family under one variant (`aria-pressed:bg-card` and
@@ -26,6 +25,11 @@ const TEXT_COLOURS =
   /^(foreground|background|muted-foreground|primary|primary-foreground|card-foreground|secondary-foreground|accent-foreground|accent-text|ok-text|warn-text|destructive|highlight-ink|inherit|current)$/
 const BORDER_COLOURS =
   /^(foreground|border|line-card|primary|transparent|destructive|input|muted-foreground|ring)$/
+
+// `bg-none` and the gradient, size, position, repeat and clip utilities set
+// other properties than the colour.
+const BG_NOT_COLOUR =
+  /^(none|auto|cover|contain|fixed|local|scroll|center|top|bottom|left|right|repeat|no-repeat|clip-|origin-|blend-|linear-|radial-|conic-|gradient-|size-|position-)/
 
 /** Splits a token into its variant prefix and utility, outside brackets. */
 function split(token) {
@@ -42,7 +46,12 @@ function split(token) {
 /** The family a utility sets a colour in, or null. */
 function family(utility) {
   const name = utility.replace(/!$/, '').replace(/^!/, '')
-  if (name.startsWith('bg-') && !name.startsWith('bg-[')) return 'bg'
+  if (
+    name.startsWith('bg-') &&
+    !name.startsWith('bg-[') &&
+    !BG_NOT_COLOUR.test(name.slice(3))
+  )
+    return 'bg'
   if (name.startsWith('text-') && TEXT_COLOURS.test(name.slice(5)))
     return 'text'
   if (name.startsWith('border-') && BORDER_COLOURS.test(name.slice(7)))
@@ -67,18 +76,22 @@ export function collisions(classString) {
   return found
 }
 
-const CONSTANTS = { ...shelf, ...detail, ...prose, ...home }
+// Every string a class module exports, by name. When two modules export one
+// name (PANEL, TH, PRIMARY), the module's own constants win inside it (OWN).
+const CONSTANTS = Object.assign(
+  {},
+  ...Object.values(MODULES).map((mod) =>
+    Object.fromEntries(
+      Object.entries(mod).filter(([, v]) => typeof v === 'string'),
+    ),
+  ),
+)
 
 // A class module's own constants win inside it (PANEL, TH and PRIMARY are
 // named in several), so a statement in one resolves against that module.
-const OWN = {
-  'adminDataClasses.js': adminData,
-  'adminShelfClasses.js': adminShelf,
-  'adminShellClasses.js': adminShell,
-  'closetClasses.js': closet,
-  'adminHomeClasses.js': home,
-  'siteAdminClasses.js': siteAdmin,
-}
+const OWN = Object.fromEntries(
+  Object.entries(MODULES).map(([path, mod]) => [path.split('/').pop(), mod]),
+)
 
 // Families a variant's own string and a literal joined to it can both set:
 // padding, gap and font size. Colours are checked on the whole string above.
@@ -139,7 +152,10 @@ function evaluate(statement, own = {}) {
     else if (typeof siteAdmin[m[1]] === 'string') parts.push(siteAdmin[m[1]])
     else if (typeof closet[m[1]] === 'string') parts.push(closet[m[1]])
   }
+  // A name the statement declares itself is its own, not a module's.
+  const declared = statement.match(/^\s*(?:export\s+)?const\s+(\w+)\s*=/)?.[1]
   for (const m of statement.matchAll(/\b([A-Z][A-Z_]{3,})\b/g)) {
+    if (m[1] === declared) continue
     if (typeof own[m[1]] === 'string') parts.push(own[m[1]])
     else if (typeof CONSTANTS[m[1]] === 'string') parts.push(CONSTANTS[m[1]])
     else if (typeof closet[m[1]] === 'string') parts.push(closet[m[1]])
@@ -200,6 +216,8 @@ describe('class strings joined without a merge', () => {
       [],
     )
     expect(collisions('bg-card bg-foreground!')).toEqual([])
+    // A background image or size is not the colour.
+    expect(collisions('bg-transparent bg-none bg-cover')).toEqual([])
   })
 
   it('keeps every button and badge variant free of clashes on its own', () => {
@@ -235,10 +253,22 @@ describe('class strings joined without a merge', () => {
     expect(sizeClashes(['h-9 px-4', 'text-base!', 'text-sm'])).toEqual([])
   })
 
-  it('keeps the admin Home and Jobs strings free of clashes (#535)', () => {
-    for (const [name, value] of Object.entries(home)) {
-      expect(collisions(value), name).toEqual([])
+  it('finds the class modules, closetClasses.js among them', () => {
+    const names = Object.keys(MODULES).map((p) => p.split('/').pop())
+    expect(names).toContain('closetClasses.js')
+    expect(names).toContain('shelf-classes.js')
+    expect(names.length).toBeGreaterThan(30)
+  })
+
+  it('keeps every string a class module exports free of clashes (#535, #993)', () => {
+    const bad = []
+    for (const [path, mod] of Object.entries(MODULES)) {
+      for (const [name, value] of Object.entries(mod)) {
+        if (typeof value !== 'string') continue
+        for (const c of collisions(value)) bad.push(`${path} ${name}: ${c}`)
+      }
     }
+    expect(bad).toEqual([])
   })
 
   it('builds no clash by joining a variant with other classes in src', () => {

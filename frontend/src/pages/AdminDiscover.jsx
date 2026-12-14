@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RADAR } from '../components/adminPageClasses.js'
 import { Link, useOutletContext } from 'react-router'
+import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import RateAFew from '../components/RateAFew.jsx'
@@ -344,7 +345,11 @@ export default function AdminDiscover() {
         <p className="muted">{copy.notPersonalised}</p>
       )}
       {message && <p role="status">{message}</p>}
-      {error && state !== 'error' && <p role="alert">{error}</p>}
+      {error && state !== 'error' && (
+        <p className="admin-error" role="alert">
+          {error}
+        </p>
+      )}
       <LoadState
         loading={state === 'loading'}
         failed={state === 'error'}
@@ -365,7 +370,7 @@ export default function AdminDiscover() {
 
       <h2>{copy.picks}</h2>
       {discover && !picks.length ? (
-        <p className="muted">{emptyWords(discover, emptyNote)}</p>
+        <EmptyState title={emptyWords(discover, emptyNote)} />
       ) : (
         <div className={`radar-cards ${RADAR_CARDS}`}>
           {picks.map((row) => (

@@ -32,7 +32,7 @@ describe('Breadcrumb', () => {
     renderTrail()
     for (const name of ['My Shelf', 'Comics']) {
       expect(screen.getByRole('link', { name })).toHaveClass(
-        'max-[700px]:min-h-11',
+        'tap-phone',
         'max-[700px]:inline-flex',
         'max-[700px]:items-center',
       )

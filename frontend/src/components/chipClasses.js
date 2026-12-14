@@ -11,7 +11,7 @@
 // is never emitted.
 
 /** A chip on a phone is 44px high (#276). */
-export const CHIP_TAP = '[@media(max-width:700px)]:min-h-11'
+export const CHIP_TAP = 'tap-phone'
 
 /**
  * A chip that is a plain button or link, with no Button variant under it: the
@@ -25,7 +25,7 @@ export const CHIP_BASE = [
   'cursor-pointer whitespace-nowrap rounded-[999px] border border-border bg-card px-3 py-1 text-muted-foreground',
   '[font-family:inherit] [font-style:inherit] [font-weight:inherit] [font-size:var(--fs-13)] [line-height:1.4]',
   '[&:hover:not([aria-pressed=true],[aria-current])]:border-(--text-3)',
-  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-(--accent)',
+  'focus-ring',
   'aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background',
   'aria-[current]:border-foreground aria-[current]:text-foreground',
   CHIP_TAP,
