@@ -1,0 +1,54 @@
+{
+  "slug": "sheet-pan-harissa-chickpeas-and-carrots",
+  "title": "Sheet-Pan Harissa Chickpeas & Carrots",
+  "summary": "Crisp-edged chickpeas and sweet roasted carrots with a spicy harissa glaze.",
+  "servings": 4,
+  "yieldLabel": "servings",
+  "prepMin": 10,
+  "cookMin": 30,
+  "tags": ["sheet-pan", "vegan", "weeknight"],
+  "ingredients": [
+    {
+      "amount": 2,
+      "unit": "can",
+      "item": "chickpeas",
+      "prep": "15 oz, drained and patted dry"
+    },
+    {
+      "amount": 1,
+      "amountMax": 1.5,
+      "unit": "lb",
+      "item": "carrots",
+      "prep": "cut into thick sticks"
+    },
+    { "amount": 3, "unit": "tbsp", "item": "olive oil" },
+    { "amount": 2, "unit": "tbsp", "item": "harissa paste" },
+    { "amount": 1, "unit": "tsp", "item": "ground cumin" },
+    { "amount": 0.5, "unit": "tsp", "item": "kosher salt" },
+    { "amount": 1, "unit": "whole", "item": "lemon", "prep": "juiced" },
+    {
+      "amount": null,
+      "unit": null,
+      "item": "chopped fresh parsley or cilantro, to finish"
+    }
+  ],
+  "steps": [
+    {
+      "id": "preheat",
+      "text": "Heat the oven to 425°F (220°C) with a rack in the middle."
+    },
+    {
+      "id": "mix",
+      "text": "On a large sheet pan, toss the chickpeas and carrots with the oil, harissa, cumin and salt."
+    },
+    {
+      "id": "roast",
+      "text": "Roast, stirring once halfway, until the carrots are tender and the chickpeas are crisp at the edges.",
+      "timerMin": 30
+    },
+    {
+      "id": "finish",
+      "text": "Squeeze the lemon over the pan and scatter with the herbs. Serve warm."
+    }
+  ]
+}

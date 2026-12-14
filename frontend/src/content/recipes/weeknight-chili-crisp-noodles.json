@@ -1,0 +1,75 @@
+{
+  "slug": "weeknight-chili-crisp-noodles",
+  "title": "Weeknight Chili Crisp Noodles",
+  "summary": "Springy noodles in a garlicky soy and chili crisp sauce, ready in about twenty minutes.",
+  "servings": 2,
+  "yieldLabel": "bowls",
+  "prepMin": 10,
+  "cookMin": 10,
+  "tags": ["noodles", "vegetarian", "weeknight"],
+  "ingredients": [
+    {
+      "group": "Noodles",
+      "amount": 8,
+      "unit": "oz",
+      "item": "wheat noodles",
+      "prep": "dried"
+    },
+    {
+      "group": "Sauce",
+      "amount": 3,
+      "unit": "clove",
+      "item": "garlic",
+      "prep": "minced"
+    },
+    { "group": "Sauce", "amount": 2, "unit": "tbsp", "item": "chili crisp" },
+    { "group": "Sauce", "amount": 2, "unit": "tbsp", "item": "soy sauce" },
+    { "group": "Sauce", "amount": 1, "unit": "tbsp", "item": "rice vinegar" },
+    { "group": "Sauce", "amount": 1, "unit": "tsp", "item": "sugar" },
+    { "group": "Sauce", "amount": 1, "unit": "tbsp", "item": "neutral oil" },
+    {
+      "group": "To finish",
+      "amount": 2,
+      "unit": null,
+      "item": "scallions",
+      "prep": "thinly sliced"
+    },
+    {
+      "group": "To finish",
+      "amount": 1,
+      "unit": "tbsp",
+      "item": "toasted sesame seeds",
+      "scalable": false
+    },
+    {
+      "group": "To finish",
+      "amount": null,
+      "unit": null,
+      "item": "extra chili crisp, to serve",
+      "scalable": false
+    }
+  ],
+  "steps": [
+    {
+      "id": "boil",
+      "text": "Bring a large pot of water to a boil and cook the noodles to the package time. Save a ladle of the cooking water, then drain."
+    },
+    {
+      "id": "sizzle",
+      "text": "Put the garlic and chili crisp in a large bowl. Heat the oil in a small pan until it shimmers, about 1 minute, then pour it over the garlic and chili crisp. It will sizzle."
+    },
+    {
+      "id": "sauce",
+      "text": "Stir the soy sauce, rice vinegar and sugar into the bowl."
+    },
+    {
+      "id": "toss",
+      "text": "Add the hot noodles and a splash of the cooking water. Toss until every strand is glossy."
+    },
+    {
+      "id": "finish",
+      "text": "Top with the scallions and sesame seeds, and serve with extra chili crisp."
+    }
+  ],
+  "notes": ["Add a fried egg on top for a heartier bowl."]
+}
