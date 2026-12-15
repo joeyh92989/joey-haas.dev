@@ -510,3 +510,9 @@ def test_a_recursion_error_while_parsing_is_dropped(monkeypatch):
 
     monkeypatch.setattr("analytics.json.loads", too_deep)
     assert normalise(b"[]") is None
+
+
+def test_the_watched_diary_is_counted_as_its_own_path():
+    """`watched` is reserved, so /shelf/watched is a page, not an item key (#1063)."""
+    assert normalise_path("/shelf/watched") == "/shelf/watched"
+    assert normalise_path("/shelf/watched?x=1") == "/shelf/watched"

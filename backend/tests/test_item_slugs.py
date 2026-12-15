@@ -380,3 +380,9 @@ async def test_bulk_slug_checks_are_one_query_with_the_same_slugs(
     assert len(by_title["Dune"]) == 3 and len(set(by_title["Dune"])) == 3
     assert [s.startswith("dune-") for s in by_title["Dune"]].count(True) == 2
     assert by_title["Arrival"] == ["arrival"] and by_title["Arrival 2"] == ["arrival-2"]
+
+
+def test_a_game_called_watched_does_not_take_the_diary_route():
+    item = uuid.uuid4()
+    slug = item_slugs.unique_slug("Watched", "game", item, lambda c: False)
+    assert slug == f"watched-{item.hex[:6]}"

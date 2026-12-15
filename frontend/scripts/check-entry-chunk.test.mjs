@@ -152,6 +152,7 @@ describe('check-entry-chunk', () => {
     'tasteMatchClasses',
     'tonightClasses',
     'tourClasses',
+    'watchedClasses',
     'wrapUpClasses',
   ]
 

@@ -65,11 +65,19 @@ function Chip({
  *
  * @param {object} props
  * @param {boolean} props.saving
+ * @param {boolean} [props.initialPublic]  The film's state if it is logged
+ *   already; a new film starts public.
  * @param {string | null} props.error  A refused save, in words.
  * @param {() => void} props.onCancel
  * @param {(form: object) => void} props.onSave
  */
-export default function LogForm({ saving, error, onCancel, onSave }) {
+export default function LogForm({
+  saving,
+  error,
+  onCancel,
+  onSave,
+  initialPublic = true,
+}) {
   const uid = useId()
   const formRef = useRef(null)
   const today = ownerDay()
@@ -80,6 +88,8 @@ export default function LogForm({ saving, error, onCancel, onSave }) {
     minutes: '',
     rating: null,
     note: '',
+    isPublic: initialPublic,
+    initialPublic,
   })
   // The form opens with focus on the chosen outcome, so the keyboard carries
   // on from the film just picked.
@@ -190,6 +200,26 @@ export default function LogForm({ saving, error, onCancel, onSave }) {
               onClick={() => form.rating === n && set({ rating: null })}
             >
               {n}
+            </Chip>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className={FIELDSET}>
+        <legend className={LEGEND}>Who can see it</legend>
+        <div className={CHIPS}>
+          {[
+            [true, 'Public'],
+            [false, 'Private'],
+          ].map(([value, label]) => (
+            <Chip
+              key={label}
+              name={`${uid}-public`}
+              value={label}
+              checked={form.isPublic === value}
+              onChange={() => set({ isPublic: value })}
+            >
+              {label}
             </Chip>
           ))}
         </div>

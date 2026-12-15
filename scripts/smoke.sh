@@ -120,6 +120,8 @@ lists_title="$(curl -s -m 90 "$SITE_URL/shelf/lists" | grep -o '<title>[^<]*</ti
 check_equals "GET /shelf/lists has its own prerendered title" "$lists_title" "<title>Lists · My Shelf</title>"
 taste_title="$(curl -s -m 90 "$SITE_URL/shelf/taste" | grep -o '<title>[^<]*</title>')"
 check_equals "GET /shelf/taste has its own prerendered title" "$taste_title" "<title>Taste Match · My Shelf</title>"
+watched_title="$(curl -s -m 90 "$SITE_URL/shelf/watched" | grep -o '<title>[^<]*</title>')"
+check_equals "GET /shelf/watched has its own prerendered title" "$watched_title" "<title>Watched · My Shelf</title>"
 # IndieWeb identity (#866): parsers that run no JS read the served HTML, so
 # the h-card and the rel="me" links must be in the prerendered file itself.
 home_html="$(curl -s -m 90 "$SITE_URL/")"
@@ -318,7 +320,7 @@ check_equals "GET /api/public/lists unauthenticated" "$lists_status" "200"
 # fails inside the `if` and reads as a pass.
 # Keys only (a trailing colon): a value can be the same word, e.g. the comic
 # tag group "based_on".
-PRIVATE_KEYS='"(notes|note|owned_format|is_public|source_metadata|similar_games|external_source|external_id|cart_id|format_source|region|acquired_at|pinned_at|store_listings|physical_editions|catalogue_[a-z_]*|price|snapshot|format_route|listing_ids|batch_id|based_on|reason_source|store_lines|hypes|ranked_by|model_note|based_on_titles|buyable|recommendation[a-z_]*)"[[:space:]]*:'
+PRIVATE_KEYS='"(notes|note|owned_format|is_public|source_metadata|similar_games|external_source|external_id|cart_id|format_source|region|acquired_at|pinned_at|store_listings|physical_editions|catalogue_[a-z_]*|price|snapshot|format_route|listing_ids|batch_id|based_on|reason_source|store_lines|hypes|ranked_by|model_note|based_on_titles|buyable|where_watched|where|minutes_in|seen_before|tmdb_id|recommendation[a-z_]*)"[[:space:]]*:'
 
 # The play journal (migration 0007): the diary is public games only and
 # never the note; the journal itself is admin only. curl sends no Origin, so
@@ -332,6 +334,22 @@ if printf '%s' "$diary_body" | grep -qE "$PRIVATE_KEYS"; then
   report_fail "public diary exposes no private fields" "found a private key"
 else
   report_pass "public diary exposes no private fields" "no note"
+fi
+# The public Watched diary: title, year, poster, rating and date only. Where I
+# watched, the note and the log's ids stay private. item_id is not in
+# PRIVATE_KEYS (the diary route above returns it), so it is checked here.
+check_equals "GET /api/public/watched" \
+  "$(http_status "$API_URL/api/public/watched")" "200"
+watched_body="$(curl -s -m 90 "$API_URL/api/public/watched")"
+if printf '%s' "$watched_body" | jq -e '(.entries | type) == "array"' > /dev/null 2>&1; then
+  report_pass "public watched has an entries array" "array"
+else
+  report_fail "public watched has an entries array" "got '${watched_body:0:80}'"
+fi
+if printf '%s' "$watched_body" | grep -qE "$PRIVATE_KEYS|\"item_id\"[[:space:]]*:"; then
+  report_fail "public watched exposes no private fields" "found a private key"
+else
+  report_pass "public watched exposes no private fields" "no where_watched/note"
 fi
 check_equals "POST /api/items/{id}/sessions unauthenticated" \
   "$(curl -s -o /dev/null -w '%{http_code}' -m 90 -X POST -H 'Content-Type: application/json' -d '{}' "$API_URL/api/items/00000000-0000-4000-8000-000000000000/sessions")" "401"

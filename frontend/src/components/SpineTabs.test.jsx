@@ -38,6 +38,7 @@ describe('SpineTabs', () => {
       [
         'Games',
         'Lists',
+        'Watched',
         'What’s next',
         'Year in review',
         'Taste Match',
@@ -51,6 +52,16 @@ describe('SpineTabs', () => {
     renderTabs({ games: false })
     expect(screen.queryByRole('link', { name: 'Games' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Taste Match' })).toBeNull()
+  })
+
+  it('always shows Watched, after Lists, linking to the diary', () => {
+    renderTabs({ games: false, lists: true })
+    const names = screen.getAllByRole('link').map((link) => link.textContent)
+    expect(names.indexOf('Watched')).toBe(names.indexOf('Lists') + 1)
+    expect(screen.getByRole('link', { name: 'Watched' })).toHaveAttribute(
+      'href',
+      '/shelf/watched',
+    )
   })
 
   it('shows Comics when told to', () => {
