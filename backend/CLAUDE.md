@@ -274,6 +274,19 @@ only while its item is public. Admin routes stay keyed by id.
   `closet.clearly_out_of_season` at the band's warmest low (shorts and linen in a cold band); the top-level
   `fills` is any match's. `top_stage` is the insights shape or null (no rule cut anything).
   Matches are ordered by count desc, occasion, band.
+- **Trip capsule solver** (#845, `closet_trip.py`, pure, in `PURE_MODULES`, no routes yet):
+  `plan_trip(pieces, days, laundry_every=None)` returns a `TripPlan` (capsule of `CapsuleItem`s
+  with the days each covers, a `DayPlan` per day, and `gaps` as `(day, slot)` pairs). Inputs
+  are neutral (D4): each piece loses `last_worn`, `wears_30` and `in_hamper`, transient pieces
+  are dropped, and each day is a `Request` with repeat rules off plus a typed `WeatherRead`, so
+  home history cannot change a trip. Pools come from `closet.slot_pool` (relaxation included)
+  and are ranked as `candidates` ranks them (a test pins the parity). Bottom, shoes, mid and
+  outer are chosen by greedy set cover in that order: most uncovered days, then tagged, then higher
+  summed score over them, `name.lower()`, id. Tops go one per day (days in date order);
+  with `laundry_every=N` a packed top is reused once N days have passed (10 days, N=4 packs 4),
+  and a short closet repeats its least recently used top rather than failing. A slot no piece
+  fills on a day is a named gap; other days still plan. Deterministic, writes nothing, never
+  touches `make_plan`, the stores or `garments.status`.
 - **Insights** (#839, `closet_insights_routes.py`, `closet_insights_schemas.py`): admin-only
   `GET /api/closet/insights?window=30|90` (any other value 422), read-only, no model call.
   Active means `status = active` (`packed` is out, as `counts` keeps it apart). Price is

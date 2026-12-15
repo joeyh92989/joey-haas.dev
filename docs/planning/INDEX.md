@@ -109,6 +109,12 @@
 | 2026-12-14 | [Closet fit check: show the product photo, American wording (#1136, epic #812)](2026-12-14-closet-fit-check-thumb-plan.md) | plan | done | #1136 | #812 |
 | 2026-12-14 | [Closet fit check: Paste a link in Match this (#844, epic #812)](2026-12-14-closet-fit-check-ui-plan.md) | plan | done | #844 | #812 |
 
+### Epic #814
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-14 | [Closet packing: capsule solver (#845, epic #814)](2026-12-14-closet-capsule-solver-plan.md) | plan | done | #845 | #814 |
+
 ### Epic #820
 
 | Date | Title | Type | Status | Issue | Epic |
