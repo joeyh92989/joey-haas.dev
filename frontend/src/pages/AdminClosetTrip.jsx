@@ -68,8 +68,22 @@ export default function AdminClosetTrip() {
   const [planning, setPlanning] = useState(false)
   const [message, setMessage] = useState('')
   const [target, setTarget] = useState(null)
-  // The newest tick's number: only its response may replace the trip.
-  const tickSeq = useRef(0)
+  // Counts every write that replaces the trip (a tick, a plan, a swap): a
+  // response commits only while its own number is still the newest.
+  const epoch = useRef(0)
+  // The trip as last drawn, so a tick reads the value its click found.
+  const tripRef = useRef(null)
+  // Ticks go to the server one at a time, in the order made.
+  const queue = useRef(Promise.resolve())
+  // Per garment: the newest tick's number, the value the server last held
+  // and how many of its ticks are still in flight.
+  const ticks = useRef(new Map())
+
+  /** Replace the trip, keeping the ref in step. */
+  const show = useCallback((next) => {
+    tripRef.current = typeof next === 'function' ? next(tripRef.current) : next
+    setTrip(tripRef.current)
+  }, [])
 
   useEffect(() => {
     if (!UUID.test(id)) return undefined
@@ -80,7 +94,7 @@ export default function AdminClosetTrip() {
     })
       .then((body) => {
         if (controller.signal.aborted) return
-        setTrip(body)
+        show(body)
         setPhase('ready')
       })
       .catch((failure) => {
@@ -93,38 +107,52 @@ export default function AdminClosetTrip() {
         }
       })
     return () => controller.abort()
-  }, [id, attempt])
+  }, [id, attempt, show])
 
   const runPlan = useCallback(async () => {
+    if (planning) return
     setPlanning(true)
     setMessage('')
     const result = await plan(id)
     setPlanning(false)
-    if (result.ok && result.trip) setTrip(result.trip)
-    else if (result.status === 401 || result.status === 403) setEnded(true)
+    if (result.ok && result.trip) {
+      epoch.current += 1
+      show(result.trip)
+    } else if (result.status === 401 || result.status === 403) setEnded(true)
     else setMessage(result.detail ?? words.planFailed)
-  }, [id])
+  }, [id, planning, show])
 
   const tick = useCallback(
-    async (garmentId, checked) => {
-      tickSeq.current += 1
-      const seq = tickSeq.current
-      const before = checkedOf(trip, garmentId)
+    (garmentId, checked) => {
+      epoch.current += 1
+      const seq = epoch.current
+      const held = ticks.current.get(garmentId) ?? { pending: 0, base: null }
+      if (held.pending === 0)
+        held.base = checkedOf(tripRef.current, garmentId) ?? !checked
+      held.pending += 1
+      held.latest = seq
+      ticks.current.set(garmentId, held)
       setMessage('')
-      setTrip((current) => withChecked(current, garmentId, checked))
-      const result = await setChecked(id, garmentId, checked)
-      if (result.ok && result.trip) {
-        if (seq === tickSeq.current) setTrip(result.trip)
-        return
-      }
-      if (result.status === 401 || result.status === 403) {
-        setEnded(true)
-        return
-      }
-      setTrip((current) => withChecked(current, garmentId, before ?? !checked))
-      setMessage(words.tickFailed)
+      show((current) => withChecked(current, garmentId, checked))
+      queue.current = queue.current.then(async () => {
+        const result = await setChecked(id, garmentId, checked)
+        held.pending -= 1
+        if (result.ok && result.trip) {
+          held.base = checked
+          if (seq === epoch.current) show(result.trip)
+          return
+        }
+        if (result.status === 401 || result.status === 403) {
+          setEnded(true)
+          return
+        }
+        if (held.latest === seq) {
+          show((current) => withChecked(current, garmentId, held.base))
+          setMessage(words.tickFailed)
+        }
+      })
     },
-    [id, trip],
+    [id, show],
   )
 
   const title = trip?.name ?? copy.tripTitle
@@ -204,7 +232,11 @@ export default function AdminClosetTrip() {
         <EmptyState
           title={words.unplannedTitle}
           line={words.unplannedLine}
-          action={{ label: words.planAction, onClick: runPlan }}
+          action={{
+            label: planning ? words.planning : words.planAction,
+            onClick: runPlan,
+            disabled: planning,
+          }}
         />
       ) : (
         <>
@@ -229,7 +261,9 @@ export default function AdminClosetTrip() {
                 key={key}
                 type="button"
                 role="tab"
-                className={`${chipBtn} aria-selected:border-foreground aria-selected:bg-card aria-selected:font-medium aria-selected:text-foreground`}
+                id={`trip-tab-${key}`}
+                aria-controls="trip-panel"
+                className={`${chipBtn} aria-selected:border-foreground aria-selected:bg-card aria-selected:font-medium aria-selected:text-foreground aria-selected:after:block`}
                 aria-selected={tab === key}
                 onClick={() => setTab(key)}
               >
@@ -237,7 +271,11 @@ export default function AdminClosetTrip() {
               </button>
             ))}
           </div>
-          <div role="tabpanel">
+          <div
+            role="tabpanel"
+            id="trip-panel"
+            aria-labelledby={`trip-tab-${tab}`}
+          >
             {tab === 'packing' ? (
               <ClosetTripPacking packing={trip.packing} onTick={tick} />
             ) : (
@@ -251,7 +289,8 @@ export default function AdminClosetTrip() {
         target={target}
         onClose={() => setTarget(null)}
         onSaved={(next) => {
-          setTrip(next)
+          epoch.current += 1
+          show(next)
           setTarget(null)
         }}
         onEnded={() => {

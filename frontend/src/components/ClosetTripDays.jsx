@@ -66,7 +66,7 @@ function DayCard({ plan, onSwap }) {
   return (
     <li className={`${closetCard} grid gap-2 py-3`} aria-label={dayLabel}>
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4">
-        <h3 className="m-0 font-display text-lg font-medium">{dayLabel}</h3>
+        <h2 className="m-0 font-display text-lg font-medium">{dayLabel}</h2>
         <span className="text-[0.875rem]">
           {OCCASION_LABELS[plan.occasion] ?? plan.occasion}
         </span>

@@ -220,6 +220,58 @@ describe('AdminClosetTrip', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(true)
   })
 
+  it('sends one plan request while planning and disables the button', async () => {
+    const pending = []
+    const calls = stub({
+      [`GET /trips/${ID}`]: () =>
+        json(
+          trip({
+            planned: false,
+            packed_count: 0,
+            packing: [],
+            day_plans: [],
+            gap_count: 0,
+          }),
+        ),
+      [`POST /trips/${ID}/plan`]: () =>
+        new Promise((resolve) => pending.push(resolve)),
+    })
+    renderAt()
+    const button = await screen.findByRole('button', { name: copy.planAction })
+    await userEvent.click(button)
+    const busy = await screen.findByRole('button', { name: copy.planning })
+    expect(busy).toBeDisabled()
+    await userEvent.click(busy)
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+    await act(async () => pending[0](json(trip())))
+  })
+
+  it('ties each tab to the panel and the panel to its tab', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+    renderAt()
+    const tab = await screen.findByRole('tab', { name: copy.packingTab })
+    const panel = screen.getByRole('tabpanel')
+    expect(tab).toHaveAttribute('aria-controls', panel.id)
+    expect(panel).toHaveAttribute('aria-labelledby', tab.id)
+    await userEvent.click(screen.getByRole('tab', { name: copy.daysTab }))
+    expect(screen.getByRole('tabpanel')).toHaveAttribute(
+      'aria-labelledby',
+      screen.getByRole('tab', { name: copy.daysTab }).id,
+    )
+  })
+
+  it('the day cards are level-2 headings under the page title', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+    renderAt()
+    await userEvent.click(
+      await screen.findByRole('tab', { name: copy.daysTab }),
+    )
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Mon, Mar 1' }),
+    ).toBeInTheDocument()
+  })
+
   it('re-plans and replaces the trip with the response', async () => {
     stub({
       [`GET /trips/${ID}`]: () => json(trip({ stale: true })),
@@ -288,6 +340,25 @@ describe('AdminClosetTrip', () => {
       expect(screen.getByText('0 of 3 checked')).toBeInTheDocument()
     })
 
+    it('sends ticks one at a time, in the order made', async () => {
+      const pending = []
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: (call) =>
+          new Promise((resolve) => pending.push({ call, resolve })),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('checkbox', { name: /Piece 1/ }),
+      )
+      await userEvent.click(screen.getByRole('checkbox', { name: /Piece 2/ }))
+      await waitFor(() => expect(pending).toHaveLength(1))
+      expect(pending[0].call.body.garment_id).toBe('g1')
+      await act(async () => pending[0].resolve(json(trip())))
+      await waitFor(() => expect(pending).toHaveLength(2))
+      expect(pending[1].call.body.garment_id).toBe('g2')
+    })
+
     it('a failure rolls back only its own tick', async () => {
       const pending = []
       stub({
@@ -300,13 +371,12 @@ describe('AdminClosetTrip', () => {
       const two = screen.getByRole('checkbox', { name: /Piece 2/ })
       await userEvent.click(one)
       await userEvent.click(two)
-      await waitFor(() => expect(pending).toHaveLength(2))
-      // The first fails; the second succeeds with a trip holding only its tick.
+      await waitFor(() => expect(pending).toHaveLength(1))
       await act(async () => pending[0].resolve(json({}, 500)))
-      // Before the second answers, only the first is rolled back.
       expect(one).not.toBeChecked()
       expect(two).toBeChecked()
       expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
+      await waitFor(() => expect(pending).toHaveLength(2))
       await act(async () =>
         pending[1].resolve(
           json(
@@ -325,6 +395,72 @@ describe('AdminClosetTrip', () => {
       expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
     })
 
+    it('check then uncheck, both failing, ends as the server had it', async () => {
+      const pending = []
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: (call) =>
+          new Promise((resolve) => pending.push({ call, resolve })),
+      })
+      renderAt()
+      const one = await screen.findByRole('checkbox', { name: /Piece 1/ })
+      await userEvent.click(one)
+      await userEvent.click(one)
+      expect(one).not.toBeChecked()
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await act(async () => pending[0].resolve(json({}, 500)))
+      await waitFor(() => expect(pending).toHaveLength(2))
+      await act(async () => pending[1].resolve(json({}, 500)))
+      expect(one).not.toBeChecked()
+      expect(screen.getByText('0 of 3 checked')).toBeInTheDocument()
+    })
+
+    it('a late tick response does not undo a swap saved meanwhile', async () => {
+      const pending = []
+      const swapped = trip()
+      swapped.day_plans[0].outfit[0] = {
+        ...swapped.day_plans[0].outfit[0],
+        id: 'p1',
+        name: 'Pool one',
+        swapped: true,
+      }
+      stub({
+        [`GET /trips/${ID}/pool`]: () =>
+          json([
+            {
+              id: 'p1',
+              name: 'Pool one',
+              image: null,
+              primary_hex: null,
+              available: true,
+            },
+          ]),
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/swaps`]: () => json(swapped),
+        [`PUT /trips/${ID}/checked`]: (call) =>
+          new Promise((resolve) => pending.push({ call, resolve })),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('checkbox', { name: /Piece 1/ }),
+      )
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await userEvent.click(screen.getByRole('tab', { name: copy.daysTab }))
+      const first = within(screen.getAllByRole('listitem', { name: /Mar/ })[0])
+      await userEvent.click(
+        first.getByRole('button', { name: copy.swapSlot('Top', 'Mon, Mar 1') }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(
+        await within(dialog).findByRole('button', { name: /Pool one/ }),
+      )
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(screen.getByText('Pool one')).toBeInTheDocument()
+      // The tick answers late, with a trip from before the swap.
+      await act(async () => pending[0].resolve(json(trip({ checked_count: 1 }))))
+      expect(screen.getByText('Pool one')).toBeInTheDocument()
+    })
+
     it('a 401 on a tick ends the page', async () => {
       stub({
         [`GET /trips/${ID}`]: () => json(trip()),
@@ -338,7 +474,7 @@ describe('AdminClosetTrip', () => {
       expect(screen.queryByRole('checkbox')).toBeNull()
     })
 
-    it('with overlapping ticks only the latest response commits', async () => {
+    it('with overlapping ticks the last response carries both', async () => {
       const pending = []
       stub({
         [`GET /trips/${ID}`]: () => json(trip()),
@@ -350,19 +486,7 @@ describe('AdminClosetTrip', () => {
       const two = screen.getByRole('checkbox', { name: /Piece 2/ })
       await userEvent.click(one)
       await userEvent.click(two)
-      await waitFor(() => expect(pending).toHaveLength(2))
-      const both = trip({
-        checked_count: 2,
-        packing: [
-          {
-            slot: 'top',
-            items: [piece(1, { checked: true }), piece(2, { checked: true })],
-          },
-          { slot: 'shoes', items: [piece(3)] },
-        ],
-      })
-      // The latest answers first; the older, stale response arrives after it.
-      await act(async () => pending[1].resolve(json(both)))
+      await waitFor(() => expect(pending).toHaveLength(1))
       await act(async () =>
         pending[0].resolve(
           json(
@@ -370,6 +494,28 @@ describe('AdminClosetTrip', () => {
               checked_count: 1,
               packing: [
                 { slot: 'top', items: [piece(1, { checked: true }), piece(2)] },
+                { slot: 'shoes', items: [piece(3)] },
+              ],
+            }),
+          ),
+        ),
+      )
+      // The older response is not applied over the newer tick.
+      expect(two).toBeChecked()
+      await waitFor(() => expect(pending).toHaveLength(2))
+      await act(async () =>
+        pending[1].resolve(
+          json(
+            trip({
+              checked_count: 2,
+              packing: [
+                {
+                  slot: 'top',
+                  items: [
+                    piece(1, { checked: true }),
+                    piece(2, { checked: true }),
+                  ],
+                },
                 { slot: 'shoes', items: [piece(3)] },
               ],
             }),

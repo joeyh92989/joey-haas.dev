@@ -26,6 +26,7 @@ const ROUTES = [
   '/admin/closet/trips',
   '/admin/closet/trips/new',
   `/admin/closet/trips/${TRIP_ID}`,
+  `/admin/closet/trips/${TRIP_ID}/edit`,
 ]
 const THEMES = ['dark', 'light']
 const GATED = ['serious', 'critical']
