@@ -20,6 +20,7 @@ const ROUTES = [
   '/admin/closet/review',
   '/admin/closet/insights',
   '/admin/closet/profile',
+  '/admin/closet/history',
   '/admin/closet/add',
   '/admin/closet/a',
 ]
@@ -572,14 +573,15 @@ for (const size of [WIDTHS[0], WIDTHS[1]]) {
   test(`Week: the Closet strip scrolls to the current segment at ${size.width}px`, async ({
     page,
   }) => {
-    // Profile is the last segment: the strip has to scroll to show it.
+    // Profile is behind More, the last segment: More is current there, and
+    // the strip has to scroll to show it.
     await open(page, '/admin/closet/profile', size)
     const nav = page.getByRole('navigation', { name: 'Closet pages' })
     await expect(nav).toBeVisible()
     const info = await nav.evaluate((strip) => {
       const box = strip.getBoundingClientRect()
       const links = [...strip.querySelectorAll('a, button')]
-      const current = strip.querySelector('[aria-current="page"]')
+      const current = strip.querySelector('[aria-current]')
       const at = current.getBoundingClientRect()
       return {
         scrolls: strip.scrollWidth > strip.clientWidth,
@@ -594,7 +596,7 @@ for (const size of [WIDTHS[0], WIDTHS[1]]) {
     })
     expect(info.count).toBeGreaterThanOrEqual(6)
     expect(info.overflowX).toMatch(/auto|scroll/)
-    expect(info.current).toContain('Profile')
+    expect(info.current).toContain('More')
     expect(info.visible).toBe(true)
     expect(info.short).toEqual([])
     // At the narrowest width the strip really scrolls, and the page does not.

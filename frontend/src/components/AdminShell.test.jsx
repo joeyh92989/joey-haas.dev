@@ -91,7 +91,15 @@ describe('AdminShell on a desktop', () => {
       within(list)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Today', 'Week', 'Closet', 'Add', 'Review', 'Profile'])
+    ).toEqual([
+      'Today',
+      'Week',
+      'Closet',
+      'Add',
+      'Review',
+      'Profile',
+      'History',
+    ])
     expect(within(list).getByRole('link', { name: 'Week' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -294,33 +302,35 @@ describe('AdminShell on a phone', () => {
     ).toEqual(['Analytics', 'Jobs', 'Submissions'])
   })
 
-  it('marks only Profile among the segments on the profile page', () => {
+  it('marks More, not Closet, on the profile page', () => {
     renderAt('/admin/closet/profile')
     const sub = screen.getByRole('navigation', { name: 'Closet pages' })
-    expect(within(sub).getByRole('link', { name: 'Profile' })).toHaveAttribute(
+    expect(within(sub).getByRole('button', { name: 'More' })).toHaveAttribute(
       'aria-current',
-      'page',
+      'true',
     )
     expect(
       within(sub).getByRole('link', { name: 'Closet' }),
     ).not.toHaveAttribute('aria-current')
   })
 
-  it('lists Week after Today', () => {
+  it('lists Week after Today and puts Profile and History behind More', () => {
     renderAt('/admin/closet/week')
     const sub = screen.getByRole('navigation', { name: 'Closet pages' })
-    expect([...sub.querySelectorAll('a')].map((el) => el.textContent)).toEqual([
-      'Today',
-      'Week',
-      'Closet',
-      'Add',
-      'Review',
-      'Profile',
-    ])
+    expect(
+      [...sub.querySelectorAll('a, button')].map((el) => el.textContent),
+    ).toEqual(['Today', 'Week', 'Closet', 'Add', 'Review', 'More'])
     expect(within(sub).getByRole('link', { name: 'Week' })).toHaveAttribute(
       'aria-current',
       'page',
     )
+    fireEvent.click(within(sub).getByRole('button', { name: 'More' }))
+    const sheet = screen.getByRole('dialog', { name: 'More' })
+    expect(
+      within(sheet)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Profile', 'History'])
   })
 
   describe('when the segments overflow', () => {

@@ -722,7 +722,7 @@ check_equals "GET /admin/closet/profile (deep link)" \
   "$(http_status "$SITE_URL/admin/closet/profile")" "200"
 # The prerendered admin heads sit at the slash form (no rewrite rule), each
 # a noindex copy of the shell.
-for closet_path in /admin/closet/ /admin/closet/profile/ /admin/closet/today/ /admin/closet/week/ /admin/closet/review/; do
+for closet_path in /admin/closet/ /admin/closet/profile/ /admin/closet/history/ /admin/closet/today/ /admin/closet/week/ /admin/closet/review/; do
   if curl -s -m 90 "$SITE_URL$closet_path" | grep -q 'name="robots" content="noindex"'; then
     report_pass "GET $closet_path is noindex" "prerendered admin head"
   else
