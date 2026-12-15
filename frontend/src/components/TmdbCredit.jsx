@@ -18,7 +18,7 @@ export const TMDB_URL = 'https://www.themoviedb.org'
 export default function TmdbCredit({ className = '' }) {
   return (
     <p
-      className={`tmdb-credit ${SOURCE_LINE} [&_a]:inline-block [&_a]:py-1 ${className}`.trim()}
+      className={`tmdb-credit ${SOURCE_LINE} [&_a]:inline-flex [&_a]:items-center [&_a]:py-1 [&_a]:tap-phone ${className}`.trim()}
     >
       <a href={TMDB_URL} rel="noreferrer noopener" target="_blank">
         {TMDB_CREDIT}

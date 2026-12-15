@@ -9,7 +9,8 @@ import { HOME_PANEL, HOME_PANEL_HEAD } from './adminHomeClasses.js'
 export const WRAP = 'max-w-[45rem]'
 
 /** The gap between the two step panels. */
-export const STEPS = 'grid gap-4'
+// `section + section` in base.css adds 2rem; the grid's gap is the whole space.
+export const STEPS = 'grid gap-4 [&>section]:mt-0'
 
 /** A step's header: the title and the "1 of 2" mono count. */
 export const STEP_COUNT = 'font-mono text-xs text-muted-foreground'
@@ -47,7 +48,7 @@ export const MONO = 'font-mono text-xs text-muted-foreground'
 
 /** A poster, or a letter where there is none (decorative). */
 const POSTER =
-  'grid flex-none aspect-[2/3] place-items-center overflow-hidden rounded-xs border border-line-card bg-secondary font-heading text-sm text-muted-foreground [&_img]:size-full [&_img]:object-cover'
+  'grid flex-none self-start aspect-[2/3] place-items-center overflow-hidden rounded-xs border border-line-card bg-secondary font-heading text-sm text-muted-foreground [&_img]:size-full [&_img]:object-cover'
 export const POSTER_SM = `${POSTER} w-8`
 export const POSTER_MD = `${POSTER} w-11`
 
