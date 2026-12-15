@@ -105,13 +105,27 @@ only while its item is public. Admin routes stay keyed by id.
   the look is deleted; consumers must tolerate both. A look's occasion and bike are tags, not limits.
 - **Plan writers vs a concurrent Wore this (#1123).** Wore this marks today's row worn
   under `wore_lock(day)`, not `job_lock`, so every other writer of a plan row either holds
-  the row `FOR UPDATE` (swap, pin and apply-a-look do) or uses `store(skip_worn=True)`: the week planner, `follow_on` with
-  a snapshot, and `GET /today`'s unpin path (which also deletes a stale row only with a
+  the row `FOR UPDATE` (swap, pin and apply-a-look do) or uses `store(skip_worn=True)`: the week planner, `follow_on`
+  (with or without a snapshot; its pin notes go through `_rewrite`, which re-reads the row
+  locked), and `GET /today`'s unpin path (which also deletes a stale row only with a
   state guard and serves the row a wore left). The queue drain reads each row
   `FOR UPDATE` before and after its model call and rolls back on every early `continue`.
-  Left as is: `follow_on` without a snapshot and `_weather_check` touch only days after
-  today, so they can race a wore only across midnight. `PATCH /profile` takes no lock: it
+  Left as is: `_weather_check` only, which touches days after today and so can race a wore
+  only across midnight. `PATCH /profile` takes no lock: it
   writes no plan row, and every reader acts on one read of the pattern.
+- **Backfill and undo a past wear (#833).** `POST /wore` takes an optional `day` (today
+  unless named; 422 after today or before today - 14, before any lock, one `today()` per
+  request). Today keeps the old path: `require_active`, `wore_lock`, no `job_lock`, no
+  `follow_on`, `moved: []`. A past day checks only that each garment exists and has a
+  category (any status), takes `wore_lock(day)` then `job_lock` without waiting (409
+  "Planning is already running", re-checked inside `wore_lock`), and runs `follow_on` from the
+  worn day (an in-memory `ProjectedDay`) through `today + 14` (always past the planning week's end); the
+  answer is `{worn, moved}`. `DELETE /wore/{day}` (same window, 204, `response_model=None`)
+  takes `wore_lock(day)` only: it deletes the day's outfits and wears and returns worn plan
+  rows to `projected` with a new body without `worn_garments` (a template row whose queue is
+  `none` goes back to `waiting`). No `follow_on`, so an undo never 409s; a pin note a backfill
+  wrote can linger until the next `follow_on` or week job. A stale (laundry) day that repeats
+  a backfilled piece is left alone, as `follow_on` always does.
 - **Review's flags are data; the model only comments.** The cull is
   `closet.flags_for` / `closet.deck` (pure): unworn, condition, rare,
   duplicate, and out of season only while a season turn is open, each

@@ -337,9 +337,11 @@ class CandidatesOut(BaseModel):
 
 
 class WoreOut(BaseModel):
-    """`POST /wore`."""
+    """`POST /wore`. `moved` is the later days a past-day wear planned again
+    (`[]` for today)."""
 
     worn: WornOut | None
+    moved: list[date]
 
 
 class PlanRunOut(BaseModel):

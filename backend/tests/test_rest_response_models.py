@@ -30,6 +30,7 @@ NO_JSON_MODEL = {
     ("delete", "/api/items/{item_id}/sessions/{session_id}"): "204",
     ("delete", "/api/lists/{list_id}"): "204",
     ("delete", "/api/closet/days/{day}"): "204",
+    ("delete", "/api/closet/wore/{day}"): "204",
     ("delete", "/api/closet/feedback/{feedback_id}"): "204",
     ("delete", "/api/closet/garments/{garment_id}"): "204",
     ("delete", "/api/closet/looks/{look_id}"): "204",
