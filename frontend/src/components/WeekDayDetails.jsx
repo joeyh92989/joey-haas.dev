@@ -32,12 +32,14 @@ import {
 } from './closetClasses.js'
 import OutfitBoard from './OutfitBoard.jsx'
 import OutfitRows from './OutfitRows.jsx'
+import SaveLookSheet from './SaveLookSheet.jsx'
 import SwapSheet from './SwapSheet.jsx'
 import WeekDayControls, { WeekAnswers } from './WeekDayControls.jsx'
 import WeatherStrip from './WeatherStrip.jsx'
 
 const copy = adminCopy.closetWeek
 const funnelCopy = adminCopy.closetToday.funnel
+const lookCopy = adminCopy.closetLooks
 
 /** How the day was ranked, in one line (the funnel's lead-in). */
 function rankedLine(plan) {
@@ -144,6 +146,9 @@ export default function WeekDayDetails({
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState('')
   const [swapSlot, setSwapSlot] = useState(null)
+  // Save this look (#836): the sheet, and the name of the look it saved.
+  const [saveOpen, setSaveOpen] = useState(false)
+  const [savedName, setSavedName] = useState(null)
   const plan = entry.plan
   const target = woreTarget(entry, today)
   const isToday = entry.day === today
@@ -227,6 +232,10 @@ export default function WeekDayDetails({
   }
 
   const worn = entry.state === 'worn'
+  // Save this look: what the row shows (what was worn on a worn day), for a
+  // worn day or one from today on.
+  const tiles = shownTiles(entry)
+  const savable = tiles.length > 0 && (worn || entry.day >= today)
   const alternatives = plan.alternatives ?? []
   return (
     <>
@@ -313,6 +322,42 @@ export default function WeekDayDetails({
             </li>
           ))}
         </ul>
+      )}
+      {savable && (
+        <div className={`today-acts ${TODAY_ACTS}`}>
+          <button
+            type="button"
+            className={`${btn('ghost', 'sm')} ${ROW_BTN}`}
+            disabled={busyAll}
+            onClick={() => setSaveOpen(true)}
+          >
+            {lookCopy.save}
+          </button>
+        </div>
+      )}
+      {savable && (
+        <>
+          <SaveLookSheet
+            open={saveOpen}
+            tiles={tiles}
+            entry={entry}
+            onClose={() => setSaveOpen(false)}
+            onSaved={(look) => {
+              setSaveOpen(false)
+              setSavedName(look.name)
+            }}
+          />
+          <p role="status" className={savedName ? WEEK_NOTE : 'sr-only'}>
+            {savedName && (
+              <>
+                {lookCopy.saved(savedName)}{' '}
+                <Link to="/admin/closet/looks" className="underline">
+                  {lookCopy.seeLooks}
+                </Link>
+              </>
+            )}
+          </p>
+        </>
       )}
       {target && (
         <div className={`today-acts ${TODAY_ACTS}`}>
