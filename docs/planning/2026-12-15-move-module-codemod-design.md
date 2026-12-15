@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: 1159
 issue: 1099
 epic: 961
 kind: feature
@@ -57,3 +58,8 @@ Any real module move (story 8 onwards). No change to the app's runtime code.
 
 Plan gate: not run (weekly budget 12%, no ADR). Final review: not run (weekly budget 12%; test and tooling only,
 not high-risk).
+
+Opus whole-branch review: approve with fixes. Accepted and fixed: shadowing preflight (`comics.py` vs a new
+`comics/` package), the `write("comics.json")` case under `old=comics`, warnings for unrewritten string
+references, relative imports and odd literals, UTF-8/newline handling, pyright-table anchoring, the
+`is_file()` purity check, and more unit tests. Noted: the real metadata holds 42 tables (the spike said 37).
