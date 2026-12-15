@@ -164,7 +164,7 @@ def _chosen_size(candidate: dict[str, Any], size: str | None) -> str | None:
     sizes = [s["size"] for s in candidate["sizes"] if s.get("size")]
     if size:
         if size not in sizes:
-            raise AttachRefused(422, "That size is not one this colour comes in")
+            raise AttachRefused(422, "That size is not one this color comes in")
         return size
     return sizes[0] if len(sizes) == 1 else None
 

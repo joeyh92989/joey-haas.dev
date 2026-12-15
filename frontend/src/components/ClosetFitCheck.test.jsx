@@ -420,6 +420,19 @@ describe('ClosetFitCheck colour chips', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows the photo when a no_photo answer still carries one', async () => {
+    const user = userEvent.setup()
+    stub(json(READ), json({ ...NO_PHOTO, colour: 'olive', photo: PHOTO }))
+    render(<ClosetFitCheck />)
+    await check(user)
+    await screen.findByRole('heading', { name: copy.question })
+    await user.click(screen.getByRole('button', { name: 'Olive' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_PHOTO.message)
+    const img = document.querySelector('img[alt=""]')
+    expect(img).not.toBeNull()
+    expect(img).toHaveAttribute('src', PHOTO)
+  })
+
   it('keeps the header and chips on no_photo and shows the message', async () => {
     const user = userEvent.setup()
     const noPhoto = { ...NO_PHOTO, colour: 'olive' }
