@@ -24,6 +24,7 @@ NO_MODEL = {
     ("delete", "/api/closet/feedback/{feedback_id}"),
     ("delete", "/api/closet/days/{day}"),
     ("delete", "/api/closet/looks/{look_id}"),
+    ("delete", "/api/closet/wore/{day}"),
 }
 
 GARMENT_KEYS = {
@@ -73,7 +74,8 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # POST /laundry/undo.
     # + saved looks (#835): GET, POST /looks, GET, PATCH, DELETE /looks/{id}.
     # The apply route (POST /plans/{day}/look) is counted: 53.
-    assert seen == 53
+    # + undo a past wear (#833): DELETE /wore/{day} (a 204, in NO_MODEL).
+    assert seen == 54
     assert unpinned == []
 
 
@@ -154,7 +156,8 @@ async def test_today_bodies_keep_their_exact_keys(sessionmaker_for_test):
                 json=today._wore(ids, ("top", "navy oxford")),
             )
         ).json()
-        assert set(wore) == {"worn"}
+        assert set(wore) == {"worn", "moved"}
+        assert wore["moved"] == []
         assert set(wore["worn"]) == {"id", "occasion", "bike", "source", "garments"}
         job = (await client.post("/api/closet/jobs/plan")).json()
     assert set(job) == {

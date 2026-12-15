@@ -21,7 +21,9 @@
   /garments/from-match` (Save as owned) is the only way it persists.
 - **Wore this** (`POST /wore`) writes one `outfits` row and a `wears` row
   per garment for today in Denver. A second Wore this the same day (the
-  "Change" path) replaces the first, wears and all.
+  "Change" path) replaces the first, wears and all. A `day` within the last 14
+  days backfills a missed day (under `job_lock`, then `follow_on`; answers
+  `{worn, moved}`) and `DELETE /wore/{day}` undoes one (#833).
 - **The nightly step** (`POST /jobs/plan`, a job route) plans tomorrow once
   per occasion chip in the profile's default week, with tomorrow's default
   bike, so Today paints from a stored row whichever chip is pressed; it
@@ -214,6 +216,8 @@ TRANSIENT_ID = "match"
 WEARS_WINDOW_DAYS = 30
 # PUT/DELETE /days/{day} take today or a day up to this many days ahead.
 OVERRIDE_DAYS_AHEAD = 14
+# Wore this can fill in, and undo, a day this many days back (#833).
+WORE_DAYS_BACK = 14
 # POST /feedback takes today or a day up to this many days ahead: every day
 # the Week page can edit (#563; it was 7).
 FEEDBACK_DAYS_AHEAD = OVERRIDE_DAYS_AHEAD
@@ -523,6 +527,8 @@ class FeedbackIn(BaseModel):
 
 
 class WoreIn(BaseModel):
+    # None is today; a past day within WORE_DAYS_BACK is a backfill (#833).
+    day: date | None = None
     occasion: str
     bike: bool = False
     source: OutfitSource = OutfitSource.PLANNED
@@ -3773,11 +3779,37 @@ def create_closet_today_router(
         await session.refresh(row)
         return garment_out(row, has_image=True)
 
+    def _wore_window(day: date, now: date) -> None:
+        """422 for a day after `now` or more than WORE_DAYS_BACK before it."""
+        if day > now:
+            raise _unprocessable("Wore this is for today or a past day")
+        if day < now - timedelta(days=WORE_DAYS_BACK):
+            raise _unprocessable(
+                f"Only the last {WORE_DAYS_BACK} days can be filled in"
+            )
+
+    async def require_wearable(session: AsyncSession, ids: list[uuid.UUID]) -> None:
+        """A past day's garments: each exists and has a category, any status
+        (the owner wore it then)."""
+        found = dict(
+            (
+                await session.execute(
+                    select(Garment.id, Garment.category).where(Garment.id.in_(ids))
+                )
+            ).all()
+        )
+        if set(found) != set(ids) or any(c is None for c in found.values()):
+            raise _unprocessable("Save the garment from the photo as owned first")
+
     @router.post("/wore", status_code=201, response_model=WoreOut)
     async def wore(body: WoreIn, session: AsyncSession = Depends(get_session)) -> dict:
-        """Wore this: today's outfit and a wear per garment. A second call
-        today replaces the first (Change)."""
-        day = today()
+        """Wore this: the day's outfit and a wear per garment (today unless
+        `day` names one of the last 14). A second call for a day replaces the
+        first (Change). A past day also plans again the later days that now
+        repeat it (#833)."""
+        now = today()
+        day = body.day or now
+        _wore_window(day, now)
         if body.occasion not in OCCASIONS:
             raise _unprocessable(f"{body.occasion} is not an occasion")
         ids = [g.id for g in body.garments]
@@ -3788,9 +3820,77 @@ def create_closet_today_router(
         # (one web worker), which needs no migration. The lock comes first so
         # a waiting request holds no transaction (#965). The day-override routes
         # take it too (#1027), so the override read below is never mid-change.
+        if day == now:
+            async with wore_lock(day):
+                await require_active(session, ids)
+                return {**await _record_wore(session, day, body), "moved": []}
+        # A past day: `follow_on` writes later plan rows, so `job_lock` too,
+        # after `wore_lock(day)` and without waiting (the #1027 order).
+        if job_lock.locked():
+            raise HTTPException(status_code=409, detail="Planning is already running")
         async with wore_lock(day):
-            await require_active(session, ids)
-            return await _record_wore(session, day, body)
+            if job_lock.locked():
+                raise HTTPException(
+                    status_code=409, detail="Planning is already running"
+                )
+            async with job_lock:
+                await require_wearable(session, ids)
+                out = await _record_wore(session, day, body)
+                profile = profile_out(await load_profile(session))
+                worn = closet.ProjectedDay(
+                    day,
+                    frozenset(str(i) for i in ids),
+                    closet.outfit_key((g.slot.value, str(g.id)) for g in body.garments),
+                )
+                through = max(
+                    week_span(now, profile["plan_day"]) + timedelta(days=6),
+                    now + timedelta(days=OVERRIDE_DAYS_AHEAD),
+                )
+                moved = await follow_on(session, profile, [worn], through, after=day)
+                return {**out, "moved": moved}
+
+    @router.delete("/wore/{day}", status_code=204, response_model=None)
+    async def undo_wore(
+        day: date, session: AsyncSession = Depends(get_session)
+    ) -> Response:
+        """Undo a day's Wore this (today or one of the last 14): the outfit
+        and its wears go, and the day's worn plan rows go back to projected.
+        Takes `wore_lock(day)` only: removing a wear cannot make a later day
+        repeat anything, so there is no `follow_on` and no `job_lock`, and an
+        undo never 409s (#833)."""
+        _wore_window(day, today())
+        async with wore_lock(day):
+            earlier = list(
+                await session.scalars(
+                    select(Outfit.id)
+                    .where(Outfit.worn_on == day, Outfit.not_this.is_(None))
+                    .with_for_update()
+                )
+            )
+            if not earlier:
+                raise HTTPException(status_code=404, detail="Nothing was worn that day")
+            await session.execute(delete(Wear).where(Wear.outfit_id.in_(earlier)))
+            await session.execute(delete(Outfit).where(Outfit.id.in_(earlier)))
+            plans = await session.scalars(
+                select(OutfitPlan)
+                .where(OutfitPlan.day == day, OutfitPlan.state == OutfitPlanState.WORN)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+            for row in plans:
+                # A new dict without `worn_garments`: the lead it was planned
+                # with is what shows again.
+                row.body = {k: v for k, v in row.body.items() if k != "worn_garments"}
+                row.state = OutfitPlanState.PROJECTED
+                if (
+                    row.queue_state == OutfitPlanQueue.NONE
+                    and row.body.get("ranked_by") != "model"
+                ):
+                    row.queue_state = OutfitPlanQueue.WAITING
+                    row.queue_attempts = 0
+                    row.queue_note = None
+            await session.commit()
+        return Response(status_code=204)
 
     async def _record_wore(session: AsyncSession, day: date, body: WoreIn) -> dict:
         earlier = list(

@@ -112,6 +112,19 @@ only while its item is public. Admin routes stay keyed by id.
   Left as is: `follow_on` without a snapshot and `_weather_check` touch only days after
   today, so they can race a wore only across midnight. `PATCH /profile` takes no lock: it
   writes no plan row, and every reader acts on one read of the pattern.
+- **Backfill and undo a past wear (#833).** `POST /wore` takes an optional `day` (today
+  unless named; 422 after today or before today - 14, before any lock, one `today()` per
+  request). Today keeps the old path: `require_active`, `wore_lock`, no `job_lock`, no
+  `follow_on`, `moved: []`. A past day checks only that each garment exists and has a
+  category (any status), takes `wore_lock(day)` then `job_lock` without waiting (409
+  "Planning is already running", re-checked inside `wore_lock`), and runs `follow_on` from the
+  worn day (an in-memory `ProjectedDay`) through `max(planning week's end, today + 14)`; the
+  answer is `{worn, moved}`. `DELETE /wore/{day}` (same window, 204, `response_model=None`)
+  takes `wore_lock(day)` only: it deletes the day's outfits and wears and returns worn plan
+  rows to `projected` with a new body without `worn_garments` (a template row whose queue is
+  `none` goes back to `waiting`). No `follow_on`, so an undo never 409s; a pin note a backfill
+  wrote can linger until the next `follow_on` or week job. A stale (laundry) day that repeats
+  a backfilled piece is left alone, as `follow_on` always does.
 - **Review's flags are data; the model only comments.** The cull is
   `closet.flags_for` / `closet.deck` (pure): unworn, condition, rare,
   duplicate, and out of season only while a season turn is open, each
