@@ -1,8 +1,8 @@
 """The watch log's one writer (#1061, spike #934).
 
 The only module that writes `watches` and `watch_titles` (rating, link;
-there is no state writer yet). For a film linked to a disc item it keeps the item in step in the same
-transaction, through `playthroughs`:
+there is no state writer yet). For a film linked to a disc item it keeps the
+item in step in the same transaction, through `playthroughs`:
 
 - A finished watch is a finished run. The first finish moves the item with
   `apply_status(FINISHED)`; a rewatch of an item already finished adds a past
