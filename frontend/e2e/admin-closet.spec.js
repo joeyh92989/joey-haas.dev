@@ -21,6 +21,7 @@ const ROUTES = [
   '/admin/closet/insights',
   '/admin/closet/profile',
   '/admin/closet/history',
+  '/admin/closet/looks',
   '/admin/closet/add',
   '/admin/closet/a',
   '/admin/closet/trips',
@@ -236,6 +237,47 @@ const STATES = [
         .click()
       await expect(page.getByRole('dialog')).toBeVisible()
       await expect(page.getByText('Pool piece 1')).toBeVisible()
+    },
+  },
+  {
+    name: 'Save look sheet',
+    route: '/admin/closet/today',
+    scope: 'dialog[open]',
+    prep: async (page) => {
+      await page.getByRole('button', { name: 'Save this look' }).click()
+      await expect(page.getByRole('dialog').getByLabel('Name')).toBeVisible()
+    },
+  },
+  {
+    name: 'Apply look sheet',
+    route: '/admin/closet/looks',
+    scope: 'dialog[open]',
+    prep: async (page) => {
+      await page
+        .getByRole('button', { name: 'Apply Office, navy and grey' })
+        .click()
+      await expect(page.locator('.swap-choice').first()).toBeVisible()
+    },
+  },
+  {
+    name: 'Edit look sheet',
+    route: '/admin/closet/looks',
+    scope: 'dialog[open]',
+    prep: async (page) => {
+      await page
+        .getByRole('button', { name: 'Edit Office, navy and grey' })
+        .click()
+      await expect(page.getByRole('dialog').getByLabel('Name')).toBeVisible()
+    },
+  },
+  {
+    name: 'Look delete confirm',
+    route: '/admin/closet/looks',
+    scope: 'dialog[open]',
+    prep: async (page) => {
+      await page.getByRole('button', { name: 'Edit Dinner out' }).click()
+      await page.getByRole('button', { name: 'Delete look' }).click()
+      await expect(page.getByRole('button', { name: 'Keep it' })).toBeVisible()
     },
   },
   {
@@ -612,6 +654,58 @@ for (const size of [WIDTHS[1], WIDTHS[2]]) {
     await expect(sheet).toBeHidden()
     await expect(
       page.getByRole('status').filter({ hasText: 'Recorded' }),
+    ).toBeVisible()
+  })
+}
+
+for (const size of [WIDTHS[1], WIDTHS[2]]) {
+  test(`Looks: an unavailable look shows its piece in words and keeps Apply off at ${size.width}px`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/looks', size)
+    const apply = page.getByRole('button', { name: 'Apply Dinner out' })
+    await expect(apply).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByText(/Wool overcoat \(packed\)/)).toBeVisible()
+    await expect(
+      page.getByText(/the Wool overcoat is packed and the Olive boots is gone/),
+    ).toBeVisible()
+  })
+
+  test(`Looks: Apply puts a look on a chosen day and links to it at ${size.width}px`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/looks', size)
+    await page
+      .getByRole('button', { name: 'Apply Office, navy and grey' })
+      .click()
+    const sheet = page.getByRole('dialog')
+    await sheet.getByRole('button', { name: /^Today/ }).click()
+    const posted = page.waitForRequest(
+      (r) => /\/plans\/[\d-]+\/look$/.test(r.url()) && r.method() === 'POST',
+    )
+    await sheet.getByRole('button', { name: 'Apply to today' }).click()
+    expect((await posted).postDataJSON()).toEqual({ look_id: 'look-1' })
+    await expect(sheet).toBeHidden()
+    await expect(
+      page.getByRole('status').filter({ hasText: 'and pinned it' }),
+    ).toBeVisible()
+    await expect(page.getByRole('link', { name: 'See Today' })).toBeVisible()
+  })
+
+  test(`Today: Save this look posts the outfit on screen at ${size.width}px`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/today', size)
+    await page.getByRole('button', { name: 'Save this look' }).click()
+    const sheet = page.getByRole('dialog')
+    const posted = page.waitForRequest(
+      (r) => r.url().endsWith('/api/closet/looks') && r.method() === 'POST',
+    )
+    await sheet.getByRole('button', { name: 'Save look' }).click()
+    expect((await posted).postDataJSON().garments).toHaveLength(3)
+    await expect(sheet).toBeHidden()
+    await expect(
+      page.getByRole('status').filter({ hasText: 'to Looks' }),
     ).toBeVisible()
   })
 }
