@@ -1,7 +1,7 @@
 ---
 type: design
 status: done
-pr: 1160
+pr: 1161
 issue: 1100
 epic: 961
 kind: feature
