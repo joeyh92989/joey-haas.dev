@@ -90,3 +90,7 @@ newest first, from `outfits` + `outfit_garments`, one item per `worn_on`. Item: 
 
 `cd backend && ./.venv/bin/pytest` on the touched files; `cd frontend && npm test`; build; e2e
 admin-closet if feasible locally; read CI.
+
+## Second opinion
+
+Plan gate: skipped (quota: Gemini five-hour quota at 0%, resets 2026-12-15T08:24Z; wrapper did not call).
