@@ -1,5 +1,7 @@
 """Admin authentication for the API: the session check and the nightly job token."""
 
+from __future__ import annotations
+
 import logging
 import secrets
 

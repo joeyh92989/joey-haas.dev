@@ -75,7 +75,7 @@ flowchart LR
 - Domain logic lives in plain modules the routes call (`comics.py`, `closet.py`,
   `picker.py`, `formats.py`, `taste.py`, ...). Most are pure functions.
 - `models.py` holds every SQLAlchemy model; `migrations/` is Alembic.
-- Subpackage READMEs: [intake/](intake/README.md),
+- Subpackage READMEs: [core/](core/README.md), [intake/](intake/README.md),
   [sources/](sources/README.md), [physical_sources/](physical_sources/README.md),
   [migrations/](migrations/README.md), [scripts/](scripts/README.md).
 - The single source of "today" on the server is `playthroughs.server_today()`
