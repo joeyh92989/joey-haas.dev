@@ -454,10 +454,12 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   never the plan's lead. Only today's row has Wore this (`POST /api/closet/wore`, no
   Undo); it stays off once recorded, and a failed re-read says so. The state words
   are words first, the glyph only repeats them (aria-hidden). Day buttons ring with
-  the admin standard `outline-offset-2 outline-ring`. The Closet subnav has six
-  segments, so on a phone the `AdminShell` strip scrolls sideways and moves the
-  current segment into view by setting the strip's `scrollLeft` (no
-  `scrollIntoView`, which would move the window); there is no More sheet. The
+  the admin standard `outline-offset-2 outline-ring`. The Closet subnav has five
+  segments and a More button (a sheet holding Profile and History, #834), so on a
+  phone the `AdminShell` strip scrolls sideways and moves the current segment into
+  view by setting the strip's `scrollLeft` (no `scrollIntoView`, which would move
+  the window). `/admin/closet/history` is `AdminClosetHistory` (past wears, a
+  missed day within 14 days, fix or undo a day; copy in `adminCopy.closetHistory`). The
   fixture `src/testing/weekFixture.js` is `backend/tests/fixtures/week_read.json`
   (a vitest compares them; refresh with `WRITE_WEEK_READ_FIXTURE=1`).
   **Closet Week editing (#563).** `lib/closetWeekEdit.js` holds the calls (`planDays` with
