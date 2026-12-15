@@ -160,3 +160,24 @@ that changes `smoke.sh`-pinned output: none.
 ## Second opinion
 
 Plan gate (`gemini-4-carbon-medium`): skipped (quota, resets 08:24Z), wrapper exit 5.
+
+## Final review
+
+Opus whole-branch review (dispatched from Sonnet). Verdict: ready after one Important fix; no Critical findings.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | A real city and a near date in the 0046 migration test | Important | accepted: neutral name and date |
+| 2 | D4 test did not assert status codes, plan result or DELETE | Important | accepted: every call asserted, DELETE added |
+| 3 | D4 snapshot missed tables the plan path reads | Important | accepted: row count and hash of every table but `closet_trips` and `alembic_version` |
+| 4 | Gaps stale after a swap fills one | Minor | accepted: `day_gaps` |
+| 5 | A tick on a swapped-out piece could not be removed | Minor | accepted: unticking allowed for any stored tick |
+| 6 | Swap to the plan's own piece stored as a swap | Minor | accepted: the swap is dropped |
+| 7 | Non-list `days` got a pydantic 422 | Minor | accepted: plain 422 |
+| 8 | `clean_date` accepted ISO-week dates | Minor | accepted |
+| 9 | Concurrent-check test may not prove the lock | Minor | noted: the SQL-capture tests are the guard |
+| 10 | Carry-over test covered one drop reason | Minor | accepted: pool-miss case added |
+| 11 | Docs drift | Minor | accepted |
+| 12 | Hand-seeded swap the API cannot create | Minor | accepted |
+
+Gemini final review (B-tier: migration and data access, `gemini-4-neon-high`): skipped (quota, resets 08:24Z), wrapper exit 5.
