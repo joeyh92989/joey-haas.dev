@@ -137,7 +137,7 @@ async def title_for_item(session: AsyncSession, item: Item) -> WatchTitle | None
     return await session.scalar(select(WatchTitle).where(WatchTitle.item_id == item.id))
 
 
-async def _lock_row(session: AsyncSession, title: WatchTitle) -> WatchTitle:
+async def lock_title_row(session: AsyncSession, title: WatchTitle) -> WatchTitle:
     """Takes the title row's lock (`SELECT ... FOR UPDATE`) and re-reads it, so
     what a writer that held the lock first committed is seen. Pending changes
     are flushed first (autoflush), so none is lost to the refresh."""
@@ -356,6 +356,31 @@ async def _meet_existing_runs(
     return unmatched
 
 
+async def mark_seen_before(
+    session: AsyncSession, title: WatchTitle, rating: int | None
+) -> None:
+    """A film seen before the log began, rated with no dated watch: rates the
+    title (`set_rating`) and marks it `seen_before`. A rating is required.
+    Writes no watch. Does not commit."""
+    if rating is None:
+        raise WatchLogError("A film seen before needs a rating.")
+    await set_rating(session, title, rating)
+    title.seen_before = True
+    await session.flush()
+
+
+async def delete_watch(session: AsyncSession, watch: Watch) -> None:
+    """Deletes a watch that has no disc run. A run's watch goes with the run
+    (`item_delete_run`), so one that still has a run is refused. Does not
+    commit."""
+    if watch.playthrough_id is not None:
+        raise WatchLogError(
+            "This watch is a run on the disc; delete the run on the item."
+        )
+    await session.delete(watch)
+    await session.flush()
+
+
 async def link(
     session: AsyncSession, title: WatchTitle, item: Item, *, today: date | None = None
 ) -> None:
@@ -370,7 +395,7 @@ async def link(
     today = today or playthroughs.server_today()
     if title.media_type != "movie" or item.type != ItemType.MOVIE:
         raise WatchLogError("Only a film links to a film on the shelf.")
-    title = await _lock_row(session, title)
+    title = await lock_title_row(session, title)
     if title.item_id is not None:
         raise WatchLogError("This title is already linked to a disc.")
     if await title_for_item(session, item) is not None:

@@ -485,3 +485,30 @@ async def test_lock_title_gets_or_creates_one_row(sessionmaker_for_test):
         assert again.title == "Dune"
         count = await session.scalar(select(func.count()).select_from(WatchTitle))
         assert count == 1
+
+
+@pytest.mark.asyncio
+async def test_seen_before_rates_the_title_and_writes_no_watch(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title, item = await _film(session)
+        await wl.mark_seen_before(session, title, 8)
+        assert (title.seen_before, title.rating, item.rating) == (True, 8, 8)
+        assert await _watches(session, title) == []
+        with pytest.raises(wl.WatchLogError):
+            await wl.mark_seen_before(session, title, None)
+
+
+@pytest.mark.asyncio
+async def test_a_watch_with_no_run_is_deleted_and_one_with_a_run_is_refused(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        title = await _title(session)
+        plain = await wl.log_watch(session, title, D1, today=TODAY)
+        await wl.delete_watch(session, plain)
+        assert await _watches(session, title) == []
+        linked_title, _ = await _film(session, tmdb_id=9)
+        run_watch = await wl.log_watch(session, linked_title, D1, today=TODAY)
+        with pytest.raises(wl.WatchLogError, match="run"):
+            await wl.delete_watch(session, run_watch)
+        assert len(await _watches(session, linked_title)) == 1

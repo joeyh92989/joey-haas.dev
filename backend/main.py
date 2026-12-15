@@ -53,6 +53,7 @@ from sources.registry import build_registry, configured_sources
 from submissions import create_submissions_router
 from submissions_admin import create_submissions_admin_router
 from version_route import create_version_router
+from watch_routes import create_watch_router
 from weather_routes import create_weather_router
 
 configure_logging()
@@ -160,6 +161,7 @@ app.include_router(
         provider_factory=lambda: build_provider(config, recorder),
     )
 )
+app.include_router(create_watch_router(session_factory, registry))
 app.include_router(create_picker_router(session_factory))
 app.include_router(create_journal_router(session_factory))
 app.include_router(create_shelf_lists_router(session_factory))
