@@ -15,6 +15,7 @@ import {
   fetchLog,
   logWatch,
   searchFilms,
+  setTitlePublic,
   whereLabel,
 } from '../lib/watch.js'
 import {
@@ -71,6 +72,8 @@ export default function WatchLog() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   const [saved, setSaved] = useState(null)
+  const [pendingTitle, setPendingTitle] = useState(null)
+  const [changed, setChanged] = useState(null)
   const [actionError, setActionError] = useState(null)
   const [entries, setEntries] = useState(null)
   const [logFailed, setLogFailed] = useState(false)
@@ -143,6 +146,7 @@ export default function WatchLog() {
 
   function pick(film) {
     setSaved(null)
+    setChanged(null)
     setSaveError(null)
     setPicked(film)
   }
@@ -164,6 +168,7 @@ export default function WatchLog() {
       const undoable = Boolean(
         answer.created && answer.entry && !answer.entry.run_linked,
       )
+      setChanged(null)
       setSaved({
         id: answer.entry?.id ?? null,
         undo: undoable,
@@ -199,6 +204,30 @@ export default function WatchLog() {
     }
   }
 
+  /** Makes a title public or private; every row of it follows the answer. */
+  async function togglePublic(film, isPublic) {
+    setActionError(null)
+    setPendingTitle(film.id)
+    try {
+      const answer = await setTitlePublic(film.id, isPublic)
+      setEntries((old) =>
+        old?.map((row) =>
+          row.title.id === film.id
+            ? { ...row, title: { ...row.title, is_public: answer.is_public } }
+            : row,
+        ),
+      )
+      setSaved(null)
+      setChanged(
+        `${film.title} is now ${answer.is_public ? 'public' : 'private'}.`,
+      )
+    } catch (error) {
+      setActionError(error.message || ACTION_ERROR)
+    } finally {
+      setPendingTitle(null)
+    }
+  }
+
   // What the field shows: the last answer if it is for this query, else "loading".
   const search =
     !query.trim() || answered.for === query.trim()
@@ -213,6 +242,7 @@ export default function WatchLog() {
         description="search, pick, say how it went"
       />
       <div role="status">
+        {!saved && changed && <p className={SAVED}>{changed}</p>}
         {saved && (
           <p className={SAVED}>
             <span>{saved.text}</span>
@@ -282,6 +312,7 @@ export default function WatchLog() {
               error={saveError}
               onCancel={back}
               onSave={save}
+              initialPublic={lastLog(picked)?.title.is_public !== false}
             />
           </Panel>
         ) : (
@@ -306,6 +337,8 @@ export default function WatchLog() {
         savedId={saved?.id ?? null}
         searchOff={off}
         onDelete={remove}
+        onTogglePublic={togglePublic}
+        pendingTitle={pendingTitle}
         headingRef={recentRef}
       />
       <TmdbCredit className={CREDIT} />

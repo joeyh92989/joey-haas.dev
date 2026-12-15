@@ -445,6 +445,9 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
   (none for Seen before, which makes no row), the new diary row tinted `--accent-soft`. **TMDB not set** is the API's
   reason as plain muted words under a disabled field, never `role="alert"`; a failed search is `LoadState`.
   A row's delete is `ConfirmDelete` into the row, never a browser dialog; a watch a disc run counts has no delete.
+  "Log it" also has a chip radio group "Who can see it" (Public by default, Private sends `is_public: false`), and
+  each recent row says Public or Private in words beside a ghost "Make private" / "Make public" button that changes
+  the film, so every row of it follows; the change is announced in the page's `role="status"` line.
   `TmdbCredit` ends the page. Classes are `components/watchLogClasses.js`, tokens only.
 
 ## Experience timeline

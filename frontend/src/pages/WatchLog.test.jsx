@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { axeViolations } from '../lib/axe.test-util.js'
 import WatchLog from './WatchLog.jsx'
 
 const DUNE = {
@@ -463,5 +464,128 @@ describe('WatchLog', () => {
     await user.type(screen.getByLabelText('Title'), 'film')
     const list = await screen.findByRole('list', { name: /Films matching/ })
     expect(within(list).getByText('logged Dec 12')).toBeInTheDocument()
+  })
+  describe('Public and private', () => {
+    const pub = (id, isPublic, titleId = id + 100) =>
+      entry(id, {
+        title: { ...entry(id).title, id: titleId, is_public: isPublic },
+      })
+
+    it('sends is_public false only when Private is chosen', async () => {
+      const calls = api({
+        'GET /api/watch/search': found(),
+        'GET /api/watch/log': { entries: [] },
+        'POST /api/watch/log': () =>
+          json({ entry: null, title: DUNE, created: false }),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      await searchAndPick(user)
+      const group = screen.getByRole('group', { name: 'Who can see it' })
+      expect(within(group).getByRole('radio', { name: 'Public' })).toBeChecked()
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() =>
+        expect(calls.some((c) => c.method === 'POST')).toBe(true),
+      )
+      expect(calls.find((c) => c.method === 'POST').body).not.toHaveProperty(
+        'is_public',
+      )
+    })
+
+    it('sends is_public false for Private', async () => {
+      const calls = api({
+        'GET /api/watch/search': found(),
+        'GET /api/watch/log': { entries: [] },
+        'POST /api/watch/log': () =>
+          json({ entry: null, title: DUNE, created: false }),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      await searchAndPick(user)
+      await user.click(screen.getByRole('radio', { name: 'Private' }))
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() =>
+        expect(calls.some((c) => c.method === 'POST')).toBe(true),
+      )
+      expect(calls.find((c) => c.method === 'POST').body.is_public).toBe(false)
+    })
+
+    it("defaults the chip to a logged title's current state", async () => {
+      api({
+        'GET /api/watch/search': found([
+          { ...DUNE, tmdb_id: 1001, title: 'Film 1' },
+        ]),
+        'GET /api/watch/log': { entries: [pub(1, false)] },
+      })
+      const user = userEvent.setup()
+      renderPage()
+      await screen.findAllByText('Film 1')
+      await user.type(screen.getByLabelText('Title'), 'film')
+      const list = await screen.findByRole('list', { name: /Films matching/ })
+      await user.click(within(list).getByRole('button'))
+      expect(screen.getByRole('radio', { name: 'Private' })).toBeChecked()
+    })
+
+    it('shows each row public or private in words and toggles the title', async () => {
+      const calls = api({
+        'GET /api/watch/log': {
+          entries: [pub(1, true, 50), pub(2, true, 50), pub(3, true, 60)],
+        },
+        'PATCH /api/watch/titles/50': () =>
+          json({ id: 50, title: 'Film 1', is_public: false }),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      const rows = await screen.findAllByRole('listitem')
+      expect(within(rows[0]).getByText('Public')).toBeInTheDocument()
+      await user.click(
+        within(rows[0]).getByRole('button', { name: /Make private/ }),
+      )
+      await waitFor(() =>
+        expect(within(rows[0]).getByText('Private')).toBeInTheDocument(),
+      )
+      expect(calls.find((c) => c.method === 'PATCH').body).toEqual({
+        is_public: false,
+      })
+      expect(within(rows[1]).getByText('Private')).toBeInTheDocument()
+      expect(within(rows[2]).getByText('Public')).toBeInTheDocument()
+      expect(
+        within(rows[1]).getByRole('button', { name: /Make public/ }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Film 1 is now private.',
+      )
+    })
+
+    it('passes axe with the form and the rows open', async () => {
+      api({
+        'GET /api/watch/search': found(),
+        'GET /api/watch/log': { entries: [pub(1, false)] },
+      })
+      const user = userEvent.setup()
+      const { container } = renderPage()
+      await screen.findAllByRole('listitem')
+      await searchAndPick(user)
+      expect(await axeViolations(container)).toEqual([])
+    })
+
+    it('shows the error and keeps the state when the change fails', async () => {
+      api({
+        'GET /api/watch/log': { entries: [pub(1, true)] },
+        'PATCH /api/watch/titles/101': () =>
+          json({ detail: 'Nope, try later.' }, 500),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      const row = (await screen.findAllByRole('listitem'))[0]
+      await user.click(
+        within(row).getByRole('button', { name: /Make private/ }),
+      )
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(within(row).getByText('Public')).toBeInTheDocument()
+      expect(
+        within(row).getByRole('button', { name: /Make private/ }),
+      ).toBeEnabled()
+    })
   })
 })

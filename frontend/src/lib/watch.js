@@ -54,10 +54,11 @@ export function saveBlocker(form) {
 /**
  * The POST body for a picked film and the form: only the fields the mode
  * takes (watched: a date; stopped: minutes, no date; seen before: rating
- * alone).
+ * alone). Only Private sends `is_public`, so a log never flips a title that
+ * is already set.
  *
  * @param {{tmdb_id: number, title: string, year: number | null, poster_url: string | null}} film
- * @param {{mode: string, date?: string, where?: string, minutes?: string, rating?: number | null, note?: string}} form
+ * @param {{mode: string, date?: string, where?: string, minutes?: string, rating?: number | null, note?: string, isPublic?: boolean}} form
  */
 export function buildLogBody(film, form) {
   const body = {
@@ -67,6 +68,7 @@ export function buildLogBody(film, form) {
     poster_url: film.poster_url,
     mode: form.mode,
   }
+  if (form.isPublic === false) body.is_public = false
   if (form.mode === 'seen_before') return { ...body, rating: form.rating }
   body.where = form.where
   if (form.mode === 'watched') body.watched_on = form.date
@@ -140,6 +142,24 @@ export async function logWatch(body) {
 export async function deleteWatch(id) {
   const response = await apiFetch(`/api/watch/log/${id}`, { method: 'DELETE' })
   if (!response.ok) throw new Error(await saveError(response))
+}
+
+/**
+ * Makes a film public or private. It is the title's flag, so every watch of
+ * the film follows.
+ *
+ * @param {number | string} titleId
+ * @param {boolean} isPublic
+ * @returns {Promise<{id: number, title: string, is_public: boolean}>}
+ */
+export async function setTitlePublic(titleId, isPublic) {
+  const response = await apiFetch(`/api/watch/titles/${titleId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ is_public: isPublic }),
+  })
+  if (!response.ok) throw new Error(await errorMessage(response))
+  return response.json()
 }
 
 /** @param {Response} response */

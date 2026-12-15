@@ -4,6 +4,7 @@ import ConfirmDelete from '../ConfirmDelete.jsx'
 import EmptyState from '../EmptyState.jsx'
 import LoadState from '../LoadState.jsx'
 import Kicker from '../Kicker.jsx'
+import { Button } from '../ui/button.jsx'
 import { STATE_PILL } from '../comicClasses.js'
 import { btn } from '../ui/button-looks.js'
 import { entryWhen, whereLabel } from '../../lib/watch.js'
@@ -41,10 +42,11 @@ function deleteDetail(entry) {
 }
 
 /** One diary row. It owns the element its delete asks in, under the row. */
-function Row({ entry, tinted, onDelete }) {
+function Row({ entry, tinted, onDelete, onTogglePublic, pending }) {
   const [box, setBox] = useState(null)
   const film = entry.title
   const stopped = entry.minutes_in != null
+  const isPublic = film.is_public !== false
   return (
     <li className={`${WATCH_DIARY_ROW}${tinted ? ` ${DIARY_NEW}` : ''}`}>
       <FilmPoster film={film} size="md" />
@@ -59,6 +61,7 @@ function Row({ entry, tinted, onDelete }) {
           </span>
           <span>{entryWhen(entry)}</span>
           {entry.where && <span>{whereLabel(entry.where)}</span>}
+          <span>{isPublic ? 'Public' : 'Private'}</span>
         </p>
         {entry.note && <p className={NOTE}>{entry.note}</p>}
       </div>
@@ -70,6 +73,16 @@ function Row({ entry, tinted, onDelete }) {
             <span className="sr-only">Not rated</span>
           )}
         </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="tap-tablet"
+          disabled={pending}
+          aria-label={`${isPublic ? 'Make private' : 'Make public'}, ${film.title}`}
+          onClick={() => onTogglePublic(film, !isPublic)}
+        >
+          {isPublic ? 'Make private' : 'Make public'}
+        </Button>
         {entry.run_linked ? (
           <span className={REASON_PLAIN}>Counted on a disc run</span>
         ) : (
@@ -108,6 +121,9 @@ function Row({ entry, tinted, onDelete }) {
  * @param {boolean} props.searchOff  TMDB is not set: the empty line drops
  *   its pointer to the search.
  * @param {(entry: any) => Promise<void>} props.onDelete
+ * @param {(film: any, isPublic: boolean) => Promise<void>} props.onTogglePublic
+ * @param {number | string | null} [props.pendingTitle]  The title whose change
+ *   is in flight; its rows' buttons are off.
  * @param {import('react').Ref<HTMLHeadingElement>} [props.headingRef]  The
  *   heading, where focus lands after a delete when no search box is open.
  */
@@ -118,6 +134,8 @@ export default function RecentLog({
   savedId,
   searchOff,
   onDelete,
+  onTogglePublic,
+  pendingTitle = null,
   headingRef,
 }) {
   return (
@@ -141,6 +159,8 @@ export default function RecentLog({
                 entry={entry}
                 tinted={entry.id === savedId}
                 onDelete={onDelete}
+                onTogglePublic={onTogglePublic}
+                pending={pendingTitle === entry.title.id}
               />
             ))}
           </ul>
