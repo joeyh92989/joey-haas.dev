@@ -207,9 +207,10 @@ def plan_trip(
     order. Each day's pools are strict for the cover slots, relaxed one step
     at a time only when a slot's strict pool is empty (`DayPlan.relaxed`);
     tops relax to `closet.MIN_POOL`. Bottoms, shoes, mid and outer layers are
-    chosen by greedy set cover; tops go one per day, reused once `laundry_every` days have passed
-    (None: never reused while a fresh top fits). A day a slot cannot fill is
-    a named gap. Pure and deterministic: it writes nothing."""
+    chosen by greedy set cover; tops go one per day, reused once
+    `laundry_every` days have passed (None: never reused while a fresh top
+    fits). A day a slot cannot fill is a named gap. Pure and deterministic:
+    it writes nothing."""
     if laundry_every is not None and laundry_every < 1:
         raise ValueError("laundry_every must be at least 1 (or None)")
     neutral = [_neutral(p) for p in pieces if not p.transient]

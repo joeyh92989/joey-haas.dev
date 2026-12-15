@@ -535,10 +535,11 @@ def slot_pool(
     (default `MIN_POOL`), in order. `min_pool=1` keeps a non-empty strict
     pool as is (no steps) and relaxes an empty one only to its first piece;
     the capsule solver uses it for its set-cover slots (#1143). Both
-    `candidates` and `slot_fallback` come through here, so the Swap sheet cannot drift from the plan. A step is recorded only when
-    it added a piece to the pool; a pool still under `min_pool` is the
-    caller's to report (`Candidates.short`). The repeat rule, `skip` (the fixed
-    piece) and `request.excluded` (pieces turned down) are never relaxed."""
+    `candidates` and `slot_fallback` come through here, so the Swap sheet
+    cannot drift from the plan. A step is recorded only when it added a
+    piece to the pool; a pool still under `min_pool` is the caller's to
+    report (`Candidates.short`). The repeat rule, `skip` (the fixed piece)
+    and `request.excluded` (pieces turned down) are never relaxed."""
     found, steps, _ = _relax(
         lambda lifted: _slot_pieces(
             pieces, slot, request, read, skip, frozenset(), lifted
