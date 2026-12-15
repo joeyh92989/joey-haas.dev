@@ -153,6 +153,7 @@
 | 2026-12-14 | [Guards that see `src/features/` (#1075)](2026-12-14-features-guards-plan.md) | plan | done | #1075 | #962 |
 | 2026-12-14 | [Spike card: shared server-state layer and feature-folder decomposition (#989)](2026-12-14-frontend-server-state-spike-card.md) | spike-card | done | #989 | #962 |
 | 2026-12-14 | [Spike findings: shared server-state layer and feature-folder decomposition (#989)](2026-12-14-frontend-server-state-spike-findings.md) | spike-findings | done | #989 | #962 |
+| 2026-12-14 | [Shared form diff and relink for the detail twins (#1085)](2026-12-14-shared-form-diff-plan.md) | plan | done | #1085 | #962 |
 | 2026-12-14 | [Share snapshot validators, LIVE_PATHS and route definitions between scripts/ and src/ (#990)](2026-12-14-shared-route-defs-plan.md) | plan | done | #990 | #962 |
 
 ### Epic #964

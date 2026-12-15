@@ -385,6 +385,43 @@ describe('AdminComic', () => {
     )
   })
 
+  it('keeps the link when the comics refresh fails, and says so', async () => {
+    const candidate = {
+      external_source: 'comicvine',
+      external_id: '555',
+      title: 'Waterworld Reboot',
+      year: 2001,
+      thumbnail_url: null,
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        const path = String(url)
+        const method = options.method ?? 'GET'
+        const ok = (body) => ({ ok: true, status: 200, json: async () => body })
+        if (method === 'GET') {
+          if (path.endsWith('/volumes')) return ok(books)
+          if (path.endsWith('/wall')) return ok(WALL)
+          if (path.includes('search-metadata')) return ok([candidate])
+          return ok(COMIC)
+        }
+        if (path.endsWith('/api/comics/abc/refresh'))
+          return { ok: false, status: 502, json: async () => ({}) }
+        return ok({ ...COMIC, external_id: '555' })
+      }),
+    )
+    renderPage()
+    await userEvent.type(await screen.findByLabelText('Look up'), 'Waterworld')
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Waterworld Reboot/ }),
+    )
+    expect(
+      await screen.findByText(
+        'Linked, but the metadata couldn’t be fetched. Try refreshing.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('links each issue by the series slug, not its id', async () => {
     stubApi({ item: { ...COMIC, slug: 'waterworld' } })
     renderPage()
