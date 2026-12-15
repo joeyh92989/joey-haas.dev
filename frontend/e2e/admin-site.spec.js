@@ -939,6 +939,24 @@ test.describe('3D shelf on a phone', () => {
     hasTouch: true,
     isMobile: true,
   })
+  // A smooth scroll (the Want list opening, a scrollIntoView) is still moving
+  // the page for a while: wait until scrollY holds across 3 animation frames.
+  const waitScrollSettled = (page) =>
+    page.evaluate(
+      () =>
+        new Promise((done) => {
+          let last = window.scrollY
+          let still = 0
+          const tick = () => {
+            const y = window.scrollY
+            still = y === last ? still + 1 : 0
+            last = y
+            if (still >= 3) done()
+            else requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
+        }),
+    )
   test('3D shelf phone: browse, tap a case, Show, and a swipe scrolls the page', async ({
     page,
   }) => {
@@ -959,6 +977,7 @@ test.describe('3D shelf on a phone', () => {
     const stage = page.locator('#shelf3d-stage')
     await expect(stage.locator('canvas')).toBeVisible({ timeout: 30_000 })
     await stage.scrollIntoViewIfNeeded()
+    await waitScrollSettled(page)
 
     await page.getByRole('button', { name: 'Browse the shelf' }).tap()
     await expect(
@@ -967,8 +986,10 @@ test.describe('3D shelf on a phone', () => {
     // The move is drawn a frame at a time (slow on software GL) and the fixture
     // has few games: tap down the middle of the shelf until a case answers.
     const bar = page.getByRole('region', { name: 'Case you picked' })
-    const box = await stage.boundingBox()
     await expect(async () => {
+      await stage.scrollIntoViewIfNeeded()
+      await waitScrollSettled(page)
+      const box = await stage.boundingBox()
       for (const y of [0.3, 0.42, 0.55, 0.68]) {
         await page.touchscreen.tap(
           box.x + box.width * 0.5,
@@ -1095,12 +1116,15 @@ test.describe('3D shelf on a phone', () => {
     )
     await list.getByRole('button', { name: 'Close' }).tap()
     await expect(list).toHaveCount(0)
+    await waitScrollSettled(page)
 
     // Browse, tap a case, Show: the sheet is a bottom sheet.
     await page.getByRole('button', { name: 'Browse the shelf' }).tap()
     const bar = page.getByRole('region', { name: 'Case you picked' })
-    const box = await stage.boundingBox()
     await expect(async () => {
+      await stage.scrollIntoViewIfNeeded()
+      await waitScrollSettled(page)
+      const box = await stage.boundingBox()
       for (const y of [0.3, 0.42, 0.55, 0.68]) {
         await page.touchscreen.tap(
           box.x + box.width * 0.5,
