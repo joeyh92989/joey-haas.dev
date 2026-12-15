@@ -308,6 +308,25 @@ class WornOut(BaseModel):
     garments: list[WornGarmentOut]
 
 
+class HistoryDayOut(BaseModel):
+    """One worn day in `GET /history`: `WornOut`'s shape plus the day and
+    whether Wore this and Undo still accept it (#834)."""
+
+    day: date
+    occasion: str
+    bike: bool
+    source: str
+    garments: list[WornGarmentOut]
+    editable: bool
+
+
+class HistoryOut(BaseModel):
+    days: list[HistoryDayOut]
+    total: int
+    limit: int
+    offset: int
+
+
 class DefaultsOut(BaseModel):
     occasion: str
     bike: bool

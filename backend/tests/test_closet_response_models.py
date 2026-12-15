@@ -75,7 +75,8 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # + saved looks (#835): GET, POST /looks, GET, PATCH, DELETE /looks/{id}.
     # The apply route (POST /plans/{day}/look) is counted: 53.
     # + undo a past wear (#833): DELETE /wore/{day} (a 204, in NO_MODEL).
-    assert seen == 54
+    # + history (#834): GET /history.
+    assert seen == 55
     assert unpinned == []
 
 

@@ -700,6 +700,8 @@ check_equals "POST /api/closet/jobs/week unauthenticated" \
 check_equals "POST /api/closet/jobs/plan unauthenticated" \
   "$(curl -s -o /dev/null -m 90 -w '%{http_code}' -X POST "$API_URL/api/closet/jobs/plan")" \
   "401"
+check_equals "GET /api/closet/history unauthenticated" \
+  "$(http_status "$API_URL/api/closet/history")" "401"
 check_equals "GET /api/closet/review unauthenticated" \
   "$(http_status "$API_URL/api/closet/review")" "401"
 check_equals "GET /api/closet/insights unauthenticated" \
@@ -713,6 +715,8 @@ check_equals "GET /admin/closet/today (deep link)" \
   "$(http_status "$SITE_URL/admin/closet/today")" "200"
 check_equals "GET /admin/closet/week (deep link)" \
   "$(http_status "$SITE_URL/admin/closet/week")" "200"
+check_equals "GET /admin/closet/history (deep link)" \
+  "$(http_status "$SITE_URL/admin/closet/history")" "200"
 check_equals "GET /admin/closet (deep link)" "$(http_status "$SITE_URL/admin/closet")" "200"
 check_equals "GET /admin/closet/profile (deep link)" \
   "$(http_status "$SITE_URL/admin/closet/profile")" "200"
