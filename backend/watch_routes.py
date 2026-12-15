@@ -1,9 +1,12 @@
 """The film log's admin routes, under /api/watch (#1062, epic #933).
 
 Search a film on TMDB, log it watched, stopped or seen before, list the log,
-delete an entry. Every write goes through `watch_log` (the one writer) and
-holds the title's row lock (`watch_log.lock_title`), so two sessions logging
-one film serialise instead of colliding on the unique key.
+delete an entry, and show or hide a film on the public diary (PATCH
+/titles/{id}; the public read is behind the public_cache Cache-Control, so a
+change reaches visitors within a few minutes). Every write goes through
+`watch_log` (the one writer) and holds the title's row lock
+(`watch_log.lock_title`), so two sessions logging one film serialise instead
+of colliding on the unique key.
 
 The search always answers 200: an unset TMDB token or a TMDB failure is a
 `state` with a `reason` the page shows as plain text, not an error. Plan:
@@ -19,7 +22,7 @@ from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -59,6 +62,13 @@ class TitleOut(BaseModel):
     poster_url: str | None
     rating: int | None
     seen_before: bool
+    is_public: bool
+
+
+class TitleVisibilityOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    is_public: bool
 
 
 class EntryOut(BaseModel):
@@ -90,6 +100,12 @@ class DeletedOut(BaseModel):
     id: uuid.UUID
 
 
+class VisibilityIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_public: bool
+
+
 class LogIn(BaseModel):
     tmdb_id: int = Field(ge=1, le=2_147_483_647)
     title: str = Field(min_length=1, max_length=300)
@@ -101,6 +117,8 @@ class LogIn(BaseModel):
     minutes_in: int | None = Field(default=None, le=100_000)
     rating: int | None = None
     note: str | None = None
+    # None leaves the title's flag as it is (a new title starts public).
+    is_public: bool | None = None
 
     @field_validator("note")
     @classmethod
@@ -124,6 +142,7 @@ def _title_out(title: WatchTitle) -> TitleOut:
         poster_url=title.poster_url,
         rating=title.rating,
         seen_before=title.seen_before,
+        is_public=title.is_public,
     )
 
 
@@ -262,6 +281,8 @@ def create_watch_router(
                 poster_url=body.poster_url,
             )
             _require_same_link(title, item_id)
+            if body.is_public is not None:
+                title.is_public = body.is_public
             watch: Watch | None = None
             created = False
             if body.mode == "seen_before":
@@ -318,5 +339,31 @@ def create_watch_router(
             raise HTTPException(status_code=422, detail=str(error)) from error
         await session.commit()
         return DeletedOut(id=watch_id)
+
+    @router.patch("/titles/{title_id}", response_model=TitleVisibilityOut)
+    async def set_visibility(
+        title_id: uuid.UUID,
+        body: VisibilityIn,
+        session: AsyncSession = Depends(get_session),
+    ) -> TitleVisibilityOut:
+        """Shows or hides a film on the public diary. The public read sits
+        behind the public Cache-Control (public_cache.py), so a change can take
+        a few minutes to reach visitors."""
+        title = await session.get(WatchTitle, title_id)
+        if title is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        item_id = title.item_id
+        try:
+            await _lock_item(session, item_id)
+            title = await watch_log.lock_title_row(session, title)
+            _require_same_link(title, item_id)
+        except watch_log.WatchLogError as error:
+            raise HTTPException(status_code=404, detail="Not found") from error
+        title.is_public = body.is_public
+        out = TitleVisibilityOut(
+            id=title.id, title=title.title, is_public=title.is_public
+        )
+        await session.commit()
+        return out
 
     return router

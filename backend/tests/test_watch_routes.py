@@ -101,6 +101,11 @@ async def test_every_route_needs_the_admin_session(sessionmaker_for_test):
             "/api/watch/log/00000000-0000-0000-0000-000000000000"
         )
         assert delete.status_code == 401
+        patch = await client.patch(
+            "/api/watch/titles/00000000-0000-0000-0000-000000000000",
+            json={"is_public": False},
+        )
+        assert patch.status_code == 401
     assert await _rows(sessionmaker_for_test) == ([], [])
 
 
@@ -357,6 +362,7 @@ async def test_the_log_lists_newest_first_with_each_title(sessionmaker_for_test)
     }  # fmt: skip
     assert set(first["title"]) == {
         "id", "tmdb_id", "title", "year", "poster_url", "rating", "seen_before",
+        "is_public",
     }  # fmt: skip
     assert first["title"]["rating"] == 8
     assert len(limited.json()["entries"]) == 1
@@ -534,3 +540,95 @@ async def test_a_stop_and_a_finish_race_ends_with_a_consistent_log(
     titles, watches = await _rows(sessionmaker_for_test)
     assert len(titles) == 1
     assert len([w for w in watches if w.minutes_in is not None]) <= 1
+
+
+# --- Visibility on the public diary (#1063). ------------------------------
+
+
+async def _public_titles(factory):
+    from public import create_public_router
+
+    app = FastAPI()
+    app.include_router(create_public_router(factory))
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        body = (await client.get("/api/public/watched")).json()
+    return [e["title"] for e in body["entries"]]
+
+
+async def test_patch_flips_a_title_private_and_back(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        made = await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+        title_id = made.json()["title"]["id"]
+        assert made.json()["title"]["is_public"] is True
+        assert await _public_titles(sessionmaker_for_test) == ["Dune"]
+        hidden = await client.patch(
+            f"/api/watch/titles/{title_id}", json={"is_public": False}
+        )
+        assert hidden.status_code == 200
+        assert hidden.json() == {"id": title_id, "title": "Dune", "is_public": False}
+        assert await _public_titles(sessionmaker_for_test) == []
+        shown = await client.patch(
+            f"/api/watch/titles/{title_id}", json={"is_public": True}
+        )
+        assert shown.json()["is_public"] is True
+        assert await _public_titles(sessionmaker_for_test) == ["Dune"]
+        listed = (await client.get("/api/watch/log")).json()["entries"]
+    assert listed[0]["title"]["is_public"] is True
+
+
+async def test_patch_shows_private_in_the_log_list(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        made = await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+        title_id = made.json()["title"]["id"]
+        await client.patch(f"/api/watch/titles/{title_id}", json={"is_public": False})
+        listed = (await client.get("/api/watch/log")).json()["entries"]
+    assert listed[0]["title"]["is_public"] is False
+
+
+async def test_patch_unknown_title_is_404_json(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.patch(
+            "/api/watch/titles/00000000-0000-0000-0000-000000000000",
+            json={"is_public": False},
+        )
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Not found"}
+
+
+async def test_patch_refuses_extra_or_missing_fields(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        made = await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+        url = f"/api/watch/titles/{made.json()['title']['id']}"
+        extra = await client.patch(url, json={"is_public": False, "title": "x"})
+        empty = await client.patch(url, json={})
+    assert extra.status_code == 422
+    assert empty.status_code == 422
+
+
+async def test_log_with_is_public_false_makes_a_private_title(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        made = await client.post(
+            "/api/watch/log", json={**DUNE, "mode": "watched", "is_public": False}
+        )
+        assert made.json()["title"]["is_public"] is False
+        assert await _public_titles(sessionmaker_for_test) == []
+        # Logging again without the field leaves the flag alone.
+        again = await client.post(
+            "/api/watch/log",
+            json={**DUNE, "mode": "watched", "watched_on": "2026-12-01"},
+        )
+    assert again.json()["title"]["is_public"] is False
+
+
+async def test_log_with_is_public_changes_an_existing_title(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+        hidden = await client.post(
+            "/api/watch/log",
+            json={**DUNE, "mode": "watched", "watched_on": "2026-12-01",
+                  "is_public": False},
+        )  # fmt: skip
+    assert hidden.json()["title"]["is_public"] is False
+    assert await _public_titles(sessionmaker_for_test) == []

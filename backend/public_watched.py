@@ -11,6 +11,10 @@ unlinked or linked to a public item. A title linked to a private item is
 hidden whatever its own flag says. A stopped watch (`minutes_in` set) is not
 "watched"; a show is out of scope; a film rated with no date has no watch row,
 so it has nothing to sit under.
+
+No server-side cache, but the route is behind the public Cache-Control
+(public_cache.py: 60 seconds plus stale-while-revalidate 300), so a title made
+private can stay visible for a few minutes.
 """
 
 from __future__ import annotations
