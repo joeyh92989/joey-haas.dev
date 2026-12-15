@@ -162,7 +162,7 @@ def effective_days(
     swaps = trip.swaps or {}
     out = []
     for entry in trip.plan.get("days") or []:
-        mine = {slot: gid for slot, gid in (swaps.get(entry["day"]) or {}).items()}
+        mine = dict(swaps.get(entry["day"]) or {})
         outfit = {**(entry.get("outfit") or {}), **mine}
         out.append((entry, outfit, set(mine)))
     return out
