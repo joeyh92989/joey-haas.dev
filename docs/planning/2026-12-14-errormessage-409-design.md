@@ -50,7 +50,7 @@ one), and the fallback only if the body is not a string. `detailOf` gains a stat
   rating: "Couldn’t save that rating." (already prefixed with the title); adopt: "Couldn’t adopt that edition.";
   `comicEdits.patch`: "Couldn’t save that change."; photo: "Couldn’t save the photo."; volume link: "Couldn’t link that volume.";
   wore: "Couldn’t record it." (the page's existing wording at `Admin.jsx:191`).
-- **`detailOf`:** the status action reads detail on 422 only (the route sends nothing else); refresh reads it on 409 or 422.
+- **`detailOf`:** the status action reads detail on 422 only (the route sends nothing else); refresh reads it on 409, 422, 429, 502, 503 (the source errors from `_http_error_for` carry useful string details; 500 falls back to the page's own text).
   Other statuses use the page's own text. A 404 detail ("No such ...") is lost; the fallback is clearer for a button press.
 - **Bulk delete unchanged:** the route cannot 409, and the message is `DELETE_MANY_FAILED` plus the server's text; adding an
   option that nothing exercises would be untested code. If the route gains a 409, the pinned test below fails to cover it, so this is recorded here.
@@ -82,3 +82,7 @@ No migration, no backend change, no changelog entry (an error-wording fix, not a
 ## Second opinion
 
 Second opinion: skipped (quota, resets in about 3h44m from 2026-12-14 evening; Gemini returned 429 RESOURCE_EXHAUSTED).
+
+## Review
+
+Opus final review found 1 Important (refresh read detail only on 409/422, missing the 429, 502 and 503 source errors), accepted and fixed. 3 Minor: fixture strings aligned to the real backend wording (fixed); two tests are regression guards that pass before the fix, noted. Gemini final: skipped (quota, 429).

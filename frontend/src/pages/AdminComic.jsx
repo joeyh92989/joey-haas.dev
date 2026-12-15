@@ -307,7 +307,8 @@ export default function AdminComic() {
         method: 'POST',
       })
       if (!response.ok) {
-        const own = response.status === 409 || response.status === 422
+        // The route's own words: 409/422 and the source errors (429, 502, 503).
+        const own = [409, 422, 429, 502, 503].includes(response.status)
         const detail = own ? await detailOf(response) : null
         setError(detail ?? 'Couldn’t refresh from Comic Vine.')
         return

@@ -336,15 +336,28 @@ describe('AdminComic', () => {
 
   it('shows a refresh 409 detail', async () => {
     stubApi({
-      fail: { '/refresh': { status: 409, detail: 'No Comic Vine link yet.' } },
+      fail: { '/refresh': { status: 409, detail: 'This comic is not linked to Comic Vine' } },
     })
     renderPage()
     await userEvent.click(
       await screen.findByRole('button', { name: 'Refresh from Comic Vine' }),
     )
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No Comic Vine link yet.',
+      'This comic is not linked to Comic Vine',
     )
+  })
+
+  it.each([
+    [429, 'Comic Vine throttled this request'],
+    [503, 'COMICVINE_API_KEY is not set'],
+    [502, 'Comic Vine said no'],
+  ])('shows a refresh %i detail', async (status, detail) => {
+    stubApi({ fail: { '/refresh': { status, detail } } })
+    renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Refresh from Comic Vine' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
   })
 
   it('shows its own words, not a string detail, when the refresh fails with a 500', async () => {

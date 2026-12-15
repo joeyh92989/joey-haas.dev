@@ -903,7 +903,7 @@ describe('the registry line', () => {
       patch: () => ({
         ok: false,
         status: 409,
-        json: async () => ({ detail: 'Already on your shelf.' }),
+        json: async () => ({ detail: 'Already on your shelf' }),
       }),
     })
     renderPage()
@@ -911,7 +911,7 @@ describe('the registry line', () => {
       await screen.findByRole('button', { name: 'Use registry value' }),
     )
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Already on your shelf.')
+    expect(alert).toHaveTextContent('Already on your shelf')
     expect(alert).not.toHaveTextContent('A refresh is already running')
   })
 

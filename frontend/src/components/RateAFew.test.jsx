@@ -84,7 +84,7 @@ describe('RateAFew', () => {
       vi.fn().mockResolvedValue({
         ok: false,
         status: 409,
-        json: async () => ({ detail: 'Already on your shelf.' }),
+        json: async () => ({ detail: 'Already on your shelf' }),
       }),
     )
     render(<RateAFew items={[game('a')]} />)
@@ -92,7 +92,7 @@ describe('RateAFew', () => {
       within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
     )
     expect(
-      await screen.findByText('Game a: Already on your shelf.'),
+      await screen.findByText('Game a: Already on your shelf'),
     ).toBeInTheDocument()
     expect(screen.queryByText(/refresh is already running/)).toBeNull()
   })
