@@ -592,6 +592,131 @@ async function weekRoute(server, route, pathname, search, json, fail) {
   return null
 }
 
+// Trips (#847): a summary list and one planned trip. Dates are fixed, far
+// ahead of the run, so the trip always lands under Upcoming. Names are
+// synthetic. The id holds no `plans/`, `days/` or `candidates`, which the
+// Week's editing routes would claim.
+export const TRIP_ID = '11111111-1111-4111-8111-111111111111'
+const TRIP_PIECE = (n, extra = {}) => ({
+  id: `tp${n}`,
+  name: `Trip piece ${n}`,
+  image: null,
+  primary_hex: '#336699',
+  status: 'active',
+  available: true,
+  days: ['2027-03-01', '2027-03-02'],
+  checked: false,
+  ...extra,
+})
+const TRIP_SUMMARY = {
+  id: TRIP_ID,
+  name: 'Test trip',
+  starts_on: '2027-03-01',
+  ends_on: '2027-03-02',
+  laundry_every: null,
+  created_at: '2027-02-01T00:00:00Z',
+  day_count: 2,
+  planned: true,
+  stale: false,
+  packed_count: 3,
+  checked_count: 0,
+  gap_count: 1,
+}
+const TRIP = {
+  ...TRIP_SUMMARY,
+  days: [
+    { day: '2027-03-01', occasion: 'travel', low: 50, high: 60 },
+    { day: '2027-03-02', occasion: 'event', low: 40, high: 55 },
+  ],
+  packing: [
+    { slot: 'top', items: [TRIP_PIECE(1), TRIP_PIECE(2)] },
+    { slot: 'shoes', items: [TRIP_PIECE(3)] },
+  ],
+  day_plans: [
+    {
+      day: '2027-03-01',
+      occasion: 'travel',
+      low: 50,
+      high: 60,
+      outfit: [
+        {
+          slot: 'top',
+          id: 'tp1',
+          name: 'Trip piece 1',
+          image: null,
+          primary_hex: '#336699',
+          available: true,
+          swapped: false,
+        },
+        {
+          slot: 'shoes',
+          id: 'tp3',
+          name: 'Trip piece 3',
+          image: null,
+          primary_hex: null,
+          available: true,
+          swapped: false,
+        },
+      ],
+      relaxed: {},
+      gaps: ['bottom'],
+    },
+    {
+      day: '2027-03-02',
+      occasion: 'event',
+      low: 40,
+      high: 55,
+      outfit: [
+        {
+          slot: 'top',
+          id: 'tp2',
+          name: 'Trip piece 2',
+          image: null,
+          primary_hex: null,
+          available: true,
+          swapped: false,
+        },
+      ],
+      relaxed: {},
+      gaps: [],
+    },
+  ],
+}
+const TRIP_POOL = [
+  {
+    id: 'tpp1',
+    name: 'Pool piece 1',
+    image: null,
+    primary_hex: null,
+    available: true,
+  },
+  {
+    id: 'tpp2',
+    name: 'Pool piece 2',
+    image: null,
+    primary_hex: null,
+    available: true,
+  },
+]
+
+/** The routes under `/api/closet/trips`; null when the path is not one. */
+function tripsRoute(route, pathname, json) {
+  if (!pathname.startsWith('/api/closet/trips')) return null
+  const method = route.request().method()
+  const rest = pathname.slice('/api/closet/trips'.length)
+  if (method === 'DELETE') return route.fulfill({ status: 204 })
+  if (method !== 'GET') {
+    // Writes answer with the full trip, as the server does.
+    return route.fulfill({
+      status: rest === '' && method === 'POST' ? 201 : 200,
+      json: clone(TRIP),
+    })
+  }
+  if (rest === '') return json([clone(TRIP_SUMMARY)])
+  if (rest.endsWith('/pool')) return json(clone(TRIP_POOL))
+  return json(clone(TRIP))
+}
+
 /**
  * Routes `/api/closet/**` to the fixtures above on `page`. `today` is the
  * server's day for the Week page (default: the fixture's Tuesday); a
@@ -617,6 +742,8 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
     const { pathname, searchParams } = new URL(request.url())
     const json = (body) => route.fulfill({ json: body })
     const fail = (status, detail) => route.fulfill({ status, json: { detail } })
+    const trips = tripsRoute(route, pathname, json)
+    if (trips !== null) return trips
     const edited = await weekRoute(
       server,
       route,
