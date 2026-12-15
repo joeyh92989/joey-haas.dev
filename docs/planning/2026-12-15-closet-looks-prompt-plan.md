@@ -1,7 +1,8 @@
 ---
 type: plan
-status: active
+status: done
 issue: 837
+pr: 1168
 epic: 808
 kind: backend feature (closet ranking prompt)
 mode: auto
