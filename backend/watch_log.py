@@ -213,6 +213,8 @@ async def log_watch(
         where=where,
     )
     row = await _open_watch(session, title) if title.media_type == "movie" else None
+    if row is not None and minutes_in is None and row.watched_on > watched_on:
+        row = None  # A finish dated before the stop is another sitting.
     if row is None:
         row = Watch(title_id=title.id)
         session.add(row)
@@ -330,6 +332,8 @@ async def _log_run(
     row.watched_on = run.finished_on
     row.minutes_in = None
     row.playthrough_id = run.id
+    if run.note is not None:
+        row.note = run.note
     await session.flush()
 
 

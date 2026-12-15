@@ -273,6 +273,7 @@ async def test_the_item_status_control_adds_a_linked_disc_watch(
         [watch] = await _watches(session, title)
         assert (watch.watched_on, watch.where_watched) == (TODAY, "disc")
         assert watch.playthrough_id is not None
+        assert watch.note == "Again."
 
 
 @pytest.mark.asyncio
@@ -378,6 +379,22 @@ async def test_a_finish_dated_before_a_stop_leaves_the_stop(sessionmaker_for_tes
         assert len(await _watches(session, title)) == 2
         await session.refresh(stopped)
         assert stopped.minutes_in == 40
+
+
+@pytest.mark.asyncio
+async def test_log_watch_finish_dated_before_a_stop_leaves_the_stop(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        title, _ = await _film(session)
+        stopped = await wl.log_watch(
+            session, title, D3, minutes_in=40, where="prime", today=TODAY
+        )
+        await wl.log_watch(session, title, D2, today=TODAY)
+        assert len(await _watches(session, title)) == 2
+        await session.refresh(stopped)
+        assert stopped.minutes_in == 40
+        assert stopped.watched_on == D3
 
 
 @pytest.mark.asyncio
