@@ -36,6 +36,7 @@ export const spineMeta = {
     games: { to: '/shelf/games', label: 'Games' },
     comics: { to: '/shelf/comics', label: 'Comics' },
     lists: { to: '/shelf/lists', label: 'Lists' },
+    watched: { to: '/shelf/watched', label: 'Watched' },
     next: { to: '/shelf/next', label: 'What’s next' },
     year: { to: '/shelf/year', label: 'Year in review' },
     taste: { to: '/shelf/taste', label: 'Taste Match' },

@@ -98,6 +98,7 @@ export const PUBLIC_CHUNKS = [
   'ShelfList',
   'Stats',
   'TasteMatch',
+  'Watched',
   'YearInReview',
 ]
 

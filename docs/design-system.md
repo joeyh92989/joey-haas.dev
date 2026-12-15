@@ -561,6 +561,7 @@ rest of the naming rules.
 | A comic series | the series title | the series title | |
 | A comic book | the series title and `#n` | the same | "issue" in sentences, never "book" in a heading. |
 | A collected edition | Trade, Omnibus, … (its kind) | the same | |
+| Film diary | Watched, `/shelf/watched` (a tab after Lists) | not in admin (the log is `/admin/watching/log`) | Built 14 Dec (#1063). The diary of finished films: title, year, date, rating. It is a page about the log, not the Film & TV type: "Film & TV" stays reserved below. |
 | Future types | Film & TV, Board games | the same | A type gets a tab, a chip or an admin page only once it has rows. |
 
 In code, a class module is `components/<area>Classes.js` (camelCase, one per
