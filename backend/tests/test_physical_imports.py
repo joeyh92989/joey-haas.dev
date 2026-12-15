@@ -55,13 +55,53 @@ TOP_LEVEL = {
 }
 
 
+def module_name(module: str) -> str:
+    return module if module in TOP_LEVEL else f"physical_sources.{module}"
+
+
+def resolve_module_file(name: str, root: Path = BACKEND) -> Path:
+    """The `.py` file a dotted name imports, or an AssertionError.
+
+    A name that has become a package (`comics/__init__.py`) imports fine and
+    loads nothing, so the import check below would pass while checking nothing
+    (the E2 spike hit exactly that). A name with no file fails the same way.
+    """
+    target = root / name.replace(".", "/")
+    if (target / "__init__.py").is_file():
+        raise AssertionError(
+            f"{name} is a package: point this list at the module inside it"
+        )
+    file = target.with_suffix(".py")
+    if not file.is_file():
+        raise AssertionError(f"{name} resolves to no file under {root}")
+    return file
+
+
 def test_the_base_modules_exist():
     assert {"base", "limits"} <= set(PURE_MODULES)
 
 
 @pytest.mark.parametrize("module", PURE_MODULES)
+def test_every_listed_name_is_a_module_file(module):
+    resolve_module_file(module_name(module))
+
+
+def test_the_resolver_fails_on_a_package_and_on_a_missing_module(tmp_path):
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "empty" / "__init__.py").write_text('"""Empty."""\n')
+    (tmp_path / "real.py").write_text("X = 1\n")
+    assert resolve_module_file("real", tmp_path) == tmp_path / "real.py"
+    with pytest.raises(AssertionError, match="is a package"):
+        resolve_module_file("empty", tmp_path)
+    with pytest.raises(AssertionError, match="no file"):
+        resolve_module_file("gone", tmp_path)
+    with pytest.raises(AssertionError, match="no file"):
+        resolve_module_file("empty.gone", tmp_path)
+
+
+@pytest.mark.parametrize("module", PURE_MODULES)
 def test_module_imports_nothing_from_the_web_or_database_layers(module):
-    name = module if module in TOP_LEVEL else f"physical_sources.{module}"
+    name = module_name(module)
     check = (
         f"import sys, {name}; "
         f"loaded = [m for m in {FORBIDDEN!r} "

@@ -1,5 +1,6 @@
 """Readable item URLs (#479): the generator, the insert paths and the lookup."""
 
+import os
 import re
 import uuid
 from datetime import date
@@ -181,21 +182,67 @@ async def test_bulk_gives_every_row_a_distinct_slug(sessionmaker_for_test):
     assert "dune" in slugs and "arrival" in slugs
 
 
+# The one app file allowed a Core insert of Item, as a POSIX path from backend/.
+ALLOWED_BULK_INSERT = "items.py"
+NOT_APP_CODE = {".venv", "tests", "migrations", "scripts", "node_modules"}
+
+
+def core_item_inserts(root: Path) -> list[str]:
+    """POSIX paths (from `root`) of app files that insert an Item through Core."""
+    found = []
+    for here, dirs, files in os.walk(root):
+        dirs[:] = sorted(
+            d for d in dirs if d not in NOT_APP_CODE and d != "__pycache__"
+        )
+        for name in sorted(files):
+            if not name.endswith(".py"):
+                continue
+            path = Path(here) / name
+            source = path.read_text()
+            if (
+                re.search(r"(pg_)?insert\(\s*Item\b", source)
+                or "Item.__table__.insert" in source
+            ):
+                found.append(path.relative_to(root).as_posix())
+    return found
+
+
+def check_item_insert_paths(root: Path) -> None:
+    """Fails unless the allowed bulk path is the only Core insert of Item."""
+    assert core_item_inserts(root) == [ALLOWED_BULK_INSERT]
+    assert "_new_slug" in (root / ALLOWED_BULK_INSERT).read_text()
+
+
 def test_no_module_inserts_items_outside_the_covered_paths():
     """A new way to create an Item that skips the ORM listener would leave its
     slug null. Every `Item(` construction outside tests is an ORM insert
     (covered by models.py's listener); the only Core insert is items.py's bulk
-    path, which names `_new_slug`. Anything else fails here."""
-    core = []
-    for path in BACKEND.glob("*.py"):
-        source = path.read_text()
-        if (
-            re.search(r"(pg_)?insert\(\s*Item\b", source)
-            or "Item.__table__.insert" in source
-        ):
-            core.append(path.name)
-    assert core == ["items.py"]
-    assert "_new_slug" in (BACKEND / "items.py").read_text()
+    path, which names `_new_slug`. Anything else fails here, in any package."""
+    check_item_insert_paths(BACKEND)
+
+
+def test_the_insert_scan_fails_on_an_empty_package_and_on_a_stray_insert(tmp_path):
+    empty = tmp_path / "empty"
+    (empty / "pkg").mkdir(parents=True)
+    (empty / "pkg" / "__init__.py").write_text('"""Empty."""\n')
+    assert core_item_inserts(empty) == []
+    with pytest.raises(AssertionError):
+        check_item_insert_paths(empty)
+
+    ok = tmp_path / "ok"
+    ok.mkdir()
+    (ok / ALLOWED_BULK_INSERT).write_text("stmt = insert(Item)\n_new_slug = 1\n")
+    (ok / "tests").mkdir()
+    (ok / "tests" / "t.py").write_text("stmt = insert(Item)\n")
+    (ok / "migrations").mkdir()
+    (ok / "migrations" / "m.py").write_text("stmt = insert(Item)\n")
+    check_item_insert_paths(ok)
+
+    (ok / "sub").mkdir()
+    (ok / "sub" / ALLOWED_BULK_INSERT).write_text("stmt = pg_insert(Item)\n")
+    assert core_item_inserts(ok) == [ALLOWED_BULK_INSERT, f"sub/{ALLOWED_BULK_INSERT}"]
+    with pytest.raises(AssertionError):
+        check_item_insert_paths(ok)
 
 
 # --- lookup by slug and by id ------------------------------------------------
