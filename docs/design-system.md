@@ -477,6 +477,11 @@ Vine data (its cover, the series cover it falls back to, or a description); a
 manual book with none carries no credit. An empty description shows nothing on a
 series page; an issue or book page says plainly that Comic Vine has none.
 
+The TMDB credit is the same rule, drawn by one component: `TmdbCredit`
+(`components/TmdbCredit.jsx`) holds the required sentence ("This product uses the TMDB API but is not endorsed or
+certified by TMDB", the whole line a link to themoviedb.org), once, at the end of any page that shows TMDB data. No
+page writes the sentence itself; a test pins it.
+
 ## Kitchen
 
 (#1056, 14 Dec 2026.) The recipe box at `/kitchen` (public since #1057, reached from More and the footer). Both pages sit in the 45rem
