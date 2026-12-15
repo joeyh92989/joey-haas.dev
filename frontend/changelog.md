@@ -4,6 +4,10 @@ The public changelog, shown on /stats. One `## YYYY-MM-DD` heading per
 day something shipped, one bullet per change, newest first, markdown links
 where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
+## 2026-12-15
+
+- Closet: a Trips page plans a packing list for a trip.
+
 ## 2026-12-14
 
 - [Watched](/shelf/watched): a public diary of the films I have watched, with the date and my rating. Where I watched and any note stay private.

@@ -801,7 +801,7 @@ it up).
 | `/admin/pull-list` | Pull list | tool | live |
 | `/admin/catalogue` | Sources | tool | live |
 | `/admin/store-list` | Store list | tool | live |
-| `/admin/closet`, `/today`, `/review`, `/profile`, `/add`, `/:id` | Closet | tool, detail | live (admin only) |
+| `/admin/closet`, `/today`, `/review`, `/profile`, `/add`, `/trips`, `/trips/new`, `/trips/:id`, `/trips/:id/edit`, `/:id` | Closet | tool, detail | live (admin only) |
 | `/admin/analytics` | Analytics | tool | live |
 | `*`, `/admin/*` | Not found | prose | live |
 | — | Board games (BGG source) | — | parked: BGG needs a registered app (#14) |
