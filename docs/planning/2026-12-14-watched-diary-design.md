@@ -120,3 +120,20 @@ the Taste Match precedent (commit bda7404f lists every file a `/shelf/*` page to
 ## Second opinion
 
 Plan gate: skipped (quota, resets 08:24Z).
+
+Final review (Gemini, B-tier: data access and `render.yaml`): skipped (quota, resets 08:24Z; checked at 06:14Z).
+
+## Review record
+
+Opus whole-branch review (privacy hunt for field and item leaks): no private-field leak and no private-item leak found.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | Every logged film goes public on deploy (`watch_titles.is_public` defaults true; nothing in the admin can set it) | Important | noted for Joey: the PR body asks him to check the logged films before merge; an admin `is_public` toggle is a follow-up story |
+| 2 | README did not list the page or the route | Important | accepted: both rows added |
+| 3 | Docstring named a missing `_VISIBLE` | Minor | accepted: the condition is now `_VISIBLE` |
+| 4 | No test for a not-public title linked to a public item | Minor | accepted: test added |
+| 5 | Route docstring said "uncached" though the public-read Cache-Control applies (a hidden title may show a few minutes) | Minor | accepted: reworded |
+| 6 | Seen-before test never set `seen_before` | Minor | accepted |
+| 7 | Watched tab always shown, unlike Lists and Comics | Minor | noted: the page is live-only with no snapshot to gate on; plan call |
+
