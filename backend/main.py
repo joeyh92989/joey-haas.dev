@@ -28,6 +28,7 @@ from closet_looks_routes import create_closet_looks_router
 from closet_review_routes import create_closet_review_router
 from closet_routes import create_closet_router
 from closet_today_routes import create_closet_today_router
+from closet_trips_routes import create_closet_trips_router
 from comics_routes import create_comics_router
 from config import allowed_origins, configure_logging, load_config
 from db import create_engine_and_sessionmaker, engine_lifespan
@@ -246,6 +247,9 @@ app.include_router(
 app.include_router(create_closet_insights_router(session_factory))
 # Saved looks: list, save, edit and delete (#835); no model call.
 app.include_router(create_closet_looks_router(session_factory))
+# Saved trips: CRUD, plan, swap and check (#846); no model call, writes only
+# closet_trips.
+app.include_router(create_closet_trips_router(session_factory))
 # Fit check: a product link against the closet (#842); one photo tag call per
 # check, built per call, nothing written.
 app.include_router(

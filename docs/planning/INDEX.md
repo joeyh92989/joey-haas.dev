@@ -117,6 +117,7 @@
 |---|---|---|---|---|---|
 | 2026-12-14 | [Capsule cover uses strict pools, relaxes only an empty day (#1143, epic #814)](2026-12-14-capsule-strict-pools-design.md) | plan | done | #1143 | #814 |
 | 2026-12-14 | [Closet packing: capsule solver (#845, epic #814)](2026-12-14-closet-capsule-solver-plan.md) | plan | done | #845 | #814 |
+| 2026-12-14 | [Closet packing: saved trips and routes (#846, epic #814)](2026-12-14-closet-saved-trips-design.md) | plan | done | #846 | #814 |
 
 ### Epic #820
 

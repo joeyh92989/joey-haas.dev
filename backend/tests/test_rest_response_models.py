@@ -34,6 +34,7 @@ NO_JSON_MODEL = {
     ("delete", "/api/closet/feedback/{feedback_id}"): "204",
     ("delete", "/api/closet/garments/{garment_id}"): "204",
     ("delete", "/api/closet/looks/{look_id}"): "204",
+    ("delete", "/api/closet/trips/{trip_id}"): "204",
     ("delete", "/api/intake/sittings/{sitting_id}"): "204",
     ("delete", "/api/intake/sittings/{sitting_id}/photos/{photo_id}"): "204",
     # Bytes, not JSON.

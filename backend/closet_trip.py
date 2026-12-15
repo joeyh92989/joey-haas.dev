@@ -98,34 +98,70 @@ def rank_pool(
     return sorted(found, key=_rank_key)
 
 
-def _build_day(trip: TripDay, pieces: Sequence[Piece]) -> _Day:
+def _day_inputs(trip: TripDay) -> tuple[Request, WeatherRead]:
+    """The neutral request and typed read for one trip day."""
     request = Request(
         trip.day, trip.occasion, bike=False, repeat_top_days=0, repeat_outfit_weeks=0
     )
     read = WeatherRead(
         trip.low, trip.high, wet=False, snow=False, forecast=False, typed=True
     )
+    return request, read
+
+
+def _slot_ranked(
+    pieces: Sequence[Piece],
+    slot: str,
+    trip: TripDay,
+    request: Request,
+    read: WeatherRead,
+    target: int,
+) -> tuple[list[Scored], tuple[str, ...]]:
+    """One slot's ranked pool and the steps relaxed to fill it. Cover slots
+    use strict pools and relax only an empty one (#1143); tops keep
+    relax-to-MIN_POOL (one distinct piece per day)."""
+    pool, steps = closet.slot_pool(
+        pieces,
+        slot,
+        request,
+        read,
+        min_pool=1 if slot in COVER_SLOTS else closet.MIN_POOL,
+    )
+    return rank_pool(pool, target, trip.occasion, trip.day, read.snow), steps
+
+
+def _build_day(trip: TripDay, pieces: Sequence[Piece]) -> _Day:
+    request, read = _day_inputs(trip)
     slots, _ = closet.day_slots(request, read, pieces)
     goal = closet.targets(read, False)
     ranked: dict[str, list[Scored]] = {}
     relaxed: dict[str, tuple[str, ...]] = {}
     for slot in slots:
-        # Cover slots use strict pools and relax only an empty one (#1143);
-        # tops keep relax-to-MIN_POOL (one distinct piece per day).
-        pool, steps = closet.slot_pool(
-            pieces,
-            slot,
-            request,
-            read,
-            min_pool=1 if slot in COVER_SLOTS else closet.MIN_POOL,
+        ranked[slot], steps = _slot_ranked(
+            pieces, slot, trip, request, read, goal[slot]
         )
-        ranked[slot] = rank_pool(pool, goal[slot], trip.occasion, trip.day, read.snow)
         if steps:
             relaxed[slot] = steps
     return _Day(
         trip, request, read, tuple(slots), ranked, relaxed,
         {slot: goal[slot] for slot in slots},
     )  # fmt: skip
+
+
+def day_pool(pieces: Sequence[Piece], trip: TripDay, slot: str) -> list[Scored]:
+    """The ranked pool `plan_trip` draws on for one day and slot: transient
+    pieces dropped, home history wiped, strict for the cover slots and
+    relaxed as `plan_trip` does. Raises ValueError when the day has no such
+    slot. Pure and deterministic."""
+    neutral = [_neutral(p) for p in pieces if not p.transient]
+    request, read = _day_inputs(trip)
+    slots, _ = closet.day_slots(request, read, neutral)
+    if slot not in slots:
+        raise ValueError(f"{slot!r} is not a slot on {trip.day.isoformat()}")
+    ranked, _ = _slot_ranked(
+        neutral, slot, trip, request, read, closet.targets(read, False)[slot]
+    )
+    return ranked
 
 
 def _cover_key(

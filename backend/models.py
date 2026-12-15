@@ -1238,6 +1238,40 @@ class LookGarment(Base):
     garment_id: Mapped[uuid.UUID] = _garment_fk()
 
 
+class ClosetTrip(Base):
+    """A saved trip (migration 0046, #846): the dates, the per-day inputs in
+    `days`, the optional laundry interval, the generated `plan`, the owner's
+    `swaps` and the packing list's `checked` items. No foreign keys: garments
+    are referenced by id inside the JSON."""
+
+    __tablename__ = "closet_trips"
+    __table_args__ = (
+        CheckConstraint("ends_on >= starts_on", name="ck_closet_trips_dates_ordered"),
+        CheckConstraint(
+            "laundry_every IS NULL OR laundry_every >= 1",
+            name="ck_closet_trips_laundry_every_positive",
+        ),
+        Index("ix_closet_trips_starts_on", "starts_on"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    starts_on: Mapped[date] = mapped_column(Date, nullable=False)
+    ends_on: Mapped[date] = mapped_column(Date, nullable=False)
+    days: Mapped[list] = mapped_column(JSONB, nullable=False)
+    laundry_every: Mapped[int | None] = mapped_column(Integer)
+    plan: Mapped[dict | None] = mapped_column(JSONB)
+    swaps: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    checked: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    created_at: Mapped[datetime] = _now_column()
+
+
 class Wear(Base):
     """A garment worn on a day (migration 0014): one row per garment per
     day, whatever the outfit. The repeat rules and the cull read these."""

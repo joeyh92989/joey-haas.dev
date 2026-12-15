@@ -10,6 +10,7 @@ from closet_looks_routes import create_closet_looks_router
 from closet_review_routes import create_closet_review_router
 from closet_routes import create_closet_router
 from closet_today_routes import create_closet_today_router
+from closet_trips_routes import create_closet_trips_router
 from tests import test_closet_review as review
 from tests import test_closet_routes as garments
 from tests import test_closet_today as today
@@ -24,6 +25,7 @@ NO_MODEL = {
     ("delete", "/api/closet/feedback/{feedback_id}"),
     ("delete", "/api/closet/days/{day}"),
     ("delete", "/api/closet/looks/{look_id}"),
+    ("delete", "/api/closet/trips/{trip_id}"),
     ("delete", "/api/closet/wore/{day}"),
 }
 
@@ -51,6 +53,7 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
         create_closet_today_router(factory),
         create_closet_review_router(factory),
         create_closet_looks_router(factory),
+        create_closet_trips_router(factory),
     ):
         app.include_router(router)
     unpinned, seen = [], 0
@@ -76,7 +79,11 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # The apply route (POST /plans/{day}/look) is counted: 53.
     # + undo a past wear (#833): DELETE /wore/{day} (a 204, in NO_MODEL).
     # + history (#834): GET /history.
-    assert seen == 55
+    # + saved trips (#846): GET, POST /trips, GET, PATCH, DELETE /trips/{id}
+    # (the delete is a 204, in NO_MODEL).
+    # + plan and re-plan (#846): POST /trips/{id}/plan.
+    # + swap and check (#846): PUT /trips/{id}/swaps and /trips/{id}/checked.
+    assert seen == 63
     assert unpinned == []
 
 

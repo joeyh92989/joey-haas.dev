@@ -288,7 +288,7 @@ only while its item is public. Admin routes stay keyed by id.
   `closet.clearly_out_of_season` at the band's warmest low (shorts and linen in a cold band); the top-level
   `fills` is any match's. `top_stage` is the insights shape or null (no rule cut anything).
   Matches are ordered by count desc, occasion, band.
-- **Trip capsule solver** (#845, `closet_trip.py`, pure, in `PURE_MODULES`, no routes yet):
+- **Trip capsule solver** (#845, `closet_trip.py`, pure, in `PURE_MODULES`):
   `plan_trip(pieces, days, laundry_every=None)` returns a `TripPlan` (capsule of `CapsuleItem`s
   with the days each covers, a `DayPlan` per day, and `gaps` as `(day, slot)` pairs). Inputs
   are neutral (D4): each piece loses `last_worn`, `wears_30` and `in_hamper`, transient pieces
@@ -301,8 +301,25 @@ only while its item is public. Admin routes stay keyed by id.
   summed score over them, `name.lower()`, id. Tops go one per day (days in date order);
   with `laundry_every=N` a packed top is reused once N days have passed (10 days, N=4 packs 4),
   and a short closet repeats its least recently used top rather than failing. A slot no piece
-  fills on a day is a named gap; other days still plan. Deterministic, writes nothing, never
-  touches `make_plan`, the stores or `garments.status`.
+  fills on a day is a named gap; other days still plan. `day_pool(pieces, day, slot)` is one day's
+  ranked pool for a slot (what a swap may choose from; `ValueError` for a slot the day lacks).
+  Deterministic, writes nothing, never touches `make_plan`, the stores or `garments.status`.
+- **Saved trips** (#846, `closet_trips_routes.py`, `closet_trips_schemas.py`, migration 0046
+  `closet_trips`, no FKs): admin-only `/api/closet/trips` (list, create, get, patch, delete),
+  `POST /{id}/plan`, `PUT /{id}/swaps`, `PUT /{id}/checked`; bodies are loose, every refusal a plain
+  422. Stored JSON holds ids only: `plan` `{laundry_every, days[{day, occasion, low, high,
+  outfit{slot:id}, relaxed, gaps}], capsule}`, `swaps` `{iso_day:{slot:id}}`, `checked` `[id]`;
+  names, photos and the packing list (effective outfits, swaps applied, grouped by slot) are built
+  at read, and a hard-deleted garment reads `available: false`. Plan and re-plan are one call; a
+  re-plan keeps swaps still in that day's `day_pool` and ticks still on the packing list, and drops
+  the rest. `stale` is true when the plan was made from other days or `laundry_every`. A tick on a
+  swapped-out piece stays stored, hidden, and returns on swap back. Swap eligibility is the
+  solver's own `day_pool` for the day and slot, not any active piece of the category. Locking:
+  every write reads the trip row `FOR UPDATE` (`populate_existing`) so two phones ticking serialise
+  (a JSON column is replaced whole); no `job_lock` or `wore_lock`, since no plan row or wear is
+  touched. D4: the routes write only `closet_trips`, never import `make_plan`, `store`,
+  `make_week` or Review, and never set `garments.status`, so nothing becomes `packed`
+  (`tests/test_closet_trips_d4.py` pins it).
 - **Insights** (#839, `closet_insights_routes.py`, `closet_insights_schemas.py`): admin-only
   `GET /api/closet/insights?window=30|90` (any other value 422), read-only, no model call.
   Active means `status = active` (`packed` is out, as `counts` keeps it apart). Price is

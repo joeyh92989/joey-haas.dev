@@ -393,3 +393,78 @@ def test_planning_does_not_mutate_its_inputs():
     before = list(pieces)
     plan_trip(pieces, trip(3))
     assert pieces == before
+
+
+# --- day_pool ---------------------------------------------------------------
+
+
+def _pool_closet() -> list[Piece]:
+    return [
+        *closet_of(tops=5, bottoms=2, shoes=2),
+        piece("o", "outer", name="Test parka", warmth=5),
+        piece("m", "mid", name="Test fleece", warmth=3),
+        piece("tr", "top", name="Photo tee", transient=True),
+    ]
+
+
+def _plan_pool(pieces: list[Piece], day: TripDay, slot: str):
+    neutral = [closet_trip._neutral(p) for p in pieces if not p.transient]
+    return closet_trip._build_day(day, neutral).ranked[slot]
+
+
+@pytest.mark.parametrize("slot", ["top", "bottom", "shoes", "mid", "outer"])
+def test_day_pool_matches_the_pool_plan_trip_ranks(slot):
+    day = TripDay(START, "office", 30, 40)
+    pieces = _pool_closet()
+    got = closet_trip.day_pool(pieces, day, slot)
+    assert got == _plan_pool(pieces, day, slot)
+    assert got
+
+
+def test_day_pool_is_deterministic_and_order_independent():
+    day = TripDay(START, "office", 65, 75)
+    pieces = _pool_closet()
+    first = closet_trip.day_pool(pieces, day, "top")
+    shuffled = pieces[:]
+    random.Random(7).shuffle(shuffled)
+    assert closet_trip.day_pool(pieces, day, "top") == first
+    assert closet_trip.day_pool(shuffled, day, "top") == first
+
+
+def test_day_pool_excludes_transient_pieces():
+    day = TripDay(START, "office", 65, 75)
+    ids = [s.piece.id for s in closet_trip.day_pool(_pool_closet(), day, "top")]
+    assert "tr" not in ids
+    assert ids
+
+
+def test_day_pool_rejects_a_slot_the_day_lacks():
+    day = TripDay(START, "office", 90, 100)
+    with pytest.raises(ValueError):
+        closet_trip.day_pool(_pool_closet(), day, "outer")
+    with pytest.raises(ValueError):
+        closet_trip.day_pool(_pool_closet(), day, "hat")
+
+
+def test_day_pool_ignores_home_history():
+    day = TripDay(START, "office", 65, 75)
+    plain = _pool_closet()
+    hard = [
+        piece(
+            p.id,
+            p.category,
+            name=p.name,
+            warmth=p.warmth,
+            formality=p.formality,
+            last_worn=START - timedelta(days=1),
+            wears_30=12,
+            in_hamper=True,
+        )
+        if p.id in ("b0", "t0", "s0")
+        else p
+        for p in plain
+    ]
+    for slot in ("top", "bottom", "shoes"):
+        assert closet_trip.day_pool(hard, day, slot) == closet_trip.day_pool(
+            plain, day, slot
+        )
