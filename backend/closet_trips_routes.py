@@ -11,18 +11,21 @@ referenced by id inside JSON, never by foreign key.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from datetime import date, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from closet import OCCASIONS
+from closet import OCCASIONS, SLOT_ORDER, Piece
+from closet_routes import _image_url
+from closet_today_routes import load_pieces
+from closet_trip import TripDay, TripPlan, day_pool, plan_trip
 from closet_trips_schemas import TripIn, TripOut, TripPatch, TripSummary
 from items import require_admin
-from models import ClosetTrip
+from models import ClosetTrip, Garment, GarmentImage, GarmentStatus
 
 MAX_NAME = 80
 MAX_DAYS = 31
@@ -147,7 +150,47 @@ def is_stale(trip: ClosetTrip) -> bool:
     return made != [{key: entry.get(key) for key in DAY_KEYS} for entry in trip.days]
 
 
+def effective_days(
+    trip: ClosetTrip,
+) -> list[tuple[dict[str, Any], dict[str, str], set[str]]]:
+    """Each planned day as `(plan entry, effective outfit, swapped slots)`:
+    the plan's `{slot: id}` with the day's swaps applied. A swap for a slot
+    the plan outfit lacks adds it; a swap for a day not in the plan is
+    ignored. Empty until the trip is planned."""
+    if not trip.plan:
+        return []
+    swaps = trip.swaps or {}
+    out = []
+    for entry in trip.plan.get("days") or []:
+        mine = {slot: gid for slot, gid in (swaps.get(entry["day"]) or {}).items()}
+        outfit = {**(entry.get("outfit") or {}), **mine}
+        out.append((entry, outfit, set(mine)))
+    return out
+
+
+def packing_ids(trip: ClosetTrip) -> dict[str, dict[str, list[str]]]:
+    """The packing list as `{slot: {garment_id: [iso days worn]}}`, from the
+    effective outfits. Slots are in `SLOT_ORDER` (empty ones left out), days
+    sorted."""
+    worn: dict[str, dict[str, list[str]]] = {}
+    for entry, outfit, _ in effective_days(trip):
+        for slot, gid in outfit.items():
+            worn.setdefault(slot, {}).setdefault(gid, []).append(entry["day"])
+    return {
+        slot: {gid: sorted(days) for gid, days in worn[slot].items()}
+        for slot in SLOT_ORDER
+        if slot in worn
+    }
+
+
+def _packed_set(trip: ClosetTrip) -> set[str]:
+    return {gid for items in packing_ids(trip).values() for gid in items}
+
+
 def read_summary(trip: ClosetTrip) -> dict[str, Any]:
+    """A summary body. The counts come from the stored plan alone, so a list
+    of trips needs no garment query."""
+    packed = _packed_set(trip)
     return {
         "id": trip.id,
         "name": trip.name,
@@ -158,21 +201,172 @@ def read_summary(trip: ClosetTrip) -> dict[str, Any]:
         "day_count": len(trip.days),
         "planned": trip.plan is not None,
         "stale": is_stale(trip),
-        # Filled from the plan by the plan route (a later task).
-        "packed_count": 0,
-        "checked_count": 0,
-        "gap_count": 0,
+        "packed_count": len(packed),
+        "checked_count": len(packed & set(trip.checked or [])),
+        "gap_count": sum(
+            len(entry.get("gaps") or []) for entry, _, _ in effective_days(trip)
+        ),
     }
 
 
-def read_trip(trip: ClosetTrip) -> dict[str, Any]:
-    """The `TripOut` body. Packing and day plans stay empty until planned."""
+def _uuid(value: str) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        return None
+
+
+async def _garments(
+    session: AsyncSession, ids: set[str]
+) -> dict[str, tuple[Garment, bool]]:
+    """The garment rows (any status) for `ids`, each with its photo flag, in
+    one statement."""
+    keys = [k for k in (_uuid(i) for i in ids) if k is not None]
+    if not keys:
+        return {}
+    has_photo = exists().where(GarmentImage.garment_id == Garment.id)
+    rows = await session.execute(select(Garment, has_photo).where(Garment.id.in_(keys)))
+    return {str(g.id): (g, bool(photo)) for g, photo in rows}
+
+
+def _piece_fields(
+    gid: str, found: dict[str, tuple[Garment, bool]], slot: str
+) -> dict[str, Any]:
+    """The shared piece fields; a garment gone from the closet shows by id."""
+    if gid not in found:
+        return {
+            "id": gid,
+            "name": None,
+            "image": None,
+            "primary_hex": None,
+            "available": False,
+            "status": None,
+        }
+    garment, photo = found[gid]
     return {
-        **read_summary(trip),
-        "days": [{key: entry[key] for key in DAY_KEYS} for entry in trip.days],
-        "packing": [],
-        "day_plans": [],
+        "id": gid,
+        "name": garment.name,
+        "image": _image_url(garment, photo),
+        "primary_hex": garment.primary_hex,
+        "available": garment.status == GarmentStatus.ACTIVE
+        and garment.category is not None
+        and garment.category.value == slot,
+        "status": garment.status.value,
     }
+
+
+async def read_trips(
+    session: AsyncSession, trips: Sequence[ClosetTrip]
+) -> list[dict[str, Any]]:
+    """The `TripOut` bodies for `trips`: one garments statement for every id
+    the plans use, however many trips."""
+    ids = {gid for trip in trips for gid in _packed_set(trip)}
+    found = await _garments(session, ids)
+    bodies = []
+    for trip in trips:
+        checked = set(trip.checked or [])
+        packing = []
+        for slot, items in packing_ids(trip).items():
+            pieces = [
+                {
+                    **_piece_fields(gid, found, slot),
+                    "days": days,
+                    "checked": gid in checked,
+                }
+                for gid, days in items.items()
+            ]
+            pieces.sort(
+                key=lambda p: (-len(p["days"]), (p["name"] or "").lower(), p["id"])
+            )
+            packing.append({"slot": slot, "items": pieces})
+        day_plans = []
+        for entry, outfit, swapped in effective_days(trip):
+            outfit_pieces = []
+            for slot in SLOT_ORDER:
+                if slot not in outfit:
+                    continue
+                fields = _piece_fields(outfit[slot], found, slot)
+                fields.pop("status")
+                outfit_pieces.append(
+                    {"slot": slot, **fields, "swapped": slot in swapped}
+                )
+            day_plans.append(
+                {
+                    **{key: entry[key] for key in DAY_KEYS},
+                    "outfit": outfit_pieces,
+                    "relaxed": entry.get("relaxed") or {},
+                    "gaps": entry.get("gaps") or [],
+                }
+            )
+        bodies.append(
+            {
+                **read_summary(trip),
+                "days": [{key: e[key] for key in DAY_KEYS} for e in trip.days],
+                "packing": packing,
+                "day_plans": day_plans,
+            }
+        )
+    return bodies
+
+
+async def read_trip(session: AsyncSession, trip: ClosetTrip) -> dict[str, Any]:
+    return (await read_trips(session, [trip]))[0]
+
+
+# --- plan --------------------------------------------------------------------------
+
+
+def plan_json(plan: TripPlan, laundry_every: int | None) -> dict[str, Any]:
+    """The stored plan: ids as strings, dates as ISO, no names."""
+    days = []
+    for day in plan.days:
+        pieces = day.outfit.pieces if day.outfit else ()
+        days.append(
+            {
+                "day": day.day.isoformat(),
+                "occasion": day.occasion,
+                "low": day.read.low,
+                "high": day.read.high,
+                "outfit": {slot: piece.id for slot, piece in pieces},
+                "relaxed": {slot: list(s) for slot, s in day.relaxed.items()},
+                "gaps": list(day.gaps),
+            }
+        )
+    return {
+        "laundry_every": laundry_every,
+        "days": days,
+        "capsule": [
+            {
+                "slot": item.slot,
+                "id": item.piece.id,
+                "days": [d.isoformat() for d in item.days],
+            }
+            for item in plan.capsule
+        ],
+    }
+
+
+def kept_swaps(
+    swaps: dict[str, dict[str, str]],
+    trip_days: dict[str, TripDay],
+    pieces: Sequence[Piece],
+) -> dict[str, dict[str, str]]:
+    """The swaps still valid against freshly loaded pieces: the day is still
+    in the trip and the piece is in that day's pool for the slot (so it is
+    active and fits)."""
+    kept: dict[str, dict[str, str]] = {}
+    for iso, slots in (swaps or {}).items():
+        day = trip_days.get(iso)
+        if day is None:
+            continue
+        for slot, gid in slots.items():
+            try:
+                pool = day_pool(pieces, day, slot)
+            except ValueError:
+                continue
+            if any(s.piece.id == gid for s in pool):
+                kept.setdefault(iso, {})[slot] = gid
+    return kept
 
 
 # --- router ------------------------------------------------------------------------
@@ -228,7 +422,7 @@ def create_closet_trips_router(
         session.add(trip)
         await session.commit()
         await session.refresh(trip)
-        return read_trip(trip)
+        return await read_trip(session, trip)
 
     @router.get("/trips/{trip_id}", response_model=TripOut)
     async def get_trip(
@@ -237,7 +431,30 @@ def create_closet_trips_router(
         trip = await session.get(ClosetTrip, trip_id)
         if trip is None:
             raise HTTPException(status_code=404, detail=NO_SUCH_TRIP)
-        return read_trip(trip)
+        return await read_trip(session, trip)
+
+    @router.post("/trips/{trip_id}/plan", response_model=TripOut)
+    async def plan_route(
+        trip_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+    ) -> dict[str, Any]:
+        """Plan or re-plan: pure compute, no HTTP, so the row lock is simply
+        held to the commit. Swaps and ticks that still hold are kept."""
+        trip = await locked(session, trip_id)
+        pieces, _, _ = await load_pieces(session, trip.starts_on)
+        days = [
+            TripDay(date.fromisoformat(d["day"]), d["occasion"], d["low"], d["high"])
+            for d in trip.days
+        ]
+        plan = plan_trip(pieces, days, trip.laundry_every)
+        trip.plan = plan_json(plan, trip.laundry_every)
+        trip.swaps = kept_swaps(
+            trip.swaps, {d.day.isoformat(): d for d in days}, pieces
+        )
+        packed = _packed_set(trip)
+        trip.checked = [gid for gid in trip.checked or [] if gid in packed]
+        await session.commit()
+        await session.refresh(trip)
+        return await read_trip(session, trip)
 
     @router.patch("/trips/{trip_id}", response_model=TripOut)
     async def patch_trip(
@@ -263,7 +480,7 @@ def create_closet_trips_router(
             setattr(trip, column, value)
         await session.commit()
         await session.refresh(trip)
-        return read_trip(trip)
+        return await read_trip(session, trip)
 
     @router.delete("/trips/{trip_id}", status_code=204, response_model=None)
     async def delete_trip(
