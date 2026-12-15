@@ -25,6 +25,7 @@ from testdb import ensure_database, test_database_url
 
 from db import connect_args_for, normalize_async_url
 from models import Base
+from tests.transaction_guard_support import TransactionGuard, set_current
 
 # A local run gets its own database per checkout (testdb.py), so worktrees can
 # run pytest at the same time; CI and an explicit TEST_DATABASE_URL are as-is.
@@ -125,3 +126,18 @@ def _forget_exhausted_models():
     llm.reset_exhaustion()
     yield
     llm.reset_exhaustion()
+
+
+@pytest.fixture(autouse=True)
+def transaction_guard(request):
+    """Arms the global #645 guard for one test (tests/transaction_guard_support.py);
+    recorded violations fail it at teardown even when the app caught the
+    AssertionError."""
+    guard = TransactionGuard(
+        enabled=request.node.get_closest_marker("allow_open_transaction") is None
+    )
+    set_current(guard)
+    yield guard
+    set_current(None)
+    if guard.violations:
+        pytest.fail("\n".join(guard.violations), pytrace=False)
