@@ -83,6 +83,21 @@ flowchart LR
 
 Gemini plan gate: **skipped (quota)**, until about 01:36Z. Recorded per the coordinator.
 
+Gemini final gate (B-tier: 5+ code files), model gemini-4-neon-high, conversation e5eb6663-8a65-4749-b8f4-7d19932ca3c8. Verdict: fix first.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| `resize_webp` errors uncaught, would 500 the answer | Important | accepted: `_shrink()` falls back to `photo: null`, with a test |
+| Wording sweep inconsistent (`closet_product.py`, `link_import.py`) | Important | accepted: intake choice messages and size refusal now American, pinned |
+| No backend test pins "No color listed" or the colour refusal | Important | accepted: resolver test and exact detail added |
+| No frontend test for `no_photo` with a photo | Important | accepted: test added |
+| 160px too small for the 56x70 / 72x90 tile at 2-3x | Important | accepted: `FIT_PHOTO_EDGE` is 240 |
+| Frontend deploys before backend; dropping the old-string mapping regresses briefly | Minor | accepted: mapping kept, drop after backend deploy |
+| `REFUSED` fixture lacks `photo: null` | Minor | accepted |
+| e2e does not assert the thumbnail renders | Minor | noted: e2e not run locally; unit tests cover the `<img>` |
+| Photo tests loose (48 KB bound, host-only log, resize off-loop) | Minor | partly accepted (exact 240x180 size); rest noted |
+| CSP is report-only, not enforced | Minor | accepted: comments and docs now say report-only; `render.yaml` untouched |
+
 ## Smoke check
 
 None. The route's 401 is already pinned, and no title, header or route changes.
