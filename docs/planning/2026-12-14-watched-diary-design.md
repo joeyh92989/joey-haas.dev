@@ -1,6 +1,7 @@
 ---
 type: plan
-status: planned
+status: done
+pr: 1150
 issue: 1063
 epic: 933
 kind: feature (public GET, public page, route gates)
