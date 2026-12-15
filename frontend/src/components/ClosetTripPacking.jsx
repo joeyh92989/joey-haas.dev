@@ -89,7 +89,7 @@ export default function ClosetTripPacking({ packing, onTick }) {
     .sort((a, b) => known(a.slot) - known(b.slot))
   if (groups.length === 0) return <p className="muted m-0">{copy.noPieces}</p>
   return (
-    <div className="grid gap-4">
+    <div className="grid items-start gap-4 min-[900px]:grid-cols-2">
       {groups.map((group) => (
         <section key={group.slot} className="grid gap-2">
           <h2 className="m-0 font-display text-lg font-medium">

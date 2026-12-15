@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminClosetTripForm from './AdminClosetTripForm.jsx'
 import { adminCopy } from '../content/adminCopy.js'
-import { ownerDay } from '../lib/formatDate.js'
+import { ownerDay, WEEKDAY_DAY } from '../lib/formatDate.js'
 
 const copy = adminCopy.closetTrips.form
 
@@ -71,7 +71,8 @@ function renderAt(path) {
   )
 }
 
-const dayField = (kind, iso) => screen.getByLabelText(copy[kind](iso))
+const dayField = (kind, iso) =>
+  screen.getByLabelText(copy[kind](WEEKDAY_DAY.format(new Date(iso))))
 
 afterEach(() => vi.unstubAllGlobals())
 

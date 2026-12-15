@@ -9,7 +9,7 @@ import { FORM_GRID, FORM_NOTE, LABEL } from '../components/adminDataClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { OCCASION_LABELS } from '../lib/closet.js'
 import { buildDays, create, get, remove, update } from '../lib/closetTrips.js'
-import { ownerDay } from '../lib/formatDate.js'
+import { ownerDay, WEEKDAY_DAY } from '../lib/formatDate.js'
 import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
 
 const copy = adminCopy.closetTrips.form
@@ -115,15 +115,19 @@ function problem(form, days) {
   return null
 }
 
+/** The field look, 44px tall on a phone. */
+const phoneField = `${field} max-[700px]:h-11`
+
 /** One day: its date, occasion and temperature range. */
 function DayRow({ entry, first, onChange }) {
+  const label = WEEKDAY_DAY.format(new Date(entry.day))
   return (
     <li className={`grid gap-2 p-3 ${closetCard}`}>
-      <p className="m-0 font-medium">{copy.dayLabel(entry.day)}</p>
+      <p className="m-0 font-medium">{copy.dayLabel(label)}</p>
       <div className="grid grid-cols-1 gap-2 min-[560px]:grid-cols-3">
         <select
-          className={field}
-          aria-label={copy.occasion(entry.day)}
+          className={phoneField}
+          aria-label={copy.occasion(label)}
           value={entry.occasion}
           onChange={(event) =>
             onChange(first, entry, 'occasion', event.target.value)
@@ -138,11 +142,11 @@ function DayRow({ entry, first, onChange }) {
         {['low', 'high'].map((key) => (
           <input
             key={key}
-            className={field}
+            className={phoneField}
             type="number"
             inputMode="numeric"
             step="1"
-            aria-label={copy[key](entry.day)}
+            aria-label={copy[key](label)}
             value={entry[key]}
             onChange={(event) =>
               onChange(first, entry, key, event.target.value)
@@ -305,7 +309,7 @@ export default function AdminClosetTripForm() {
           </label>
           <input
             id="trip-name"
-            className={field}
+            className={phoneField}
             value={form.name}
             maxLength={MAX_NAME}
             autoComplete="off"
@@ -316,7 +320,7 @@ export default function AdminClosetTripForm() {
           </label>
           <input
             id="trip-start"
-            className={field}
+            className={phoneField}
             type="date"
             value={form.start}
             onChange={(event) => set({ start: event.target.value })}
@@ -326,7 +330,7 @@ export default function AdminClosetTripForm() {
           </label>
           <input
             id="trip-end"
-            className={field}
+            className={phoneField}
             type="date"
             value={form.end}
             onChange={(event) => set({ end: event.target.value })}
@@ -336,7 +340,7 @@ export default function AdminClosetTripForm() {
           </label>
           <input
             id="trip-laundry"
-            className={field}
+            className={phoneField}
             type="number"
             inputMode="numeric"
             min="1"

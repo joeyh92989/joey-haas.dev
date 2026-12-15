@@ -697,7 +697,7 @@ export const adminCopy = {
       daysHeading: 'Days',
       dayOneNote:
         'Set the first day. Every day you have not changed follows it.',
-      dayLabel: (day) => `Day ${day}`,
+      dayLabel: (day) => day,
       occasion: (day) => `Occasion for ${day}`,
       low: (day) => `Low for ${day} (F)`,
       high: (day) => `High for ${day} (F)`,
