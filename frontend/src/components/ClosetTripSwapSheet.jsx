@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { adminCopy } from '../content/adminCopy.js'
-import { pool, setSwap } from '../lib/closetTrips.js'
+import { pool } from '../lib/closetTrips.js'
 import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
 import {
   SWAP_ACTIONS,
@@ -25,6 +25,7 @@ function SwapBody({
   tripId,
   target,
   onClose,
+  onSwap,
   onSaved,
   onEnded,
   onBusy,
@@ -63,11 +64,11 @@ function SwapBody({
     setSaving(true)
     onBusy(true)
     setMessage('')
-    const result = await setSwap(tripId, day, slot, garmentId)
+    const result = await onSwap(day, slot, garmentId)
     onBusy(false)
     setSaving(false)
     if (result.ok && result.trip) {
-      onSaved(result.trip)
+      onSaved()
       return
     }
     if (result.status === 401 || result.status === 403) ended.current()
@@ -157,20 +158,23 @@ function SwapBody({
 /**
  * The swap sheet for one slot of one trip day: the day's pool from
  * `GET /trips/{id}/pool`, a pick or "Use the planned piece" through
- * `PUT /trips/{id}/swaps`. The server's trip goes back through `onSaved`.
+ * `PUT /trips/{id}/swaps`, sent by the page's `onSwap` so it queues behind
+ * every other write. `onSaved` says the pick landed.
  *
  * @param {object} props
  * @param {string} props.tripId
  * @param {{day: string, dayLabel: string, slot: string, label: string, piece: object|null}|null} props.target
  *   What is being swapped; null keeps the sheet shut.
  * @param {() => void} props.onClose
- * @param {(trip: object) => void} props.onSaved
+ * @param {(day: string, slot: string, garmentId: string|null) => Promise<{ok: boolean, status: number, trip?: object, detail?: string}>} props.onSwap
+ * @param {() => void} props.onSaved
  * @param {() => void} props.onEnded The session is gone.
  */
 export default function ClosetTripSwapSheet({
   tripId,
   target,
   onClose,
+  onSwap,
   onSaved,
   onEnded,
 }) {
@@ -191,6 +195,7 @@ export default function ClosetTripSwapSheet({
           tripId={tripId}
           target={target}
           onClose={onClose}
+          onSwap={onSwap}
           onSaved={onSaved}
           onEnded={onEnded}
           onBusy={(on) => {

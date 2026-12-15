@@ -9,7 +9,7 @@ import LoadState from '../components/LoadState.jsx'
 import { btn, WEEK_SRC } from '../components/closetClasses.js'
 import { chipBtn } from '../components/ui/button-looks.js'
 import { adminCopy } from '../content/adminCopy.js'
-import { get, plan, setChecked } from '../lib/closetTrips.js'
+import { get, plan, setChecked, setSwap } from '../lib/closetTrips.js'
 import { DAY, DAY_YEAR } from '../lib/formatDate.js'
 import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
 
@@ -73,7 +73,8 @@ export default function AdminClosetTrip() {
   const epoch = useRef(0)
   // The trip as last drawn, so a tick reads the value its click found.
   const tripRef = useRef(null)
-  // Ticks go to the server one at a time, in the order made.
+  // Every write (tick, plan, swap) goes to the server one at a time, in the
+  // order made.
   const queue = useRef(Promise.resolve())
   // Per garment: the newest tick's number, the value the server last held
   // and how many of its ticks are still in flight.
@@ -118,18 +119,43 @@ export default function AdminClosetTrip() {
     return () => controller.abort()
   }, [id, attempt, show])
 
+  /**
+   * Send a plan or a swap behind every write already queued. It takes the next
+   * epoch now, so its trip shows only when no later write was made.
+   */
+  const enqueue = useCallback(
+    (send) => {
+      epoch.current += 1
+      const seq = epoch.current
+      const run = queue.current.then(async () => {
+        const result = await send()
+        if (result.ok && result.trip && seq === epoch.current) show(result.trip)
+        return result
+      })
+      queue.current = run.then(
+        () => {},
+        () => {},
+      )
+      return run
+    },
+    [show],
+  )
+
   const runPlan = useCallback(async () => {
     if (planning) return
     setPlanning(true)
     setMessage('')
-    const result = await plan(id)
+    const result = await enqueue(() => plan(id))
     setPlanning(false)
-    if (result.ok && result.trip) {
-      epoch.current += 1
-      show(result.trip)
-    } else if (result.status === 401 || result.status === 403) setEnded(true)
+    if (result.ok && result.trip) return
+    if (result.status === 401 || result.status === 403) setEnded(true)
     else setMessage(result.detail ?? words.planFailed)
-  }, [id, planning, show])
+  }, [id, planning, enqueue])
+
+  const swap = useCallback(
+    (day, slot, garmentId) => enqueue(() => setSwap(id, day, slot, garmentId)),
+    [id, enqueue],
+  )
 
   const tick = useCallback(
     (garmentId, checked) => {
@@ -297,11 +323,8 @@ export default function AdminClosetTrip() {
         tripId={trip.id}
         target={target}
         onClose={() => setTarget(null)}
-        onSaved={(next) => {
-          epoch.current += 1
-          show(next)
-          setTarget(null)
-        }}
+        onSwap={swap}
+        onSaved={() => setTarget(null)}
         onEnded={() => {
           setTarget(null)
           setEnded(true)
