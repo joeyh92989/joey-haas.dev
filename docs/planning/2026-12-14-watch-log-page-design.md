@@ -125,3 +125,5 @@ the end of the page (`docs/design-system.md` "The source line"). `TmdbCredit` ow
 6. **Finish**: screenshots against the mockup, Opus whole-branch review, Gemini final.
 
 ## Second opinion
+
+Plan gate: skipped: quota (Gemini five-hour quota at 0%, resets 2026-12-15T08:24Z; exit 5). The Gemini final review is also expected to be skipped for the same reason unless it has reset by then.
