@@ -15,7 +15,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from items import JOB_ROUTES, create_items_router
+from core.auth import JOB_ROUTES
+from items import create_items_router
 from models import Item, ItemStatus, ItemType
 from sources.base import SourceDetail
 
@@ -375,7 +376,7 @@ def _detail(description):
 
 
 async def test_a_changed_description_clears_the_strikes_and_a_same_one_keeps_them():
-    from items import _apply_detail
+    from core.item_helpers import _apply_detail
 
     item = Item(
         type=ItemType.COMIC,

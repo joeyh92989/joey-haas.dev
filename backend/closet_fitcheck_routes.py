@@ -44,9 +44,9 @@ from closet_insights_routes import band_for, read_gaps
 from closet_resolver import Colour, Product, resolve
 from closet_routes import _image_url, load_profile, owner_today, profile_out
 from closet_today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
+from core.auth import require_admin
 from db import release_transaction
 from intake.seed_image import ImageFetchError, fetch_image
-from items import require_admin
 from llm import Image, LLMError, LLMProvider
 from models import Garment, GarmentFeedback, GarmentFeedbackKind, GarmentStatus
 from recommendations_routes import _failure_note

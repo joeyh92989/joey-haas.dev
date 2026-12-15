@@ -63,6 +63,7 @@ from comics import (
     union,
 )
 from comics_routes import got_issues
+from core.item_helpers import _write_fields
 from db import scalar_count
 from formats import CopyFieldError
 from intake.comic_books import BookEditError, typed_books
@@ -85,7 +86,7 @@ from intake.volume_plan import (
     unshared_series,
     write_volume,
 )
-from items import ItemIn, RowRefused, _write_fields, commit_items
+from items import ItemIn, RowRefused, commit_items
 from models import (
     ComicIssue,
     ComicShelfFormat,

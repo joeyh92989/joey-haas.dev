@@ -460,7 +460,7 @@ API_URL=http://localhost:8000 JOB_TOKEN=... ./.venv/bin/python scripts/walk_stor
 ```
 
 **Needs** `API_URL` and `JOB_TOKEN` (the API's own `JOB_TOKEN`; the routes
-are in `items.JOB_ROUTES`), and only `httpx2` beside the standard library:
+are in `core.auth.JOB_ROUTES`), and only `httpx2` beside the standard library:
 it imports no config, FastAPI or SQLAlchemy (a test pins that), so the
 runner installs one package.
 

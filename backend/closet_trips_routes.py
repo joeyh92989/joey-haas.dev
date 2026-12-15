@@ -41,7 +41,7 @@ from closet_trips_schemas import (
     TripPatch,
     TripSummary,
 )
-from items import require_admin
+from core.auth import require_admin
 from models import ClosetTrip, Garment, GarmentImage, GarmentStatus
 
 MAX_NAME = 80

@@ -75,7 +75,7 @@ class Config:
     llm_paid_fallback: bool = False
     # The nightly workflow's bearer token (Spine Next spec, A1). Unset means
     # every bearer request is a 401 and only a session is admin, as before.
-    # It opens only items.JOB_ROUTES, never the rest of the admin API.
+    # It opens only core.auth.JOB_ROUTES, never the rest of the admin API.
     job_token: str | None = None
     # Local-only test sign-in for browser tests (e2e_login.py, #205). Off
     # unless E2E_TEST_LOGIN is exactly "1", and load_config refuses to boot

@@ -37,8 +37,8 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from core.auth import require_admin
 from db import release_transaction, scalar_count
-from items import require_admin
 from models import (
     CatalogueGame,
     CatalogueMatch,

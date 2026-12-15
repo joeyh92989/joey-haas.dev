@@ -23,8 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import playthroughs
 from comics import held_ranges, load_holds_many, owned_set, read_state
 from continuing import ContinuingCard, build_continuing
+from core.auth import require_admin
 from facets import snapshot_tags
-from items import require_admin
 from models import Item, ItemStatus, ItemType, OwnedFormat, PickAction, PickEvent
 from picker import PickerEvent, PickerItem, PickRequest, PlayRecord, recommend
 from playthroughs import Run, runs_with_journal

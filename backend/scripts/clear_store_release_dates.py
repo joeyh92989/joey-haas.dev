@@ -28,8 +28,8 @@ from sqlalchemy import select, tuple_, update  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
 from config import load_config  # noqa: E402
+from core.item_helpers import _release_date  # noqa: E402
 from db import create_engine_and_sessionmaker, rowcount  # noqa: E402
-from items import _release_date  # noqa: E402
 from models import Item, Recommendation, RecommendationStatus  # noqa: E402
 from recommendations_routes import _item_release_date  # noqa: E402
 
@@ -56,8 +56,9 @@ async def find_store_dated(session: AsyncSession) -> list[Row]:
     external_id); there can be one per kind. If any of them holds a date the
     current rule would copy, the item's date is that one and stays. So does an
     item whose date equals the one its own IGDB snapshot gives: "Refresh game
-    metadata" overwrites release_date from the snapshot (items._apply_detail),
-    so a matching value there is IGDB's, not the store's.
+    metadata" overwrites release_date from the snapshot
+    (core.item_helpers._apply_detail), so a matching value there is IGDB's, not
+    the store's.
     """
     pairs = (
         await session.execute(

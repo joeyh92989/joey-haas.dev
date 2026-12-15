@@ -158,6 +158,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-15 | [Backend arch: core/auth.py and the shared item helpers (#1101)](2026-12-15-core-auth-design.md) | design | done | #1101 | #961 |
 | 2026-12-15 | [Backend arch: move-module codemod and guard hardening (#1099)](2026-12-15-move-module-codemod-design.md) | design | done | #1099 | #961 |
 | 2026-12-15 | [Backend arch: global #645 transaction guard in conftest.py (#1100)](2026-12-15-transaction-guard-design.md) | design | done | #1100 | #961 |
 | 2026-12-14 | [Spike card: backend domain packaging, FastAPI DI and migration order (#985)](2026-12-14-backend-packaging-spike-card.md) | spike-card | done | #985 | #961 |

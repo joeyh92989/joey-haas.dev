@@ -13,8 +13,8 @@ from starlette.middleware.sessions import SessionMiddleware
 import comics_routes
 import tags
 from comics_routes import create_comics_router
+from core.auth import JOB_ROUTES
 from intake.budget import DAILY_REQUESTS, RESERVE, pacific_day
-from items import JOB_ROUTES
 from llm import GEMINI_MODELS, LLMError
 from models import Item, ItemStatus, ItemType, LlmUsage
 

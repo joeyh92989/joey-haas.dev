@@ -1,6 +1,6 @@
 """The forecast job: `POST /api/weather/refresh`.
 
-nightly.yml calls it through `items.JOB_ROUTES`. It reads NWS's hourly
+nightly.yml calls it through `core.auth.JOB_ROUTES`. It reads NWS's hourly
 forecast for downtown, upserts it into `weather_hours` by
 `(gridpoint, starts_at)`, drops hours more than two days old, and stores a
 summary in `closet_settings["weather.last_run"]`, which
@@ -27,7 +27,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import weather
-from items import require_admin
+from core.auth import require_admin
 from models import ClosetSetting, WeatherHour
 
 logger = logging.getLogger(__name__)

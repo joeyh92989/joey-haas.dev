@@ -1330,7 +1330,7 @@ only while its item is public. Admin routes stay keyed by id.
   `content/tags.js`, and `tests/test_tags.py` holds `content/tagVocabulary.json`
   to the same keys). **Games** are tagged by `IGDB_GAME_MAP` from the
   snapshot's genres, themes and keywords, no model: on create, bulk create,
-  intake's commit, Want, refresh and bulk refresh (`items._apply_detail`),
+  intake's commit, Want, refresh and bulk refresh (`core.item_helpers._apply_detail`),
   and by `POST /api/items/tags/backfill` (admin only, not in `JOB_ROUTES`,
   idempotent, skips `tags_edited` rows; answers `{games, changed,
   skipped_edited, untagged, by_tag}`). **Comics** are tagged by
@@ -1363,7 +1363,7 @@ only while its item is public. Admin routes stay keyed by id.
   once, signed in (or with the job token for the second), or wait for the
   nightly for the comics.
 - **Job token:** `require_admin` accepts `Bearer JOB_TOKEN` only on
-  `items.JOB_ROUTES`, matched on the routed template, and
+  `core.auth.JOB_ROUTES`, matched on the routed template, and
   `tests/test_job_token.py` is the point of it: it pins the whitelist
   exactly, so a new route cannot become reachable by the token unnoticed.
 - **Nightly order:** the forecast job first (`POST /api/weather/refresh`, no

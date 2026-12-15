@@ -24,8 +24,9 @@ from closet_review_routes import create_closet_review_router
 from closet_routes import create_closet_router
 from closet_today_routes import create_closet_today_router
 from comics_routes import create_comics_router
+from core.auth import JOB_ROUTES, _job_token_route, require_admin
 from intake.routes import create_intake_router
-from items import JOB_ROUTES, _job_token_route, create_items_router, require_admin
+from items import create_items_router
 from physical_routes import create_physical_router
 from picker_routes import create_picker_router
 from recommendations_routes import create_recommendations_router
@@ -233,7 +234,7 @@ async def test_a_valid_token_never_authorises_a_slashed_template():
 
 
 async def test_an_accepted_token_is_logged_without_the_token(caplog):
-    caplog.set_level(logging.INFO, logger="items")
+    caplog.set_level(logging.INFO, logger="core.auth")
     async with client() as http:
         response = await http.post("/api/comics/refresh", headers=bearer(), json={})
     assert response.status_code == 200

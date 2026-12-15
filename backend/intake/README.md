@@ -348,7 +348,7 @@ and the entries read from them or typed in.
 
 ## Routes
 
-All under `/api/intake`, admin only (`items.require_admin`).
+All under `/api/intake`, admin only (`core.auth.require_admin`).
 
 | Route | What it does |
 |---|---|
@@ -366,7 +366,7 @@ All under `/api/intake`, admin only (`items.require_admin`).
 | `GET /isbn/{isbn}` | Look an ISBN up (story #336, `isbn_route.py`): Open Library's title, subtitle, volume number, publisher, year, pages and a linked cover, plus `on_shelf` (volumes already holding that ISBN). A miss or a source failure is a 200 with `found: false` and a `reason` (`not_found`, `rate_limited`, `unavailable`, `error`); only a malformed ISBN is a 422, checked before any request. No model call |
 | `POST /sittings/{id}/commit` | Write the sitting to the collection |
 | `GET /counts`, `GET /budget` | Entries to check or confirm (`check` and `probable`) per area; today's free reads |
-| `POST /jobs/nightly` | The nightly step; the **only** intake route the job token opens (`items.JOB_ROUTES`) |
+| `POST /jobs/nightly` | The nightly step; the **only** intake route the job token opens (`core.auth.JOB_ROUTES`) |
 | `GET /status` | The nightly's last run, null before the first |
 
 ## Who reads
@@ -424,7 +424,7 @@ secrets, as every nightly step does. Tables: `intake_sittings`,
 
 ## Committing
 
-All or nothing: every row is validated (`ItemIn`, then `items._write_fields`)
+All or nothing: every row is validated (`ItemIn`, then `core.item_helpers._write_fields`)
 before anything is written, so a refusal names its entry and, when one field
 alone is at fault, that field. A refused commit answers 422 with the usual
 shape plus `detail`, and writes nothing. The sitting row is locked
