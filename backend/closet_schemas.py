@@ -341,7 +341,7 @@ class WoreOut(BaseModel):
     (`[]` for today)."""
 
     worn: WornOut | None
-    moved: list[date] = []
+    moved: list[date]
 
 
 class PlanRunOut(BaseModel):

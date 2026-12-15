@@ -15,7 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import closet_today_routes
 from closet_routes import load_profile, profile_out
-from closet_today_routes import create_closet_today_router, effective
+from closet_today_routes import create_closet_today_router, effective, load_pieces
 from models import (
     ClosetProfile,
     Garment,
@@ -89,42 +89,90 @@ async def add_row_for(factory, offset, **fields):
         return row.occasion, row.bike
 
 
+def locked_client(factory, lock):
+    """A signed-in client whose router uses `lock` as the planner's job lock."""
+    router = create_closet_today_router(
+        factory, provider_factory=boom, today=lambda: DAY, lock=lock
+    )
+    app = FastAPI()
+    app.include_router(router)
+
+    @app.middleware("http")
+    async def _sign_in(request, call_next):
+        request.session["user"] = {"sub": "1", "email": "admin@example.com"}
+        return await call_next(request)
+
+    app.add_middleware(SessionMiddleware, secret_key="test-secret", https_only=False)
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver")
+
+
+AFTER_TODAY = "Wore this is for today or a past day"
+TOO_OLD = "Only the last 14 days can be filled in"
+
+
 # --- the horizon ----------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    ("offset", "status"), [(1, 422), (-15, 422), (-14, 201), (0, 201), (-1, 201)]
+    ("offset", "status", "detail"),
+    [
+        (1, 422, AFTER_TODAY),
+        (-15, 422, TOO_OLD),
+        (-14, 201, None),
+        (0, 201, None),
+        (-1, 201, None),
+    ],
 )
-async def test_the_horizon(sessionmaker_for_test, offset, status):
+async def test_the_horizon(sessionmaker_for_test, offset, status, detail):
     ids = await seed_week(sessionmaker_for_test)
     async with edit_client(sessionmaker_for_test) as client:
         response = await client.post(
             "/api/closet/wore", json=outfit(ids, "top 0", DAY + timedelta(days=offset))
         )
     assert response.status_code == status
-    if status == 422:
-        assert response.json()["detail"] in (
-            "Wore this is for today or a past day",
-            "Only the last 14 days can be filled in",
-        )
+    if detail is not None:
+        assert response.json()["detail"] == detail
         assert await rows(sessionmaker_for_test, Outfit) == []
 
 
-async def test_delete_outside_the_window_is_422(sessionmaker_for_test):
+@pytest.mark.parametrize(
+    ("offset", "status", "detail"),
+    [
+        (1, 422, AFTER_TODAY),
+        (-15, 422, TOO_OLD),
+        (-14, 404, "Nothing was worn that day"),
+    ],
+)
+async def test_delete_window(sessionmaker_for_test, offset, status, detail):
+    """-14 is inside the window (404: nothing worn), -15 and +1 are outside."""
     async with edit_client(sessionmaker_for_test) as client:
-        late = await client.delete(f"/api/closet/wore/{iso(1)}")
-        early = await client.delete(f"/api/closet/wore/{iso(-15)}")
-    assert late.status_code == early.status_code == 422
+        response = await client.delete(f"/api/closet/wore/{iso(offset)}")
+    assert response.status_code == status
+    assert response.json()["detail"] == detail
 
 
 async def test_the_horizon_is_checked_before_any_lock(sessionmaker_for_test):
-    """A 422 never waits for, nor takes, a lock: held `job_lock` still 422s."""
+    """A 422 never waits for, nor takes, a lock: a held `job_lock` still 422s
+    (not the 409 a day inside the window gets)."""
     ids = await seed_week(sessionmaker_for_test)
-    async with edit_client(sessionmaker_for_test) as client:
-        response = await client.post(
+    lock = asyncio.Lock()
+    async with lock, locked_client(sessionmaker_for_test, lock) as client:
+        late = await client.post(
             "/api/closet/wore", json=outfit(ids, "top 0", DAY + timedelta(days=1))
         )
-    assert response.status_code == 422
+        old = await client.post(
+            "/api/closet/wore", json=outfit(ids, "top 0", DAY - timedelta(days=15))
+        )
+        undo_late = await client.delete(f"/api/closet/wore/{iso(1)}")
+        undo_old = await client.delete(f"/api/closet/wore/{iso(-15)}")
+        inside = await client.post(
+            "/api/closet/wore", json=outfit(ids, "top 0", DAY - timedelta(days=1))
+        )
+    assert (late.status_code, late.json()["detail"]) == (422, AFTER_TODAY)
+    assert (old.status_code, old.json()["detail"]) == (422, TOO_OLD)
+    assert (undo_late.status_code, undo_late.json()["detail"]) == (422, AFTER_TODAY)
+    assert (undo_old.status_code, undo_old.json()["detail"]) == (422, TOO_OLD)
+    assert inside.status_code == 409  # the lock really is held
 
 
 # --- replace --------------------------------------------------------------------
@@ -158,7 +206,6 @@ async def test_a_backfill_moves_a_projected_day_that_now_repeats_it(
 ):
     ids, tops = await follow_setup(sessionmaker_for_test)
     wed = (await row_on(sessionmaker_for_test, 1)).body
-    thursday = (await row_on(sessionmaker_for_test, 2)).body
     async with edit_client(sessionmaker_for_test) as client:
         response = await client.post(
             "/api/closet/wore",
@@ -170,7 +217,6 @@ async def test_a_backfill_moves_a_projected_day_that_now_repeats_it(
     assert set(out) == {"worn", "moved"}
     assert tops[1] not in tops_of((await row_on(sessionmaker_for_test, 1)).body)
     assert (await row_on(sessionmaker_for_test, 1)).body != wed
-    assert thursday  # the later days are re-planned only as the walk reaches them
 
 
 async def test_a_pinned_day_that_repeats_it_stays(sessionmaker_for_test):
@@ -187,7 +233,12 @@ async def test_a_pinned_day_that_repeats_it_stays(sessionmaker_for_test):
     after = await row_on(sessionmaker_for_test, 1)
     assert out["moved"] == []
     assert after.state == OutfitPlanState.PINNED
-    assert after.body["lead"] == wed.body["lead"]  # only its note may change
+    assert after.body["lead"] == wed.body["lead"]
+    assert after.body != wed.body  # only its note changed
+    assert after.body.get("notes")
+    assert "Repeats" in " ".join(
+        n if isinstance(n, str) else str(n) for n in after.body["notes"]
+    )
 
 
 async def test_a_stale_laundry_day_is_left_alone(sessionmaker_for_test):
@@ -265,7 +316,11 @@ async def test_undo_recomputes_wears_and_last_worn(sessionmaker_for_test):
         await client.delete(f"/api/closet/wore/{newer.isoformat()}")
         after = await wear_days(sessionmaker_for_test, ids["top 0"])
     assert before == [older, newer]
-    assert after == [older]  # last_worn and the 30-day count read these rows
+    assert after == [older]
+    async with sessionmaker_for_test() as session:
+        pieces, _, _ = await load_pieces(session, DAY)
+    (top,) = (p for p in pieces if p.id == ids["top 0"])
+    assert (top.last_worn, top.wears_30) == (older, 1)
 
 
 async def test_undo_rebuilds_a_template_row_back_into_the_queue(
@@ -284,6 +339,20 @@ async def test_undo_rebuilds_a_template_row_back_into_the_queue(
     assert "worn_garments" not in row.body
     assert row.queue_state == OutfitPlanQueue.WAITING
     assert row.queue_attempts == 0
+
+
+async def test_undo_of_a_past_day_does_not_requeue_its_row(sessionmaker_for_test):
+    """A past day is never planned again, so its queue stays as it was."""
+    ids, _ = await follow_setup(sessionmaker_for_test)
+    day = DAY - timedelta(days=2)
+    await add_row_for(sessionmaker_for_test, -2, queue_state=OutfitPlanQueue.NONE)
+    async with edit_client(sessionmaker_for_test) as client:
+        await client.post("/api/closet/wore", json=outfit(ids, "top 7", day))
+        done = await client.delete(f"/api/closet/wore/{day.isoformat()}")
+    assert done.status_code == 204
+    row = await row_on(sessionmaker_for_test, -2)
+    assert row.state == OutfitPlanState.PROJECTED
+    assert row.queue_state == OutfitPlanQueue.NONE
 
 
 async def test_undo_of_today_leaves_today_servable(sessionmaker_for_test):
@@ -306,24 +375,7 @@ async def test_a_today_wore_needs_no_job_lock(
 ):
     ids = await seed_week(sessionmaker_for_test)
     lock = asyncio.Lock()
-    router = create_closet_today_router(
-        sessionmaker_for_test, provider_factory=boom, today=lambda: DAY, lock=lock
-    )
-    app = FastAPI()
-    app.include_router(router)
-
-    @app.middleware("http")
-    async def _sign_in(request, call_next):
-        request.session["user"] = {"sub": "1", "email": "admin@example.com"}
-        return await call_next(request)
-
-    app.add_middleware(SessionMiddleware, secret_key="test-secret", https_only=False)
-    async with (
-        lock,  # the planner is running
-        AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://testserver"
-        ) as client,
-    ):
+    async with lock, locked_client(sessionmaker_for_test, lock) as client:
         response = await client.post("/api/closet/wore", json=outfit(ids, "top 0"))
         explicit = await client.post("/api/closet/wore", json=outfit(ids, "top 1", DAY))
     assert response.status_code == explicit.status_code == 201
@@ -335,24 +387,7 @@ async def test_a_past_day_backfill_is_409_while_the_planner_runs(
 ):
     ids = await seed_week(sessionmaker_for_test)
     lock = asyncio.Lock()
-    router = create_closet_today_router(
-        sessionmaker_for_test, provider_factory=boom, today=lambda: DAY, lock=lock
-    )
-    app = FastAPI()
-    app.include_router(router)
-
-    @app.middleware("http")
-    async def _sign_in(request, call_next):
-        request.session["user"] = {"sub": "1", "email": "admin@example.com"}
-        return await call_next(request)
-
-    app.add_middleware(SessionMiddleware, secret_key="test-secret", https_only=False)
-    async with (
-        lock,
-        AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://testserver"
-        ) as client,
-    ):
+    async with lock, locked_client(sessionmaker_for_test, lock) as client:
         response = await client.post(
             "/api/closet/wore", json=outfit(ids, "top 0", DAY - timedelta(days=1))
         )
@@ -443,11 +478,11 @@ async def test_a_wore_this_mid_backfill_walk_is_not_written_over(
     assert (await row_on(factory, 1)).body == after
 
 
-async def test_the_walk_reaches_the_days_after_a_saturday_backfill(
+async def test_the_walk_reaches_the_days_after_the_planning_weeks_last_day(
     sessionmaker_for_test,
 ):
-    """`through` is at least today + 14 days, so a backfill on the planning
-    week's last day still reaches the days after it."""
+    """`through` is today + 14 days, so a backfill on the planning week's last
+    day still reaches the days after it."""
     assert closet_today_routes.OVERRIDE_DAYS_AHEAD == 14
     ids, tops = await follow_setup(sessionmaker_for_test)
     async with sessionmaker_for_test() as session:

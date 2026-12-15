@@ -1334,10 +1334,11 @@ def create_closet_today_router(
         None means nothing was written: `auto` skipped a pinned or worn row,
         `skip_worn` found the row worn, or (a narrow `auto` race, which
         returned True before #982) a pinned row inserted concurrently made the
-        upsert's `WHERE` match nothing. `skip_worn` is for the two callers
+        upsert's `WHERE` match nothing. `skip_worn` is for the callers
         that can plan over a day a Wore this reaches meanwhile (#1123): the
-        week planner (a wore after its snapshot) and `get_today`'s unpin
-        path (a wore during the plan). A worn row is the day's record, so
+        week planner (a wore after its snapshot), `follow_on` (with or
+        without a snapshot) and `get_today`'s unpin path (a wore during the
+        plan). A worn row is the day's record, so
         nothing is written and the lock is released, and the upsert's
         conflict branch also leaves a row worn since the locked read. The
         caller reads the worn row from the session. Every other caller leaves
@@ -3842,10 +3843,8 @@ def create_closet_today_router(
                     frozenset(str(i) for i in ids),
                     closet.outfit_key((g.slot.value, str(g.id)) for g in body.garments),
                 )
-                through = max(
-                    week_span(now, profile["plan_day"]) + timedelta(days=6),
-                    now + timedelta(days=OVERRIDE_DAYS_AHEAD),
-                )
+                # The planning week's last day is always before this.
+                through = now + timedelta(days=OVERRIDE_DAYS_AHEAD)
                 moved = await follow_on(session, profile, [worn], through, after=day)
                 return {**out, "moved": moved}
 
@@ -3858,7 +3857,8 @@ def create_closet_today_router(
         Takes `wore_lock(day)` only: removing a wear cannot make a later day
         repeat anything, so there is no `follow_on` and no `job_lock`, and an
         undo never 409s (#833)."""
-        _wore_window(day, today())
+        now = today()
+        _wore_window(day, now)
         async with wore_lock(day):
             earlier = list(
                 await session.scalars(
@@ -3883,7 +3883,9 @@ def create_closet_today_router(
                 row.body = {k: v for k, v in row.body.items() if k != "worn_garments"}
                 row.state = OutfitPlanState.PROJECTED
                 if (
-                    row.queue_state == OutfitPlanQueue.NONE
+                    day >= now
+                    and row.body.get("lead")
+                    and row.queue_state == OutfitPlanQueue.NONE
                     and row.body.get("ranked_by") != "model"
                 ):
                     row.queue_state = OutfitPlanQueue.WAITING

@@ -59,8 +59,9 @@ this keeps exactly the behaviour it has now.
     - `worn_day` is the day's new outfit as a `ProjectedDay`, built in memory from
       `body.garments` (`closet.ProjectedDay(day, frozenset(ids), closet.outfit_key(...))`), with
       no extra queries.
-    - `through` is `max(week_span(today, plan_day) + 6 days, today + OVERRIDE_DAYS_AHEAD)`: a
-      Saturday backfill must still reach the days after it. `follow_on` skips unstored days.
+    - `through` is `today + OVERRIDE_DAYS_AHEAD`: the planning week's last day is always
+      before it, so a backfill on that day still reaches the days after it. `follow_on` skips
+      unstored days.
     - `today()` is read once per request and passed on (no midnight split).
     - `follow_on` only re-plans projected days that are today or later and repeat the
       changed day; pinned and worn days are left alone (its rules).
@@ -175,7 +176,7 @@ Verdict: fix first.
 |---|---|---|---|
 | 1 | Critical | `skip_worn` None result falls through to `moved.append` when no snapshot | accepted: handled first in both modes, test asserts `moved` |
 | 2 | Critical | Backfill's wear makes the piece dirty, so `follow_on` skips the day as stale laundry | rejected as a bug, kept as a rule: stale days are left alone by design and the week job fixes them; pinned in a test |
-| 3 | Important | `through` ends at today on the planning week's last day | accepted: `max(..., today + OVERRIDE_DAYS_AHEAD)` |
+| 3 | Important | `through` ends at today on the planning week's last day | accepted: `through = today + OVERRIDE_DAYS_AHEAD`; simplified: the `max` with the planning week's end was dead |
 | 4 | Important | Garment rule contradictory | accepted: exists and has a category, any status |
 | 5 | Important | Undo skips `follow_on` | accepted as a documented tradeoff (undo never 409s) |
 | 6 | Important | Undo leaves queue fields and pin notes | accepted in part: new body dict, `queue_state` waiting for a template body; the pin-only weather note cannot be told apart once worn, left |
