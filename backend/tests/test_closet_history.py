@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -123,7 +123,7 @@ async def test_the_latest_outfit_of_a_day_wins(sessionmaker_for_test):
     async with sessionmaker_for_test() as session:
         for outfit_id, hour in ((older, 8), (newer, 18)):
             row = await session.get(Outfit, uuid.UUID(outfit_id))
-            row.created_at = datetime(2026, 12, 1, hour, tzinfo=timezone.utc)
+            row.created_at = datetime(2026, 12, 1, hour, tzinfo=UTC)
         await session.commit()
     async with client_for(sessionmaker_for_test) as client:
         body = (await client.get("/api/closet/history")).json()
