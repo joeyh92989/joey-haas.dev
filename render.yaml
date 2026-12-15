@@ -123,6 +123,14 @@ services:
       - path: /*
         name: Permissions-Policy
         value: camera=(self), microphone=(), geolocation=()
+      # Admin URLs without a trailing slash hit the catch-all and get the
+      # shell without the robots meta; the header covers both forms (#1163).
+      - path: /admin
+        name: X-Robots-Tag
+        value: noindex
+      - path: /admin/*
+        name: X-Robots-Tag
+        value: noindex
       # The real CSP, report-only until it has been watched in a browser
       # console; enforcing it is a separate, deliberate change (#263). The
       # script hash is the pre-paint theme script in frontend/index.html:

@@ -33,6 +33,14 @@ describe('render.yaml static site headers', () => {
     )
   })
 
+  it('sends noindex for every /admin URL and leaves public pages indexable', () => {
+    // No-slash admin paths hit the catch-all and get the shell without the
+    // robots meta, so the header is what covers them (#1163).
+    expect(header('X-Robots-Tag', '/admin')).toBe('noindex')
+    expect(header('X-Robots-Tag', '/admin/*')).toBe('noindex')
+    expect(header('X-Robots-Tag')).toBeUndefined()
+  })
+
   it('lets the report-only CSP load images from the API and TMDB', () => {
     const csp = header('Content-Security-Policy-Report-Only')
     const imgSrc = csp.match(/img-src ([^;]+);/)[1].split(' ')

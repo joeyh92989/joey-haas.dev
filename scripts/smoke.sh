@@ -742,15 +742,28 @@ check_equals "GET /admin/closet/history (deep link)" \
 check_equals "GET /admin/closet (deep link)" "$(http_status "$SITE_URL/admin/closet")" "200"
 check_equals "GET /admin/closet/profile (deep link)" \
   "$(http_status "$SITE_URL/admin/closet/profile")" "200"
-# The prerendered admin heads sit at the slash form (no rewrite rule), each
-# a noindex copy of the shell.
-for closet_path in /admin/closet/ /admin/closet/profile/ /admin/closet/history/ /admin/closet/today/ /admin/closet/week/ /admin/closet/review/ /admin/closet/trips/ /admin/closet/trips/new/; do
-  if curl -s -m 90 "$SITE_URL$closet_path" | grep -q 'name="robots" content="noindex"'; then
-    report_pass "GET $closet_path is noindex" "prerendered admin head"
-  else
-    report_fail "GET $closet_path is noindex" "no robots noindex meta"
-  fi
+# Admin pages are noindex in both URL forms. The slash form is a prerendered
+# head with the robots meta; the no-slash form falls to the catch-all shell
+# and relies on the X-Robots-Tag header (#1163).
+is_noindex() {
+  curl -sI -m 90 "$1" | grep -qi '^x-robots-tag:.*noindex' && { echo header; return 0; }
+  curl -s -m 90 "$1" | grep -q 'name="robots" content="noindex"' && { echo meta; return 0; }
+  return 1
+}
+for closet_path in /admin/closet /admin/closet/profile /admin/closet/history /admin/closet/today /admin/closet/week /admin/closet/review /admin/closet/trips /admin/closet/trips/new; do
+  for form in "$closet_path" "$closet_path/"; do
+    if noindex_via="$(is_noindex "$SITE_URL$form")"; then
+      report_pass "GET $form is noindex" "$noindex_via"
+    else
+      report_fail "GET $form is noindex" "no X-Robots-Tag noindex header or robots meta"
+    fi
+  done
 done
+if is_noindex "$SITE_URL/shelf/watched" >/dev/null; then
+  report_fail "GET /shelf/watched is indexable" "public page is noindex"
+else
+  report_pass "GET /shelf/watched is indexable" "no noindex header or meta"
+fi
 
 login_location="$(curl -s -o /dev/null -m 90 -w '%{redirect_url}' "$API_URL/api/auth/login")"
 case "$login_location" in
