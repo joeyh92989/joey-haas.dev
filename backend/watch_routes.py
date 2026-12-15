@@ -299,6 +299,8 @@ def create_watch_router(
         if watch is None:
             raise HTTPException(status_code=404, detail="Not found")
         title = await session.get(WatchTitle, watch.title_id)
+        if title is None:
+            raise HTTPException(status_code=404, detail="Not found")
         item_id = title.item_id
         try:
             await _lock_item(session, item_id)

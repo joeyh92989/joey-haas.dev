@@ -249,7 +249,11 @@ describe('WatchLog', () => {
 
   it('offers no Undo when the save closed an existing stop', async () => {
     const row = entry(7)
-    const line = await saveWith({ entry: row, title: row.title, created: false })
+    const line = await saveWith({
+      entry: row,
+      title: row.title,
+      created: false,
+    })
     expect(line.textContent).not.toMatch(/stays on the film/)
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })

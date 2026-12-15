@@ -9,7 +9,12 @@
  * @param {import('react').ReactNode} props.children The label.
  * @param {any} [props.rest] Other attributes (a ref, tabIndex) go to the element.
  */
-export default function Kicker({ as: Tag = 'p', className, children, ...rest }) {
+export default function Kicker({
+  as: Tag = 'p',
+  className,
+  children,
+  ...rest
+}) {
   return (
     <Tag className={className ? `kicker ${className}` : 'kicker'} {...rest}>
       {children}
