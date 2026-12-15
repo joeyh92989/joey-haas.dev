@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: 1157
 issue: 1047
 epic: 964
 kind: feature / fix (types only, no behaviour change)
@@ -162,6 +163,7 @@ exit 0. Branched from PR B because B was not yet merged (green, #1156); merge B 
 - PR A carry-over done: `db.scalar_count()` replaces `or 0` on every count scalar. `ComicSeries.id` retype was done in PR B.
 - Ignores: 44 (unchanged from PR B; 45 on `main` before #1047 PR B).
 - Full backend suite locally: 5402 passed, 13 skipped.
+- Opus whole-branch review: approve, 4 Minor, all noted (first PEP 695 `type` alias in the backend locks in 3.12, which Render and CI already use; split `picker_items` import; docstring wording; `JsonValue` used once).
 - Second opinion: not run (weekly budget 13%): the diff touches no auth, secrets, migration, infra, and changes no data a
   public route returns (types and count defaults only). Not owed.
 
