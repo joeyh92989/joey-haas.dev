@@ -81,26 +81,31 @@ Acceptance: matches `direction-a-packing-checklist.html` at 400px and 1100px, da
 
 ## Tasks (TDD; Sonnet implementers, one at a time)
 
-0. **Backend pool route** (`backend/closet_trips_routes.py`, `closet_trips_schemas.py`, test in `backend/tests/`): `GET /trips/{id}/pool?day=YYYY-MM-DD&slot=<slot>`
+### Task 0: Backend pool route
+ (`backend/closet_trips_routes.py`, `closet_trips_schemas.py`, test in `backend/tests/`): `GET /trips/{id}/pool?day=YYYY-MM-DD&slot=<slot>`
    returns `list[PoolPiece]` (`id, name, image, primary_hex, available`) from `closet_trip.day_pool` + `_piece_fields` (the same pool the swap route
    validates against, so every offered piece is accepted). 404 no trip, 422 for a day not in the plan, a bad slot, an unplanned trip, or a slot the
    day lacks (`ValueError` from `day_pool`). Response-model allowlist test like the other trip routes. Targeted pytest only.
-1. **API client** `frontend/src/lib/closetTrips.js` (starts `// @ts-check`, passes `npm run typecheck` and knip; no unused exports) + test: list, get, create,
+### Task 1: API client
+ `frontend/src/lib/closetTrips.js` (starts `// @ts-check`, passes `npm run typecheck` and knip; no unused exports) + test: list, get, create,
    update (**PATCH**), remove, plan, pool, setSwap, setChecked, one function per route, `apiFetch`, reads throw `Error('HTTP n')`, writes return
    `{ok, status, trip?, detail?}`. Pure helpers: `buildDays(start, end, prev, dayOne)`, `tripStatus(trip)`, `groupByUpcoming(trips, today)`.
    Dates: UTC date math, `formatDate.js` for display (no inline `Intl.DateTimeFormat`/`toLocaleDateString`), today from `ownerDay()` (Denver);
    a trip with `ends_on >= today` is Upcoming (in progress counts). Tests cover prefill, date change keeps edited days, 31-day cap.
-2. **List page** `pages/AdminClosetTrips.jsx` + test; routes in `App.jsx` (`closet/trips`, `closet/trips/new` declared **before** `closet/trips/:id`, then
+### Task 2: List page
+ `pages/AdminClosetTrips.jsx` + test; routes in `App.jsx` (`closet/trips`, `closet/trips/new` declared **before** `closet/trips/:id`, then
    `closet/trips/:id/edit`; `:id` and `:id/edit` wrapped in `Keyed*` wrappers like the other `:id` admin routes, the form keyed on `id ?? 'new'`),
    lazy imports, `App.test.jsx` `TITLES` row for each route as it lands, adminAreas (`pages`: Trips in the Closet area and More `sheet`;
    `also: ['/admin/closet/trips/new']`; update `adminAreas.test.js` where it pins the label list), `closetStyle.test.js` `FILES` (all four new `.jsx`
    files as they land), adminCopy keys, adminCopyBaseline untouched (0). "Plan a trip" in the Week header (`AdminClosetWeek.jsx`, `btn('plain', 'sm')`
    in `WeekLedger`'s `AdminPageHeader`, check it wraps at 320px) + its test.
-3. **Form page** `pages/AdminClosetTripForm.jsx` (new and edit) + test: `/trips/new` seeds name empty, start today, end start + 2, 60 to 75 F, occasion
+### Task 3: Form page
+ `pages/AdminClosetTripForm.jsx` (new and edit) + test: `/trips/new` seeds name empty, start today, end start + 2, 60 to 75 F, occasion
    from the first of the API's list; on edit every loaded day starts as edited (only newly added dates copy day one); validation messages, 422
    `detail` in an `admin-error` alert, create then navigate to detail, delete behind `ConfirmDelete`. No real city or garment names in tests,
    fixtures or placeholders (public repo).
-4. **Detail page** `pages/AdminClosetTrip.jsx` + `components/ClosetTripSwapSheet.jsx` + tests: plan/re-plan, stale notice, tabs, tick, swap sheet (pool from the
+### Task 4: Detail page
+ `pages/AdminClosetTrip.jsx` + `components/ClosetTripSwapSheet.jsx` + tests: plan/re-plan, stale notice, tabs, tick, swap sheet (pool from the
    new route), unplanned state, unavailable pieces, gaps. Rules settled by the plan gate:
    - Day slots render from `day_plan.outfit` plus `day_plan.gaps` only, in `SLOT_ORDER` (`outer, mid, top, bottom, shoes, accessory`). A slot a day
      omits that is not in `gaps` is not drawn and has no Swap button (the swap route 422s it: the day has no such slot). A gap row says what is
@@ -112,14 +117,16 @@ Acceptance: matches `direction-a-packing-checklist.html` at 400px and 1100px, da
      (`status`), and the row says "Not in the closet now" with the status word where known. An unavailable piece that is ticked keeps an
      untick control so the checked count can be corrected; an unavailable unticked piece has none.
    - Tabs: Packing list and Days. "Hide checked" is not built (not in the plan).
-5. **Registries and docs:** e2e `ROUTES` in `frontend/e2e/admin-closet.spec.js` (not the 3D shelf section of `admin-site.spec.js`), trip mocks in
+### Task 5: Registries and docs:
+ e2e `ROUTES` in `frontend/e2e/admin-closet.spec.js` (not the 3D shelf section of `admin-site.spec.js`), trip mocks in
    `frontend/e2e/closet-mocks.js` (an unknown `GET /api/closet/*` answers `{}`, which crashes a list page), `scripts/smoke.sh`: `401` checks for
    `GET /api/closet/trips` and a trip detail route (#846 added none), and `/admin/closet/trips/` and `/admin/closet/trips/new/` in the noindex loop
    (a bare 200 proves nothing: the SPA catch-all always answers), `frontend/scripts/prerender-lib.mjs` `UNLISTED_ADMIN_ROUTES` gets
    `/admin/closet/trips/new` only (the test derives fixed paths from `App.jsx`; `:id` routes are never prerendered), `docs/design-system.md` status
    table, `frontend/changelog.md` ("Closet: a Trips page plans a packing list for a trip."), `docs/planning/INDEX.md`. A new class module, if any, is added to
    `ADMIN_CLASS_CHUNKS` in `frontend/scripts/check-entry-chunk.mjs`.
-6. **Visual check:** screenshots of built UI vs the chosen mockup at 400px and 1100px, dark and light, fix mismatches. Deviations from the mockup
+### Task 6: Visual check:
+ screenshots of built UI vs the chosen mockup at 400px and 1100px, dark and light, fix mismatches. Deviations from the mockup
    (explicit): form is a page, progress bar sticky, "checked" not "packed", no "Hide checked" chip, no gap shown for a slot the day lacks.
 
 Gates: `npm run typecheck`, `npm run knip`, `node scripts/check-entry-chunk.mjs`, `npm test` (vitest) incl. spaceScale, typeScale, tapPhoneBreakpoint, adminCopyScan, adminFeedback, classCollisions, adminAreas; lint; build; e2e closet spec.
