@@ -8,6 +8,7 @@ import { adminCopy } from '../content/adminCopy.js'
 import { ownerDay, WEEKDAY_DAY } from '../lib/formatDate.js'
 
 const copy = adminCopy.closetTrips.form
+const TID = '22222222-2222-4222-8222-222222222222'
 
 const DAY_MS = 24 * 3600 * 1000
 const shift = (iso, days) =>
@@ -22,7 +23,7 @@ function json(body, status = 200) {
 
 function tripBody(extra = {}) {
   return {
-    id: 't1',
+    id: TID,
     name: 'Test trip',
     starts_on: '2027-03-01',
     ends_on: '2027-03-02',
@@ -203,11 +204,24 @@ describe('AdminClosetTripForm (new)', () => {
   })
 })
 
+describe('AdminClosetTripForm (day rows)', () => {
+  it('shows visible labels and no numeric keypad on the temperatures', async () => {
+    stub({ GET: () => json(tripBody()) })
+    renderAt(`/admin/closet/trips/${TID}/edit`)
+    const low = await screen.findAllByText(copy.dayFields.low)
+    expect(low).toHaveLength(2)
+    expect(screen.getAllByText(copy.dayFields.high)).toHaveLength(2)
+    expect(screen.getAllByText(copy.dayFields.occasion)).toHaveLength(2)
+    expect(dayField('low', '2027-03-01')).not.toHaveAttribute('inputmode')
+    expect(dayField('high', '2027-03-01')).not.toHaveAttribute('inputmode')
+  })
+})
+
 describe('AdminClosetTripForm (edit)', () => {
   it('loads the trip and starts every day as edited', async () => {
     const user = userEvent.setup()
     stub({ GET: () => json(tripBody()) })
-    renderAt('/admin/closet/trips/t1/edit')
+    renderAt(`/admin/closet/trips/${TID}/edit`)
     expect(await screen.findByLabelText(copy.name)).toHaveValue('Test trip')
     expect(screen.getByLabelText(copy.laundry)).toHaveValue(3)
     expect(dayField('occasion', '2027-03-02')).toHaveValue('event')
@@ -228,16 +242,16 @@ describe('AdminClosetTripForm (edit)', () => {
       GET: () => json(tripBody()),
       PATCH: () => json(tripBody()),
     })
-    renderAt('/admin/closet/trips/t1/edit')
+    renderAt(`/admin/closet/trips/${TID}/edit`)
     await user.clear(await screen.findByLabelText(copy.laundry))
     await user.click(screen.getByRole('button', { name: copy.save }))
     await waitFor(() =>
       expect(screen.getByTestId('where')).toHaveTextContent(
-        '/admin/closet/trips/t1',
+        `/admin/closet/trips/${TID}`,
       ),
     )
     const patch = calls.find((call) => call.method === 'PATCH')
-    expect(patch.url).toBe('/api/closet/trips/t1')
+    expect(patch.url).toBe(`/api/closet/trips/${TID}`)
     expect(patch.body.laundry_every).toBeNull()
     expect(patch.body.name).toBe('Test trip')
   })
@@ -248,7 +262,7 @@ describe('AdminClosetTripForm (edit)', () => {
       GET: () => json(tripBody()),
       DELETE: () => ({ ok: true, status: 204, json: async () => null }),
     })
-    renderAt('/admin/closet/trips/t1/edit')
+    renderAt(`/admin/closet/trips/${TID}/edit`)
     await user.click(await screen.findByRole('button', { name: copy.delete }))
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
     await user.click(screen.getByRole('button', { name: /for good/i }))
@@ -263,13 +277,39 @@ describe('AdminClosetTripForm (edit)', () => {
 
   it('says No such trip on a 404', async () => {
     stub({ GET: () => json({}, 404) })
-    renderAt('/admin/closet/trips/zz/edit')
+    renderAt(`/admin/closet/trips/${TID}/edit`)
     expect(await screen.findByText(copy.noSuchTrip)).toBeInTheDocument()
+  })
+
+  it('says No such trip on a 422 read', async () => {
+    stub({ GET: () => json({}, 422) })
+    renderAt(`/admin/closet/trips/${TID}/edit`)
+    expect(await screen.findByText(copy.noSuchTrip)).toBeInTheDocument()
+  })
+
+  it('says No such trip for a malformed id without a request', async () => {
+    const calls = stub({})
+    renderAt('/admin/closet/trips/not-a-uuid/edit')
+    expect(await screen.findByText(copy.noSuchTrip)).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+  })
+
+  it('names the loaded trip in the delete warning, not the live field', async () => {
+    const user = userEvent.setup()
+    stub({ GET: () => json(tripBody()) })
+    renderAt(`/admin/closet/trips/${TID}/edit`)
+    const name = await screen.findByLabelText(copy.name)
+    await user.clear(name)
+    await user.type(name, 'Typed over')
+    await user.click(screen.getByRole('button', { name: copy.delete }))
+    expect(
+      screen.getByText(copy.deleteDetail('Test trip')),
+    ).toBeInTheDocument()
   })
 
   it('ends the page on a 403 read', async () => {
     stub({ GET: () => json({}, 403) })
-    renderAt('/admin/closet/trips/t1/edit')
+    renderAt(`/admin/closet/trips/${TID}/edit`)
     expect(await screen.findByRole('alert')).toHaveTextContent(/session ended/i)
   })
 })

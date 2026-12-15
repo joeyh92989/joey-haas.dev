@@ -698,6 +698,7 @@ export const adminCopy = {
       dayOneNote:
         'Set the first day. Every day you have not changed follows it.',
       dayLabel: (day) => day,
+      dayFields: { occasion: 'Occasion', low: 'Low', high: 'High' },
       occasion: (day) => `Occasion for ${day}`,
       low: (day) => `Low for ${day} (F)`,
       high: (day) => `High for ${day} (F)`,
@@ -706,7 +707,6 @@ export const adminCopy = {
       saving: 'Saving…',
       cancel: 'Cancel',
       delete: 'Delete trip',
-      deleting: 'Deleting…',
       deleteDetail: (name) =>
         `${name} and its packing list and plan go for good.`,
       loadFailed: 'Could not load this trip. Try again.',
