@@ -127,7 +127,7 @@ class Colour:
     def as_json(self) -> dict[str, Any]:
         return {
             "external_id": self.external_id,
-            "title": self.name or "No colour listed",
+            "title": self.name or "No color listed",
             "color_name": self.name,
             "image_url": self.image_url,
             "price": self.price,

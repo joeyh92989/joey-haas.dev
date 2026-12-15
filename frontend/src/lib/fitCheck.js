@@ -12,9 +12,6 @@ import { OCCASION_LABELS, categoryLabel } from './closet.js'
 const copy = adminCopy.closetToday
 const STEPS = copy.funnel.relaxedSteps
 
-/** The resolver's fallback title, in British spelling. */
-const NO_COLOUR_LISTED = 'No colour listed'
-
 /**
  * Fills `{name}` placeholders.
  *
@@ -58,14 +55,15 @@ export function priceLine(price, currency) {
 }
 
 /**
- * A colour's name: its colour name, else its title; the resolver's British
- * fallback is shown in American spelling.
+ * A colour's name: its colour name, else its title.
  *
  * @param {{color_name: string|null, title: string}} colour
  */
 export function colourName(colour) {
   const name = colour.color_name || colour.title
-  return name === NO_COLOUR_LISTED ? 'No color listed' : name
+  // Deploy-window safety: the static frontend ships before the backend, which
+  // may still send the old British string. Drop after the backend deploy.
+  return name === 'No colour listed' ? 'No color listed' : name
 }
 
 /**

@@ -203,7 +203,8 @@ async def test_the_client_cannot_name_a_colour_or_a_size_the_store_did_not(
             json={"url": MULTI, "external_id": "11", "color_name": "Gold", "price": 1},
         )
     assert (colour.status_code, size.status_code, refused.status_code) == (422,) * 3
-    assert "not one this link offers" in colour.json()["detail"]
+    assert colour.json()["detail"] == "That color is not one this link offers"
+    assert size.json()["detail"] == "That size is not one this color comes in"
     assert "robots.txt" in refused.json()["detail"]
     # Unknown keys are ignored, so a client-supplied colour or price is not read.
     assert extra.json()["garment"]["color_name"] == "Red"

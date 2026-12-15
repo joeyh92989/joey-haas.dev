@@ -21,12 +21,13 @@ leaves warmth or formality null is never guessed at: it is `no_photo`.
 from __future__ import annotations
 
 import asyncio
+import base64
 import dataclasses
 import logging
 from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from datetime import date
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -34,6 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import closet
+import closet_images
 import closet_tag
 from closet_colors import colour_family
 from closet_fitcheck_schemas import FitCheckIn, FitCheckOut
@@ -60,6 +62,13 @@ REMOTE_MAX_PIXELS = 16_000_000
 # One decode at a time in the process (a 16 MP decode is tens of MB).
 _DECODE = asyncio.Semaphore(1)
 FETCH_FAILED = "the store's photo could not be fetched"
+# The answer carries the photo it read as a `data:` URL: the policy's `img-src`
+# (report-only today) allows `data:` but not a store's host, so the page cannot
+# load the store's own `image_url`. The tile is 56x70 / 72x90 CSS px at up to
+# 3x DPR, so 240px is sharp; above the byte cap the answer sends no photo
+# rather than a heavy one (about 32 KB as base64).
+FIT_PHOTO_EDGE = 240
+FIT_PHOTO_MAX_BYTES = 24_000
 MAX_OCCASIONS = 3
 # A typed read in the middle of each warmth band (closet.warmth_for), so the
 # piece is judged in the weather it was made for.
@@ -70,6 +79,15 @@ OVERLAP_WARN = 2
 # A gap row is a pattern from this many plan days: one short day is not (D2).
 GAP_RECURRING = 2
 NO_OCCASION = "Its formality fits none of the usual occasions."
+
+
+class Tagged(NamedTuple):
+    """What reading a store photo gave: the attributes or why there are none,
+    and the small `data:` photo whenever the decode itself succeeded."""
+
+    attributes: dict[str, Any] | None
+    why: str | None
+    photo: str | None
 
 
 def _reason(message: str | None) -> str:
@@ -84,6 +102,20 @@ def _host(url: str) -> str:
         return urlsplit(url).hostname or "?"
     except ValueError:
         return "?"
+
+
+async def _shrink(webp: bytes, image_url: str) -> bytes | None:
+    """The small photo, or None: a failed shrink only costs the photo, never
+    the read (the answer stays 'read' with `photo` null)."""
+    try:
+        return await asyncio.to_thread(closet_images.resize_webp, webp, FIT_PHOTO_EDGE)
+    except Exception:
+        logger.warning(
+            "closet fit-check photo shrink failed (%s)",
+            _host(image_url),
+            exc_info=False,
+        )
+        return None
 
 
 def _lower_first(text: str) -> str:
@@ -353,16 +385,16 @@ def create_closet_fitcheck_router(
         async with factory() as session:
             yield session
 
-    async def tag(
-        provider: LLMProvider, image_url: str
-    ) -> tuple[dict[str, Any] | None, str | None]:
-        """The photo's attributes, or why there are none (the owner's words)."""
+    async def tag(provider: LLMProvider, image_url: str) -> Tagged:
+        """The photo's attributes, or why there are none (the owner's words),
+        with the small photo once the image has decoded."""
         try:
             data = await fetch_image(image_url)
             async with _DECODE:
                 thumbnail = await asyncio.to_thread(
                     make_thumbnail, data, REMOTE_MAX_PIXELS
                 )
+                small = await _shrink(thumbnail.webp, image_url)
         except ImageFetchError as error:
             # The guard's text may carry a status or content type: the owner
             # gets a fixed sentence, the log the host and the original text.
@@ -371,9 +403,21 @@ def create_closet_fitcheck_router(
                 _host(image_url),
                 error,
             )
-            return None, FETCH_FAILED
+            return Tagged(None, FETCH_FAILED, None)
         except ClosetImageError:
-            return None, "the store's photo could not be read"
+            return Tagged(None, "the store's photo could not be read", None)
+        if small is None:
+            photo: str | None = None
+        elif len(small) <= FIT_PHOTO_MAX_BYTES:
+            photo = "data:image/webp;base64," + base64.b64encode(small).decode("ascii")
+        else:
+            photo = None
+            logger.info(
+                "closet fit-check photo not sent: %d bytes over %d (%s)",
+                len(small),
+                FIT_PHOTO_MAX_BYTES,
+                _host(image_url),
+            )
         try:
             payload = await provider.complete_json(
                 closet_tag.build_prompt(1),
@@ -383,12 +427,14 @@ def create_closet_fitcheck_router(
             attributes = closet_tag.validate(payload, 1)[0].attributes
         except LLMError as error:
             logger.warning("closet fit-check tag failed: %s", error)
-            return None, _lower_first(_failure_note(str(error)))
+            return Tagged(None, _lower_first(_failure_note(str(error))), photo)
         except closet_tag.TagBatchError:
-            return None, "the model couldn’t tell what the photo shows"
+            return Tagged(None, "the model couldn’t tell what the photo shows", photo)
         if attributes.get("warmth") is None or attributes.get("formality") is None:
-            return None, "the model couldn’t judge its warmth or formality"
-        return attributes, None
+            return Tagged(
+                None, "the model couldn’t judge its warmth or formality", photo
+            )
+        return Tagged(attributes, None, photo)
 
     running = 0
 
@@ -440,13 +486,14 @@ def create_closet_fitcheck_router(
             "fits": [],
             "overlap": None,
             "gap": None,
+            "photo": None,
         }
         if product is None:
             return {**answer, "message": _reason(resolution.message)}
         chosen = pick_colour(product, body.colour)
         if body.colour is not None and chosen is None:
             raise HTTPException(
-                status_code=422, detail="That colour is not one this link offers"
+                status_code=422, detail="That color is not one this link offers"
             )
         answer.update(
             title=product.title,
@@ -457,12 +504,13 @@ def create_closet_fitcheck_router(
         )
         if chosen is None or not chosen.image_url:
             why = (
-                "this link lists no colour"
+                "this link lists no color"
                 if chosen is None
-                else "this colour has no picture"
+                else "this color has no picture"
             )
             return {**answer, "state": "no_photo", "message": f"{NO_PHOTO}{why}"}
-        attributes, why = await tag(provider, chosen.image_url)
+        attributes, why, photo = await tag(provider, chosen.image_url)
+        answer["photo"] = photo
         if attributes is None:
             return {**answer, "state": "no_photo", "message": f"{NO_PHOTO}{why}"}
         piece = store_piece(attributes, product.title, chosen)

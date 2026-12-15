@@ -164,7 +164,7 @@ def _chosen_size(candidate: dict[str, Any], size: str | None) -> str | None:
     sizes = [s["size"] for s in candidate["sizes"] if s.get("size")]
     if size:
         if size not in sizes:
-            raise AttachRefused(422, "That size is not one this colour comes in")
+            raise AttachRefused(422, "That size is not one this color comes in")
         return size
     return sizes[0] if len(sizes) == 1 else None
 
@@ -223,7 +223,7 @@ async def attach(
         (c.as_json() for c in product.colours if c.external_id == external_id), None
     )
     if candidate is None:
-        raise AttachRefused(422, "That colour is not one this link offers")
+        raise AttachRefused(422, "That color is not one this link offers")
     chosen_size = _chosen_size(candidate, size)
     thumbnail, fetched = (None, PhotoResult("kept"))
     if not had_photo:

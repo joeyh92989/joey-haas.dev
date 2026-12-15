@@ -130,7 +130,10 @@ class FitGapOut(BaseModel):
 class FitCheckOut(BaseModel):
     """`read`: the product was read and its photo tagged. `refused`: the link
     gave no product (`message` says why). `no_photo`: the product was read but
-    its photo was not (`message` says why); nothing is scored then."""
+    its photo was not (`message` says why); nothing is scored then. `photo` is
+    the photo that was read, as a small `data:image/webp;base64,` URL (the CSP
+    allows `data:` but not a store's host); null when none was read or it was
+    over the byte cap."""
 
     state: Literal["read", "refused", "no_photo"]
     message: str | None
@@ -145,3 +148,4 @@ class FitCheckOut(BaseModel):
     fits: list[FitOut]
     overlap: FitOverlapOut | None
     gap: FitGapOut | None
+    photo: str | None

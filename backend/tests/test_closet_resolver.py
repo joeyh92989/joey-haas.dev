@@ -939,3 +939,8 @@ def test_nested_offers_stop_at_the_depth_limit():
     for _ in range(2):
         shallow = {"offers": shallow}
     assert cr._ld_offers(shallow) == [{"price": "9"}]
+
+
+def test_a_colour_with_no_name_is_titled_in_american():
+    colour = cr.Colour(external_id="1", name=None, image_url=None, price=None)
+    assert colour.as_json()["title"] == "No color listed"

@@ -81,6 +81,10 @@ export function gap(extra = {}) {
   }
 }
 
+/** A 1x1 WebP, the shape of the server's thumbnail (a data URL). */
+export const PHOTO =
+  'data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=='
+
 export const READ = {
   state: 'read',
   message: null,
@@ -90,6 +94,7 @@ export const READ = {
   currency: 'USD',
   colours: COLOURS,
   colour: 'sky',
+  photo: PHOTO,
   piece: {
     name: 'Oxford shirt',
     category: 'top',
@@ -148,7 +153,8 @@ export const READ = {
 export const NO_PHOTO = {
   ...READ,
   state: 'no_photo',
-  message: 'Could not read the photo: this colour has no picture',
+  message: 'Could not read the photo: this color has no picture',
+  photo: null,
   piece: null,
   weather: null,
   fits: [],
@@ -160,6 +166,7 @@ export const REFUSED = {
   state: 'refused',
   message: 'That link did not lead to a product page.',
   url: URL0,
+  photo: null,
   title: null,
   brand: null,
   currency: null,

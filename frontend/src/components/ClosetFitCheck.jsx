@@ -434,7 +434,13 @@ export default function ClosetFitCheck() {
           {!recheck && (
             <div className={FIT_PROD}>
               <span className={FIT_THUMB}>
-                {answer.piece ? (
+                {answer.photo ? (
+                  <img
+                    src={answer.photo}
+                    alt=""
+                    className="block h-full w-full object-cover"
+                  />
+                ) : answer.piece ? (
                   <Picture
                     piece={answer.piece}
                     className="block h-full w-full"

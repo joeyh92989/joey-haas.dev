@@ -390,13 +390,13 @@ async def choose_colour(
     payload = entry.payload or {}
     link = payload.get("link") or {}
     if link.get("state") != "resolved" or not isinstance(payload.get("seed"), dict):
-        raise ChoiceRefused("This piece has no colours to choose from")
+        raise ChoiceRefused("This piece has no colors to choose from")
     candidate = next(
         (c for c in entry.candidates or [] if c.get("external_id") == external_id),
         None,
     )
     if candidate is None:
-        raise ChoiceRefused("That colour is not one this link offered")
+        raise ChoiceRefused("That color is not one this link offered")
     product = payload["seed"].get("row")
     if not isinstance(product, dict):
         raise ChoiceRefused("This piece's link record is damaged; remove it")
