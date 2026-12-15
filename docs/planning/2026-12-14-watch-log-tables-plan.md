@@ -102,7 +102,21 @@ in `tests/test_schema_check.py`. No backend route, no public field, no frontend 
 
 ## Second opinion
 
-Second opinion: skipped (quota, resets ~01:36Z).
+Gate: final review (B-tier). Model: gemini-4-neon-high. Conversation: e3c48a32-65b7-42fc-97ef-b104d4e319ad.
+Verdict: fix first. Run read-only (no tools run, so no pytest or alembic); each claim was checked against the code.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `unlink_item` leaves `watches.playthrough_id` on the old item's runs, so a later `link` skips them | Critical (judged Important: no data loss) | accepted: unlink clears the title's watch run keys; route test asserts it |
+| 2 | PATCH of `external_id`/`external_source` on a linked film does not unlink | Critical | rejected: the link is the disc item (`watch_titles.item_id`), not its external id; a metadata fix on the same disc must keep its log. Revisit in #1062 if a title's `tmdb_id` should be checked against the item |
+| 3 | `link` makes no watches for finished runs the disc already has, nor matches same-day pairs | Important | deferred: already a recorded #1062 follow-up (story 6 calls `link`, no route does yet); flagged to Joey |
+| 4 | `log_watch` lets a finish dated before a stop overwrite the stop; a backdated finish against a newer open run raises | Important | accepted for the stop (a new row is added, stop stays open); the raise is the documented `PlaythroughError`, kept |
+| 5 | Item routes call the writers with no row lock; plan said no route calls them | Important | accepted: status and playthrough routes lock the item row; plan text corrected; title-level locking stays with the #1062 log routes |
+| 6 | `add_past` / `edit_dates` accept a future `finished_on`, writing a future watch | Important | noted: an existing playthrough rule (`check_dates` has no upper bound, unlinked items too); `link` refuses such a day cleanly |
+| 7 | A run's note does not reach its watch | Minor | accepted: `_log_run` copies it |
+| 8 | Tight VARCHAR lengths and missing DB checks in 0045 | Minor | noted: the code checks hold; changing the schema is a follow-up |
+| 9 | `link` default `today` is UTC, one day behind a client day | Minor | noted: only without `today`; callers pass it |
+| 10 | Doc and docstring drift (`state` writer, `close_or_add`, `models.py:166`); no SET NULL check in the migration test | Minor | accepted: docs and docstring corrected; migration test check noted |
 
 ## Finish review
 
@@ -114,7 +128,7 @@ Second opinion: skipped (quota, resets ~01:36Z).
 - `/code-review` (medium): the same past-run and dated-run findings, plus: `link` copies the disc's rating onto an
   unrated title; `check_watch` refuses a season or episode below 1 and an episode with no season. Both fixed. The
   PATCH rating 500 it raised cannot happen (the request model bounds rating 1..10).
-- Gemini final review: skipped (quota, resets ~01:36Z).
+- Gemini final review: run after the quota reset (see Second opinion); findings 1, 4 (stop), 5, 7, 10 fixed.
 - Left for the stories that add the log routes (#1062 on): two concurrent stops or finishes on one title can hit
   `ux_watches_one_open` or the unique `playthrough_id` (lock the title row `FOR UPDATE` or answer 409); `link` does
   not match a logged watch to a finished run the disc already has on the same day, so linking such a pair counts
