@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: 1160
 issue: 1100
 epic: 961
 kind: feature
@@ -46,3 +47,10 @@ session is `in_transaction()` while a stubbed HTTP or model call runs fails.
 
 Plan gate: not run (weekly budget 12%, no ADR). Final review: not run (weekly budget 12%; test tooling only,
 not high-risk).
+
+Opus whole-branch review: approve with fixes. Accepted and fixed: ContextVar session ownership (gather children),
+fixed `sys.monitoring` tool id with a warning, idempotent install, ASGI mount exemption, single report on
+failure, narrowed docs. Not done (follow-up, listed in the PR): 12 of 19 `release_transaction` sites sit behind
+fakes that replace the source or client layer, so only the per-test `Recorder` probes cover them; wiring
+`check_no_open_transaction` into those fakes is a separate story. An out-of-tree mutation run (all 19 releases
+no-oped) failed 65 tests and errored 54, 193 with the guard's message.
