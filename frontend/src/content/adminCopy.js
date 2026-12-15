@@ -790,6 +790,120 @@ export const adminCopy = {
       undone: (day) => `Undid what was worn on ${day}.`,
     },
   },
+  // Saved looks (#836): the Looks page, the Save, Edit and Apply sheets, and the
+  // Save this look buttons on Today and Week.
+  closetLooks: {
+    title: 'Looks',
+    description:
+      'Outfits saved to wear again. A saved look does not count as a wear.',
+    emptyTitle: 'No saved looks yet.',
+    emptyLine: 'Save an outfit from Today or a Week day with Save this look.',
+    emptyAction: 'Go to Today',
+    pieces: (n) => `${n} ${n === 1 ? 'piece' : 'pieces'}`,
+    appliedOn: (day) => `applied ${day}`,
+    notApplied: 'not applied yet',
+    anyOccasion: 'Any occasion',
+    bikeSuffix: ', by bike',
+    count: (n) => `${n} ${n === 1 ? 'look' : 'looks'} · newest first`,
+    loadFailed: 'Could not load your looks. Try again.',
+    apply: 'Apply',
+    applyLook: (name) => `Apply ${name}`,
+    edit: 'Edit',
+    editLook: (name) => `Edit ${name}`,
+    // The status words of a piece that is not available.
+    status: {
+      packed: 'Packed',
+      listed: 'Listed',
+      gone: 'Gone',
+      untagged: 'Not tagged yet',
+      moved: 'In another slot now',
+    },
+    // Why a look cannot be applied: each piece, then its state.
+    why: {
+      packed: 'is packed',
+      listed: 'is listed for sale',
+      gone: 'is gone',
+      untagged: 'is not tagged yet',
+      moved: 'is in another slot now',
+    },
+    cannotApply: (list) => `Can’t be applied: ${list}.`,
+    inWash: 'In the wash',
+    unavailableCount: (n) =>
+      n === 1 ? '1 piece unavailable' : `${n} pieces unavailable`,
+    applied: (name, when) => `Applied “${name}” to ${when} and pinned it.`,
+    appliedMoved: (n) =>
+      ` Also moved ${n} later ${n === 1 ? 'day' : 'days'} so ${n === 1 ? 'it does' : 'they do'} not repeat it.`,
+    seeToday: 'See Today',
+    seeWeek: 'See the week',
+    saved: (name) => `Saved “${name}” to Looks.`,
+    renamed: (was, now) => `Renamed “${was}” to “${now}”.`,
+    updated: (name) => `Saved “${name}”.`,
+    deleted: (name) => `Deleted “${name}”.`,
+    seeLooks: 'See Looks',
+    // The Save this look button and its states.
+    save: 'Save this look',
+    savedTo: 'Saved to Looks',
+    saveNeeds: (slots) => `A look needs ${slots}.`,
+    savePhoto: 'Save the photographed piece to your closet first.',
+    saveFor: (day) => `Save this look from ${day}`,
+    // The sheets.
+    sheet: {
+      saveTitle: 'Save this look',
+      editTitle: 'Edit look',
+      applyTitle: (name) => `Apply “${name}”`,
+      name: 'Name',
+      occasion: 'Occasion',
+      optional: 'optional',
+      any: 'Any',
+      bike: 'By bike',
+      keeps: (n) =>
+        `The look keeps these ${n} ${n === 1 ? 'piece' : 'pieces'}. Saving does not count as a wear.`,
+      saveAction: 'Save look',
+      saveEditAction: 'Save',
+      saving: 'Saving…',
+      retry: 'Try again',
+      cancel: 'Cancel',
+      nameNeeded: 'Give the look a name.',
+      nameLong: (n) => `A look’s name is at most ${n} characters.`,
+      saveFailed: 'Could not save. Your choices are kept. Try again.',
+      saveRejected: (detail) =>
+        detail
+          ? `The look was not accepted: ${detail}.`
+          : 'The look was not accepted, so nothing was saved.',
+      gone: 'That look is gone. Close this and reload the page.',
+      deleteLook: 'Delete look',
+      deleteDetail: (name) =>
+        `Delete “${name}”? It leaves Looks. Days it was applied to keep their outfits.`,
+      deleteFailed: 'Could not delete. Try again.',
+      applyLine:
+        'Choose a day. Its outfit is replaced and the day is pinned, so a redo keeps it.',
+      today: 'Today',
+      loadingDays: 'Loading days…',
+      daysFailed: 'Could not read the days. Close this and try again.',
+      noDays: 'No days to choose from.',
+      worn: 'Already worn. A worn day can’t take a look.',
+      notPlanned: 'Not planned. Plan it on Week first.',
+      pinned: 'Pinned. Applying replaces its outfit.',
+      projected: 'Projected',
+      applyTo: (when) => `Apply to ${when}`,
+      applyIt: 'Apply',
+      applying: 'Applying…',
+      busy: 'The planner is busy, so nothing was applied. Try again in a moment.',
+      wornNow: 'That day was worn in the meantime. Choose another day.',
+      noPlan: 'That day has no plan any more. Choose another day.',
+      applyRejected: (detail) =>
+        detail
+          ? `The look was not applied: ${detail}.`
+          : 'The look was not applied.',
+      applyFailed: 'Could not apply. Try again.',
+      stateWord: {
+        projected: '◇ Projected',
+        pinned: '◆ Pinned',
+        worn: '✓ Worn',
+        none: '○ Not planned',
+      },
+    },
+  },
   closetGarment: {
     backToCloset: '← Closet',
     title: 'Garment',
