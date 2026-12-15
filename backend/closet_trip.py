@@ -110,7 +110,15 @@ def _build_day(trip: TripDay, pieces: Sequence[Piece]) -> _Day:
     ranked: dict[str, list[Scored]] = {}
     relaxed: dict[str, tuple[str, ...]] = {}
     for slot in slots:
-        pool, steps = closet.slot_pool(pieces, slot, request, read)
+        # Cover slots use strict pools and relax only an empty one (#1143);
+        # tops keep relax-to-MIN_POOL (one distinct piece per day).
+        pool, steps = closet.slot_pool(
+            pieces,
+            slot,
+            request,
+            read,
+            min_pool=1 if slot in COVER_SLOTS else closet.MIN_POOL,
+        )
         ranked[slot] = rank_pool(pool, goal[slot], trip.occasion, trip.day, read.snow)
         if steps:
             relaxed[slot] = steps
@@ -196,10 +204,14 @@ def plan_trip(
     """Plan a trip: the capsule of pieces that dresses every day, and each
     day's outfit from it. Pieces are made neutral (no last worn, no wears,
     not in the hamper) and transient ones dropped; days are taken in date
-    order. Bottoms, shoes, mid and outer layers are chosen by greedy set
-    cover; tops go one per day, reused once `laundry_every` days have passed
-    (None: never reused while a fresh top fits). A day a slot cannot fill is
-    a named gap. Pure and deterministic: it writes nothing."""
+    order. Each day's pools are strict for the cover slots, relaxed one step
+    at a time only when a slot's strict pool is empty, and only until it holds
+    a piece (`DayPlan.relaxed`);
+    tops relax to `closet.MIN_POOL`. Bottoms, shoes, mid and outer layers are
+    chosen by greedy set cover; tops go one per day, reused once
+    `laundry_every` days have passed (None: never reused while a fresh top
+    fits). A day a slot cannot fill is a named gap. Pure and deterministic:
+    it writes nothing."""
     if laundry_every is not None and laundry_every < 1:
         raise ValueError("laundry_every must be at least 1 (or None)")
     neutral = [_neutral(p) for p in pieces if not p.transient]

@@ -61,12 +61,16 @@ Rules:
    history and today's hamper cannot change a trip.
 2. **The day's slots** come from `closet.day_slots`: the layers from `layer_slots`, plus the core
    slots.
-3. **A pool** is `closet.slot_pool(pieces, slot, request, read)`, so relaxation comes free. It is
-   ranked exactly as `candidates` ranks: `(not is_tagged, -score(p, targets[slot], occasion,
+3. **A pool** is `closet.slot_pool(pieces, slot, request, read)`. For the cover slots (bottom,
+   shoes, mid, outer) it passes `min_pool=1`: a non-empty strict pool is used as is, and an empty
+   one relaxes one step at a time only until it holds a piece (the first relax step that adds one; amended by #1143; tops keep relax-to-3).
+   It is ranked exactly as `candidates` ranks: `(not is_tagged, -score(p, targets[slot], occasion,
    day, snow), name.lower(), id)`. A test pins that a pool's order equals `candidates(...).by_slot`
    for the same day, so the two cannot drift.
 4. **Set cover**, for bottom, shoes, mid and outer, in that order:
-   - The universe is the days whose slots include the slot and whose pool is non-empty.
+   - The universe is the days whose slots include the slot and whose pool is non-empty. A day's
+     pool is its strict pool, relaxed only when that is empty (#1143), so a piece cannot cover a
+     day it fits only after relaxation while a strict fit exists.
    - A piece covers the days whose pool holds it.
    - Repeatedly take the piece that covers the most uncovered days. Ties go to a tagged piece
      (as `candidates` puts every tagged piece above every untagged one), then the higher summed
@@ -144,6 +148,14 @@ Tests use synthetic `Piece`s only. Acceptance:
 - **Purity:** `test_physical_imports` passes with the module listed.
 - **Gates:** ruff format and check, pyright 0, the new tests, test_physical_imports, and the
   closet tests.
+
+## Amendment (#1143)
+
+Rules 3 and 4 (and the design's D1) first took pools relaxed to `MIN_POOL` (3), which let a piece
+that fits a day only after relaxation win the cover over one that fits it strictly. The cover slots
+now use strict pools and relax only an empty one, only until it holds a piece (the first relax step that adds one; `slot_pool(min_pool=1)`).
+Tops, `candidates`, `slot_fallback` and the Swap sheet keep relax-to-3. Plan:
+[`2026-12-14-capsule-strict-pools-design.md`](2026-12-14-capsule-strict-pools-design.md).
 
 ## Ship notes
 

@@ -261,3 +261,24 @@ def test_a_transient_piece_is_in_no_pool_and_no_total():
     assert got["top"].pool == base["top"].pool
     pool, _ = closet.slot_pool([*pieces, photo], "top", req, rd)
     assert photo not in pool and len(pool) == got["top"].pool
+
+
+def test_min_pool_one_keeps_a_strict_pool_and_relaxes_an_empty_one_to_one():
+    # office is 2-4: one strict pair, a formality-5 pair, an untagged pair
+    strict = make("s-ok", "shoes", formality=3)
+    wide = make("s-wide", "shoes", formality=5)
+    untagged = make("s-un", "shoes", warmth=None, formality=None)
+    req, rd = request(), read(60, 75)
+    pool, steps = closet.slot_pool(
+        [strict, wide, untagged], "shoes", req, rd, min_pool=1
+    )
+    assert [p.id for p in pool] == ["s-ok"]
+    assert steps == ()
+    # default still relaxes to MIN_POOL
+    pool, steps = closet.slot_pool([strict, wide, untagged], "shoes", req, rd)
+    assert len(pool) == closet.MIN_POOL
+    assert steps
+    # empty strict pool: one step to the first piece, no further
+    pool, steps = closet.slot_pool([wide, untagged], "shoes", req, rd, min_pool=1)
+    assert [p.id for p in pool] == ["s-wide"]
+    assert steps == ("formality",)
