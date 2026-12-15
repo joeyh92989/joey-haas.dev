@@ -10,7 +10,7 @@ const UNBROKEN = 'Supercalifragilisticexpialidocious_Unbreakable_Name_Of_60Ch'
 const LONG =
   'The Extended Collector’s Edition Of Dune: Part Two With Every Deleted Scene'
 
-export const RESULTS = [
+const RESULTS = [
   { tmdb_id: 693134, title: 'Dune: Part Two', year: 2024, poster_url: null },
   { tmdb_id: 438631, title: 'Dune', year: 2021, poster_url: null },
   { tmdb_id: 841, title: 'Dune', year: 1984, poster_url: null },

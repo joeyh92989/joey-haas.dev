@@ -37,11 +37,6 @@ export function whereLabel(where) {
   return WHERE_OPTIONS.find(([value]) => value === where)?.[1] ?? ''
 }
 
-/** @param {string} mode */
-export function modeLabel(mode) {
-  return MODE_OPTIONS.find(([value]) => value === mode)?.[1] ?? ''
-}
-
 /**
  * Why Save is off, in words, or null when it can go. Watched needs a date;
  * stopped needs the minutes; seen before needs a rating (it is all that is saved).

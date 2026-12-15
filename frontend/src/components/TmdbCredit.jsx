@@ -1,11 +1,11 @@
 import { SOURCE_LINE } from './detailClasses.js'
 
 /** The credit TMDB's terms ask for, word for word. */
-export const TMDB_CREDIT =
+const TMDB_CREDIT =
   'This product uses the TMDB API but is not endorsed or certified by TMDB'
 
 /** Where the credit links. */
-export const TMDB_URL = 'https://www.themoviedb.org'
+const TMDB_URL = 'https://www.themoviedb.org'
 
 /**
  * The TMDB credit: one line in the smallest type, once, at the end of any
