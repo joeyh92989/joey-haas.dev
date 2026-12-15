@@ -97,7 +97,7 @@ def test_set_cover_takes_the_largest_first_then_the_rest():
     ]
 
 
-def test_a_tagged_piece_beats_an_untagged_one_with_a_better_summed_score():
+def test_a_tagged_piece_goes_first_on_a_tie():
     # Strict pools hold tagged pieces only, so the two meet in the cover only
     # across days (#1143): the weekend day fits the tagged piece, the event day
     # has no strict fit and relaxes (to the untagged piece). Each covers one

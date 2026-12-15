@@ -25,7 +25,7 @@ review.
 
 ## Scope
 
-- In: `backend/closet_trip.py` (pool choice), one new public helper in `backend/closet.py`, tests,
+- In: `backend/closet_trip.py` (pool choice), a `min_pool` parameter on `closet.slot_pool` and `_relax`, tests,
   the #845 plan doc, `backend/CLAUDE.md`.
 - Out: `make_plan`, `candidates`, `slot_fallback` and the Swap sheet (they keep relax-to-3); routes (#846).
 
@@ -75,7 +75,7 @@ flowchart LR
    for slots in `COVER_SLOTS`. More tests: an empty-strict-pool day is relaxed, marked in `relaxed`, and
    relaxed only as far as the first piece; a top slot still relaxes to 3; `slot_pool(min_pool=1)` unit
    test in `test_closet.py` (or `test_closet_funnel.py`) that a non-empty strict pool returns no steps. Re-check
-   `test_a_tagged_piece_beats_an_untagged_one_with_a_better_summed_score` still exercises the tagged tie-break
+   `test_a_tagged_piece_goes_first_on_a_tie` (was `..._with_a_better_summed_score`) still exercises the tagged tie-break
    (Gemini finding 5) and fix the setup if it went vacuous. Update `slot_pool` and `plan_trip` docstrings.
 3. Docs: rule 3 and 4 wording (plus a short amendment note, status stays done) in the #845 plan doc, D1 in
    the design doc, and the `backend/CLAUDE.md` "Trip capsule solver" bullet.
@@ -100,6 +100,17 @@ Plan gate, `gemini-4-carbon-medium`, conversation `2f4bef6e-d6f3-42d4-b11c-2e443
 | 6 | No direct unit test of the new pool API | Minor | accepted: Task 2 adds one |
 | 7 | Wrong rule number, missing docstrings | Minor | accepted: rules 3 and 4, docstrings in Task 2 |
 | 8 | Acceptance pytest glob too wide, omits purity gate | Minor | accepted: explicit file list |
+
+## Final review
+
+Opus whole-branch review (dispatched from Sonnet). Verdict: ready to merge, no Critical or Important findings.
+
+1. "First piece" wording was inaccurate: accepted, reworded to "only until it holds a piece (the first relax step that adds one)".
+2. Stale test name `test_a_tagged_piece_beats_an_untagged_one_with_a_better_summed_score`: accepted, renamed to `test_a_tagged_piece_goes_first_on_a_tie`.
+3. Stale scope line ("one new public helper"): accepted, fixed.
+4. The top-slot test could also assert the pool size reached `MIN_POOL`: noted. The test already fails if tops get `min_pool=1` (mutation-checked).
+
+Gemini final review: skipped, the branch is not B-tier (2 code files, no auth, secrets or infra).
 
 ## Sources
 

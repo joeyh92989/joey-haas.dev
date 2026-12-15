@@ -533,7 +533,8 @@ def slot_pool(
 ) -> tuple[list[Piece], tuple[str, ...]]:
     """One slot's eligible pieces and the steps relaxed to reach `min_pool`
     (default `MIN_POOL`), in order. `min_pool=1` keeps a non-empty strict
-    pool as is (no steps) and relaxes an empty one only to its first piece;
+    pool as is (no steps) and relaxes an empty one
+    only until it holds a piece (the first relax step that adds one);
     the capsule solver uses it for its set-cover slots (#1143). Both
     `candidates` and `slot_fallback` come through here, so the Swap sheet
     cannot drift from the plan. A step is recorded only when it added a

@@ -205,7 +205,8 @@ def plan_trip(
     day's outfit from it. Pieces are made neutral (no last worn, no wears,
     not in the hamper) and transient ones dropped; days are taken in date
     order. Each day's pools are strict for the cover slots, relaxed one step
-    at a time only when a slot's strict pool is empty (`DayPlan.relaxed`);
+    at a time only when a slot's strict pool is empty, and only until it holds
+    a piece (`DayPlan.relaxed`);
     tops relax to `closet.MIN_POOL`. Bottoms, shoes, mid and outer layers are
     chosen by greedy set cover; tops go one per day, reused once
     `laundry_every` days have passed (None: never reused while a fresh top

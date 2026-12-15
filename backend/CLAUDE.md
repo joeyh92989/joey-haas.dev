@@ -281,7 +281,7 @@ only while its item is public. Admin routes stay keyed by id.
   are dropped, and each day is a `Request` with repeat rules off plus a typed `WeatherRead`, so
   home history cannot change a trip. Pools come from `closet.slot_pool` and are ranked as
   `candidates` ranks them (a test pins the parity). The cover slots pass `min_pool=1` (#1143): a
-  strict pool is used as is and only an empty one relaxes, to its first piece, so a piece cannot win
+  strict pool is used as is and only an empty one relaxes, only until it holds a piece (the first relax step that adds one), so a piece cannot win
   a day it fits only after relaxation; tops keep relax-to-`MIN_POOL`. Bottom, shoes, mid and
   outer are chosen by greedy set cover in that order: most uncovered days, then tagged, then higher
   summed score over them, `name.lower()`, id. Tops go one per day (days in date order);

@@ -63,7 +63,7 @@ Rules:
    slots.
 3. **A pool** is `closet.slot_pool(pieces, slot, request, read)`. For the cover slots (bottom,
    shoes, mid, outer) it passes `min_pool=1`: a non-empty strict pool is used as is, and an empty
-   one relaxes one step at a time to its first piece (amended by #1143; tops keep relax-to-3).
+   one relaxes one step at a time only until it holds a piece (the first relax step that adds one; amended by #1143; tops keep relax-to-3).
    It is ranked exactly as `candidates` ranks: `(not is_tagged, -score(p, targets[slot], occasion,
    day, snow), name.lower(), id)`. A test pins that a pool's order equals `candidates(...).by_slot`
    for the same day, so the two cannot drift.
@@ -153,7 +153,7 @@ Tests use synthetic `Piece`s only. Acceptance:
 
 Rules 3 and 4 (and the design's D1) first took pools relaxed to `MIN_POOL` (3), which let a piece
 that fits a day only after relaxation win the cover over one that fits it strictly. The cover slots
-now use strict pools and relax only an empty one, to its first piece (`slot_pool(min_pool=1)`).
+now use strict pools and relax only an empty one, only until it holds a piece (the first relax step that adds one; `slot_pool(min_pool=1)`).
 Tops, `candidates`, `slot_fallback` and the Swap sheet keep relax-to-3. Plan:
 [`2026-12-14-capsule-strict-pools-design.md`](2026-12-14-capsule-strict-pools-design.md).
 
