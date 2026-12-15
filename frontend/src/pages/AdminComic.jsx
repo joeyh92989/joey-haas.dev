@@ -101,7 +101,10 @@ function syncUntouched(before, current, fresh) {
   )
 }
 
-/** A refusal's own words when the API gave them. */
+/**
+ * A refusal's own words when the API gave them. Callers read it only on the
+ * statuses their route uses for a refusal, so a 500's text never shows.
+ */
 async function detailOf(response) {
   return response
     .json()
@@ -283,7 +286,8 @@ export default function AdminComic() {
     try {
       const response = await postStatus(item.id, status)
       if (!response.ok) {
-        setError((await detailOf(response)) ?? 'Couldn’t change the status.')
+        const detail = response.status === 422 ? await detailOf(response) : null
+        setError(detail ?? 'Couldn’t change the status.')
         return
       }
       setItem(await response.json())
@@ -303,9 +307,9 @@ export default function AdminComic() {
         method: 'POST',
       })
       if (!response.ok) {
-        setError(
-          (await detailOf(response)) ?? 'Couldn’t refresh from Comic Vine.',
-        )
+        const own = response.status === 409 || response.status === 422
+        const detail = own ? await detailOf(response) : null
+        setError(detail ?? 'Couldn’t refresh from Comic Vine.')
         return
       }
       await reread()
