@@ -636,6 +636,48 @@ describe('Admin Home', () => {
     )
   })
 
+  it('shows a 409 detail on Wore this, not the refresh wording', async () => {
+    stubApi({
+      '/api/closet/today?stored_only=true': () => json(TODAY),
+      '/api/closet/wore': () => ({
+        ok: false,
+        status: 409,
+        json: async () => ({ detail: 'Planning is already running' }),
+      }),
+    })
+    renderAt()
+    const closet = await card('Closet')
+    fireEvent.click(
+      await within(closet).findByRole('button', {
+        name: adminCopy.dashboard.woreThis,
+      }),
+    )
+    const alert = await within(closet).findByRole('alert')
+    expect(alert).toHaveTextContent('Planning is already running')
+    expect(alert).not.toHaveTextContent('A refresh is already running')
+  })
+
+  it('shows the Wore this fallback when a 409 body has no string detail', async () => {
+    stubApi({
+      '/api/closet/today?stored_only=true': () => json(TODAY),
+      '/api/closet/wore': () => ({
+        ok: false,
+        status: 409,
+        json: async () => ({ detail: null }),
+      }),
+    })
+    renderAt()
+    const closet = await card('Closet')
+    fireEvent.click(
+      await within(closet).findByRole('button', {
+        name: adminCopy.dashboard.woreThis,
+      }),
+    )
+    expect(await within(closet).findByRole('alert')).toHaveTextContent(
+      'Couldn’t record it.',
+    )
+  })
+
   it('hides Closet when nothing is planned', async () => {
     stubApi({
       '/api/closet/today?stored_only=true': () =>

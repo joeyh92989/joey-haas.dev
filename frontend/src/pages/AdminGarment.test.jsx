@@ -222,6 +222,37 @@ describe('AdminGarment', () => {
     )
   })
 
+  it('shows a 409 detail on a photo, not the refresh wording', async () => {
+    stubApi({
+      'GET /api/closet/garments/g1': () => json(GARMENT),
+      'POST /api/closet/garments/g1/photo': () =>
+        json({ detail: 'That garment changed meanwhile; try again' }, 409),
+    })
+    renderAt('/admin/closet/g1')
+    await userEvent.upload(
+      await screen.findByLabelText('Photo file'),
+      new File(['x'], 'a.jpg', { type: 'image/jpeg' }),
+    )
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('That garment changed meanwhile')
+    expect(alert).not.toHaveTextContent('A refresh is already running')
+  })
+
+  it('shows the photo fallback when a 409 body has no string detail', async () => {
+    stubApi({
+      'GET /api/closet/garments/g1': () => json(GARMENT),
+      'POST /api/closet/garments/g1/photo': () => json({ detail: null }, 409),
+    })
+    renderAt('/admin/closet/g1')
+    await userEvent.upload(
+      await screen.findByLabelText('Photo file'),
+      new File(['x'], 'a.jpg', { type: 'image/jpeg' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t save the photo.',
+    )
+  })
+
   const PREVIEW = {
     state: 'read',
     message: null,
