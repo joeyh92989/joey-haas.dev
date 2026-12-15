@@ -38,8 +38,9 @@ weather and occasions.
 ### D1. A pure capsule solver in `closet_trip.py`
 
 Per trip day: build a neutral `Request` (the day's occasion, bike false, repeat rules off,
-nothing excluded) and a typed read; take each slot's eligible pool from `slot_pool`
-(relaxation for free).
+nothing excluded) and a typed read; take each slot's eligible pool from `slot_pool`.
+The cover slots use strict pools and relax only an empty one, to its first piece
+(`min_pool=1`, amended by #1143); tops keep relax-to-3.
 
 Then, per reusable slot (bottom, shoes, mid, outer, in that order), choose a capsule by
 greedy set cover: a piece covers the days whose pool contains it; repeatedly take the
