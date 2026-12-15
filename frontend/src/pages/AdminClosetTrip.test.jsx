@@ -455,6 +455,29 @@ describe('AdminClosetTrip', () => {
       ).toBeInTheDocument()
     })
 
+    it('a plan answered before a later tick fails still shows', async () => {
+      let resolvePlan
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`POST /trips/${ID}/plan`]: () =>
+          new Promise((resolve) => {
+            resolvePlan = resolve
+          }),
+        [`PUT /trips/${ID}/checked`]: () => json({}, 500),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('button', { name: copy.replanAction }),
+      )
+      await waitFor(() => expect(resolvePlan).toBeDefined())
+      await userEvent.click(screen.getByRole('checkbox', { name: /Piece 1/ }))
+      await act(async () => resolvePlan(json(trip({ name: 'Replanned' }))))
+      expect(await screen.findByText(copy.tickFailed)).toBeInTheDocument()
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Replanned' }),
+      ).toBeInTheDocument()
+    })
+
     it('a swap waits for the tick in flight, and its trip wins', async () => {
       const pending = []
       const swapped = trip({ name: 'Swapped' })

@@ -68,16 +68,17 @@ export default function AdminClosetTrip() {
   const [planning, setPlanning] = useState(false)
   const [message, setMessage] = useState('')
   const [target, setTarget] = useState(null)
-  // Counts every write that replaces the trip (a tick, a plan, a swap): a
-  // response commits only while its own number is still the newest.
+  // Counts trip ids shown: a response commits only while the id it was made
+  // for is still the one on screen. Writes are serialized, so within one
+  // trip every response is newer server state than the one before it.
   const epoch = useRef(0)
   // The trip as last drawn, so a tick reads the value its click found.
   const tripRef = useRef(null)
   // Every write (tick, plan, swap) goes to the server one at a time, in the
   // order made.
   const queue = useRef(Promise.resolve())
-  // Per garment: the newest tick's number, the value the server last held
-  // and how many of its ticks are still in flight.
+  // Per garment: the newest tick's number, the value the server last held,
+  // the value wanted and how many of its ticks are still in flight.
   const ticks = useRef(new Map())
 
   // A different trip starts with a clean slate: no queued ticks, no held
@@ -119,17 +120,26 @@ export default function AdminClosetTrip() {
     return () => controller.abort()
   }, [id, attempt, show])
 
+  /** A server trip with every tick still in flight drawn on top of it. */
+  const overlay = useCallback((fresh) => {
+    let next = fresh
+    for (const [garmentId, held] of ticks.current)
+      if (held.pending > 0) next = withChecked(next, garmentId, held.want)
+    return next
+  }, [])
+
   /**
-   * Send a plan or a swap behind every write already queued. It takes the next
-   * epoch now, so its trip shows only when no later write was made.
+   * Send a plan or a swap behind every write already queued. Its trip shows
+   * with the ticks still waiting drawn on top, unless the page moved to
+   * another trip meanwhile.
    */
   const enqueue = useCallback(
     (send) => {
-      epoch.current += 1
-      const seq = epoch.current
+      const gen = epoch.current
       const run = queue.current.then(async () => {
         const result = await send()
-        if (result.ok && result.trip && seq === epoch.current) show(result.trip)
+        if (result.ok && result.trip && gen === epoch.current)
+          show(overlay(result.trip))
         return result
       })
       queue.current = run.then(
@@ -138,7 +148,7 @@ export default function AdminClosetTrip() {
       )
       return run
     },
-    [show],
+    [show, overlay],
   )
 
   const runPlan = useCallback(async () => {
@@ -159,13 +169,19 @@ export default function AdminClosetTrip() {
 
   const tick = useCallback(
     (garmentId, checked) => {
-      epoch.current += 1
-      const seq = epoch.current
-      const held = ticks.current.get(garmentId) ?? { pending: 0, base: null }
+      const gen = epoch.current
+      const held = ticks.current.get(garmentId) ?? {
+        pending: 0,
+        base: null,
+        latest: 0,
+        want: checked,
+      }
       if (held.pending === 0)
         held.base = checkedOf(tripRef.current, garmentId) ?? !checked
       held.pending += 1
-      held.latest = seq
+      held.latest += 1
+      held.want = checked
+      const seq = held.latest
       ticks.current.set(garmentId, held)
       setMessage('')
       show((current) => withChecked(current, garmentId, checked))
@@ -174,7 +190,7 @@ export default function AdminClosetTrip() {
         held.pending -= 1
         if (result.ok && result.trip) {
           held.base = checked
-          if (seq === epoch.current) show(result.trip)
+          if (gen === epoch.current) show(overlay(result.trip))
           return
         }
         if (result.status === 401 || result.status === 403) {
@@ -187,7 +203,7 @@ export default function AdminClosetTrip() {
         }
       })
     },
-    [id, show],
+    [id, show, overlay],
   )
 
   const title = trip?.name ?? copy.tripTitle
