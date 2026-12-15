@@ -67,7 +67,7 @@ tokens; 700px and 900px breakpoints; 2px accent focus ring. New: the page, the d
   item has `is_public IS TRUE`). A title linked to a private item is hidden whatever its flag says. A dangling link
   cannot occur (`ON DELETE SET NULL`); an item deletion makes the title unlinked and it follows its own flag.
 - **No migration.** `watch_titles.is_public` already exists (0045).
-- **Route:** `GET /api/public/watched` → `{entries: [{watch_id? no}]}`. Fields exactly: `title`, `year`, `poster_url`,
+- **Route:** `GET /api/public/watched` → `{entries: [...]}`. Fields exactly: `title`, `year`, `poster_url`,
   `rating`, `watched_on`, and nothing else; no ids of the log tables, no `where_watched`, no `note`, no `item_id`,
   no `tmdb_id`. (Poster URL is public TMDB image data; the first page build does not render it but the field is
   allowed for a later thumb.) Newest first, then title. Loader in a new module `backend/public_watched.py`; the route
