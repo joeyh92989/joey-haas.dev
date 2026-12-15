@@ -20,6 +20,7 @@ const FILES = [
   'components/WeekDayDetails.jsx',
   'components/WeatherStrip.jsx',
   'pages/AdminClosetProfile.jsx',
+  'pages/AdminClosetHistory.jsx',
   'pages/AdminGarment.jsx',
   'components/GarmentForm.jsx',
   'components/GarmentProductPanel.jsx',

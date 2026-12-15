@@ -726,6 +726,25 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
       const day = new URL(request.url()).searchParams.get('day') ?? today
       return json(server.read(day))
     }
+    if (pathname === '/api/closet/history')
+      return json({
+        days: [
+          {
+            day: today,
+            occasion: 'office',
+            bike: false,
+            source: 'manual',
+            editable: true,
+            garments: GARMENTS.slice(0, 2).map((g) => ({
+              slot: g.category,
+              id: g.id,
+            })),
+          },
+        ],
+        total: 1,
+        limit: 30,
+        offset: 0,
+      })
     if (pathname === '/api/closet/review') return json(REVIEW)
     if (pathname === '/api/closet/insights') return json(INSIGHTS)
     if (pathname === '/api/closet/candidates')

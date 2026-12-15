@@ -357,6 +357,20 @@ export const WEEK_NOTE_ITEM =
 /** An open day's body, below its notes. */
 export const WEEK_BODY =
   'grid gap-[0.9rem] border-t border-t-border px-4 pt-[0.9rem] pb-4 @max-[860px]:p-3'
+// ---- The History page (#834): a day is the Week ledger's row with an Edit
+// button where Week has the state word. ----
+
+/** A worn day's card: date, what, look, then Edit. Stacks under 860px. */
+export const HISTORY_DAY =
+  "grid min-h-14 grid-cols-[5.5rem_9rem_minmax(8rem,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 [grid-template-areas:'date_what_look_act'] @max-[860px]:grid-cols-[minmax(0,1fr)_auto] @max-[860px]:px-3 @max-[860px]:[grid-template-areas:'date_act'_'what_what'_'look_look']"
+/** Edit sits at the row's end. */
+export const HISTORY_ACT = '[grid-area:act] justify-self-end'
+/** The rule before the first day too old to change. */
+export const HISTORY_CUTOFF =
+  "flex items-center gap-3 py-2 font-mono text-[0.75rem] text-(--text-2) before:w-4 before:border-t before:border-border before:content-[''] after:flex-1 after:border-t after:border-border after:content-['']"
+/** Load more and its count. */
+export const HISTORY_MORE = 'mt-4 flex flex-wrap items-center gap-3'
+
 /** The slot #563's buttons go in; it takes no room while empty. */
 export const WEEK_ACTIONS = 'flex flex-wrap gap-2 empty:hidden'
 export const WEEK_ALTS = 'grid list-none gap-3'

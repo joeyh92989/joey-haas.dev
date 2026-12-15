@@ -26,6 +26,9 @@ import {
   ownerDay,
   MAX_PHOTO_BYTES,
   runPlanQueue,
+  loadHistory,
+  recordWore,
+  deleteWore,
   oversizePhoto,
   photosLine,
   profileBody,
@@ -682,5 +685,72 @@ describe('the hamper filter (#831)', () => {
 
   it('words the chip', () => {
     expect(hamperLabel(3)).toBe('In the hamper: 3')
+  })
+})
+
+describe('closet history calls', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const reply = (status, body) => ({
+    ok: status < 300,
+    status,
+    json: async () => body,
+  })
+
+  it('loadHistory asks for a page and returns the envelope', async () => {
+    const fetch = vi.fn(async () => reply(200, { days: [], total: 0 }))
+    vi.stubGlobal('fetch', fetch)
+    const body = await loadHistory({ limit: 30, offset: 60 })
+    expect(body.total).toBe(0)
+    expect(String(fetch.mock.calls[0][0])).toContain(
+      '/api/closet/history?limit=30&offset=60',
+    )
+  })
+
+  it('loadHistory throws on a failed read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(500, {})),
+    )
+    await expect(loadHistory({ limit: 30, offset: 0 })).rejects.toThrow()
+  })
+
+  it('recordWore posts the day and the pieces, and reports busy', async () => {
+    const fetch = vi.fn(async () => reply(409, {}))
+    vi.stubGlobal('fetch', fetch)
+    const result = await recordWore({
+      day: '2026-12-10',
+      occasion: 'office',
+      bike: false,
+      source: 'manual',
+      garments: [{ slot: 'top', id: 'a' }],
+    })
+    expect(result).toMatchObject({ ok: false, busy: true, moved: [] })
+    const [url, options] = fetch.mock.calls[0]
+    expect(String(url)).toContain('/api/closet/wore')
+    expect(options.method).toBe('POST')
+    expect(JSON.parse(options.body)).toMatchObject({
+      day: '2026-12-10',
+      garments: [{ slot: 'top', id: 'a' }],
+    })
+  })
+
+  it('recordWore passes on what moved', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(200, { worn: {}, moved: ['2026-12-11'] })),
+    )
+    expect(await recordWore({ day: '2026-12-10' })).toMatchObject({
+      ok: true,
+      moved: ['2026-12-11'],
+    })
+  })
+
+  it('deleteWore sends DELETE for the day', async () => {
+    const fetch = vi.fn(async () => reply(204, null))
+    vi.stubGlobal('fetch', fetch)
+    expect(await deleteWore('2026-12-10')).toMatchObject({ ok: true })
+    const [url, options] = fetch.mock.calls[0]
+    expect(String(url)).toContain('/api/closet/wore/2026-12-10')
+    expect(options.method).toBe('DELETE')
   })
 })

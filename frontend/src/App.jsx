@@ -56,6 +56,7 @@ const AdminComic = lazy(() => import('./pages/AdminComic.jsx'))
 const AdminComicVolume = lazy(() => import('./pages/AdminComicVolume.jsx'))
 const AdminCloset = lazy(() => import('./pages/AdminCloset.jsx'))
 const AdminClosetProfile = lazy(() => import('./pages/AdminClosetProfile.jsx'))
+const AdminClosetHistory = lazy(() => import('./pages/AdminClosetHistory.jsx'))
 const AdminClosetToday = lazy(() => import('./pages/AdminClosetToday.jsx'))
 const AdminClosetWeek = lazy(() => import('./pages/AdminClosetWeek.jsx'))
 const AdminClosetReview = lazy(() => import('./pages/AdminClosetReview.jsx'))
@@ -248,6 +249,7 @@ export default function App() {
           <Route path="watching/log" element={<WatchLog />} />
           <Route path="closet" element={<AdminCloset />} />
           <Route path="closet/profile" element={<AdminClosetProfile />} />
+          <Route path="closet/history" element={<AdminClosetHistory />} />
           <Route path="closet/today" element={<AdminClosetToday />} />
           {/* A static path outranks `closet/:id` below. */}
           <Route path="closet/week" element={<AdminClosetWeek />} />
