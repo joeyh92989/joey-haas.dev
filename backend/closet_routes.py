@@ -114,7 +114,7 @@ from closet_schemas import (
     TagNowOut,
     UploadOut,
 )
-from db import release_transaction, rowcount
+from db import release_transaction, rowcount, scalar_count
 from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
 from llm import Image, LLMError, LLMProvider
@@ -807,7 +807,7 @@ def create_closet_router(
             row,
             product_price=(await product_prices(session, [row.id])).get(row.id),
             has_image=await _has_image(session, row.id),
-            wears_12mo=count or 0,
+            wears_12mo=scalar_count(count),
             last_worn=last,
             dirty=row.id in dirty_from(state),
             wears_since_wash=state[row.id][0] if row.id in state else None,
@@ -1390,7 +1390,7 @@ def create_closet_router(
 
     async def _count(session: AsyncSession, queue) -> int:
         count = await session.scalar(select(func.count()).select_from(queue.subquery()))
-        return count or 0
+        return scalar_count(count)
 
     async def _remaining(session: AsyncSession) -> int:
         return await _count(session, _queued())

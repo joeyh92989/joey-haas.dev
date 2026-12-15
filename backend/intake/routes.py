@@ -34,7 +34,7 @@ import playthroughs
 from closet_images import make_garment_image, make_reading_copy, make_thumbnail
 from closet_routes import add_garment_photo, check_media_type, convert_upload
 from config import Config
-from db import release_transaction
+from db import release_transaction, scalar_count
 from intake.budget import budget_state
 from intake.comic_books import (
     BookEditError,
@@ -310,11 +310,10 @@ def create_intake_router(
         )
         if sitting is None:
             raise HTTPException(404, "No such sitting")
-        held = (
+        held = scalar_count(
             await session.scalar(
                 select(func.count()).where(IntakePhoto.sitting_id == sitting.id)
             )
-            or 0
         )
         if held >= PHOTO_LIMIT:
             raise HTTPException(409, PHOTO_LIMIT_DETAIL)
@@ -523,11 +522,10 @@ def create_intake_router(
         """Add one photo. A shelf photo waits to be read; a closet photo
         becomes an untagged garment at once, as the closet's own intake does."""
         sitting = await _sitting_or_404(session, sitting_id)
-        held = (
+        held = scalar_count(
             await session.scalar(
                 select(func.count()).where(IntakePhoto.sitting_id == sitting.id)
             )
-            or 0
         )
         if held >= PHOTO_LIMIT:
             await photo.close()

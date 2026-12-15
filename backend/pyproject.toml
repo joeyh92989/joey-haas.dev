@@ -63,8 +63,7 @@ exclude = ["**/__pycache__", ".venv", "migrations/versions"]
 extraPaths = ["scripts"]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
-# Pure domain modules held to strict. formats.py is there; comics.py, closet.py
-# and picker.py are not yet (see README -> Type checking).
-strict = ["formats.py"]
+# Pure domain modules held to strict (see README -> Type checking).
+strict = ["formats.py", "comics.py", "closet.py", "picker.py"]
 
-# Every rule in basic is on and clean. README -> Type checking has the ratchet plan.
+# Every rule in basic is on and clean.

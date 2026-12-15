@@ -35,6 +35,11 @@ TAIL_MIN = 3
 PULL_WEEKS = 4
 WEEK_START = 2  # Wednesday, as date.weekday() counts
 
+# JSON-shaped data (the stored snapshot, request bodies, editions): values are
+# whatever the document held, so the value type is Any, not a guess.
+JsonDict = dict[str, Any]
+JsonValue = JsonDict | list[Any] | str | int | float | bool | None
+
 SORT_KEYS = ("next", "title", "publisher", "missing")
 
 
@@ -81,7 +86,7 @@ def parse_ranges(text: str | None) -> list[tuple[int, int]]:
     """
     if text is None or not text.strip():
         return []
-    ranges = []
+    ranges: list[tuple[int, int]] = []
     for part in text.replace("–", "-").split(","):
         part = part.strip()
         if not part:
@@ -183,7 +188,7 @@ def owned_line_numbers(line_numbers: Iterable[int | None]) -> list[int]:
     return sorted({n for n in line_numbers if n is not None})
 
 
-def title_shape(holds: Iterable[VolumeHold], issues_owned: str | None) -> dict:
+def title_shape(holds: Iterable[VolumeHold], issues_owned: str | None) -> JsonDict:
     """What the admin shelf's card says about a title, from the row's own
     OWNED volumes and its loose issues: the same words as the public shelf
     (`kind`, `volumes_owned`, `volume_numbers`, `volumes_unnumbered`)."""
@@ -325,11 +330,13 @@ def shares_title(
     return mine / total + 1e-9 >= SHARE_MIN_FRACTION
 
 
-def edition_issues(editions: Sequence[dict] | None) -> set[int]:
+def edition_issues(editions: Sequence[JsonDict] | None) -> set[int]:
     return expand((e["from"], e["to"]) for e in editions or [])
 
 
-def owned_set(issues_owned: str | None, editions: Sequence[dict] | None) -> set[int]:
+def owned_set(
+    issues_owned: str | None, editions: Sequence[JsonDict] | None
+) -> set[int]:
     """Every issue I own, loose or in a collected edition."""
     return expand(parse_ranges(issues_owned)) | edition_issues(editions)
 
@@ -361,7 +368,7 @@ class VolumeHold:
     cover_url: str | None = None
 
 
-def held_ranges(holds: Iterable[VolumeHold] | None) -> list[dict]:
+def held_ranges(holds: Iterable[VolumeHold] | None) -> list[JsonDict]:
     """The `{from, to, label, slug}` entries of every OWNED volume's linked
     ranges the pure range functions take."""
     return [
@@ -372,7 +379,7 @@ def held_ranges(holds: Iterable[VolumeHold] | None) -> list[dict]:
     ]
 
 
-def own_editions(holds: Iterable[VolumeHold] | None) -> list[dict]:
+def own_editions(holds: Iterable[VolumeHold] | None) -> list[JsonDict]:
     """What the public `editions` fields list: one `{slug, kind, label, from,
     to, cover_url}` per linked range of every OWNED volume of this very title
     (a cross-title book is not an edition of it), in the holds' order (the
@@ -454,6 +461,21 @@ async def issues_read_many(
 _ItemId = TypeVar("_ItemId")
 
 
+def _linked_range(
+    collect: ComicVolumeCollect | None, wanted: set[Any]
+) -> tuple[int, int] | None:
+    """The (from, to) a collect row links for one of the wanted titles; None
+    for the outer join's empty side, another title's link or a text-only one."""
+    if (
+        collect is not None
+        and collect.item_id in wanted
+        and collect.from_number is not None
+        and collect.to_number is not None
+    ):
+        return (collect.from_number, collect.to_number)
+    return None
+
+
 async def load_holds_many(
     session: AsyncSession, item_ids: Iterable[_ItemId]
 ) -> dict[_ItemId, list[VolumeHold]]:
@@ -483,15 +505,9 @@ async def load_holds_many(
     ranges: dict[tuple[object, object], list[tuple[int, int]]] = {}
     for volume, collect in rows:
         volumes[volume.id] = volume
-        if (
-            collect is not None
-            and collect.item_id in wanted
-            and collect.from_number is not None
-            and collect.to_number is not None
-        ):
-            ranges.setdefault((volume.id, collect.item_id), []).append(
-                (collect.from_number, collect.to_number)
-            )
+        linked = _linked_range(collect, wanted)
+        if linked is not None:
+            ranges.setdefault((volume.id, collect.item_id), []).append(linked)
     for volume in volumes.values():
         for item_id in wanted:
             mine = ranges.get((volume.id, item_id), [])
@@ -536,11 +552,11 @@ RANGE_LABELS = {"issues_owned": "Issues owned", "issues_skipped": "Issues skippe
 
 
 def apply_comic_fields(
-    changes: dict,
+    changes: JsonDict,
     is_comic: bool,
-    current: dict | None = None,
-    held: Sequence[dict] | None = None,
-) -> dict:
+    current: JsonDict | None = None,
+    held: Sequence[JsonDict] | None = None,
+) -> JsonDict:
     """`changes` with its comic fields canonicalised; RangeError otherwise.
 
     `changes` holds only the keys the request set. Keys this function does not
@@ -556,7 +572,7 @@ def apply_comic_fields(
     sent = {key: changes[key] for key in COMIC_FIELDS if key in changes}
     if not sent:
         return changes
-    empty = (None, False, "", [])
+    empty: tuple[object, ...] = (None, False, "", [])
     if not is_comic and any(value not in empty for value in sent.values()):
         raise RangeError("Issues and reading are for comics only.")
     result = dict(changes)
@@ -584,7 +600,7 @@ HELD_FIELDS = ("issues_owned", "issues_skipped")
 def _clash(
     issues_owned: str | None,
     issues_skipped: str | None,
-    held: Sequence[dict] | None,
+    held: Sequence[JsonDict] | None,
 ) -> set[int]:
     return expand(parse_ranges(issues_skipped)) & owned_set(issues_owned, held)
 
@@ -592,8 +608,8 @@ def _clash(
 def check_skips(
     issues_owned: str | None,
     issues_skipped: str | None,
-    held: Sequence[dict] | None = None,
-    before: dict | None = None,
+    held: Sequence[JsonDict] | None = None,
+    before: JsonDict | None = None,
 ) -> None:
     """RangeError naming the first skipped issue that is held, loose or in an
     owned volume (`held` is its `held_ranges`): a skip is for an issue I chose
@@ -615,7 +631,7 @@ def check_skips(
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from models import Item
+    from models import ComicVolumeCollect, Item
 
 
 @dataclass(frozen=True)
@@ -628,7 +644,7 @@ class Marks:
 def mark_plan(
     issues_owned: str | None,
     issues_skipped: str | None,
-    editions: Sequence[dict] | None,
+    editions: Sequence[JsonDict] | None,
     read_to: int | None,
     volume_read: Iterable[int] = (),
 ) -> dict[int, Marks]:
@@ -820,7 +836,7 @@ def read_to_of(owned: Iterable[int], reads: Iterable[int]) -> int | None:
 def plan_mark(
     issues_owned: str | None,
     issues_skipped: str | None,
-    editions: Sequence[dict] | None,
+    editions: Sequence[JsonDict] | None,
     reads: Iterable[int],
     number: int,
     state: str,
@@ -839,7 +855,7 @@ def plan_mark(
 def plan_mark_range(
     issues_owned: str | None,
     issues_skipped: str | None,
-    editions: Sequence[dict] | None,
+    editions: Sequence[JsonDict] | None,
     reads: Iterable[int],
     first: int,
     last: int,
@@ -998,7 +1014,7 @@ def read_next(read_to: int | None, owned: set[int]) -> int | None:
     return min((n for n in owned if n > (read_to or 0)), default=None)
 
 
-def snapshot_released(metadata: dict | None) -> int | None:
+def snapshot_released(metadata: JsonDict | None) -> int | None:
     """Released issues from a row's snapshot: the issue fetch's count, else
     the volume's issue count, else unknown."""
     metadata = metadata or {}
@@ -1011,14 +1027,14 @@ def snapshot_released(metadata: dict | None) -> int | None:
 def row_run(
     issues_owned: str | None,
     issues_skipped: str | None,
-    editions: Sequence[dict] | None,
+    editions: Sequence[JsonDict] | None,
     read_to: int | None,
-    metadata: dict | None,
+    metadata: JsonDict | None,
     *,
     status: str,
     read_marks: int,
     volumes: tuple[int, int],
-) -> dict:
+) -> JsonDict:
     """The admin read's run summary for one stored row. `status`, `read_marks`
     (owned issues marked read) and `volumes` ((owned, read), `volume_counts`)
     are required so no caller can compute `caught_up` on other inputs; use
@@ -1083,10 +1099,10 @@ async def read_numbers_many(
 
 async def run_for_items(
     session: AsyncSession,
-    items: Sequence,
-    holds: dict[_ItemId, list[VolumeHold]],
-    read: dict[_ItemId, set[int]] | None = None,
-) -> dict[_ItemId, dict]:
+    items: Sequence[Item],
+    holds: dict[uuid.UUID, list[VolumeHold]],
+    read: dict[uuid.UUID, set[int]] | None = None,
+) -> dict[uuid.UUID, JsonDict]:
     """`row_run` for each comic row, every caller on the same inputs: the
     stored status, the read marks and the owned and read volumes. `holds` is
     `load_holds_many`'s answer; `read` is `read_numbers_many`'s, when the
@@ -1152,7 +1168,7 @@ class ComicSeries(Generic[SeriesId]):
         )
 
 
-def next_issue(series: ComicSeries, today: date) -> Issue | None:
+def next_issue(series: ComicSeries[SeriesId], today: date) -> Issue | None:
     """The earliest counted issue dated today or later."""
     dated = [
         issue
@@ -1173,7 +1189,7 @@ class ShelfFigures:
     read_percent: int | None
 
 
-def shelf_figures(series: Iterable[ComicSeries]) -> ShelfFigures:
+def shelf_figures(series: Iterable[ComicSeries[SeriesId]]) -> ShelfFigures:
     """The hero numbers, over series on the shelf only (wants excluded)."""
     shelf = [s for s in series if s.on_shelf]
     owned = sum(len(s.owned) for s in shelf)
@@ -1238,22 +1254,29 @@ def _iso(text: object) -> date | None:
         return None
 
 
-def snapshot_issues(metadata: dict | None) -> tuple[Issue, ...]:
+def snapshot_issues(metadata: JsonDict | None) -> tuple[Issue, ...]:
     """The snapshot's issue entries as Issues; unreadable dates are None."""
-    return tuple(
-        Issue(
-            number=str(entry.get("number") or ""),
-            store_date=_iso(entry.get("store_date")),
-            cover_date=_iso(entry.get("cover_date")),
-            name=entry.get("name"),
-            cover_url=entry.get("cover_url"),
+    # Snapshot JSON: an entry may be anything, so each is checked below.
+    raw: list[JsonValue] = (metadata or {}).get("issues") or []
+    issues: list[Issue] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        issues.append(
+            Issue(
+                number=str(entry.get("number") or ""),
+                store_date=_iso(entry.get("store_date")),
+                cover_date=_iso(entry.get("cover_date")),
+                name=entry.get("name"),
+                cover_url=entry.get("cover_url"),
+            )
         )
-        for entry in (metadata or {}).get("issues") or []
-        if isinstance(entry, dict)
-    )
+    return tuple(issues)
 
 
-def comic_snapshot(issue_count: int | None, issues: list[dict], today: date) -> dict:
+def comic_snapshot(
+    issue_count: int | None, issues: list[JsonDict], today: date
+) -> JsonDict:
     """The keys an issue fetch adds to a row's source_metadata.
 
     Released is the volume's issue count less the fetched issues store-dated
@@ -1294,9 +1317,9 @@ def series_from_row(
     publisher: str | None,
     issues_owned: str | None,
     issues_skipped: str | None,
-    editions: Sequence[dict] | None,
+    editions: Sequence[JsonDict] | None,
     read_to: int | None,
-    metadata: dict | None,
+    metadata: JsonDict | None,
     on_shelf: bool,
     following: bool,
 ) -> ComicSeries[SeriesId]:

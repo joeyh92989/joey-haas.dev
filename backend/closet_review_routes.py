@@ -72,7 +72,7 @@ from closet_schemas import (
     UndoOut,
 )
 from closet_today_routes import owner_today
-from db import release_transaction
+from db import release_transaction, scalar_count
 from items import require_admin
 from llm import LLMError, LLMProvider
 from models import (
@@ -317,9 +317,9 @@ def create_closet_review_router(
             "banner": banner,
             "tiles": {
                 "active": sum(1 for h in held if h.status == "active"),
-                "worn_30": worn_30 or 0,
+                "worn_30": scalar_count(worn_30),
                 "flagged": len(cards),
-                "gone_this_year": gone or 0,
+                "gone_this_year": scalar_count(gone),
             },
             "deck": [
                 {

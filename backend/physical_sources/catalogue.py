@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm.attributes import flag_modified, set_committed_value
 from sqlalchemy.sql.expression import any_, literal
 
+from db import scalar_count
 from models import CatalogueRun, PhysicalEdition, StoreListing
 from physical_sources.base import EditionRow, StoreProduct
 from physical_sources.limits import (
@@ -474,7 +475,10 @@ async def count_live(session) -> dict[str, int]:
         .select_from(StoreListing)
         .where(StoreListing.availability != "archived")
     )
-    return {"live_editions": editions or 0, "live_listings": listings or 0}
+    return {
+        "live_editions": scalar_count(editions),
+        "live_listings": scalar_count(listings),
+    }
 
 
 async def status_counts(session, sources: tuple[str, ...]) -> dict:

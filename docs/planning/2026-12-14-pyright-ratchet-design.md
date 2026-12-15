@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: 1157
 issue: 1047
 epic: 964
 kind: feature / fix (types only, no behaviour change)
@@ -146,6 +147,25 @@ Opus whole-branch review: approve, 11 Minor, no hidden runtime change found.
 | 9 | Gemini | Minor | `ValueError` on a missing `store_date` | noted: unreachable, listed in the PR body |
 | 10 | Gemini, Opus | Minor | README finding count; script skips `db.rowcount` | accepted |
 | 11 | Opus | Minor | 422 in `physical_routes` unreachable; private `_value` import; PEP 695 generic; duplicated test `Config` blocks; `_Noting` fakes; `monkeypatch` frozenness test | 422 commented, frozenness test plain `setattr`; the rest noted |
+
+## PR C (branch 1047-pyright-c, from 1047-pyright-b)
+
+`comics.py`, `closet.py`, `picker.py` added to `strict`: 299 findings (comics 142, closet 106, picker 51), all fixed, `pyright`
+exit 0. Branched from PR B because B was not yet merged (green, #1156); merge B first. The plan is unchanged, so no plan gate.
+
+- `comics.py`: `JsonDict`/`JsonValue` aliases replace bare `dict` annotations; `run_for_items` keyed by `uuid.UUID`;
+  `_linked_range` helper and a loop in `snapshot_issues` replace expressions pyright could not type (same logic).
+- `closet.py`: typed `default_factory`, `RuleApplies`/`RulePasses` aliases for `RULES`; `picker.py`: typed locals, named
+  functions for the `next_diverse` lambdas, `PlayRecord` explicit re-export; `_overlap_reason` made public (`overlap_reason`)
+  because `radar.py` imports it.
+- `models.py` annotations only: `description: Mapped[list[Any]]`, `source_metadata: Mapped[dict[str, Any] | None]`
+  (the `mapped_column(JSONB)` arguments are unchanged).
+- PR A carry-over done: `db.scalar_count()` replaces `or 0` on every count scalar. `ComicSeries.id` retype was done in PR B.
+- Ignores: 44 (unchanged from PR B; 45 on `main` before #1047 PR B).
+- Full backend suite locally: 5402 passed, 13 skipped.
+- Opus whole-branch review: approve, 4 Minor, all noted (first PEP 695 `type` alias in the backend locks in 3.12, which Render and CI already use; split `picker_items` import; docstring wording; `JsonValue` used once).
+- Second opinion: not run (weekly budget 13%): the diff touches no auth, secrets, migration, infra, and changes no data a
+  public route returns (types and count defaults only). Not owed.
 
 ## PR C carry-over
 

@@ -2,7 +2,7 @@ import pytest
 from conftest import TEST_DATABASE_URL
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from db import connect_args_for, engine_lifespan, normalize_async_url
+from db import connect_args_for, engine_lifespan, normalize_async_url, scalar_count
 
 
 def test_scheme_is_rewritten_for_asyncpg():
@@ -85,3 +85,8 @@ async def test_engine_lifespan_disposes_the_engine():
     async with engine_lifespan(engine)(None):
         assert engine.pool is before
     assert engine.pool is not before
+
+
+def test_scalar_count_turns_a_missing_count_into_zero():
+    assert scalar_count(None) == 0
+    assert scalar_count(7) == 7

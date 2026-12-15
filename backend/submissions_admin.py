@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from db import scalar_count
 from items import require_admin
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
 
@@ -91,7 +92,7 @@ def create_submissions_admin_router(
             .select_from(PublicSubmission)
             .where(PublicSubmission.status == SubmissionStatus.PENDING)
         )
-        return {"pending": pending or 0}
+        return {"pending": scalar_count(pending)}
 
     @router.post("/{submission_id}/decide", response_model=SubmissionOut)
     async def decide(

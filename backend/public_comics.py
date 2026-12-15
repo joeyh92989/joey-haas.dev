@@ -40,6 +40,7 @@ from comics import (
     sort_series,
     title_kind,
 )
+from db import scalar_count
 from models import (
     ComicIssue,
     ComicShelfFormat,
@@ -688,7 +689,7 @@ async def owned_volume_shelf(
 
 async def read_marks_count(session: AsyncSession, item_id: uuid.UUID) -> int:
     """How many owned issues of a series carry a read mark."""
-    return (
+    return scalar_count(
         await session.scalar(
             select(func.count())
             .select_from(ComicIssue)
@@ -698,7 +699,7 @@ async def read_marks_count(session: AsyncSession, item_id: uuid.UUID) -> int:
                 ComicIssue.read.is_(True),
             )
         )
-    ) or 0
+    )
 
 
 async def public_holds(

@@ -35,7 +35,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import Config
-from db import rowcount
+from db import rowcount, scalar_count
 from intake.budget import budget_state
 from intake.reader import read_next, retry_reading
 from intake.seed_import import summary_key
@@ -135,11 +135,11 @@ async def _next_sitting(session: AsyncSession) -> uuid.UUID | None:
 
 
 async def _waiting(session: AsyncSession) -> int:
-    return (
+    return scalar_count(
         await session.scalar(
             select(func.count()).select_from(_waiting_photos().subquery())
         )
-    ) or 0
+    )
 
 
 async def run_nightly(

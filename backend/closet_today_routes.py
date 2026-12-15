@@ -176,7 +176,7 @@ from closet_schemas import (
     WeekJobOut,
     WoreOut,
 )
-from db import release_transaction, rowcount
+from db import release_transaction, rowcount, scalar_count
 from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
 from llm import (
@@ -3964,7 +3964,7 @@ def create_closet_today_router(
                 }
                 for r in rows
             ],
-            "total": total or 0,
+            "total": scalar_count(total),
             "limit": limit,
             "offset": offset,
         }

@@ -37,7 +37,7 @@ from comics import (
     sync_marks,
     title_shape,
 )
-from db import release_transaction, rowcount
+from db import release_transaction, rowcount, scalar_count
 from formats import CopyFieldError, apply_copy_fields
 from models import (
     ComicIssue,
@@ -908,11 +908,10 @@ async def _require_favorite_slots(session: AsyncSession, adding: int) -> None:
     """
     if adding <= 0:
         return
-    current = (
+    current = scalar_count(
         await session.scalar(
             select(func.count()).select_from(Item).where(Item.favorite.is_(True))
         )
-        or 0
     )
     if current + adding > FAVORITES_LIMIT:
         raise HTTPException(status_code=409, detail=FAVORITES_FULL)
@@ -1269,13 +1268,13 @@ def create_items_router(
         titles = list(found.scalars())
 
         async def count(model) -> int:
-            return (
+            return scalar_count(
                 await session.scalar(
                     select(func.count())
                     .select_from(model)
                     .where(model.item_id.in_(ids))
                 )
-            ) or 0
+            )
 
         return DeletePreviewOut(
             items=len(titles),

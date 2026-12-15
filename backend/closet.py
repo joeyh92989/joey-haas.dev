@@ -67,6 +67,7 @@ from collections.abc import Callable, Iterable, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, timedelta
+from typing import Any
 
 import weather
 
@@ -354,12 +355,14 @@ class Candidates:
     active: int = 0
     fit: int = 0
     skipped_recent: int = 0
-    targets: dict[str, int] = field(default_factory=dict)
+    targets: dict[str, int] = field(default_factory=dict[str, int])
     # slot -> the steps relaxed to fill it; absent means nothing relaxed.
-    relaxed: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    relaxed: dict[str, tuple[str, ...]] = field(
+        default_factory=dict[str, tuple[str, ...]]
+    )
     # slot -> its final pool size, for a slot still under MIN_POOL after
     # every step (a fixed slot is not listed).
-    short: dict[str, int] = field(default_factory=dict)
+    short: dict[str, int] = field(default_factory=dict[str, int])
 
 
 @dataclass(frozen=True)
@@ -430,7 +433,12 @@ def _repeat_applies(slot: str, request: Request, read: WeatherRead, held: bool) 
 # then bike and repeat.
 # Keys "season", "formality" and "tagged" are lifted by the `RELAX_STEPS`
 # "season", "formality" (widen 1) and "untagged".
-RULES = (
+type RuleApplies = Callable[[str, Request, WeatherRead, bool], bool]
+type RulePasses = Callable[
+    [Piece, Request, WeatherRead, frozenset[str], frozenset[str]], bool
+]
+
+RULES: tuple[tuple[str, RuleApplies, RulePasses], ...] = (
     (
         "turned_down",
         lambda slot, request, read, held: True,
@@ -810,11 +818,11 @@ def funnel(
     return out
 
 
-def funnel_out(found: dict[str, SlotFunnel]) -> dict[str, dict]:
+def funnel_out(found: dict[str, SlotFunnel]) -> dict[str, dict[str, Any]]:
     """The funnel as JSON-safe dicts. Lists keep the order (JSONB does not
     keep object key order); numbers a rule has no use for are left out."""
 
-    def clean(item: Stage | RelaxedStep) -> dict:
+    def clean(item: Stage | RelaxedStep) -> dict[str, Any]:
         return {k: v for k, v in asdict(item).items() if v is not None}
 
     return {
@@ -881,7 +889,7 @@ def with_projection(
     moves `last_worn` up and adds to `wears_30` inside the window."""
     before = [p for p in projected if p.day < day]
     since = day - timedelta(days=window_days)
-    out = []
+    out: list[Piece] = []
     for piece in pieces:
         days = [p.day for p in before if piece.id in p.garment_ids]
         if days:
@@ -1186,7 +1194,7 @@ def duplicate_clusters(pieces: Sequence[Held]) -> list[list[Held]]:
         if key is not None:
             groups.setdefault(key, []).append(held)
 
-    def most_worn(held: Held) -> tuple:
+    def most_worn(held: Held) -> tuple[int, int, str]:
         return (-held.wears_12mo, -(held.last_worn or date.min).toordinal(), held.id)
 
     return [

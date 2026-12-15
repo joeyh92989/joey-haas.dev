@@ -32,6 +32,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import delete, func, select
 
+from db import scalar_count
 from models import (
     CatalogueMatch,
     ListingAvailability,
@@ -199,7 +200,7 @@ async def count_unmatched(session) -> int:
         PhysicalEdition.platform_id == SWITCH,
         PhysicalEdition.retired_at.is_(None),
     )
-    return (
+    return scalar_count(
         await session.scalar(
             select(func.count())
             .select_from(CatalogueMatch)
@@ -208,7 +209,6 @@ async def count_unmatched(session) -> int:
                 CatalogueMatch.title_normalized.in_(carried),
             )
         )
-        or 0
     )
 
 
