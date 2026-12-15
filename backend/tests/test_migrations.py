@@ -112,6 +112,7 @@ def _diff_against_models(connection) -> list:
     before_revision = version is not None and version < "0043"
     before_looks = version is not None and version < "0044"
     before_watch_log = version is not None and version < "0045"
+    before_trips = version is not None and version < "0046"
     return [
         entry
         for entry in diff
@@ -136,6 +137,7 @@ def _diff_against_models(connection) -> list:
         and not (before_revision and _is_public_revision_addition(entry))
         and not (before_looks and _is_looks_addition(entry))
         and not (before_watch_log and _is_watch_log_addition(entry))
+        and not (before_trips and _is_trips_addition(entry))
     ]
 
 
@@ -143,6 +145,13 @@ LOOK_TABLES = frozenset({"looks", "look_garments"})
 
 
 WATCH_LOG_TABLES = {"watch_titles", "watches"}
+
+
+def _is_trips_addition(entry) -> bool:
+    """The autogenerate entries for 0046's closet_trips table and its index."""
+    if entry[0] == "add_table":
+        return entry[1].name == "closet_trips"
+    return entry[0] == "add_index" and entry[1].table.name == "closet_trips"
 
 
 def _is_watch_log_addition(entry) -> bool:
@@ -3595,6 +3604,124 @@ async def test_0045_cycle_adds_the_watch_log_and_its_rules(clean_database):
     assert down.returncode == 0, down.stderr
     async with clean_database.connect() as connection:
         assert await _watch_log_objects(connection) == (set(), set())
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0046: closet saved trips (#846). --------------------------------
+
+
+@pytest.mark.asyncio
+async def test_0046_cycle_adds_closet_trips_and_its_rules(clean_database):
+    assert _alembic("upgrade", "0045").returncode == 0
+    async with clean_database.connect() as connection:
+        columns_before = await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        )
+    up = _alembic("upgrade", "0046")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        columns = {
+            row.column_name: row
+            for row in await connection.execute(
+                text(
+                    "SELECT column_name, is_nullable, data_type "
+                    "FROM information_schema.columns "
+                    "WHERE table_name = 'closet_trips'"
+                )
+            )
+        }
+        assert set(columns) == {
+            "id",
+            "name",
+            "starts_on",
+            "ends_on",
+            "days",
+            "laundry_every",
+            "plan",
+            "swaps",
+            "checked",
+            "created_at",
+        }
+        assert {n for n, c in columns.items() if c.is_nullable == "YES"} == {
+            "laundry_every",
+            "plan",
+        }
+        checks = {
+            row[0]
+            for row in await connection.execute(
+                text(
+                    "SELECT conname FROM pg_constraint "
+                    "WHERE conrelid = 'closet_trips'::regclass AND contype = 'c'"
+                )
+            )
+        }
+        assert checks == {
+            "ck_closet_trips_dates_ordered",
+            "ck_closet_trips_laundry_every_positive",
+        }
+        indexes = {
+            row[0]
+            for row in await connection.execute(
+                text(
+                    "SELECT indexname FROM pg_indexes WHERE tablename = 'closet_trips'"
+                )
+            )
+        }
+        assert "ix_closet_trips_starts_on" in indexes
+        # Additive: only the new table's columns were added.
+        assert await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        ) == columns_before + len(columns)
+        await connection.execute(
+            text(
+                "INSERT INTO closet_trips (id, name, starts_on, ends_on, days) "
+                "VALUES (gen_random_uuid(), 'Denver', '2026-12-20', '2026-12-20', '[]')"
+            )
+        )
+        row = (
+            await connection.execute(
+                text("SELECT swaps, checked, created_at FROM closet_trips")
+            )
+        ).one()
+        assert (row.swaps, row.checked) == ({}, [])
+        assert row.created_at is not None
+        # An end before the start is refused.
+        with pytest.raises(IntegrityError):
+            async with connection.begin_nested():
+                await connection.execute(
+                    text(
+                        "INSERT INTO closet_trips (id, name, starts_on, ends_on, days) "
+                        "VALUES (gen_random_uuid(), 'Bad', '2026-12-21', "
+                        "'2026-12-20', '[]')"
+                    )
+                )
+        # A laundry interval under 1 is refused.
+        with pytest.raises(IntegrityError):
+            async with connection.begin_nested():
+                await connection.execute(
+                    text(
+                        "INSERT INTO closet_trips "
+                        "(id, name, starts_on, ends_on, days, laundry_every) "
+                        "VALUES (gen_random_uuid(), 'Bad', '2026-12-20', "
+                        "'2026-12-21', '[]', 0)"
+                    )
+                )
+        await connection.execute(text("DELETE FROM closet_trips"))
+    down = _alembic("downgrade", "0045")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert (
+            await connection.scalar(text("SELECT to_regclass('closet_trips')")) is None
+        )
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM information_schema.columns")
+            )
+            == columns_before
+        )
         assert await connection.run_sync(_diff_against_models) == []
     again = _alembic("upgrade", "head")
     assert again.returncode == 0, again.stderr
