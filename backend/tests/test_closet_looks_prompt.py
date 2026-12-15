@@ -27,7 +27,15 @@ pytestmark = pytest.mark.asyncio
 LINE = "Outfits the owner liked: "
 
 
-async def save_look(factory, ids, names, *, occasion="office", applied=None, **kw):
+async def save_look(
+    factory,
+    ids,
+    names,
+    *,
+    occasion: str | None = "office",
+    applied: date | None = None,
+    **kw,
+):
     """A look over the seeded garments `names` (slot = the garment's category)."""
     async with factory() as session:
         rows = [await session.get(Garment, ids[n]) for n in names]
