@@ -20,7 +20,6 @@ import asyncio
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
@@ -28,6 +27,7 @@ sys.path.insert(0, str(BACKEND / "scripts"))
 
 from migrate_neon import main_checkout_env, read_variable  # noqa: E402
 
+from config import Config  # noqa: E402
 from sources.tmdb import DETAIL_PARAMS, TmdbSource  # noqa: E402
 
 FIXTURE = BACKEND / "tests" / "fixtures" / "tmdb_movie.json"
@@ -53,7 +53,18 @@ def main() -> int:
     if not token:
         print(f"{VARIABLE} is not set in {env_file}", file=sys.stderr)
         return 1
-    source = TmdbSource(SimpleNamespace(tmdb_api_token=token))
+    source = TmdbSource(
+        Config(
+            google_client_id="x",
+            google_client_secret="x",
+            session_secret="x",
+            admin_email="x@example.com",
+            frontend_url="http://localhost:5173",
+            database_url="postgresql://x",
+            database_url_direct="postgresql://x",
+            tmdb_api_token=token,
+        )
+    )
     try:
         print(asyncio.run(record(source)))
     except Exception as error:

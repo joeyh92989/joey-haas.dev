@@ -333,8 +333,9 @@ def _extras(candidate: Candidate, today: date) -> list[str]:
         found.append(window)
     fmt = candidate.game.candidate.physical_format
     note = candidate.game.candidate.format_note
-    if note or FORMAT_WORDS.get(fmt or ""):
-        found.append(note or FORMAT_WORDS[fmt])
+    word = note or FORMAT_WORDS.get(fmt or "")
+    if word:
+        found.append(word)
     return found
 
 

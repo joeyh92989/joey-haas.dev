@@ -121,6 +121,7 @@ def test_change_of_pace_leads_with_its_contrast_against_a_public_last_finish():
     (_lead, pace) = build_public_sets(rows, frozenset(), TODAY)["game"]
 
     assert pace.slot_label == "Change of pace"
+    assert pace.item.time_to_beat_hours is not None
     hours = round(pace.item.time_to_beat_hours)
     assert pace.reasons[0] == f"About {hours} h to finish, after 60 h of Epic"
 
@@ -160,7 +161,9 @@ def test_overdue_classic_is_the_oldest_release_left_and_says_so():
     left = [row for row in rows if row.id not in taken]
 
     assert third.slot_label == "Overdue classic"
-    assert third.item.release_date == min(row.release_date for row in left)
+    assert third.item.release_date == min(
+        row.release_date for row in left if row.release_date is not None
+    )
     assert third.item.release_date is not None
     assert third.reasons[0] == f"Out since {third.item.release_date.year}"
 

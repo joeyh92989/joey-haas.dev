@@ -28,7 +28,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from time import monotonic
-from typing import Protocol
+from typing import TYPE_CHECKING, Literal, Protocol, cast
 from zoneinfo import ZoneInfo
 
 import httpx2
@@ -36,7 +36,13 @@ import httpx2
 import http_pool
 from config import Config
 
+if TYPE_CHECKING:
+    from anthropic.types import ImageBlockParam, TextBlockParam
+
 logger = logging.getLogger(__name__)
+
+# The media types Anthropic accepts for an image block; the API refuses the rest.
+_ImageMedia = Literal["image/jpeg", "image/png", "image/gif", "image/webp"]
 
 # Gemini caps the whole inline request -- prompt, schema, and image bytes -- at
 # 20 MB. Base64 inflates by 4/3, so the guard measures the encoded size.
@@ -661,11 +667,11 @@ class GeminiProvider:
             # For the last model that is all of it.
             models_left = len(models) - index
             profile = self._profile
-            if profile is not None and profile.share_spread is None:
+            spread = SHARE_SPREAD if profile is None else profile.share_spread
+            if spread is None:
                 # No share split: this model may use whatever is left.
                 share_ends = budget
             else:
-                spread = profile.share_spread if profile else SHARE_SPREAD
                 share_ends = now + (budget - now) / min(models_left, spread)
             # Only the last model, with nothing behind it, waits out an
             # overload (see OVERLOAD_STATUSES), and then only once.
@@ -837,13 +843,15 @@ class AnthropicProvider:
         self._api_key = api_key
         self.model = model
 
-    def _build_content(self, prompt: str, images: list[Image]) -> list[dict]:
-        content: list[dict] = [
+    def _build_content(
+        self, prompt: str, images: list[Image]
+    ) -> list[ImageBlockParam | TextBlockParam]:
+        content: list[ImageBlockParam | TextBlockParam] = [
             {
                 "type": "image",
                 "source": {
                     "type": "base64",
-                    "media_type": image.media_type,
+                    "media_type": cast(_ImageMedia, image.media_type),
                     "data": base64.b64encode(image.data).decode("ascii"),
                 },
             }

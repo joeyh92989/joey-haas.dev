@@ -10,6 +10,7 @@ per platform (spec, S9).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -50,7 +51,16 @@ class NextData:
     taste: PublicTaste
     public_games: list[Item]
     generated_at: dict[str, datetime | None]
-    private_games: list[PrivateGame] = field(default_factory=list)
+    private_games: Sequence[Item | PrivateGame] = field(default_factory=list)
+
+
+def row_of(candidate: NextCandidate) -> Recommendation:
+    """The Recommendation row `_candidate` carried through (`payload` is typed
+    `object` because next_list never reads it)."""
+    row = candidate.payload
+    if not isinstance(row, Recommendation):
+        raise TypeError(f"candidate payload is not a Recommendation: {row!r}")
+    return row
 
 
 def _candidate(row: Recommendation) -> NextCandidate:
@@ -191,9 +201,9 @@ def taste_sparing_owned(data: NextData, shown: list[Recommendation]) -> PublicTa
     IGDB link among them, is scanned.
     """
     owned = {
-        _identity(c.payload)
-        for c in data.candidates
-        if c.payload.status == RecommendationStatus.OWNED
+        _identity(row)
+        for row in map(row_of, data.candidates)
+        if row.status == RecommendationStatus.OWNED
     }
     rendered: dict[tuple[str, str, int], set[str]] = {}
     for row in shown:
@@ -221,13 +231,15 @@ async def catalogue_times(session: AsyncSession) -> dict[str, datetime | None]:
     of those is how old the store data may be (the same figures the admin
     Radar list reports)."""
     registry_run = (await latest_runs(session)).get("nscollectors")
-    store_times = list(
-        await session.scalars(
+    store_times = [
+        finished
+        for finished in await session.scalars(
             select(func.max(CatalogueRun.finished_at))
             .where(CatalogueRun.source.in_(tuple(STORES)), CatalogueRun.ok.is_(True))
             .group_by(CatalogueRun.source)
         )
-    )
+        if finished is not None
+    ]
     return {
         "stores_at": min(store_times, default=None),
         "registry_at": registry_run.finished_at if registry_run else None,

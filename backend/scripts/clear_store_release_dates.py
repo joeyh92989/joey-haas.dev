@@ -28,7 +28,7 @@ from sqlalchemy import select, tuple_, update  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
 from config import load_config  # noqa: E402
-from db import create_engine_and_sessionmaker  # noqa: E402
+from db import create_engine_and_sessionmaker, rowcount  # noqa: E402
 from items import _release_date  # noqa: E402
 from models import Item, Recommendation, RecommendationStatus  # noqa: E402
 from recommendations_routes import _item_release_date  # noqa: E402
@@ -43,7 +43,7 @@ class Row:
     item_id: uuid.UUID
     title: str
     platform: str | None
-    release_date: date
+    release_date: date | None
     release_source: str | None
     release_precision: str | None
 
@@ -119,7 +119,7 @@ async def clear(session: AsyncSession, rows: list[Row]) -> int:
         .values(release_date=None)
     )
     await session.commit()
-    return result.rowcount
+    return rowcount(result)
 
 
 async def run(apply: bool) -> None:

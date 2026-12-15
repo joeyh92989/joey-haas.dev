@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from config import Config
 from models import ItemType
-from sources.base import SourceAdapter, SourceNotConfigured
+from sources.base import Searchable, SourceAdapter, SourceNotConfigured
 from sources.bgg import BggSource
 from sources.comicvine import ComicVineSource
 from sources.igdb import IgdbSource
@@ -30,9 +32,9 @@ def build_registry(config: Config) -> dict[ItemType, SourceAdapter]:
     }
 
 
-def adapter_for(
-    registry: dict[ItemType, SourceAdapter], item_type: ItemType
-) -> SourceAdapter:
+def adapter_for[A: Searchable](
+    registry: Mapping[ItemType, A], item_type: ItemType
+) -> A:
     """The adapter for `item_type`, or SourceNotConfigured explaining why not."""
     adapter = registry.get(item_type)
     if adapter is None:

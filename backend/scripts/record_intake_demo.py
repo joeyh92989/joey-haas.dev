@@ -56,7 +56,12 @@ from importer import (  # noqa: E402
 from intake.reader import CONFIDENCE_STATES  # noqa: E402
 from llm import Image, LLMProvider  # noqa: E402
 from models import Item, ItemType  # noqa: E402
-from sources.base import SourceAdapter, SourceError  # noqa: E402
+from sources.base import (  # noqa: E402
+    SourceAdapter,
+    SourceDetail,
+    SourceError,
+    SourceResult,
+)
 
 OUTPUT = BACKEND.parent / "frontend" / "src" / "content" / "intake-demo.json"
 
@@ -72,15 +77,19 @@ class _Noting:
     def __init__(self, adapter: SourceAdapter, errors: list[str]):
         self.adapter = adapter
         self.errors = errors
-
-    @property
-    def source_name(self) -> str:
-        return self.adapter.source_name
+        # Plain attributes, not properties: SourceAdapter declares them mutable.
+        self.source_name = adapter.source_name
+        self.item_type = adapter.item_type
 
     def configured(self) -> bool:
         return self.adapter.configured()
 
-    async def search(self, query, year=None, platform=None):
+    async def fetch(self, external_id: str) -> SourceDetail:
+        return await self.adapter.fetch(external_id)
+
+    async def search(
+        self, query: str, year: int | None = None, platform: str | None = None
+    ) -> list[SourceResult]:
         try:
             return await self.adapter.search(query, year, platform)
         except SourceError as error:
@@ -142,7 +151,9 @@ async def record(
     if not detections:
         raise RecordingRefused("the model read no titles off this photo")
     errors: list[str] = []
-    noting = {kind: _Noting(adapter, errors) for kind, adapter in registry.items()}
+    noting: dict[ItemType, SourceAdapter] = {
+        kind: _Noting(adapter, errors) for kind, adapter in registry.items()
+    }
     rows = await resolve_detections(noting, detections)
     matched = clock()
     if errors:

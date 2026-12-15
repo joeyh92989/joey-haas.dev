@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Sequence
+from collections.abc import Set as AbstractSet
 from datetime import date
 from typing import Any
 
@@ -305,7 +306,7 @@ def _reason(text: Any, fixed: Piece | None) -> str:
 def validate(
     payload: Any,
     found: Candidates,
-    recent: set[frozenset[str]] = frozenset(),
+    recent: AbstractSet[frozenset[str]] = frozenset(),
 ) -> list[Outfit]:
     """The model's outfits that hold up, in its order.
 
@@ -361,7 +362,7 @@ def validate(
 def top_up(
     outfits: list[Outfit],
     found: Candidates,
-    recent: set[frozenset[str]] = frozenset(),
+    recent: AbstractSet[frozenset[str]] = frozenset(),
 ) -> list[Outfit]:
     """The model's outfits, filled to three from the template's."""
     keys = {outfit.key for outfit in outfits}
@@ -385,7 +386,7 @@ def outcome(
     payload: Any,
     note: str | None,
     found: Candidates,
-    recent: set[frozenset[str]] = frozenset(),
+    recent: AbstractSet[frozenset[str]] = frozenset(),
 ) -> tuple[list[Outfit], str | None]:
     """The plan's outfits and its `model_note` from one model call's result:
     `payload` None means the call failed and `note` says why (the route's

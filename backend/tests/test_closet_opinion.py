@@ -17,7 +17,7 @@ def card(key: str, *sentences: str) -> Flagged:
         formality=3,
         wears_12mo=1,
     )
-    flags = [Flag("rare", s) for s in sentences] or [Flag("rare", "Worn once.")]
+    flags = tuple(Flag("rare", s) for s in sentences) or (Flag("rare", "Worn once."),)
     return Flagged(held, flags, closet.suggest(flags), date(2026, 12, 1))
 
 

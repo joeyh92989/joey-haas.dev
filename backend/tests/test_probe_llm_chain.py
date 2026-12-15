@@ -50,6 +50,7 @@ class _FakeClient:
     async def post(self, url, json=None, headers=None):
         self.headers.append(headers or {})
         model = url.rsplit("/", 1)[1].split(":")[0]
+        assert json is not None
         self.bodies.append((model, json))
         answer = self.answers[model]
         return answer(json) if callable(answer) else answer

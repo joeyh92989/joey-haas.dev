@@ -176,7 +176,7 @@ from closet_schemas import (
     WeekJobOut,
     WoreOut,
 )
-from db import release_transaction
+from db import release_transaction, rowcount
 from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
 from llm import (
@@ -328,7 +328,9 @@ def stored_read(body: dict[str, Any]) -> closet.WeatherRead | None:
     if not isinstance(stored, dict):
         return None
     low, high = stored.get("low"), stored.get("high")
-    if any(isinstance(v, bool) or not isinstance(v, int) for v in (low, high)):
+    if isinstance(low, bool) or not isinstance(low, int):
+        return None
+    if isinstance(high, bool) or not isinstance(high, int):
         return None
     return closet.WeatherRead(
         low,
@@ -934,8 +936,9 @@ async def shortlist_images(
             except Exception:  # one bad photo must not cost the rest
                 logger.warning("closet rank image %s unreadable", piece_id)
                 cache[piece_id] = None
-        if cache[piece_id] is not None:
-            sized[index] = cache[piece_id]
+        photo = cache[piece_id]
+        if photo is not None:
+            sized[index] = photo
     kept = closet_rank.within_budget(
         list(sized), {i: len(data) for i, data in sized.items()}
     )
@@ -1679,7 +1682,7 @@ def create_closet_today_router(
         names one in the wash (`GET /today` unpins it then). Writes nothing.
         `facts` (`week_facts`) answers the three tests from memory instead of
         asking the database per row."""
-        body = dict(row.body) if row is not None else None
+        body: dict[str, Any] = dict(row.body) if row is not None else {}
         stale = None
         if row is not None and row.state != OutfitPlanState.WORN:
             pinned = row.state == OutfitPlanState.PINNED
@@ -1833,11 +1836,12 @@ def create_closet_today_router(
         # here. The exception is a pinned plan naming a garment since deleted
         # or no longer active, which is unpinned and planned again (#557).
         pinned = row is not None and row.state == OutfitPlanState.PINNED
-        unpinned = pinned and await names_inactive(session, plan)
+        unpinned = pinned and plan is not None and await names_inactive(session, plan)
         # A pinned plan naming a piece now in the wash is unpinned the same
         # way, with its own note (#829).
         washing = (
             pinned
+            and plan is not None
             and not unpinned
             and await names_in_hamper(session, plan, lead_only=True)
         )
@@ -1855,7 +1859,7 @@ def create_closet_today_router(
             or await names_turned_down(session, plan, day, occasion)
         )
         if stale:
-            lock_id = await kept_lock(session, plan)
+            lock_id = None if plan is None else await kept_lock(session, plan)
             plan = None
             if stored_only:  # never shown stale, never planned here
                 return await answer(session, day, None, False)
@@ -3514,7 +3518,7 @@ def create_closet_today_router(
             delete(GarmentFeedback).where(GarmentFeedback.id == feedback_id)
         )
         await session.commit()
-        if removed.rowcount == 0:
+        if rowcount(removed) == 0:
             raise HTTPException(status_code=404, detail="No such feedback")
         return Response(status_code=204)
 
@@ -3536,7 +3540,10 @@ def create_closet_today_router(
                     Garment.primary_hex,
                 ).where(Garment.id.in_({r.garment_id for r, _ in rows}))
             )
-            pieces = {gid: rest for gid, *rest in found.all()}
+            pieces = {
+                gid: (category, colour, hexcode)
+                for gid, category, colour, hexcode in found.all()
+            }
         out = []
         for row, label in rows:
             category, colour, hexcode = pieces[row.garment_id]

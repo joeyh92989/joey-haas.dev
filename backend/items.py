@@ -37,7 +37,7 @@ from comics import (
     sync_marks,
     title_shape,
 )
-from db import release_transaction
+from db import release_transaction, rowcount
 from formats import CopyFieldError, apply_copy_fields
 from models import (
     ComicIssue,
@@ -827,6 +827,7 @@ async def _enrich(
     linked = [
         (i.id, i.type, i.title, Link(i.type, i.external_source, i.external_id))
         for i in result.scalars()
+        if i.external_id is not None
     ]
     if not linked:
         return 0
@@ -989,10 +990,11 @@ async def commit_items(
             if values.get("type") == ItemType.GAME
             else []
         )
-        key = (values.get("external_source"), values.get("external_id"))
+        source, external_id = values.get("external_source"), values.get("external_id")
         # A manual row has NULL on both and is never a duplicate of
         # another manual row -- the same reason the index is partial.
-        if key[0] and key[1]:
+        if source and external_id:
+            key = (source, external_id)
             if key in seen:
                 duplicates += 1
                 continue
@@ -1211,9 +1213,9 @@ def create_items_router(
         logger.info(
             "visibility: set is_public=%s on %d matched items",
             payload.is_public,
-            result.rowcount,
+            rowcount(result),
         )
-        return VisibilityOut(updated=result.rowcount)
+        return VisibilityOut(updated=rowcount(result))
 
     # Declared before /{item_id}: FastAPI matches in order, and the typed id
     # would answer "bulk" with a 422 rather than let it through.
@@ -1410,6 +1412,7 @@ def create_items_router(
         targets = [
             (row.id, Link(row.type, row.external_source, row.external_id))
             for row in result.scalars()
+            if row.external_id is not None
         ]
         # No transaction across the source requests (#942).
         await release_transaction(session)

@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 
 from discover import (
     BUYABLE_BONUS,
@@ -29,7 +30,13 @@ from radar import PoolGame
 TODAY = date(2026, 9, 27)
 
 
-def _pool(igdb_id, released_on=date(2022, 5, 1), votes=100, score=75.0, **fields):
+def _pool(
+    igdb_id,
+    released_on: date | None = date(2022, 5, 1),
+    votes=100,
+    score=75.0,
+    **fields,
+):
     genres = fields.pop("genres", ("Adventure",))
     candidate = Candidate(
         **{
@@ -288,7 +295,8 @@ def test_validate_caps_at_eight_and_survives_nonsense():
     assert len(validate(many, short, [])) == PICKS
     assert validate({}, short, []) == []
     assert validate({"picks": "no"}, short, []) == []
-    assert validate([], short, []) == []
+    not_a_dict: Any = []  # deliberately the wrong shape: the model may answer anything
+    assert validate(not_a_dict, short, []) == []
 
 
 def test_validate_adds_the_window_and_format_after_the_reason():

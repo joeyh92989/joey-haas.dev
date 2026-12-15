@@ -700,7 +700,9 @@ async def test_facts_from_matches_week_facts(sessionmaker_for_test):
     for i, n in enumerate(range(DAYS)):
         for j, (occasion, bike) in enumerate(KEYS):
             member = [names[(i + j) % len(names)], names[(i * 3 + j + 1) % len(names)]]
-            garments = [{"id": str(ids[k]), "slot": "top"} for k in member]
+            garments: list[dict[str, str | bool]] = [
+                {"id": str(ids[k]), "slot": "top"} for k in member
+            ]
             if (i + j) % 5 == 0:
                 garments.append({"id": ghost, "slot": "top"})
             if (i + j) % 7 == 0:

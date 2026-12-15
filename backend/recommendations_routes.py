@@ -44,7 +44,7 @@ from models import (
 )
 from next_list import PUBLIC_DATE_SOURCES
 from next_list import sections as next_sections
-from next_load import catalogue_times, load_next
+from next_load import catalogue_times, load_next, row_of
 from picker import attribute_table, reference_weights
 from public_outputs import _igdb_url
 from radar import SECTIONS, _line_dict, build
@@ -336,7 +336,7 @@ def create_recommendations_router(
             ],
             batch_id,
         )
-        counts = dict.fromkeys(SECTIONS, 0)
+        counts: dict[str, int] = dict.fromkeys(SECTIONS, 0)
         for suggestion in suggestions:
             counts[suggestion.section] += 1
         logger.info("radar generated %s (batch %s)", counts, batch_id)
@@ -558,7 +558,7 @@ def create_recommendations_router(
             "sections": {
                 key: [
                     {
-                        **_row_out(entry.candidate.payload),
+                        **_row_out(row_of(entry.candidate)),
                         "top_pick": entry.top_pick,
                         "new": entry.new,
                         "kind": entry.candidate.kind,

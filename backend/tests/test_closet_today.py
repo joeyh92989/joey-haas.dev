@@ -6,14 +6,16 @@ import json
 import re
 import types
 import uuid
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
+from typing import Any, Protocol, cast
 
 import pytest
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from PIL import Image as PILImage
-from sqlalchemy import func, select
+from sqlalchemy import String, func, select
 from starlette.middleware.sessions import SessionMiddleware
 
 import closet
@@ -22,7 +24,7 @@ import closet_tag
 import closet_today_routes
 import weather
 from closet_today_routes import create_closet_today_router
-from llm import LLMError, ModelUnavailable, _quota_message
+from llm import LLMError, LLMProvider, ModelUnavailable, _quota_message
 from models import (
     ClosetProfile,
     ClosetSetting,
@@ -44,6 +46,18 @@ DAY = date(2026, 11, 10)  # a Tuesday: office by the default week
 SLOTS = ["outer", "mid", "top", "bottom", "shoes"]
 
 
+class PlannerRouter(Protocol):
+    """The planner entry points `create_closet_today_router` hangs on its router
+    for tests (closet_today_routes.py, `router.make_plan = ...`)."""
+
+    make_plan: Callable[..., Awaitable[Any]]
+    follow_on: Callable[..., Awaitable[Any]]
+
+
+def planner_router(router: APIRouter) -> PlannerRouter:
+    return cast(PlannerRouter, router)
+
+
 class FakeProvider:
     """Answers each call in turn (a dict, a callable of the prompt, or an
     exception to raise), recording the prompts and image counts."""
@@ -55,7 +69,7 @@ class FakeProvider:
 
     async def complete_json(
         self, prompt, schema, images=None, budget_seconds=None, trace=None
-    ):
+    ) -> Any:
         self.calls.append((prompt, len(images or [])))
         self.budgets.append(budget_seconds)
         item = self.answers.pop(0) if self.answers else None
@@ -68,11 +82,15 @@ class FakeProvider:
 
 @asynccontextmanager
 async def client_for(factory, provider=None, signed_in=True, no_model=False, day=DAY):
+    def build_provider() -> LLMProvider:
+        assert provider is not None
+        return provider
+
     app = FastAPI()
     app.include_router(
         create_closet_today_router(
             factory,
-            provider_factory=None if no_model else (lambda: provider),
+            provider_factory=None if no_model else build_provider,
             today=lambda: day,
         )
     )
@@ -615,10 +633,10 @@ async def test_the_plan_job_on_an_empty_closet(sessionmaker_for_test):
 
 
 async def test_not_this_labels_fit_the_column():
-    assert (
-        max(len(k) for k in closet_rank.NOT_THIS)
-        <= Outfit.__table__.c.not_this.type.length
-    )
+    column_type = Outfit.__table__.c.not_this.type
+    assert isinstance(column_type, String)
+    assert column_type.length is not None
+    assert max(len(k) for k in closet_rank.NOT_THIS) <= column_type.length
 
 
 CORE = ("top", "bottom", "shoes")
@@ -1294,6 +1312,7 @@ async def add_tops(factory, ids: dict[str, str], count: int) -> None:
             session.add(
                 GarmentImage(garment_id=row.id, webp=_webp(), width=40, height=30)
             )
+            assert row.name is not None
             ids[row.name] = str(row.id)
         await session.commit()
 
@@ -1412,19 +1431,23 @@ async def test_a_chain_whose_paid_link_is_overloaded_is_not_asked_twice(
 ):
     """#661: with the paid fallback on, Gemini out and Haiku overloaded is an
     outage, not a refusal: the text-only retry would be a second paid call."""
-    from llm import ChainedProvider
+    from llm import AnthropicProvider, ChainedProvider, GeminiProvider
 
     ids = await seed(sessionmaker_for_test)
     await paint(sessionmaker_for_test, ids)
     await switch_on(sessionmaker_for_test)
     sent: list[int] = []
 
-    class Gemini:
+    class Gemini(GeminiProvider):
+        def __init__(self) -> None:
+            pass
+
         async def complete_json(self, prompt, schema, images=None, **_):
             raise ModelUnavailable("quota")
 
-    class Haiku:
-        model = "claude-haiku"
+    class Haiku(AnthropicProvider):
+        def __init__(self) -> None:
+            self.model = "claude-haiku"
 
         async def complete_json(self, prompt, schema, images=None, *, timeout, trace):
             sent.append(len(images or []))

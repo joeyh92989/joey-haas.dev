@@ -13,10 +13,11 @@ from __future__ import annotations
 
 import math
 import re
+import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 from comic_contents import normalize_name
 
@@ -1056,8 +1057,8 @@ def row_run(
 
 
 async def read_numbers_many(
-    session: AsyncSession, item_ids: Iterable[object]
-) -> dict[object, set[int]]:
+    session: AsyncSession, item_ids: Iterable[_ItemId]
+) -> dict[_ItemId, set[int]]:
     """The issue numbers carrying a read mark, per title (every asked id is a
     key), in one query. A mark is one (title, number): the count is the same
     "issues read" as `issues_read_many`."""
@@ -1066,7 +1067,8 @@ async def read_numbers_many(
     from models import ComicIssue
 
     ids = list(item_ids)
-    out: dict[object, set[int]] = {i: set() for i in ids}
+    # Keyed by the caller's ids; the rows' item_id is the same value, untyped.
+    out: dict[Any, set[int]] = {i: set() for i in ids}
     if ids:
         rows = await session.execute(
             select(ComicIssue.item_id, ComicIssue.number).where(
@@ -1082,9 +1084,9 @@ async def read_numbers_many(
 async def run_for_items(
     session: AsyncSession,
     items: Sequence,
-    holds: dict[object, list[VolumeHold]],
-    read: dict[object, set[int]] | None = None,
-) -> dict[object, dict]:
+    holds: dict[_ItemId, list[VolumeHold]],
+    read: dict[_ItemId, set[int]] | None = None,
+) -> dict[_ItemId, dict]:
     """`row_run` for each comic row, every caller on the same inputs: the
     stored status, the read marks and the owned and read volumes. `holds` is
     `load_holds_many`'s answer; `read` is `read_numbers_many`'s, when the
@@ -1122,11 +1124,16 @@ class Issue:
         return issue_number(self.number)
 
 
+# A series is keyed by its item's UUID, or by that UUID's string on the private
+# pull list; the tests use plain ints. Each caller keeps its own key type.
+SeriesId = TypeVar("SeriesId", int, str, uuid.UUID)
+
+
 @dataclass(frozen=True)
-class ComicSeries:
+class ComicSeries(Generic[SeriesId]):
     """One comic row as the shelf and the pull list see it."""
 
-    id: int | str
+    id: SeriesId
     title: str
     publisher: str | None = None
     owned: frozenset[int] = frozenset()
@@ -1180,14 +1187,14 @@ def shelf_figures(series: Iterable[ComicSeries]) -> ShelfFigures:
 
 
 def sort_series(
-    series: Iterable[ComicSeries], key: str, today: date
-) -> list[ComicSeries]:
+    series: Iterable[ComicSeries[SeriesId]], key: str, today: date
+) -> list[ComicSeries[SeriesId]]:
     """Next issue (dated first, by date, then the rest by title), title,
     publisher (unknown last) or missing issues (most first)."""
     if key not in SORT_KEYS:
         raise ValueError(f"unknown sort {key!r}")
 
-    def title(s: ComicSeries) -> tuple[str, int | str]:
+    def title(s: ComicSeries[SeriesId]) -> tuple[str, SeriesId]:
         return (s.title.casefold(), s.id)
 
     rows = list(series)
@@ -1205,7 +1212,7 @@ def sort_series(
     if key == "missing":
         return sorted(rows, key=lambda s: (-s.run().missing, title(s)))
 
-    def by_next(s: ComicSeries):
+    def by_next(s: ComicSeries[SeriesId]):
         upcoming = next_issue(s, today)
         if upcoming is None:
             return (1, date.max, title(s))
@@ -1282,7 +1289,7 @@ def comic_snapshot(issue_count: int | None, issues: list[dict], today: date) -> 
 
 
 def series_from_row(
-    id: int | str,
+    id: SeriesId,
     title: str,
     publisher: str | None,
     issues_owned: str | None,
@@ -1292,7 +1299,7 @@ def series_from_row(
     metadata: dict | None,
     on_shelf: bool,
     following: bool,
-) -> ComicSeries:
+) -> ComicSeries[SeriesId]:
     """A stored row's columns as a ComicSeries."""
     return ComicSeries(
         id=id,
@@ -1318,8 +1325,8 @@ def week_of(day: date) -> date:
 
 
 @dataclass(frozen=True)
-class PullRow:
-    series_id: int
+class PullRow(Generic[SeriesId]):
+    series_id: SeriesId
     title: str
     publisher: str | None
     issue: Issue
@@ -1328,26 +1335,26 @@ class PullRow:
 
 
 @dataclass(frozen=True)
-class PullWeek:
+class PullWeek(Generic[SeriesId]):
     start: date
     this_week: bool
-    rows: list[PullRow]
+    rows: list[PullRow[SeriesId]]
 
 
 @dataclass(frozen=True)
-class PullList:
-    weeks: list[PullWeek]
+class PullList(Generic[SeriesId]):
+    weeks: list[PullWeek[SeriesId]]
     # Followed series whose next issue has a cover month but no store date.
-    undated: list[ComicSeries]
+    undated: list[ComicSeries[SeriesId]]
 
 
 def pull_weeks(
-    series: Iterable[ComicSeries],
+    series: Iterable[ComicSeries[SeriesId]],
     today: date,
     weeks: int = PULL_WEEKS,
     *,
     public: bool = False,
-) -> PullList:
+) -> PullList[SeriesId]:
     """Issues dated in this week and the next weeks-1, from followed series,
     neither owned nor skipped. Non-integer issues are left out: Got it could
     not record them.
@@ -1356,10 +1363,10 @@ def pull_weeks(
     leaving them out would let a gap in the strip tell a private Skip."""
     first = week_of(today)
     end = first + timedelta(weeks=weeks)
-    buckets: dict[date, list[PullRow]] = {
+    buckets: dict[date, list[PullRow[SeriesId]]] = {
         first + timedelta(weeks=n): [] for n in range(weeks)
     }
-    undated: list[ComicSeries] = []
+    undated: list[ComicSeries[SeriesId]] = []
     for s in series:
         if not s.following:
             continue

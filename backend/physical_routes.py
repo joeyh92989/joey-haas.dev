@@ -904,6 +904,13 @@ def create_physical_router(
             await ignore(session, body.title_normalized, body.platform_id)
             await session.commit()
             return MatchOut(action="ignored")
+        if body.igdb_id is None:
+            # Unreachable: MatchIn.one_action guarantees exactly one action, so
+            # this is the igdb_id one; the test only narrows the type.
+            raise HTTPException(
+                status_code=422,
+                detail="Send one of igdb_id, ignored or new_platform_id.",
+            )
         try:
             await link_by_hand(
                 session, igdb(), body.title_normalized, body.platform_id, body.igdb_id
@@ -929,7 +936,12 @@ def create_physical_router(
             raise HTTPException(status_code=404, detail="Item not found")
         if item.platform_id != SWITCH_2:
             return RegistryNoteOut(edition=None, agrees=None, note=None)
-        igdb_id = int(item.external_id) if (item.external_id or "").isdigit() else None
+        external_id = item.external_id
+        igdb_id = (
+            int(external_id)
+            if external_id is not None and external_id.isdigit()
+            else None
+        )
         editions = (
             (await registry_editions(session, {igdb_id})).get(igdb_id, [])
             if item.external_source == "igdb" and igdb_id is not None
@@ -942,7 +954,11 @@ def create_physical_router(
                 id=uuid.UUID(edition.id),
                 region=edition.region,
                 physical_format=edition.physical_format,
-                format_words=REGISTRY_WORDS.get(edition.physical_format),
+                format_words=(
+                    REGISTRY_WORDS.get(edition.physical_format)
+                    if edition.physical_format is not None
+                    else None
+                ),
                 cart_id=edition.cart_id,
             )
             if edition

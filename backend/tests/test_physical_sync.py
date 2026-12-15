@@ -29,7 +29,11 @@ async def session(sessionmaker_for_test):
 
 
 def edition(
-    fmt="game_key_card", region="USA", is_physical=True, cart_id=None, ref=None
+    fmt: str | None = "game_key_card",
+    region="USA",
+    is_physical=True,
+    cart_id=None,
+    ref=None,
 ):
     return PhysicalEdition(
         source="nscollectors",
@@ -47,7 +51,13 @@ def edition(
     )
 
 
-def item(fmt=None, source=None, region=None, owned=OwnedFormat.PHYSICAL, **extra):
+def item(
+    fmt=None,
+    source=None,
+    region=None,
+    owned: OwnedFormat | None = OwnedFormat.PHYSICAL,
+    **extra,
+):
     return Item(
         type=ItemType.GAME,
         title="A Game",

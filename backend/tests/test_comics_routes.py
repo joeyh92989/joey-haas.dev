@@ -11,7 +11,7 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
-from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -21,9 +21,10 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import comics_routes
 from comics_routes import create_comics_router
+from config import Config
 from items import create_items_router
 from models import Item, ItemStatus, ItemType, OwnedFormat
-from sources.base import SourceError
+from sources.base import SourceAdapter, SourceError, SourceResult
 from sources.comicvine import ComicVineSource
 from tests.volume_seed import seed_volumes
 
@@ -47,16 +48,33 @@ def _issue(number: str, store_date: str | None, cover_date: str | None = None):
 
 class FakeComicVine:
     source_name = "comicvine"
+    item_type = ItemType.COMIC
 
     def __init__(self, issues: dict[str, list[dict]] | None = None):
         # Parsing only: the key is never used, since nothing calls _get.
-        self._parser = ComicVineSource(SimpleNamespace(comicvine_api_key=None))
+        self._parser = ComicVineSource(
+            Config(
+                google_client_id="x",
+                google_client_secret="x",
+                session_secret="x",
+                admin_email="x@example.com",
+                frontend_url="http://localhost:5173",
+                database_url="postgresql://x",
+                database_url_direct="postgresql://x",
+            )
+        )
         self.issues = issues or {}
         self.calls: list[tuple[str, str]] = []
         self.fail: set[str] = set()
 
     def configured(self) -> bool:
         return True
+
+    async def search(
+        self, query: str, year: int | None = None, platform: str | None = None
+    ) -> list[SourceResult]:
+        # Satisfies SourceAdapter; the comics routes never search, they fetch.
+        raise NotImplementedError
 
     async def search_volumes(self, query: str):
         self.calls.append(("search", query))
@@ -84,7 +102,7 @@ def _frozen_today(monkeypatch):
 @asynccontextmanager
 async def client_for(factory, source: FakeComicVine, lock=None):
     app = FastAPI()
-    registry = {ItemType.COMIC: source}
+    registry: dict[ItemType, SourceAdapter] = {ItemType.COMIC: source}
     app.include_router(create_comics_router(factory, registry, lock))
     app.include_router(create_items_router(factory, registry))
 
@@ -476,4 +494,5 @@ async def test_state_reads_a_row_with_no_owned_format():
         is_public=False,
         following=True,
     )
-    assert comics_routes._state(item, [])["owned_format"] is None
+    no_run: Any = []  # deliberately not a dict: the state must not raise on it
+    assert comics_routes._state(item, no_run)["owned_format"] is None

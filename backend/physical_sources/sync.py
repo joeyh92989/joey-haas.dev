@@ -16,6 +16,8 @@ says which it is, nothing is written: the owner picks on the edit page.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
+from typing import overload
 
 from sqlalchemy import or_, select
 
@@ -41,8 +43,18 @@ class Disagreement:
     note: str
 
 
-def _value(value: object) -> object:
-    return getattr(value, "value", value)
+@overload
+def _value(value: None) -> None: ...
+
+
+@overload
+def _value(value: Enum | str) -> str: ...
+
+
+def _value(value: Enum | str | None) -> str | None:
+    if isinstance(value, Enum):
+        return value.value
+    return value
 
 
 def edition_view(row: PhysicalEdition) -> EditionView:
@@ -113,7 +125,10 @@ async def registry_editions(
 
 
 def _igdb_id(item: Item) -> int | None:
-    return int(item.external_id) if (item.external_id or "").isdigit() else None
+    external_id = item.external_id
+    if external_id is not None and external_id.isdigit():
+        return int(external_id)
+    return None
 
 
 def registry_format(item: Item, editions: list[EditionView]) -> str | None:
@@ -174,7 +189,11 @@ async def disagreements(session) -> list[Disagreement]:
         note = item_note(
             item_view(item), editions.get(igdb_id, []) if igdb_id is not None else []
         )
-        if note.agrees is False and note.edition is not None:
+        if (
+            note.agrees is False
+            and note.edition is not None
+            and note.edition.physical_format is not None
+        ):
             found.append(
                 Disagreement(
                     item_id=str(item.id),

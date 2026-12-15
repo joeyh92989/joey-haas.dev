@@ -22,6 +22,7 @@ from sqlalchemy.orm import defer
 from comics import (
     ComicSeries,
     Issue,
+    PullRow,
     VolumeHold,
     format_ranges,
     held_ranges,
@@ -519,15 +520,19 @@ def comic_weeks(
         public=True,
     )
 
-    def issue_row(row) -> PublicComicIssue:
+    def issue_row(row: PullRow[uuid.UUID]) -> PublicComicIssue:
         issue: Issue = row.issue
+        store_date = issue.store_date
+        if store_date is None:
+            # pull_weeks only rows an issue with a store date.
+            raise ValueError(f"pull row for {row.title!r} has no store date")
         return PublicComicIssue(
             item_id=row.series_id,
             item_slug=by_id[row.series_id].slug,
             title=row.title,
             publisher=row.publisher,
             number=issue.number,
-            store_date=issue.store_date,
+            store_date=store_date,
             cover_url=issue.cover_url or by_id[row.series_id].cover_url,
             owned_text=row.owned_text,
             released=row.released,
@@ -726,8 +731,8 @@ async def load_public_comics(session: AsyncSession, today: date) -> PublicComics
                 pairs[s.id][0],
                 s,
                 today,
-                marks.get(pairs[s.id][0].id, 0),
-                *books.get(pairs[s.id][0].id, (0, [], 0)),
+                marks.get(s.id, 0),
+                *books.get(s.id, (0, [], 0)),
                 editions=own_editions(holds[s.id]),
             )
             for s in ordered

@@ -204,7 +204,8 @@ async def test_an_unexpected_resolver_error_is_logged_without_the_query(
     monkeypatch.setattr(closet_resolver, "_resolve", explode)
     with caplog.at_level(logging.WARNING, logger="closet_resolver"):
         found = await closet_resolver.resolve(
-            "https://shop.test/products/t?token=SECRET", fetcher=object()
+            "https://shop.test/products/t?token=SECRET",
+            fetcher=closet_resolver.Fetcher(),
         )
     assert found.code == "unreadable"
     assert "shop.test" in caplog.text and "RuntimeError" in caplog.text

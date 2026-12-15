@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from starlette.middleware.sessions import SessionMiddleware
 
 import playthroughs
@@ -31,7 +31,7 @@ def _frozen_today(monkeypatch):
     monkeypatch.setattr(playthroughs, "server_today", lambda: TODAY)
 
 
-def _config(token="t") -> Config:
+def _config(token: str | None = "t") -> Config:
     return Config(
         google_client_id="x",
         google_client_secret="x",
@@ -467,9 +467,9 @@ async def test_a_film_log_finish_and_the_item_status_route_do_not_deadlock(
         assert logged.status_code == 200, logged.text
         assert moved.status_code in {200, 422}, moved.text
         async with sessionmaker_for_test() as session:
-            await session.execute(Watch.__table__.delete())
-            await session.execute(WatchTitle.__table__.delete())
-            await session.execute(Item.__table__.delete())
+            await session.execute(delete(Watch))
+            await session.execute(delete(WatchTitle))
+            await session.execute(delete(Item))
             await session.commit()
 
 

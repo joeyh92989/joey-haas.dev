@@ -95,6 +95,23 @@ class SourceDetail:
     source_metadata: dict = field(default_factory=dict)
 
 
+class Searchable(Protocol):
+    """The part of an adapter the importer's resolution reads: enough for a
+    wrapper (the intake reader's `_Watched`) to stand in for an adapter."""
+
+    @property
+    def source_name(self) -> str: ...
+
+    def configured(self) -> bool: ...
+
+    async def search(
+        self,
+        query: str,
+        year: int | None = None,
+        platform: str | None = None,
+    ) -> list[SourceResult]: ...
+
+
 class SourceAdapter(Protocol):
     """What every source module provides."""
 

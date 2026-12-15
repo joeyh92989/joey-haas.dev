@@ -87,13 +87,13 @@ logger.info("metadata sources configured: %s", ", ".join(configured) or "none")
 
 # The schema lists every admin and job route, so production serves none of
 # it (config.docs_enabled).
-_docs = (
-    {}
-    if config.docs_enabled
-    else {"docs_url": None, "redoc_url": None, "openapi_url": None}
-)
+# FastAPI's own defaults when docs are on; None switches each endpoint off.
 app = FastAPI(
-    title="joey-haas.dev API", lifespan=pool_lifespan(engine_lifespan(engine)), **_docs
+    title="joey-haas.dev API",
+    lifespan=pool_lifespan(engine_lifespan(engine)),
+    docs_url="/docs" if config.docs_enabled else None,
+    redoc_url="/redoc" if config.docs_enabled else None,
+    openapi_url="/openapi.json" if config.docs_enabled else None,
 )
 
 # require_admin reads the job token from here (Spine Next spec, K1), so the

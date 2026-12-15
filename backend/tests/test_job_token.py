@@ -29,12 +29,15 @@ from items import JOB_ROUTES, _job_token_route, create_items_router, require_adm
 from physical_routes import create_physical_router
 from picker_routes import create_picker_router
 from recommendations_routes import create_recommendations_router
+from tests.no_database import NO_DATABASE
 from tests.test_intake_budget import _config
 from weather_routes import create_weather_router
 
 pytestmark = pytest.mark.asyncio
 
 TOKEN = "test-job-token"
+
+
 EXPECTED = {
     ("POST", "/api/physical/refresh-registry"),
     ("POST", "/api/physical/refresh"),
@@ -100,17 +103,19 @@ def _real_app() -> FastAPI:
     app = FastAPI()
     app.state.job_token = TOKEN
     lock = asyncio.Lock()
-    app.include_router(create_items_router(None, {}))
-    app.include_router(create_picker_router(None))
-    app.include_router(create_physical_router(None, {}, lambda: None, None, lock=lock))
-    app.include_router(create_recommendations_router(None, {}, lock))
-    app.include_router(create_analytics_router(None))
-    app.include_router(create_comics_router(None, {}, lock))
-    app.include_router(create_weather_router(None, lock=lock))
-    app.include_router(create_closet_router(None, lock=lock))
-    app.include_router(create_closet_today_router(None, lock=lock))
-    app.include_router(create_closet_review_router(None, lock=lock))
-    app.include_router(create_intake_router(None, {}, config=_config()))
+    app.include_router(create_items_router(NO_DATABASE, {}))
+    app.include_router(create_picker_router(NO_DATABASE))
+    app.include_router(
+        create_physical_router(NO_DATABASE, {}, lambda: None, None, lock=lock)
+    )
+    app.include_router(create_recommendations_router(NO_DATABASE, {}, lock))
+    app.include_router(create_analytics_router(NO_DATABASE))
+    app.include_router(create_comics_router(NO_DATABASE, {}, lock))
+    app.include_router(create_weather_router(NO_DATABASE, lock=lock))
+    app.include_router(create_closet_router(NO_DATABASE, lock=lock))
+    app.include_router(create_closet_today_router(NO_DATABASE, lock=lock))
+    app.include_router(create_closet_review_router(NO_DATABASE, lock=lock))
+    app.include_router(create_intake_router(NO_DATABASE, {}, config=_config()))
     app.add_middleware(SessionMiddleware, secret_key="test", https_only=False)
     return app
 
@@ -133,17 +138,19 @@ async def test_the_whitelist_is_exactly_the_nightly_routes():
 async def test_every_whitelisted_route_exists_on_the_real_routers():
     app = FastAPI()
     lock = asyncio.Lock()
-    app.include_router(create_items_router(None, {}))
-    app.include_router(create_picker_router(None))
-    app.include_router(create_physical_router(None, {}, lambda: None, None, lock=lock))
-    app.include_router(create_recommendations_router(None, {}, lock))
-    app.include_router(create_analytics_router(None))
-    app.include_router(create_comics_router(None, {}, lock))
-    app.include_router(create_weather_router(None, lock=lock))
-    app.include_router(create_closet_router(None, lock=lock))
-    app.include_router(create_closet_today_router(None, lock=lock))
-    app.include_router(create_closet_review_router(None, lock=lock))
-    app.include_router(create_intake_router(None, {}, config=_config()))
+    app.include_router(create_items_router(NO_DATABASE, {}))
+    app.include_router(create_picker_router(NO_DATABASE))
+    app.include_router(
+        create_physical_router(NO_DATABASE, {}, lambda: None, None, lock=lock)
+    )
+    app.include_router(create_recommendations_router(NO_DATABASE, {}, lock))
+    app.include_router(create_analytics_router(NO_DATABASE))
+    app.include_router(create_comics_router(NO_DATABASE, {}, lock))
+    app.include_router(create_weather_router(NO_DATABASE, lock=lock))
+    app.include_router(create_closet_router(NO_DATABASE, lock=lock))
+    app.include_router(create_closet_today_router(NO_DATABASE, lock=lock))
+    app.include_router(create_closet_review_router(NO_DATABASE, lock=lock))
+    app.include_router(create_intake_router(NO_DATABASE, {}, config=_config()))
     # FastAPI 0.141 includes routers lazily, so app.routes holds one opaque
     # entry per router; the OpenAPI schema lists the flattened templates.
     real = {

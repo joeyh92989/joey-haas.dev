@@ -1039,7 +1039,9 @@ def test_one_pick_at_most_echoes_the_last_finish_and_none_share_a_lead(seed):
     shelf_ = platformer_shelf()
     result = recommend(shelf_, [], PickRequest(), NOW, random.Random(seed))
     profile = build_taste(shelf_, TODAY).profile
-    finish_facets = facets_of(last_finish(shelf_))
+    last = last_finish(shelf_)
+    assert last is not None
+    finish_facets = facets_of(last)
     leads = [leading_facet(pick.item, profile) for pick in result.picks]
 
     assert len(result.picks) == 3

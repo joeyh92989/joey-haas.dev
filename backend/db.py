@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any, cast
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from sqlalchemy.engine import CursorResult, Result
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -79,6 +81,16 @@ def create_engine_and_sessionmaker(
     )
     factory = async_sessionmaker(engine, expire_on_commit=False)
     return engine, factory
+
+
+def rowcount(result: Result[Any]) -> int:
+    """Rows a DML statement matched, as an int.
+
+    `session.execute` is typed to return `Result`, which has no `rowcount`;
+    an INSERT, UPDATE or DELETE actually returns a `CursorResult`. The value
+    is the driver's, so it can be -1 when the driver does not report one.
+    """
+    return cast("CursorResult[Any]", result).rowcount
 
 
 async def release_transaction(session: AsyncSession) -> None:

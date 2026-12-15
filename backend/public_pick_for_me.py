@@ -94,7 +94,7 @@ async def load_pick_for_me(session: AsyncSession, now: datetime) -> PublicPickFo
         combos={
             key: [
                 PublicPickScore(
-                    item_id=pick.item_id, score=pick.score, terms=pick.terms
+                    item_id=uuid.UUID(pick.item_id), score=pick.score, terms=pick.terms
                 )
                 for pick in picks
             ]

@@ -4,6 +4,7 @@ import asyncio
 import importlib.util
 import json
 import sys
+from collections.abc import Sequence
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def piece(id: str, category: str, **kw) -> Piece:
 SHARED = [piece("b1", "bottom"), piece("s1", "shoes")]
 
 
-def day_for(offset: int, tops: list[str], photos: list[str] = ()) -> probe.Day:  # pyright: ignore[reportInvalidTypeForm]
+def day_for(offset: int, tops: list[str], photos: Sequence[str] = ()) -> probe.Day:  # pyright: ignore[reportInvalidTypeForm]
     day = START + timedelta(days=offset)
     pieces = [piece(t, "top") for t in tops] + SHARED
     found = closet.candidates(pieces, Request(day, "weekend"), READ)

@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import (
+    ColumnElement,
     and_,
     case,
     delete,
@@ -364,7 +365,7 @@ async def propagate(session) -> None:
             .values(igdb_id=linkable.c.igdb_id)
             .execution_options(synchronize_session=False)
         )
-        clear = [
+        clear: list[ColumnElement[bool]] = [
             model.igdb_id.is_not(None),
             tuple_(model.title_normalized, model.platform_id).in_(ignored),
         ]

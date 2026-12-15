@@ -15,7 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import discover
 import llm
-from llm import LLMError, _quota_message
+from llm import LLMError, LLMProvider, _quota_message
 from models import (
     CatalogueGame,
     Item,
@@ -64,6 +64,10 @@ class FakeIgdb:
 async def discover_client(
     factory, provider=None, no_provider=False, provider_factory=None, with_public=False
 ):
+    def build_provider() -> LLMProvider:
+        assert provider is not None
+        return provider
+
     app = FastAPI()
     if with_public:
         app.include_router(create_public_router(factory))
@@ -74,7 +78,7 @@ async def discover_client(
             asyncio.Lock(),
             provider_factory=None
             if no_provider
-            else (provider_factory or (lambda: provider)),
+            else (provider_factory or build_provider),
         )
     )
 

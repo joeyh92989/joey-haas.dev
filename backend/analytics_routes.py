@@ -47,6 +47,7 @@ from analytics import (
 )
 from auth import session_admin
 from daily_cap import DailyCap
+from db import rowcount
 from items import require_admin
 from misc_schemas import AdminSummaryOut, RollupOut
 from models import DailyStat, Item, PageView
@@ -196,6 +197,10 @@ async def _raw_stats(
         if skip:
             query = query.where(PageView.day.not_in(skip))
         for day, name, views, visitors in (await session.execute(query)).all():
+            if name is None:
+                # Only the referrer column is nullable, and its query above
+                # already leaves NULLs out.
+                continue
             stats.append(Stat(day, dimension, name, views, visitors))
     return stats
 
@@ -397,6 +402,6 @@ def create_analytics_router(
         deleted = await session.execute(delete(PageView).where(PageView.day < cutoff))
         await session.commit()
         cache.clear()
-        return {"days": len(days), "deleted": deleted.rowcount}
+        return {"days": len(days), "deleted": rowcount(deleted)}
 
     return router

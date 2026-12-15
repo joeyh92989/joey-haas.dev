@@ -333,7 +333,7 @@ async def already_held_many(
         )
         .order_by(ComicVolume.position, ComicVolume.id)
     )
-    first: dict[tuple[uuid.UUID, str, int, int], ComicVolume] = {}
+    first: dict[tuple[uuid.UUID, str, int | None, int | None], ComicVolume] = {}
     for volume, low, high in rows:
         first.setdefault((volume.item_id, volume.kind, low, high), volume)
     for key, wanted in keys.items():

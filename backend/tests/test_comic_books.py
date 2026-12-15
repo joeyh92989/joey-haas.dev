@@ -352,15 +352,19 @@ def test_other_edition_kinds_are_refused_with_a_field(kind):
 
 
 def test_the_edition_kinds_are_exactly_the_volume_kinds():
+    from sqlalchemy import CheckConstraint, Table
+
     from comics_schemas import VolumeKind
     from intake.comic_books import EDITION_KINDS
     from models import ComicVolume
 
     assert set(EDITION_KINDS) == set(VolumeKind.__args__) == set(VOLUME_KINDS)
+    table = ComicVolume.__table__
+    assert isinstance(table, Table)
     check = next(
         c.sqltext.text
-        for c in ComicVolume.__table__.constraints
-        if getattr(c, "name", None) == "comic_volumes_kind"
+        for c in table.constraints
+        if isinstance(c, CheckConstraint) and c.name == "comic_volumes_kind"
     )
     assert all(f"'{kind}'" in check for kind in VOLUME_KINDS)
 

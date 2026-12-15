@@ -4,6 +4,7 @@ import asyncio
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -14,7 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 import closet_review_routes
 from closet_review_routes import create_closet_review_router
 from closet_today_routes import load_pieces
-from llm import LLMError, _quota_message
+from llm import LLMError, LLMProvider, _quota_message
 from models import (
     ClosetProfile,
     ClosetSetting,
@@ -37,7 +38,9 @@ class FakeProvider:
         self.answers = list(answers)
         self.calls: list[str] = []
 
-    async def complete_json(self, prompt, schema, images=None, trace=None):
+    async def complete_json(
+        self, prompt, schema, images=None, budget_seconds=None, trace=None
+    ) -> Any:
         self.calls.append(prompt)
         item = self.answers.pop(0) if self.answers else None
         if isinstance(item, Exception):
@@ -49,11 +52,15 @@ class FakeProvider:
 
 @asynccontextmanager
 async def client_for(factory, provider=None, signed_in=True, no_model=False, day=DAY):
+    def build_provider() -> LLMProvider:
+        assert provider is not None
+        return provider
+
     app = FastAPI()
     app.include_router(
         create_closet_review_router(
             factory,
-            provider_factory=None if no_model else (lambda: provider),
+            provider_factory=None if no_model else build_provider,
             today=lambda: day,
         )
     )

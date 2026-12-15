@@ -147,15 +147,11 @@ backend is deployed from `requirements.txt`, not built as a package.
 it can resolve the installed packages.
 
 - Mode: `basic` over all of `backend/`; `strict` on `formats.py`.
-- `comics.py`, `closet.py` and `picker.py` stay at `basic` for now. Strict on
-  them reports about 300 findings (mostly unknown types flowing out of
-  untyped lambdas and dicts, and `PickerItem` not satisfying the `Tagged`
-  protocol), which is more than a modest typing pass. Next step: type them one
-  file at a time and add each to `strict` in `pyproject.toml`.
-- Switched off for now: `reportArgumentType` (Optional or broad values passed
-  to typed parameters) and `reportAttributeAccessIssue` (protocol and
-  attribute mismatches, such as `PickerItem` against the `Tagged` protocol).
-  Next step: switch one back on, fix its findings, repeat.
+- `comics.py`, `closet.py` and `picker.py` stay at `basic` for now: strict
+  flags unknown types flowing out of untyped lambdas and dicts there, which is
+  more than a modest typing pass.
+- Every `basic` rule is on. Next step (PR C of #1047): type `comics.py`, `closet.py` and
+  `picker.py` and add them to `strict`.
 - A handful of remaining findings carry a `# pyright: ignore[rule]` on the line.
 
 ## Tests worth knowing

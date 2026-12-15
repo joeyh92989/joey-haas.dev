@@ -334,7 +334,7 @@ def _edition_cover(edition: dict, by_number: dict[int, ComicIssue]) -> str | Non
 
 async def build_wall(
     session: AsyncSession,
-    item_id: uuid.UUID,
+    item_id: uuid.UUID | None,
     today: date,
     public_only: bool = True,
 ) -> PublicWall | None:
@@ -457,7 +457,7 @@ def also_in_rows(
 
 
 async def build_issue_page(
-    session: AsyncSession, item_id: uuid.UUID, number: int, today: date
+    session: AsyncSession, item_id: uuid.UUID | None, number: int, today: date
 ) -> PublicIssuePage | None:
     if not 1 <= number <= MAX_ISSUE:
         return None
@@ -597,7 +597,7 @@ def _link(
 
 
 async def build_volume_page(
-    session: AsyncSession, item_id: uuid.UUID, slug: str, today: date
+    session: AsyncSession, item_id: uuid.UUID | None, slug: str, today: date
 ) -> PublicVolumePage | None:
     """One owned volume of a public comic title. None (a 404) for a private
     or unknown title, an unknown slug or a volume that is not owned, all alike."""

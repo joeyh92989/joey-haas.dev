@@ -82,6 +82,7 @@ async def test_a_refresh_with_a_failing_series_is_recorded_failed(
 
 async def test_a_crashing_refresh_is_recorded_and_still_raises(
     sessionmaker_for_test,
+    monkeypatch,
 ):
     await _seed(sessionmaker_for_test, following=True)
     source = FakeComicVine({"4363": SAGA_ISSUES})
@@ -89,7 +90,7 @@ async def test_a_crashing_refresh_is_recorded_and_still_raises(
     async def boom(_external_id):
         raise RuntimeError("database gone")
 
-    source.fetch_issues = boom
+    monkeypatch.setattr(source, "fetch_issues", boom)
     async with refresh_client(sessionmaker_for_test, source) as client:
         with pytest.raises(RuntimeError):
             await client.post("/api/comics/refresh")

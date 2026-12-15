@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.requests import Request
 
 from analytics import MAX_BODY_BYTES
 from analytics_routes import (
@@ -220,7 +221,10 @@ async def test_one_ip_counts_100_views_a_day_whatever_its_user_agent(
 async def test_the_body_is_read_no_further_than_the_cap():
     pulled = []
 
-    class Streaming:
+    class Streaming(Request):
+        def __init__(self) -> None:
+            pass
+
         async def stream(self):
             for n in range(100):
                 pulled.append(n)

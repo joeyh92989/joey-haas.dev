@@ -221,7 +221,10 @@ def parse_upcoming(rows: list[dict], platform_ids: frozenset[int]) -> list[dict]
         platform = row.get("platform")
         if not isinstance(game, dict) or platform not in platform_ids:
             continue
-        precision = _DATE_PRECISION.get(row.get("date_format"))
+        date_format = row.get("date_format")
+        precision = (
+            _DATE_PRECISION.get(date_format) if date_format is not None else None
+        )
         released = date_from_unix(row.get("date"))
         if precision is None or released is None:
             continue

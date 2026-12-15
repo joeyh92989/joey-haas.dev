@@ -11,13 +11,14 @@ Writes `frontend/e2e/fixtures/api/intake-comic-*.json`. All data is invented.
 
 import json
 import sys
+import uuid
 from pathlib import Path
-from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from intake.schemas import CommitOut, SittingOut
 from intake.volume_plan import book_plan, preview
+from models import Item
 
 OUT = str(Path(__file__).resolve().parents[2] / "frontend/e2e/fixtures/api") + "/"
 SAGA = "11111111-1111-1111-1111-111111111111"
@@ -45,8 +46,8 @@ def entry(n, payload, *, matched=True, on_title=True, held=None, note=None):
     row = {"title": payload["detected_title"]}
     if matched:
         row.update(external_source="comicvine", external_id="4050-1")
-    item = SimpleNamespace(id=SAGA, title="Saga", source_metadata={}, year=2012)
-    item = item if on_title else None
+    saga = Item(id=uuid.UUID(SAGA), title="Saga", source_metadata={}, year=2012)
+    item = saga if on_title else None
     book = payload["format"] == "collected"
     plan = book_plan(payload, row, item, MATCH if matched else None) if book else None
     shown = preview(payload, plan, item, held if book else None)

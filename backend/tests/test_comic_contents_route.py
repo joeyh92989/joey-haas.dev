@@ -51,7 +51,9 @@ async def client_for(factory, provider=None, source=None):
         yield client
 
 
-async def volume_with(factory, description=DESCRIPTION, title="Saga", **fields):
+async def volume_with(
+    factory, description: str | None = DESCRIPTION, title="Saga", **fields
+):
     fields.setdefault("source_metadata", {"issue_count": 50})
     item_id = await make(factory, title=title, **fields)
     volume_id = await add_volume(factory, item_id, slug="vol-1", owned=True)

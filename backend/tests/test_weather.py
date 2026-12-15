@@ -37,7 +37,9 @@ def points():
     return json.loads((FIXTURES / "nws_points.json").read_text())
 
 
-def _hour(at: int, temp=55, precip=0, wind=5, short="Sunny", day=SATURDAY):
+def _hour(
+    at: int, temp=55, precip: int | None = 0, wind=5, short="Sunny", day=SATURDAY
+):
     start = datetime(day.year, day.month, day.day, at, tzinfo=DENVER_TZ)
     return Hour(start, temp, precip, wind, short)
 

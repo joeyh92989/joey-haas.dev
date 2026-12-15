@@ -16,6 +16,7 @@ import pytest_asyncio
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.sessions import SessionMiddleware
 
 import public
@@ -701,10 +702,11 @@ async def test_a_stale_miss_never_regresses_the_key(monkeypatch):
         builds.append(database["key"])
         return database["key"]
 
-    task_a = asyncio.create_task(cache.get(None, NOW, build))
+    no_session = AsyncSession()
+    task_a = asyncio.create_task(cache.get(no_session, NOW, build))
     await first_read_done.wait()
     database["key"] = "K3"
-    assert await cache.get(None, NOW, build) == "K3"
+    assert await cache.get(no_session, NOW, build) == "K3"
     let_a_go.set()
     await task_a
 

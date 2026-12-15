@@ -13,7 +13,7 @@ from sqlalchemy import update
 from importer import COMIC_EXTRACTION_PROMPT, EXTRACTION_PROMPT
 from intake.reader import before_story, retry_reading
 from models import IntakeSitting, ItemType
-from sources.base import SourceRateLimited, SourceResult
+from sources.base import SourceAdapter, SourceRateLimited, SourceResult
 from tests.test_importer import StubSource
 from tests.test_intake_reader import (
     CountingProvider,
@@ -42,13 +42,13 @@ class PromptProvider(CountingProvider):
         self.prompts = []
         self.schemas = []
 
-    async def complete_json(self, prompt, schema, images=None):
+    async def complete_json(self, prompt, schema, images=None, *, budget_seconds=None):
         self.prompts.append(prompt)
         self.schemas.append(schema)
         return await super().complete_json(prompt, schema, images)
 
 
-def _comic_registry(*results):
+def _comic_registry(*results) -> dict[ItemType, SourceAdapter]:
     return {ItemType.COMIC: StubSource("comicvine", ItemType.COMIC, list(results))}
 
 
@@ -243,7 +243,9 @@ async def test_an_exact_match_is_not_searched_a_second_time(sessionmaker_for_tes
     provider = PromptProvider(RECORDED[5]["answer"])
     registry = _comic_registry(WATERWORLD)
     await _read(sessionmaker_for_test, sitting_id, provider, registry=registry)
-    assert len(registry[ItemType.COMIC].searches) == 1
+    stub = registry[ItemType.COMIC]
+    assert isinstance(stub, StubSource)
+    assert len(stub.searches) == 1
 
 
 async def test_a_busy_source_keeps_the_book_fields_when_it_is_retried(
@@ -301,7 +303,9 @@ async def test_four_books_of_one_series_are_one_search(sessionmaker_for_test):
     )
     registry = _comic_registry(WATERWORLD)
     await _read(sessionmaker_for_test, sitting_id, provider, registry=registry)
-    assert len(registry[ItemType.COMIC].searches) == 1
+    stub = registry[ItemType.COMIC]
+    assert isinstance(stub, StubSource)
+    assert len(stub.searches) == 1
     assert len(await _entries(sessionmaker_for_test, sitting_id)) == 4
 
 

@@ -10,6 +10,7 @@ from fastapi import FastAPI
 
 from picker_routes import create_picker_router
 from recommendations_routes import create_recommendations_router
+from tests.no_database import NO_DATABASE
 from tests.test_recommendations_routes import _seed, radar_client
 
 pytestmark = pytest.mark.asyncio
@@ -25,8 +26,8 @@ PREFIXES = ("/api/recommendations", "/api/picker")
 
 def _spec() -> dict:
     app = FastAPI()
-    app.include_router(create_recommendations_router(None, {}, asyncio.Lock()))
-    app.include_router(create_picker_router(None))
+    app.include_router(create_recommendations_router(NO_DATABASE, {}, asyncio.Lock()))
+    app.include_router(create_picker_router(NO_DATABASE))
     return app.openapi()
 
 

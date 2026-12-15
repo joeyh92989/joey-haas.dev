@@ -39,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from analytics import cap_key, client_ip, daily_salt, is_automated
 from daily_cap import DailyCap
+from db import rowcount
 from models import PublicSubmission, SubmissionKind
 from request_body import read_capped
 
@@ -235,7 +236,7 @@ def create_submissions_router(
                     .on_conflict_do_nothing(index_elements=["request_id"])
                 )
                 await session.commit()
-                if stored.rowcount == 0:
+                if rowcount(stored) == 0:
                     # The duplicate lost the race: the winner holds the slot.
                     cap.refund(ip_hash, day)
                 remember(request_id)

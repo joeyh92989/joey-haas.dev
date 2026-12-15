@@ -8,6 +8,7 @@ import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.sessions import SessionMiddleware
 
 from continuing import ContinuingCard
@@ -436,7 +437,7 @@ async def test_play_records_count_hours_sessions_finishes_and_a_bounce(
     assert not records[played.id].bounced
     assert records[bounced.id].bounced
     assert records[untouched.id].runs == 0
-    assert await load_play_records(None, []) == {}
+    assert await load_play_records(AsyncSession(), []) == {}
 
 
 async def test_a_paused_run_after_one_day_is_a_bounce_and_two_days_is_not():

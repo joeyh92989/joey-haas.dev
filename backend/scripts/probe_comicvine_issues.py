@@ -33,7 +33,6 @@ import struct
 import sys
 from datetime import date
 from pathlib import Path
-from types import SimpleNamespace
 
 import httpx2
 
@@ -43,6 +42,7 @@ sys.path.insert(0, str(BACKEND / "scripts"))
 
 from migrate_neon import main_checkout_env, read_variable  # noqa: E402
 
+from config import Config  # noqa: E402
 from sources.comicvine import (  # noqa: E402
     ALL_ISSUES_FIELD_LIST,
     ALL_ISSUES_PAGE,
@@ -203,7 +203,18 @@ def main() -> int:
     if not key:
         print(f"{VARIABLE} is not set in {env_file}", file=sys.stderr)
         return 1
-    source = ComicVineSource(SimpleNamespace(comicvine_api_key=key))
+    source = ComicVineSource(
+        Config(
+            google_client_id="x",
+            google_client_secret="x",
+            session_secret="x",
+            admin_email="x@example.com",
+            frontend_url="http://localhost:5173",
+            database_url="postgresql://x",
+            database_url_direct="postgresql://x",
+            comicvine_api_key=key,
+        )
+    )
     try:
         failures = asyncio.run(probe(source, key, date.today()))
     except Exception as error:
