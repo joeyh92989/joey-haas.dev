@@ -2560,11 +2560,7 @@ def create_closet_today_router(
                 else:
                     body.pop("notes", None)
                 if body != row.body:
-                    if snapshot is None:
-                        row.body = body
-                        await session.commit()
-                    else:
-                        await _rewrite(session, snapshot, row, body=body)
+                    await _rewrite(session, snapshot, row, body=body)
                 continue
             facts = None if snapshot is None else facts_from(snapshot, [row])
             if (await read_row(session, row, current, occasion, facts))[
@@ -2588,11 +2584,12 @@ def create_closet_today_router(
                 # Nothing fits, or the re-plan picks the same outfit: the day
                 # keeps the plan it had (not stored, not reported moved).
                 continue
-            stored_row = await store(session, body, skip_worn=snapshot is not None)
-            if snapshot is None:
-                session.expire_all()
-            elif stored_row is None:
-                # Worn since the snapshot: the wear record stays, not moved.
+            stored_row = await store(session, body, skip_worn=True)
+            if stored_row is None:
+                # Worn since the read: the wear record stays, not moved.
+                if snapshot is None:
+                    session.expire_all()
+                    continue
                 worn_row = await session.get(
                     OutfitPlan, (current, occasion, bike), populate_existing=True
                 )
@@ -2601,6 +2598,8 @@ def create_closet_today_router(
                 else:
                     snapshot.set_plan(worn_row)
                 continue
+            if snapshot is None:
+                session.expire_all()
             else:
                 snapshot.set_plan(stored_row)
             moved.append(current)
@@ -2634,21 +2633,21 @@ def create_closet_today_router(
 
     async def _rewrite(
         session: AsyncSession,
-        snapshot: closet_snapshot.ClosetSnapshot,
+        snapshot: closet_snapshot.ClosetSnapshot | None,
         row: OutfitPlan,
         *,
         body: dict[str, Any] | None = None,
         requeue: bool = False,
     ) -> bool:
-        """Write a plan row a snapshot run decided about (#982, #1123): the
+        """Write a plan row a run decided about (#982, #1123): the
         new `body` and/or the queue back to `waiting` with no strikes. The
         row is read again locked (the snapshot is older than a Wore this may
         have landed since) and written only when it is still in the state,
         body and queue the decision was made on (a worn row decided as worn is
         written, as on main: its repeat notes; one that became worn is not).
-        The snapshot
-        takes the fresh row; the identity map holds the same object, so the
-        caller's `row` is current too. True when written."""
+        The snapshot, when there is one, takes the fresh row; the identity map
+        holds the same object, so the caller's `row` is current too. Commits,
+        so no row lock outlives the call. True when written."""
         key = (row.day, row.occasion, row.bike)
         state, before, queue = row.state, row.body, row.queue_state
         fresh = await session.get(
@@ -2668,10 +2667,11 @@ def create_closet_today_router(
                 fresh.queue_attempts = 0
                 fresh.queue_note = None
         await session.commit()
-        if fresh is None:
-            snapshot.drop_plan(key)
-        else:
-            snapshot.set_plan(fresh)
+        if snapshot is not None:
+            if fresh is None:
+                snapshot.drop_plan(key)
+            else:
+                snapshot.set_plan(fresh)
         return written
 
     async def _delete_locked(
