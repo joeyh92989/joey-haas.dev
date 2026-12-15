@@ -9,6 +9,7 @@ import {
   lookMeta,
   loadApplyDays,
   loadLooks,
+  knownTiles,
   missingCore,
   occasionWords,
   saveBlock,
@@ -255,6 +256,32 @@ describe('saveBlock', () => {
     expect(saveBlock([...full, { slot: 'outer', transient: true }])).toBe(
       'Save the photographed piece to your closet first.',
     )
+  })
+})
+
+describe('knownTiles', () => {
+  const lead = [
+    { slot: 'top', id: 't1', name: 'Test oxford' },
+    { slot: 'bottom', id: 'b1', name: 'Test chinos' },
+  ]
+  const alt = [{ slot: 'shoes', id: 's2', name: 'Test loafers' }]
+
+  it('gives each recorded piece the tile the page already holds for it', () => {
+    expect(
+      knownTiles(
+        [
+          { slot: 'top', id: 't1' },
+          { slot: 'shoes', id: 's2' },
+        ],
+        [lead, alt],
+      ),
+    ).toEqual([lead[0], alt[0]])
+  })
+
+  it('names a piece it cannot find, so the sheet still has words', () => {
+    expect(knownTiles([{ slot: 'top', id: 'zzz' }], [lead])).toEqual([
+      expect.objectContaining({ slot: 'top', id: 'zzz', name: 'A top' }),
+    ])
   })
 })
 

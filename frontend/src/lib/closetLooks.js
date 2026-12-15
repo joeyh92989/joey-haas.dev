@@ -182,6 +182,31 @@ export function saveBlock(tiles) {
 }
 
 /**
+ * The tiles for a recorded outfit (`{slot, id}` only): each is the tile the
+ * page already holds for that piece, else a bare one named for its slot.
+ *
+ * @param {{slot: string, id: string}[]} recorded
+ * @param {{slot: string, id: string, name?: string}[][]} pools Tiles the page
+ *   has (the lead, the alternatives).
+ */
+export function knownTiles(recorded, pools) {
+  const all = pools.flat()
+  return recorded.map((piece) => {
+    const known = all.find((tile) => tile.id === piece.id)
+    if (known) return known
+    const words =
+      /** @type {Record<string, string>} */ (NEEDS)[piece.slot] ?? piece.slot
+    return {
+      slot: piece.slot,
+      id: piece.id,
+      name: words.charAt(0).toUpperCase() + words.slice(1),
+      image: null,
+      primary_hex: null,
+    }
+  })
+}
+
+/**
  * Why a piece is out, as one word or phrase, or null when it is available.
  *
  * @param {LookPiece} piece
@@ -242,9 +267,9 @@ export function unavailableReason(look) {
  */
 export function occasionWords(entry) {
   const label = entry.occasion
-    ? /** @type {Record<string, string>} */ ((OCCASION_LABELS)[
-        entry.occasion
-      ] ?? entry.occasion)
+    ? /** @type {Record<string, string>} */ (
+        OCCASION_LABELS[entry.occasion] ?? entry.occasion
+      )
     : copy.anyOccasion
   return `${label}${entry.bike ? copy.bikeSuffix : ''}`
 }
