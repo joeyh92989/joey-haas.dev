@@ -67,7 +67,7 @@ def resolve_module_file(name: str, root: Path = BACKEND) -> Path:
     (the E2 spike hit exactly that). A name with no file fails the same way.
     """
     target = root / name.replace(".", "/")
-    if target.is_dir():
+    if (target / "__init__.py").is_file():
         raise AssertionError(
             f"{name} is a package: point this list at the module inside it"
         )

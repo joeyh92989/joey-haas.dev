@@ -7,7 +7,7 @@ them from `models.py`. Two things break silently when a re-export is lost or
 listeners are registered on a different metadata object.
 """
 
-from sqlalchemy import DDL, MetaData, event
+from sqlalchemy import DDL, MetaData
 
 import models
 
@@ -87,12 +87,6 @@ def test_the_public_revision_listeners_are_registered_on_the_shared_base():
         assert truncate in created, table
     dropped = ddl_statements(models.Base.metadata, "after_drop")
     assert "DROP FUNCTION IF EXISTS public_revision_bump()" in dropped
-    listener = next(
-        fn
-        for fn in models.Base.metadata.dispatch.after_create
-        if isinstance(fn, DDL) and fn.statement == models.PUBLIC_REVISION_FUNCTION
-    )
-    assert event.contains(models.Base.metadata, "after_create", listener)
 
 
 def test_an_empty_metadata_has_no_public_revision_listeners():

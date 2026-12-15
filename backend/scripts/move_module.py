@@ -145,8 +145,11 @@ def _str_edit(
 
 
 class _Walker:
-    def __init__(self, spec: Spec, source: bytes, tree: ast.Module) -> None:
+    def __init__(
+        self, spec: Spec, source: bytes, tree: ast.Module, rel: str | None = None
+    ) -> None:
         self.spec = spec
+        self.rel = rel
         self.data = source
         self.tree = tree
         self.starts = _offsets(source)
@@ -174,7 +177,7 @@ class _Walker:
         hits = [a for a in node.names if a.name == spec.old]
         if not hits:
             return
-        if "." in spec.old and not any(a.asname for a in hits):
+        if "." in spec.old and not all(a.asname for a in hits):
             self.warnings.append(
                 f"line {node.lineno}: `import {spec.old}` binds the top package; "
                 "fix by hand"
@@ -205,7 +208,10 @@ class _Walker:
     def visit_import_from(self, node: ast.ImportFrom) -> None:
         spec = self.spec
         module = node.module
-        if node.level or not module:
+        if node.level:
+            self.check_relative(node)
+            return
+        if not module:
             return
         if "." in spec.old and module == spec.old.rpartition(".")[0]:
             if any(a.name == spec.old.rpartition(".")[2] for a in node.names):
@@ -235,6 +241,33 @@ class _Walker:
             count=1,
         )
         self.add(start, end, fixed, node.lineno)
+
+    def check_relative(self, node: ast.ImportFrom) -> None:
+        """A relative import is never rewritten; warn when it matters."""
+        spec = self.spec
+        if self.rel == spec.old_file:
+            self.warnings.append(
+                f"line {node.lineno}: relative import inside the moved module; "
+                "fix by hand"
+            )
+            return
+        if self.rel is None:
+            return
+        package = self.rel.split("/")[:-1]
+        keep = len(package) - (node.level - 1)
+        if keep < 0:
+            return
+        base = ".".join(
+            [*package[:keep], *(node.module.split(".") if node.module else [])]
+        )
+        names = [base] + [f"{base}.{a.name}" if base else a.name for a in node.names]
+        for full in names:
+            if full == spec.old or full.startswith(spec.old + "."):
+                self.warnings.append(
+                    f"line {node.lineno}: relative import reaches the moved module; "
+                    "fix by hand"
+                )
+                return
 
     # -- strings and guard names --------------------------------------------
 
@@ -268,6 +301,10 @@ class _Walker:
                 edit = _str_edit(sub, self.spec.new, segment, "")
                 if edit:
                     self.add(start, end, edit.text, sub.lineno)
+                else:
+                    self.warnings.append(
+                        f"line {sub.lineno}: odd guard-list literal; fix by hand"
+                    )
 
     def visit_path_list(self, node: ast.List | ast.Tuple | ast.Set) -> None:
         for elt in node.elts:
@@ -277,6 +314,10 @@ class _Walker:
                 edit = _str_edit(elt, self.spec.new_file, segment, "")
                 if edit:
                     self.add(start, end, edit.text, elt.lineno)
+                else:
+                    self.warnings.append(
+                        f"line {elt.lineno}: odd file-name literal; fix by hand"
+                    )
 
     def run(self) -> None:
         for node in ast.walk(self.tree):
@@ -290,13 +331,32 @@ class _Walker:
                 self.visit_guard_assign(node)
             elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
                 self.visit_path_list(node)
+        self.warn_left_alone()
+
+    def warn_left_alone(self) -> None:
+        """Strings that name the old module but were not rewritten."""
+        for node in ast.walk(self.tree):
+            if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+                continue
+            if retarget(self.spec, node.value) is None:
+                continue
+            if self.span(node) in self.edits:
+                continue
+            self.warnings.append(
+                f"line {node.lineno}: string reference left alone: {node.value!r}"
+            )
 
 
-def rewrite_source(spec: Spec, source: str) -> tuple[str, Result]:
-    """The source with every reference to the old module retargeted."""
+def rewrite_source(
+    spec: Spec, source: str, rel: str | None = None
+) -> tuple[str, Result]:
+    """The source with every reference to the old module retargeted.
+
+    `rel` is the file's POSIX path from the root, used to resolve relative imports.
+    """
     data = source.encode()
     tree = ast.parse(source)
-    walker = _Walker(spec, data, tree)
+    walker = _Walker(spec, data, tree, rel)
     walker.run()
     result = Result(warnings=walker.warnings)
     for edit in sorted(walker.edits.values(), key=lambda e: e.start, reverse=True):
@@ -308,6 +368,7 @@ def rewrite_source(spec: Spec, source: str) -> tuple[str, Result]:
 
 
 _STRICT = re.compile(r"^strict\s*=\s*\[[^\]]*\]", re.MULTILINE)
+_PYRIGHT = re.compile(r"^\[tool\.pyright\][^\n]*\n(?:(?!\[).*\n?)*", re.MULTILINE)
 
 
 def rewrite_pyproject(spec: Spec, text: str) -> tuple[str, Result]:
@@ -322,7 +383,19 @@ def rewrite_pyproject(spec: Spec, text: str) -> tuple[str, Result]:
         result.edits.append((line, needle, f'"{spec.new_file}"'))
         return block.replace(needle, f'"{spec.new_file}"')
 
-    return _STRICT.sub(swap, text), result
+    def in_pyright(section: re.Match[str]) -> str:
+        offset = text[: section.start()].count("\n")
+        body = _STRICT.sub(swap, section.group(0))
+        result.edits[:] = [(n + offset, a, b) for n, a, b in result.edits]
+        return body
+
+    updated = _PYRIGHT.sub(in_pyright, text)
+    for number, line in enumerate(updated.splitlines(), 1):
+        if needle in line:
+            result.warnings.append(
+                f"line {number}: {needle} left alone (not in [tool.pyright] strict)"
+            )
+    return updated, result
 
 
 def python_files(root: Path) -> list[Path]:
@@ -352,7 +425,20 @@ def _git_mv(root: Path, old: Path, new: Path) -> None:
         ["git", "mv", str(old), str(new)], cwd=root, capture_output=True, text=True
     )
     if done.returncode != 0:
+        print(
+            f"git mv failed, plain move instead: {done.stderr.strip()}", file=sys.stderr
+        )
         shutil.move(str(old), str(new))
+
+
+def read_text(path: Path) -> str:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return handle.read()
+
+
+def write_text(path: Path, text: str) -> None:
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
 
 
 def _ensure_packages(root: Path, new_file: Path) -> list[Path]:
@@ -361,7 +447,7 @@ def _ensure_packages(root: Path, new_file: Path) -> list[Path]:
     while folder != root and root in folder.parents:
         init = folder / "__init__.py"
         if not init.exists():
-            init.write_text(f'"""The {folder.name} package."""\n')
+            write_text(init, f'"""The {folder.name} package."""\n')
             made.append(init)
         folder = folder.parent
     return made
@@ -394,16 +480,27 @@ def move(spec: Spec, *, dry_run: bool = False, run_ruff: bool = True) -> int:
     if not old_path.exists() and not new_path.exists():
         raise SystemExit(f"error: {spec.old_file} does not exist")
 
+    # A parent package P of `new` becomes P/ (a package), which would shadow an
+    # existing P.py, so that module has to move first.
+    parts = spec.new.split(".")
+    for i in range(1, len(parts)):
+        parent = ".".join(parts[:i])
+        if parent != spec.old and (root / (parent.replace(".", "/") + ".py")).is_file():
+            raise SystemExit(
+                f"error: {parent}.py would be shadowed by the package {parent}/; "
+                f"move it first: move_module.py {parent} {parent}.<submodule>"
+            )
+
     touched: list[Path] = []
     warnings: list[str] = []
     for path in [*python_files(root), root / "pyproject.toml"]:
         if not path.is_file():
             continue
-        source = path.read_text()
+        source = read_text(path)
         rel = path.relative_to(root).as_posix()
         if path.suffix == ".py":
             try:
-                updated, result = rewrite_source(spec, source)
+                updated, result = rewrite_source(spec, source, rel)
             except SyntaxError as exc:
                 warnings.append(f"{rel}: not parsed ({exc.msg})")
                 continue
@@ -416,7 +513,7 @@ def move(spec: Spec, *, dry_run: bool = False, run_ruff: bool = True) -> int:
         if updated != source:
             touched.append(path)
             if not dry_run:
-                path.write_text(updated)
+                write_text(path, updated)
 
     if dry_run:
         print(f"dry run: {len(touched)} files would change; no file written")

@@ -853,10 +853,23 @@ Then it runs `git mv` (a plain move outside git), creates missing package
 second run is a no-op. A moved name that also names a package keeps its
 submodule imports (`from comics import routes` is not rewritten).
 
+**Order:** when the target package has the same name as a module that still
+exists (`comics.py` and a new `comics/`), the run refuses, because the package
+would shadow the module. Move that module first: `comics` -> `comics.domain`
+must come before `comics_routes` -> `comics.routes`.
+
 **Warns, does not guess:** `import a.b` for a dotted old name, `from a import
-b` where `a.b` is the old name, and a `from old import x, submodule` that mixes
-both. Fix those by hand. The codemod does not move names between modules: only
+b` where `a.b` is the old name, a `from old import x, submodule` that mixes
+both, relative imports that reach the old module (or sit inside it), any other
+string equal to the old name or starting with `old.` (`import_module`,
+`__import__`, `patch.multiple`, a file name such as `"comics.json"` when the old
+name is `comics`), and quoted old file names in `pyproject.toml` outside the
+pyright `strict` list. Fix those by hand. A `patch("comics.json")` string is
+rewritten, since that is a real patch target form. The codemod does not move names between modules: only
 whole files.
+
+After a move, `tests/test_item_slugs.py` has `ALLOWED_BULK_INSERT = "items.py"`
+(a POSIX path from `backend/`): if `items.py` moves, update that constant by hand.
 
 **Tests:** `tests/test_move_module.py` runs it on a throw-away tree in a temp
 directory, never on this repo.
