@@ -215,7 +215,7 @@ export default function AdminClosetTrip() {
             <progress
               className="h-2 w-full accent-primary"
               aria-label={words.progressLabel}
-              max={trip.packed_count}
+              max={Math.max(1, trip.packed_count)}
               value={trip.checked_count}
             />
           </div>

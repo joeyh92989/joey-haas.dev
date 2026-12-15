@@ -303,6 +303,10 @@ describe('AdminClosetTrip', () => {
       await waitFor(() => expect(pending).toHaveLength(2))
       // The first fails; the second succeeds with a trip holding only its tick.
       await act(async () => pending[0].resolve(json({}, 500)))
+      // Before the second answers, only the first is rolled back.
+      expect(one).not.toBeChecked()
+      expect(two).toBeChecked()
+      expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
       await act(async () =>
         pending[1].resolve(
           json(
@@ -319,6 +323,19 @@ describe('AdminClosetTrip', () => {
       expect(one).not.toBeChecked()
       expect(two).toBeChecked()
       expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
+    })
+
+    it('a 401 on a tick ends the page', async () => {
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: () => json({}, 401),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('checkbox', { name: /Piece 1/ }),
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(/session/i)
+      expect(screen.queryByRole('checkbox')).toBeNull()
     })
 
     it('with overlapping ticks only the latest response commits', async () => {
@@ -362,6 +379,16 @@ describe('AdminClosetTrip', () => {
       expect(screen.getByText('2 of 3 checked')).toBeInTheDocument()
       expect(two).toBeChecked()
     })
+  })
+
+  it('keeps the progress bar valid for an empty packing list', async () => {
+    stub({
+      [`GET /trips/${ID}`]: () =>
+        json(trip({ packed_count: 0, checked_count: 0, packing: [] })),
+    })
+    renderAt()
+    const bar = await screen.findByRole('progressbar')
+    expect(Number(bar.getAttribute('max'))).toBeGreaterThanOrEqual(1)
   })
 
   describe('unavailable pieces', () => {
@@ -561,6 +588,20 @@ describe('AdminClosetTrip', () => {
           garment_id: null,
         }),
       )
+    })
+
+    it('does not let an unavailable pool piece be chosen', async () => {
+      await openSwap({
+        [`GET /trips/${ID}/pool`]: () =>
+          json([{ ...POOL[0], available: false }, POOL[1]]),
+      })
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        await within(dialog).findByRole('button', { name: /Pool one/ }),
+      ).toBeDisabled()
+      expect(
+        within(dialog).getByRole('button', { name: /Pool two/ }),
+      ).toBeEnabled()
     })
 
     it('shows a read failure', async () => {
