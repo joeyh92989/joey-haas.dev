@@ -1,7 +1,8 @@
 ---
 type: plan
-status: active
+status: done
 issue: 845
+pr: 1141
 epic: 814
 kind: feature (pure solver)
 mode: auto
