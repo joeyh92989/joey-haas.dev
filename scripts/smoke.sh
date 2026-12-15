@@ -743,27 +743,53 @@ check_equals "GET /admin/closet (deep link)" "$(http_status "$SITE_URL/admin/clo
 check_equals "GET /admin/closet/profile (deep link)" \
   "$(http_status "$SITE_URL/admin/closet/profile")" "200"
 # Admin pages are noindex in both URL forms. The slash form is a prerendered
-# head with the robots meta; the no-slash form falls to the catch-all shell
-# and relies on the X-Robots-Tag header (#1163).
+# head with the robots meta; the no-slash and dynamic forms are rewritten to
+# /admin/index.html (the same head), and the X-Robots-Tag header covers both
+# (#1163). One GET, so the status, header and body come from the same response.
+# Returns 0 and prints header|meta when noindex, 1 when indexable, 2 when the
+# request failed or was not a 200.
 is_noindex() {
-  curl -sI -m 90 "$1" | grep -qi '^x-robots-tag:.*noindex' && { echo header; return 0; }
-  curl -s -m 90 "$1" | grep -q 'name="robots" content="noindex"' && { echo meta; return 0; }
+  local response status headers
+  response="$(curl -s -i -m 90 "$1")" || return 2
+  response="${response//$'\r'/}"
+  status="$(printf '%s\n' "$response" | head -n 1)"
+  case "$status" in
+    HTTP/*" 200"*) ;;
+    *) return 2 ;;
+  esac
+  headers="${response%%$'\n\n'*}"
+  if printf '%s\n' "$headers" | grep -qi '^x-robots-tag:.*noindex'; then
+    echo header; return 0
+  fi
+  if printf '%s\n' "$response" | grep -q 'name="robots" content="noindex"'; then
+    echo meta; return 0
+  fi
   return 1
 }
-for closet_path in /admin /admin/closet /admin/closet/profile /admin/closet/history /admin/closet/today /admin/closet/week /admin/closet/review /admin/closet/trips /admin/closet/trips/new; do
+for closet_path in /admin /admin/closet /admin/closet/profile /admin/closet/history /admin/closet/today /admin/closet/week /admin/closet/review /admin/closet/trips /admin/closet/trips/new /admin/collection/00000000-0000-0000-0000-000000000000; do
   for form in "$closet_path" "$closet_path/"; do
-    if noindex_via="$(is_noindex "$SITE_URL$form")"; then
+    noindex_rc=0
+    noindex_via="$(is_noindex "$SITE_URL$form")" || noindex_rc=$?
+    if [ "$noindex_rc" -eq 0 ]; then
       report_pass "GET $form is noindex" "$noindex_via"
+    elif [ "$noindex_rc" -eq 2 ]; then
+      report_fail "GET $form is noindex" "request failed or was not HTTP 200"
     else
       report_fail "GET $form is noindex" "no X-Robots-Tag noindex header or robots meta"
     fi
   done
 done
-if is_noindex "$SITE_URL/shelf/watched" >/dev/null; then
-  report_fail "GET /shelf/watched is indexable" "public page is noindex"
-else
-  report_pass "GET /shelf/watched is indexable" "no noindex header or meta"
-fi
+for public_path in /shelf/watched /; do
+  noindex_rc=0
+  is_noindex "$SITE_URL$public_path" >/dev/null || noindex_rc=$?
+  if [ "$noindex_rc" -eq 1 ]; then
+    report_pass "GET $public_path is indexable" "no noindex header or meta"
+  elif [ "$noindex_rc" -eq 0 ]; then
+    report_fail "GET $public_path is indexable" "public page is noindex"
+  else
+    report_fail "GET $public_path is indexable" "request failed or was not HTTP 200"
+  fi
+done
 
 login_location="$(curl -s -o /dev/null -m 90 -w '%{redirect_url}' "$API_URL/api/auth/login")"
 case "$login_location" in

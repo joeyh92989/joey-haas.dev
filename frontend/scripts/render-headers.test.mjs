@@ -10,7 +10,7 @@ const site = yaml.split('# Python API')[0]
 
 function header(name, route = '/*') {
   const pattern = new RegExp(
-    `- path: ${route.replace('*', '\\*')}\\n\\s+name: ${name}\\n\\s+value: (.+)`,
+    `- path: ${route.replaceAll('*', '\\*')}\\n\\s+name: ${name}\\n\\s+value: (.+)`,
   )
   return site.match(pattern)?.[1]
 }
@@ -39,6 +39,8 @@ describe('render.yaml static site headers', () => {
     expect(header('X-Robots-Tag', '/admin')).toBe('noindex')
     expect(header('X-Robots-Tag', '/admin/*')).toBe('noindex')
     expect(header('X-Robots-Tag')).toBeUndefined()
+    const tagged = [...site.matchAll(/path: (\S+)\n\s+name: X-Robots-Tag/g)]
+    expect(tagged.map(([, route]) => route)).toEqual(['/admin', '/admin/*'])
   })
 
   it('lets the report-only CSP load images from the API and TMDB', () => {

@@ -82,6 +82,17 @@ services:
       - type: rewrite
         source: /spine/how
         destination: /spine/how/index.html
+      # The build writes dist/admin/index.html, a noindex copy of the shell.
+      # Existing files (/admin/closet/trips/ etc.) are still served first;
+      # these make the no-slash and dynamic admin URLs (e.g.
+      # /admin/collection/<id>) get the noindex head instead of the
+      # indexable shell (#1163).
+      - type: rewrite
+        source: /admin
+        destination: /admin/index.html
+      - type: rewrite
+        source: /admin/*
+        destination: /admin/index.html
       # The Blog and TIL sections are gone (2026-12-06); their old addresses
       # go home. Fixed destination, so no slash loop. Ahead of the catch-all.
       - type: redirect
