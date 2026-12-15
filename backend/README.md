@@ -97,6 +97,14 @@ the helpers, so a 7-day run costs about 22 statements instead of 122.
 - The parity tests, the statement budget and the race tests are in
   `tests/test_closet_snapshot.py`.
 
+## Closet trips
+
+`closet_trips_routes.py` (#846) saves a packing trip (`closet_trips`, migration 0046) and plans it
+with the pure `closet_trip.plan_trip`: `GET/POST /api/closet/trips`, `GET/PATCH/DELETE /{id}`,
+`POST /{id}/plan`, `PUT /{id}/swaps` (a piece from that day's own pool) and `PUT /{id}/checked`.
+The plan, swaps and ticks are stored as garment ids and read back with current names. Trips never
+write plans, wears or garment status (a trip is not the week planner, and nothing becomes `packed`).
+
 ## Commands
 
 Run from `backend/` with the venv active.

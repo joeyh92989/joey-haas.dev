@@ -82,7 +82,8 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # + saved trips (#846): GET, POST /trips, GET, PATCH, DELETE /trips/{id}
     # (the delete is a 204, in NO_MODEL).
     # + plan and re-plan (#846): POST /trips/{id}/plan.
-    assert seen == 61
+    # + swap and check (#846): PUT /trips/{id}/swaps and /trips/{id}/checked.
+    assert seen == 63
     assert unpinned == []
 
 

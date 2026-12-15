@@ -23,7 +23,14 @@ from closet import OCCASIONS, SLOT_ORDER, Piece
 from closet_routes import _image_url
 from closet_today_routes import load_pieces
 from closet_trip import TripDay, TripPlan, day_pool, plan_trip
-from closet_trips_schemas import TripIn, TripOut, TripPatch, TripSummary
+from closet_trips_schemas import (
+    CheckIn,
+    SwapIn,
+    TripIn,
+    TripOut,
+    TripPatch,
+    TripSummary,
+)
 from items import require_admin
 from models import ClosetTrip, Garment, GarmentImage, GarmentStatus
 
@@ -31,6 +38,7 @@ MAX_NAME = 80
 MAX_DAYS = 31
 MIN_F, MAX_F = -60, 130
 NO_SUCH_TRIP = "No such trip"
+NOT_PLANNED = "Plan the trip first"
 DAY_KEYS = ("day", "occasion", "low", "high")
 
 
@@ -452,6 +460,75 @@ def create_closet_trips_router(
         )
         packed = _packed_set(trip)
         trip.checked = [gid for gid in trip.checked or [] if gid in packed]
+        await session.commit()
+        await session.refresh(trip)
+        return await read_trip(session, trip)
+
+    @router.put("/trips/{trip_id}/swaps", response_model=TripOut)
+    async def swap_route(
+        trip_id: uuid.UUID,
+        fields: SwapIn,
+        session: AsyncSession = Depends(get_session),
+    ) -> dict[str, Any]:
+        """Swap one slot of one day for another piece from that day's own
+        pool, or clear the swap with a null id. Garments are read only."""
+        trip = await locked(session, trip_id)
+        if not trip.plan:
+            raise _unprocessable(NOT_PLANNED)
+        day, slot, gid = fields.day, fields.slot, fields.garment_id
+        entry = next((e for e in trip.plan.get("days") or [] if e["day"] == day), None)
+        if not isinstance(day, str) or entry is None:
+            raise _unprocessable("That day is not in the plan")
+        if not isinstance(slot, str) or slot not in SLOT_ORDER:
+            raise _unprocessable("That is not a slot")
+        swaps = {iso: dict(slots) for iso, slots in (trip.swaps or {}).items()}
+        if gid is None:
+            swaps.get(day, {}).pop(slot, None)
+        else:
+            key = _uuid(gid) if isinstance(gid, str) else None
+            if key is None:
+                raise _unprocessable("The garment id is not valid")
+            pieces, _, _ = await load_pieces(session, trip.starts_on)
+            trip_day = TripDay(
+                date.fromisoformat(day), entry["occasion"], entry["low"], entry["high"]
+            )
+            try:
+                pool = day_pool(pieces, trip_day, slot)
+            except ValueError:
+                raise _unprocessable(f"{day} has no {slot} slot") from None
+            if not any(s.piece.id == str(key) for s in pool):
+                raise _unprocessable(
+                    "That piece is not active or does not fit that day and slot"
+                )
+            swaps.setdefault(day, {})[slot] = str(key)
+        trip.swaps = {iso: slots for iso, slots in swaps.items() if slots}
+        await session.commit()
+        await session.refresh(trip)
+        return await read_trip(session, trip)
+
+    @router.put("/trips/{trip_id}/checked", response_model=TripOut)
+    async def check_route(
+        trip_id: uuid.UUID,
+        fields: CheckIn,
+        session: AsyncSession = Depends(get_session),
+    ) -> dict[str, Any]:
+        """Tick or untick a piece on the packing list. Idempotent."""
+        trip = await locked(session, trip_id)
+        if not trip.plan:
+            raise _unprocessable(NOT_PLANNED)
+        gid, checked = fields.garment_id, fields.checked
+        key = _uuid(gid) if isinstance(gid, str) else None
+        if key is None:
+            raise _unprocessable("The garment id is not valid")
+        if not isinstance(checked, bool):
+            raise _unprocessable("Checked is true or false")
+        gid = str(key)
+        if gid not in _packed_set(trip):
+            raise _unprocessable("That piece is not on the packing list")
+        ticks = list(trip.checked or [])
+        if checked and gid not in ticks:
+            ticks.append(gid)
+        trip.checked = [g for g in ticks if checked or g != gid]
         await session.commit()
         await session.refresh(trip)
         return await read_trip(session, trip)

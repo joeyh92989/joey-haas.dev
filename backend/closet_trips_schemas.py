@@ -43,6 +43,19 @@ class TripPatch(BaseModel):
     laundry_every: Any = None
 
 
+class SwapIn(BaseModel):
+    """Loose, like the other write bodies. `garment_id` null clears the swap."""
+
+    day: Any = None
+    slot: Any = None
+    garment_id: Any = None
+
+
+class CheckIn(BaseModel):
+    garment_id: Any = None
+    checked: Any = None
+
+
 class TripDayOut(BaseModel):
     day: date
     occasion: str
