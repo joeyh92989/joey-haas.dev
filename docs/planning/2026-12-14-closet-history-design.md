@@ -100,3 +100,17 @@ Plan gate: skipped (quota: Gemini five-hour quota at 0%, resets 2026-12-15T08:24
 - A "Put it back" action after an undo (the mockup shows one); skipped for now.
 - Add does not prefill from the day's plan.
 - Add shows occasion chips the mockup lacks.
+
+Final review (Gemini, B-tier: 5+ code files): skipped (quota: Gemini five-hour quota at 0%, resets 2026-12-15T08:24Z).
+
+## Review record (Opus whole-branch)
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| Failed undo turned the primary into "Try again" that re-saved | Important | accepted: error kind, undo retry stays on the undo button |
+| Today offered in picker and Edit (mockup leaves today to Today page) | Minor | accepted |
+| No "Put it back" / focus lost after undo | Minor | focus accepted; "Put it back" noted as follow-up |
+| List collapse and duplicate keys after save; re-read failure silent | Minor | accepted |
+| Picker only active pieces; 422 generic message | Minor | accepted |
+| Untested one-per-day dedupe; invalid mock source; fixed ids; separator li; README routes | Minor | accepted |
+| Add has no plan prefill; extra occasion chips | Minor | noted (follow-ups) |
