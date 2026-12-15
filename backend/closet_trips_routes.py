@@ -1,4 +1,5 @@
-"""Saved trips: list, read, create, edit and delete (#846, epic #814).
+"""Saved trips: list, read, create, edit, delete, plan, swap and check
+(#846, epic #814).
 
 A trip is the dates and per-day inputs the owner types, kept in
 `closet_trips` (migration 0046). Design:
@@ -6,6 +7,13 @@ docs/planning/2026-12-14-closet-saved-trips-design.md. Admin only, like the
 rest of `/api/closet`. Every write reads the trip row `FOR UPDATE`
 (`populate_existing`), so two phones editing one trip serialise. Garments are
 referenced by id inside JSON, never by foreign key.
+
+Plan: `POST /trips/{id}/plan` runs the pure trip planner over the active
+closet and stores ids only; a re-plan keeps the swaps and ticks that still
+hold. Swap: `PUT /trips/{id}/swaps` replaces one slot of one day with a piece
+from that day's own pool. Check: `PUT /trips/{id}/checked` ticks or unticks a
+piece on the packing list. Swaps and ticks live on the trip row, and none of
+these routes writes a garment, an outfit or a wear.
 """
 
 from __future__ import annotations
@@ -67,9 +75,12 @@ def clean_date(value: Any, label: str) -> date:
         raise _unprocessable(f"A trip needs {label}")
     if isinstance(value, str) and len(value) == 10:
         try:
-            return date.fromisoformat(value)
+            parsed = date.fromisoformat(value)
         except ValueError:
             pass
+        else:
+            if value == parsed.isoformat():
+                return parsed
     raise _unprocessable(f"The {label} is a date like 2026-01-31")
 
 
@@ -81,13 +92,13 @@ def clean_laundry(value: Any) -> int | None:
     return value
 
 
-def clean_days(
-    raw: list[dict[str, Any]] | None, starts_on: date, ends_on: date
-) -> list[dict[str, Any]]:
+def clean_days(raw: Any, starts_on: date, ends_on: date) -> list[dict[str, Any]]:
     """The stored `days` (ISO dates): one entry per date from `starts_on` to
     `ends_on`, in order, each with a known occasion and whole-degree F range."""
     if raw is None:
         raise _unprocessable("A trip needs its days")
+    if not isinstance(raw, list) or not all(isinstance(e, dict) for e in raw):
+        raise _unprocessable("The days are a list of objects, one per date")
     span = (ends_on - starts_on).days + 1
     if span > MAX_DAYS:
         raise _unprocessable(f"A trip is at most {MAX_DAYS} days")
@@ -176,6 +187,11 @@ def effective_days(
     return out
 
 
+def day_gaps(entry: dict[str, Any], outfit: dict[str, str]) -> list[str]:
+    """The plan's gaps for a day, less any slot a swap has since filled."""
+    return [slot for slot in entry.get("gaps") or [] if slot not in outfit]
+
+
 def packing_ids(trip: ClosetTrip) -> dict[str, dict[str, list[str]]]:
     """The packing list as `{slot: {garment_id: [iso days worn]}}`, from the
     effective outfits. Slots are in `SLOT_ORDER` (empty ones left out), days
@@ -212,7 +228,7 @@ def read_summary(trip: ClosetTrip) -> dict[str, Any]:
         "packed_count": len(packed),
         "checked_count": len(packed & set(trip.checked or [])),
         "gap_count": sum(
-            len(entry.get("gaps") or []) for entry, _, _ in effective_days(trip)
+            len(day_gaps(entry, outfit)) for entry, outfit, _ in effective_days(trip)
         ),
     }
 
@@ -303,7 +319,7 @@ async def read_trips(
                     **{key: entry[key] for key in DAY_KEYS},
                     "outfit": outfit_pieces,
                     "relaxed": entry.get("relaxed") or {},
-                    "gaps": entry.get("gaps") or [],
+                    "gaps": day_gaps(entry, outfit),
                 }
             )
         bodies.append(
@@ -423,7 +439,7 @@ def create_closet_trips_router(
             fields.name,
             fields.starts_on,
             fields.ends_on,
-            None if fields.days is None else [d.model_dump() for d in fields.days],
+            fields.days,
             fields.laundry_every,
         )
         trip = ClosetTrip(id=uuid.uuid4(), swaps={}, checked=[], **values)
@@ -500,7 +516,11 @@ def create_closet_trips_router(
                 raise _unprocessable(
                     "That piece is not active or does not fit that day and slot"
                 )
-            swaps.setdefault(day, {})[slot] = str(key)
+            if (entry.get("outfit") or {}).get(slot) == str(key):
+                # The plan's own piece: no swap to keep.
+                swaps.get(day, {}).pop(slot, None)
+            else:
+                swaps.setdefault(day, {})[slot] = str(key)
         trip.swaps = {iso: slots for iso, slots in swaps.items() if slots}
         await session.commit()
         await session.refresh(trip)
@@ -523,7 +543,11 @@ def create_closet_trips_router(
         if not isinstance(checked, bool):
             raise _unprocessable("Checked is true or false")
         gid = str(key)
-        if gid not in _packed_set(trip):
+        # An untick is allowed for any tick on file, even a piece a swap has
+        # taken off the list; a tick needs the list.
+        if gid not in _packed_set(trip) and (
+            checked is not False or gid not in (trip.checked or [])
+        ):
             raise _unprocessable("That piece is not on the packing list")
         ticks = list(trip.checked or [])
         if checked and gid not in ticks:
@@ -548,9 +572,7 @@ def create_closet_trips_router(
             fields.name if "name" in given else trip.name,
             fields.starts_on if "starts_on" in given else trip.starts_on.isoformat(),
             fields.ends_on if "ends_on" in given else trip.ends_on.isoformat(),
-            [d.model_dump() for d in fields.days or []]
-            if "days" in given
-            else trip.days,
+            fields.days if "days" in given else trip.days,
             fields.laundry_every if "laundry_every" in given else trip.laundry_every,
         )
         for column, value in values.items():

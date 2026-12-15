@@ -247,7 +247,8 @@ app.include_router(
 app.include_router(create_closet_insights_router(session_factory))
 # Saved looks: list, save, edit and delete (#835); no model call.
 app.include_router(create_closet_looks_router(session_factory))
-# Saved trips: CRUD (#846); no model call, writes only closet_trips.
+# Saved trips: CRUD, plan, swap and check (#846); no model call, writes only
+# closet_trips.
 app.include_router(create_closet_trips_router(session_factory))
 # Fit check: a product link against the closet (#842); one photo tag call per
 # check, built per call, nothing written.

@@ -164,6 +164,8 @@ async def test_a_single_day_trip_and_the_31_day_limit(sessionmaker_for_test):
         ({"starts_on": None}, "A trip needs start date"),
         ({"ends_on": None}, "A trip needs end date"),
         ({"starts_on": "soon"}, "The start date is a date like 2026-01-31"),
+        ({"starts_on": "2027-W01-1"}, "The start date is a date like 2026-01-31"),
+        ({"starts_on": "20270301"}, "The start date is a date like 2026-01-31"),
         ({"ends_on": 20270303}, "The end date is a date like 2026-01-31"),
         ({"ends_on": "2027-02-28"}, "A trip cannot end before it starts"),
         ({"days": None}, "A trip needs its days"),
@@ -198,6 +200,20 @@ async def test_the_days_must_match_the_dates(sessionmaker_for_test):
             response = await client.post(URL, json=body(days=days))
             assert response.status_code == 422, days
             assert response.json()["detail"] == plain
+
+
+@pytest.mark.parametrize("days", ["2027-03-01", {"day": "2027-03-01"}, 7, [1, 2, 3]])
+async def test_days_that_are_not_a_list_of_objects_are_a_plain_422(
+    sessionmaker_for_test, days
+):
+    plain = "The days are a list of objects, one per date"
+    async with client_for(sessionmaker_for_test) as client:
+        created = await client.post(URL, json=body(days=days))
+        trip = await make(client)
+        patched = await client.patch(f"{URL}/{trip['id']}", json={"days": days})
+    for response in (created, patched):
+        assert response.status_code == 422, days
+        assert response.json()["detail"] == plain
 
 
 @pytest.mark.parametrize(

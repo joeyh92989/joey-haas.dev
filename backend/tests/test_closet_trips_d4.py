@@ -1,19 +1,21 @@
 """Saved trips never touch home history (#846, D4): create, plan, re-plan, swap,
-check and patch change `closet_trips` only. Snapshots of every other closet
-table are equal before and after, no garment becomes `packed`, and the route
-module imports none of the plan writers."""
+check and patch change `closet_trips` only. A snapshot of every table but
+`closet_trips` and `alembic_version` is equal before and after, no garment
+becomes `packed`, and the route module imports none of the plan writers."""
 
 from __future__ import annotations
 
 import ast
+import hashlib
 from datetime import date
 from pathlib import Path
 
 import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
 import closet_trips_routes
 from models import (
+    Base,
     ClosetSetting,
     Garment,
     GarmentDecision,
@@ -30,27 +32,28 @@ from tests.test_closet_trips_plan import closet, garment, plan_url
 
 pytestmark = pytest.mark.asyncio
 
-TABLES = (
-    OutfitPlan,
-    Wear,
-    Outfit,
-    OutfitGarment,
-    Garment,
-    GarmentDecision,
-    ClosetSetting,
-)
+# The tables a trip route may write; everything else in the schema is snapshotted.
+EXEMPT = {"closet_trips", "alembic_version"}
 
 
-async def snapshot(factory) -> dict[str, list[dict]]:
+async def snapshot(factory) -> dict[str, tuple[int, str]]:
+    """Per table: row count and a hash of every row's text, ordered by primary
+    key. Covers every table in the metadata, so a write anywhere is caught."""
     out = {}
     async with factory() as session:
-        for model in TABLES:
-            columns = [c.key for c in inspect(model).mapper.column_attrs]
-            rows = await session.scalars(select(model))
-            out[model.__tablename__] = sorted(
-                ({c: repr(getattr(row, c)) for c in columns} for row in rows.unique()),
-                key=repr,
-            )
+        for table in Base.metadata.sorted_tables:
+            if table.name in EXEMPT:
+                continue
+            order = list(table.primary_key.columns) or list(table.columns)
+            rows = (
+                await session.execute(
+                    select(*table.columns).order_by(*order)  # type: ignore[arg-type]
+                )
+            ).all()
+            digest = hashlib.sha256(
+                "\n".join(repr(tuple(r)) for r in rows).encode()
+            ).hexdigest()
+            out[table.name] = (len(rows), digest)
     return out
 
 
@@ -100,11 +103,16 @@ async def test_trip_routes_leave_home_history_untouched(sessionmaker_for_test):
     ids = await closet(sessionmaker_for_test, tops=3)
     await seed_history(sessionmaker_for_test, ids)
     before = await snapshot(sessionmaker_for_test)
-    assert before["outfit_plans"] and before["wears"] and before["garment_decisions"]
+    for table in ("outfit_plans", "wears", "garment_decisions", "garments"):
+        assert before[table][0] > 0, table
+    assert "closet_trips" not in before and "alembic_version" not in before
     async with client_for(sessionmaker_for_test) as client:
         trip = await make(client, count=3)
-        planned = (await client.post(plan_url(trip))).json()
-        await client.post(plan_url(trip))
+        first = await client.post(plan_url(trip))
+        assert first.status_code == 200, first.text
+        planned = first.json()
+        again = await client.post(plan_url(trip))
+        assert again.status_code == 200, again.text
         top = next(
             p["id"] for p in planned["day_plans"][0]["outfit"] if p["slot"] == "top"
         )
@@ -121,7 +129,10 @@ async def test_trip_routes_leave_home_history_untouched(sessionmaker_for_test):
         assert r.status_code == 200, r.text
         r = await client.patch(f"{URL}/{trip['id']}", json={"name": "Test renamed"})
         assert r.status_code == 200, r.text
-        await client.post(plan_url(trip))
+        replan = await client.post(plan_url(trip))
+        assert replan.status_code == 200, replan.text
+        gone = await client.delete(f"{URL}/{trip['id']}")
+        assert gone.status_code == 204, gone.text
     assert await snapshot(sessionmaker_for_test) == before
 
 
@@ -136,7 +147,10 @@ async def test_a_plan_never_marks_or_changes_a_garment(sessionmaker_for_test):
     before = await statuses()
     async with client_for(sessionmaker_for_test) as client:
         trip = await make(client, count=3)
-        await client.post(plan_url(trip))
+        response = await client.post(plan_url(trip))
+        assert response.status_code == 200, response.text
+        read = response.json()
+        assert read["planned"] is True and read["packing"]
     after = await statuses()
     assert after == before
     assert GarmentStatus.PACKED not in after.values()

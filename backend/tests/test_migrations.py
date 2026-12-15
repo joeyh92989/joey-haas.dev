@@ -3678,7 +3678,8 @@ async def test_0046_cycle_adds_closet_trips_and_its_rules(clean_database):
         await connection.execute(
             text(
                 "INSERT INTO closet_trips (id, name, starts_on, ends_on, days) "
-                "VALUES (gen_random_uuid(), 'Denver', '2026-12-20', '2026-12-20', '[]')"
+                "VALUES (gen_random_uuid(), 'Test trip', '2027-03-01', "
+                "'2027-03-01', '[]')"
             )
         )
         row = (
@@ -3694,8 +3695,8 @@ async def test_0046_cycle_adds_closet_trips_and_its_rules(clean_database):
                 await connection.execute(
                     text(
                         "INSERT INTO closet_trips (id, name, starts_on, ends_on, days) "
-                        "VALUES (gen_random_uuid(), 'Bad', '2026-12-21', "
-                        "'2026-12-20', '[]')"
+                        "VALUES (gen_random_uuid(), 'Bad', '2027-03-02', "
+                        "'2027-03-01', '[]')"
                     )
                 )
         # A laundry interval under 1 is refused.
@@ -3705,8 +3706,8 @@ async def test_0046_cycle_adds_closet_trips_and_its_rules(clean_database):
                     text(
                         "INSERT INTO closet_trips "
                         "(id, name, starts_on, ends_on, days, laundry_every) "
-                        "VALUES (gen_random_uuid(), 'Bad', '2026-12-20', "
-                        "'2026-12-21', '[]', 0)"
+                        "VALUES (gen_random_uuid(), 'Bad', '2027-03-01', "
+                        "'2027-03-02', '[]', 0)"
                     )
                 )
         await connection.execute(text("DELETE FROM closet_trips"))

@@ -101,9 +101,11 @@ async def test_swap_null_clears_and_is_idempotent(sessionmaker_for_test):
 
 async def test_clearing_one_slot_keeps_the_days_other_swaps(sessionmaker_for_test):
     ids = await closet(sessionmaker_for_test, tops=2)
-    mid = await garment(sessionmaker_for_test, "mid", "Test other sweater")
+    spare_mid = await garment(sessionmaker_for_test, "mid", "Test other sweater")
     async with client_for(sessionmaker_for_test) as client:
         trip, first = await planned(client)
+        # Not the plan's own sweater, or the swap would store nothing.
+        mid = spare_mid if worn(first, 0, "mid") == ids["mid"] else ids["mid"]
         new = await spare_top(sessionmaker_for_test, ids, first)
         for slot, gid in (("top", new), ("mid", mid)):
             r = await client.put(
@@ -257,6 +259,56 @@ async def test_a_tick_on_a_swapped_out_piece_is_hidden_then_returns(
     assert back["checked_count"] == 1
     item = next(i for g in back["packing"] for i in g["items"] if i["id"] == old)
     assert item["checked"] is True
+
+
+async def test_a_swap_to_the_plans_own_piece_stores_nothing(sessionmaker_for_test):
+    ids = await closet(sessionmaker_for_test, tops=2)
+    async with client_for(sessionmaker_for_test) as client:
+        trip, first = await planned(client)
+        own = worn(first, 0, "top")
+        new = await spare_top(sessionmaker_for_test, ids, first)
+        await client.put(
+            swaps_url(trip), json={"day": DAY, "slot": "top", "garment_id": new}
+        )
+        response = await client.put(
+            swaps_url(trip), json={"day": DAY, "slot": "top", "garment_id": own}
+        )
+        assert response.status_code == 200, response.text
+        read = response.json()
+    top = next(p for p in read["day_plans"][0]["outfit"] if p["slot"] == "top")
+    assert top["id"] == own and top["swapped"] is False
+    assert (await row_of(sessionmaker_for_test, trip["id"])).swaps == {}
+
+
+async def test_unticking_a_swapped_out_piece_is_allowed_but_ticking_is_not(
+    sessionmaker_for_test,
+):
+    ids = await closet(sessionmaker_for_test, tops=2)
+    async with client_for(sessionmaker_for_test) as client:
+        trip, first = await planned(client)
+        old = worn(first, 0, "top")
+        new = await spare_top(sessionmaker_for_test, ids, first)
+        await client.put(checked_url(trip), json={"garment_id": old, "checked": True})
+        await client.put(
+            swaps_url(trip), json={"day": DAY, "slot": "top", "garment_id": new}
+        )
+        assert old not in listed(
+            (await client.get(f"{URL}/{trip['id']}")).json(), "top"
+        )
+        tick = await client.put(
+            checked_url(trip), json={"garment_id": old, "checked": True}
+        )
+        assert tick.status_code == 422
+        untick = await client.put(
+            checked_url(trip), json={"garment_id": old, "checked": False}
+        )
+        assert untick.status_code == 200, untick.text
+        assert (await row_of(sessionmaker_for_test, trip["id"])).checked == []
+        # Unticking a piece never ticked and off the list is still refused.
+        never = await client.put(
+            checked_url(trip), json={"garment_id": str(uuid.uuid4()), "checked": False}
+        )
+        assert never.status_code == 422
 
 
 async def test_two_checks_at_once_both_land(sessionmaker_for_test):

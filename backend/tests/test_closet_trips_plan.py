@@ -120,6 +120,29 @@ async def test_a_gap_day_is_reported(sessionmaker_for_test):
     assert [d["gaps"] for d in read["day_plans"]] == [["shoes"], ["shoes"]]
 
 
+async def test_a_swap_that_fills_a_gap_slot_removes_the_gap(sessionmaker_for_test):
+    await garment(sessionmaker_for_test, "bottom", "Test bottom")
+    await garment(sessionmaker_for_test, "top", "Test top")
+    await garment(sessionmaker_for_test, "mid", "Test sweater")
+    async with client_for(sessionmaker_for_test) as client:
+        trip = await make(client, count=2)
+        gappy = (await client.post(plan_url(trip))).json()
+        assert gappy["gap_count"] == 2
+        # Shoes arrive after the plan; swapping them into day one fills the gap.
+        shoes = await garment(sessionmaker_for_test, "shoes", "Test shoes")
+        response = await client.put(
+            f"{URL}/{trip['id']}/swaps",
+            json={"day": "2027-03-01", "slot": "shoes", "garment_id": shoes},
+        )
+        assert response.status_code == 200, response.text
+        read = response.json()
+        assert (await client.get(f"{URL}/{trip['id']}")).json() == read
+        listing = (await client.get(URL)).json()
+    assert [d["gaps"] for d in read["day_plans"]] == [[], ["shoes"]]
+    assert read["gap_count"] == 1
+    assert listing[0]["gap_count"] == 1
+
+
 async def test_a_trip_with_no_garments_plans_with_gaps(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
         trip = await make(client, count=2)
@@ -256,28 +279,38 @@ async def test_stale_after_patch_then_clear_after_replan(sessionmaker_for_test):
 
 
 async def test_the_effective_outfit_applies_swaps(sessionmaker_for_test):
-    ids = await closet(sessionmaker_for_test)
-    extra = await garment(sessionmaker_for_test, "accessory", "Test belt")
+    ids = await closet(sessionmaker_for_test, tops=2)
     async with client_for(sessionmaker_for_test) as client:
         trip = await make(client, count=2)
-        await client.post(plan_url(trip))
+        first = (await client.post(plan_url(trip))).json()
+        planned = next(
+            p["id"] for p in first["day_plans"][1]["outfit"] if p["slot"] == "top"
+        )
+        extra = next(i for k, i in ids.items() if k.startswith("top") and i != planned)
+        swapped = await client.put(
+            f"{URL}/{trip['id']}/swaps",
+            json={"day": "2027-03-02", "slot": "top", "garment_id": extra},
+        )
+        assert swapped.status_code == 200, swapped.text
+        ticked = await client.put(
+            f"{URL}/{trip['id']}/checked", json={"garment_id": extra, "checked": True}
+        )
+        assert ticked.status_code == 200, ticked.text
+        # A swap on a day outside the plan is ignored by the read.
         await set_row(
             sessionmaker_for_test,
             trip["id"],
             swaps={
-                "2027-03-02": {"accessory": extra},
+                "2027-03-02": {"top": extra},
                 "2027-04-01": {"top": ids["top0"]},
             },
-            checked=[extra],
         )
         read = (await client.get(f"{URL}/{trip['id']}")).json()
-    second = read["day_plans"][1]["outfit"]
-    assert [p["slot"] for p in second][-1] == "accessory"
-    assert second[-1]["id"] == extra and second[-1]["swapped"] is True
-    belt = next(g for g in read["packing"] if g["slot"] == "accessory")["items"]
-    assert [(i["id"], i["days"], i["checked"]) for i in belt] == [
-        (extra, ["2027-03-02"], True)
-    ]
+    second = {p["slot"]: p for p in read["day_plans"][1]["outfit"]}
+    assert second["top"]["id"] == extra and second["top"]["swapped"] is True
+    tops = next(g for g in read["packing"] if g["slot"] == "top")["items"]
+    mine = next(i for i in tops if i["id"] == extra)
+    assert "2027-03-02" in mine["days"] and mine["checked"] is True
     assert read["checked_count"] == 1
 
 
@@ -370,3 +403,33 @@ async def test_plan_never_marks_a_garment_packed(sessionmaker_for_test):
         statuses = {g.status for g in await session.scalars(select(Garment))}
     assert statuses == {GarmentStatus.ACTIVE}
     assert date(2027, 3, 1)  # the plan ran on the trip's start date
+
+
+async def test_replan_drops_a_swap_whose_piece_no_longer_fits_the_day(
+    sessionmaker_for_test,
+):
+    ids = await closet(sessionmaker_for_test)
+    spare = await garment(sessionmaker_for_test, "mid", "Test spare sweater")
+    async with client_for(sessionmaker_for_test) as client:
+        trip = await make(client, count=2)
+        first = (await client.post(plan_url(trip))).json()
+        planned = next(
+            p["id"] for p in first["day_plans"][0]["outfit"] if p["slot"] == "mid"
+        )
+        other = spare if planned == ids["mid"] else ids["mid"]
+        swapped = await client.put(
+            f"{URL}/{trip['id']}/swaps",
+            json={"day": "2027-03-01", "slot": "mid", "garment_id": other},
+        )
+        assert swapped.status_code == 200, swapped.text
+        assert (await row_of(sessionmaker_for_test, trip["id"])).swaps == {
+            "2027-03-01": {"mid": other}
+        }
+        # A hot first day: the sweater leaves its pool, though it is still active.
+        days = [{**trip["days"][0], "low": 95, "high": 105}, trip["days"][1]]
+        patched = await client.patch(f"{URL}/{trip['id']}", json={"days": days})
+        assert patched.status_code == 200, patched.text
+        read = (await client.post(plan_url(trip))).json()
+    assert (await row_of(sessionmaker_for_test, trip["id"])).swaps == {}
+    assert all(p["swapped"] is False for d in read["day_plans"] for p in d["outfit"])
+    assert "mid" not in {p["slot"] for p in read["day_plans"][0]["outfit"]}

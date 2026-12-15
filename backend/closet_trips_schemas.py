@@ -1,10 +1,10 @@
 """Bodies of the saved-trips routes (`closet_trips_routes.py`, #846).
 
 The write bodies take loose types and the router checks them, so every refusal
-is a 422 with a plain message rather than a pydantic location list. `TripPatch`
-tells an absent field from an explicit null with `model_fields_set`. The
-response models for the packing list and the day plans are defined here so the
-plan route (a later task) only fills them."""
+is a 422 with a plain message rather than a pydantic location list (`days` is
+loose too, and `clean_days` checks its shape). `TripPatch` tells an absent
+field from an explicit null with `model_fields_set`. The response models
+cover the packing list and the day plans the plan route fills."""
 
 from __future__ import annotations
 
@@ -15,20 +15,11 @@ from typing import Any
 from pydantic import BaseModel
 
 
-class TripDayIn(BaseModel):
-    """Loose: the router checks every field, so a bad one is a plain message."""
-
-    day: Any = None
-    occasion: Any = None
-    low: Any = None
-    high: Any = None
-
-
 class TripIn(BaseModel):
     name: Any = None
     starts_on: Any = None
     ends_on: Any = None
-    days: list[TripDayIn] | None = None
+    days: Any = None
     laundry_every: Any = None
 
 
@@ -39,7 +30,7 @@ class TripPatch(BaseModel):
     name: Any = None
     starts_on: Any = None
     ends_on: Any = None
-    days: list[TripDayIn] | None = None
+    days: Any = None
     laundry_every: Any = None
 
 
