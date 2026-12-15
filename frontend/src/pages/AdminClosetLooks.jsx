@@ -80,7 +80,7 @@ function LookRow({ look, onApply, onEdit }) {
  * every outcome is one status line, with a link to the day an apply landed on.
  */
 export default function AdminClosetLooks() {
-  const read = useLiveRead(() => loadLooks(), [])
+  const read = useLiveRead((signal) => loadLooks({ signal }), ['looks'])
   const [sheet, setSheet] = useState({ kind: null, look: null })
   const [status, setStatus] = useState(null)
   const statusRef = useRef(null)

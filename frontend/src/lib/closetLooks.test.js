@@ -161,7 +161,16 @@ describe('writes', () => {
     expect(await applyLook('2026-12-16', ID)).toMatchObject({ busy: true })
 
     stub(reply(404, { detail: 'No plan for that day' }))
-    expect(await applyLook('2026-12-16', ID)).toMatchObject({ missing: true })
+    expect(await applyLook('2026-12-16', ID)).toMatchObject({
+      missing: true,
+      lookGone: false,
+    })
+
+    stub(reply(404, { detail: 'No such look' }))
+    expect(await applyLook('2026-12-16', ID)).toMatchObject({
+      missing: false,
+      lookGone: true,
+    })
   })
 })
 
@@ -217,7 +226,7 @@ describe('pieces', () => {
     }
     expect(unavailable(look).map((g) => g.slot)).toEqual(['outer', 'accessory'])
     expect(unavailableReason(look)).toBe(
-      'Can’t be applied: the Charcoal overcoat is packed and the Olive cap is gone.',
+      'Can’t be applied: Charcoal overcoat (packed), Olive cap (gone).',
     )
     expect(
       unavailableReason({

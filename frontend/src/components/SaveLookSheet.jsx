@@ -31,6 +31,8 @@ const copy = adminCopy.closetLooks.sheet
  *   The outfit's pieces: today's lead, a day's lead, or what was worn.
  * @param {{occasion: string, bike: boolean}} props.entry The day's occasion
  *   and bike, which the form starts from.
+ * @param {number} [props.missing] Pieces a worn day names that the closet no
+ *   longer holds; the sheet says the look keeps only the rest.
  * @param {() => void} props.onClose Closes the sheet without saving.
  * @param {(look: object) => void} props.onSaved Called with the saved look.
  */
@@ -38,6 +40,7 @@ export default function SaveLookSheet({
   open,
   tiles,
   entry,
+  missing = 0,
   onClose,
   onSaved,
 }) {
@@ -54,6 +57,7 @@ export default function SaveLookSheet({
           titleId={titleId}
           tiles={tiles}
           entry={entry}
+          missing={missing}
           onClose={onClose}
           onSaved={onSaved}
         />
@@ -62,7 +66,7 @@ export default function SaveLookSheet({
   )
 }
 
-function SaveBody({ titleId, tiles, entry, onClose, onSaved }) {
+function SaveBody({ titleId, tiles, entry, missing, onClose, onSaved }) {
   const [value, setValue] = useState(() => ({
     name: defaultName(entry),
     occasion: entry.occasion ?? null,
@@ -114,6 +118,9 @@ function SaveBody({ titleId, tiles, entry, onClose, onSaved }) {
         nameError={nameError}
       />
       <p className="muted m-0 font-mono text-xs">{copy.keeps(tiles.length)}</p>
+      {missing > 0 && (
+        <p className="muted m-0 text-sm">{copy.wornMissing(missing)}</p>
+      )}
       {block && <p className="m-0 text-sm">{block}</p>}
       {error && (
         <p className="admin-error" role="alert">

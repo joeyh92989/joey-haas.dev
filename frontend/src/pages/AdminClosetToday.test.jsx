@@ -2208,6 +2208,14 @@ describe('Save this look (#836)', () => {
     expect(
       within(card()).getByRole('button', { name: lookCopy.savedTo }),
     ).toBeDisabled()
+    // The opener is disabled now: focus lands on the status line.
+    await waitFor(() =>
+      expect(
+        screen
+          .getByText(lookCopy.saved('Office'))
+          .closest('[data-look-status]'),
+      ).toHaveFocus(),
+    )
   })
 
   it('is offered on a worn outfit, saving the same pieces', async () => {
@@ -2236,6 +2244,8 @@ describe('Save this look (#836)', () => {
           worn: {
             id: 3,
             source: 'planned',
+            occasion: 'date',
+            bike: true,
             garments: [
               { slot: 'top', id: 't2' },
               { slot: 'bottom', id: 'b2' },
@@ -2253,6 +2263,10 @@ describe('Save this look (#836)', () => {
       name: lookCopy.sheet.saveTitle,
     })
     expect(within(dialog).getByText(/grey tee/)).toBeInTheDocument()
+    // The form starts from the worn outfit's own tags.
+    expect(within(dialog).getByLabelText(lookCopy.sheet.name)).toHaveValue(
+      'Date, by bike',
+    )
     await userEvent.click(
       within(dialog).getByRole('button', { name: lookCopy.sheet.saveAction }),
     )

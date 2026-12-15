@@ -518,6 +518,7 @@ function OutfitCard({
       <p
         className={lookStatus ? `m-0 ${ROW_STATUS_LINE}` : 'sr-only'}
         role="status"
+        tabIndex={-1}
         data-look-status
       >
         {lookStatus && (
@@ -1273,11 +1274,21 @@ export default function AdminClosetToday() {
             <SaveLookSheet
               open={lookOpen}
               tiles={lookTiles}
-              entry={choice}
+              entry={
+                wornState === 'other'
+                  ? { occasion: worn.occasion, bike: worn.bike }
+                  : choice
+              }
               onClose={() => setLookOpen(false)}
               onSaved={(look) => {
                 setLookOpen(false)
                 setLookSaved({ key: lookKey, name: look.name })
+                // The opener is disabled or replaced now, so the status line
+                // takes the focus and says what happened.
+                setTimeout(
+                  () => document.querySelector('[data-look-status]')?.focus(),
+                  0,
+                )
               }}
             />
           )}

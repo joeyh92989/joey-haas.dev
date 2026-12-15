@@ -667,7 +667,7 @@ for (const size of [WIDTHS[1], WIDTHS[2]]) {
     await expect(apply).toHaveAttribute('aria-disabled', 'true')
     await expect(page.getByText(/Wool overcoat \(packed\)/)).toBeVisible()
     await expect(
-      page.getByText(/the Wool overcoat is packed and the Olive boots is gone/),
+      page.getByText(/Wool overcoat \(packed\), Olive boots \(gone\)/),
     ).toBeVisible()
   })
 

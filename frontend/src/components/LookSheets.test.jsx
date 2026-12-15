@@ -145,6 +145,11 @@ describe('SaveLookSheet', () => {
     expect(onSaved.mock.calls[0][0]).toMatchObject({ name: 'Rainy day' })
   })
 
+  it('notes pieces the closet no longer holds from a worn day', () => {
+    mount({ missing: 2 })
+    expect(screen.getByText(sheet.wornMissing(2))).toBeInTheDocument()
+  })
+
   it('asks for a name and sends nothing when it is empty', async () => {
     const calls = stub({})
     mount()
@@ -454,8 +459,61 @@ describe('ApplyLookSheet', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Today/ }))
     await press(sheet.applyTo('today'))
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      sheet.applyRejected('The shoes are in the wash'),
+      'The look was not applied. The shoes are in the wash.',
     )
+  })
+
+  it('says the look is gone on a 404 "No such look", not that the day has no plan', async () => {
+    stub({
+      ...WEEKS,
+      'POST /api/closet/plans/2026-12-15/look': () =>
+        json({ detail: 'No such look' }, 404),
+    })
+    mount()
+    await userEvent.click(await screen.findByRole('button', { name: /^Today/ }))
+    await press(sheet.applyTo('today'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(sheet.gone)
+  })
+
+  it('says a day has no plan on any other 404', async () => {
+    stub({
+      ...WEEKS,
+      'POST /api/closet/plans/2026-12-15/look': () =>
+        json({ detail: 'No plan for that day' }, 404),
+    })
+    mount()
+    await userEvent.click(await screen.findByRole('button', { name: /^Today/ }))
+    await press(sheet.applyTo('today'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(sheet.noPlan)
+  })
+
+  it('reads aloud the state word without its glyph', async () => {
+    stub(WEEKS)
+    mount()
+    const pinned = await screen.findByRole('button', { name: /Dec 16/ })
+    const glyph = within(pinned).getByText('◆')
+    expect(glyph).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('explains the wash when a piece of the look is in the wash', async () => {
+    stub(WEEKS)
+    const washed = {
+      ...LOOK,
+      garments: [
+        piece('top', 'Test oxford shirt', { in_wash: true }),
+        ...LOOK.garments.slice(1),
+      ],
+    }
+    mount({ look: washed })
+    await screen.findByRole('button', { name: /^Today/ })
+    expect(screen.getByText(sheet.washNote)).toBeInTheDocument()
+  })
+
+  it('has no wash note when nothing is in the wash', async () => {
+    stub(WEEKS)
+    mount()
+    await screen.findByRole('button', { name: /^Today/ })
+    expect(screen.queryByText(sheet.washNote)).toBeNull()
   })
 
   it('says so when the days cannot be read', async () => {

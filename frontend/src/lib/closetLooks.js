@@ -120,7 +120,8 @@ export async function deleteLook(id) {
 
 /**
  * `POST /api/closet/plans/{day}/look`: put a look on a planned day and pin it.
- * `busy` is the 409 while the planner runs, `missing` the 404, and `moved`
+ * `busy` is the 409 while the planner runs, `missing` the 404 for a day with
+ * no plan, `lookGone` the 404 for a look that was deleted, and `moved`
  * the later days the follow-on check planned again.
  *
  * @param {string} day 'YYYY-MM-DD'
@@ -137,7 +138,8 @@ export async function applyLook(day, lookId) {
   return {
     ...rest,
     busy: rest.status === 409 && rest.detail !== 'That outfit was worn',
-    missing: rest.status === 404,
+    lookGone: rest.status === 404 && rest.detail === 'No such look',
+    missing: rest.status === 404 && rest.detail !== 'No such look',
     moved: Array.isArray(body?.moved) ? body.moved : [],
   }
 }
@@ -251,13 +253,13 @@ function joined(/** @type {string[]} */ items) {
 export function unavailableReason(look) {
   const out = unavailable(look)
   const whys = /** @type {Record<string, string>} */ (copy.why)
-  const parts = out.map((piece) => `the ${piece.name} ${whys[whyKey(piece)]}`)
+  const parts = out.map((piece) => `${piece.name} (${whys[whyKey(piece)]})`)
   const lacking = missingCore(look.garments)
   if (out.length === 0 && lacking.length === 0) return ''
   const lost = lacking.length
     ? [`it has ${joined(lacking.map((slot) => `no ${slot}`))}`]
     : []
-  return copy.cannotApply(joined([...parts, ...lost]))
+  return copy.cannotApply([...parts, ...lost].join(', '))
 }
 
 /**

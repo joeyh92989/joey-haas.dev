@@ -818,13 +818,13 @@ export const adminCopy = {
       untagged: 'Not tagged yet',
       moved: 'In another slot now',
     },
-    // Why a look cannot be applied: each piece, then its state.
+    // Why a look cannot be applied: each piece with its state in brackets.
     why: {
-      packed: 'is packed',
-      listed: 'is listed for sale',
-      gone: 'is gone',
-      untagged: 'is not tagged yet',
-      moved: 'is in another slot now',
+      packed: 'packed',
+      listed: 'listed for sale',
+      gone: 'gone',
+      untagged: 'not tagged yet',
+      moved: 'in another slot now',
     },
     cannotApply: (list) => `Can’t be applied: ${list}.`,
     inWash: 'In the wash',
@@ -893,14 +893,24 @@ export const adminCopy = {
       noPlan: 'That day has no plan any more. Choose another day.',
       applyRejected: (detail) =>
         detail
-          ? `The look was not applied: ${detail}.`
+          ? `The look was not applied. ${detail}${/[.!?]$/.test(detail) ? '' : '.'}`
           : 'The look was not applied.',
+      washNote:
+        'A piece in the wash can only go on a day where it is the Build-around piece.',
+      wornMissing: (n) =>
+        `${n} ${n === 1 ? 'piece' : 'pieces'} worn on this day ${n === 1 ? 'is' : 'are'} no longer in the closet, so the look keeps only the rest.`,
       applyFailed: 'Could not apply. Try again.',
+      stateGlyph: {
+        projected: '◇ ',
+        pinned: '◆ ',
+        worn: '✓ ',
+        none: '○ ',
+      },
       stateWord: {
-        projected: '◇ Projected',
-        pinned: '◆ Pinned',
-        worn: '✓ Worn',
-        none: '○ Not planned',
+        projected: 'Projected',
+        pinned: 'Pinned',
+        worn: 'Worn',
+        none: 'Not planned',
       },
     },
   },

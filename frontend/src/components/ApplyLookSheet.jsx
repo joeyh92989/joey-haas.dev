@@ -66,7 +66,10 @@ export default function ApplyLookSheet({ open, look, onClose, onApplied }) {
 
 function ApplyBody({ titleId, look, onClose, onApplied }) {
   const labelId = useId()
-  const daysRead = useLiveRead(() => loadApplyDays(), [])
+  const daysRead = useLiveRead(
+    (signal) => loadApplyDays({ signal }),
+    ['apply-days'],
+  )
   const [picked, setPicked] = useState(null)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState(null)
@@ -93,6 +96,7 @@ function ApplyBody({ titleId, look, onClose, onApplied }) {
     if (result.status === 409 && result.detail === 'That outfit was worn')
       setError(sheet.wornNow)
     else if (result.busy) setError(sheet.busy)
+    else if (result.lookGone) setError(sheet.gone)
     else if (result.missing) setError(sheet.noPlan)
     else if (result.status === 422) setError(sheet.applyRejected(result.detail))
     else setError(sheet.applyFailed)
@@ -111,6 +115,9 @@ function ApplyBody({ titleId, look, onClose, onApplied }) {
       <p id={labelId} className="muted m-0">
         {sheet.applyLine}
       </p>
+      {look.garments.some((g) => g.in_wash) && (
+        <p className="muted m-0">{sheet.washNote}</p>
+      )}
       {!days && !daysRead.failed && (
         <p className="muted m-0">{sheet.loadingDays}</p>
       )}
@@ -152,6 +159,7 @@ function ApplyBody({ titleId, look, onClose, onApplied }) {
                   <span className={WEEK_SRC}>{note(d)}</span>
                 </span>
                 <span className={WEEK_STATE} data-state={d.state}>
+                  <span aria-hidden="true">{sheet.stateGlyph[d.state]}</span>
                   {sheet.stateWord[d.state]}
                 </span>
               </button>

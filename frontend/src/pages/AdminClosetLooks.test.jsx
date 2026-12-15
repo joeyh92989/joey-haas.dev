@@ -139,13 +139,13 @@ describe('AdminClosetLooks', () => {
     })
     expect(apply).toHaveAttribute('aria-disabled', 'true')
     const reason =
-      'Can’t be applied: the Test wool overcoat is packed and the Test boots is gone.'
+      'Can’t be applied: Test wool overcoat (packed), Test boots (gone).'
     expect(apply).toHaveAccessibleDescription(reason)
     expect(screen.getByText(reason)).toBeInTheDocument()
     expect(
       screen.getByText(/Test wool overcoat \(packed\), Test knit/),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Test boots \(gone\)/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Test boots \(gone\)/)).toHaveLength(2)
     await userEvent.click(apply)
     expect(sheets.apply?.open).toBeFalsy()
   })
@@ -189,6 +189,36 @@ describe('AdminClosetLooks', () => {
       'href',
       '/admin/closet/week?day=2026-12-16',
     )
+  })
+
+  it('moves focus to the status line after an apply', async () => {
+    stub(() => [OFFICE])
+    mount()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Apply Test office look' }),
+    )
+    sheets.apply.onApplied({ day: '2026-12-15', today: true, text: 'Applied.' })
+    await waitFor(() => expect(screen.getByRole('status')).toHaveFocus())
+  })
+
+  it('shows a piece in the wash with Apply still on', async () => {
+    stub(() => [
+      {
+        ...OFFICE,
+        garments: [
+          piece('top', 'Test oxford shirt', { in_wash: true }),
+          ...OFFICE.garments.slice(1),
+        ],
+      },
+    ])
+    mount()
+    const apply = await screen.findByRole('button', {
+      name: 'Apply Test office look',
+    })
+    expect(apply).not.toHaveAttribute('aria-disabled')
+    expect(
+      screen.getByText(/Test oxford shirt \(in the wash\)/),
+    ).toBeInTheDocument()
   })
 
   it('links to Today when the look went on today', async () => {

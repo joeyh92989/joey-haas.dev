@@ -348,6 +348,7 @@ export default function WeekDayDetails({
           open={saveOpen}
           tiles={tiles}
           entry={entry}
+          missing={missingWorn(entry)}
           onClose={() => setSaveOpen(false)}
           onSaved={(look) => {
             setSaveOpen(false)
