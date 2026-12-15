@@ -62,7 +62,11 @@ export default function GarmentProductPanel({ garment, onPhoto, onAttached }) {
         },
       )
       if (!response.ok) {
-        setError(await errorMessage(response))
+        setError(
+          await errorMessage(response, {
+            conflictFallback: 'Couldn’t save the photo.',
+          }),
+        )
         return
       }
       onPhoto(await response.json())

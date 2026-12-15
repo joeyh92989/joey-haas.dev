@@ -306,6 +306,78 @@ describe('AdminComic', () => {
     expect(writes[0][1]).toContain('/api/items/abc/status')
   })
 
+  it('shows a status 422 detail', async () => {
+    stubApi({
+      fail: { '/status': { status: 422, detail: 'Not that status.' } },
+    })
+    renderPage()
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Status'),
+      'Reading',
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Not that status.',
+    )
+  })
+
+  it('shows its own words, not a string detail, when the status fails with a 500', async () => {
+    stubApi({
+      fail: { '/status': { status: 500, detail: 'Internal Server Error' } },
+    })
+    renderPage()
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Status'),
+      'Reading',
+    )
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Couldn’t change the status.')
+    expect(alert).not.toHaveTextContent('Internal Server Error')
+  })
+
+  it('shows a refresh 409 detail', async () => {
+    stubApi({
+      fail: {
+        '/refresh': {
+          status: 409,
+          detail: 'This comic is not linked to Comic Vine',
+        },
+      },
+    })
+    renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Refresh from Comic Vine' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This comic is not linked to Comic Vine',
+    )
+  })
+
+  it.each([
+    [429, 'Comic Vine throttled this request'],
+    [503, 'COMICVINE_API_KEY is not set'],
+    [502, 'Comic Vine said no'],
+  ])('shows a refresh %i detail', async (status, detail) => {
+    stubApi({ fail: { '/refresh': { status, detail } } })
+    renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Refresh from Comic Vine' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+  })
+
+  it('shows its own words, not a string detail, when the refresh fails with a 500', async () => {
+    stubApi({
+      fail: { '/refresh': { status: 500, detail: 'Internal Server Error' } },
+    })
+    renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Refresh from Comic Vine' }),
+    )
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Couldn’t refresh from Comic Vine.')
+    expect(alert).not.toHaveTextContent('Internal Server Error')
+  })
+
   it('has a Books panel in place of Editions, and writes no items.editions', async () => {
     const { writes } = stubApi()
     renderPage()

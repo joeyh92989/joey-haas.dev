@@ -182,7 +182,11 @@ function ClosetCard({ review, untagged, round, onFailure }) {
         return
       }
       if (!response.ok) {
-        setError(await errorMessage(response))
+        setError(
+          await errorMessage(response, {
+            conflictFallback: 'Couldn’t record it.',
+          }),
+        )
         return
       }
       setWorn((await response.json()).worn ?? null)

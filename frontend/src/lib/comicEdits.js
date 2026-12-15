@@ -27,7 +27,13 @@ async function patch(id, changes) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(changes),
   })
-  if (!response.ok) throw new Error(await errorMessage(response))
+  if (!response.ok) {
+    throw new Error(
+      await errorMessage(response, {
+        conflictFallback: 'Couldn’t save that change.',
+      }),
+    )
+  }
 }
 
 /**

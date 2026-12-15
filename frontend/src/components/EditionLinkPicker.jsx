@@ -96,7 +96,11 @@ export default function EditionLinkPicker({
         },
       )
       if (!response.ok) {
-        setError(await errorMessage(response))
+        setError(
+          await errorMessage(response, {
+            conflictFallback: 'Couldn’t link that volume.',
+          }),
+        )
         return
       }
       const body = await response.json()

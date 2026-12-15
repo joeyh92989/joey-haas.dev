@@ -216,7 +216,11 @@ function RegistryLine({ item, onAdopted }) {
         body: JSON.stringify({ edition_id: note.edition.id }),
       })
       if (!response.ok) {
-        setError(await errorMessage(response))
+        setError(
+          await errorMessage(response, {
+            conflictFallback: 'Couldn’t adopt that edition.',
+          }),
+        )
         return
       }
       onAdopted(await response.json())

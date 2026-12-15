@@ -15,7 +15,12 @@ const HIT = {
   year: 2012,
 }
 
-function stubApi({ search = [HIT], searchStatus = 200, putStatus = 200 } = {}) {
+function stubApi({
+  search = [HIT],
+  searchStatus = 200,
+  putStatus = 200,
+  putBody,
+} = {}) {
   const fetch = vi.fn(async (url, options = {}) => {
     if (options.method === 'PUT') {
       return {
@@ -24,7 +29,7 @@ function stubApi({ search = [HIT], searchStatus = 200, putStatus = 200 } = {}) {
         json: async () =>
           putStatus === 200
             ? { ...linked }
-            : { detail: 'Comic Vine has no such issue' },
+            : (putBody ?? { detail: 'Comic Vine has no such issue' }),
       }
     }
     return {
@@ -115,6 +120,37 @@ describe('EditionLinkPicker', () => {
       'Comic Vine has no such issue',
     )
     expect(onLinked).not.toHaveBeenCalled()
+  })
+
+  it('shows a 409 detail on the link, not the refresh wording', async () => {
+    stubApi({
+      putStatus: 409,
+      putBody: { detail: 'The volume changed meanwhile; reload it' },
+    })
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: /Link to Comic Vine/ }))
+    await user.type(screen.getByLabelText('Search Comic Vine'), 'saga')
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400)
+    })
+    await user.click(await screen.findByRole('button', { name: /Saga #1/ }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The volume changed meanwhile')
+    expect(alert).not.toHaveTextContent('A refresh is already running')
+  })
+
+  it('shows the link fallback when a 409 body has no string detail', async () => {
+    stubApi({ putStatus: 409, putBody: { detail: null } })
+    const { user } = setup()
+    await user.click(screen.getByRole('button', { name: /Link to Comic Vine/ }))
+    await user.type(screen.getByLabelText('Search Comic Vine'), 'saga')
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400)
+    })
+    await user.click(await screen.findByRole('button', { name: /Saga #1/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t link that volume.',
+    )
   })
 
   it('shows the detail when the search is refused', async () => {

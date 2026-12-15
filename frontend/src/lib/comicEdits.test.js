@@ -67,6 +67,23 @@ describe('setMark', () => {
   })
 })
 
+describe('patch 409s', () => {
+  it('throws the API’s detail on a 409, not the refresh wording', async () => {
+    stubApi(
+      {},
+      { ok: false, status: 409, body: { detail: 'Already on your shelf' } },
+    )
+    await expect(toggleSkip(ID, 4)).rejects.toThrow('Already on your shelf')
+  })
+
+  it('throws the fallback when the 409 body has no string detail', async () => {
+    stubApi({}, { ok: false, status: 409, body: { detail: null } })
+    await expect(toggleSkip(ID, 4)).rejects.toThrow(
+      'Couldn’t save that change.',
+    )
+  })
+})
+
 describe('toggleSkip', () => {
   it('adds a skip', async () => {
     const patches = stubApi({ issues_skipped: '3' })
