@@ -750,7 +750,7 @@ is_noindex() {
   curl -s -m 90 "$1" | grep -q 'name="robots" content="noindex"' && { echo meta; return 0; }
   return 1
 }
-for closet_path in /admin/closet /admin/closet/profile /admin/closet/history /admin/closet/today /admin/closet/week /admin/closet/review /admin/closet/trips /admin/closet/trips/new; do
+for closet_path in /admin /admin/closet /admin/closet/profile /admin/closet/history /admin/closet/today /admin/closet/week /admin/closet/review /admin/closet/trips /admin/closet/trips/new; do
   for form in "$closet_path" "$closet_path/"; do
     if noindex_via="$(is_noindex "$SITE_URL$form")"; then
       report_pass "GET $form is noindex" "$noindex_via"
