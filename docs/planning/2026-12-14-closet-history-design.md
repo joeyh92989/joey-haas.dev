@@ -1,7 +1,8 @@
 ---
 type: plan
-status: active
+status: done
 issue: 834
+pr: 1148
 epic: 808
 kind: feature (admin page, route)
 mode: auto
