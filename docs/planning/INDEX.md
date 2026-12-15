@@ -106,6 +106,7 @@
 |---|---|---|---|---|---|
 | 2026-12-14 | [Closet fit check: overlap and gap blocks (#843, epic #812)](2026-12-14-closet-fit-check-blocks-plan.md) | plan | done | #843 | #812 |
 | 2026-12-14 | [Closet fit check: fit-check route (#842, epic #812)](2026-12-14-closet-fit-check-route-plan.md) | plan | done | #842 | #812 |
+| 2026-12-14 | [Closet fit check: Paste a link in Match this (#844, epic #812)](2026-12-14-closet-fit-check-ui-plan.md) | plan | done | #844 | #812 |
 
 ### Epic #820
 

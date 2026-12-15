@@ -1,4 +1,4 @@
-import { btn } from './ui/button-looks.js'
+import { btn, chipBtn } from './ui/button-looks.js'
 import { FIELD_LOOK } from './ui/fieldClasses.js'
 import { GARMENT_NAME_TEXT, GARMENT_STAT } from './ui/garment-text.js'
 
@@ -116,7 +116,10 @@ export const TODAY_ALT_NAMES =
   'max-w-full overflow-hidden text-[0.875rem] text-ellipsis whitespace-nowrap'
 export const TODAY_ALT_REASON = 'text-[0.8125rem] text-muted-foreground'
 export const TODAY_FOOTNOTE = `${GARMENT_STAT} [&_p]:m-0`
-export const TODAY_SHEET_BODY = 'grid gap-3 p-4 [&_h2]:text-[1.125rem]'
+/** The sheet's body. The single column is `minmax(0, 1fr)` so a long product
+ *  title or link wraps instead of widening the sheet past the phone (#844). */
+export const TODAY_SHEET_BODY =
+  'grid grid-cols-[minmax(0,1fr)] gap-3 p-4 [&_h2]:text-[1.125rem]'
 /** A garment in the Match sheet's closet list: a button that looks like its
  *  tile, with the ring when focused. */
 export const TODAY_PICK =
@@ -454,3 +457,67 @@ export const INSIGHT_PAIR = 'grid min-w-0 gap-4 md:grid-cols-2'
 /** The big figure: the serif at 40px. */
 export const INSIGHT_FIGURE =
   'm-0 font-heading text-[2.5rem] leading-none font-medium tabular-nums'
+
+// ---- Fit check, in the Match this sheet (#844) ------------------------------
+
+/** The link form: label over the field and its button. */
+export const FIT_FORM = 'grid gap-2'
+export const FIT_FIELD_ROW = 'flex items-start gap-2'
+export const FIT_LABEL = 'text-[0.8125rem] font-medium text-foreground'
+/** A control held by a request in flight: it stays focusable and says so with
+ *  `aria-disabled`, so focus never jumps. */
+/** The fit check's alert: the message, then Try again beside or under it. */
+export const FIT_ALERT = 'flex flex-wrap items-center gap-2'
+export const FIT_BUSY =
+  'aria-disabled:cursor-default aria-disabled:opacity-55 aria-disabled:hover:brightness-100'
+/** The answer: one column that may shrink. */
+export const FIT_RESULT = 'grid grid-cols-[minmax(0,1fr)] gap-3'
+export const FIT_PROD =
+  'grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 min-[701px]:grid-cols-[4.5rem_minmax(0,1fr)]'
+export const FIT_THUMB =
+  'flex aspect-[4/5] items-center justify-center overflow-hidden rounded-md border border-border bg-muted text-center font-mono text-[0.75rem] leading-tight text-muted-foreground'
+export const FIT_PROD_TEXT = 'grid min-w-0 gap-1'
+export const FIT_PROD_TITLE =
+  'm-0 font-display text-[1.125rem] font-medium [overflow-wrap:anywhere]'
+export const FIT_JUDGED = 'm-0 text-[0.8125rem] leading-snug text-(--text-2)'
+/** The colour chips: the chip look, kept apart from the label above. */
+export const FIT_CHIPS = 'grid gap-1'
+export const FIT_CHIP_ROW = 'flex flex-wrap gap-2'
+export const FIT_CHIP = `${chipBtn} items-center aria-disabled:cursor-default aria-disabled:opacity-55 aria-disabled:aria-pressed:opacity-100`
+/** The swatch inside a colour chip. */
+export const FIT_DOT =
+  'mr-1 block aspect-[4/5] w-[0.8rem] shrink-0 rounded-[3px] border border-border'
+export const FIT_ASK = 'mt-1 mb-0 font-display text-[1.125rem] font-medium'
+/** The grouped verdict panel: several rows in one bordered group. The group
+ *  has no `overflow-hidden`, so a focus ring is never clipped. */
+export const FIT_VERDICT = 'rounded-md border border-border'
+export const FIT_ROW =
+  'border-t border-t-border border-l-[3px] first:rounded-t-md first:border-t-0 last:rounded-b-md'
+/** Exactly one side colour goes on a row: none, ok or warn. */
+export const FIT_ROW_NONE = 'border-l-transparent'
+export const FIT_ROW_OK = 'border-l-(--ok)'
+export const FIT_ROW_WARN = 'border-l-(--warn)'
+export const FIT_HEAD =
+  'flex min-h-11 w-full flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-3 text-left font-sans text-base leading-snug font-medium text-foreground'
+/** The head of a row that opens: a button with a ring outside it. */
+export const FIT_HEAD_BTN = `${FIT_HEAD} cursor-pointer bg-transparent [border:0] [font:inherit] focus-ring`
+export const FIT_CARET = 'w-[0.9rem] shrink-0 text-[0.8125rem] text-(--text-2)'
+export const FIT_BODY = 'grid gap-3 border-t border-t-border p-3'
+export const FIT_OCC =
+  'grid gap-2 border-t border-t-border pt-3 first:border-t-0 first:pt-0'
+export const FIT_OCC_NAME = 'm-0 text-[0.875rem] font-semibold text-foreground'
+export const FIT_TEXT = 'm-0 text-[0.875rem] leading-snug text-foreground'
+export const FIT_NAMES = 'text-[0.8125rem] leading-snug text-(--text-2)'
+export const FIT_OUTFIT = 'flex items-center gap-3'
+export const FIT_OWN =
+  'grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 border-t border-t-border pt-3 first:border-t-0 first:pt-0'
+export const FIT_OWN_PIC =
+  'flex aspect-square items-center justify-center overflow-hidden rounded-md border border-border'
+export const FIT_MATCH =
+  'grid gap-1 border-t border-t-border pt-3 first:border-t-0 first:pt-0'
+export const FIT_TAG = 'font-mono text-[0.75rem] font-normal text-(--text-2)'
+export const FIT_SKELETON = 'grid gap-2'
+export const FIT_SKELETON_BAR =
+  'block h-[0.9rem] rounded-[4px] bg-(--skeleton) motion-safe:animate-pulse'
+export const FIT_SKELETON_THUMB =
+  'block aspect-[4/5] rounded-md bg-(--skeleton) motion-safe:animate-pulse'

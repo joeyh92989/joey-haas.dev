@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import { unringed } from './focus-ring.js'
 import { mockCloset } from './closet-mocks.js'
+import { NO_PHOTO, URL0 } from '../src/testing/fitCheckFixture.js'
 
 // The Closet area (#535, slice 2): every route with filled data, at the four
 // review widths, in both themes. Desktop project only (viewport is set here).
@@ -107,6 +108,11 @@ for (const size of WIDTHS.filter((s) => [390, 1280].includes(s.width))) {
 // Sheets and revealed controls, opened first, then every control in them is
 // ringed. A sheet is the only thing on screen that takes focus, so it is the
 // scope; the revealed rows are in the page.
+async function checkLink(page) {
+  const sheet = page.getByRole('dialog')
+  await sheet.getByLabel('Product link').fill(URL0)
+  await sheet.getByRole('button', { name: 'Check it' }).click()
+}
 const never = async (page) => {
   await page
     .getByRole('button', { name: 'Never for Office, navy oxford' })
@@ -126,6 +132,18 @@ const STATES = [
         .first()
         .click()
       await expect(sheet.locator('.today-pick').first()).toBeVisible()
+    },
+  },
+  {
+    name: 'Match sheet, link',
+    route: '/admin/closet/today',
+    scope: 'dialog[open]',
+    prep: async (page) => {
+      await page.getByRole('button', { name: /^Match this/ }).click()
+      const sheet = page.getByRole('dialog')
+      await sheet.getByRole('button', { name: 'From a link' }).click()
+      await checkLink(page)
+      await expect(sheet.locator('[data-row]').first()).toBeVisible()
     },
   },
   {
@@ -1222,6 +1240,87 @@ for (const [theme, size] of THEMES.flatMap((t) =>
     await expect(page.getByRole('alert')).toBeVisible()
     expect(await axeFresh(page)).toEqual([])
   })
+}
+
+// Fit check (#844): Match this → From a link. The mocked route answers a read
+// for the first colour and a no_photo for the second.
+async function openLinkSheet(page, size, theme) {
+  await open(page, '/admin/closet/today', size, theme)
+  await page.getByRole('button', { name: /^Match this/ }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('button', { name: 'From a link' }).click()
+  await checkLink(page)
+  await expect(sheet.locator('[data-row]')).toHaveCount(3)
+  return sheet
+}
+
+for (const size of WIDTHS.filter((s) => [390, 1280].includes(s.width))) {
+  for (const theme of THEMES) {
+    test(`Match this from a link at ${size.width}px, ${theme}`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000)
+      const sheet = await openLinkSheet(page, size, theme)
+      const heads = sheet.locator('[data-row] button[aria-expanded]')
+      await expect(heads).toHaveCount(3)
+      for (let i = 0; i < 3; i++) {
+        await heads.nth(i).click()
+        await expect(heads.nth(i)).toHaveAttribute('aria-expanded', 'true')
+      }
+      // The no_photo colour: its message shows, the chips stay.
+      await sheet.getByRole('button', { name: 'Olive' }).click()
+      await expect(sheet.getByText(NO_PHOTO.message)).toBeVisible()
+      await expect(sheet.getByRole('button', { name: 'Sky' })).toBeVisible()
+      await expect(
+        sheet.getByRole('button', { name: 'Olive' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      await expect(sheet.locator('[data-row]')).toHaveCount(0)
+      // Back to a read, panels open for the checks.
+      await sheet.getByRole('button', { name: 'Sky' }).click()
+      await expect(sheet.locator('[data-row]')).toHaveCount(3)
+      const again = sheet.locator('[data-row] button[aria-expanded]')
+      for (let i = 0; i < 3; i++) await again.nth(i).click()
+
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
+      const widths = await page.evaluate(() => {
+        const dialog = document.querySelector('dialog[open]')
+        return dialog.scrollWidth - dialog.clientWidth
+      })
+      expect(widths).toBeLessThanOrEqual(0)
+
+      await page.mouse.move(1, 1)
+      await page.waitForTimeout(400)
+      const results = await new AxeBuilder({ page })
+        .include('dialog[open]')
+        .withTags(['wcag2a', 'wcag2aa'])
+        .analyze()
+      expect(
+        results.violations
+          .filter((v) => GATED.includes(v.impact))
+          .map(
+            (v) =>
+              `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+          ),
+      ).toEqual([])
+
+      if (size.width === 390) {
+        const short = await page.evaluate(() =>
+          [
+            ...document.querySelectorAll(
+              'dialog[open] :is(button, input[type=url], label:has(input[type=file]))',
+            ),
+          ]
+            .filter((el) => el.getBoundingClientRect().height > 0)
+            .filter((el) => el.getBoundingClientRect().height < 43.5)
+            .map(
+              (el) =>
+                `${el.tagName} "${el.textContent.trim().slice(0, 20)}" ${Math.round(el.getBoundingClientRect().height)}px`,
+            ),
+        )
+        expect(short).toEqual([])
+      }
+    })
+  }
 }
 
 // Review shots: set E2E_SHOT_DIR to save each Closet page at the four

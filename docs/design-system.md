@@ -427,6 +427,15 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
   value is an `aria-hidden` "–" with a visually hidden "does not apply". A
   table that scrolls sideways sits in a `role="region"` with a label and
   `tabindex="0"`, so a keyboard can reach it.
+- **A grouped verdict panel** (the fit check's "Should I buy this?", #844) is the
+  collapsed panel's variant for a few short answers read together: several
+  disclosures in one bordered group (`role="group"` named by the question above
+  it), each row an `h4` holding the same `button` (`aria-expanded`,
+  `aria-controls`, caret, title, mono summary) and shut on arrival. A 3px bar at
+  the start of a row is `--ok` for a plus and `--warn` for a warning, and the
+  title repeats the meaning in words, so colour never carries it alone. A row
+  with nothing to open is a static line with no button and no caret. The group
+  has no `overflow-hidden`, so the focus ring is never clipped.
 
 ## Experience timeline
 
