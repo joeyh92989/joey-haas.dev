@@ -104,6 +104,12 @@ only while its item is public. Admin routes stay keyed by id.
   sets `look.last_applied_on`, and runs `follow_on`. `lead.look_id` is a hint: `swap_plan`
   pops it when a piece changes and swapping back does not restore it, and it can dangle after
   the look is deleted; consumers must tolerate both. A look's occasion and bike are tags, not limits.
+  **In the ranking prompt (#837):** `closet_looks_routes.liked_looks(session, occasion, excluded)` hands
+  `closet_rank.build_prompt(looks=…)` the garment names of up to `closet_rank.LOOKS_CAP` (3) looks tagged
+  with the request's occasion (untagged looks match none; bike ignored), `last_applied_on` desc nulls last,
+  then `created_at` desc. A look with any inactive, re-categorised or turned-down piece is left out whole
+  and does not use up the cap. Read with the other pre-model reads in `make_plan`, only when the model is
+  called; no extra model call. The week call's prompt does not carry looks.
 - **Plan writers vs a concurrent Wore this (#1123).** Wore this marks today's row worn
   under `wore_lock(day)`, not `job_lock`, so every other writer of a plan row either holds
   the row `FOR UPDATE` (swap, pin and apply-a-look do) or uses `store(skip_worn=True)`: the week planner, `follow_on`
