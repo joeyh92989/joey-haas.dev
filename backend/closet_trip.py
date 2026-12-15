@@ -122,14 +122,15 @@ def _build_day(trip: TripDay, pieces: Sequence[Piece]) -> _Day:
 
 def _cover_key(
     piece: Piece, scores: dict[int, float], uncovered: set[int]
-) -> tuple[int, float, bool, str, str]:
+) -> tuple[int, bool, float, str, str]:
     """A candidate's set-cover rank (lowest wins): the uncovered days it
-    covers, their summed score, tagged, name, id."""
+    covers, tagged first (as `closet.candidates` puts every tagged piece
+    above every untagged one), their summed score, name, id."""
     fresh = uncovered & scores.keys()
     return (
         -len(fresh),
-        -sum(scores[i] for i in fresh),
         not closet.is_tagged(piece),
+        -sum(scores[i] for i in fresh),
         piece.name.lower(),
         piece.id,
     )
@@ -137,8 +138,8 @@ def _cover_key(
 
 def _cover(slot: str, days: Sequence[_Day]) -> list[CapsuleItem]:
     """Greedy set cover of one slot. Each round takes the piece covering the
-    most uncovered days; ties go to the higher summed score over those days,
-    then tagged, then name, then id."""
+    most uncovered days; ties go to a tagged piece, then the higher summed
+    score over those days, then name, then id."""
     scores: dict[str, dict[int, float]] = {}
     pieces: dict[str, Piece] = {}
     for i, day in enumerate(days):
@@ -159,7 +160,7 @@ def _cover(slot: str, days: Sequence[_Day]) -> list[CapsuleItem]:
 
 
 def _tops(days: Sequence[_Day], laundry_every: int | None) -> dict[int, Piece | None]:
-    """One top per day, in day order, and the packed tops in first-use order."""
+    """The top worn each day, by day index; None where no top fits."""
     packed: dict[str, Piece] = {}
     last_use: dict[str, date] = {}
     chosen: dict[int, Piece | None] = {}
@@ -199,6 +200,8 @@ def plan_trip(
     cover; tops go one per day, reused once `laundry_every` days have passed
     (None: never reused while a fresh top fits). A day a slot cannot fill is
     a named gap. Pure and deterministic: it writes nothing."""
+    if laundry_every is not None and laundry_every < 1:
+        raise ValueError("laundry_every must be at least 1 (or None)")
     neutral = [_neutral(p) for p in pieces if not p.transient]
     built = [_build_day(t, neutral) for t in sorted(days, key=lambda t: t.day)]
 

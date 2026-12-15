@@ -3,6 +3,8 @@
 import random
 from datetime import date, timedelta
 
+import pytest
+
 import closet
 import closet_trip
 from closet import Piece
@@ -77,23 +79,39 @@ def test_one_piece_covering_every_day_beats_two_partial_ones():
 
 
 def test_set_cover_takes_the_largest_first_then_the_rest():
-    # P fits office days 1-3 only, Q fits event days 4-5 only.
+    # Three strict fits per band, so nothing relaxes and the bands stay
+    # disjoint: P* fit the three office days, Q* the two event days.
     days = trip(3, "office") + [
         TripDay(START + timedelta(days=3 + i), "event", 65, 75) for i in range(2)
     ]
-    pieces = [
-        *list(closet_of(bottoms=0)),
-        piece("P", "bottom", name="Office pants", formality=2),
-        piece("Q", "bottom", name="Event pants", formality=5),
-        piece("X", "bottom", name="Filler 1", formality=3, warmth=None),
-        piece("Y", "bottom", name="Filler 2", formality=3, warmth=None),
+    office = [
+        piece(f"P{i}", "bottom", name=f"Office {i}", formality=2) for i in range(3)
     ]
+    event = [piece(f"Q{i}", "bottom", name=f"Event {i}", formality=5) for i in range(3)]
+    pieces = [*closet_of(bottoms=0), *office, *event]
     plan = plan_trip(pieces, days)
     assert plan.gaps == ()
-    got = {i.piece.id: i.days for i in plan.capsule if i.slot == "bottom"}
-    covered = {d for ds in got.values() for d in ds}
-    assert covered == {d.day for d in days}
-    assert len(got) <= 2
+    assert [(i.piece.id, i.days) for i in plan.capsule if i.slot == "bottom"] == [
+        ("P0", tuple(d.day for d in days[:3])),
+        ("Q0", tuple(d.day for d in days[3:])),
+    ]
+
+
+def test_a_tagged_piece_beats_an_untagged_one_with_a_better_summed_score():
+    # same coverage; the untagged filler scores higher but tagged goes first
+    pieces = [
+        *closet_of(bottoms=0),
+        piece("u", "bottom", name="Aaa filler", warmth=None, formality=None),
+        piece("t", "bottom", name="Zzz tagged", warmth=5),
+    ]
+    plan = plan_trip(pieces, trip(3))
+    assert capsule_ids(plan, "bottom") == ["t"]
+
+
+@pytest.mark.parametrize("bad", [0, -1])
+def test_laundry_every_below_one_is_rejected(bad):
+    with pytest.raises(ValueError):
+        plan_trip(closet_of(), trip(3), laundry_every=bad)
 
 
 def test_a_tie_goes_to_the_better_score_then_the_name():
@@ -275,7 +293,6 @@ def test_a_pool_ranks_as_candidates_ranks_it():
     )
     read = closet.WeatherRead(55, 72, wet=False, snow=False, forecast=False, typed=True)
     expected = closet.candidates(pieces, request, read).by_slot
-    pool, _ = closet.slot_pool(pieces, "top", request, read)
     for slot in expected:
         pool, _ = closet.slot_pool(pieces, slot, request, read)
         ranked = closet_trip.rank_pool(

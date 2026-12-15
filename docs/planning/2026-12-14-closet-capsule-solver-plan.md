@@ -67,9 +67,10 @@ Rules:
 4. **Set cover**, for bottom, shoes, mid and outer, in that order:
    - The universe is the days whose slots include the slot and whose pool is non-empty.
    - A piece covers the days whose pool holds it.
-   - Repeatedly take the piece that covers the most uncovered days. Ties go to the higher summed
-     score over those days, then tagged, then `name.lower()`, then id (my call: "the existing
-     candidate sort", made per piece, since scores differ by day).
+   - Repeatedly take the piece that covers the most uncovered days. Ties go to a tagged piece
+     (as `candidates` puts every tagged piece above every untagged one), then the higher summed
+     score over those days, then `name.lower()`, then id (my call: "the existing candidate
+     sort", made per piece, since scores differ by day).
    - A day whose pool is empty is a gap for that slot.
 5. **Tops.** Days are taken in order, and each day takes:
    - with `laundry_every` None: the best-ranked top in its pool not yet packed, else the
