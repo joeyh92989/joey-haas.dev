@@ -214,6 +214,31 @@ const STATES = [
     },
   },
   {
+    name: 'Trip days',
+    route: `/admin/closet/trips/${TRIP_ID}`,
+    scope: 'main',
+    prep: async (page) => {
+      await page.getByRole('tab', { name: 'Days' }).click()
+      await expect(
+        page.getByRole('heading', { level: 2, name: /Mar 1/ }),
+      ).toBeVisible()
+    },
+  },
+  {
+    name: 'Trip swap sheet',
+    route: `/admin/closet/trips/${TRIP_ID}`,
+    scope: 'dialog[open]',
+    prep: async (page) => {
+      await page.getByRole('tab', { name: 'Days' }).click()
+      await page
+        .getByRole('button', { name: /^Swap Top on / })
+        .first()
+        .click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await expect(page.getByText('Pool piece 1')).toBeVisible()
+    },
+  },
+  {
     name: 'Delete confirm',
     route: '/admin/closet/a',
     scope: 'main',
@@ -425,6 +450,23 @@ async function axeFresh(page) {
   return results.violations
     .filter((v) => GATED.includes(v.impact))
     .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+}
+
+// The Trips states (#1160): the Days tab and its swap sheet, at the phone and
+// desktop widths in both themes.
+for (const name of ['Trip days', 'Trip swap sheet']) {
+  for (const size of [WIDTHS[1], WIDTHS[2]]) {
+    for (const theme of THEMES) {
+      test(`axe finds no serious violation on ${name} at ${size.width}px, ${theme}`, async ({
+        page,
+      }) => {
+        const state = STATES.find((entry) => entry.name === name)
+        await open(page, state.route, size, theme)
+        await state.prep(page)
+        expect(await axeFresh(page)).toEqual([])
+      })
+    }
+  }
 }
 
 for (const size of WEEK_SIZES) {
