@@ -208,6 +208,7 @@ async def test_retyping_a_linked_film_unlinks_its_title(sessionmaker_for_test):
     title, [watch] = await _state(sessionmaker_for_test, title_id)
     assert title.item_id is None
     assert watch.watched_on == TODAY
+    assert watch.playthrough_id is None
 
 
 async def test_a_rating_with_a_colliding_relink_is_still_a_409(sessionmaker_for_test):

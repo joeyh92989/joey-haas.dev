@@ -33,7 +33,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import Literal, TypeVar
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import playthroughs
@@ -402,6 +402,11 @@ async def unlink_item(session: AsyncSession, item: Item) -> None:
     )
     if title is not None:
         title.item_id = None
+        # The runs belong to the item; a later link must see these watches as
+        # unlinked (`link` takes only those with no run).
+        await session.execute(
+            update(Watch).where(Watch.title_id == title.id).values(playthrough_id=None)
+        )
         await session.flush()
 
 
