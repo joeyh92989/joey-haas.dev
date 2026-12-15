@@ -8,6 +8,7 @@ import { ACTION_ERROR, SESSION_ENDED } from '../content/status.js'
 import {
   COLOURS,
   NO_PHOTO,
+  PHOTO,
   READ,
   REFUSED,
   URL0,
@@ -196,10 +197,21 @@ describe('ClosetFitCheck read', () => {
     )
   })
 
-  it('draws the piece colour as the thumbnail, never the store photo', async () => {
+  it('shows the answer photo as the thumbnail, never a store image', async () => {
     const user = userEvent.setup()
     await read(user)
     expect(document.querySelector('img[src*="shop.example.com"]')).toBeNull()
+    const img = document.querySelector(`img[src="${PHOTO}"]`)
+    expect(img).not.toBeNull()
+    expect(img).toHaveAttribute('alt', '')
+    expect(document.querySelector('.outfit-board-pic')).toBeNull()
+  })
+
+  it('draws the piece colour as the thumbnail when there is no photo', async () => {
+    const user = userEvent.setup()
+    await read(user, { ...READ, photo: null })
+    expect(document.querySelector('img[src*="shop.example.com"]')).toBeNull()
+    expect(document.querySelector('img[src^="data:"]')).toBeNull()
     const thumb = document.querySelector('.outfit-board-pic')
     expect(thumb.style.backgroundColor).not.toBe('')
   })
@@ -207,7 +219,7 @@ describe('ClosetFitCheck read', () => {
   it('falls back to the colour family, then to the neutral ground', async () => {
     const user = userEvent.setup()
     const piece = { ...READ.piece, primary_hex: null, primary_color: 'navy' }
-    await read(user, { ...READ, piece })
+    await read(user, { ...READ, photo: null, piece })
     expect(document.querySelector('.outfit-board-pic').dataset.family).toBe(
       'navy',
     )
@@ -432,11 +444,11 @@ describe('ClosetFitCheck colour chips', () => {
     expect(screen.getByText(copy.noPhotoThumb)).toBeInTheDocument()
   })
 
-  it('falls back to the colour title and spells color in American', async () => {
+  it('falls back to the colour title', async () => {
     const user = userEvent.setup()
     const colours = [
       { ...COLOURS[0], color_name: null, title: 'Stone' },
-      { ...COLOURS[1], color_name: null, title: 'No colour listed' },
+      { ...COLOURS[1], color_name: null, title: 'No color listed' },
     ]
     await read(user, { ...READ, colours })
     expect(screen.getByRole('button', { name: 'Stone' })).toBeInTheDocument()

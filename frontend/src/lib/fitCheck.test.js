@@ -43,8 +43,8 @@ describe('colourName', () => {
   it('falls back to the title for an empty colour name', () => {
     expect(colourName({ color_name: '', title: 'Stone' })).toBe('Stone')
   })
-  it('spells the resolver fallback in American', () => {
-    expect(colourName({ color_name: null, title: 'No colour listed' })).toBe(
+  it('passes the resolver fallback through as the server spells it', () => {
+    expect(colourName({ color_name: null, title: 'No color listed' })).toBe(
       'No color listed',
     )
   })
