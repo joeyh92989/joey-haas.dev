@@ -3,7 +3,7 @@ type: plan
 status: active
 issue: 847
 epic: 814
-kind: UI/UX feature (frontend only)
+kind: UI/UX feature (frontend, plus one small read route)
 mode: auto
 ---
 
@@ -23,7 +23,8 @@ the screen must be phone-first.
 In: `/admin/closet/trips` (list), `/admin/closet/trips/new`, `/admin/closet/trips/:id` (detail), `/admin/closet/trips/:id/edit`
 (form page); a `closetTrips` API client; "Plan a trip" in the Week header; Trips in the Closet More sheet; changelog;
 registries (adminAreas, e2e ROUTES, smoke deep link, prerender unlisted list, design-system status table).
-Out: backend changes (none expected), the 3D shelf, per-trip sharing, anything in the epic's out-of-scope list.
+Backend: one additive read route, `GET /api/closet/trips/{id}/pool?day=&slot=` (task 0), because the swap sheet needs the day's eligible
+pool and no route exposes it (found by the plan gate). Out: any other backend change, the 3D shelf, per-trip sharing, anything in the epic's out-of-scope list.
 
 ## Solution
 
@@ -36,7 +37,8 @@ flowchart LR
   Detail --> Edit[/trips/:id/edit/]
   Detail -->|Plan / Re-plan| API[(POST /plan)]
   Detail -->|tick| Checked[(PUT /checked)]
-  Detail -->|swap sheet| Swaps[(PUT /swaps)]
+  Detail -->|swap sheet| Pool[(GET /pool)]
+  Detail -->|pick| Swaps[(PUT /swaps)]
 ```
 
 - **List:** upcoming then past; each row has name, dates, status word (Not planned / Planned / Needs re-plan) and
@@ -73,33 +75,62 @@ Acceptance: matches `direction-a-packing-checklist.html` at 400px and 1100px, da
 - Pages not modals for the form: more code than a sheet, but long forms behave on a phone.
 - Server is truth: every write replaces state with the returned `TripOut`; no client-side solving.
 - Re-plan keeps still-valid swaps and ticks (backend behaviour); the button copy says so only if verified in the API tests.
-- Detail route `/trips/:id` is link-only (like `closet/insights`): needs `UNLISTED_ADMIN_ROUTES` in `scripts/prerender-lib.mjs`.
+- `/trips/:id` and `/trips/:id/edit` are link-only and never prerendered; the fixed `/trips/new` goes in `UNLISTED_ADMIN_ROUTES` (`frontend/scripts/prerender-lib.mjs`).
+- A new read route rather than client-side solving: the swap route only accepts pieces from `day_pool`, so the sheet must show exactly that pool.
 - `/trips/new` must be declared before `/trips/:id`.
 
 ## Tasks (TDD; Sonnet implementers, one at a time)
 
-1. **API client** `frontend/src/lib/closetTrips.js` + test: list, get, create, update, remove, plan, setSwap, setChecked, one function
-   per route, `apiFetch`, reads throw `Error('HTTP n')`, writes return `{ok, status, trip?, detail?}`. Plus pure helpers: `buildDays(start, end, prev, dayOne)`,
-   `tripStatus(trip)`, `groupByUpcoming(trips, today)`. Tests cover helpers (prefill, date change keeps edited days, 31-day cap).
-2. **List page** `pages/AdminClosetTrips.jsx` + test; routes, lazy import, adminAreas (`pages`, More `sheet`), `closetStyle.test.js` FILES,
-   adminCopy keys, adminCopyBaseline untouched (0). "Plan a trip" in the Week header (`AdminClosetWeek.jsx`) + its test.
-3. **Form page** `pages/AdminClosetTripForm.jsx` (new and edit) + test: prefill, validation messages, create then navigate to detail, delete confirm.
-4. **Detail page** `pages/AdminClosetTrip.jsx` + `components/ClosetTripSwapSheet.jsx` + tests: plan/re-plan, stale notice, tabs, tick (optimistic, rollback on failure),
-   swap sheet, deleted piece, gaps, unplanned state.
-5. **Registries and docs:** e2e `ROUTES` in `frontend/e2e/admin-closet.spec.js` (not the 3D shelf section of `admin-site.spec.js`), e2e fixtures if needed,
-   `scripts/smoke.sh` deep link 200 + noindex loop, `UNLISTED_ADMIN_ROUTES`, `docs/design-system.md` status table, `frontend/changelog.md`
-   ("Closet: a Trips page plans a packing list for a trip."), `docs/planning/INDEX.md`.
-6. **Visual check:** screenshots of built UI vs the chosen mockup at 400px and 1100px, fix mismatches.
+0. **Backend pool route** (`backend/closet_trips_routes.py`, `closet_trips_schemas.py`, test in `backend/tests/`): `GET /trips/{id}/pool?day=YYYY-MM-DD&slot=<slot>`
+   returns `list[PoolPiece]` (`id, name, image, primary_hex, available`) from `closet_trip.day_pool` + `_piece_fields` (the same pool the swap route
+   validates against, so every offered piece is accepted). 404 no trip, 422 for a day not in the plan, a bad slot, an unplanned trip, or a slot the
+   day lacks (`ValueError` from `day_pool`). Response-model allowlist test like the other trip routes. Targeted pytest only.
+1. **API client** `frontend/src/lib/closetTrips.js` (starts `// @ts-check`, passes `npm run typecheck` and knip; no unused exports) + test: list, get, create,
+   update (**PATCH**), remove, plan, pool, setSwap, setChecked, one function per route, `apiFetch`, reads throw `Error('HTTP n')`, writes return
+   `{ok, status, trip?, detail?}`. Pure helpers: `buildDays(start, end, prev, dayOne)`, `tripStatus(trip)`, `groupByUpcoming(trips, today)`.
+   Dates: UTC date math, `formatDate.js` for display (no inline `Intl.DateTimeFormat`/`toLocaleDateString`), today from `ownerDay()` (Denver);
+   a trip with `ends_on >= today` is Upcoming (in progress counts). Tests cover prefill, date change keeps edited days, 31-day cap.
+2. **List page** `pages/AdminClosetTrips.jsx` + test; routes in `App.jsx` (`closet/trips`, `closet/trips/new` declared **before** `closet/trips/:id`, then
+   `closet/trips/:id/edit`; `:id` and `:id/edit` wrapped in `Keyed*` wrappers like the other `:id` admin routes, the form keyed on `id ?? 'new'`),
+   lazy imports, `App.test.jsx` `TITLES` row for each route as it lands, adminAreas (`pages`: Trips in the Closet area and More `sheet`;
+   `also: ['/admin/closet/trips/new']`; update `adminAreas.test.js` where it pins the label list), `closetStyle.test.js` `FILES` (all four new `.jsx`
+   files as they land), adminCopy keys, adminCopyBaseline untouched (0). "Plan a trip" in the Week header (`AdminClosetWeek.jsx`, `btn('plain', 'sm')`
+   in `WeekLedger`'s `AdminPageHeader`, check it wraps at 320px) + its test.
+3. **Form page** `pages/AdminClosetTripForm.jsx` (new and edit) + test: `/trips/new` seeds name empty, start today, end start + 2, 60 to 75 F, occasion
+   from the first of the API's list; on edit every loaded day starts as edited (only newly added dates copy day one); validation messages, 422
+   `detail` in an `admin-error` alert, create then navigate to detail, delete behind `ConfirmDelete`. No real city or garment names in tests,
+   fixtures or placeholders (public repo).
+4. **Detail page** `pages/AdminClosetTrip.jsx` + `components/ClosetTripSwapSheet.jsx` + tests: plan/re-plan, stale notice, tabs, tick, swap sheet (pool from the
+   new route), unplanned state, unavailable pieces, gaps. Rules settled by the plan gate:
+   - Day slots render from `day_plan.outfit` plus `day_plan.gaps` only, in `SLOT_ORDER` (`outer, mid, top, bottom, shoes, accessory`). A slot a day
+     omits that is not in `gaps` is not drawn and has no Swap button (the swap route 422s it: the day has no such slot). A gap row says what is
+     missing. `relaxed` is shown with the existing `adminCopy.closetWhatIf`-style line (`Few {slot} fit, so {steps}.`, step phrases reused).
+   - Ticks: optimistic per garment with a request sequence number so only the latest response replaces state; a failure rolls back only its own
+     tick. 401/403 end the page via `LoadState ended`; 404 and a malformed id show a "No such trip" state; reads use `withDeadline` like the
+     other Closet pages.
+   - `available: false` is not always deleted: `name` may be null (show a neutral label, "A piece"), the reasons include storage and listed
+     (`status`), and the row says "Not in the closet now" with the status word where known. An unavailable piece that is ticked keeps an
+     untick control so the checked count can be corrected; an unavailable unticked piece has none.
+   - Tabs: Packing list and Days. "Hide checked" is not built (not in the plan).
+5. **Registries and docs:** e2e `ROUTES` in `frontend/e2e/admin-closet.spec.js` (not the 3D shelf section of `admin-site.spec.js`), trip mocks in
+   `frontend/e2e/closet-mocks.js` (an unknown `GET /api/closet/*` answers `{}`, which crashes a list page), `scripts/smoke.sh`: `401` checks for
+   `GET /api/closet/trips` and a trip detail route (#846 added none), and `/admin/closet/trips/` and `/admin/closet/trips/new/` in the noindex loop
+   (a bare 200 proves nothing: the SPA catch-all always answers), `frontend/scripts/prerender-lib.mjs` `UNLISTED_ADMIN_ROUTES` gets
+   `/admin/closet/trips/new` only (the test derives fixed paths from `App.jsx`; `:id` routes are never prerendered), `docs/design-system.md` status
+   table, `frontend/changelog.md` ("Closet: a Trips page plans a packing list for a trip."), `docs/planning/INDEX.md`. A new class module, if any, is added to
+   `ADMIN_CLASS_CHUNKS` in `frontend/scripts/check-entry-chunk.mjs`.
+6. **Visual check:** screenshots of built UI vs the chosen mockup at 400px and 1100px, dark and light, fix mismatches. Deviations from the mockup
+   (explicit): form is a page, progress bar sticky, "checked" not "packed", no "Hide checked" chip, no gap shown for a slot the day lacks.
 
-Gates: `npm test` (vitest) incl. spaceScale, typeScale, tapPhoneBreakpoint, adminCopyScan, adminFeedback, classCollisions, adminAreas; lint; build; e2e closet spec.
+Gates: `npm run typecheck`, `npm run knip`, `node scripts/check-entry-chunk.mjs`, `npm test` (vitest) incl. spaceScale, typeScale, tapPhoneBreakpoint, adminCopyScan, adminFeedback, classCollisions, adminAreas; lint; build; e2e closet spec.
 
 ## Ship notes
 
-No migration. Frontend only. Smoke: deep link `/admin/closet/trips` returns 200 and is noindex.
+No migration. Frontend plus one additive read route. Smoke: `/admin/closet/trips/` and `/admin/closet/trips/new/` are noindex; the trips API answers 401 signed out.
 
 ## Smoke check
 
-`scripts/smoke.sh` deep-link 200 for `/admin/closet/trips`; the API 401 checks already exist (#846).
+`scripts/smoke.sh`: noindex loop entries for the two prerendered pages and 401 checks for the trips API (none existed).
 
 ## Sources
 
@@ -107,8 +138,21 @@ No migration. Frontend only. Smoke: deep link `/admin/closet/trips` returns 200 
 
 ## Open questions
 
-None blocking. Whether a day may omit a slot without it being a gap is read from the API fixtures during task 4.
+None blocking. Resolved by the plan gate: a day omits slots it does not need (`closet.day_slots`); only `gaps` are missing pieces.
 
 ## Second opinion
 
-Second opinion: skipped (quota, resets 2026-12-15T08:24Z). Plan gate, model gemini-4-carbon-medium.
+Plan gate, model gemini-4-carbon-medium, conversation 44590ef5-d000-4f1e-8b6b-3b174d37c811. Verdict: fix first.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | No route returns a day's swap pool; "no backend changes" contradicts the swap sheet | Critical | accepted: task 0 adds `GET /trips/{id}/pool` (verified: only `day_pool` inside the swap route) |
+| 2 | UNLISTED / adminAreas wiring: path is `frontend/scripts/`, `:id` routes excluded by the guard regex, `/trips/new` needs listing | Critical | accepted: tasks 2 and 5 reworded (verified in `prerender-lib.test.mjs`) |
+| 3 | `App.test.jsx` TITLES rows; `Keyed*` wrappers for `:id` routes | Important | accepted: task 2 |
+| 4 | Mockup contradicts plan; omitted slot is not a gap; no fixtures exist | Important | accepted: task 4 render rule, task 6 deviation list |
+| 5 | Unavailable pieces: null name, inflated checked count, not only deleted | Important | accepted: task 4 |
+| 6 | Optimistic tick races; 401/403/404 states; `withDeadline`; e2e mock default `{}` | Important | accepted: tasks 4 and 5 |
+| 7 | smoke.sh has no trips 401 checks; bare 200 proves nothing | Important | accepted: task 5 (verified, none in smoke.sh) |
+| 8 | `@ts-check`, knip, entry-chunk check, date helpers, Denver today | Important | accepted: task 1, gates |
+| 9 | Edit-form touched days, `/new` defaults, no real city names in fixtures | Minor | accepted: task 3 |
+| 10 | Week header button size; `closetStyle.test.js` FILES for all four files | Minor | accepted: task 2 |
