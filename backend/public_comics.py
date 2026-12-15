@@ -543,7 +543,7 @@ def comic_weeks(
             for week in pull.weeks
         ],
         later=[
-            PublicComicUndated(item_id=s.id, item_slug=s.slug, title=s.title)
+            PublicComicUndated(item_id=s.id, item_slug=by_id[s.id].slug, title=s.title)
             for s in pull.undated
         ],
     )

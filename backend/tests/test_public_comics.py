@@ -337,6 +337,34 @@ async def test_the_weeks_list_public_followed_series_only(sessionmaker_for_test)
     assert row["released"] == 72
 
 
+async def test_a_followed_series_with_only_a_cover_month_is_listed_as_later(
+    sessionmaker_for_test,
+):
+    """A cover month and no store date puts the series in `later`, with the
+    item's own slug (ComicSeries carries none)."""
+    month_only = _comic(
+        "Month Only",
+        owned_format=OwnedFormat.NONE,
+        following=True,
+        source_metadata={
+            "publisher": "Image",
+            "issues": [{**_issue("1", None), "cover_date": "2026-12-01"}],
+            "released": 0,
+        },
+    )
+    await _add(sessionmaker_for_test, month_only)
+    async with client_for(sessionmaker_for_test) as client:
+        res = await client.get("/api/public/comics")
+    assert res.status_code == 200
+    assert res.json()["this_week"]["later"] == [
+        {
+            "item_id": str(month_only.id),
+            "item_slug": month_only.slug,
+            "title": "Month Only",
+        }
+    ]
+
+
 async def test_comics_this_week_on_whats_next(sessionmaker_for_test):
     await _add(sessionmaker_for_test, *_shelf())
     async with client_for(sessionmaker_for_test) as client:
