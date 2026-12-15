@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-15
 
+- Closet: Save this look on Today and on a Week day keeps an outfit I liked. A Looks page, under More, lists them. I can rename or delete a look and apply it to today or a day I choose. A look with a piece I have packed, listed or let go shows that piece greyed out, and it can’t be applied.
 - Closet: a Trips page plans a packing list for a trip.
 - Closet trips: a refused save now says what the server did not like, and the signed-out notice sits next to the Save button.
 

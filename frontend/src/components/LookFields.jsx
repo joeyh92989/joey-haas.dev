@@ -46,7 +46,7 @@ export default function LookFields({
           onChange={(event) => set({ name: event.target.value })}
         />
         {nameError && (
-          <p id={errorId} className="admin-error m-0">
+          <p id={errorId} className="admin-error m-0" role="alert">
             {nameError}
           </p>
         )}

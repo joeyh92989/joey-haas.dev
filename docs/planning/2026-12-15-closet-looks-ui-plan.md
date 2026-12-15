@@ -80,21 +80,21 @@ None needed. Everything the UI needs is in `LookOut` (`id`, `name`, `occasion`, 
 
 ## Tasks
 
-1. [ ] `lib/closetLooks.js`: calls (`loadLooks`, `createLook`, `updateLook`, `deleteLook`,
+1. [x] `lib/closetLooks.js`: calls (`loadLooks`, `createLook`, `updateLook`, `deleteLook`,
        `applyLook`), `lookGarments(tiles)`, `statusWord(piece)`, `unavailable(look)`,
        `unavailableReason(look)`, `applyDays(weeks, today)`, `defaultName(entry)`. Red-first
        vitest.
-2. [ ] Copy (`adminCopy.closetLooks`) and classes (`LOOK_*` in `closetClasses.js`).
-3. [ ] `LookPieces` (swatches and names, dimmed and dashed when unavailable) and
+2. [x] Copy (`adminCopy.closetLooks`) and classes (`LOOK_*` in `closetClasses.js`).
+3. [x] `LookPieces` (swatches and names, dimmed and dashed when unavailable) and
        `LookFields` (name, occasion chips, By bike).
-4. [ ] `SaveLookSheet`, `EditLookSheet`, `ApplyLookSheet` with tests.
-5. [ ] `AdminClosetLooks` page, route, More sheet entry and desktop page list
+4. [x] `SaveLookSheet`, `EditLookSheet`, `ApplyLookSheet` with tests.
+5. [x] `AdminClosetLooks` page, route, More sheet entry and desktop page list
        (`adminAreas.js`, `App.jsx`, their tests).
-6. [ ] Save this look on Today and on Week days.
-7. [ ] e2e: `STATES` and mocks for Looks, beside the other closet states. Playwright runs
+6. [x] Save this look on Today and on Week days.
+7. [x] e2e: `STATES` and mocks for Looks, beside the other closet states. Playwright runs
        only where the environment can.
-8. [ ] Changelog entry, `frontend/CLAUDE.md`, `frontend/README.md` if it lists the pages.
-9. [ ] Lint, prettier, typecheck, full vitest; docs index; push the branch.
+8. [x] Changelog entry, `frontend/CLAUDE.md`, `frontend/README.md` if it lists the pages.
+9. [x] Lint, prettier, typecheck, full vitest; docs index; push the branch.
 
 ## Test plan
 
@@ -112,4 +112,15 @@ No migration.
 
 ## Review
 
-(Filled in at the end.)
+- Verified: eslint, prettier, typecheck, knip and the full vitest run (6197 tests) pass.
+  Playwright was not run here (the admin suite needs a built site, local Postgres and
+  browsers); the Looks routes and four sheet states are added to `admin-closet.spec.js`
+  and `closet-mocks.js` for CI.
+- Backend: nothing missing. `PATCH /looks/{id}` takes `occasion` and `bike`, so Edit
+  changes them. `LookOut.garments[].available` and `status` give the unavailable words.
+- Uncertain: the apply route refuses a piece in the wash (422), while `LookOut.available`
+  does not count the wash. The list shows "(in the wash)" and leaves Apply on; the sheet
+  shows the server's reason. A recorded outfit on Today that is not the lead and holds a
+  piece the page does not know is saved with a bare slot name for that piece.
+- Changelog: added a bullet under the existing 2026-12-15 heading, so Home's date (and its
+  visual baselines) do not move.

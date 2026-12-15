@@ -207,6 +207,14 @@ export default function WeekDayDetails({
   const status = (
     <p role="status" className={`m-0 ${TODAY_STATUS} ${WEEK_NOTE}`}>
       {result}
+      {savedName && result === lookCopy.saved(savedName) && (
+        <>
+          {' '}
+          <Link to="/admin/closet/looks" className="underline">
+            {lookCopy.seeLooks}
+          </Link>
+        </>
+      )}
     </p>
   )
 
@@ -336,28 +344,17 @@ export default function WeekDayDetails({
         </div>
       )}
       {savable && (
-        <>
-          <SaveLookSheet
-            open={saveOpen}
-            tiles={tiles}
-            entry={entry}
-            onClose={() => setSaveOpen(false)}
-            onSaved={(look) => {
-              setSaveOpen(false)
-              setSavedName(look.name)
-            }}
-          />
-          <p role="status" className={savedName ? WEEK_NOTE : 'sr-only'}>
-            {savedName && (
-              <>
-                {lookCopy.saved(savedName)}{' '}
-                <Link to="/admin/closet/looks" className="underline">
-                  {lookCopy.seeLooks}
-                </Link>
-              </>
-            )}
-          </p>
-        </>
+        <SaveLookSheet
+          open={saveOpen}
+          tiles={tiles}
+          entry={entry}
+          onClose={() => setSaveOpen(false)}
+          onSaved={(look) => {
+            setSaveOpen(false)
+            setSavedName(look.name)
+            setResult(lookCopy.saved(look.name))
+          }}
+        />
       )}
       {target && (
         <div className={`today-acts ${TODAY_ACTS}`}>

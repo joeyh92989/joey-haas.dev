@@ -455,13 +455,28 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   Undo); it stays off once recorded, and a failed re-read says so. The state words
   are words first, the glyph only repeats them (aria-hidden). Day buttons ring with
   the admin standard `outline-offset-2 outline-ring`. The Closet subnav has five
-  segments and a More button (a sheet holding Profile, History and Trips, #834, #847), so on a
+  segments and a More button (a sheet holding Profile, History, Looks and Trips, #834, #836, #847), so on a
   phone the `AdminShell` strip scrolls sideways and moves the current segment into
   view by setting the strip's `scrollLeft` (no `scrollIntoView`, which would move
   the window). `/admin/closet/history` is `AdminClosetHistory` (past wears, a
   missed day within 14 days, fix or undo a day; copy in `adminCopy.closetHistory`). The
   fixture `src/testing/weekFixture.js` is `backend/tests/fixtures/week_read.json`
   (a vitest compares them; refresh with `WRITE_WEEK_READ_FIXTURE=1`).
+  **Closet Looks (#836).** `/admin/closet/looks` is `AdminClosetLooks`: History's row
+  (`LOOK_ROW`) with Apply and Edit at the end, last applied first, one status line (with a
+  link to the day an apply landed on). Calls and helpers are in `lib/closetLooks.js`
+  (`loadLooks`, `createLook`, `updateLook`, `deleteLook`, `applyLook`, `saveBlock`,
+  `knownTiles`, `unavailableReason`, `loadApplyDays`); copy is `adminCopy.closetLooks`. Three
+  sheets shaped like `HistoryEditorSheet`: `SaveLookSheet` (name, optional occasion, By bike;
+  opened by Save this look on Today, worn or not, and on a Week day, open or worn; it saves the
+  pieces on screen, what was worn on a worn day), `EditLookSheet` (rename, occasion, By bike,
+  and Delete through `ConfirmDelete`) and `ApplyLookSheet` (today to the Week's `edit_until`,
+  read from `GET /api/closet/week` a week at a time; a worn or unplanned day is listed but off
+  with its reason). A piece that is packed, listed or gone (or no longer in its slot) is a
+  dimmed, dashed swatch with its status in words (`LookPieces`), and the look's Apply is
+  `aria-disabled` and described by the reason line. A look needs top, bottom and shoes
+  (`saveBlock`); a photographed piece not in the closet blocks Save. No undo after an apply:
+  the Week's Unpin, swap and Redo this day are the way back.
   **Closet Week editing (#563).** `lib/closetWeekEdit.js` holds the calls (`planDays` with
   `mode`, `pinDay`, `putOverride`/`setOverride`, `swapPiece`, `answerPiece`, `undoAnswer`,
   `tryNow`), `editable(entry, week)` (who can edit what: nothing before today, after
