@@ -10,7 +10,7 @@ const site = yaml.split('# Python API')[0]
 
 function header(name, route = '/*') {
   const pattern = new RegExp(
-    `- path: ${route.replace('*', '\\*')}\\n\\s+name: ${name}\\n\\s+value: (.+)`,
+    `- path: ${route.replaceAll('*', '\\*')}\\n\\s+name: ${name}\\n\\s+value: (.+)`,
   )
   return site.match(pattern)?.[1]
 }
@@ -31,6 +31,16 @@ describe('render.yaml static site headers', () => {
     expect(header('Permissions-Policy')).toBe(
       'camera=(self), microphone=(), geolocation=()',
     )
+  })
+
+  it('sends noindex for every /admin URL and leaves public pages indexable', () => {
+    // No-slash admin paths hit the catch-all and get the shell without the
+    // robots meta, so the header is what covers them (#1163).
+    expect(header('X-Robots-Tag', '/admin')).toBe('noindex')
+    expect(header('X-Robots-Tag', '/admin/*')).toBe('noindex')
+    expect(header('X-Robots-Tag')).toBeUndefined()
+    const tagged = [...site.matchAll(/path: (\S+)\n\s+name: X-Robots-Tag/g)]
+    expect(tagged.map(([, route]) => route)).toEqual(['/admin', '/admin/*'])
   })
 
   it('lets the report-only CSP load images from the API and TMDB', () => {

@@ -169,9 +169,10 @@ root-absolute (`/assets/…`), so they resolve from any depth.
 **Privacy.** Items come only from the snapshot, which holds what
 `/api/public/items` serves: public items. A build without a snapshot (CI,
 local) prerenders no item pages. Each admin page in `ADMIN_ROUTES` gets a
-`noindex` copy, and `robots.txt` disallows `/admin`; an admin item page
-(`/admin/collection/<id>`) falls back to the home file, which robots.txt
-already keeps crawlers away from. `ADMIN_ROUTES` is derived: every page in
+`noindex` copy, and `robots.txt` disallows `/admin`. `render.yaml` rewrites
+`/admin` and `/admin/*` to `/admin/index.html` (the noindex head) and sends an
+`X-Robots-Tag: noindex` header for both, so an admin item page
+(`/admin/collection/<id>`) and the no-slash forms get the admin head too (#1163). `ADMIN_ROUTES` is derived: every page in
 `ADMIN_AREAS` (`src/components/adminAreas.js`), plus `UNLISTED_ADMIN_ROUTES` for an admin
 page reached only by a link (Insights). `prerender-lib.test.mjs` holds it to `App.jsx`'s admin
 routes. The site origin (`SITE_URL`) is `profile.siteUrl` (`src/content/profile.js`).
@@ -242,7 +243,8 @@ step.
   (`adminAreas.js`, `snapshotSchema.js`, content), and Vitest would hide one that only
   loads through Vite.
 - `render-headers.test.mjs` reads `render.yaml` and checks the static site's
-  response headers (cache lifetimes, HSTS, referrer and permissions policy).
+  response headers (cache lifetimes, HSTS, referrer and permissions policy,
+  and the `X-Robots-Tag: noindex` on `/admin` and `/admin/*` only).
 
 ## fixtures/
 

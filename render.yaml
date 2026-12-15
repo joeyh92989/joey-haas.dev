@@ -82,6 +82,17 @@ services:
       - type: rewrite
         source: /spine/how
         destination: /spine/how/index.html
+      # The build writes dist/admin/index.html, a noindex copy of the shell.
+      # Existing files (/admin/closet/trips/ etc.) are still served first;
+      # these make the no-slash and dynamic admin URLs (e.g.
+      # /admin/collection/<id>) get the noindex head instead of the
+      # indexable shell (#1163).
+      - type: rewrite
+        source: /admin
+        destination: /admin/index.html
+      - type: rewrite
+        source: /admin/*
+        destination: /admin/index.html
       # The Blog and TIL sections are gone (2026-12-06); their old addresses
       # go home. Fixed destination, so no slash loop. Ahead of the catch-all.
       - type: redirect
@@ -123,6 +134,14 @@ services:
       - path: /*
         name: Permissions-Policy
         value: camera=(self), microphone=(), geolocation=()
+      # Admin URLs without a trailing slash hit the catch-all and get the
+      # shell without the robots meta; the header covers both forms (#1163).
+      - path: /admin
+        name: X-Robots-Tag
+        value: noindex
+      - path: /admin/*
+        name: X-Robots-Tag
+        value: noindex
       # The real CSP, report-only until it has been watched in a browser
       # console; enforcing it is a separate, deliberate change (#263). The
       # script hash is the pre-paint theme script in frontend/index.html:

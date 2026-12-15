@@ -845,6 +845,8 @@ describe('render.yaml rewrites', () => {
       },
     ],
   })
+  // Not prerendered pages: both serve the one admin head file (#1163).
+  const ADMIN_REWRITES = ['/admin', '/admin/*']
   // Slash pages (item, year, month, issue, volume, recipe) stay on the catch-all.
   const pages = [...built, ...legacyRoutes(built)]
     .filter((route) => !route.slash)
@@ -852,12 +854,29 @@ describe('render.yaml rewrites', () => {
     .filter((route) => route !== '/')
 
   it('rewrites exactly the pages this build writes, each to its own file', () => {
-    const rewrites = rules.slice(0, -1)
+    const rewrites = rules
+      .slice(0, -1)
+      .filter((rule) => !ADMIN_REWRITES.includes(rule.source))
     expect(rewrites.map((rule) => rule.source).sort()).toEqual(
       [...pages].sort(),
     )
     for (const rule of rewrites) {
       expect(rule.destination).toBe(`${rule.source}/index.html`)
+    }
+  })
+
+  it('rewrites /admin and /admin/* to the noindex admin head, ahead of the catch-all (#1163)', () => {
+    // The build writes dist/admin/index.html (a noindex copy of the shell).
+    expect(ADMIN_ROUTES).toContain('/admin')
+    const catchAll = rules.findIndex((rule) => rule.source === '/*')
+    for (const source of ADMIN_REWRITES) {
+      expect(rules).toContainEqual({
+        source,
+        destination: '/admin/index.html',
+      })
+      expect(rules.findIndex((rule) => rule.source === source)).toBeLessThan(
+        catchAll,
+      )
     }
   })
 
