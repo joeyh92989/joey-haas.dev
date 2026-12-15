@@ -30,7 +30,7 @@ from models import (
     ItemType,
     LlmUsage,
 )
-from sources.base import SourceRateLimited, SourceResult
+from sources.base import SourceAdapter, SourceRateLimited, SourceResult
 from tests.test_importer import StubSource
 from tests.test_intake_budget import _config
 
@@ -44,7 +44,7 @@ class CountingProvider:
         self._answers = list(answers)
         self.calls = 0
 
-    async def complete_json(self, prompt, schema, images=None):
+    async def complete_json(self, prompt, schema, images=None, *, budget_seconds=None):
         self.calls += 1
         answer = self._answers.pop(0)
         if isinstance(answer, Exception):
@@ -56,7 +56,7 @@ def _detections(*titles, media_type="movie"):
     return {"detections": [{"title": t, "media_type": media_type} for t in titles]}
 
 
-def _registry(source=None):
+def _registry(source=None) -> dict[ItemType, SourceAdapter]:
     return {
         ItemType.MOVIE: source
         or StubSource(

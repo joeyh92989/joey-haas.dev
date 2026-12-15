@@ -363,16 +363,17 @@ async def list_products(
                 )
             )
             continue
+        page_handle = product.get("handle")
         wants_page = (
             config.html_step
-            and product.get("handle")
-            and product.get("handle") not in html_skip
+            and page_handle
+            and page_handle not in html_skip
             and handles_of[key] & set(config.html_collections)
             and any(row.platform_id == SWITCH_2 for row in exploded)
         )
-        if wants_page:
+        if wants_page and page_handle:
             html = await fetch_product_page(
-                config, product.get("handle"), client, robots, throttle
+                config, page_handle, client, robots, throttle
             )
             if html is not None:
                 facts = parse_product_page(html)

@@ -681,12 +681,19 @@ def last_finish(items: list[PickerItem], item_type: str = "game") -> PickerItem 
 def change_of_pace_reason(item: PickerItem, last: PickerItem) -> str | None:
     """How a game differs from the last finish: its size band first, then its
     genres. None when it differs in neither, or either is unknown."""
-    band = size_band(item.time_to_beat_hours)
-    last_band = size_band(last.time_to_beat_hours)
-    if band and last_band and band != last_band:
+    hours, last_hours = item.time_to_beat_hours, last.time_to_beat_hours
+    band = size_band(hours)
+    last_band = size_band(last_hours)
+    if (
+        band
+        and last_band
+        and band != last_band
+        and hours is not None
+        and last_hours is not None
+    ):
         return (
-            f"About {round(item.time_to_beat_hours)} h to finish, "
-            f"after {round(last.time_to_beat_hours)} h of {last.title}"
+            f"About {round(hours)} h to finish, "
+            f"after {round(last_hours)} h of {last.title}"
         )
     if item.genres and last.genres and not set(item.genres) & set(last.genres):
         return (
@@ -890,15 +897,13 @@ def _slot_reason(
         return change_of_pace_reason(item, last)
     if slot == "overdue_classic" and item.release_date is not None:
         return f"Out since {item.release_date.year}"
-    if slot == "waited_longest":
+    if slot == "waited_longest" and item.acquired_at is not None:
         return f"On the shelf since {_month(item.acquired_at)}"
     if slot == "pick_it_back_up" and item.status == "paused":
         return paused_reason(item, today)
-    if slot == "pick_it_back_up":
-        return (
-            f"Started in {_month(item.run_started_on or item.started_at)} "
-            "and not touched since"
-        )
+    started = item.run_started_on or item.started_at
+    if slot == "pick_it_back_up" and started is not None:
+        return f"Started in {_month(started)} and not touched since"
     if slot == "back_to_it":
         return f"Read to issue {item.issues_read}"
     return None

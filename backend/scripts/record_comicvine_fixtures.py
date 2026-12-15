@@ -28,7 +28,6 @@ import json
 import sys
 from datetime import date
 from pathlib import Path
-from types import SimpleNamespace
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
@@ -36,6 +35,7 @@ sys.path.insert(0, str(BACKEND / "scripts"))
 
 from migrate_neon import main_checkout_env, read_variable  # noqa: E402
 
+from config import Config  # noqa: E402
 from sources.comicvine import (  # noqa: E402
     ISSUE_FETCH_LIMIT,
     ISSUE_FIELD_LIST,
@@ -148,7 +148,18 @@ def main() -> int:
         print(f"{VARIABLE} is not set in {env_file}", file=sys.stderr)
         return 1
     # The adapter reads only the key from its config.
-    source = ComicVineSource(SimpleNamespace(comicvine_api_key=key))
+    source = ComicVineSource(
+        Config(
+            google_client_id="x",
+            google_client_secret="x",
+            session_secret="x",
+            admin_email="x@example.com",
+            frontend_url="http://localhost:5173",
+            database_url="postgresql://x",
+            database_url_direct="postgresql://x",
+            comicvine_api_key=key,
+        )
+    )
     try:
         failures = asyncio.run(record(source, date.today()))
     except Exception as error:

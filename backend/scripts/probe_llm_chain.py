@@ -202,18 +202,19 @@ def main() -> int:
     from config import load_config
 
     config = load_config()
-    if not config.gemini_api_key:
+    api_key = config.gemini_api_key
+    if not api_key:
         print("GEMINI_API_KEY is not set", file=sys.stderr)
         return 1
 
     async def _run() -> list[Result]:
         async with httpx2.AsyncClient(timeout=TIMEOUT) as client:
-            served = await list_models(client, config.gemini_api_key)
+            served = await list_models(client, api_key)
             print(
                 "served flash models:",
                 ", ".join(sorted(m for m in served if "flash" in m)),
             )
-            return await run(client, config.gemini_api_key, CANDIDATES, served)
+            return await run(client, api_key, CANDIDATES, served)
 
     print(format_table(asyncio.run(_run())))
     return 0

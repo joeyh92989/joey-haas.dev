@@ -23,12 +23,13 @@ import asyncio
 import logging
 import re
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from comics import MAX_ISSUE, RangeError, parse_ranges
 from matching import Confidence, best_match
 from models import ItemType
-from sources.base import SourceAdapter, SourceError, SourceResult
+from sources.base import Searchable, SourceError, SourceResult
 from sources.igdb import platform_id
 from sources.registry import adapter_for
 
@@ -338,7 +339,7 @@ def parse_books(payload: dict) -> list[Detection]:
     return books
 
 
-async def _resolve_one(adapter: SourceAdapter, detection: Detection) -> dict:
+async def _resolve_one(adapter: Searchable, detection: Detection) -> dict:
     try:
         candidates = await adapter.search(
             detection.title, detection.year, detection.platform
@@ -369,7 +370,7 @@ async def _resolve_one(adapter: SourceAdapter, detection: Detection) -> dict:
 
 
 async def resolve_group(
-    registry: dict[ItemType, SourceAdapter],
+    registry: Mapping[ItemType, Searchable],
     media_type: ItemType,
     detections: list[Detection],
 ) -> list[dict]:
@@ -393,7 +394,7 @@ async def resolve_group(
 
 
 async def resolve_detections(
-    registry: dict[ItemType, SourceAdapter], detections: list[Detection]
+    registry: Mapping[ItemType, Searchable], detections: list[Detection]
 ) -> list[dict]:
     """Resolves every detection, grouped by source, preserving input order."""
     grouped: dict[ItemType, list[Detection]] = defaultdict(list)

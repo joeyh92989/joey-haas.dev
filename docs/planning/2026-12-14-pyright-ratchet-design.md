@@ -109,6 +109,24 @@ bb910d62.
 Opus whole-branch review (stands in for the separate /code-review pass): approve, 9 Minor; the `ComicSeries.id` type and
 the repeated `or 0` on count scalars go to PR C. Ignores end at 23 `pyright: ignore` + 3 `type: ignore` (from 31 + 3).
 
+## PR B (branch 1047-pyright-b)
+
+`reportArgumentType` and `reportAttributeAccessIssue` back on: 361 findings (305 + 56; app 157, tests 185, scripts 19),
+all fixed, `pyright` exit 0 over the whole backend. The plan is unchanged, so no plan gate ran.
+
+- Root causes fixed once: `facets.Tagged` is read-only protocol properties (clears `PickerItem`, `facets_of`);
+  `db.rowcount()` for `CursorResult.rowcount`; `ComicSeries`, `PullRow`, `PullWeek`, `PullList` generic over the
+  series id (private pull list `str`, public `UUID`: the `ComicSeries.id` retype carried to PR C is done here);
+  `sources.base.Searchable` protocol; `next_load.row_of()`; type-checker-only `Item` attribute declarations under
+  `TYPE_CHECKING` in the class body (no column changed). Tests: typed fakes, `tests/no_database.py`.
+- **Real bug found:** `public_comics.comic_weeks` read `.slug` off `ComicSeries`, so `GET /api/public/comics` returned 500
+  for a followed series with a cover month and no store date. Filed as #1154, fixed test-first in its own PR #1155; PR B
+  carries the identical one-line change (`by_id[s.id].slug`), which merges cleanly.
+- `intake/reader.py` `reading_jpeg`: one new ignore. `Mapped[bytes | None]`, and a photo is claimed only with its JPEG
+  (nulled only after the read, line 507), so a guard would add a branch the code does not have.
+- Ignores (`pyright: ignore` + `type: ignore`, backend `*.py`): 45 on `main`, 44 after (2 retired in scripts, 1 added).
+- Runtime-branching edits in app code are listed in the PR body. OpenAPI document byte-identical to base.
+
 ## PR C carry-over
 
 - Retype `ComicSeries.id` / `series_from_row` / `title` to the UUID it holds, and drop the `pairs[s.id][0].id` detour in

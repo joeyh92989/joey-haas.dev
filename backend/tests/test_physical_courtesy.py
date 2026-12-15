@@ -202,11 +202,11 @@ def test_glob_matching(pattern, path, matches):
 
 
 @pytest.mark.asyncio
-async def test_the_throttle_forgets_hosts_it_is_done_with():
+async def test_the_throttle_forgets_hosts_it_is_done_with(monkeypatch):
     from physical_sources.base import HostThrottle
 
     throttle = HostThrottle(per_second=1000)
-    throttle.MAX_HOSTS = 5
+    monkeypatch.setattr(throttle, "MAX_HOSTS", 5)
     for index in range(20):
         await throttle.wait(f"host{index}.test")
         await asyncio.sleep(0.003)

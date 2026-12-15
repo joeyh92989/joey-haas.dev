@@ -154,7 +154,11 @@ def _strings(snapshot: dict, key: str) -> tuple[str, ...]:
 
 
 def _picker_item(
-    igdb_id: int, title: str, snapshot: dict, platform_id: int, released: date | None
+    igdb_id: int | str,
+    title: str,
+    snapshot: dict,
+    platform_id: int,
+    released: date | None,
 ) -> PickerItem:
     """A catalogue game as Play Next's scorer reads one."""
     return PickerItem(

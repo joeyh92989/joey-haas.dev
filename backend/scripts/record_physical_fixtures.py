@@ -35,6 +35,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote, urlsplit
 from urllib.robotparser import RobotFileParser
 
@@ -378,7 +379,7 @@ class Recorder:
 
     async def get_json(
         self, name: str, url: str, params: dict | None = None
-    ) -> object | None:
+    ) -> Any:  # the decoded JSON body, or None when it was not usable
         response = await self.get(name, url, params)
         if response is None:
             return None
@@ -774,7 +775,7 @@ async def record_registry_switch1(recorder: Recorder, key: str | None) -> None:
             continue
         rows = payload.get("values", [])
         if tab == "master":
-            payload = {**payload, "values": blank_unread(rows)}  # pyright: ignore[reportGeneralTypeIssues]
+            payload = {**payload, "values": blank_unread(rows)}
         recorder.write_json(out, out, payload)
         size = len(json.dumps(payload, ensure_ascii=False)) // 1024
         print(f"ok   {out}  {len(rows)} rows, {size} KB")
@@ -831,9 +832,9 @@ def trim_tracker(payload: object) -> tuple[object, dict[str, int | None]]:
             break
         picked.add(index)
     excerpt = [games[index] for index in sorted(picked)]
-    if key is None:
+    if key is None or not isinstance(payload, dict):  # a key means a dict
         return excerpt, chosen
-    return {**payload, key: excerpt}, chosen  # pyright: ignore[reportGeneralTypeIssues]
+    return {**payload, key: excerpt}, chosen
 
 
 async def record_tracker(recorder: Recorder) -> None:

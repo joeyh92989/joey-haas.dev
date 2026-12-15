@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -54,7 +55,8 @@ def test_release_dates_are_unix_timestamps_not_date_strings():
     # then filter the candidate list and hide the right answer.
     assert year_from_unix(1559001600) == 2019
     assert year_from_unix(None) is None
-    assert year_from_unix("1559001600") is None
+    not_a_timestamp: Any = "1559001600"  # a date string, not the int IGDB sends
+    assert year_from_unix(not_a_timestamp) is None
 
 
 def test_unconfigured_when_either_credential_is_missing():
@@ -476,6 +478,7 @@ class _EndpointClient:
         if "twitch" in url:
             return _FakeResponse(200, {"access_token": "token"})
         endpoint = url.rsplit("/", 1)[-1]
+        assert content is not None
         self._sent.append((endpoint, content))
         return _FakeResponse(200, self._answers[endpoint])
 
@@ -593,7 +596,7 @@ def test_upcoming_rows_carry_what_the_profile_reads():
     assert row["release_date"] > "2026-09-01"
 
 
-def _release(game_id, date_format, date=1830211200, platform=508, **game):
+def _release(game_id, date_format, date: int | None = 1830211200, platform=508, **game):
     return {
         "date": date,
         "date_format": date_format,

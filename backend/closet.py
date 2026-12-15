@@ -64,6 +64,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, timedelta
 
@@ -917,7 +918,7 @@ def assemble(
 
 def template(
     found: Candidates,
-    recent: set[frozenset[str]] = frozenset(),
+    recent: AbstractSet[frozenset[str]] = frozenset(),
     count: int = OUTFITS,
 ) -> list[Outfit]:
     """The deterministic outfits: the k-th candidate in every slot, for k =

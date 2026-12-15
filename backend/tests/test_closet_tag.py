@@ -6,18 +6,19 @@ import io
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from PIL import Image as PILImage
-from sqlalchemy import select
+from sqlalchemy import String, select
 from starlette.middleware.sessions import SessionMiddleware
 
 import closet_tag
 from closet_routes import create_closet_router
 from closet_tag import BATCH_SIZE, TAG_SCHEMA, TagBatchError, build_prompt, validate
-from llm import LLMError, _quota_message, to_gemini_schema
+from llm import LLMError, LLMProvider, _quota_message, to_gemini_schema
 from models import (
     ClosetProfile,
     ClosetSetting,
@@ -111,7 +112,9 @@ def test_bad_values_are_dropped_not_written():
 
 def test_text_limits_are_the_columns_widths():
     for name, limit in closet_tag.TEXT_LIMITS.items():
-        assert Garment.__table__.c[name].type.length == limit
+        column_type = Garment.__table__.c[name].type
+        assert isinstance(column_type, String)
+        assert column_type.length == limit
     assert set(closet_tag.CATEGORIES) == {c.value for c in GarmentCategory}
 
 
@@ -228,10 +231,14 @@ def full(count: int) -> dict:
 
 @asynccontextmanager
 async def client_for(factory, provider=None, signed_in=True, no_model=False):
+    def build_provider() -> LLMProvider:
+        assert provider is not None
+        return provider
+
     app = FastAPI()
     app.include_router(
         create_closet_router(
-            factory, provider_factory=None if no_model else (lambda: provider)
+            factory, provider_factory=None if no_model else build_provider
         )
     )
     if signed_in:
@@ -609,6 +616,7 @@ async def test_a_hand_save_during_the_model_call_wins(sessionmaker_for_test):
                 row.tag_source = GarmentTagSource.MANUAL
                 row.status = GarmentStatus.ACTIVE
                 await session.commit()
+            assert images is not None
             return full(len(images))
 
     async with client_for(sessionmaker_for_test, Racing()) as client:
@@ -895,6 +903,7 @@ async def test_a_hand_save_during_a_retag_call_wins(sessionmaker_for_test):
                 row.formality = 5
                 row.tag_source = GarmentTagSource.MANUAL
                 await session.commit()
+            assert images is not None
             return full(len(images))
 
     async with client_for(sessionmaker_for_test, Racing()) as client:
@@ -1154,6 +1163,7 @@ async def test_a_field_set_by_hand_during_the_fill_call_wins(sessionmaker_for_te
                 row = await session.get(Garment, ids[0])
                 row.formality = 5
                 await session.commit()
+            assert images is not None
             return full(len(images))
 
     async with client_for(sessionmaker_for_test, Racing()) as client:
@@ -1321,7 +1331,8 @@ async def test_a_rejected_single_fill_strikes_without_moving_updated_at(
 
 def test_an_unknown_mode_is_an_error_not_the_first_time_path():
     with pytest.raises(ValueError):
-        validate(answer([0]), 1, mode="filled")
+        bad_mode: Any = "filled"  # deliberately not one of the three modes
+        validate(answer([0]), 1, mode=bad_mode)
 
 
 @pytest.mark.asyncio
@@ -1365,6 +1376,7 @@ async def test_a_piece_moved_to_listed_during_the_fill_call_is_not_written(
             async with sessionmaker_for_test() as session:
                 (await session.get(Garment, ids[0])).status = GarmentStatus.LISTED
                 await session.commit()
+            assert images is not None
             return full(len(images))
 
     async with client_for(sessionmaker_for_test, Racing()) as client:

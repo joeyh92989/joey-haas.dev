@@ -37,7 +37,7 @@ from next_list import (
     public_reasons_for,
     sections,
 )
-from next_load import taste_sparing_owned
+from next_load import row_of, taste_sparing_owned
 from picker import JUST_FINISHED_WINDOW
 from picker_items import PickerItem
 from picker_routes import to_picker_item
@@ -243,9 +243,10 @@ def _next_row(entry: NextEntry, taste: PublicTaste) -> PublicNextRow:
     """One sectioned suggestion as the public sees it. The date is the one
     sectioning chose to show (registry only, in public mode), and reasons
     are rebuilt by public_reasons_for, never the stored store lines."""
-    row = entry.candidate.payload
+    row = row_of(entry.candidate)
     meta = row.source_metadata or {}
-    snapshot = meta.get("snapshot") if isinstance(meta.get("snapshot"), dict) else {}
+    stored = meta.get("snapshot")
+    snapshot = stored if isinstance(stored, dict) else {}
     item = catalogue_item(
         row.external_id, row.title, snapshot, row.platform_id, row.release_date
     )
@@ -392,7 +393,7 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
     built = sections(data.candidates, today, public=True)
     taste = taste_sparing_owned(
         data,
-        [entry.candidate.payload for entries in built.values() for entry in entries],
+        [row_of(entry.candidate) for entries in built.values() for entry in entries],
     )
     # Up next is the pinned game still waiting to be played: pinning starts
     # a game, so the pin outlives the playing and the finishing, and without

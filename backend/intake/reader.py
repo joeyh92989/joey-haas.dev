@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
@@ -61,7 +62,7 @@ from models import (
     ItemType,
     photo_blobs_deferred,
 )
-from sources.base import SourceAdapter, SourceRateLimited, SourceUnavailable
+from sources.base import Searchable, SourceAdapter, SourceRateLimited, SourceUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -231,7 +232,7 @@ def before_story(title: str) -> str | None:
 
 
 async def _without_story(
-    watched: dict[ItemType, SourceAdapter],
+    watched: Mapping[ItemType, Searchable],
     detections: list[Detection],
     rows: list[dict],
     indexes: set[int],
@@ -440,7 +441,9 @@ async def read_next(
         # Removed between the claim and this read: nothing to read.
         await session.rollback()
         return ReadOutcome("idle")
-    image = Image("image/jpeg", photo.reading_jpeg)
+    # A photo claimed for reading has its JPEG; a None here is a real bug, so it
+    # is reported rather than skipped (see PR notes).
+    image = Image("image/jpeg", photo.reading_jpeg)  # pyright: ignore[reportArgumentType]  # reading_jpeg is NULL only for a photo never claimed
     await session.commit()
 
     try:
@@ -498,7 +501,8 @@ async def read_next(
         for row in rows
     ]
     session.add_all(entries)
-    photo.state = IntakePhotoState.READ if entries else IntakePhotoState.EMPTY
+    state = IntakePhotoState.READ if entries else IntakePhotoState.EMPTY
+    photo.state = state
     photo.error = None
     photo.reading_jpeg = None
     await session.commit()
@@ -508,4 +512,4 @@ async def read_next(
         len(entries),
         sum(1 for entry in entries if entry.state is IntakeEntryState.READING),
     )
-    return ReadOutcome(photo.state.value, photo, entries)
+    return ReadOutcome(state.value, photo, entries)

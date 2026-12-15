@@ -18,6 +18,7 @@ from intake.budget import (
 )
 from llm import GEMINI_MODELS, ChainedProvider, GeminiProvider, build_provider
 from models import LlmUsage
+from tests.no_database import NO_DATABASE
 from tests.test_llm import _FakeResponse, _patch_client, _quota_body
 
 # 2026-11-10 20:00 in Denver is 03:00 UTC on the 11th and 19:00 the 10th in
@@ -161,7 +162,7 @@ async def test_a_per_day_429_marks_only_that_model(monkeypatch, sessionmaker_for
 
 
 def test_build_provider_hands_the_recorder_to_gemini():
-    recorder = UsageRecorder(session_factory=None)
+    recorder = UsageRecorder(session_factory=NO_DATABASE)
     gemini_only = _config()  # an Anthropic key, but the paid link is off
     provider = build_provider(gemini_only, recorder)
     assert isinstance(provider, GeminiProvider)

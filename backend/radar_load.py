@@ -26,7 +26,7 @@ from models import (
 from physical_sources.collapse import GameView, ListingView, collapse, listing_label
 from physical_sources.release_rules import listing_date, preorder_open
 from physical_sources.stores import STORES
-from physical_sources.sync import edition_view
+from physical_sources.sync import _value, edition_view
 from picker import PickerItem
 from picker_routes import to_picker_item
 from radar import PoolGame
@@ -40,10 +40,6 @@ EXCLUDING = (
     RecommendationStatus.WANTED,
     RecommendationStatus.OWNED,
 )
-
-
-def _value(value: object) -> object:
-    return getattr(value, "value", value)
 
 
 def open_preorder(

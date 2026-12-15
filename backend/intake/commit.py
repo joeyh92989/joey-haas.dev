@@ -40,7 +40,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, TypeGuard
 
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -488,7 +488,7 @@ def _seed_garment(
     return SeedGarment(row, product, image, entry.photo_id)
 
 
-def _is_comic(kind: Kind | None) -> bool:
+def _is_comic(kind: Kind | None) -> TypeGuard[Kind]:
     return kind is not None and kind.source is ItemType.COMIC
 
 
@@ -1017,14 +1017,17 @@ async def commit_sitting(
         )
     ).all()
     kept = [entry for entry in entries if entry.state in KEPT]
-    photos_waiting = await session.scalar(
-        select(func.count())
-        .select_from(IntakePhoto)
-        .where(
-            IntakePhoto.sitting_id == sitting_id,
-            IntakePhoto.state.in_(WAITING_PHOTOS),
+    # A count is never NULL; `or 0` only gives the scalar its int type.
+    photos_waiting = (
+        await session.scalar(
+            select(func.count())
+            .select_from(IntakePhoto)
+            .where(
+                IntakePhoto.sitting_id == sitting_id,
+                IntakePhoto.state.in_(WAITING_PHOTOS),
+            )
         )
-    )
+    ) or 0
     if len(kept) == len(entries):
         if photos_waiting:
             raise PhotosStillWaiting
@@ -1032,14 +1035,16 @@ async def commit_sitting(
             raise NothingToAdd
 
     outcome = SittingCommit(skipped_kept=len(kept), photos_waiting=photos_waiting)
-    outcome.photos_empty = await session.scalar(
-        select(func.count())
-        .select_from(IntakePhoto)
-        .where(
-            IntakePhoto.sitting_id == sitting_id,
-            IntakePhoto.state == IntakePhotoState.EMPTY,
+    outcome.photos_empty = (
+        await session.scalar(
+            select(func.count())
+            .select_from(IntakePhoto)
+            .where(
+                IntakePhoto.sitting_id == sitting_id,
+                IntakePhoto.state == IntakePhotoState.EMPTY,
+            )
         )
-    )
+    ) or 0
 
     # A title marked owned on two photos is one title already on the shelf.
     # A comic series is settled with the sitting's other issues of it below.
@@ -1089,7 +1094,7 @@ async def commit_sitting(
         and not isinstance(record := _seed_record(entry), str)
     }
     imported = await imported_keys(session, seed_sources)
-    seed_seen: set[str] = set()
+    seed_seen: set[str | None] = set()
     now = datetime.now(UTC)
     seen: set[tuple[str, str]] = set()
     series: dict[tuple[str, str], _Series] = {}
@@ -1248,7 +1253,8 @@ async def commit_sitting(
                 gains.append((item, gained))
             elif not found.fresh:
                 outcome.already_owned += 1
-        elif found.row is None:
+        elif found.row is None or found.entry is None:
+            # (`entry` is set with `row`; the test only narrows it.)
             # Marked owned, but the row has gone since: written as before,
             # which is not at all.
             outcome.already_owned += 1

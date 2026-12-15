@@ -17,7 +17,7 @@ from models import (
     RecommendationKind,
     RecommendationStatus,
 )
-from next_load import catalogue_times, load_next, taste_sparing_owned
+from next_load import catalogue_times, load_next, row_of, taste_sparing_owned
 from physical_sources.stores import STORES
 
 pytestmark = pytest.mark.asyncio
@@ -99,7 +99,7 @@ async def test_candidates_are_pending_rows_of_both_kinds(sessionmaker_for_test):
     assert set(by_title) == {"Coming", "Pick"}
     assert by_title["Pick"].kind == "discover" and by_title["Pick"].rank == 2
     assert by_title["Coming"].release_source == "registry"
-    assert by_title["Coming"].payload.title == "Coming"
+    assert row_of(by_title["Coming"]).title == "Coming"
 
 
 @pytest.mark.parametrize(
@@ -368,7 +368,7 @@ async def test_the_scan_is_lifted_only_for_an_owned_row_of_the_same_game(
     )
     async with sessionmaker_for_test() as session:
         public = await load_next(session, public=True)
-    rows = {c.title: c.payload for c in public.candidates}
+    rows = {c.title: row_of(c) for c in public.candidates}
     everything = {"Listed", "Twin", "Hidden"}
     assert set(public.taste.private_titles) == everything
     spared = taste_sparing_owned(public, [rows["Listed"], rows["Twin"]])
@@ -396,7 +396,7 @@ async def _scanned_titles(factory, item_title: str) -> set[str]:
     )
     async with factory() as session:
         public = await load_next(session, public=True)
-    row = next(c.payload for c in public.candidates if c.title == "Hades II")
+    row = next(row_of(c) for c in public.candidates if c.title == "Hades II")
     return set(taste_sparing_owned(public, [row]).private_titles)
 
 
@@ -445,7 +445,7 @@ async def test_the_title_must_be_a_rendered_rows_not_only_the_owned_rows(
     )
     async with sessionmaker_for_test() as session:
         public = await load_next(session, public=True)
-    rows = {(c.kind, c.title): c.payload for c in public.candidates}
+    rows = {(c.kind, c.title): row_of(c) for c in public.candidates}
     discover_row = rows[("discover", "Hades 2")]
     radar_row = rows[("radar", "Hades II")]
     assert set(taste_sparing_owned(public, [discover_row]).private_titles) == {

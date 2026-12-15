@@ -18,7 +18,7 @@ class AfterPeek:
     route's first read of `entity`: the window the race needs (the unlocked
     ComicVolume peek, or the first item lock)."""
 
-    def __init__(self, factory, action, entity=ComicVolume):
+    def __init__(self, factory, action, entity: type = ComicVolume):
         self.factory = factory
         self.action = action
         self.entity = entity

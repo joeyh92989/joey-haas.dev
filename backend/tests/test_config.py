@@ -59,10 +59,10 @@ def test_trailing_slash_is_stripped_from_frontend_url():
     assert config.frontend_url == "https://joey-haas.dev"
 
 
-def test_config_is_frozen():
+def test_config_is_frozen(monkeypatch):
     config = load_config(COMPLETE)
     with pytest.raises(FrozenInstanceError):
-        config.admin_email = "someone@else.com"
+        monkeypatch.setattr(config, "admin_email", "someone@else.com")
 
 
 def test_production_origins_exclude_localhost():

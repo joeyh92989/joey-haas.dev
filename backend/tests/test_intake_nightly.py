@@ -128,7 +128,7 @@ class RecordingProvider:
         self._fail = fail
         self.calls = 0
 
-    async def complete_json(self, prompt, schema, images=None):
+    async def complete_json(self, prompt, schema, images=None, *, budget_seconds=None):
         self.calls += 1
         day = pacific_day(datetime.now(UTC))
         async with self._factory() as session:

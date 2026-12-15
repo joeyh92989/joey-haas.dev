@@ -166,10 +166,14 @@ def clean_tags(item_type: str, given: Iterable[dict]) -> list[dict]:
     order = _order(item_type)
     pairs: set[tuple[str, str]] = set()
     for entry in given:
-        pair = (entry.get("group"), entry.get("tag"))
-        if pair not in order:
-            raise ValueError(f"{pair[1]!r} is not a {pair[0]!r} tag for a {item_type}")
-        pairs.add(pair)
+        group, tag = entry.get("group"), entry.get("tag")
+        if (
+            not isinstance(group, str)
+            or not isinstance(tag, str)
+            or ((group, tag) not in order)
+        ):
+            raise ValueError(f"{tag!r} is not a {group!r} tag for a {item_type}")
+        pairs.add((group, tag))
     return _as_tags(pairs, item_type)
 
 

@@ -77,6 +77,7 @@ def _is_new(candidate: NextCandidate, today: date) -> bool:
     precision = candidate.release_precision
     return (
         candidate.physical_format == FULL_CARTRIDGE
+        and when is not None
         and is_out(when, precision, today)
         and (today - period_end(when, precision)).days <= NEW_DAYS
     )
@@ -224,7 +225,11 @@ def public_taste(
 
 
 def catalogue_item(
-    igdb_id: str, title: str, snapshot: dict, platform_id: int, released: date | None
+    igdb_id: int | str,
+    title: str,
+    snapshot: dict,
+    platform_id: int,
+    released: date | None,
 ) -> PickerItem:
     """A pending suggestion as the scorer reads it, from its stored snapshot."""
     return _picker_item(igdb_id, title, snapshot or {}, platform_id, released)

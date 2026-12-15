@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 import items
 from intake.commit import (
@@ -196,8 +196,8 @@ async def test_rows_equal_what_bulk_writes_for_the_same_input(sessionmaker_for_t
     intake_runs = await _count(sessionmaker_for_test, Playthrough)
 
     async with sessionmaker_for_test() as session:
-        await session.execute(Playthrough.__table__.delete())
-        await session.execute(Item.__table__.delete())
+        await session.execute(delete(Playthrough))
+        await session.execute(delete(Item))
         await session.commit()
 
     def base(n):
@@ -1217,7 +1217,7 @@ async def test_typed_issues_owned_in_the_add_bar_still_win_over_no_number(
     assert row.issues_owned == "7–9"
 
 
-def _trade(low=1, high=6, kind="trade", **extra) -> dict:
+def _trade(low: int | None = 1, high: int | None = 6, kind="trade", **extra) -> dict:
     return _book(
         None,
         "none",

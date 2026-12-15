@@ -43,7 +43,7 @@ import asyncio
 import logging
 import uuid
 from collections import Counter
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
@@ -346,7 +346,7 @@ def create_closet_review_router(
 
     async def _remember(
         session: AsyncSession,
-        changes: list[tuple[Garment, GarmentStatus, date | None]],
+        changes: Sequence[tuple[Garment, GarmentStatus, date | None]],
         decisions: list[GarmentDecision],
     ) -> str:
         """Store what an undo restores: each row's state now and the state
@@ -433,8 +433,10 @@ def create_closet_review_router(
                     status_code=422, detail="Bring it back in a month still to come"
                 )
         decision = _decision(row, outcome, day, back_on)
-        after = (status, back_on) if status is not None else (row.status, row.back_on)
-        token = await _remember(session, [(row, *after)], [decision])
+        after: tuple[GarmentStatus, date | None] = (
+            (status, back_on) if status is not None else (row.status, row.back_on)
+        )
+        token = await _remember(session, [(row, after[0], after[1])], [decision])
         session.add(decision)
         row.status, row.back_on = after
         await session.commit()

@@ -91,7 +91,7 @@ def test_local_frontend_urls_are_accepted(url):
 
 
 def test_the_factory_refuses_a_hand_built_non_local_config():
-    config = Config(**_required(), e2e_test_login=True)
+    config = _config(e2e_test_login=True)
     with pytest.raises(ConfigError):
         create_e2e_login_router(config)
 
@@ -113,19 +113,20 @@ def test_only_the_exact_string_one_enables(value):
 
 def test_unset_is_off_and_the_default_is_off():
     assert load_config(COMPLETE).e2e_test_login is False
-    assert Config(**_required()).e2e_test_login is False
+    assert _config().e2e_test_login is False
 
 
-def _required():
-    return {
-        "google_client_id": "a",
-        "google_client_secret": "b",
-        "session_secret": "c",
-        "admin_email": "d@example.com",
-        "frontend_url": "https://joey-haas.dev",
-        "database_url": "x",
-        "database_url_direct": "y",
-    }
+def _config(e2e_test_login: bool = False) -> Config:
+    return Config(
+        google_client_id="a",
+        google_client_secret="b",
+        session_secret="c",
+        admin_email="d@example.com",
+        frontend_url="https://joey-haas.dev",
+        database_url="x",
+        database_url_direct="y",
+        e2e_test_login=e2e_test_login,
+    )
 
 
 def test_main_mounts_through_the_guarded_helper_only():

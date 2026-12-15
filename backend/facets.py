@@ -571,9 +571,15 @@ _SINGULAR = {
 class Tagged(Protocol):
     """What facets read from an item: its type, its source and its tags."""
 
-    type: str
-    source: str | None
-    tags: tuple[tuple[str, str], ...]
+    # Read-only properties, so a frozen dataclass (PickerItem) satisfies it.
+    @property
+    def type(self) -> str: ...
+
+    @property
+    def source(self) -> str | None: ...
+
+    @property
+    def tags(self) -> tuple[tuple[str, str], ...]: ...
 
 
 def snapshot_tags(

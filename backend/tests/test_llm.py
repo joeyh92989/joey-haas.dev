@@ -145,9 +145,13 @@ def test_empty_candidates_raises_llm_error():
 def test_anthropic_content_puts_images_before_the_instruction():
     content = AnthropicProvider(api_key="k")._build_content("read them", [JPEG])
 
-    assert content[0]["type"] == "image"
-    assert content[0]["source"]["media_type"] == "image/jpeg"
-    assert base64.b64decode(content[0]["source"]["data"]) == JPEG.data
+    block = content[0]
+    assert block["type"] == "image"
+    source = block["source"]
+    assert source["type"] == "base64"
+    assert source["media_type"] == "image/jpeg"
+    assert isinstance(source["data"], str)
+    assert base64.b64decode(source["data"]) == JPEG.data
     assert content[-1] == {"type": "text", "text": "read them"}
 
 
@@ -203,7 +207,7 @@ class _FakeResponse:
 class _FakeClient:
     """Stands in for httpx2.AsyncClient, returning queued responses in order."""
 
-    def __init__(self, responses: list[_FakeResponse], calls: list[str]):
+    def __init__(self, responses: list[_FakeResponse | Exception], calls: list[str]):
         self._responses = responses
         self._calls = calls
 
@@ -227,7 +231,7 @@ class _FakeClient:
         return queued
 
 
-def _patch_client(monkeypatch, responses: list[_FakeResponse]) -> list[str]:
+def _patch_client(monkeypatch, responses: list[_FakeResponse | Exception]) -> list[str]:
     calls: list[str] = []
     monkeypatch.setattr(
         "llm.httpx2.AsyncClient", lambda **_: _FakeClient(responses, calls)
@@ -530,7 +534,7 @@ class _ModelClient:
     timeout, which is what makes "within the budget" checkable.
     """
 
-    def __init__(self, outcomes, calls, clock, timeout, timeout_takes):
+    def __init__(self, outcomes, calls, clock, timeout: float, timeout_takes: float):
         self._outcomes = outcomes
         self._calls = calls
         self._clock = clock
@@ -1252,7 +1256,7 @@ def test_the_free_provider_names_the_missing_key():
         build_free_provider(_config(gemini_api_key=None))
 
 
-def _real_error(cls, status=None):
+def _real_error(cls, status: int | None = None):
     import anthropic
     import httpx2 as httpx
 
@@ -1261,6 +1265,7 @@ def _real_error(cls, status=None):
         return cls(request=request)
     if cls is anthropic.APITimeoutError:
         return cls(request=request)
+    assert status is not None
     return cls("x", response=httpx.Response(status, request=request), body=None)
 
 
@@ -1385,9 +1390,11 @@ async def test_the_judgement_walk_runs_full_models_at_low_and_lite_at_its_own(
 
 @pytest.mark.asyncio
 async def test_lite_answers_only_after_every_full_model_failed(monkeypatch):
-    calls = _patch_client(
-        monkeypatch, [_FakeResponse(404)] * len(FULL) + [_FakeResponse(200, OK)]
-    )
+    responses: list[_FakeResponse | Exception] = [
+        *[_FakeResponse(404)] * len(FULL),
+        _FakeResponse(200, OK),
+    ]
+    calls = _patch_client(monkeypatch, responses)
     trace = CallTrace(0)
 
     result = await _judge().complete_json("go", SCHEMA, trace=trace)

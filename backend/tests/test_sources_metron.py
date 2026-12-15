@@ -15,7 +15,7 @@ import httpx2
 import pytest
 
 from comic_contents import Entry
-from sources.base import SourceError, SourceNotConfigured, SourceUnavailable
+from sources.base import SourceError, SourceNotConfigured, SourceUnavailable, Throttle
 from sources.metron import (
     USER_AGENT,
     MetronClient,
@@ -178,7 +178,10 @@ def _client(slept=None, now=1000.0):
 
     client = MetronClient("test-token", clock=lambda: now, sleep=sleep)
 
-    class NoWait:
+    class NoWait(Throttle):
+        def __init__(self) -> None:
+            pass
+
         async def wait(self):
             return None
 

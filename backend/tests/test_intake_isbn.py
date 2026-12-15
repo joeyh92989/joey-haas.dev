@@ -205,6 +205,7 @@ async def test_writing_the_same_book_twice_makes_one_volume(sessionmaker_for_tes
     )[0]
     assert plan.isbn == SAGA
     key = plan.entry_key
+    assert key is not None
     async with sessionmaker_for_test() as session:
         title = Item(type=ItemType.COMIC, title="Waterworld", status=ItemStatus.BACKLOG)
         session.add(title)

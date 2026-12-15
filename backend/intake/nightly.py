@@ -35,6 +35,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import Config
+from db import rowcount
 from intake.budget import budget_state
 from intake.reader import read_next, retry_reading
 from intake.seed_import import summary_key
@@ -110,7 +111,7 @@ async def reset_stale_reading(session: AsyncSession, now: datetime) -> int:
         )
         .values(state=IntakePhotoState.UPLOADED, updated_at=func.now())
     )
-    return result.rowcount or 0
+    return rowcount(result) or 0
 
 
 def _waiting_photos():

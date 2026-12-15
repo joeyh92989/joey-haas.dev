@@ -426,7 +426,7 @@ def _to_public(
     return PublicItemOut(**_list_fields(item, runs, played))
 
 
-def _similar_ids(item: Item) -> set[str]:
+def _similar_ids(item: Item | SimilarCandidate) -> set[str]:
     """IGDB ids this item's snapshot links to, as external_id strings.
 
     Snapshot ids are ints and external_id is a string column, so the
@@ -440,7 +440,7 @@ def _similar_ids(item: Item) -> set[str]:
     return {str(link) for link in links}
 
 
-def _is_linked(item: Item, other: Item) -> bool:
+def _is_linked(item: Item | SimilarCandidate, other: Item | SimilarCandidate) -> bool:
     """True when either IGDB row lists the other in similar_games."""
     if item.external_source != SIMILAR_SOURCE:
         return False
@@ -821,9 +821,9 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
             finishes_by_month={row[0]: row[1] for row in finishes},
             owned=owned,
             finished_owned=finished_owned,
-            finished_this_year=finished_this_year,
+            finished_this_year=finished_this_year or 0,
             average_rating=float(average) if average is not None else None,
-            by_platform={row[0]: row[1] for row in platforms},
+            by_platform={name: n for name, n in platforms if name is not None},
             by_format={
                 platform: PublicFormatCounts(**counts)
                 for platform, counts in by_format.items()

@@ -120,7 +120,7 @@ def path(volume_id):
     return f"{BASE}/volumes/{volume_id}/contents/metron"
 
 
-async def saga_volume(factory, isbn=SAGA_ISBN, line=1):
+async def saga_volume(factory, isbn: str | None = SAGA_ISBN, line=1):
     item_id, volume_id = await volume_with(factory, description="")
     async with factory() as session:
         row = await session.get(ComicVolume, volume_id)

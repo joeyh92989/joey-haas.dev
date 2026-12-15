@@ -31,11 +31,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from comics import owned_line_numbers, sort_series, title_kind
-from models import ComicVolume, Item, ItemStatus, ItemType, OwnedFormat
+from models import (
+    ComicShelfFormat,
+    ComicVolume,
+    Item,
+    ItemStatus,
+    ItemType,
+    OwnedFormat,
+)
 from public import PublicItemDetailOut
 from public_comics import (
     PublicComicDetail,
     PublicComicsOut,
+    PublicRunSegment,
     PublicTitleVolume,
     _row,
     comic_stats,
@@ -112,22 +120,22 @@ def comic_block(kind):
         missing=8 - loose if loose else 0,
         segments=(
             [
-                {"kind": "owned", "length": loose},
-                {"kind": "missing", "length": 8 - loose},
+                PublicRunSegment(kind="owned", length=loose),
+                PublicRunSegment(kind="missing", length=8 - loose),
             ]
             if loose
             else []
         ),
         read_to=2 if loose else None,
         read=2 if loose else 0,
-        status="active",
+        status=ItemStatus.ACTIVE,
         caught_up=False,
         read_next=3 if loose else None,
         issue_count=8 if loose else None,
         editions=[],
         next_issue=None,
-        shelf_format="trades" if books else "singles",
-        as_of="2026-11-10" if loose else None,
+        shelf_format=ComicShelfFormat.TRADES if books else ComicShelfFormat.SINGLES,
+        as_of=date.fromisoformat("2026-11-10") if loose else None,
         kind=kind,
         volumes=[
             PublicTitleVolume(

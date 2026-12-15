@@ -624,7 +624,9 @@ def create_intake_router(
             else {}
         )
         for entry in entries:
-            garment = garments.get(entry.garment_id)
+            garment = (
+                garments.get(entry.garment_id) if entry.garment_id is not None else None
+            )
             # A piece's entry goes with it, by cascade.
             await session.delete(garment if garment is not None else entry)
         sitting.updated_at = func.now()

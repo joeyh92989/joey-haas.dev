@@ -17,9 +17,10 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
+from collections.abc import Set as AbstractSet
 from dataclasses import asdict
 from datetime import UTC, date, datetime
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
@@ -103,6 +104,9 @@ from public_issues import _line_order, wall_of
 from sources.base import SourceError
 from sources.cv_text import paragraphs
 from sources.registry import adapter_for
+
+if TYPE_CHECKING:
+    from sources.comicvine import ComicVineSource
 
 logger = logging.getLogger(__name__)
 
@@ -322,9 +326,11 @@ def create_comics_router(
         async with lock:
             yield
 
-    def source():
+    def source() -> ComicVineSource:
         try:
-            return adapter_for(registry, ItemType.COMIC)
+            # The registry's COMIC entry is ComicVine's adapter; the protocol
+            # alone does not carry its comic-only methods.
+            return cast("ComicVineSource", adapter_for(registry, ItemType.COMIC))
         except SourceError as error:
             raise _http_error_for(error) from error
 
@@ -549,9 +555,7 @@ def create_comics_router(
         ]
         listing = pull_weeks(series, _today())
         fetched = [
-            (row.source_metadata or {}).get("fetched_on")
-            for row in rows
-            if (row.source_metadata or {}).get("fetched_on")
+            on for row in rows if (on := (row.source_metadata or {}).get("fetched_on"))
         ]
         return {
             "following": len(rows),
@@ -716,7 +720,8 @@ def create_comics_router(
     async def _record_run(session: AsyncSession, run_id, **fields) -> None:
         """Finishes the run row `start_run` committed."""
         finished = await session.get(CatalogueRun, run_id)
-        await finish_run(session, finished, **fields)
+        if finished is not None:
+            await finish_run(session, finished, **fields)
         await session.commit()
 
     @router.post("/refresh", response_model=RefreshAllOut)
@@ -788,6 +793,8 @@ def create_comics_router(
         errors: list[dict] = []
         today = _today()
         for item_id, external_id, title in rows:
+            if external_id is None:  # the query above leaves these out
+                continue
             try:
                 issues = await adapter.fetch_issues(external_id)
             except SourceError as error:
@@ -1056,17 +1063,18 @@ def create_comics_router(
         async def record(*, ok: bool, extra_errors: list[dict] | None = None) -> None:
             finished = await session.get(CatalogueRun, run_id)
             done = sum(1 for s in series if s["complete"])
-            await finish_run(
-                session,
-                finished,
-                ok=ok,
-                rows_seen=len(series),
-                rows_changed=sum(s["written"] for s in series),
-                items_synced=done,
-                unresolved_remaining=len(rows) - done,
-                short_run=(remaining <= 0 or rate_limited) and done < len(rows),
-                errors=errors + (extra_errors or []),
-            )
+            if finished is not None:
+                await finish_run(
+                    session,
+                    finished,
+                    ok=ok,
+                    rows_seen=len(series),
+                    rows_changed=sum(s["written"] for s in series),
+                    items_synced=done,
+                    unresolved_remaining=len(rows) - done,
+                    short_run=(remaining <= 0 or rate_limited) and done < len(rows),
+                    errors=errors + (extra_errors or []),
+                )
             await session.commit()
 
         try:
@@ -1254,7 +1262,7 @@ def create_comics_router(
         return items
 
     async def _lock_volume(
-        session: AsyncSession, volume_id: uuid.UUID, extra: set = frozenset()
+        session: AsyncSession, volume_id: uuid.UUID, extra: AbstractSet = frozenset()
     ) -> tuple[ComicVolume, dict]:
         """Items first (the volume's title, its collects' targets, `extra`),
         then the volume. 404 when the volume is gone; 409 when it moved to

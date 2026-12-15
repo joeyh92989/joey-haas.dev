@@ -114,7 +114,7 @@ from closet_schemas import (
     TagNowOut,
     UploadOut,
 )
-from db import release_transaction
+from db import release_transaction, rowcount
 from importer import ACCEPTED_MEDIA_TYPES
 from items import require_admin
 from llm import Image, LLMError, LLMProvider
@@ -1669,7 +1669,7 @@ def create_closet_router(
                     )
                     .values(**values, updated_at=Garment.updated_at)
                 )
-                written += result.rowcount or 0
+                written += rowcount(result) or 0
             await session.commit()
             return {**idle, "tagged": written, "called": True}
         for garment_id, entry in zip(ids, tagged, strict=True):
@@ -1726,7 +1726,7 @@ def create_closet_router(
                     updated_at=func.now(),
                 )
             )
-            written += result.rowcount or 0
+            written += rowcount(result) or 0
         await session.commit()
         return {**idle, "tagged": written, "called": True}
 

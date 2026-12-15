@@ -7,6 +7,7 @@ recorded fixtures by URL -- kept here so no test module imports another.
 import functools
 import json
 import re
+from collections.abc import Set as AbstractSet
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
@@ -140,7 +141,12 @@ def edition(title, ref=None, platform_id=508, **extra):
     )
 
 
-def listing(title_normalized, variant="1", platform_id=508, label="Nintendo Switch 2"):
+def listing(
+    title_normalized,
+    variant="1",
+    platform_id: int | None = 508,
+    label: str | None = "Nintendo Switch 2",
+):
     return StoreProduct(
         store="super_rare",
         store_product_id=variant,
@@ -186,7 +192,7 @@ def fixture_name(handle: str) -> str:
 
 def serve_fixtures(
     robots: dict[str, str] | None = None,
-    empty: set[str] = frozenset(),
+    empty: AbstractSet[str] = frozenset(),
     gate=None,
     entered=None,
     fail_paths: tuple[str, ...] = (),
@@ -269,7 +275,12 @@ def serve_fixtures(
 
 @asynccontextmanager
 async def client_for(
-    factory, *, signed_in=True, handler=None, igdb=None, sheets_key="sheets-key"
+    factory,
+    *,
+    signed_in=True,
+    handler=None,
+    igdb=None,
+    sheets_key: str | None = "sheets-key",
 ):
     handler = handler or serve_fixtures()
     registry = {ItemType.GAME: igdb or FakeIgdb()}

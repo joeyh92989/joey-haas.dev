@@ -3,6 +3,7 @@ from typing import ClassVar
 import pytest
 from asyncpg.exceptions import CannotConnectNowError
 
+from config import Config
 from schema_check import (
     SchemaMismatchError,
     code_head_revision,
@@ -97,10 +98,22 @@ def _flaky(monkeypatch, failures):
     return schema_check
 
 
+def _config() -> Config:
+    return Config(
+        google_client_id="x",
+        google_client_secret="x",
+        session_secret="x",
+        admin_email="x@example.com",
+        frontend_url="http://localhost:5173",
+        database_url="postgresql://u:p@h/db",
+        database_url_direct="postgresql://u:p@h/db",
+    )
+
+
 @pytest.mark.asyncio
 async def test_a_cold_database_is_retried_at_boot(monkeypatch):
     schema_check = _flaky(monkeypatch, failures=2)
-    config = type("C", (), {"database_url_direct": "postgresql://u:p@h/db"})()
+    config = _config()
     assert await schema_check.database_revision(config) == "0006"
     assert _FlakyEngine.state["connects"] == 3
 
@@ -108,7 +121,7 @@ async def test_a_cold_database_is_retried_at_boot(monkeypatch):
 @pytest.mark.asyncio
 async def test_a_database_that_never_answers_still_fails_boot(monkeypatch):
     schema_check = _flaky(monkeypatch, failures=5)
-    config = type("C", (), {"database_url_direct": "postgresql://u:p@h/db"})()
+    config = _config()
     with pytest.raises(CannotConnectNowError):
         await schema_check.database_revision(config)
     assert _FlakyEngine.state["connects"] == schema_check.CONNECT_ATTEMPTS

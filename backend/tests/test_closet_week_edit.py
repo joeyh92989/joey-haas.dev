@@ -31,7 +31,14 @@ from models import (
     OutfitPlanState,
 )
 from tests.test_closet_plan_queue import FAIL, answers
-from tests.test_closet_today import DAY, FakeProvider, client_for, daily_quota, numbers
+from tests.test_closet_today import (
+    DAY,
+    FakeProvider,
+    client_for,
+    daily_quota,
+    numbers,
+    planner_router,
+)
 from tests.test_closet_week import boom, iso, pin, seed_week, swap_top, tops_of
 
 pytestmark = pytest.mark.asyncio
@@ -407,8 +414,10 @@ async def test_a_replan_that_picks_the_same_outfit_is_not_moved(
     stored again nor reported moved."""
     await follow_setup(sessionmaker_for_test)
     friday = await row_on(sessionmaker_for_test, 3)
-    router = create_closet_today_router(
-        sessionmaker_for_test, provider_factory=boom, today=lambda: DAY
+    router = planner_router(
+        create_closet_today_router(
+            sessionmaker_for_test, provider_factory=boom, today=lambda: DAY
+        )
     )
     async with sessionmaker_for_test() as session:
         profile = profile_out(await load_profile(session))

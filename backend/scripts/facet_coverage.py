@@ -22,7 +22,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
+from typing import NamedTuple
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
@@ -32,9 +32,17 @@ from facets import TAG_KINDS, coverage  # noqa: E402
 EXPORT = BACKEND / "tests" / "fixtures" / "picker_collection.json"
 
 
-def items_from_export(body: dict) -> list[SimpleNamespace]:
+class ExportedItem(NamedTuple):
+    """What facets read from an item (`facets.Tagged`)."""
+
+    type: str
+    source: str | None
+    tags: tuple[tuple[str, str], ...]
+
+
+def items_from_export(body: dict) -> list[ExportedItem]:
     return [
-        SimpleNamespace(
+        ExportedItem(
             type=entry["type"],
             source=entry.get("source"),
             tags=tuple(

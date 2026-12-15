@@ -161,6 +161,8 @@ def _same_site(host: str, other: str | None) -> bool:
 def retry_after(value: str | None) -> float:
     """Seconds to wait before retrying a 429: Retry-After in seconds, capped
     at RATE_LIMIT_MAX_WAIT, or RATE_LIMIT_DEFAULT_WAIT for none or a date."""
+    if value is None:
+        return RATE_LIMIT_DEFAULT_WAIT
     try:
         seconds = float(value)
     except (TypeError, ValueError):

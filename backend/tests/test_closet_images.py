@@ -100,10 +100,12 @@ def test_a_png_with_alpha_is_flattened_onto_white():
     decoded = _decode(make_thumbnail(out.getvalue()))
     assert decoded.mode == "RGB"
     assert decoded.getpixel((20, 50)) == pytest.approx((255, 255, 255), abs=4)
-    assert max(decoded.getpixel((180, 50))) < 20
+    dark = decoded.getpixel((180, 50))
+    assert isinstance(dark, tuple)
+    assert max(dark) < 20
 
 
-class _ExplodingStream:
+class _ExplodingStream(io.BytesIO):
     def read(self, *_):
         raise AssertionError("an oversize photo was read")
 

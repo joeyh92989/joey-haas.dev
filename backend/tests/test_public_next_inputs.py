@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from comics import held_ranges, load_holds_many
 from models import Item, ItemType, PickAction, PickEvent
-from next_load import catalogue_times, load_next
+from next_load import catalogue_times, load_next, row_of
 from public_next_inputs import PrivateGame, load_public_next_inputs
 from public_outputs import load_public_next
 from public_pick_for_me import load_pick_for_me
@@ -101,8 +101,8 @@ async def test_the_loader_gives_what_the_separate_loaders_gave(sessionmaker_for_
         old_times = await catalogue_times(session)
     store = inputs.store
     assert store is not None
-    assert [c.payload.id for c in store.data.candidates] == [
-        c.payload.id for c in old_next.candidates
+    assert [row_of(c).id for c in store.data.candidates] == [
+        row_of(c).id for c in old_next.candidates
     ]
     assert store.data.generated_at == old_next.generated_at
     assert [i.id for i in store.data.public_games] == [

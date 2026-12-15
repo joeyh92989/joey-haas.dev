@@ -29,7 +29,9 @@ FMT = {"c": "game_card", "k": "game_key_card", "b": "code_in_box"}
 DIGITAL = "d"
 
 
-def _edition(game: dict, region: str, code: str, when: str | None) -> EditionRow | None:
+def _edition(
+    game: dict, region: str, code: str | None, when: str | None
+) -> EditionRow | None:
     code = (code or "").strip().lower()
     if code != DIGITAL and code not in FMT:
         return None  # "?" or anything unknown says nothing

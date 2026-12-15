@@ -1,8 +1,8 @@
 """Facets: the cross-media vocabulary taste is built on (recommendation engine spec)."""
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -73,8 +73,17 @@ def _export_strings() -> set[tuple[str, str, str]]:
     return found
 
 
+@dataclass(frozen=True)
+class FakeTagged:
+    """An item as facets reads it (`facets.Tagged`)."""
+
+    type: str
+    source: str | None
+    tags: tuple[tuple[str, str], ...]
+
+
 def item(type_="game", source="igdb", **tags):
-    return SimpleNamespace(
+    return FakeTagged(
         type=type_,
         source=source,
         tags=tuple((kind, v) for kind, values in tags.items() for v in values),
@@ -220,7 +229,7 @@ def test_the_coverage_script_reads_the_export_and_applies_its_floor():
 
 def _tagged(item_type, *stored, source=None, tags=()):
     """An item carrying stored curated tags, as picker_routes builds them."""
-    return SimpleNamespace(
+    return FakeTagged(
         type=item_type,
         source=source,
         tags=snapshot_tags(None, [{"group": g, "tag": t} for g, t in stored]) + tags,
@@ -281,8 +290,6 @@ def test_every_curated_word_is_in_the_vocabulary():
 
 
 def test_an_unknown_curated_value_adds_nothing_and_coverage_ignores_it():
-    odd = SimpleNamespace(
-        type="comic", source=None, tags=(("curated", "genre/nonsense"),)
-    )
+    odd = FakeTagged(type="comic", source=None, tags=(("curated", "genre/nonsense"),))
     assert facets_of(odd) == frozenset()
     assert coverage([odd]) == []

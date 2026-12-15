@@ -21,7 +21,14 @@ from models import (
     OutfitPlanState,
     Wear,
 )
-from tests.test_closet_today import DAY, _webp, client_for, count, seed
+from tests.test_closet_today import (
+    DAY,
+    _webp,
+    client_for,
+    count,
+    planner_router,
+    seed,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -131,8 +138,10 @@ async def test_days_routes_are_401_signed_out(sessionmaker_for_test):
 
 
 def planner(factory, provider_factory=None):
-    return create_closet_today_router(
-        factory, provider_factory=provider_factory, today=lambda: DAY
+    return planner_router(
+        create_closet_today_router(
+            factory, provider_factory=provider_factory, today=lambda: DAY
+        )
     ).make_plan
 
 

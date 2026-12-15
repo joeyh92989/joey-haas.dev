@@ -6,6 +6,7 @@ import enum
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     CHAR,
@@ -41,6 +42,9 @@ from sqlalchemy.orm import (
 )
 
 import item_slugs
+
+if TYPE_CHECKING:
+    from items import PlaythroughOut
 
 
 class Base(DeclarativeBase):
@@ -340,6 +344,13 @@ class Item(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+
+    if TYPE_CHECKING:
+        # Not columns: items.py sets these on the loaded row for ItemOut to
+        # read (from_attributes). Declared for the type checker only.
+        comic_run: dict | None
+        play_next_excluded: bool
+        playthroughs: list[PlaythroughOut]
 
 
 class PickAction(str, enum.Enum):
@@ -1845,10 +1856,9 @@ def _fill_item_slug(mapper, connection, target: Item) -> None:
         return found.first() is not None
 
     kind = target.type.value if isinstance(target.type, ItemType) else target.type
-    target.slug = item_slugs.unique_slug(
-        target.title, str(kind or "item"), target.id, taken
-    )
-    pending.add(target.slug)
+    slug = item_slugs.unique_slug(target.title, str(kind or "item"), target.id, taken)
+    target.slug = slug
+    pending.add(slug)
 
 
 @event.listens_for(Session, "after_flush_postexec")

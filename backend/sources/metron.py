@@ -135,8 +135,10 @@ def is_collected_type(series_type: str | None) -> bool:
 def isbn_matches(ours: str | None, theirs: str | None) -> bool:
     """Whether two ISBNs (any form, ISBN-10 or -13) name the same book. A
     missing or invalid one never matches."""
+    if not ours or not theirs:
+        return False
     try:
-        return bool(ours and theirs) and normalize_isbn(ours) == normalize_isbn(theirs)
+        return normalize_isbn(ours) == normalize_isbn(theirs)
     except InvalidIsbn:
         return False
 

@@ -20,11 +20,13 @@ import uuid
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Any, cast
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
 
 from sqlalchemy import select, tuple_, update  # noqa: E402
+from sqlalchemy.engine import CursorResult  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
 from config import load_config  # noqa: E402
@@ -43,7 +45,7 @@ class Row:
     item_id: uuid.UUID
     title: str
     platform: str | None
-    release_date: date
+    release_date: date | None
     release_source: str | None
     release_precision: str | None
 
@@ -119,7 +121,8 @@ async def clear(session: AsyncSession, rows: list[Row]) -> int:
         .values(release_date=None)
     )
     await session.commit()
-    return result.rowcount
+    # `session.execute` is typed `Result`; an UPDATE returns a CursorResult.
+    return cast(CursorResult[Any], result).rowcount
 
 
 async def run(apply: bool) -> None:

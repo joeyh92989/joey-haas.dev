@@ -5,7 +5,14 @@ import pytest
 from comics import shown_status
 
 
-def shown(stored="backlog", owned=5, read=5, released=5, ongoing=False, missing=0):
+def shown(
+    stored="backlog",
+    owned=5,
+    read=5,
+    released: int | None = 5,
+    ongoing=False,
+    missing=0,
+):
     return shown_status(
         stored,
         owned=owned,

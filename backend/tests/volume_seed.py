@@ -8,9 +8,15 @@ Not a test module (no `test_` prefix), so pytest does not collect it.
 """
 
 import uuid
+import weakref
 
 from comics import volume_kind_from_edition
 from models import ComicVolume, ComicVolumeCollect, Item, ItemType
+
+# The `editions` each `make_item` row kept aside, until `seed_row_volumes`.
+_KEPT_EDITIONS: weakref.WeakKeyDictionary[Item, list[dict] | None] = (
+    weakref.WeakKeyDictionary()
+)
 
 
 def _slugs(editions: list[dict]) -> list[str]:
@@ -83,7 +89,7 @@ def make_item(fields: dict) -> Item:
     fields = dict(fields)
     editions = fields.pop("editions", None)
     item = Item(**fields)
-    item.seed_editions = editions
+    _KEPT_EDITIONS[item] = editions
     return item
 
 
@@ -92,4 +98,4 @@ async def seed_row_volumes(session, *rows: object) -> None:
     await session.flush()
     for item in rows:
         if isinstance(item, Item):
-            await seed_volumes(session, item, getattr(item, "seed_editions", None))
+            await seed_volumes(session, item, _KEPT_EDITIONS.get(item))

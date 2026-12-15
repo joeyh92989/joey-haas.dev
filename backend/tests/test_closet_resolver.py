@@ -21,6 +21,7 @@ from closet_resolver import (
     resolve,
     shopify_handle,
 )
+from physical_sources.base import HostThrottle
 
 FIXTURES = Path(__file__).parent / "fixtures" / "closet"
 ML = "https://www.marinelayer.com/products/chalet-lounge-pant"
@@ -625,7 +626,10 @@ async def test_the_deadline_keeps_the_link(monkeypatch):
 async def test_hosts_are_spaced_by_the_throttle():
     waited = []
 
-    class Spy:
+    class Spy(HostThrottle):
+        def __init__(self) -> None:
+            pass
+
         async def wait(self, host):
             waited.append(host)
 
