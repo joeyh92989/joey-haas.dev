@@ -1,6 +1,6 @@
 ---
 type: plan
-status: active
+status: done
 issue: 1062
 epic: 933
 kind: feature (admin page, backend routes, one shared component)
@@ -127,3 +127,10 @@ the end of the page (`docs/design-system.md` "The source line"). `TmdbCredit` ow
 ## Second opinion
 
 Plan gate: skipped: quota (Gemini five-hour quota at 0%, resets 2026-12-15T08:24Z; exit 5). The Gemini final review is also expected to be skipped for the same reason unless it has reset by then.
+
+## Finish review
+
+- Opus whole-branch review: no Critical. Important 1 (the film log and the disc item's routes took different locks) fixed: one order everywhere, item then title, a changed link answers 409. Important 2 (Undo could delete a reused stopped row, failed on a linked film, left the rating) fixed: `created` flag on the POST response, Undo offered only for a fresh unlinked row, the saved line says the rating stays. Minors 1 to 9 fixed (date blocker, year and tmdb_id bounds, rating checked before writes, tighter concurrent-stops test, always-mounted status region, focus after delete, `role="list"`, JSDoc types). Minor 10 (a seen-before film is not in the recent log, which lists watch rows) is a known gap for Joey: the later diary stories can list titles.
+- Weak spots the fixer flagged: the lock-order race test guards against hangs and 500s but does not fail if the item-route lock lines are reverted; the status-region test only checks the role exists.
+- Gemini final review: skipped: quota (exit 5, resets 2026-12-15T08:24Z).
+- Screenshots of the built UI (400 and 1280, light and dark) match direction A; the "of N min" hint is not shown because search results carry no runtime.
