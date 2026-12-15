@@ -159,6 +159,7 @@ def plan_transition(
     *,
     on: date | None = None,
     note: str | None = None,
+    undo_misclick: bool = True,
 ) -> list[Open | Change | Delete]:
     """The row changes moving an item from `current` to `target` makes.
 
@@ -179,6 +180,10 @@ def plan_transition(
     the day the owner is acting on. `note` is written on the run a pause or
     a close touches; None leaves any note it has. Both are refused on the
     other moves, which have nothing to date or annotate.
+
+    `undo_misclick` False closes the open run even where `is_misclick` would
+    delete it: the watch log's finishes are recorded sittings, never a
+    mistaken Replay (watch_log.py).
     """
     if (on is not None or note is not None) and target not in WRAP_UP:
         raise PlaythroughError(
@@ -234,7 +239,11 @@ def plan_transition(
             ]
         # A written line is the owner saying this run happened, so it is
         # never the undo of a mistaken Replay.
-        if note is None and is_misclick(runs, target, today, journal_in_open):
+        if (
+            undo_misclick
+            and note is None
+            and is_misclick(runs, target, today, journal_in_open)
+        ):
             return [Delete(current_run.number)]
         run = noted(
             replace(current_run, finished_on=stamp, paused_on=None, outcome=target)
@@ -437,9 +446,10 @@ async def apply_status(
     *,
     on: date | None = None,
     note: str | None = None,
+    undo_misclick: bool = True,
 ) -> None:
     """Moves `item` to `target`, writing its playthroughs. Does not commit.
-    `on` and `note` as plan_transition takes them."""
+    `on`, `note` and `undo_misclick` as plan_transition takes them."""
     rows = await load_rows(session, item.id)
     runs = [replace(_as_run(row), created_at=row.created_at) for row in rows]
     current = open_run(runs)
@@ -454,6 +464,7 @@ async def apply_status(
         journal,
         on=on,
         note=note,
+        undo_misclick=undo_misclick,
     )
     await _apply_ops(session, item, rows, ops)
     item.status = target

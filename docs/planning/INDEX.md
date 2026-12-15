@@ -135,6 +135,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-14 | [Watching: the watch log tables and writer](2026-12-14-watch-log-tables-plan.md) | plan | done | #1061 | #933 |
 | 2026-12-14 | [Watching spike card: TMDB availability data and the watch log model (#934)](2026-12-14-watching-spike-card.md) | spike-card | done | #934 | #933 |
 | 2026-12-14 | [Watching spike findings: TMDB availability data and the watch log model (#934)](2026-12-14-watching-spike-findings.md) | spike-findings | done | #934 | #933 |
 

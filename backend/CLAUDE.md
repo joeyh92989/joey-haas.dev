@@ -922,6 +922,21 @@ only while its item is public. Admin routes stay keyed by id.
   a number. **Deploy order:** apply
   `0010` to Neon, merge, follow series on `/admin/pull-list`, then Refresh
   followed once (or wait for the nightly).
+- **The watch log** (migration `0045`, #1061, epic #933; spike
+  `docs/planning/2026-12-14-watching-spike-findings.md`): `watch_titles` (a film or show by
+  `(media_type, tmdb_id)`, optionally linked to a disc item by a unique `item_id`, SET NULL on
+  delete; `rating` 1..10, `seen_before`, a show's `state`, `is_public`) and `watches` (one row
+  per sitting: `watched_on`, private `where_watched` and `note`, `minutes_in` for a stopped
+  film, at most one stopped watch per title, `season`/`episode` for a show, `playthrough_id`
+  the disc run it is, SET NULL). **`watch_log.py` is the only writer.** A finished watch of a
+  linked film is a finished run: `apply_status(FINISHED)` the first time, `add_past` on a
+  rewatch (moving to the status an item already has writes nothing), never undone as a
+  misclick (`undo_misclick=False`). A stop leaves the item alone; the next finish closes it.
+  `set_rating` writes the title and the item. `link` pushes a title's rating and finished
+  watches onto the item. For a linked film the item routes (`PATCH` rating, `/status`,
+  `/playthroughs` add, edit, delete) call `watch_log`'s `set_rating` and `item_*` functions,
+  which log the run a finish writes, move a watch with its run's date and delete it with its
+  run; deleting the disc keeps the watches. Nothing reads TMDB here, and nothing is public yet.
 - **The play journal** (migration `0007`, `play_sessions`) is logged on the
   admin item page (`components/PlayJournal.jsx`, `journal_routes.py`): one
   row per day played, optional minutes, a private note. The public diary,

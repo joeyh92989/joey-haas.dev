@@ -23,6 +23,7 @@ from sqlalchemy.sql.expression import any_, literal
 
 import item_slugs
 import playthroughs
+import watch_log
 from auth import session_admin
 from comics import (
     HELD_FIELDS,
@@ -1557,8 +1558,23 @@ def create_items_router(
             field in changes and changes[field] != getattr(item, field)
             for field in ("external_source", "external_id")
         )
+        # Looked up before the fields are set: a query autoflushes, and a
+        # colliding re-link must reach _write_or_conflict as a 409, not a 500.
+        if changes.get("type", item.type) != item.type and item.type == ItemType.MOVIE:
+            # A film retyped away leaves the watch log; its watches stay.
+            await watch_log.unlink_item(session, item)
+        watch_title = (
+            await watch_log.title_for_item(session, item)
+            if "rating" in changes
+            else None
+        )
         for field, value in changes.items():
             setattr(item, field, value)
+        if watch_title is not None:
+            # A film linked to the watch log has one rating, kept by watch_log
+            # on the title and the item together (#1061).
+            await _write_or_conflict(session, session.flush)
+            await watch_log.set_rating(session, watch_title, item.rating)
         if MARK_FIELDS & changes.keys() or "type" in changes:
             # Flushed through the conflict rule first, so a re-link onto a
             # match another row holds is a 409, as for any other write.
@@ -1654,16 +1670,30 @@ def create_items_router(
             playthroughs.check_today(payload.today, playthroughs.server_today())
         except playthroughs.PlaythroughError as error:
             raise _refused(error) from error
-        item = await _load(session, item_id)
+        item = await _load(session, item_id, lock=True)
+        # A film linked to the watch log moves through watch_log, which logs
+        # the run a finish writes (#1061); everything else as before.
+        title = await watch_log.title_for_item(session, item)
         try:
-            await playthroughs.apply_status(
-                session,
-                item,
-                payload.status,
-                payload.today,
-                on=payload.on,
-                note=payload.note,
-            )
+            if title is not None:
+                await watch_log.item_status(
+                    session,
+                    item,
+                    title,
+                    payload.status,
+                    payload.today,
+                    on=payload.on,
+                    note=payload.note,
+                )
+            else:
+                await playthroughs.apply_status(
+                    session,
+                    item,
+                    payload.status,
+                    payload.today,
+                    on=payload.on,
+                    note=payload.note,
+                )
         except playthroughs.PlaythroughError as error:
             raise _refused(error) from error
         return await _respond(session, item)
@@ -1675,11 +1705,17 @@ def create_items_router(
         session: AsyncSession = Depends(get_session),
     ) -> Item:
         """Records a past finished run, numbered below any open one."""
-        item = await _load(session, item_id)
+        item = await _load(session, item_id, lock=True)
+        title = await watch_log.title_for_item(session, item)
         try:
-            await playthroughs.add_past(
-                session, item, payload.started_on, payload.finished_on
-            )
+            if title is not None:
+                await watch_log.item_add_past(
+                    session, item, title, payload.started_on, payload.finished_on
+                )
+            else:
+                await playthroughs.add_past(
+                    session, item, payload.started_on, payload.finished_on
+                )
         except playthroughs.PlaythroughError as error:
             raise _refused(error) from error
         return await _respond(session, item)
@@ -1695,9 +1731,13 @@ def create_items_router(
         changes = payload.model_dump(exclude_unset=True)
         if not changes:
             raise HTTPException(status_code=422, detail="Nothing to change.")
-        item = await _load(session, item_id)
+        item = await _load(session, item_id, lock=True)
+        title = await watch_log.title_for_item(session, item)
         try:
-            await playthroughs.edit_dates(session, item, number, changes)
+            if title is not None:
+                await watch_log.item_edit_dates(session, item, title, number, changes)
+            else:
+                await playthroughs.edit_dates(session, item, number, changes)
         except LookupError as error:
             raise HTTPException(status_code=404, detail=NO_RUN) from error
         except playthroughs.PlaythroughError as error:
@@ -1711,9 +1751,13 @@ def create_items_router(
         session: AsyncSession = Depends(get_session),
     ) -> Item:
         """Deletes a closed run. Numbers are history: none is renumbered."""
-        item = await _load(session, item_id)
+        item = await _load(session, item_id, lock=True)
+        title = await watch_log.title_for_item(session, item)
         try:
-            await playthroughs.delete_run(session, item, number)
+            if title is not None:
+                await watch_log.item_delete_run(session, item, number)
+            else:
+                await playthroughs.delete_run(session, item, number)
         except LookupError as error:
             raise HTTPException(status_code=404, detail=NO_RUN) from error
         except playthroughs.PlaythroughError as error:
