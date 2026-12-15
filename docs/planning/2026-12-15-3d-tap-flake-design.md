@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: 1152
 issue: 1149
 epic: 366
 kind: fix
