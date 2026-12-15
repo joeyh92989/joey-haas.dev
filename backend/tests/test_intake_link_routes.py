@@ -251,6 +251,8 @@ async def test_several_colours_wait_for_a_choice_and_the_choice_swaps_the_photo(
             f"/api/intake/entries/{typed['id']}/choose", json={"external_id": "13"}
         )
     assert bad.status_code == 422 and none.status_code == 422
+    assert bad.json()["detail"] == "That color is not one this link offered"
+    assert none.json()["detail"] == "This piece has no colors to choose from"
     async with sessionmaker_for_test() as session:
         assert await session.scalar(select(func.count()).select_from(IntakePhoto)) == 0
 

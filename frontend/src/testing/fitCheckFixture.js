@@ -166,6 +166,7 @@ export const REFUSED = {
   state: 'refused',
   message: 'That link did not lead to a product page.',
   url: URL0,
+  photo: null,
   title: null,
   brand: null,
   currency: null,

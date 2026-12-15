@@ -9,8 +9,10 @@ mode: auto
 
 # Closet fit check: show the product photo, American wording (#1136, epic #812)
 
-Follows #844 (PR #1138), whose finish review found that the production CSP's `img-src`
-(render.yaml) blocks a store's `image_url`. The answer therefore draws the piece's colour where
+Follows #844 (PR #1138), whose finish review found that the policy's `img-src`
+(report-only today; `render.yaml` sets it in the Content-Security-Policy-Report-Only header,
+and the enforced header only sets `frame-ancestors`) allows `data:` but not store hosts, so a
+store's `image_url` would not load. The answer therefore draws the piece's colour where
 the photo should be.
 
 ## Problem
@@ -39,14 +41,14 @@ Out:
 flowchart LR
   F[fetch_image] --> T[make_thumbnail: WebP, 400px long edge]
   T --> M[tag call]
-  T --> P[resize_webp to 160px, at most 24 KB]
+  T --> P[resize_webp to 240px, at most 24 KB]
   P --> D["photo: data:image/webp;base64,..."]
   D --> UI[ClosetFitCheck thumbnail img, data: is allowed by img-src]
 ```
 
 - **Size rule (my call, per the coordinator's "it must stay small").** The photo is the
-  thumbnail the route already made, shrunk again with `closet_images.resize_webp(webp, 160)`:
-  `FIT_PHOTO_EDGE = 160` px on the long edge, sharp at 2-3x for the ~56px tile. It is sent only
+  thumbnail the route already made, shrunk again with `closet_images.resize_webp(webp, 240)`:
+  `FIT_PHOTO_EDGE = 240` px on the long edge, sharp at up to 3x DPR for the 56x70 / 72x90 CSS px tile. It is sent only
   when the WebP is at most `FIT_PHOTO_MAX_BYTES = 24_000`, about 32 KB as base64; above that,
   `photo` is null and the size is logged. The full image is never sent.
 - **When.** `photo` is set whenever the decode succeeded: on `read`, and on `no_photo` when the
@@ -62,11 +64,12 @@ flowchart LR
 - **data: URL rather than an API image route.** It needs no new route, no auth on an image GET
   and no cache, and it is gone with the answer. It costs about 32 KB per answer at most, which is
   fine for a single-owner admin call.
-- **160px / 24 KB.** Big enough for the tile at 3x, small enough that a JSON body stays light. A
+- **240px / 24 KB.** Big enough for the tile at 3x DPR (56x70 / 72x90 CSS px), small enough that a JSON body stays light. A
   photo that does not compress under the cap is dropped, never sent bigger.
 - **"No colour listed" becomes "No color listed".** The resolver's title is shared with intake's
   link check, where it is user-facing too, so the change helps both. `fitCheck.js`'s mapping of
-  the old string becomes dead and is removed in Task 2.
+  the old string's mapping is first dropped in Task 2, then kept as a one-line fallback (see
+  Ship notes).
 
 ## Sources
 
@@ -95,7 +98,7 @@ Files: `backend/closet_fitcheck_routes.py`, `backend/closet_fitcheck_schemas.py`
 
 Acceptance:
 - `read` carries `photo` starting `data:image/webp;base64,`. The decoded bytes are a WebP whose
-  long edge is at most 160 and whose length is at most 24,000.
+  long edge is at most 240 and whose length is at most 24,000.
 - A `no_photo` after a failed tag carries the photo. A fetch or decode failure, `refused`, and a
   colour with no image carry `photo: null`.
 - A photo whose shrunk WebP exceeds the cap (monkeypatch the cap low) is null.
@@ -106,8 +109,8 @@ Acceptance:
 
 ### Task 2: frontend thumbnail (after #1138 is on main)
 
-Files: `frontend/src/components/ClosetFitCheck.jsx` and its test, `src/lib/fitCheck.js` (drop
-the "No colour listed" mapping), `src/testing/fitCheckFixture.js` (a small `photo` data URL on
+Files: `frontend/src/components/ClosetFitCheck.jsx` and its test, `src/lib/fitCheck.js` (keep a one-line
+fallback mapping "No colour listed" to "No color listed"), `src/testing/fitCheckFixture.js` (a small `photo` data URL on
 READ and the new wording), and `e2e/closet-mocks.js` and `e2e/admin-closet.spec.js` if they pin
 the wording.
 
@@ -120,3 +123,6 @@ Acceptance:
 
 No migration. The API change is additive (a new field). The backend may deploy before or after
 the frontend.
+
+`frontend/src/lib/fitCheck.js` maps the old "No colour listed" string to "No color listed" because the
+static frontend deploys before the backend. Drop that line (and its test) after the backend deploy.

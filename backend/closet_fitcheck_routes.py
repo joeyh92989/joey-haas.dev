@@ -62,12 +62,12 @@ REMOTE_MAX_PIXELS = 16_000_000
 # One decode at a time in the process (a 16 MP decode is tens of MB).
 _DECODE = asyncio.Semaphore(1)
 FETCH_FAILED = "the store's photo could not be fetched"
-# The answer carries the photo it read as a `data:` URL: the production CSP's
-# `img-src` allows `data:` but not a store's host, so the page cannot load the
-# store's own `image_url`. The tile is about 56px, so 160px is sharp at 2-3x;
-# above the byte cap the answer sends no photo rather than a heavy one (about
-# 32 KB as base64).
-FIT_PHOTO_EDGE = 160
+# The answer carries the photo it read as a `data:` URL: the policy's `img-src`
+# (report-only today) allows `data:` but not a store's host, so the page cannot
+# load the store's own `image_url`. The tile is 56x70 / 72x90 CSS px at up to
+# 3x DPR, so 240px is sharp; above the byte cap the answer sends no photo
+# rather than a heavy one (about 32 KB as base64).
+FIT_PHOTO_EDGE = 240
 FIT_PHOTO_MAX_BYTES = 24_000
 MAX_OCCASIONS = 3
 # A typed read in the middle of each warmth band (closet.warmth_for), so the
@@ -102,6 +102,20 @@ def _host(url: str) -> str:
         return urlsplit(url).hostname or "?"
     except ValueError:
         return "?"
+
+
+async def _shrink(webp: bytes, image_url: str) -> bytes | None:
+    """The small photo, or None: a failed shrink only costs the photo, never
+    the read (the answer stays 'read' with `photo` null)."""
+    try:
+        return await asyncio.to_thread(closet_images.resize_webp, webp, FIT_PHOTO_EDGE)
+    except Exception:
+        logger.warning(
+            "closet fit-check photo shrink failed (%s)",
+            _host(image_url),
+            exc_info=False,
+        )
+        return None
 
 
 def _lower_first(text: str) -> str:
@@ -380,9 +394,7 @@ def create_closet_fitcheck_router(
                 thumbnail = await asyncio.to_thread(
                     make_thumbnail, data, REMOTE_MAX_PIXELS
                 )
-                small = await asyncio.to_thread(
-                    closet_images.resize_webp, thumbnail.webp, FIT_PHOTO_EDGE
-                )
+                small = await _shrink(thumbnail.webp, image_url)
         except ImageFetchError as error:
             # The guard's text may carry a status or content type: the owner
             # gets a fixed sentence, the log the host and the original text.
@@ -394,10 +406,10 @@ def create_closet_fitcheck_router(
             return Tagged(None, FETCH_FAILED, None)
         except ClosetImageError:
             return Tagged(None, "the store's photo could not be read", None)
-        if len(small) <= FIT_PHOTO_MAX_BYTES:
-            photo: str | None = "data:image/webp;base64," + base64.b64encode(
-                small
-            ).decode("ascii")
+        if small is None:
+            photo: str | None = None
+        elif len(small) <= FIT_PHOTO_MAX_BYTES:
+            photo = "data:image/webp;base64," + base64.b64encode(small).decode("ascii")
         else:
             photo = None
             logger.info(

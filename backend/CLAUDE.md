@@ -243,9 +243,9 @@ only while its item is public. Admin routes stay keyed by id.
   call; the photo decode runs behind a module-level `Semaphore(1)` (one at a time); the
   store's photo above `REMOTE_MAX_PIXELS` (16 MP, `make_thumbnail(max_pixels=)`) is refused
   from its header and is `no_photo`. `photo` (required, nullable) is the photo it read: the 400px
-  thumbnail shrunk with `closet_images.resize_webp` to `FIT_PHOTO_EDGE` (160px), sent as a
+  thumbnail shrunk with `closet_images.resize_webp` to `FIT_PHOTO_EDGE` (240px), sent as a
   `data:image/webp;base64,` URL only when at most `FIT_PHOTO_MAX_BYTES` (24,000; else null and an
-  info log), because the CSP's `img-src` allows `data:` but not store hosts. It is set on `read`
+  info log), because the policy's `img-src` (report-only today) allows `data:` but not store hosts. It is set on `read`
   and on a `no_photo` whose decode worked (tag failed); null on `refused`, fetch or decode
   failure, no colour or no image. User-facing wording is American ("color"); code names keep
   `colour`. A fetch failure is the fixed fragment "the store's photo

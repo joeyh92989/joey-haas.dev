@@ -608,7 +608,25 @@ async def test_a_read_answers_a_small_webp_photo(sessionmaker_for_test, network)
     assert len(raw) <= 24_000
     with PILImage.open(io.BytesIO(raw)) as image:
         assert image.format == "WEBP"
-        assert max(image.size) <= 160
+        assert image.size == (240, 180)
+
+
+async def test_a_failed_shrink_answers_read_with_no_photo(
+    sessionmaker_for_test, monkeypatch, caplog
+):
+    def boom(*_args, **_kwargs):
+        raise ValueError("secret/path/detail")
+
+    monkeypatch.setattr(closet_fitcheck_routes.closet_images, "resize_webp", boom)
+    caplog.set_level("WARNING")
+    async with client_for(sessionmaker_for_test, FakeProvider(tagged())) as client:
+        response = await client.post(URL, json={"url": MULTI})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["state"] == "read"
+    assert body["photo"] is None
+    assert any("shrink failed" in r.getMessage() for r in caplog.records)
+    assert not any("secret/path" in r.getMessage() for r in caplog.records)
 
 
 async def test_a_photo_over_the_byte_cap_is_sent_as_null(
