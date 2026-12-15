@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import item_slugs
 import playthroughs
 from comics import VolumeHold, held_ranges, load_holds
+from db import scalar_count
 from formats import KEY_CARD_PLATFORMS
 from models import (
     ComicVolume,
@@ -631,7 +632,7 @@ async def _shelf_number(session: AsyncSession, item: Item) -> int:
             before,
         )
     )
-    return (count or 0) + 1
+    return scalar_count(count) + 1
 
 
 async def _resolve_key(session: AsyncSession, key: str) -> uuid.UUID | None:

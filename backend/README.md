@@ -146,12 +146,10 @@ backend is deployed from `requirements.txt`, not built as a package.
 `pyright` runs in CI (`backend-tests`, after Lint) and needs the venv active so
 it can resolve the installed packages.
 
-- Mode: `basic` over all of `backend/`; `strict` on `formats.py`.
-- `comics.py`, `closet.py` and `picker.py` stay at `basic` for now: strict
-  flags unknown types flowing out of untyped lambdas and dicts there, which is
-  more than a modest typing pass.
-- Every `basic` rule is on. Next step (PR C of #1047): type `comics.py`, `closet.py` and
-  `picker.py` and add them to `strict`.
+- Mode: `basic` over all of `backend/`, with every rule on; `strict` on the pure domain modules
+  `formats.py`, `comics.py`, `closet.py` and `picker.py`. New code in those four stays strict-clean
+  (no unknown types from untyped lambdas, bare `dict`/`list` or missing type arguments).
+- Next step: add further pure modules to `strict` in `pyproject.toml` one file at a time.
 - A handful of remaining findings carry a `# pyright: ignore[rule]` on the line.
 
 ## Tests worth knowing

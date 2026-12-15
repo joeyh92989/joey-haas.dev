@@ -83,7 +83,7 @@ from comics_schemas import (
     VolumeStateOut,
     WallOut,
 )
-from db import release_transaction
+from db import release_transaction, scalar_count
 from intake.budget import pacific_day, remaining
 from items import _apply_detail, _copy_fields, _http_error_for, require_admin
 from llm import LLMError
@@ -1963,7 +1963,7 @@ def create_comics_router(
                     ComicIssue.read.is_(True),
                 )
             )
-            lost += reads or 0
+            lost += scalar_count(reads)
             unheld.append(
                 UnheldOut(
                     item_id=str(each),
@@ -1975,7 +1975,7 @@ def create_comics_router(
         return {
             "label": volume.label,
             "title": title.title,
-            "collects_count": count or 0,
+            "collects_count": scalar_count(count),
             "issues_unheld": unheld,
             "read_marks_lost": lost,
         }

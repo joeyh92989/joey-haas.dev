@@ -6,7 +6,7 @@ import enum
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     CHAR,
@@ -268,7 +268,7 @@ class Item(Base):
     )
     # Named source_metadata, never metadata: that attribute is reserved by
     # SQLAlchemy's declarative base and shadowing it breaks the mapper.
-    source_metadata: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    source_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     # The copy on the shelf, as distinct from the game it is a copy of
     # (migration 0003). Written only through formats.apply_copy_fields.
     release_date: Mapped[date | None] = mapped_column(Date, nullable=True)
@@ -1708,7 +1708,7 @@ class ComicIssue(Base):
     cover_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     cover_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     large_url: Mapped[str | None] = mapped_column(Text, nullable=True)
-    description: Mapped[list] = mapped_column(
+    description: Mapped[list[Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
     fetched_on: Mapped[date | None] = mapped_column(Date, nullable=True)

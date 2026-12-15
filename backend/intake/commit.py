@@ -63,6 +63,7 @@ from comics import (
     union,
 )
 from comics_routes import got_issues
+from db import scalar_count
 from formats import CopyFieldError
 from intake.comic_books import BookEditError, typed_books
 from intake.kinds import REGISTRY, Kind
@@ -1017,8 +1018,7 @@ async def commit_sitting(
         )
     ).all()
     kept = [entry for entry in entries if entry.state in KEPT]
-    # A count is never NULL; `or 0` only gives the scalar its int type.
-    photos_waiting = (
+    photos_waiting = scalar_count(
         await session.scalar(
             select(func.count())
             .select_from(IntakePhoto)
@@ -1027,7 +1027,7 @@ async def commit_sitting(
                 IntakePhoto.state.in_(WAITING_PHOTOS),
             )
         )
-    ) or 0
+    )
     if len(kept) == len(entries):
         if photos_waiting:
             raise PhotosStillWaiting
@@ -1035,7 +1035,7 @@ async def commit_sitting(
             raise NothingToAdd
 
     outcome = SittingCommit(skipped_kept=len(kept), photos_waiting=photos_waiting)
-    outcome.photos_empty = (
+    outcome.photos_empty = scalar_count(
         await session.scalar(
             select(func.count())
             .select_from(IntakePhoto)
@@ -1044,7 +1044,7 @@ async def commit_sitting(
                 IntakePhoto.state == IntakePhotoState.EMPTY,
             )
         )
-    ) or 0
+    )
 
     # A title marked owned on two photos is one title already on the shelf.
     # A comic series is settled with the sitting's other issues of it below.

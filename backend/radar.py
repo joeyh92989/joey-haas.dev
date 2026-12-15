@@ -18,9 +18,9 @@ from physical_sources.release_rules import is_upcoming
 from picker import (
     PickerItem,
     _named,
-    _overlap_reason,
     affinity,
     attribute_table,
+    overlap_reason,
     reference_weights,
     similarity,
 )
@@ -252,7 +252,7 @@ def _taste_reasons(
         reasons.append(f"IGDB lists it beside {_named(similar_to)}")
         based_on.append(similar_to.id)
     if references:
-        overlap = _overlap_reason(item, references, weights, table)
+        overlap = overlap_reason(item, references, weights, table)
         if overlap:
             reasons.append(overlap)
             # picker ends the sentence with the reference it chose; a

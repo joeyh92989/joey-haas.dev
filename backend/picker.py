@@ -12,7 +12,7 @@ leading facets (next_diverse). PICKER_WEIGHTS and MOOD_BUCKETS are the tuning
 points.
 
 The first half of this module (reference_weights, attribute_table, affinity,
-_overlap_reason) is the older attribute profile, which Radar and Discover
+overlap_reason) is the older attribute profile, which Radar and Discover
 still read; it moves to taste.py in a later change.
 """
 
@@ -29,11 +29,13 @@ from facets import FACET_MAP, facet_for, facet_label, facets_of
 
 # The item dataclasses and size bands live in picker_items, a leaf module, so
 # taste.py and strategies.py can import them while picker imports those two.
-from picker_items import (  # noqa: F401 -- re-exported
+from picker_items import (
     SIZE_BANDS,
     PickerEvent,
     PickerItem,
-    PlayRecord,
+)
+from picker_items import (
+    PlayRecord as PlayRecord,
 )
 from strategies import ADMIN, PUBLIC, Strategy, strategy_for
 from taste import Profile, facet_profile, leading_facet, taste_weights
@@ -364,7 +366,7 @@ def mood_facets(mood: str, item_type: str = "game") -> frozenset[str]:
 
 
 def _wanted_facets(moods: tuple[str, ...], item_type: str) -> frozenset[str]:
-    return frozenset().union(*(mood_facets(mood, item_type) for mood in moods))
+    return frozenset[str]().union(*(mood_facets(mood, item_type) for mood in moods))
 
 
 SKIP_WINDOW = timedelta(days=7)
@@ -545,7 +547,7 @@ def score_pool(
     staleness is added (admin only: it reads the owner's events).
     """
     total_weight = sum(PICKER_WEIGHTS[name] for name in terms)
-    scored = []
+    scored: list[Scored] = []
     for item in pool:
         if item.type == "game" and "similarity" in terms:
             similar_score, similar_to = similarity(
@@ -613,11 +615,13 @@ def next_diverse(
     def fresh(entry: Scored) -> bool:
         return echoes < 1 or entry.leading not in last_facets
 
-    rules = (
-        lambda entry: distinct(entry) and fresh(entry),
-        distinct,
-        lambda entry: True,
-    )
+    def both(entry: Scored) -> bool:
+        return distinct(entry) and fresh(entry)
+
+    def anything(entry: Scored) -> bool:
+        return True
+
+    rules = (both, distinct, anything)
     for rule in rules:
         for entry in ordered:
             if entry.item.id not in taken and rule(entry):
@@ -703,7 +707,7 @@ def change_of_pace_reason(item: PickerItem, last: PickerItem) -> str | None:
     return None
 
 
-def _overlap_reason(
+def overlap_reason(
     item: PickerItem,
     references: list[PickerItem],
     weights: dict[str, float],
@@ -809,7 +813,7 @@ def _is_stalled(item: PickerItem, events: list[PickerEvent], now: datetime) -> b
     )
 
 
-def _paused_order(item: PickerItem) -> tuple:
+def _paused_order(item: PickerItem) -> tuple[int, date, str]:
     """Most journal time first (sunk cost is the honest reason), then the
     longest paused, then by title."""
     return (-item.journal_minutes, item.paused_on or date.max, item.title)
@@ -951,7 +955,7 @@ def recommend(
         now=now,
     )
     last = last_finish(items, strategy.type)
-    last_facets = facets_of(last) if last else frozenset()
+    last_facets = facets_of(last) if last else frozenset[str]()
     slots = strategy.slots(ADMIN)
 
     chosen: list[tuple[str | None, Scored]] = [("best_fit", ranked[0])]
@@ -975,7 +979,7 @@ def recommend(
         if third is not None:
             chosen.append((slot, third))
 
-    picks = []
+    picks: list[Pick] = []
     for slot, entry in chosen[:ADMIN_PICKS]:
         item = entry.item
         reasons = _common_reasons(item, entry.leading, entry.similar_to, taste, today)
@@ -1061,7 +1065,7 @@ def public_pick_table(
     picked: dict[str, Scored] = {}
     for size, moods in combo_keys():
         wanted = _wanted_facets(moods, "game")
-        scored = []
+        scored: list[tuple[float, PickerItem, dict[str, float]]] = []
         for item in base:
             if moods and not facets_of(item) & wanted:
                 continue

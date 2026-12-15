@@ -36,6 +36,7 @@ from sqlalchemy import (
     update,
 )
 
+from db import scalar_count
 from matching import Confidence, best_match
 from models import (
     CatalogueGame,
@@ -207,7 +208,7 @@ async def _switch_2_editions(session, keys) -> set[tuple[str, int]]:
 
 async def count_pending(session) -> int:
     rows = _open_keys()
-    return (
+    return scalar_count(
         await session.scalar(
             select(func.count()).select_from(
                 select(rows.c.title_normalized, rows.c.platform_id)
@@ -215,7 +216,6 @@ async def count_pending(session) -> int:
                 .subquery()
             )
         )
-        or 0
     )
 
 

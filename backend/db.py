@@ -93,6 +93,15 @@ def rowcount(result: Result[Any]) -> int:
     return cast("CursorResult[Any]", result).rowcount
 
 
+def scalar_count(value: int | None) -> int:
+    """A `count(...)` scalar as an int.
+
+    `session.scalar` is typed `Optional`, but a count aggregate never returns
+    NULL; this only gives the value its int type.
+    """
+    return value or 0
+
+
 async def release_transaction(session: AsyncSession) -> None:
     """Ends the read transaction before a slow external call (HTTP, model).
 

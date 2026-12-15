@@ -37,7 +37,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from db import release_transaction
+from db import release_transaction, scalar_count
 from items import require_admin
 from models import (
     CatalogueGame,
@@ -1006,20 +1006,19 @@ def create_physical_router(
                 )
             )
         totals = await count_live(session)
-        totals["cached_games"] = (
-            await session.scalar(select(func.count()).select_from(CatalogueGame)) or 0
+        totals["cached_games"] = scalar_count(
+            await session.scalar(select(func.count()).select_from(CatalogueGame))
         )
         # Needs match: decided by nobody yet. Unresolved: never searched.
-        totals["pending_keys"] = (
+        totals["pending_keys"] = scalar_count(
             await session.scalar(
                 select(func.count())
                 .select_from(CatalogueMatch)
                 .where(*_waiting_on_a_human())
             )
-            or 0
         )
         totals["unresolved_keys"] = await count_pending(session)
-        totals["keys_without_platform"] = (
+        totals["keys_without_platform"] = scalar_count(
             await session.scalar(
                 select(func.count(StoreListing.title_normalized.distinct())).where(
                     StoreListing.platform_id.is_(None),
@@ -1034,7 +1033,6 @@ def create_physical_router(
                     ),
                 )
             )
-            or 0
         )
         totals["disagreements"] = len(await disagreements(session))
         # Registry titles IGDB's Switch list could not name: hidden on purpose.
