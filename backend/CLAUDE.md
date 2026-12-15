@@ -107,7 +107,8 @@ only while its item is public. Admin routes stay keyed by id.
   **In the ranking prompt (#837):** `closet_looks_routes.liked_looks(session, occasion, excluded)` hands
   `closet_rank.build_prompt(looks=…)` the garment names of up to `closet_rank.LOOKS_CAP` (3) looks tagged
   with the request's occasion (untagged looks match none; bike ignored), `last_applied_on` desc nulls last,
-  then `created_at` desc. A look with any inactive, re-categorised or turned-down piece is left out whole
+  then `created_at` desc. A look with any inactive, re-categorised or turned-down piece (`excluded` also covers tops reserved for later pinned days; a locked piece is not
+  counted as turned down) is left out whole
   and does not use up the cap. Read with the other pre-model reads in `make_plan`, only when the model is
   called; no extra model call. The week call's prompt does not carry looks.
 - **Plan writers vs a concurrent Wore this (#1123).** Wore this marks today's row worn

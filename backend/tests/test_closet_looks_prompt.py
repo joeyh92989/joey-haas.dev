@@ -3,12 +3,23 @@ prompt, and that the plan route sends them with no extra model call."""
 
 from __future__ import annotations
 
+import uuid
 from datetime import date, timedelta
 
 import pytest
 
+import closet_today_routes
 from closet_looks_routes import liked_looks
-from models import Garment, GarmentCategory, GarmentStatus, Look, LookGarment
+from closet_today_routes import create_closet_today_router
+from models import (
+    Garment,
+    GarmentCategory,
+    GarmentFeedback,
+    GarmentFeedbackKind,
+    GarmentStatus,
+    Look,
+    LookGarment,
+)
 from tests.test_closet_today import DAY, FakeProvider, client_for, seed
 
 pytestmark = pytest.mark.asyncio
@@ -133,7 +144,8 @@ async def test_the_plan_call_sends_the_looks_and_makes_no_extra_call(
     assert len(provider.calls) == 1
     prompt = provider.calls[0][0]
     assert f"{LINE}navy oxford + chinos." in prompt
-    assert "white shirt +" not in prompt.split("Garments:\n")[0]
+    assert prompt.count(LINE) == 1
+    assert "white shirt" not in prompt.split("Garments:\n")[0]
 
 
 async def test_no_looks_leaves_the_plan_prompt_without_the_line(sessionmaker_for_test):
@@ -142,3 +154,69 @@ async def test_no_looks_leaves_the_plan_prompt_without_the_line(sessionmaker_for
     async with client_for(sessionmaker_for_test, provider) as client:
         await client.post("/api/closet/plan", json={})
     assert LINE not in provider.calls[0][0]
+
+
+async def test_a_look_with_a_nameless_piece_shows_it_as_unnamed_slot(
+    sessionmaker_for_test,
+):
+    ids = await seed(sessionmaker_for_test)
+    await save_look(sessionmaker_for_test, ids, ["navy oxford", "chinos"])
+    async with sessionmaker_for_test() as session:
+        row = await session.get(Garment, ids["chinos"])
+        row.name = None
+        await session.commit()
+    category = row.category.value
+    assert await read(sessionmaker_for_test) == [["navy oxford", f"unnamed {category}"]]
+
+
+async def test_the_looks_line_collapses_whitespace_in_names(sessionmaker_for_test):
+    ids = await seed(sessionmaker_for_test)
+    await save_look(sessionmaker_for_test, ids, ["navy oxford", "chinos"], applied=DAY)
+    async with sessionmaker_for_test() as session:
+        row = await session.get(Garment, ids["chinos"])
+        row.name = "  slim \n  chinos "
+        await session.commit()
+    provider = FakeProvider(None)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        await client.post("/api/closet/plan", json={})
+    assert f"{LINE}navy oxford + slim chinos." in provider.calls[0][0]
+
+
+async def test_a_rules_only_plan_skips_the_looks_read(
+    sessionmaker_for_test, monkeypatch
+):
+    ids = await seed(sessionmaker_for_test)
+    await save_look(sessionmaker_for_test, ids, ["navy oxford", "chinos"], applied=DAY)
+
+    async def boom(*args, **kwargs):
+        raise AssertionError("liked_looks must not run without the model")
+
+    monkeypatch.setattr(closet_today_routes, "liked_looks", boom)
+    router = create_closet_today_router(
+        sessionmaker_for_test, provider_factory=None, today=lambda: DAY
+    )
+    async with sessionmaker_for_test() as session:
+        plan = await router.make_plan(  # type: ignore[attr-defined]
+            session, DAY, "office", False, use_model=False
+        )
+    assert plan is not None
+
+
+async def test_a_locked_piece_turned_down_does_not_knock_its_look_out(
+    sessionmaker_for_test,
+):
+    ids = await seed(sessionmaker_for_test)
+    await save_look(sessionmaker_for_test, ids, ["navy oxford", "chinos"], applied=DAY)
+    async with sessionmaker_for_test() as session:
+        session.add(
+            GarmentFeedback(
+                garment_id=uuid.UUID(ids["chinos"]),
+                kind=GarmentFeedbackKind.NOT_TODAY,
+                day=DAY,
+            )
+        )
+        await session.commit()
+    provider = FakeProvider(None)
+    async with client_for(sessionmaker_for_test, provider) as client:
+        await client.post("/api/closet/plan", json={"lock": ids["chinos"]})
+    assert f"{LINE}navy oxford + chinos." in provider.calls[0][0]

@@ -169,7 +169,9 @@ def looks_line(looks: Iterable[Sequence[str]]) -> str | None:
     the shortlist), already filtered and ordered by the caller
     (`closet_looks_routes.liked_looks`). At most `LOOKS_CAP`; a look with no
     names is not a look. None when nothing is left."""
-    shown = [" + ".join(names) for names in looks if names][:LOOKS_CAP]
+    shown = [
+        " + ".join(" ".join(name.split()) for name in names) for names in looks if names
+    ][:LOOKS_CAP]
     return "Outfits the owner liked: " + "; ".join(shown) + "." if shown else None
 
 

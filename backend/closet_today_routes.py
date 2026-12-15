@@ -1213,7 +1213,7 @@ def create_closet_today_router(
             # end it before the model call.
             images_on = use_model and await rank_images_on(session)
             liked = (
-                await liked_looks(session, occasion, request.excluded)
+                await liked_looks(session, occasion, request.excluded - {lock_id})
                 if use_model
                 else []
             )

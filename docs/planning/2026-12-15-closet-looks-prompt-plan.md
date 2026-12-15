@@ -76,6 +76,6 @@ request is synthetic and the token count is a character estimate, not a tokenize
   `liked_looks` and the route wiring tests (`tests/test_closet_looks_prompt.py`).
 - [x] Green: `closet_rank.looks_line` and `looks` argument; `liked_looks`; wiring.
 - [x] Measure; record numbers here.
-- [ ] `backend/CLAUDE.md` note under Saved looks; `backend/README.md` if the closet section
+- [x] `backend/CLAUDE.md` note under Saved looks; `backend/README.md` if the closet section
   covers the prompt.
 - [ ] Push `837-looks-ranking-prompt`; no PR.

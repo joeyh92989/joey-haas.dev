@@ -212,7 +212,8 @@ async def liked_looks(
     names of at most `cap` looks tagged with `occasion`, last applied first
     (never-applied after, then newest saved). A look is left out whole, and does
     not use up the cap, when a piece is not active, left its slot's category, or
-    is in `excluded` (ids turned down for the day), or when it has no pieces.
+    is in `excluded` (ids turned down for the day, and the tops reserved for later
+    pinned days; the caller drops a locked piece), or when it has no pieces.
     Names are in slot order. Two statements; no model call."""
     looks = list(
         await session.scalars(
@@ -243,7 +244,7 @@ async def liked_looks(
             or str(garment.id) in excluded
         ):
             usable[look_id] = False
-        by_look[look_id].append((slot, garment.name))
+        by_look[look_id].append((slot, garment.name or f"unnamed {slot.value}"))
     order = {slot: index for index, slot in enumerate(SLOT_ORDER)}
     liked: list[list[str]] = []
     for look in looks:
