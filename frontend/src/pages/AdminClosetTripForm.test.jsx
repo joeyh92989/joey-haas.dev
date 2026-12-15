@@ -204,10 +204,10 @@ describe('AdminClosetTripForm (new)', () => {
     await user.type(screen.getByLabelText(copy.name), 'Test trip')
     await user.click(screen.getByRole('button', { name: copy.create }))
     const alert = await screen.findByRole('alert')
-    const save = screen.getByRole('button', { name: copy.create })
     expect(alert.closest('form')).not.toBeNull()
-    expect(alert.parentElement).toBe(save.parentElement.parentElement)
-    expect(alert.nextElementSibling).toBe(save.parentElement)
+    expect(alert.nextElementSibling).toBe(
+      screen.getByTestId('trip-form-actions'),
+    )
   })
 
   it('has no Delete button', () => {

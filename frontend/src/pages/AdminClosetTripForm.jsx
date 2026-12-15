@@ -392,7 +392,10 @@ export default function AdminClosetTripForm() {
           </p>
         )}
         <LoadState ended={ended} />
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-testid="trip-form-actions"
+        >
           <button type="submit" className={btn('primary')} disabled={saving}>
             {saving ? copy.saving : editing ? copy.save : copy.create}
           </button>
