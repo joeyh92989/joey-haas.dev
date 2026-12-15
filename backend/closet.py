@@ -27,7 +27,8 @@ is left. When the model cannot answer, `template()` here is the plan.
   untagged pieces. A step that added a piece is recorded in
   `Candidates.relaxed`; a slot still under three is in `Candidates.short`.
   The laundry, bike and repeat rules and the fixed piece are never relaxed.
-  `slot_pool` holds this for `candidates` and `slot_fallback` alike.
+  `slot_pool` holds this for `candidates` and `slot_fallback` alike; its
+  `min_pool` argument (default `MIN_POOL`) lets the capsule solver stop at one.
 - **The funnel.** `RULES` is one ordered table (turned down, laundry, held,
   season, formality, tagged, bike, repeat) that `eligible`, `slot_pool` and `funnel`
   all read. `funnel` returns, per slot, the pieces left after each rule, the
@@ -503,15 +504,16 @@ def eligible(
 
 def _relax(
     pool: Callable[[frozenset[str]], list[Piece]],
+    min_pool: int = MIN_POOL,
 ) -> tuple[list[Piece], tuple[str, ...], list[tuple[str, int]]]:
     """The pool, then `RELAX_STEPS` in order lifted cumulatively until it
-    reaches `MIN_POOL`. Returns the final pool, the steps that added a piece
+    reaches `min_pool` (default `MIN_POOL`). Returns the final pool, the steps that added a piece
     and each such step's pool size."""
     lifted: frozenset[str] = frozenset()
     steps: list[tuple[str, int]] = []
     found = pool(lifted)
     for step in RELAX_STEPS:
-        if len(found) >= MIN_POOL:
+        if len(found) >= min_pool:
             break
         lifted |= {step}
         wider = pool(lifted)
@@ -527,17 +529,21 @@ def slot_pool(
     request: Request,
     read: WeatherRead,
     skip: str | None = None,
+    min_pool: int = MIN_POOL,
 ) -> tuple[list[Piece], tuple[str, ...]]:
-    """One slot's eligible pieces and the steps relaxed to reach `MIN_POOL`,
-    in order. Both `candidates` and `slot_fallback` come through here, so
+    """One slot's eligible pieces and the steps relaxed to reach `min_pool`
+    (default `MIN_POOL`), in order. `min_pool=1` keeps a non-empty strict
+    pool as is (no steps) and relaxes an empty one only to its first piece;
+    the capsule solver uses it for its set-cover slots (#1143). Both `candidates` and `slot_fallback` come through here, so
     the Swap sheet cannot drift from the plan. A step is recorded only when
-    it added a piece to the pool; a pool still under `MIN_POOL` is the
+    it added a piece to the pool; a pool still under `min_pool` is the
     caller's to report (`Candidates.short`). The repeat rule, `skip` (the fixed
     piece) and `request.excluded` (pieces turned down) are never relaxed."""
     found, steps, _ = _relax(
         lambda lifted: _slot_pieces(
             pieces, slot, request, read, skip, frozenset(), lifted
-        )
+        ),
+        min_pool,
     )
     return found, steps
 

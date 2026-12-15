@@ -98,14 +98,23 @@ def test_set_cover_takes_the_largest_first_then_the_rest():
 
 
 def test_a_tagged_piece_beats_an_untagged_one_with_a_better_summed_score():
-    # same coverage; the untagged filler scores higher but tagged goes first
+    # Strict pools hold tagged pieces only, so the two meet in the cover only
+    # across days (#1143): the weekend day fits the tagged piece, the event day
+    # has no strict fit and relaxes (to the untagged piece). Each covers one
+    # day; the untagged one sorts first by name, so tagged-first is what puts
+    # the tagged piece first.
+    days = [
+        TripDay(START, "weekend", 65, 75),
+        TripDay(START + timedelta(days=1), "event", 65, 75),
+    ]
     pieces = [
         *closet_of(bottoms=0),
         piece("u", "bottom", name="Aaa filler", warmth=None, formality=None),
-        piece("t", "bottom", name="Zzz tagged", warmth=5),
+        piece("t", "bottom", name="Zzz tagged", formality=1),
     ]
-    plan = plan_trip(pieces, trip(3))
-    assert capsule_ids(plan, "bottom") == ["t"]
+    plan = plan_trip(pieces, days)
+    assert plan.days[1].relaxed["bottom"] == ("untagged",)
+    assert capsule_ids(plan, "bottom") == ["t", "u"]
 
 
 @pytest.mark.parametrize("bad", [0, -1])
@@ -326,6 +335,57 @@ def test_a_relaxed_slot_is_recorded_on_the_day():
     plan = plan_trip(pieces, trip(1, "event"))
     assert plan.days[0].relaxed["bottom"] == ("formality",)
     assert worn(plan, START)["bottom"] == "b"
+
+
+def test_an_event_day_packs_the_formal_pair_not_a_relaxed_casual_one():
+    # #1143: relaxing a short pool to three pieces let the casual pair into
+    # the event day's pool; it then won the cover and the formal pair was
+    # never packed. Bands: weekend 1-3, event 3-5, so 2 and 4 each fit one.
+    days = [
+        TripDay(START, "event", 65, 75),
+        *(TripDay(START + timedelta(days=i), "weekend", 65, 75) for i in (1, 2, 3)),
+    ]
+    pieces = [
+        *closet_of(shoes=0),
+        piece("casual", "shoes", name="Casual sneakers", formality=2),
+        piece("formal", "shoes", name="Formal oxfords", formality=4),
+    ]
+    plan = plan_trip(pieces, days)
+    assert sorted(capsule_ids(plan, "shoes")) == ["casual", "formal"]
+    assert worn(plan, START)["shoes"] == "formal"
+    assert "shoes" not in plan.days[0].relaxed
+    for d in days[1:]:
+        assert worn(plan, d.day)["shoes"] == "casual"
+    spans = {i.piece.id: len(i.days) for i in plan.capsule if i.slot == "shoes"}
+    assert spans == {"formal": 1, "casual": 3}
+
+
+def test_an_empty_strict_pool_relaxes_only_to_the_first_piece():
+    # No tagged bottom fits an event strictly; the formality step adds one, and
+    # the solver stops there rather than lifting `untagged` to reach three.
+    pieces = [
+        *closet_of(bottoms=0),
+        piece("b2", "bottom", name="Navy chinos", formality=2),
+        piece("u", "bottom", name="Aaa untagged", warmth=None, formality=None),
+    ]
+    plan = plan_trip(pieces, trip(1, "event"))
+    day = plan.days[0]
+    assert day.relaxed["bottom"] == ("formality",)
+    assert worn(plan, START)["bottom"] == "b2"
+    assert capsule_ids(plan, "bottom") == ["b2"]
+
+
+def test_a_top_slot_still_relaxes_to_three_pieces():
+    # tops are one per distinct piece per day, so their pool keeps MIN_POOL
+    pieces = [
+        piece("t1", "top", name="Formal shirt", formality=3),
+        piece("t2", "top", name="Tee two", formality=2),
+        piece("t3", "top", name="Tee three", formality=2),
+        piece("b", "bottom", name="Navy chinos", formality=4),
+        piece("s", "shoes", name="Test boots", formality=4),
+    ]
+    plan = plan_trip(pieces, trip(1, "event"))
+    assert plan.days[0].relaxed["top"] == ("formality",)
 
 
 def test_planning_does_not_mutate_its_inputs():
