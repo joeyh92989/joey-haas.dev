@@ -43,6 +43,7 @@ const AdminDiscover = lazy(() => import('./pages/AdminDiscover.jsx'))
 const AdminRadar = lazy(() => import('./pages/AdminRadar.jsx'))
 const AdminPullList = lazy(() => import('./pages/AdminPullList.jsx'))
 const AdminStoreList = lazy(() => import('./pages/AdminStoreList.jsx'))
+const WatchLog = lazy(() => import('./pages/WatchLog.jsx'))
 const AdminCollection = lazy(() => import('./pages/AdminCollection.jsx'))
 const AdminComics = lazy(() => import('./pages/AdminComics.jsx'))
 const AdminLists = lazy(() => import('./pages/AdminLists.jsx'))
@@ -244,6 +245,7 @@ export default function App() {
           <Route path="pull-list" element={<AdminPullList />} />
           <Route path="discover" element={<AdminDiscover />} />
           <Route path="store-list" element={<AdminStoreList />} />
+          <Route path="watching/log" element={<WatchLog />} />
           <Route path="closet" element={<AdminCloset />} />
           <Route path="closet/profile" element={<AdminClosetProfile />} />
           <Route path="closet/today" element={<AdminClosetToday />} />

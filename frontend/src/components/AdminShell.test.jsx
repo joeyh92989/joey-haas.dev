@@ -48,6 +48,7 @@ describe('AdminShell on a desktop', () => {
     ).toEqual([
       ['⌂Home', '/admin'],
       ['▦Shelf', '/admin/shelf/games'],
+      ['▷Watching', '/admin/watching/log'],
       ['◫Closet', '/admin/closet/today'],
       ['◇Site & jobs', '/admin/analytics'],
     ])
@@ -266,6 +267,7 @@ describe('AdminShell on a phone', () => {
     ).toEqual([
       '/admin',
       '/admin/shelf/games',
+      '/admin/watching/log',
       '/admin/closet/today',
       '/admin/analytics',
     ])

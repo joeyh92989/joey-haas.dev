@@ -1674,6 +1674,9 @@ def create_items_router(
         # A film linked to the watch log moves through watch_log, which logs
         # the run a finish writes (#1061); everything else as before.
         title = await watch_log.title_for_item(session, item)
+        if title is not None:
+            # Lock order everywhere: the item, then its title (#1062).
+            title = await watch_log.lock_title_row(session, title)
         try:
             if title is not None:
                 await watch_log.item_status(
@@ -1707,6 +1710,9 @@ def create_items_router(
         """Records a past finished run, numbered below any open one."""
         item = await _load(session, item_id, lock=True)
         title = await watch_log.title_for_item(session, item)
+        if title is not None:
+            # Lock order everywhere: the item, then its title (#1062).
+            title = await watch_log.lock_title_row(session, title)
         try:
             if title is not None:
                 await watch_log.item_add_past(
@@ -1733,6 +1739,9 @@ def create_items_router(
             raise HTTPException(status_code=422, detail="Nothing to change.")
         item = await _load(session, item_id, lock=True)
         title = await watch_log.title_for_item(session, item)
+        if title is not None:
+            # Lock order everywhere: the item, then its title (#1062).
+            title = await watch_log.lock_title_row(session, title)
         try:
             if title is not None:
                 await watch_log.item_edit_dates(session, item, title, number, changes)
@@ -1753,6 +1762,9 @@ def create_items_router(
         """Deletes a closed run. Numbers are history: none is renumbered."""
         item = await _load(session, item_id, lock=True)
         title = await watch_log.title_for_item(session, item)
+        if title is not None:
+            # Lock order everywhere: the item, then its title (#1062).
+            title = await watch_log.lock_title_row(session, title)
         try:
             if title is not None:
                 await watch_log.item_delete_run(session, item, number)

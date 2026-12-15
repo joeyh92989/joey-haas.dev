@@ -45,6 +45,7 @@ export default defineConfig({
     'tools-data.spec.js',
     'admin-home.spec.js',
     'admin-add.spec.js',
+    'admin-watch-log.spec.js',
     'followups-598.spec.js',
     'admin-toolbars.spec.js',
   ],

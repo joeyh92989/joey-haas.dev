@@ -118,7 +118,8 @@ describe('check-entry-chunk', () => {
       ...app.matchAll(/lazy\(\(\) =>\s*import\('\.\/pages\/(\w+)\.jsx'\)/g),
     ].map((m) => m[1])
     const publicPages = lazyPages.filter(
-      (name) => !name.startsWith('Admin') && name !== 'PlayNext',
+      (name) =>
+        !name.startsWith('Admin') && name !== 'PlayNext' && name !== 'WatchLog',
     )
     expect(publicPages.length).toBeGreaterThan(10)
     expect(PUBLIC_CHUNKS).toEqual(expect.arrayContaining(publicPages))

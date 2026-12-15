@@ -77,6 +77,14 @@ export const ADMIN_AREAS = [
     ],
   },
   {
+    key: 'watching',
+    label: 'Watching',
+    icon: '▷',
+    home: '/admin/watching/log',
+    description: 'films I log',
+    pages: [{ to: '/admin/watching/log', label: 'Film log' }],
+  },
+  {
     key: 'closet',
     label: 'Closet',
     icon: '◫',

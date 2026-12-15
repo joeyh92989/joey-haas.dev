@@ -953,6 +953,22 @@ only while its item is public. Admin routes stay keyed by id.
   `/playthroughs` add, edit, delete) call `watch_log`'s `set_rating` and `item_*` functions,
   which log the run a finish writes, move a watch with its run's date and delete it with its
   run; deleting the disc keeps the watches. Nothing reads TMDB here, and nothing is public yet.
+- **The film log routes** (`watch_routes.py`, #1062, admin only, mounted in `main.py` with the
+  registry): `GET /api/watch/search?query=` always answers 200 with `{state: ok | not_configured |
+  failed, reason, results[]}` (no TMDB token is `tmdb.SHORT_REASON`, never an error);
+  `GET /api/watch/log?limit=` (`{entries[]}`, newest first); `POST /api/watch/log` (answers `created`, true only for a new watch row; modes
+  `watched`, `stopped`, `seen_before`; a refusal is a 422 with a string `detail`);
+  `DELETE /api/watch/log/{id}` (a run-linked watch is a 422, an unknown id a 404). **Lock order, everywhere: the disc item
+  first, then the title.** A film log write reads the title unlocked, locks its linked item (if any),
+  then takes the title lock and answers 409 if the link changed meanwhile; the item routes on a
+  linked film (`status`, `playthroughs` add/edit/delete) lock the item, then `lock_title_row`. The
+  title lock: `watch_log.lock_title` is `SELECT ... FOR UPDATE` on the
+  `(media_type, tmdb_id)` row, creating a missing title in a savepoint; the loser of a create race
+  rolls back to the savepoint, re-selects and locks the winner's row. `link` locks the title the
+  same way (`lock_title_row`). Two concurrent stops serialise: the second moves the first's one
+  stopped row on (not a refusal, not a 500). `link` also matches a pending watch to an unlinked
+  finished run of the same day (a finish counts once) and gives every other dated finished run a
+  `disc` watch.
 - **The play journal** (migration `0007`, `play_sessions`) is logged on the
   admin item page (`components/PlayJournal.jsx`, `journal_routes.py`): one
   row per day played, optional minutes, a private note. The public diary,

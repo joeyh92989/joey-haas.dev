@@ -30,6 +30,7 @@ describe('ADMIN_AREAS', () => {
     expect(ADMIN_AREAS.map((area) => area.label)).toEqual([
       'Home',
       'Shelf',
+      'Watching',
       'Closet',
       'Site & jobs',
     ])
