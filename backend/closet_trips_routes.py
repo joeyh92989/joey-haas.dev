@@ -11,7 +11,8 @@ referenced by id inside JSON, never by foreign key.
 Plan: `POST /trips/{id}/plan` runs the pure trip planner over the active
 closet and stores ids only; a re-plan keeps the swaps and ticks that still
 hold. Swap: `PUT /trips/{id}/swaps` replaces one slot of one day with a piece
-from that day's own pool. Check: `PUT /trips/{id}/checked` ticks or unticks a
+from that day's own pool, and `GET /trips/{id}/pool?day=&slot=` lists that
+pool (#847). Check: `PUT /trips/{id}/checked` ticks or unticks a
 piece on the packing list. Swaps and ticks live on the trip row, and none of
 these routes writes a garment, an outfit or a wear.
 """
@@ -33,6 +34,7 @@ from closet_today_routes import load_pieces
 from closet_trip import TripDay, TripPlan, day_pool, plan_trip
 from closet_trips_schemas import (
     CheckIn,
+    PoolPiece,
     SwapIn,
     TripIn,
     TripOut,
@@ -525,6 +527,40 @@ def create_closet_trips_router(
         await session.commit()
         await session.refresh(trip)
         return await read_trip(session, trip)
+
+    @router.get("/trips/{trip_id}/pool", response_model=list[PoolPiece])
+    async def pool_route(
+        trip_id: uuid.UUID,
+        day: str,
+        slot: str,
+        session: AsyncSession = Depends(get_session),
+    ) -> list[dict[str, Any]]:
+        """The ranked pieces `PUT /swaps` accepts for one day and slot: the
+        same `day_pool` the swap validates against. Read only."""
+        trip = await session.get(ClosetTrip, trip_id)
+        if trip is None:
+            raise HTTPException(status_code=404, detail=NO_SUCH_TRIP)
+        if not trip.plan:
+            raise _unprocessable(NOT_PLANNED)
+        entry = next((e for e in trip.plan.get("days") or [] if e["day"] == day), None)
+        if entry is None:
+            raise _unprocessable("That day is not in the plan")
+        if slot not in SLOT_ORDER:
+            raise _unprocessable("That is not a slot")
+        pieces, _, _ = await load_pieces(session, trip.starts_on)
+        trip_day = TripDay(
+            date.fromisoformat(day), entry["occasion"], entry["low"], entry["high"]
+        )
+        try:
+            pool = day_pool(pieces, trip_day, slot)
+        except ValueError:
+            raise _unprocessable(f"{day} has no {slot} slot") from None
+        found = await _garments(session, {s.piece.id for s in pool})
+        out = []
+        for scored in pool:
+            fields = _piece_fields(scored.piece.id, found, slot)
+            out.append({k: fields[k] for k in PoolPiece.model_fields})
+        return out
 
     @router.put("/trips/{trip_id}/checked", response_model=TripOut)
     async def check_route(

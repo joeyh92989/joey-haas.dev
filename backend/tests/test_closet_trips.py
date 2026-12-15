@@ -96,6 +96,7 @@ async def test_every_route_is_401_signed_out(sessionmaker_for_test):
             await client.patch(f"{URL}/{some}", json={}),
             await client.delete(f"{URL}/{some}"),
             await client.get(f"{URL}/1"),
+            await client.get(f"{URL}/{some}/pool?day=2027-03-01&slot=top"),
         ]
     assert [a.status_code for a in answers] == [401] * len(answers)
 
