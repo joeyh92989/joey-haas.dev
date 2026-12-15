@@ -163,3 +163,29 @@ Plan gate, model gemini-4-carbon-medium, conversation 44590ef5-d000-4f1e-8b6b-3b
 | 8 | `@ts-check`, knip, entry-chunk check, date helpers, Denver today | Important | accepted: task 1, gates |
 | 9 | Edit-form touched days, `/new` defaults, no real city names in fixtures | Minor | accepted: task 3 |
 | 10 | Week header button size; `closetStyle.test.js` FILES for all four files | Minor | accepted: task 2 |
+
+### Final review (whole branch)
+
+Claude (Opus): ship, 0 Critical or Important, 8 Minor. Gemini final (gemini-4-neon-high, conversation 1218422c-b12f-4e6e-8db5-3b9cea09c0de, no denied actions): fix first.
+One fix wave followed, then a scoped re-review (one regression found and fixed: swap-sheet pool refetch on parent render).
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| G1 | Tick races: server lock order, rollback of a superseded tick, late tick overwrites plan or swap | Critical (Gemini) | accepted: writes serialized, rollback only when not superseded, epoch bumped on plan and swap; tests rewritten |
+| G2 | Form edit with a malformed id got a retry state | Important | accepted: UUID check, 422 treated as missing |
+| G3 | Swap sheet: no deadline, 401/403 swallowed, detail dropped, closable while saving | Important | accepted |
+| G4 | Day fields had no visible labels; `inputMode` hid the minus key on iOS | Important | accepted |
+| G5 | 24px checkbox, name not tappable | Important | accepted: full-row label, 44px on phone |
+| G6 | Double tap on Plan | Important | accepted: guard plus disabled state |
+| G7 | h3 under h1, tab aria wiring, `/edit` not in e2e ROUTES, no STATES for Days and swap sheet | Important | accepted except the STATES entries (noted) |
+| G8 | Pool test passes against a naive query | Important | accepted: ineligible same-slot pieces and order asserted |
+| G9 | Ended banner above long form; dead copy keys; delete text with a cleared name | Minor | accepted except banner placement (noted) |
+| G10 | Active tab lost its indicator | Minor | accepted |
+| O1 | Late tick can overwrite a newer plan or swap | Minor | accepted (same fix as G1) |
+| O2 | Raw status enum shown for an unavailable piece | Minor | accepted: plain words |
+| O4 to O7 | Pool read deadline and 401/403, 422 detail, form 422, plan double tap | Minor | accepted (G3, G2, G6) |
+| O7 | Gap copy "No shoes fits this day" | Minor | accepted |
+| O8 | frontend/CLAUDE.md missing Trips | Minor | accepted |
+| N1 | Re-review: pool refetched on every parent render | Medium | accepted: fixed |
+| N2, N4 | Plan and swap not queued with ticks; closure read of `planning` | Low | noted |
+| deferred | Non-string 422 detail, ids not URI-encoded, duplicated pool validation, mockup extras (breadcrumb, chip, section cards) | Minor | noted |

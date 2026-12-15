@@ -79,6 +79,15 @@ export default function AdminClosetTrip() {
   // and how many of its ticks are still in flight.
   const ticks = useRef(new Map())
 
+  // A different trip starts with a clean slate: no queued ticks, no held
+  // values, and every earlier response out of date.
+  useEffect(() => {
+    epoch.current += 1
+    queue.current = Promise.resolve()
+    ticks.current = new Map()
+    tripRef.current = null
+  }, [id])
+
   /** Replace the trip, keeping the ref in step. */
   const show = useCallback((next) => {
     tripRef.current = typeof next === 'function' ? next(tripRef.current) : next
@@ -146,7 +155,7 @@ export default function AdminClosetTrip() {
           setEnded(true)
           return
         }
-        if (held.latest === seq) {
+        if (held.latest === seq && ticks.current.get(garmentId) === held) {
           show((current) => withChecked(current, garmentId, held.base))
           setMessage(words.tickFailed)
         }

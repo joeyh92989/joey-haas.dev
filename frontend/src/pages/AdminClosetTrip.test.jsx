@@ -829,6 +829,32 @@ describe('AdminClosetTrip', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(/session/i)
     })
 
+    it('reads the pool once while the page re-renders under the sheet', async () => {
+      const pending = []
+      const calls = stub({
+        [`GET /trips/${ID}/pool`]: () => json(POOL1),
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: () =>
+          new Promise((resolve) => pending.push(resolve)),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('checkbox', { name: /Piece 1/ }),
+      )
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await userEvent.click(screen.getByRole('tab', { name: copy.daysTab }))
+      const first = within(screen.getAllByRole('listitem', { name: /Mar/ })[0])
+      await userEvent.click(
+        first.getByRole('button', { name: copy.swapSlot('Top', 'Mon, Mar 1') }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      await within(dialog).findByRole('button', { name: /Pool one/ })
+      // The tick answers: the page renders again with the sheet still open.
+      await act(async () => pending[0](json(trip({ checked_count: 1 }))))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(calls.filter((c) => c.url.includes('/pool')).length).toBe(1)
+    })
+
     it('shows the server detail when a pick is refused', async () => {
       const dialog = await open({
         [`PUT /trips/${ID}/swaps`]: () =>

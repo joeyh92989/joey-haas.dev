@@ -34,6 +34,11 @@ function SwapBody({
   const [read, setRead] = useState(null)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  // The newest onEnded, so a parent render never restarts the pool read.
+  const ended = useRef(onEnded)
+  useEffect(() => {
+    ended.current = onEnded
+  })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -47,11 +52,11 @@ function SwapBody({
       .catch((failure) => {
         if (controller.signal.aborted) return
         if (failure?.message === 'HTTP 401' || failure?.message === 'HTTP 403')
-          onEnded()
+          ended.current()
         else setRead({ error: true })
       })
     return () => controller.abort()
-  }, [tripId, day, slot, onEnded])
+  }, [tripId, day, slot])
 
   async function choose(garmentId) {
     if (saving) return
@@ -65,7 +70,7 @@ function SwapBody({
       onSaved(result.trip)
       return
     }
-    if (result.status === 401 || result.status === 403) onEnded()
+    if (result.status === 401 || result.status === 403) ended.current()
     else setMessage(result.detail ?? copy.swapFailed)
   }
 
