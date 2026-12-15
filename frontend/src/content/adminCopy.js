@@ -665,7 +665,7 @@ export const adminCopy = {
       swap: 'Swap',
       swapSlot: (slot, day) => `Swap ${slot} on ${day}`,
       swapped: 'Swapped',
-      gap: (slot) => `No ${slot} fits this day`,
+      gap: (slot) => `Nothing for ${slot} this day`,
       gapCount: (n) => `${n} ${n === 1 ? 'gap' : 'gaps'}`,
       noPieces: 'Nothing packed for this trip.',
       loadFailed: 'Could not load this trip. Try again.',

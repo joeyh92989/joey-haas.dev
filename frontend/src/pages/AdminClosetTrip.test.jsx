@@ -359,6 +359,18 @@ describe('AdminClosetTrip', () => {
       expect(pending[1].call.body.garment_id).toBe('g2')
     })
 
+    it('tapping a piece name ticks it, through the row label', async () => {
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: () => new Promise(() => {}),
+      })
+      renderAt()
+      const box = await screen.findByRole('checkbox', { name: /Piece 1/ })
+      expect(box.closest('label')).toHaveTextContent('Piece 1')
+      await userEvent.click(screen.getByText('Piece 1', { selector: 'span' }))
+      expect(box).toBeChecked()
+    })
+
     it('a failure rolls back only its own tick', async () => {
       const pending = []
       stub({
@@ -566,7 +578,7 @@ describe('AdminClosetTrip', () => {
       expect(screen.getAllByRole('checkbox')).toHaveLength(1)
       expect(screen.getByText(copy.aPiece)).toBeInTheDocument()
       expect(
-        screen.getByText(copy.notInClosetStatus('listed')),
+        screen.getByText(copy.notInClosetStatus('Listed for sale')),
       ).toBeInTheDocument()
     })
 

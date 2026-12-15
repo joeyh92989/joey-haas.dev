@@ -1,5 +1,5 @@
 import { adminCopy } from '../content/adminCopy.js'
-import { categoryLabel, CATEGORIES } from '../lib/closet.js'
+import { categoryLabel, CATEGORIES, statLine } from '../lib/closet.js'
 import { DAY } from '../lib/formatDate.js'
 import { closetCard, WEEK_SRC } from './closetClasses.js'
 import { DATA_CHECKBOX } from './adminDataClasses.js'
@@ -32,7 +32,9 @@ const wornOn = (days) => days.map((day) => DAY.format(new Date(day))).join(', ')
 
 /** The words under a piece that is no longer in the closet. */
 const goneWords = (piece) =>
-  piece.status ? copy.notInClosetStatus(piece.status) : copy.notInCloset
+  ['packed', 'listed', 'gone', 'untagged'].includes(piece.status)
+    ? copy.notInClosetStatus(statLine(piece))
+    : copy.notInCloset
 
 /**
  * One packing row. A piece in the closet has a checkbox; one that is not has
@@ -42,8 +44,8 @@ function PackingRow({ piece, onTick }) {
   const name = piece.name ?? copy.aPiece
   const gone = !piece.available
   const showBox = !gone || piece.checked
-  return (
-    <li className={`${closetCard} ${ROW}`}>
+  const inner = (
+    <>
       {showBox ? (
         <input
           type="checkbox"
@@ -67,6 +69,16 @@ function PackingRow({ piece, onTick }) {
           </span>
         )}
       </span>
+    </>
+  )
+  // The whole row is the target when there is a box to tick.
+  return (
+    <li className={closetCard}>
+      {showBox ? (
+        <label className={`${ROW} cursor-pointer`}>{inner}</label>
+      ) : (
+        <div className={ROW}>{inner}</div>
+      )}
     </li>
   )
 }
