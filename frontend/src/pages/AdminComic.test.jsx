@@ -336,7 +336,12 @@ describe('AdminComic', () => {
 
   it('shows a refresh 409 detail', async () => {
     stubApi({
-      fail: { '/refresh': { status: 409, detail: 'This comic is not linked to Comic Vine' } },
+      fail: {
+        '/refresh': {
+          status: 409,
+          detail: 'This comic is not linked to Comic Vine',
+        },
+      },
     })
     renderPage()
     await userEvent.click(
