@@ -1,6 +1,7 @@
 ---
 type: plan
 status: done
+pr: 1147
 issue: 1062
 epic: 933
 kind: feature (admin page, backend routes, one shared component)
