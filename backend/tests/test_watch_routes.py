@@ -397,9 +397,7 @@ async def test_delete_refuses_a_watch_that_is_a_disc_run(sessionmaker_for_test):
 # --- Concurrency. ----------------------------------------------------------
 
 
-async def test_two_concurrent_stops_never_500_and_leave_one_stopped_row(
-    sessionmaker_for_test,
-):
+async def test_two_concurrent_stops_leave_one_stopped_row(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
         stops = [
             client.post(
@@ -408,11 +406,105 @@ async def test_two_concurrent_stops_never_500_and_leave_one_stopped_row(
             for m in (30, 60)
         ]
         first, second = await asyncio.gather(*stops)
-    assert {first.status_code, second.status_code} <= {200, 422}
-    assert 200 in {first.status_code, second.status_code}
+    assert (first.status_code, second.status_code) == (200, 200)
     titles, watches = await _rows(sessionmaker_for_test)
     assert len(titles) == 1
-    assert len([w for w in watches if w.minutes_in is not None]) == 1
+    stopped = [w for w in watches if w.minutes_in is not None]
+    assert len(stopped) == 1
+    # The row holds the later writer's minutes; both writers answer the one id.
+    assert stopped[0].minutes_in in {30, 60}
+    assert first.json()["entry"]["id"] == second.json()["entry"]["id"]
+    assert [first.json()["created"], second.json()["created"]].count(True) == 1
+
+
+async def test_a_film_log_finish_and_the_item_status_route_do_not_deadlock(
+    sessionmaker_for_test,
+):
+    """Both take the item lock, then the title lock, so they serialise."""
+    from items import create_items_router
+
+    for _ in range(5):
+        async with sessionmaker_for_test() as session:
+            item = Item(type=ItemType.MOVIE, title="Dune", status=ItemStatus.BACKLOG)
+            session.add(item)
+            await session.flush()
+            session.add(
+                WatchTitle(
+                    media_type="movie", tmdb_id=438631, title="Dune", item_id=item.id
+                )
+            )
+            await session.commit()
+            item_id = item.id
+        app = FastAPI()
+        app.include_router(create_watch_router(sessionmaker_for_test, {}))
+        app.include_router(create_items_router(sessionmaker_for_test))
+
+        @app.middleware("http")
+        async def _sign_in(request, call_next):
+            request.session["user"] = {"sub": "1", "email": "admin@example.com"}
+            return await call_next(request)
+
+        app.add_middleware(SessionMiddleware, secret_key="t", https_only=False)
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            logged, moved = await asyncio.wait_for(
+                asyncio.gather(
+                    client.post("/api/watch/log", json={**DUNE, "mode": "watched"}),
+                    client.post(
+                        f"/api/items/{item_id}/status",
+                        json={"status": "finished", "today": TODAY.isoformat()},
+                    ),
+                ),
+                timeout=20,
+            )
+        assert logged.status_code == 200, logged.text
+        assert moved.status_code in {200, 422}, moved.text
+        async with sessionmaker_for_test() as session:
+            await session.execute(Watch.__table__.delete())
+            await session.execute(WatchTitle.__table__.delete())
+            await session.execute(Item.__table__.delete())
+            await session.commit()
+
+
+async def test_created_is_true_for_a_new_row_and_false_for_a_closed_stop(
+    sessionmaker_for_test,
+):
+    async with client_for(sessionmaker_for_test) as client:
+        stop = await client.post(
+            "/api/watch/log", json={**DUNE, "mode": "stopped", "minutes_in": 40}
+        )
+        finish = await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+        again = await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+        seen = await client.post(
+            "/api/watch/log", json={**DUNE, "mode": "seen_before", "rating": 7}
+        )
+    assert stop.json()["created"] is True
+    assert finish.json()["created"] is False  # closed the stopped row
+    assert finish.json()["entry"]["id"] == stop.json()["entry"]["id"]
+    assert again.json()["created"] is True
+    assert seen.json()["created"] is False and seen.json()["entry"] is None
+
+
+async def test_a_bad_rating_is_refused_before_any_write(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.post(
+            "/api/watch/log", json={**DUNE, "mode": "watched", "rating": 11}
+        )
+    assert response.status_code == 422
+    assert await _rows(sessionmaker_for_test) == ([], [])
+
+
+async def test_the_year_and_tmdb_id_bounds(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        old = await client.post(
+            "/api/watch/log", json={**DUNE, "mode": "watched", "year": 1850}
+        )
+        huge = await client.post(
+            "/api/watch/log", json={**DUNE, "mode": "watched", "tmdb_id": 2**31}
+        )
+    assert old.status_code == 200
+    assert huge.status_code == 422
 
 
 async def test_concurrent_logs_of_a_new_title_make_one_title(sessionmaker_for_test):

@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import playthroughs
 import watch_log
 from items import require_admin
-from models import ItemType, Watch, WatchTitle
+from models import Item, ItemType, Watch, WatchTitle
 from sources.base import SourceAdapter, SourceError, SourceNotConfigured
 from sources.tmdb import SHORT_REASON
 
@@ -76,10 +76,14 @@ class LogOut(BaseModel):
 
 
 class LoggedOut(BaseModel):
-    """`entry` is null for a seen-before log, which writes no watch row."""
+    """`entry` is null for a seen-before log, which writes no watch row.
+    `created` is true only for a freshly inserted watch row: false when the log
+    closed or moved an existing stopped row, and for seen-before. Undo is safe
+    only for a created row."""
 
     entry: EntryOut | None
     title: TitleOut
+    created: bool = False
 
 
 class DeletedOut(BaseModel):
@@ -87,9 +91,9 @@ class DeletedOut(BaseModel):
 
 
 class LogIn(BaseModel):
-    tmdb_id: int = Field(ge=1)
+    tmdb_id: int = Field(ge=1, le=2_147_483_647)
     title: str = Field(min_length=1, max_length=300)
-    year: int | None = Field(default=None, ge=1880, le=2100)
+    year: int | None = Field(default=None, ge=1800, le=2100)
     poster_url: str | None = Field(default=None, max_length=500)
     mode: Literal["watched", "stopped", "seen_before"]
     watched_on: date | None = None
@@ -136,7 +140,9 @@ def _entry_out(watch: Watch, title: WatchTitle) -> EntryOut:
 
 
 def check_mode(body: LogIn) -> None:
-    """The fields each mode takes; a refusal is a WatchLogError (a 422)."""
+    """The fields each mode takes; a refusal is a WatchLogError (a 422).
+    Runs before any write, the rating included."""
+    watch_log.check_rating(body.rating)
     if body.mode == "watched" and body.minutes_in is not None:
         raise watch_log.WatchLogError("A finished watch has no minutes in.")
     if body.mode == "stopped":
@@ -155,6 +161,21 @@ def check_mode(body: LogIn) -> None:
                 "A film seen before takes a rating only, with no date, place, minutes "
                 "or note."
             )
+
+
+async def _lock_item(session: AsyncSession, item_id: uuid.UUID | None) -> None:
+    """Locks the disc item a title is linked to, before the title's lock."""
+    if item_id is not None:
+        await session.get(Item, item_id, with_for_update=True, populate_existing=True)
+
+
+def _require_same_link(title: WatchTitle, item_id: uuid.UUID | None) -> None:
+    """The title's disc link is what was locked for; a changed link is a 409
+    (the page says to try again)."""
+    if title.item_id != item_id:
+        raise HTTPException(
+            status_code=409, detail="This film changed while saving. Try again."
+        )
 
 
 def create_watch_router(
@@ -221,6 +242,17 @@ def create_watch_router(
         today = playthroughs.server_today()
         try:
             check_mode(body)
+            # Lock order: the disc item first, then the title (the item routes
+            # do the same). The linked item is found without a lock, locked,
+            # and the link re-checked once the title lock is held.
+            known = await session.scalar(
+                select(WatchTitle).where(
+                    WatchTitle.media_type == "movie",
+                    WatchTitle.tmdb_id == body.tmdb_id,
+                )
+            )
+            item_id = known.item_id if known is not None else None
+            await _lock_item(session, item_id)
             title = await watch_log.lock_title(
                 session,
                 "movie",
@@ -229,10 +261,13 @@ def create_watch_router(
                 year=body.year,
                 poster_url=body.poster_url,
             )
+            _require_same_link(title, item_id)
             watch: Watch | None = None
+            created = False
             if body.mode == "seen_before":
                 await watch_log.mark_seen_before(session, title, body.rating)
             else:
+                before = await watch_log._open_watch(session, title)
                 watch = await watch_log.log_watch(
                     session,
                     title,
@@ -242,6 +277,7 @@ def create_watch_router(
                     note=body.note,
                     today=today,
                 )
+                created = before is None or before.id != watch.id
                 if body.rating is not None:
                     await watch_log.set_rating(session, title, body.rating)
         except (watch_log.WatchLogError, playthroughs.PlaythroughError) as error:
@@ -249,6 +285,7 @@ def create_watch_router(
         out = LoggedOut(
             entry=_entry_out(watch, title) if watch is not None else None,
             title=_title_out(title),
+            created=created,
         )
         await session.commit()
         return out
@@ -262,7 +299,13 @@ def create_watch_router(
         if watch is None:
             raise HTTPException(status_code=404, detail="Not found")
         title = await session.get(WatchTitle, watch.title_id)
-        await watch_log.lock_title_row(session, title)
+        item_id = title.item_id
+        try:
+            await _lock_item(session, item_id)
+            title = await watch_log.lock_title_row(session, title)
+            _require_same_link(title, item_id)
+        except watch_log.WatchLogError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
         # Another session may have deleted it, or linked a run, while we waited.
         watch = await session.get(Watch, watch_id, populate_existing=True)
         if watch is None:
