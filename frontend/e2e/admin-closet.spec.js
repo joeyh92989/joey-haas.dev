@@ -540,6 +540,36 @@ for (const size of [WIDTHS[1], WIDTHS[2]]) {
   })
 }
 
+for (const size of [WIDTHS[1], WIDTHS[2]]) {
+  test(`History: Add a missed day records the chosen pieces at ${size.width}px`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/history', size)
+    await page.getByRole('button', { name: 'Add a missed day' }).first().click()
+    const sheet = page.getByRole('dialog')
+    await expect(
+      sheet.getByRole('heading', { name: 'Add a missed day' }),
+    ).toBeVisible()
+    // One primary, and it waits for a piece.
+    const save = sheet.getByRole('button', { name: 'Record as worn' })
+    await expect(save).toBeDisabled()
+    await sheet.getByRole('button', { name: /^Top/ }).click()
+    await sheet.getByRole('button', { name: /^Navy oxford/ }).click()
+    await expect(save).toBeEnabled()
+    const posted = page.waitForRequest(
+      (r) => r.url().endsWith('/api/closet/wore') && r.method() === 'POST',
+    )
+    await save.click()
+    const body = (await posted).postDataJSON()
+    expect(body.day).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(body.garments).toEqual([{ slot: 'top', id: 'a' }])
+    await expect(sheet).toBeHidden()
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Recorded' }),
+    ).toBeVisible()
+  })
+}
+
 // The names column keeps a floor just above the stacking point: the ledger
 // stacks below 860px of its own width, and never squeezes the names.
 for (const width of [768, 820, 1100, 1160]) {
