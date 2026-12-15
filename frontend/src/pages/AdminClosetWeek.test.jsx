@@ -115,6 +115,15 @@ describe('AdminClosetWeek', () => {
     expect(items[5]).toHaveTextContent('Not planned yet')
   })
 
+  it('links Plan a trip to the new-trip form from the header', async () => {
+    serve({ '': reply(200, WEEK_READ) })
+    renderAt()
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(
+      screen.getByRole('link', { name: adminCopy.closetTrips.plan }),
+    ).toHaveAttribute('href', '/admin/closet/trips/new')
+  })
+
   it('opens and closes a day with its button', async () => {
     serve({ '': reply(200, WEEK_READ) })
     renderAt()

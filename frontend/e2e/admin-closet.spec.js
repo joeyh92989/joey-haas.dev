@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import { unringed } from './focus-ring.js'
-import { mockCloset } from './closet-mocks.js'
+import { mockCloset, TRIP_ID } from './closet-mocks.js'
 import { NO_PHOTO, URL0 } from '../src/testing/fitCheckFixture.js'
 
 // The Closet area (#535, slice 2): every route with filled data, at the four
@@ -23,6 +23,10 @@ const ROUTES = [
   '/admin/closet/history',
   '/admin/closet/add',
   '/admin/closet/a',
+  '/admin/closet/trips',
+  '/admin/closet/trips/new',
+  `/admin/closet/trips/${TRIP_ID}`,
+  `/admin/closet/trips/${TRIP_ID}/edit`,
 ]
 const THEMES = ['dark', 'light']
 const GATED = ['serious', 'critical']

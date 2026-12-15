@@ -1,0 +1,928 @@
+import '@testing-library/jest-dom'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import AdminClosetTrip from './AdminClosetTrip.jsx'
+import { adminCopy } from '../content/adminCopy.js'
+
+const copy = adminCopy.closetTrips.detail
+const ID = '11111111-1111-4111-8111-111111111111'
+
+function json(body, status = 200) {
+  return { ok: status < 300, status, json: async () => body }
+}
+
+const piece = (n, extra = {}) => ({
+  id: `g${n}`,
+  name: `Piece ${n}`,
+  image: null,
+  primary_hex: '#336699',
+  status: 'active',
+  available: true,
+  days: ['2027-03-01', '2027-03-02'],
+  checked: false,
+  ...extra,
+})
+
+function trip(extra = {}) {
+  return {
+    id: ID,
+    name: 'Test trip',
+    starts_on: '2027-03-01',
+    ends_on: '2027-03-02',
+    laundry_every: null,
+    created_at: '2027-02-01T00:00:00Z',
+    day_count: 2,
+    planned: true,
+    stale: false,
+    packed_count: 3,
+    checked_count: 0,
+    gap_count: 1,
+    days: [],
+    packing: [
+      { slot: 'top', items: [piece(1), piece(2)] },
+      { slot: 'shoes', items: [piece(3)] },
+    ],
+    day_plans: [
+      {
+        day: '2027-03-01',
+        occasion: 'travel',
+        low: 50,
+        high: 60,
+        outfit: [
+          {
+            slot: 'top',
+            id: 'g1',
+            name: 'Piece 1',
+            image: null,
+            primary_hex: '#336699',
+            available: true,
+            swapped: false,
+          },
+          {
+            slot: 'shoes',
+            id: 'g3',
+            name: 'Piece 3',
+            image: null,
+            primary_hex: null,
+            available: true,
+            swapped: true,
+          },
+        ],
+        relaxed: { top: ['formality'] },
+        gaps: ['bottom'],
+      },
+      {
+        day: '2027-03-02',
+        occasion: 'event',
+        low: 40,
+        high: 55,
+        outfit: [
+          {
+            slot: 'top',
+            id: 'g2',
+            name: 'Piece 2',
+            image: null,
+            primary_hex: null,
+            available: true,
+            swapped: false,
+          },
+        ],
+        relaxed: {},
+        gaps: [],
+      },
+    ],
+    ...extra,
+  }
+}
+
+/** Routes by "METHOD path"; records every call. A handler may return a promise. */
+function stub(handlers) {
+  const calls = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, init = {}) => {
+      const method = init.method ?? 'GET'
+      const call = {
+        url,
+        method,
+        body: init.body && JSON.parse(init.body),
+      }
+      calls.push(call)
+      const key = Object.keys(handlers).find((k) => {
+        const [m, ...rest] = k.split(' ')
+        return m === method && String(url).includes(rest.join(' '))
+      })
+      return key ? handlers[key](call) : json({})
+    }),
+  )
+  return calls
+}
+
+function renderAt(path = `/admin/closet/trips/${ID}`) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/admin/closet/trips/:id" element={<AdminClosetTrip />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal ??= function showModal() {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close ??= function close() {
+    this.removeAttribute('open')
+  }
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('AdminClosetTrip', () => {
+  it('shows the name, dates, an Edit link and the progress', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip({ checked_count: 1 })) })
+    renderAt()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Test trip' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: copy.edit })).toHaveAttribute(
+      'href',
+      `/admin/closet/trips/${ID}/edit`,
+    )
+    expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
+    expect(screen.getByText(/Mar 1 to Mar 2, 2027/)).toBeInTheDocument()
+  })
+
+  it('has the Packing list tab by default, then Days', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+    renderAt()
+    const packing = await screen.findByRole('tab', { name: copy.packingTab })
+    expect(packing).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('checkbox', { name: /Piece 1/ })).toBeVisible()
+    await userEvent.click(screen.getByRole('tab', { name: copy.daysTab }))
+    expect(screen.getByRole('tab', { name: copy.daysTab })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getByText('50 to 60 F')).toBeInTheDocument()
+  })
+
+  it('groups the packing list by slot with the days worn', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+    renderAt()
+    await screen.findByRole('checkbox', { name: /Piece 1/ })
+    expect(screen.getByRole('heading', { name: 'Tops' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Shoes' })).toBeInTheDocument()
+    expect(screen.getAllByText(/Mar 1/).length).toBeGreaterThan(0)
+  })
+
+  it('shows the stale notice only when stale', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip({ stale: true })) })
+    renderAt()
+    expect(await screen.findByText(copy.staleNotice)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: copy.replanAction }),
+    ).toBeInTheDocument()
+  })
+
+  it('has no stale notice for a current plan', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+    renderAt()
+    await screen.findByRole('tab', { name: copy.packingTab })
+    expect(screen.queryByText(copy.staleNotice)).toBeNull()
+  })
+
+  it('an unplanned trip prompts to plan, with no tabs, and plans', async () => {
+    const planned = trip({ checked_count: 0 })
+    const calls = stub({
+      [`GET /trips/${ID}`]: () =>
+        json(
+          trip({
+            planned: false,
+            packed_count: 0,
+            packing: [],
+            day_plans: [],
+            gap_count: 0,
+          }),
+        ),
+      [`POST /trips/${ID}/plan`]: () => json(planned),
+    })
+    renderAt()
+    expect(await screen.findByText(copy.unplannedTitle)).toBeInTheDocument()
+    expect(screen.queryByRole('tab')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: copy.planAction }))
+    expect(
+      await screen.findByRole('tab', { name: copy.packingTab }),
+    ).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST')).toBe(true)
+  })
+
+  it('sends one plan request while planning and disables the button', async () => {
+    const pending = []
+    const calls = stub({
+      [`GET /trips/${ID}`]: () =>
+        json(
+          trip({
+            planned: false,
+            packed_count: 0,
+            packing: [],
+            day_plans: [],
+            gap_count: 0,
+          }),
+        ),
+      [`POST /trips/${ID}/plan`]: () =>
+        new Promise((resolve) => pending.push(resolve)),
+    })
+    renderAt()
+    const button = await screen.findByRole('button', { name: copy.planAction })
+    await userEvent.click(button)
+    const busy = await screen.findByRole('button', { name: copy.planning })
+    expect(busy).toBeDisabled()
+    await userEvent.click(busy)
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+    await act(async () => pending[0](json(trip())))
+  })
+
+  it('ties each tab to the panel and the panel to its tab', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+    renderAt()
+    const tab = await screen.findByRole('tab', { name: copy.packingTab })
+    const panel = screen.getByRole('tabpanel')
+    expect(tab).toHaveAttribute('aria-controls', panel.id)
+    expect(panel).toHaveAttribute('aria-labelledby', tab.id)
+    await userEvent.click(screen.getByRole('tab', { name: copy.daysTab }))
+    expect(screen.getByRole('tabpanel')).toHaveAttribute(
+      'aria-labelledby',
+      screen.getByRole('tab', { name: copy.daysTab }).id,
+    )
+  })
+
+  it('the day cards are level-2 headings under the page title', async () => {
+    stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+    renderAt()
+    await userEvent.click(
+      await screen.findByRole('tab', { name: copy.daysTab }),
+    )
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Mon, Mar 1' }),
+    ).toBeInTheDocument()
+  })
+
+  it('re-plans and replaces the trip with the response', async () => {
+    stub({
+      [`GET /trips/${ID}`]: () => json(trip({ stale: true })),
+      [`POST /trips/${ID}/plan`]: () =>
+        json(trip({ stale: false, name: 'Test trip' })),
+    })
+    renderAt()
+    await userEvent.click(
+      await screen.findByRole('button', { name: copy.replanAction }),
+    )
+    await waitFor(() => expect(screen.queryByText(copy.staleNotice)).toBeNull())
+    expect(screen.getByText(copy.replanNote)).toBeInTheDocument()
+  })
+
+  it('shows a plan failure and keeps the trip', async () => {
+    stub({
+      [`GET /trips/${ID}`]: () => json(trip({ stale: true })),
+      [`POST /trips/${ID}/plan`]: () => json({ detail: 'Nope' }, 422),
+    })
+    renderAt()
+    await userEvent.click(
+      await screen.findByRole('button', { name: copy.replanAction }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nope')
+    expect(screen.getByText(copy.staleNotice)).toBeInTheDocument()
+  })
+
+  describe('ticks', () => {
+    it('ticks at once and takes the server trip', async () => {
+      const calls = stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: () =>
+          json(
+            trip({
+              checked_count: 1,
+              packing: [
+                { slot: 'top', items: [piece(1, { checked: true }), piece(2)] },
+                { slot: 'shoes', items: [piece(3)] },
+              ],
+            }),
+          ),
+      })
+      renderAt()
+      const box = await screen.findByRole('checkbox', { name: /Piece 1/ })
+      await userEvent.click(box)
+      expect(box).toBeChecked()
+      expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
+      await waitFor(() =>
+        expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+          garment_id: 'g1',
+          checked: true,
+        }),
+      )
+    })
+
+    it('rolls back a failed tick and says so', async () => {
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: () => json({ detail: 'x' }, 500),
+      })
+      renderAt()
+      const box = await screen.findByRole('checkbox', { name: /Piece 1/ })
+      await userEvent.click(box)
+      expect(await screen.findByText(copy.tickFailed)).toBeInTheDocument()
+      expect(box).not.toBeChecked()
+      expect(screen.getByText('0 of 3 checked')).toBeInTheDocument()
+    })
+
+    it('sends ticks one at a time, in the order made', async () => {
+      const pending = []
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: (call) =>
+          new Promise((resolve) => pending.push({ call, resolve })),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('checkbox', { name: /Piece 1/ }),
+      )
+      await userEvent.click(screen.getByRole('checkbox', { name: /Piece 2/ }))
+      await waitFor(() => expect(pending).toHaveLength(1))
+      expect(pending[0].call.body.garment_id).toBe('g1')
+      await act(async () => pending[0].resolve(json(trip())))
+      await waitFor(() => expect(pending).toHaveLength(2))
+      expect(pending[1].call.body.garment_id).toBe('g2')
+    })
+
+    it('tapping a piece name ticks it, through the row label', async () => {
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: () => new Promise(() => {}),
+      })
+      renderAt()
+      const box = await screen.findByRole('checkbox', { name: /Piece 1/ })
+      expect(box.closest('label')).toHaveTextContent('Piece 1')
+      await userEvent.click(screen.getByText('Piece 1', { selector: 'span' }))
+      expect(box).toBeChecked()
+    })
+
+    it('a failure rolls back only its own tick', async () => {
+      const pending = []
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: (call) =>
+          new Promise((resolve) => pending.push({ call, resolve })),
+      })
+      renderAt()
+      const one = await screen.findByRole('checkbox', { name: /Piece 1/ })
+      const two = screen.getByRole('checkbox', { name: /Piece 2/ })
+      await userEvent.click(one)
+      await userEvent.click(two)
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await act(async () => pending[0].resolve(json({}, 500)))
+      expect(one).not.toBeChecked()
+      expect(two).toBeChecked()
+      expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
+      await waitFor(() => expect(pending).toHaveLength(2))
+      await act(async () =>
+        pending[1].resolve(
+          json(
+            trip({
+              checked_count: 1,
+              packing: [
+                { slot: 'top', items: [piece(1), piece(2, { checked: true })] },
+                { slot: 'shoes', items: [piece(3)] },
+              ],
+            }),
+          ),
+        ),
+      )
+      expect(one).not.toBeChecked()
+      expect(two).toBeChecked()
+      expect(screen.getByText('1 of 3 checked')).toBeInTheDocument()
+    })
+
+    it('check then uncheck, both failing, ends as the server had it', async () => {
+      const pending = []
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: (call) =>
+          new Promise((resolve) => pending.push({ call, resolve })),
+      })
+      renderAt()
+      const one = await screen.findByRole('checkbox', { name: /Piece 1/ })
+      await userEvent.click(one)
+      await userEvent.click(one)
+      expect(one).not.toBeChecked()
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await act(async () => pending[0].resolve(json({}, 500)))
+      await waitFor(() => expect(pending).toHaveLength(2))
+      await act(async () => pending[1].resolve(json({}, 500)))
+      expect(one).not.toBeChecked()
+      expect(screen.getByText('0 of 3 checked')).toBeInTheDocument()
+    })
+
+    it('a late tick response does not undo a swap saved meanwhile', async () => {
+      const pending = []
+      const swapped = trip()
+      swapped.day_plans[0].outfit[0] = {
+        ...swapped.day_plans[0].outfit[0],
+        id: 'p1',
+        name: 'Pool one',
+        swapped: true,
+      }
+      stub({
+        [`GET /trips/${ID}/pool`]: () =>
+          json([
+            {
+              id: 'p1',
+              name: 'Pool one',
+              image: null,
+              primary_hex: null,
+              available: true,
+            },
+          ]),
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/swaps`]: () => json(swapped),
+        [`PUT /trips/${ID}/checked`]: (call) =>
+          new Promise((resolve) => pending.push({ call, resolve })),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('checkbox', { name: /Piece 1/ }),
+      )
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await userEvent.click(screen.getByRole('tab', { name: copy.daysTab }))
+      const first = within(screen.getAllByRole('listitem', { name: /Mar/ })[0])
+      await userEvent.click(
+        first.getByRole('button', { name: copy.swapSlot('Top', 'Mon, Mar 1') }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(
+        await within(dialog).findByRole('button', { name: /Pool one/ }),
+      )
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(screen.getByText('Pool one')).toBeInTheDocument()
+      // The tick answers late, with a trip from before the swap.
+      await act(async () =>
+        pending[0].resolve(json(trip({ checked_count: 1 }))),
+      )
+      expect(screen.getByText('Pool one')).toBeInTheDocument()
+    })
+
+    it('a 401 on a tick ends the page', async () => {
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: () => json({}, 401),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('checkbox', { name: /Piece 1/ }),
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(/session/i)
+      expect(screen.queryByRole('checkbox')).toBeNull()
+    })
+
+    it('with overlapping ticks the last response carries both', async () => {
+      const pending = []
+      stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: (call) =>
+          new Promise((resolve) => pending.push({ call, resolve })),
+      })
+      renderAt()
+      const one = await screen.findByRole('checkbox', { name: /Piece 1/ })
+      const two = screen.getByRole('checkbox', { name: /Piece 2/ })
+      await userEvent.click(one)
+      await userEvent.click(two)
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await act(async () =>
+        pending[0].resolve(
+          json(
+            trip({
+              checked_count: 1,
+              packing: [
+                { slot: 'top', items: [piece(1, { checked: true }), piece(2)] },
+                { slot: 'shoes', items: [piece(3)] },
+              ],
+            }),
+          ),
+        ),
+      )
+      // The older response is not applied over the newer tick.
+      expect(two).toBeChecked()
+      await waitFor(() => expect(pending).toHaveLength(2))
+      await act(async () =>
+        pending[1].resolve(
+          json(
+            trip({
+              checked_count: 2,
+              packing: [
+                {
+                  slot: 'top',
+                  items: [
+                    piece(1, { checked: true }),
+                    piece(2, { checked: true }),
+                  ],
+                },
+                { slot: 'shoes', items: [piece(3)] },
+              ],
+            }),
+          ),
+        ),
+      )
+      expect(screen.getByText('2 of 3 checked')).toBeInTheDocument()
+      expect(two).toBeChecked()
+    })
+  })
+
+  it('keeps the progress bar valid for an empty packing list', async () => {
+    stub({
+      [`GET /trips/${ID}`]: () =>
+        json(trip({ packed_count: 0, checked_count: 0, packing: [] })),
+    })
+    renderAt()
+    const bar = await screen.findByRole('progressbar')
+    expect(Number(bar.getAttribute('max'))).toBeGreaterThanOrEqual(1)
+  })
+
+  describe('unavailable pieces', () => {
+    const gone = (extra) =>
+      trip({
+        packed_count: 2,
+        packing: [
+          {
+            slot: 'top',
+            items: [
+              piece(1),
+              piece(9, {
+                name: null,
+                available: false,
+                status: 'listed',
+                ...extra,
+              }),
+            ],
+          },
+        ],
+      })
+
+    it('an unticked unavailable piece has a neutral name and no checkbox', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json(gone()) })
+      renderAt()
+      await screen.findByRole('checkbox', { name: /Piece 1/ })
+      expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+      expect(screen.getByText(copy.aPiece)).toBeInTheDocument()
+      expect(
+        screen.getByText(copy.notInClosetStatus('Listed for sale')),
+      ).toBeInTheDocument()
+    })
+
+    it('says only "not in the closet" when the status is unknown', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json(gone({ status: null })) })
+      renderAt()
+      expect(await screen.findByText(copy.notInCloset)).toBeInTheDocument()
+    })
+
+    it('a ticked unavailable piece keeps an untick control', async () => {
+      const calls = stub({
+        [`GET /trips/${ID}`]: () =>
+          json({ ...gone({ checked: true }), checked_count: 1 }),
+        [`PUT /trips/${ID}/checked`]: () => json(gone()),
+      })
+      renderAt()
+      const box = await screen.findByRole('checkbox', {
+        name: copy.untick(copy.aPiece),
+      })
+      expect(box).toBeChecked()
+      await userEvent.click(box)
+      await waitFor(() =>
+        expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+          garment_id: 'g9',
+          checked: false,
+        }),
+      )
+    })
+  })
+
+  describe('days', () => {
+    async function openDays() {
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('tab', { name: copy.daysTab }),
+      )
+    }
+
+    it('draws outfit slots and gaps, and omits a slot the day lacks', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+      await openDays()
+      const days = screen.getAllByRole('listitem', { name: /Mar/ })
+      const first = within(days[0])
+      expect(first.getByText('Piece 1')).toBeInTheDocument()
+      expect(first.getByText(copy.gap('bottom'))).toBeInTheDocument()
+      expect(first.getByText(copy.swapped)).toBeInTheDocument()
+      expect(first.getByText(/Few tops fit/)).toBeInTheDocument()
+      // The second day has a top only: no shoes, no bottom, no swap for them.
+      const second = within(days[1])
+      expect(second.getAllByRole('button', { name: /Swap/ })).toHaveLength(1)
+      expect(second.queryByText(/Shoes/)).toBeNull()
+      expect(second.queryByText(copy.gap('bottom'))).toBeNull()
+    })
+
+    it('a gap slot has a Swap button', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json(trip()) })
+      await openDays()
+      const first = within(screen.getAllByRole('listitem', { name: /Mar/ })[0])
+      expect(first.getAllByRole('button', { name: /Swap/ })).toHaveLength(3)
+    })
+
+    it('an unavailable outfit piece with no name reads neutrally', async () => {
+      const t = trip()
+      t.day_plans[1].outfit[0] = {
+        ...t.day_plans[1].outfit[0],
+        name: null,
+        available: false,
+      }
+      stub({ [`GET /trips/${ID}`]: () => json(t) })
+      await openDays()
+      const second = within(screen.getAllByRole('listitem', { name: /Mar/ })[1])
+      expect(second.getByText(copy.aPiece)).toBeInTheDocument()
+      expect(second.getByText(copy.notInCloset)).toBeInTheDocument()
+    })
+  })
+
+  describe('swap sheet', () => {
+    const POOL = [
+      {
+        id: 'p1',
+        name: 'Pool one',
+        image: null,
+        primary_hex: null,
+        available: true,
+      },
+      {
+        id: 'p2',
+        name: 'Pool two',
+        image: null,
+        primary_hex: null,
+        available: true,
+      },
+    ]
+
+    async function openSwap(handlers = {}) {
+      const calls = stub({
+        [`GET /trips/${ID}/pool`]: () => json(POOL),
+        [`GET /trips/${ID}`]: () => json(trip()),
+        ...handlers,
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('tab', { name: copy.daysTab }),
+      )
+      const first = within(screen.getAllByRole('listitem', { name: /Mar/ })[0])
+      await userEvent.click(
+        first.getByRole('button', { name: copy.swapSlot('Top', 'Mon, Mar 1') }),
+      )
+      return calls
+    }
+
+    it('loads the day and slot pool and picks a piece', async () => {
+      const swapped = trip()
+      swapped.day_plans[0].outfit[0] = {
+        ...swapped.day_plans[0].outfit[0],
+        id: 'p1',
+        name: 'Pool one',
+        swapped: true,
+      }
+      const calls = await openSwap({
+        [`PUT /trips/${ID}/swaps`]: () => json(swapped),
+      })
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        calls.some((c) => c.url.includes('pool?day=2027-03-01&slot=top')),
+      ).toBe(true)
+      await userEvent.click(
+        await within(dialog).findByRole('button', { name: /Pool one/ }),
+      )
+      await waitFor(() =>
+        expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+          day: '2027-03-01',
+          slot: 'top',
+          garment_id: 'p1',
+        }),
+      )
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(screen.getByText('Pool one')).toBeInTheDocument()
+    })
+
+    it('clears a swap with a null garment', async () => {
+      const calls = await openSwap({
+        [`PUT /trips/${ID}/swaps`]: () => json(trip()),
+      })
+      // The shoes slot is swapped; open its sheet instead.
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: copy.sheet.close,
+        }),
+      )
+      const first = within(screen.getAllByRole('listitem', { name: /Mar/ })[0])
+      await userEvent.click(
+        first.getByRole('button', {
+          name: copy.swapSlot('Shoes', 'Mon, Mar 1'),
+        }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(
+        await within(dialog).findByRole('button', {
+          name: copy.sheet.useDefault,
+        }),
+      )
+      await waitFor(() =>
+        expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+          day: '2027-03-01',
+          slot: 'shoes',
+          garment_id: null,
+        }),
+      )
+    })
+
+    it('does not let an unavailable pool piece be chosen', async () => {
+      await openSwap({
+        [`GET /trips/${ID}/pool`]: () =>
+          json([{ ...POOL[0], available: false }, POOL[1]]),
+      })
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        await within(dialog).findByRole('button', { name: /Pool one/ }),
+      ).toBeDisabled()
+      expect(
+        within(dialog).getByRole('button', { name: /Pool two/ }),
+      ).toBeEnabled()
+    })
+
+    it('shows a read failure', async () => {
+      await openSwap({ [`GET /trips/${ID}/pool`]: () => json({}, 500) })
+      expect(
+        await within(await screen.findByRole('dialog')).findByText(
+          copy.sheet.loadFailed,
+        ),
+      ).toBeInTheDocument()
+    })
+
+    it('keeps the sheet open and says so when the pick is refused', async () => {
+      await openSwap({ [`PUT /trips/${ID}/swaps`]: () => json({}, 422) })
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(
+        await within(dialog).findByRole('button', { name: /Pool one/ }),
+      )
+      expect(
+        await within(dialog).findByText(copy.swapFailed),
+      ).toBeInTheDocument()
+    })
+  })
+
+  describe('swap sheet edge cases', () => {
+    const POOL1 = [
+      {
+        id: 'p1',
+        name: 'Pool one',
+        image: null,
+        primary_hex: null,
+        available: true,
+      },
+    ]
+    async function open(handlers, { wait = true } = {}) {
+      stub({
+        [`GET /trips/${ID}/pool`]: () => json(POOL1),
+        [`GET /trips/${ID}`]: () => json(trip()),
+        ...handlers,
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('tab', { name: copy.daysTab }),
+      )
+      const first = within(screen.getAllByRole('listitem', { name: /Mar/ })[0])
+      await userEvent.click(
+        first.getByRole('button', { name: copy.swapSlot('Top', 'Mon, Mar 1') }),
+      )
+      return wait ? screen.findByRole('dialog') : null
+    }
+
+    it('announces the loading line as a status', async () => {
+      const dialog = await open({
+        [`GET /trips/${ID}/pool`]: () => new Promise(() => {}),
+      })
+      expect(within(dialog).getByRole('status')).toHaveTextContent(
+        copy.sheet.loading,
+      )
+    })
+
+    it('ends the page when the pool read is refused with 401', async () => {
+      await open(
+        { [`GET /trips/${ID}/pool`]: () => json({}, 401) },
+        { wait: false },
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(/session/i)
+    })
+
+    it('reads the pool once while the page re-renders under the sheet', async () => {
+      const pending = []
+      const calls = stub({
+        [`GET /trips/${ID}/pool`]: () => json(POOL1),
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: () =>
+          new Promise((resolve) => pending.push(resolve)),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('checkbox', { name: /Piece 1/ }),
+      )
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await userEvent.click(screen.getByRole('tab', { name: copy.daysTab }))
+      const first = within(screen.getAllByRole('listitem', { name: /Mar/ })[0])
+      await userEvent.click(
+        first.getByRole('button', { name: copy.swapSlot('Top', 'Mon, Mar 1') }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      await within(dialog).findByRole('button', { name: /Pool one/ })
+      // The tick answers: the page renders again with the sheet still open.
+      await act(async () => pending[0](json(trip({ checked_count: 1 }))))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(calls.filter((c) => c.url.includes('/pool')).length).toBe(1)
+    })
+
+    it('shows the server detail when a pick is refused', async () => {
+      const dialog = await open({
+        [`PUT /trips/${ID}/swaps`]: () =>
+          json({ detail: 'That piece is taken.' }, 422),
+      })
+      await userEvent.click(
+        await within(dialog).findByRole('button', { name: /Pool one/ }),
+      )
+      expect(
+        await within(dialog).findByText('That piece is taken.'),
+      ).toBeInTheDocument()
+    })
+
+    it('cannot be closed while a pick is saving', async () => {
+      const pending = []
+      const dialog = await open({
+        [`PUT /trips/${ID}/swaps`]: () =>
+          new Promise((resolve) => pending.push(resolve)),
+      })
+      await userEvent.click(
+        await within(dialog).findByRole('button', { name: /Pool one/ }),
+      )
+      const close = within(dialog).getByRole('button', {
+        name: copy.sheet.close,
+      })
+      expect(close).toBeDisabled()
+      await userEvent.keyboard('{Escape}')
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      await act(async () => pending[0](json(trip())))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    })
+  })
+
+  describe('states', () => {
+    it('404 shows No such trip', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json({ detail: 'x' }, 404) })
+      renderAt()
+      expect(await screen.findByText(copy.noSuchTrip)).toBeInTheDocument()
+    })
+
+    it('a malformed id shows No such trip without a request', async () => {
+      const calls = stub({})
+      renderAt('/admin/closet/trips/not-a-uuid')
+      expect(await screen.findByText(copy.noSuchTrip)).toBeInTheDocument()
+      expect(calls).toHaveLength(0)
+    })
+
+    it('401 ends the page', async () => {
+      stub({ [`GET /trips/${ID}`]: () => json({}, 401) })
+      renderAt()
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /sign|session/i,
+      )
+      expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
+    })
+
+    it('a failed read can retry', async () => {
+      let n = 0
+      stub({
+        [`GET /trips/${ID}`]: () => (n++ === 0 ? json({}, 500) : json(trip())),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('button', { name: /try again/i }),
+      )
+      expect(
+        await screen.findByRole('tab', { name: copy.packingTab }),
+      ).toBeInTheDocument()
+    })
+  })
+})

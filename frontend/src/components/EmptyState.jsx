@@ -13,7 +13,7 @@ import { cn } from '../lib/utils.js'
  * @param {import('react').ReactNode} [props.line] - One more line of context.
  * @param {import('react').Ref<HTMLParagraphElement>} [props.titleRef] - Makes
  *   the title a focus target (tabIndex -1) for a page that moves focus here.
- * @param {{label: string, to?: string, onClick?: () => void}} [props.action]
+ * @param {{label: string, to?: string, onClick?: () => void, disabled?: boolean}} [props.action]
  *   The next step: a link with `to`, a button with `onClick`.
  */
 export default function EmptyState({ title, line, action, titleRef }) {
@@ -43,6 +43,7 @@ export default function EmptyState({ title, line, action, titleRef }) {
             variant="outline"
             size="sm"
             className="btn sm empty-state-action"
+            disabled={action.disabled}
             onClick={action.onClick}
           >
             {action.label}

@@ -61,6 +61,11 @@ const AdminClosetHistory = lazy(() => import('./pages/AdminClosetHistory.jsx'))
 const AdminClosetToday = lazy(() => import('./pages/AdminClosetToday.jsx'))
 const AdminClosetWeek = lazy(() => import('./pages/AdminClosetWeek.jsx'))
 const AdminClosetReview = lazy(() => import('./pages/AdminClosetReview.jsx'))
+const AdminClosetTrips = lazy(() => import('./pages/AdminClosetTrips.jsx'))
+const AdminClosetTrip = lazy(() => import('./pages/AdminClosetTrip.jsx'))
+const AdminClosetTripForm = lazy(
+  () => import('./pages/AdminClosetTripForm.jsx'),
+)
 const AdminClosetInsights = lazy(
   () => import('./pages/AdminClosetInsights.jsx'),
 )
@@ -154,6 +159,18 @@ function KeyedAdminBook() {
 function KeyedAdminGarment() {
   const { id } = useParams()
   return <AdminGarment key={id} />
+}
+
+/** The trip page, remounted per id for the same reason as the item's. */
+function KeyedAdminClosetTrip() {
+  const { id } = useParams()
+  return <AdminClosetTrip key={id} />
+}
+
+/** The trip form: new (no id) or edit, remounted so one never carries the other's fields. */
+function KeyedTripForm() {
+  const { id } = useParams()
+  return <AdminClosetTripForm key={id ?? 'new'} />
 }
 
 /**
@@ -257,6 +274,11 @@ export default function App() {
           <Route path="closet/week" element={<AdminClosetWeek />} />
           <Route path="closet/review" element={<AdminClosetReview />} />
           <Route path="closet/insights" element={<AdminClosetInsights />} />
+          <Route path="closet/trips" element={<AdminClosetTrips />} />
+          {/* `new` is declared before `:id`, so it is never read as an id. */}
+          <Route path="closet/trips/new" element={<KeyedTripForm />} />
+          <Route path="closet/trips/:id" element={<KeyedAdminClosetTrip />} />
+          <Route path="closet/trips/:id/edit" element={<KeyedTripForm />} />
           {/* The static `add` outranks `:id` in react-router's ranking. */}
           <Route path="collection/add" element={<AdminAdd />} />
           <Route path="collection/add/new/:kind" element={<AdminNewBatch />} />

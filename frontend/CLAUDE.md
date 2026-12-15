@@ -455,7 +455,7 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   Undo); it stays off once recorded, and a failed re-read says so. The state words
   are words first, the glyph only repeats them (aria-hidden). Day buttons ring with
   the admin standard `outline-offset-2 outline-ring`. The Closet subnav has five
-  segments and a More button (a sheet holding Profile and History, #834), so on a
+  segments and a More button (a sheet holding Profile, History and Trips, #834, #847), so on a
   phone the `AdminShell` strip scrolls sideways and moves the current segment into
   view by setting the strip's `scrollLeft` (no `scrollIntoView`, which would move
   the window). `/admin/closet/history` is `AdminClosetHistory` (past wears, a
@@ -518,6 +518,17 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
   the name), and Today's Try now says which later days moved. The fixture `src/testing/weekEditFixture.js`
   is `backend/tests/fixtures/week_edit.json` (refresh with `WRITE_WEEK_EDIT_FIXTURE=1`).
 
+- **Closet Trips (#847).** `/admin/closet/trips` (`AdminClosetTrips`, the list),
+  `/admin/closet/trips/new` and `/:id/edit` (`AdminClosetTripForm`) and
+  `/admin/closet/trips/:id` (`AdminClosetTrip`: Packing list and Days tabs, over
+  `ClosetTripPacking`, `ClosetTripDays` and `ClosetTripSwapSheet`). Calls are in
+  `lib/closetTrips.js`; the swap sheet reads its candidates from
+  `GET /api/closet/trips/{id}/pool?day=&slot=`. A malformed id is "No such trip" with
+  no request, and a 422 on the read counts as a 404. **Ticks are serialized:** the page
+  sends `PUT /checked` one at a time in the order made, so a response always carries every
+  earlier tick; a response commits only while no newer write (tick, plan, swap) has begun,
+  and a failed tick rolls back to the last server-confirmed value only when no newer tick
+  for that garment superseded it. Copy is `adminCopy.closetTrips`.
 - **The admin Book page (#334).** `/admin/shelf/comics/:id/:slug`
   (`AdminComicVolume.jsx`, keyed per `id/slug` in `App.jsx`) is the twin of
   the public Book page: breadcrumb Shelf / Comics / title / book, then the

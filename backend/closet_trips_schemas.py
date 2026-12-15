@@ -82,6 +82,16 @@ class PlannedPiece(BaseModel):
     swapped: bool
 
 
+class PoolPiece(BaseModel):
+    """One piece a swap may choose for a day and slot."""
+
+    id: uuid.UUID
+    name: str | None
+    image: str | None
+    primary_hex: str | None
+    available: bool
+
+
 class DayPlanOut(BaseModel):
     day: date
     occasion: str

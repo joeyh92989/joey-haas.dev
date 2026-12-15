@@ -306,7 +306,8 @@ only while its item is public. Admin routes stay keyed by id.
   Deterministic, writes nothing, never touches `make_plan`, the stores or `garments.status`.
 - **Saved trips** (#846, `closet_trips_routes.py`, `closet_trips_schemas.py`, migration 0046
   `closet_trips`, no FKs): admin-only `/api/closet/trips` (list, create, get, patch, delete),
-  `POST /{id}/plan`, `PUT /{id}/swaps`, `PUT /{id}/checked`; bodies are loose, every refusal a plain
+  `POST /{id}/plan`, `PUT /{id}/swaps`, `GET /{id}/pool?day=&slot=` (#847: the ranked `day_pool` the swap
+  validates against, `[{id, name, image, primary_hex, available}]`), `PUT /{id}/checked`; bodies are loose, every refusal a plain
   422. Stored JSON holds ids only: `plan` `{laundry_every, days[{day, occasion, low, high,
   outfit{slot:id}, relaxed, gaps}], capsule}`, `swaps` `{iso_day:{slot:id}}`, `checked` `[id]`;
   names, photos and the packing list (effective outfits, swaps applied, grouped by slot) are built

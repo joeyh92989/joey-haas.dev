@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import ClosetWhatIf from '../components/ClosetWhatIf.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -929,6 +929,9 @@ function WeekLedger({ focusWhatIf = false }) {
             >
               {copy.whatIf.button}
             </button>
+            <Link to="/admin/closet/trips/new" className={btn('plain', 'sm')}>
+              {adminCopy.closetTrips.plan}
+            </Link>
             {!empty && week.edit_until && (
               <RedoWeek
                 week={week}
