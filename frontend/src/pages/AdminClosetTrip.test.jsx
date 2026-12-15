@@ -457,7 +457,9 @@ describe('AdminClosetTrip', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
       expect(screen.getByText('Pool one')).toBeInTheDocument()
       // The tick answers late, with a trip from before the swap.
-      await act(async () => pending[0].resolve(json(trip({ checked_count: 1 }))))
+      await act(async () =>
+        pending[0].resolve(json(trip({ checked_count: 1 }))),
+      )
       expect(screen.getByText('Pool one')).toBeInTheDocument()
     })
 
@@ -768,6 +770,83 @@ describe('AdminClosetTrip', () => {
       expect(
         await within(dialog).findByText(copy.swapFailed),
       ).toBeInTheDocument()
+    })
+  })
+
+  describe('swap sheet edge cases', () => {
+    const POOL1 = [
+      {
+        id: 'p1',
+        name: 'Pool one',
+        image: null,
+        primary_hex: null,
+        available: true,
+      },
+    ]
+    async function open(handlers, { wait = true } = {}) {
+      stub({
+        [`GET /trips/${ID}/pool`]: () => json(POOL1),
+        [`GET /trips/${ID}`]: () => json(trip()),
+        ...handlers,
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('tab', { name: copy.daysTab }),
+      )
+      const first = within(screen.getAllByRole('listitem', { name: /Mar/ })[0])
+      await userEvent.click(
+        first.getByRole('button', { name: copy.swapSlot('Top', 'Mon, Mar 1') }),
+      )
+      return wait ? screen.findByRole('dialog') : null
+    }
+
+    it('announces the loading line as a status', async () => {
+      const dialog = await open({
+        [`GET /trips/${ID}/pool`]: () => new Promise(() => {}),
+      })
+      expect(within(dialog).getByRole('status')).toHaveTextContent(
+        copy.sheet.loading,
+      )
+    })
+
+    it('ends the page when the pool read is refused with 401', async () => {
+      await open(
+        { [`GET /trips/${ID}/pool`]: () => json({}, 401) },
+        { wait: false },
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(/session/i)
+    })
+
+    it('shows the server detail when a pick is refused', async () => {
+      const dialog = await open({
+        [`PUT /trips/${ID}/swaps`]: () =>
+          json({ detail: 'That piece is taken.' }, 422),
+      })
+      await userEvent.click(
+        await within(dialog).findByRole('button', { name: /Pool one/ }),
+      )
+      expect(
+        await within(dialog).findByText('That piece is taken.'),
+      ).toBeInTheDocument()
+    })
+
+    it('cannot be closed while a pick is saving', async () => {
+      const pending = []
+      const dialog = await open({
+        [`PUT /trips/${ID}/swaps`]: () =>
+          new Promise((resolve) => pending.push(resolve)),
+      })
+      await userEvent.click(
+        await within(dialog).findByRole('button', { name: /Pool one/ }),
+      )
+      const close = within(dialog).getByRole('button', {
+        name: copy.sheet.close,
+      })
+      expect(close).toBeDisabled()
+      await userEvent.keyboard('{Escape}')
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      await act(async () => pending[0](json(trip())))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     })
   })
 

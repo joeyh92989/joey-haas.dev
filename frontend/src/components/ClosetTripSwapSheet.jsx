@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { adminCopy } from '../content/adminCopy.js'
 import { pool, setSwap } from '../lib/closetTrips.js'
+import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
 import {
   SWAP_ACTIONS,
   SWAP_BODY,
@@ -19,7 +20,15 @@ const copy = adminCopy.closetTrips.detail
 const words = copy.sheet
 
 /** The pool for one day and slot, and the pick or the clear that follows. */
-function SwapBody({ titleId, tripId, target, onClose, onSaved, onEnded }) {
+function SwapBody({
+  titleId,
+  tripId,
+  target,
+  onClose,
+  onSaved,
+  onEnded,
+  onBusy,
+}) {
   const { day, slot, label, piece } = target
   // {pieces} once read, {error} when the read failed.
   const [read, setRead] = useState(null)
@@ -28,27 +37,36 @@ function SwapBody({ titleId, tripId, target, onClose, onSaved, onEnded }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    pool(tripId, day, slot, { signal: controller.signal })
+    withDeadline((signal) => pool(tripId, day, slot, { signal }), {
+      ms: READ_DEADLINE_MS,
+      signal: controller.signal,
+    })
       .then((pieces) => {
         if (!controller.signal.aborted) setRead({ pieces })
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setRead({ error: true })
+      .catch((failure) => {
+        if (controller.signal.aborted) return
+        if (failure?.message === 'HTTP 401' || failure?.message === 'HTTP 403')
+          onEnded()
+        else setRead({ error: true })
       })
     return () => controller.abort()
-  }, [tripId, day, slot])
+  }, [tripId, day, slot, onEnded])
 
   async function choose(garmentId) {
+    if (saving) return
     setSaving(true)
+    onBusy(true)
     setMessage('')
     const result = await setSwap(tripId, day, slot, garmentId)
+    onBusy(false)
     setSaving(false)
     if (result.ok && result.trip) {
       onSaved(result.trip)
       return
     }
     if (result.status === 401 || result.status === 403) onEnded()
-    else setMessage(copy.swapFailed)
+    else setMessage(result.detail ?? copy.swapFailed)
   }
 
   const others = (read?.pieces ?? []).filter((p) => p.id !== piece?.id)
@@ -60,10 +78,19 @@ function SwapBody({ titleId, tripId, target, onClose, onSaved, onEnded }) {
       {piece && (
         <p className="muted m-0">{words.current(piece.name ?? copy.aPiece)}</p>
       )}
-      {!read && <p className="muted">{words.loading}</p>}
+      {!read && (
+        <p className="muted" role="status">
+          {words.loading}
+        </p>
+      )}
       {read?.error && (
         <p className="admin-error" role="alert">
           {words.loadFailed}
+        </p>
+      )}
+      {saving && (
+        <p className="muted" role="status">
+          {words.saving}
         </p>
       )}
       {message && (
@@ -109,7 +136,12 @@ function SwapBody({ titleId, tripId, target, onClose, onSaved, onEnded }) {
             {words.useDefault}
           </button>
         )}
-        <button type="button" className={SWAP_CANCEL} onClick={onClose}>
+        <button
+          type="button"
+          className={SWAP_CANCEL}
+          disabled={saving}
+          onClick={onClose}
+        >
           {words.close}
         </button>
       </div>
@@ -138,8 +170,15 @@ export default function ClosetTripSwapSheet({
   onEnded,
 }) {
   const titleId = useId()
+  // Whether a pick is on its way: the sheet stays shut to closing until it lands.
+  const busy = useRef(false)
   return (
-    <Sheet open={Boolean(target)} onClose={onClose} labelledBy={titleId}>
+    <Sheet
+      open={Boolean(target)}
+      onClose={onClose}
+      labelledBy={titleId}
+      canClose={() => !busy.current}
+    >
       {target && (
         <SwapBody
           key={`${target.day}/${target.slot}`}
@@ -149,6 +188,9 @@ export default function ClosetTripSwapSheet({
           onClose={onClose}
           onSaved={onSaved}
           onEnded={onEnded}
+          onBusy={(on) => {
+            busy.current = on
+          }}
         />
       )}
     </Sheet>

@@ -302,9 +302,7 @@ describe('AdminClosetTripForm (edit)', () => {
     await user.clear(name)
     await user.type(name, 'Typed over')
     await user.click(screen.getByRole('button', { name: copy.delete }))
-    expect(
-      screen.getByText(copy.deleteDetail('Test trip')),
-    ).toBeInTheDocument()
+    expect(screen.getByText(copy.deleteDetail('Test trip'))).toBeInTheDocument()
   })
 
   it('ends the page on a 403 read', async () => {
