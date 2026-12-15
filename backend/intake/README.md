@@ -424,7 +424,7 @@ secrets, as every nightly step does. Tables: `intake_sittings`,
 
 ## Committing
 
-All or nothing: every row is validated (`ItemIn`, then `items._write_fields`)
+All or nothing: every row is validated (`ItemIn`, then `core.item_helpers._write_fields`)
 before anything is written, so a refusal names its entry and, when one field
 alone is at fault, that field. A refused commit answers 422 with the usual
 shape plus `detail`, and writes nothing. The sitting row is locked

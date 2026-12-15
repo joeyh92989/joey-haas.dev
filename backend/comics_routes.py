@@ -3,7 +3,7 @@ Got it and Skip, and the ComicVine refreshes.
 
 Every rule about issue numbers lives in comics.py; this module loads rows,
 calls ComicVine and writes. Writes to a row's comic fields go through
-items._copy_fields, the same gate as create and PATCH, so a range Got it
+core.item_helpers._copy_fields, the same gate as create and PATCH, so a range Got it
 builds is canonicalised and checked exactly as a typed one is.
 
 A followed-only series is an ordinary item: a comic with owned_format none,
@@ -84,9 +84,9 @@ from comics_schemas import (
     WallOut,
 )
 from core.auth import require_admin
+from core.item_helpers import _apply_detail, _copy_fields, _http_error_for
 from db import release_transaction, scalar_count
 from intake.budget import pacific_day, remaining
-from items import _apply_detail, _copy_fields, _http_error_for
 from llm import LLMError
 from models import (
     CatalogueRun,

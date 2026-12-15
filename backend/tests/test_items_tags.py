@@ -376,7 +376,7 @@ def _detail(description):
 
 
 async def test_a_changed_description_clears_the_strikes_and_a_same_one_keeps_them():
-    from items import _apply_detail
+    from core.item_helpers import _apply_detail
 
     item = Item(
         type=ItemType.COMIC,

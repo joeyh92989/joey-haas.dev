@@ -26,9 +26,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import discover
 from core.auth import require_admin
+from core.item_helpers import _copy_fields
 from db import release_transaction
 from formats import apply_registry_format
-from items import ItemIn, _copy_fields
+from items import ItemIn
 from llm import LLMError, LLMProvider
 from models import (
     CatalogueGame,
