@@ -50,9 +50,12 @@ const ITEM_KINDS = {
 
 /**
  * Admin pages the area rail does not list: reached only by a link from
- * another page (Insights, from Review).
+ * another page (Insights, from Review; Plan a trip, from Trips).
  */
-const UNLISTED_ADMIN_ROUTES = ['/admin/closet/insights']
+const UNLISTED_ADMIN_ROUTES = [
+  '/admin/closet/insights',
+  '/admin/closet/trips/new',
+]
 
 /**
  * The admin pages in App.jsx: every page in the area rail (`ADMIN_AREAS`),

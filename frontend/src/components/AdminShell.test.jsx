@@ -99,6 +99,7 @@ describe('AdminShell on a desktop', () => {
       'Review',
       'Profile',
       'History',
+      'Trips',
     ])
     expect(within(list).getByRole('link', { name: 'Week' })).toHaveAttribute(
       'aria-current',
@@ -330,7 +331,7 @@ describe('AdminShell on a phone', () => {
       within(sheet)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Profile', 'History'])
+    ).toEqual(['Profile', 'History', 'Trips'])
   })
 
   describe('when the segments overflow', () => {

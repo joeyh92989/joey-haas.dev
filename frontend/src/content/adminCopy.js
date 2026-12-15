@@ -617,6 +617,29 @@ export const adminCopy = {
     title: 'Closet',
     view: 'View',
   },
+  closetTrips: {
+    title: 'Trips',
+    description: 'What to pack, and what to wear each day away.',
+    plan: 'Plan a trip',
+    // Page titles of the form and the detail page.
+    formTitle: 'Plan a trip',
+    tripTitle: 'Trip',
+    upcoming: 'Upcoming',
+    past: 'Past',
+    emptyTitle: 'No trips yet.',
+    emptyLine:
+      'Plan one to get an outfit for each day and a packing list to check off.',
+    // The words for tripStatus() keys.
+    status: {
+      notPlanned: 'Not planned',
+      planned: 'Planned',
+      stale: 'Needs re-plan',
+    },
+    range: (from, to) => `${from} to ${to}`,
+    checked: (done, total) => `${done} of ${total} checked`,
+    noList: 'No packing list yet',
+    loadFailed: 'Could not load your trips. Try again.',
+  },
   closetHistory: {
     title: 'History',
     description: 'What was worn, newest first.',

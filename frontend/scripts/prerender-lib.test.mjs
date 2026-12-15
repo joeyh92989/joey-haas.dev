@@ -634,6 +634,7 @@ describe('ADMIN_ROUTES', () => {
     expect(ADMIN_ROUTES).toEqual(expect.arrayContaining(rail))
     expect(ADMIN_ROUTES.filter((route) => !rail.includes(route))).toEqual([
       '/admin/closet/insights',
+      '/admin/closet/trips/new',
     ])
   })
 
