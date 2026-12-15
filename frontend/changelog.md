@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-14
 
+- [Watched](/shelf/watched): a public diary of the films I have watched, with the date and my rating. Where I watched and any note stay private.
 - A film log in the admin: search a film, pick it, and log it as watched, stopped part-way, or seen before, with a rating and a one-line note.
 - Closet: a History page lists past wears. I can add a day I missed within 14 days, and fix or undo a day. Profile and History now sit behind a More button on the phone strip.
 - In the [3D shelf](/shelf/3d), the TV shows today’s [Daily game](/daily) when nothing is being played, and a click on it opens the puzzle. Zoomed on the N64, Show N64 games filters the shelf to its games.
