@@ -1,7 +1,8 @@
 ---
 type: plan
-status: active
+status: done
 issue: 836
+pr: 1167
 epic: 808
 kind: UI/UX feature (frontend)
 mode: auto
