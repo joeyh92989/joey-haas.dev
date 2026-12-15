@@ -184,3 +184,23 @@ Verdict: fix first.
 | 8 | Important | `WoreOut.moved`, 204 route breaks the response-model test | accepted |
 | 9 | Minor | `worn_history` for the one day is extra queries; `worn_today` already takes `day` | accepted |
 | 10 | Minor | One `today()` per request; `docs-index` command name | accepted |
+
+## Final review
+
+Opus whole-branch review (verdict: fix first, no Critical) and the Gemini final gate
+(gemini-4-neon-high, conversation 2b4c4a38-859b-4336-952a-c1962d3ab675, B-tier: 5 code files,
+verdict: fix first, no Critical). Fixed in one round.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| Horizon-before-lock test held no lock (both) | Important | accepted: the test holds the lock, covers POST and DELETE, exact messages |
+| `backend/CLAUDE.md` #1123 bullet contradicted the change (both) | Important | accepted: rewritten; `store()` docstring updated |
+| Undo requeued a past day's row (both) | Minor/Important | accepted: only for `day >= today`, test added |
+| Pinned-day test did not assert the note; dead `assert thursday` (both) | Minor/Important | accepted |
+| `max` in `through` is dead (Gemini) | Minor | accepted: `now + OVERRIDE_DAYS_AHEAD` |
+| `WoreOut.moved` optional (Gemini) | Minor | accepted: required |
+| Undo wears/last_worn test weak; no DELETE -14 test (Gemini) | Minor | accepted |
+| `follow_on` identity-map staleness for skipped days (Gemini) | Important | noted: `expire_all` runs at the start and after each write; a skipped day is read again only for the repeat projection; no deterministic test |
+| `today()` called again inside `follow_on` / `store` across midnight (both) | Minor | noted: predates the branch |
+| Real `POST /wore` mid-backfill concurrency test (Gemini) | Important | noted: the pause-and-commit tests exercise the same write paths; a threaded test would be flaky |
+| Untagged-garment 422 text reuses an older message (Opus) | Minor | noted |
