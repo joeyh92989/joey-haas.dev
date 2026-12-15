@@ -1,6 +1,6 @@
 ---
 type: plan
-status: open
+status: active
 issue: 1143
 epic: 814
 kind: fix
