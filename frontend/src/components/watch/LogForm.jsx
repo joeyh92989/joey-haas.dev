@@ -89,6 +89,7 @@ export default function LogForm({
     rating: null,
     note: '',
     isPublic: initialPublic,
+    initialPublic,
   })
   // The form opens with focus on the chosen outcome, so the keyboard carries
   // on from the film just picked.

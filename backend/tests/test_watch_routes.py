@@ -607,6 +607,40 @@ async def test_patch_refuses_extra_or_missing_fields(sessionmaker_for_test):
     assert empty.status_code == 422
 
 
+async def test_patch_on_a_title_of_a_private_disc_item_stays_absent(
+    sessionmaker_for_test,
+):
+    """The title's flag flips, but the private item still keeps it off the diary."""
+    async with sessionmaker_for_test() as session:
+        item = Item(
+            type=ItemType.MOVIE,
+            title="Dune",
+            status=ItemStatus.BACKLOG,
+            is_public=False,
+        )
+        session.add(item)
+        await session.flush()
+        title = WatchTitle(
+            media_type="movie",
+            tmdb_id=438631,
+            title="Dune",
+            item_id=item.id,
+            is_public=False,
+        )
+        session.add(title)
+        await session.flush()
+        session.add(Watch(title_id=title.id, watched_on=TODAY, where_watched="disc"))
+        await session.commit()
+        title_id = str(title.id)
+    async with client_for(sessionmaker_for_test) as client:
+        shown = await client.patch(
+            f"/api/watch/titles/{title_id}", json={"is_public": True}
+        )
+    assert shown.status_code == 200
+    assert shown.json()["is_public"] is True
+    assert await _public_titles(sessionmaker_for_test) == []
+
+
 async def test_log_with_is_public_false_makes_a_private_title(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
         made = await client.post(

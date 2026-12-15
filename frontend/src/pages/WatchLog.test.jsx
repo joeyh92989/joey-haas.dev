@@ -471,43 +471,50 @@ describe('WatchLog', () => {
         title: { ...entry(id).title, id: titleId, is_public: isPublic },
       })
 
-    it('sends is_public false only when Private is chosen', async () => {
+    const saveWith = async (entries, pick) => {
       const calls = api({
-        'GET /api/watch/search': found(),
-        'GET /api/watch/log': { entries: [] },
+        'GET /api/watch/search': found(
+          entries.length
+            ? [{ ...DUNE, tmdb_id: 1001, title: 'Film 1' }]
+            : [DUNE],
+        ),
+        'GET /api/watch/log': { entries },
         'POST /api/watch/log': () =>
           json({ entry: null, title: DUNE, created: false }),
       })
       const user = userEvent.setup()
       renderPage()
-      await searchAndPick(user)
-      const group = screen.getByRole('group', { name: 'Who can see it' })
-      expect(within(group).getByRole('radio', { name: 'Public' })).toBeChecked()
+      if (entries.length) {
+        await screen.findAllByText('Film 1')
+        await user.type(screen.getByLabelText('Title'), 'film')
+        const list = await screen.findByRole('list', { name: /Films matching/ })
+        await user.click(within(list).getByRole('button'))
+      } else await searchAndPick(user)
+      if (pick) await user.click(screen.getByRole('radio', { name: pick }))
       await user.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() =>
         expect(calls.some((c) => c.method === 'POST')).toBe(true),
       )
-      expect(calls.find((c) => c.method === 'POST').body).not.toHaveProperty(
+      return calls.find((c) => c.method === 'POST').body
+    }
+
+    it('omits is_public when the choice is left as it opened', async () => {
+      expect(await saveWith([], null)).not.toHaveProperty('is_public')
+      expect(await saveWith([pub(1, false)], null)).not.toHaveProperty(
         'is_public',
       )
     })
 
-    it('sends is_public false for Private', async () => {
-      const calls = api({
-        'GET /api/watch/search': found(),
-        'GET /api/watch/log': { entries: [] },
-        'POST /api/watch/log': () =>
-          json({ entry: null, title: DUNE, created: false }),
-      })
-      const user = userEvent.setup()
-      renderPage()
-      await searchAndPick(user)
-      await user.click(screen.getByRole('radio', { name: 'Private' }))
-      await user.click(screen.getByRole('button', { name: 'Save' }))
-      await waitFor(() =>
-        expect(calls.some((c) => c.method === 'POST')).toBe(true),
-      )
-      expect(calls.find((c) => c.method === 'POST').body.is_public).toBe(false)
+    it('sends is_public false when a new film is made Private', async () => {
+      expect((await saveWith([], 'Private')).is_public).toBe(false)
+    })
+
+    it('sends is_public true when a Private film is made Public', async () => {
+      expect((await saveWith([pub(1, false)], 'Public')).is_public).toBe(true)
+    })
+
+    it('sends is_public false when a Public film is made Private', async () => {
+      expect((await saveWith([pub(1, true)], 'Private')).is_public).toBe(false)
     })
 
     it("defaults the chip to a logged title's current state", async () => {
@@ -553,7 +560,64 @@ describe('WatchLog', () => {
         within(rows[1]).getByRole('button', { name: /Make public/ }),
       ).toBeInTheDocument()
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Film 1 is now private.',
+        'Film 1 is now private. It can take a few minutes to leave the Watched page.',
+      )
+    })
+
+    it('says a made-public film can take a few minutes to show', async () => {
+      api({
+        'GET /api/watch/log': { entries: [pub(1, false)] },
+        'PATCH /api/watch/titles/101': () =>
+          json({ id: 101, title: 'Film 1', is_public: true }),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      const row = (await screen.findAllByRole('listitem'))[0]
+      await user.click(within(row).getByRole('button', { name: /Make public/ }))
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent(
+          'Film 1 is now public. It can take a few minutes to show on the Watched page.',
+        ),
+      )
+    })
+
+    it('disables a toggle while its request is in flight, and only that film until it lands', async () => {
+      const pending = {}
+      api({
+        'GET /api/watch/log': {
+          entries: [pub(1, true), pub(2, true)],
+        },
+        'PATCH /api/watch/titles/': (url) =>
+          new Promise((resolve) => {
+            pending[url.split('/').pop()] = (isPublic) =>
+              resolve(
+                new Response(
+                  JSON.stringify({ id: 0, title: 'x', is_public: isPublic }),
+                ),
+              )
+          }),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      const rows = await screen.findAllByRole('listitem')
+      const btn = (i) =>
+        within(rows[i]).getByRole('button', { name: /Make private/ })
+      await user.click(btn(0))
+      expect(btn(0)).toBeDisabled()
+      await user.click(btn(1))
+      expect(btn(1)).toBeDisabled()
+      pending['101'](false)
+      await waitFor(() =>
+        expect(
+          within(rows[0]).getByRole('button', { name: /Make public/ }),
+        ).toBeInTheDocument(),
+      )
+      expect(btn(1)).toBeDisabled()
+      pending['102'](false)
+      await waitFor(() =>
+        expect(
+          within(rows[1]).getByRole('button', { name: /Make public/ }),
+        ).toBeEnabled(),
       )
     })
 

@@ -219,12 +219,14 @@ export default function WatchLog() {
       )
       setSaved(null)
       setChanged(
-        `${film.title} is now ${answer.is_public ? 'public' : 'private'}.`,
+        answer.is_public
+          ? `${film.title} is now public. It can take a few minutes to show on the Watched page.`
+          : `${film.title} is now private. It can take a few minutes to leave the Watched page.`,
       )
     } catch (error) {
       setActionError(error.message || ACTION_ERROR)
     } finally {
-      setPendingTitle(null)
+      setPendingTitle((p) => (p === film.id ? null : p))
     }
   }
 
