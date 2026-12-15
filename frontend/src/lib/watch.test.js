@@ -24,8 +24,11 @@ function reply(body, status = 200) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('saveBlocker', () => {
-  it('lets a watched film save with nothing more', () => {
-    expect(saveBlocker({ mode: 'watched' })).toBeNull()
+  it('lets a watched film with a date save', () => {
+    expect(saveBlocker({ mode: 'watched', date: '2026-12-12' })).toBeNull()
+  })
+  it('asks for the date of a watched film', () => {
+    expect(saveBlocker({ mode: 'watched', date: '' })).toBe('Pick a date.')
   })
   it('asks for the minutes of a stopped film', () => {
     expect(saveBlocker({ mode: 'stopped', minutes: '' })).toBe(

@@ -7,10 +7,11 @@
  * @param {string} [props.as] The element to render; a paragraph by default.
  * @param {string} [props.className] Extra classes.
  * @param {import('react').ReactNode} props.children The label.
+ * @param {any} [props.rest] Other attributes (a ref, tabIndex) go to the element.
  */
-export default function Kicker({ as: Tag = 'p', className, children }) {
+export default function Kicker({ as: Tag = 'p', className, children, ...rest }) {
   return (
-    <Tag className={className ? `kicker ${className}` : 'kicker'}>
+    <Tag className={className ? `kicker ${className}` : 'kicker'} {...rest}>
       {children}
     </Tag>
   )

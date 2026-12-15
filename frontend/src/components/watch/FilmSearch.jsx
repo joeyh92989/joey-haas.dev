@@ -77,6 +77,7 @@ export default function FilmSearch({
             <p className={REASON}>No films match “{asked}”.</p>
           ) : (
             <ul
+              role="list"
               className={WATCH_RESULTS}
               aria-label={`Films matching ${asked}`}
             >

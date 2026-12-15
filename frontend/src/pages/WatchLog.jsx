@@ -36,7 +36,7 @@ import { PANEL_TITLE } from '../components/adminHomeClasses.js'
 const SEARCH_PAUSE_MS = 250
 
 /** The words of a save: "watched Dec 12, Disc, 8/10". */
-function savedSentence(body, title, entry) {
+function savedSentence(body, title, entry, undoable) {
   const parts = []
   if (body.mode === 'seen_before') parts.push('seen before')
   else if (entry) parts.push(entryWhen(entry))
@@ -45,7 +45,11 @@ function savedSentence(body, title, entry) {
   const rating = title?.rating ?? body.rating
   if (rating) parts.push(`${rating}/10`)
   const year = body.year ? ` (${body.year})` : ''
-  return `Saved. ${body.title}${year}, ${parts.join(', ')}.`
+  const stays =
+    undoable && body.rating
+      ? ` Undo removes the entry. Rating ${body.rating}/10 stays on the film.`
+      : ''
+  return `Saved. ${body.title}${year}, ${parts.join(', ')}.${stays}`
 }
 
 /**
@@ -73,6 +77,7 @@ export default function WatchLog() {
   const [logTries, setLogTries] = useState(0)
   const inputRef = useRef(null)
   const focusSearch = useRef(false)
+  const recentRef = useRef(null)
 
   // The recent log.
   useEffect(() => {
@@ -154,9 +159,20 @@ export default function WatchLog() {
     setSaveError(null)
     try {
       const answer = await logWatch(body)
+      // Undo only for a row this save inserted: a closed stop or a run-linked
+      // watch would be lost or refused, and the rating stays either way.
+      const undoable = Boolean(
+        answer.created && answer.entry && !answer.entry.run_linked,
+      )
       setSaved({
         id: answer.entry?.id ?? null,
-        text: savedSentence(body, answer.title, answer.entry ?? undefined),
+        undo: undoable,
+        text: savedSentence(
+          body,
+          answer.title,
+          answer.entry ?? undefined,
+          undoable,
+        ),
       })
       setQuery('')
       focusSearch.current = true
@@ -176,6 +192,8 @@ export default function WatchLog() {
       await deleteWatch(id)
       setEntries((old) => old?.filter((row) => row.id !== id))
       setSaved((old) => (old?.id === id ? null : old))
+      // The button that asked is gone: land on the search box, or the log.
+      ;(inputRef.current ?? recentRef.current)?.focus()
     } catch (error) {
       setActionError(error.message || ACTION_ERROR)
     }
@@ -194,21 +212,23 @@ export default function WatchLog() {
         title="Film log"
         description="search, pick, say how it went"
       />
-      {saved && (
-        <p className={SAVED} role="status">
-          <span>{saved.text}</span>
-          {saved.id != null && (
-            <Button
-              variant="link"
-              size="sm"
-              className="tap-tablet"
-              onClick={() => remove({ id: saved.id })}
-            >
-              Undo
-            </Button>
-          )}
-        </p>
-      )}
+      <div role="status">
+        {saved && (
+          <p className={SAVED}>
+            <span>{saved.text}</span>
+            {saved.undo && (
+              <Button
+                variant="link"
+                size="sm"
+                className="tap-tablet"
+                onClick={() => remove({ id: saved.id })}
+              >
+                Undo
+              </Button>
+            )}
+          </p>
+        )}
+      </div>
       {actionError && (
         <p className="admin-error" role="alert">
           {actionError}
@@ -286,6 +306,7 @@ export default function WatchLog() {
         savedId={saved?.id ?? null}
         searchOff={off}
         onDelete={remove}
+        headingRef={recentRef}
       />
       <TmdbCredit className={CREDIT} />
     </div>

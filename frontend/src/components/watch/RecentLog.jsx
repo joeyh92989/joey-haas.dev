@@ -104,10 +104,12 @@ function Row({ entry, tinted, onDelete }) {
  * @param {any[] | null} props.entries  Null until the first read ends.
  * @param {boolean} props.failed
  * @param {() => void} props.onRetry
- * @param {number | null} props.savedId  The entry just saved, tinted.
+ * @param {string | null} props.savedId  The entry just saved, tinted.
  * @param {boolean} props.searchOff  TMDB is not set: the empty line drops
  *   its pointer to the search.
  * @param {(entry: any) => Promise<void>} props.onDelete
+ * @param {import('react').Ref<HTMLHeadingElement>} [props.headingRef]  The
+ *   heading, where focus lands after a delete when no search box is open.
  */
 export default function RecentLog({
   entries,
@@ -116,10 +118,11 @@ export default function RecentLog({
   savedId,
   searchOff,
   onDelete,
+  headingRef,
 }) {
   return (
     <>
-      <Kicker as="h2" className={RECENT}>
+      <Kicker as="h2" className={RECENT} tabIndex={-1} ref={headingRef}>
         Recent{entries?.length ? ` · ${entries.length}` : ''}
       </Kicker>
       {failed && (

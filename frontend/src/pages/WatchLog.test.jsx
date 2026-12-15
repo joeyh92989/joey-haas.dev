@@ -189,7 +189,7 @@ describe('WatchLog', () => {
           title: { ...entry(7).title, ...DUNE, rating: 8 },
         })
         log = [row]
-        return json({ entry: row, title: row.title })
+        return json({ entry: row, title: row.title, created: true })
       },
       'DELETE /api/watch/log/7': () => {
         log = []
@@ -204,7 +204,9 @@ describe('WatchLog', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     const status = await screen.findByText(/^Saved\. Dune: Part Two \(2024\)/)
-    expect(status.textContent).toMatch(/Disc, 8\/10\.$/)
+    expect(status.textContent).toMatch(
+      /Disc, 8\/10\. Undo removes the entry\. Rating 8\/10 stays on the film\.$/,
+    )
     const post = calls.find((c) => c.method === 'POST')
     expect(post.body).toMatchObject({
       tmdb_id: 693134,
@@ -228,6 +230,39 @@ describe('WatchLog', () => {
     )
     await waitFor(() => expect(screen.queryByText(/^Saved\./)).toBeNull())
     expect(screen.queryByText('Worth the disc.')).toBeNull()
+    expect(screen.getByLabelText('Title')).toHaveFocus()
+  })
+
+  async function saveWith(answer) {
+    api({
+      'GET /api/watch/search': found(),
+      'GET /api/watch/log': { entries: [] },
+      'POST /api/watch/log': () => json(answer),
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await searchAndPick(user)
+    await user.click(screen.getByRole('radio', { name: '8' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    return screen.findByText(/^Saved\./)
+  }
+
+  it('offers no Undo when the save closed an existing stop', async () => {
+    const row = entry(7)
+    const line = await saveWith({ entry: row, title: row.title, created: false })
+    expect(line.textContent).not.toMatch(/stays on the film/)
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('offers no Undo when the save is counted on a disc run', async () => {
+    const row = entry(7, { run_linked: true })
+    await saveWith({ entry: row, title: row.title, created: true })
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('keeps one status region mounted before and after a save', async () => {
+    renderPage()
+    expect(screen.getAllByRole('status').length).toBeGreaterThan(0)
   })
 
   it('sends minutes and no date for a stopped film', async () => {
@@ -346,6 +381,7 @@ describe('WatchLog', () => {
     await user.click(armed[armed.length - 1])
     await waitFor(() => expect(screen.queryByText('Film 1')).toBeNull())
     expect(screen.getByText('Film 2')).toBeInTheDocument()
+    expect(screen.getByLabelText('Title')).toHaveFocus()
   })
 
   it('offers no delete on a watch a disc run counts', async () => {

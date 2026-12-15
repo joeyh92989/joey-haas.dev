@@ -43,12 +43,13 @@ export function modeLabel(mode) {
 }
 
 /**
- * Why Save is off, in words, or null when it can go. Stopped needs the
- * minutes; seen before needs a rating (it is all that is saved).
+ * Why Save is off, in words, or null when it can go. Watched needs a date;
+ * stopped needs the minutes; seen before needs a rating (it is all that is saved).
  *
- * @param {{mode: string, minutes?: string, rating?: number | null}} form
+ * @param {{mode: string, date?: string, minutes?: string, rating?: number | null}} form
  */
 export function saveBlocker(form) {
+  if (form.mode === 'watched' && !form.date) return 'Pick a date.'
   if (form.mode === 'stopped' && !(Number(form.minutes) > 0))
     return 'Enter the minutes in.'
   if (form.mode === 'seen_before' && !form.rating) return 'Pick a rating.'
@@ -124,7 +125,7 @@ export async function fetchLog(limit = 25) {
  * a generic line.
  *
  * @param {object} body From `buildLogBody`.
- * @returns {Promise<{entry: any | null, title: any}>}
+ * @returns {Promise<{entry: any | null, title: any, created: boolean}>}
  */
 export async function logWatch(body) {
   const response = await apiFetch('/api/watch/log', {
@@ -139,7 +140,7 @@ export async function logWatch(body) {
 /**
  * Deletes a watch row. A run-linked watch is refused with a sentence.
  *
- * @param {number} id
+ * @param {string} id
  */
 export async function deleteWatch(id) {
   const response = await apiFetch(`/api/watch/log/${id}`, { method: 'DELETE' })

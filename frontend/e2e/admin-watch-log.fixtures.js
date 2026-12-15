@@ -129,7 +129,7 @@ export async function serveWatchLog(page, options = {}) {
         title: title(nextId, body.title, body.year, body.rating ?? null),
       }
       log = [row, ...log]
-      return json({ entry: row, title: row.title })
+      return json({ entry: row, title: row.title, created: true })
     }
     const del = path.match(/^\/api\/watch\/log\/(\d+)$/)
     if (del && method === 'DELETE') {
