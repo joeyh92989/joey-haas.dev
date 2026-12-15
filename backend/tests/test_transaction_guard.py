@@ -7,6 +7,7 @@ teardown, because an app's `except Exception` could otherwise swallow it. A test
 that expects a violation clears the record after asserting it.
 """
 
+import asyncio
 import contextlib
 from pathlib import Path
 
@@ -123,3 +124,18 @@ async def test_a_session_the_test_holds_open_is_ignored(sessionmaker_for_test):
         await client.get("http://service.test/x")
     await FakeProvider().complete_json("p", {})
     await session.close()
+
+
+async def test_a_gather_child_inherits_the_parents_open_session(
+    sessionmaker_for_test, transaction_guard
+):
+    session = app_session(sessionmaker_for_test)
+    await session.execute(text("select 1"))
+
+    async def child():
+        await FakeProvider().complete_json("p", {})
+
+    with pytest.raises(AssertionError, match=r"guard_fake_app\.py"):
+        await asyncio.gather(child())
+    await session.close()
+    transaction_guard.violations.clear()

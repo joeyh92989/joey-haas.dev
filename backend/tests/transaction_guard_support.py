@@ -23,14 +23,22 @@ sessions, and one request's model call says nothing about another's (a refused
 429 request is still open while its siblings call out). Opt out of a unit test
 with @pytest.mark.allow_open_transaction.
 
+Covered: httpx2 `send`, any `async def complete_json`, and fakes that call
+`check_no_open_transaction`. NOT covered: a fake that replaces the source or
+client layer without calling the helper (closet_routes, comics_routes, items,
+intake/isbn_route, link_import, intake/routes, seed_import release sites); those
+stay covered only by the per-test Recorder probes. Also missed: an AsyncMock or
+sync `def` stand-in, and a model call under another name.
+
 Import it as `tests.transaction_guard_support` everywhere (one module object);
 the autouse fixture and the marker live in conftest.py. The patches are
 installed once, on first import.
 """
 
-import asyncio
 import sys
+import warnings
 import weakref
+from contextvars import ContextVar
 from pathlib import Path
 
 import httpx2
@@ -60,29 +68,28 @@ def _app_creation_site() -> str | None:
     return None
 
 
-def _current_task() -> asyncio.Task | None:
-    try:
-        return asyncio.current_task()
-    except RuntimeError:
-        return None
+# The app sessions visible to the running task: an immutable tuple, extended
+# on each session creation. A child task (gather, TaskGroup) copies its
+# parent's context, so it sees the parent's sessions; a sibling does not.
+_sessions: ContextVar[tuple[tuple[weakref.ref, str], ...]] = ContextVar(
+    "transaction_guard_sessions", default=()
+)
 
 
 class TransactionGuard:
     def __init__(self, enabled: bool) -> None:
         self.enabled = enabled
-        self.sessions: list[tuple[weakref.ref, str, asyncio.Task | None]] = []
         self.violations: list[str] = []
 
     def track(self, session: AsyncSession, site: str) -> None:
-        self.sessions.append((weakref.ref(session), site, _current_task()))
+        _sessions.set((*_sessions.get(), (weakref.ref(session), site)))
 
     def check(self, call: str) -> None:
         if not self.enabled:
             return
-        task = _current_task()
-        for ref, site, owner in self.sessions:
+        for ref, site in _sessions.get():
             session = ref()
-            if owner is task and session is not None and session.in_transaction():
+            if session is not None and session.in_transaction():
                 message = (
                     f"{call} ran while an app session had a transaction open "
                     f"(session created at {site}). Call "
@@ -99,6 +106,7 @@ _current: TransactionGuard | None = None
 def set_current(guard: TransactionGuard | None) -> None:
     global _current
     _current = guard
+    _sessions.set(())
 
 
 def check_no_open_transaction(call: str) -> None:
@@ -123,7 +131,7 @@ def _tracking_init(self, *args, **kwargs):
 async def _guarded_send(self, request, *args, **kwargs):
     # A test's own client driving the app in-process is the caller, not an
     # outbound call.
-    if not isinstance(self._transport, httpx2.ASGITransport):
+    if not isinstance(self._transport_for_url(request.url), httpx2.ASGITransport):
         check_no_open_transaction(
             f"httpx2.AsyncClient.send {request.method} {request.url}"
         )
@@ -138,18 +146,26 @@ def _on_python_start(code, _offset):
     return monitoring.DISABLE if monitoring is not None else None
 
 
+_TOOL_ID = 3
+
+
 def _install_guard() -> None:
+    if getattr(AsyncSession.__init__, "_transaction_guard", False):
+        return  # imported under a second module name: already installed
+    _tracking_init._transaction_guard = True  # type: ignore[attr-defined]
     AsyncSession.__init__ = _tracking_init  # type: ignore[method-assign]
     httpx2.AsyncClient.send = _guarded_send  # type: ignore[method-assign]
     monitoring = sys.monitoring
-    for tool in range(6):
-        if monitoring.get_tool(tool) is None:
-            monitoring.use_tool_id(tool, "transaction-guard")
-            monitoring.register_callback(
-                tool, monitoring.events.PY_START, _on_python_start
-            )
-            monitoring.set_events(tool, monitoring.events.PY_START)
-            return
+    if monitoring.get_tool(_TOOL_ID) is not None:
+        warnings.warn(
+            f"sys.monitoring tool id {_TOOL_ID} is taken; the #645 guard does "
+            "not cover complete_json fakes",
+            stacklevel=2,
+        )
+        return
+    monitoring.use_tool_id(_TOOL_ID, "transaction-guard")
+    monitoring.register_callback(_TOOL_ID, monitoring.events.PY_START, _on_python_start)
+    monitoring.set_events(_TOOL_ID, monitoring.events.PY_START)
 
 
 _install_guard()

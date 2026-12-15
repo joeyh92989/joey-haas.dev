@@ -128,6 +128,17 @@ def _forget_exhausted_models():
     llm.reset_exhaustion()
 
 
+_call_report = pytest.StashKey[pytest.TestReport]()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    if report.when == "call":
+        item.stash[_call_report] = report
+    return report
+
+
 @pytest.fixture(autouse=True)
 def transaction_guard(request):
     """Arms the global #645 guard for one test (tests/transaction_guard_support.py);
@@ -139,5 +150,7 @@ def transaction_guard(request):
     set_current(guard)
     yield guard
     set_current(None)
-    if guard.violations:
+    # Only when the test body passed: otherwise its own failure already says so.
+    report = request.node.stash.get(_call_report, None)
+    if guard.violations and report is not None and report.passed:
         pytest.fail("\n".join(guard.violations), pytrace=False)
