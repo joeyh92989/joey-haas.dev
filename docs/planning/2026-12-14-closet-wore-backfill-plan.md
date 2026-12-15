@@ -43,8 +43,9 @@ this keeps exactly the behaviour it has now.
   - Validation is otherwise unchanged (occasion, duplicate garments, `require_active`).
   - A backfill may name a garment that is now packed or listed, because the owner wore it
     then. So `require_active` applies to today only. For a past day the check is that each
-    garment exists and has a category: untagged or gone garments are refused, packed and
-    listed ones are allowed. (To be confirmed by the plan gate.)
+    garment exists and has a category. Any status is allowed (active, packed, listed, gone):
+    the owner wore it then. A missing id or an untagged garment is a 422 (pin the exact text
+    in the test).
 - **Today (`day == today`)**: the same code path as now, with no `job_lock` and no
   `follow_on`. Nothing changes.
 - **A past day**:
@@ -55,14 +56,17 @@ this keeps exactly the behaviour it has now.
     writes the wears, and marks that day's effective plan row worn if one is stored. It
     uses the row lock it already takes.
   - Then `follow_on(session, profile, [worn_day], through, after=day)`:
-    - `worn_day` is the day's new outfit as a `ProjectedDay`, from
-      `worn_history(session, day, day)`.
-    - `through` is `week_span(today, plan_day) + 6 days`, as swap's.
+    - `worn_day` is the day's new outfit as a `ProjectedDay`, built in memory from
+      `body.garments` (`closet.ProjectedDay(day, frozenset(ids), closet.outfit_key(...))`), with
+      no extra queries.
+    - `through` is `max(week_span(today, plan_day) + 6 days, today + OVERRIDE_DAYS_AHEAD)`: a
+      Saturday backfill must still reach the days after it. `follow_on` skips unstored days.
+    - `today()` is read once per request and passed on (no midnight split).
     - `follow_on` only re-plans projected days that are today or later and repeat the
       changed day; pinned and worn days are left alone (its rules).
 - Response: `{worn, moved}`.
-  - `worn` is `worn_today(session, day)`, that day's outfit. The helper is renamed or
-    gains a day argument.
+  - `worn` is `worn_today(session, day)`, that day's outfit (it already takes `day`).
+  - `WoreOut` gains `moved: list[date]` (the route has a `response_model`).
   - `moved` is `follow_on`'s keys, always present and `[]` for today.
   - The exact-key response test is updated for the added key.
 
@@ -79,7 +83,16 @@ this keeps exactly the behaviour it has now.
   - Read the day's worn plan rows `FOR UPDATE` (any key for that day with
     `state == worn`). Set each to `projected` and drop `worn_garments` from its body. The
     queue fields are left as they are.
-- Response: 204.
+- Response: 204, declared `status_code=204, response_model=None`; add it to `NO_MODEL` in
+  `test_closet_response_models.py` and bump its route count.
+- Accepted tradeoffs of an undo that never takes `job_lock` (second-opinion #5, #6):
+  - A pinned later day may keep a "Repeats ... from <day>" note a backfill wrote; the next
+    `follow_on` or week job rewrites it.
+  - Undoing today returns its row to `projected` with the lead it had; later days planned
+    against the worn outfit are corrected by the next week job.
+  - The row is rebuilt as a new body dict without `worn_garments`. If its queue is `none` on
+    a template body with no model pick, set `queue_state` to `waiting`
+    (attempts 0), so the queue picks it up again.
 
 ### Concurrency (ruling by the coordinator, binding)
 
@@ -88,9 +101,12 @@ this keeps exactly the behaviour it has now.
   **Today's Wore this is never overwritten by a backfill.**
 - `follow_on` without a snapshot (used by the backfill, swap, apply, the queue run and the
   week job) changes in two ways:
-  - Its pinned-row note write becomes a locked re-read (`FOR UPDATE`, `populate_existing`).
-    The write only happens if the state and body are unchanged, as `_rewrite` does for the
-    snapshot path.
+  - Its pinned-row note write goes through `_rewrite`, whose `snapshot` parameter becomes
+    optional (the `set_plan` / `drop_plan` calls are guarded). `_rewrite` captures state and
+    body before its locked re-read and commits, so no row lock leaks across the walk.
+  - After `store(skip_worn=True)`, a `None` result (the row became worn) is handled before
+    the snapshot branch in both modes: re-read the row (`expire_all` when there is no
+    snapshot), `continue`, and neither append to `moved` nor `changed`.
   - Its `store` always passes `skip_worn=True`.
 - No other caller changes behaviour. A worn day was never a `follow_on` target, so the
   flag only stops a write over a row that became worn mid-walk. This also closes the two
@@ -106,6 +122,10 @@ this keeps exactly the behaviour it has now.
   the release, today's row is still worn with its `worn_garments`, and its body is not
   replaced. Write two variants: today pinned (the note path) and today projected (the store
   path).
+
+- A projected day that repeats the backfilled piece but is stale (`laundry`, because the
+  backfilled wear made the piece dirty under `wears_before_wash`) is left alone, as
+  `follow_on` already leaves stale days; the week job fixes it. Pinned in a test.
 
 ## Tests (TDD, fail first), in `backend/tests/test_closet_wore_backfill.py`
 
@@ -132,6 +152,9 @@ this keeps exactly the behaviour it has now.
 - Packed garment allowed on a past day, refused today.
 - The concurrency cases from the section above: pinned today and projected today.
 - Signed out gets 401 on DELETE.
+- The concurrency tests also assert `moved` has no day whose row turned worn, and that the
+  day after today is unaffected.
+- `test_closet_response_models.py` passes with the new route and `moved`.
 
 ## Gates
 
@@ -140,5 +163,23 @@ this keeps exactly the behaviour it has now.
   - `ruff check .`
   - `pyright --pythonpath <main>/backend/.venv/bin/python` (0 errors)
   - `pytest -n 3 tests/test_closet_*.py`
-- `docs-index check`.
+- `python3 scripts/docs-index.py check` from the repo root.
 - No changelog entry: the UI ships in #834.
+
+## Second opinion
+
+Gate: plan. Model: gemini-4-carbon-medium. Conversation: 75eb3bae-848a-4577-9925-5dd402e26b27.
+Verdict: fix first.
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| 1 | Critical | `skip_worn` None result falls through to `moved.append` when no snapshot | accepted: handled first in both modes, test asserts `moved` |
+| 2 | Critical | Backfill's wear makes the piece dirty, so `follow_on` skips the day as stale laundry | rejected as a bug, kept as a rule: stale days are left alone by design and the week job fixes them; pinned in a test |
+| 3 | Important | `through` ends at today on the planning week's last day | accepted: `max(..., today + OVERRIDE_DAYS_AHEAD)` |
+| 4 | Important | Garment rule contradictory | accepted: exists and has a category, any status |
+| 5 | Important | Undo skips `follow_on` | accepted as a documented tradeoff (undo never 409s) |
+| 6 | Important | Undo leaves queue fields and pin notes | accepted in part: new body dict, `queue_state` waiting for a template body; the pin-only weather note cannot be told apart once worn, left |
+| 7 | Important | Inline locked re-read invites identity-map bugs | accepted: reuse `_rewrite` with an optional snapshot |
+| 8 | Important | `WoreOut.moved`, 204 route breaks the response-model test | accepted |
+| 9 | Minor | `worn_history` for the one day is extra queries; `worn_today` already takes `day` | accepted |
+| 10 | Minor | One `today()` per request; `docs-index` command name | accepted |
