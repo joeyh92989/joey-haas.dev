@@ -83,9 +83,10 @@ from comics_schemas import (
     VolumeStateOut,
     WallOut,
 )
+from core.auth import require_admin
 from db import release_transaction, scalar_count
 from intake.budget import pacific_day, remaining
-from items import _apply_detail, _copy_fields, _http_error_for, require_admin
+from items import _apply_detail, _copy_fields, _http_error_for
 from llm import LLMError
 from models import (
     CatalogueRun,

@@ -72,8 +72,8 @@ from closet_schemas import (
     UndoOut,
 )
 from closet_today_routes import owner_today
+from core.auth import require_admin
 from db import release_transaction, scalar_count
-from items import require_admin
 from llm import LLMError, LLMProvider
 from models import (
     ClosetSetting,

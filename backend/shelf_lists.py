@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import item_slugs
-from items import require_admin
+from core.auth import require_admin
 from models import Item, ItemStatus, ItemType, OwnedFormat, ShelfList, ShelfListEntry
 
 MAX_NOTE = 200

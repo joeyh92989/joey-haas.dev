@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from closet import CORE_SLOTS, OCCASIONS, SLOT_ORDER
 from closet_looks_schemas import LookGarmentIn, LookIn, LookOut, LookPatch
 from closet_routes import _image_url, derived_dirty
-from items import require_admin
+from core.auth import require_admin
 from models import (
     Garment,
     GarmentCategory,

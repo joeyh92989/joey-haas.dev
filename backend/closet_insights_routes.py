@@ -36,7 +36,7 @@ import closet_routes
 from closet_insights_schemas import InsightsOut
 from closet_routes import load_profile, profile_out
 from closet_today_routes import effective
-from items import require_admin
+from core.auth import require_admin
 from models import (
     ClosetDayOverride,
     Garment,

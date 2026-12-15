@@ -15,7 +15,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from items import JOB_ROUTES, create_items_router
+from core.auth import JOB_ROUTES
+from items import create_items_router
 from models import Item, ItemStatus, ItemType
 from sources.base import SourceDetail
 

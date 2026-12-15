@@ -7,7 +7,7 @@ The body is validated by analytics.normalise; the visitor is a daily-salted
 hash, and neither the IP nor the user agent is stored or logged.
 
 `GET /api/analytics` and `POST /api/analytics/rollup` are admin only; the
-rollup is also on items.JOB_ROUTES for the nightly workflow.
+rollup is also on core.auth.JOB_ROUTES for the nightly workflow.
 
 `GET /api/public/site-stats` is the /stats page's read: the same summary
 for the last thirty days and for everything, with the public reductions
@@ -46,9 +46,9 @@ from analytics import (
     visitor_hash,
 )
 from auth import session_admin
+from core.auth import require_admin
 from daily_cap import DailyCap
 from db import rowcount
-from items import require_admin
 from misc_schemas import AdminSummaryOut, RollupOut
 from models import DailyStat, Item, PageView
 from public_outputs import PublicSiteStatsOut

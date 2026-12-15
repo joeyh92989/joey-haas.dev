@@ -1363,7 +1363,7 @@ only while its item is public. Admin routes stay keyed by id.
   once, signed in (or with the job token for the second), or wait for the
   nightly for the comics.
 - **Job token:** `require_admin` accepts `Bearer JOB_TOKEN` only on
-  `items.JOB_ROUTES`, matched on the routed template, and
+  `core.auth.JOB_ROUTES`, matched on the routed template, and
   `tests/test_job_token.py` is the point of it: it pins the whitelist
   exactly, so a new route cannot become reachable by the token unnoticed.
 - **Nightly order:** the forecast job first (`POST /api/weather/refresh`, no

@@ -176,9 +176,9 @@ from closet_schemas import (
     WeekJobOut,
     WoreOut,
 )
+from core.auth import require_admin
 from db import release_transaction, rowcount, scalar_count
 from importer import ACCEPTED_MEDIA_TYPES
-from items import require_admin
 from llm import (
     CallTrace,
     Image,

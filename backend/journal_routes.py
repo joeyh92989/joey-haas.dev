@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import playthroughs
-from items import require_admin
+from core.auth import require_admin
 from models import Item, PlaySession
 
 # A day has 1,440 minutes; more is a typo, not a session.

@@ -7,7 +7,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from auth import admin_identity, create_auth_router, is_allowed
 from config import Config
-from items import require_admin
+from core.auth import require_admin
 
 BASE = Config(
     google_client_id="client-id",

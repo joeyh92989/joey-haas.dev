@@ -21,8 +21,8 @@ from pydantic import BaseModel
 from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from core.auth import require_admin
 from db import scalar_count
-from items import require_admin
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
 
 LIST_LIMIT = 200

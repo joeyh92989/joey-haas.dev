@@ -34,6 +34,7 @@ import playthroughs
 from closet_images import make_garment_image, make_reading_copy, make_thumbnail
 from closet_routes import add_garment_photo, check_media_type, convert_upload
 from config import Config
+from core.auth import require_admin
 from db import release_transaction, scalar_count
 from intake.budget import budget_state
 from intake.comic_books import (
@@ -96,7 +97,7 @@ from intake.seed_import import (
     keep_server_keys,
 )
 from intake.volume_plan import add_entry_id
-from items import _enrich, require_admin
+from items import _enrich
 from llm import LLMError, LLMProvider
 from models import (
     Garment,

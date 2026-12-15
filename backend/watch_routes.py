@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import playthroughs
 import watch_log
-from items import require_admin
+from core.auth import require_admin
 from models import Item, ItemType, Watch, WatchTitle
 from sources.base import SourceAdapter, SourceError, SourceNotConfigured
 from sources.tmdb import SHORT_REASON

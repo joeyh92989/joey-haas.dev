@@ -25,9 +25,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import discover
+from core.auth import require_admin
 from db import release_transaction
 from formats import apply_registry_format
-from items import ItemIn, _copy_fields, require_admin
+from items import ItemIn, _copy_fields
 from llm import LLMError, LLMProvider
 from models import (
     CatalogueGame,

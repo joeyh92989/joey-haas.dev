@@ -996,7 +996,7 @@ limit is 150 minutes.
   nothing and fails its summary step. When they differ, or the Render value
   is not set, every call answers 401 and the run fails, naming both causes.
 - **The token opens fifteen routes and nothing else.** The whitelist is
-  `items.JOB_ROUTES` and `backend/tests/test_job_token.py` pins it exactly:
+  `core.auth.JOB_ROUTES` and `backend/tests/test_job_token.py` pins it exactly:
   the writes above (the ingest among them) plus `GET /api/physical/status`
   and `GET /api/physical/stores/{key}/html-skip`. The ingest makes the token
   a write credential for store listings, bounded by its validation (that

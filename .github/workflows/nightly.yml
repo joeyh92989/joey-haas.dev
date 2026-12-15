@@ -9,7 +9,7 @@ name: Nightly
 # garment tags, tomorrow's outfit plans and the weekly Review opinions, the
 # catalogue refreshes, Resolve, the Radar and Discover generates and the
 # page-view rollup, through the admin API with the JOB_TOKEN bearer token,
-# which the backend accepts only on items.JOB_ROUTES.
+# which the backend accepts only on core.auth.JOB_ROUTES.
 # A failed write
 # step is a warning: the steps after it run on yesterday's data, the run
 # summary lists every step that succeeded and every one that failed, and the
