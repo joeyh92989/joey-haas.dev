@@ -429,3 +429,45 @@ def test_no_feedback_adds_no_line_and_the_answer_format_is_unchanged():
     assert with_feedback.splitlines()[0] == plain.splitlines()[0]  # the instructions
     assert closet_rank.INSTRUCTIONS in with_feedback
     assert with_feedback.endswith(plain.split("Garments:\n", 1)[1])
+
+
+# --- saved looks (#837) ---------------------------------------------------------
+
+
+def _looks_prompt(looks=()):
+    request = Request(DAY, "office")
+    found = closet.candidates(PIECES, request, READ)
+    return closet_rank.build_prompt(found, request, READ, "Mild.", {}, looks=looks)
+
+
+def test_the_prompt_lists_the_liked_looks_by_garment_name():
+    prompt = _looks_prompt(
+        [["grey tee", "jeans", "sneakers"], ["navy oxford", "chinos", "loafers"]]
+    )
+    assert (
+        "Outfits the owner liked: grey tee + jeans + sneakers; "
+        "navy oxford + chinos + loafers." in prompt
+    )
+    # After the turned-down feedback's place, before the slots and the garments.
+    assert prompt.index("Outfits the owner liked") < prompt.index("\nSlots to fill:")
+
+
+def test_no_looks_leaves_the_prompt_unchanged():
+    assert _looks_prompt() == _looks_prompt(looks=[])
+    assert "liked" not in _looks_prompt()
+    assert closet_rank.looks_line([]) is None
+
+
+def test_the_looks_line_holds_three_looks_in_the_order_given():
+    looks = [[f"top {i}", f"bottom {i}", f"shoes {i}"] for i in range(5)]
+    line = closet_rank.looks_line(looks)
+    assert closet_rank.LOOKS_CAP == 3
+    assert line == (
+        "Outfits the owner liked: top 0 + bottom 0 + shoes 0; "
+        "top 1 + bottom 1 + shoes 1; top 2 + bottom 2 + shoes 2."
+    )
+    assert "top 3" not in line
+
+
+def test_an_empty_look_is_not_a_line():
+    assert closet_rank.looks_line([[]]) is None
