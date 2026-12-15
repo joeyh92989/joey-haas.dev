@@ -843,7 +843,7 @@ export const adminCopy = {
     // The Save this look button and its states.
     save: 'Save this look',
     savedTo: 'Saved to Looks',
-    saveNeeds: (slots) => `A look needs ${slots}.`,
+    saveNeeds: (words) => `A look needs ${words}.`,
     savePhoto: 'Save the photographed piece to your closet first.',
     saveFor: (day) => `Save this look from ${day}`,
     // The sheets.

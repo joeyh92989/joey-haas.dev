@@ -11,6 +11,7 @@ import {
   loadLooks,
   missingCore,
   occasionWords,
+  saveBlock,
   statusWord,
   unavailable,
   unavailableReason,
@@ -229,6 +230,30 @@ describe('pieces', () => {
     const look = { available: false, garments: [piece('top')] }
     expect(unavailableReason(look)).toBe(
       'Can’t be applied: it has no bottom and no shoes.',
+    )
+  })
+})
+
+describe('saveBlock', () => {
+  const full = [{ slot: 'top' }, { slot: 'bottom' }, { slot: 'shoes' }]
+
+  it('is null when top, bottom and shoes are all there', () => {
+    expect(saveBlock(full)).toBeNull()
+  })
+
+  it('names what a look still needs', () => {
+    expect(saveBlock([{ slot: 'top' }, { slot: 'shoes' }])).toBe(
+      'A look needs a bottom.',
+    )
+    expect(saveBlock([{ slot: 'top' }])).toBe(
+      'A look needs a bottom and shoes.',
+    )
+    expect(saveBlock([])).toBe('A look needs a top, a bottom and shoes.')
+  })
+
+  it('refuses a photographed piece that is not in the closet yet', () => {
+    expect(saveBlock([...full, { slot: 'outer', transient: true }])).toBe(
+      'Save the photographed piece to your closet first.',
     )
   })
 })

@@ -18,6 +18,8 @@ const copy = adminCopy.closetLooks
 const BASE = '/api/closet/looks'
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
+/** The longest a look's name can be (`MAX_NAME` in the backend). */
+export const MAX_LOOK_NAME = 80
 /** The slots a look needs (`CORE_SLOTS` in the backend). */
 const CORE_SLOTS = ['top', 'bottom', 'shoes']
 /** The most weeks the day list reads: today to today + 14 spans three. */
@@ -158,6 +160,25 @@ export function lookGarments(tiles) {
 export function missingCore(tiles) {
   const have = new Set(tiles.map((tile) => tile.slot))
   return CORE_SLOTS.filter((slot) => !have.has(slot))
+}
+
+/** What a missing core slot is called in a sentence. */
+const NEEDS = { top: 'a top', bottom: 'a bottom', shoes: 'shoes' }
+
+/**
+ * Why an outfit cannot be saved as a look yet, or null when it can: a core
+ * slot is empty, or a piece is only a photo the closet does not hold.
+ *
+ * @param {{slot: string, transient?: boolean}[]} tiles
+ * @returns {string|null}
+ */
+export function saveBlock(tiles) {
+  if (tiles.some((tile) => tile.transient)) return copy.savePhoto
+  const lacking = missingCore(tiles)
+  if (lacking.length === 0) return null
+  return copy.saveNeeds(
+    joined(lacking.map((slot) => /** @type {any} */ (NEEDS)[slot])),
+  )
 }
 
 /**
