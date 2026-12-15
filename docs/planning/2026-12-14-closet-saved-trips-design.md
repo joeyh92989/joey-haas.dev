@@ -1,0 +1,162 @@
+---
+type: plan
+status: active
+issue: 846
+epic: 814
+kind: feature (additive migration + admin routes)
+mode: auto
+---
+
+# Closet packing: saved trips and routes (#846, epic #814)
+
+Design: [`2026-12-10-closet-packing-design.md`](2026-12-10-closet-packing-design.md) (D2, D4). Solver:
+`backend/closet_trip.py` (#845, PR #1141) with strict cover pools
+([`2026-12-14-capsule-strict-pools-design.md`](2026-12-14-capsule-strict-pools-design.md), #1143).
+Backend only; the Trips page is #847. The repo is public: no real garment names or destinations in
+tests or fixtures.
+
+## Problem
+
+A trip is planned days ahead and checked off on a phone. The solver is pure and stores nothing, so
+nothing survives a reload. This story saves trips and adds the routes: CRUD, plan and re-plan,
+swap a day's piece, check items off.
+
+## Scope
+
+In:
+- Migration `0046` (head is `0045`; if another lane lands a `0046` first this becomes `0047`
+  on top of it): `CREATE TABLE closet_trips`. Additive, no child table.
+- `ClosetTrip` model; `closet_trips_schemas.py`, `closet_trips_routes.py`; wiring in `main.py`.
+- One public pure helper in `closet_trip.py` for a day's eligible pool (the swap route needs it).
+- Tests, `backend/CLAUDE.md` bullet, `backend/README.md` line, allowlists, schema-check head pin.
+
+Out: the page (#847), fetched forecasts (deferred), any change to the solver's choices.
+
+## Solution
+
+```mermaid
+flowchart LR
+  P["POST /trips/{id}/plan"] --> L["load_pieces (active garments)"] --> S["plan_trip (pure)"] --> J["closet_trips.plan JSONB (ids only)"]
+  W["PUT .../swaps"] --> V["day_pool check"] --> J2["closet_trips.swaps JSONB"]
+  K["PUT .../checked"] --> J3["closet_trips.checked JSONB"]
+  J & J2 & J3 --> R["read: join garments, apply swaps, group by slot"]
+```
+
+### Table (D2)
+
+`closet_trips`: `id uuid pk`, `name varchar(80) not null`, `starts_on date not null`, `ends_on date
+not null` (check `ends_on >= starts_on`), `days jsonb not null` (`[{day, occasion, low, high}]`),
+`laundry_every int null` (check null or `>= 1`), `plan jsonb null`, `swaps jsonb not null default
+'{}'`, `checked jsonb not null default '[]'`, `created_at timestamptz default now()`; index
+`ix_closet_trips_starts_on (starts_on)`. No foreign keys: JSON holds garment ids, so a hard-deleted
+garment cannot cascade into a trip; the read shows such a piece as `available: false` (named only by id)
+instead of breaking the trip. Downgrade drops the table.
+
+Shapes (stored ids only, so a rename or a new photo shows up on the next read):
+- `plan`: `{"laundry_every": int|null, "days": [{day, occasion, low, high, outfit: {slot: garment_id},
+  relaxed: {slot: [step]}, gaps: [slot]}], "capsule": [{slot, id, days: [iso]}]}`.
+  `plan` is null until the first plan.
+- `swaps`: `{iso_day: {slot: garment_id}}`.
+- `checked`: `[garment_id]`.
+
+### Routes (admin only, `/api/closet`, `response_model` on all)
+
+| Route | Does |
+|---|---|
+| `GET /trips` | summaries, `starts_on` desc: counts of days, packed, checked, gaps; `planned`, `stale` |
+| `POST /trips` | create (201), unplanned. Body `name, starts_on, ends_on, days, laundry_every` |
+| `GET /trips/{id}` | full read |
+| `PATCH /trips/{id}` | any of the create fields; row `FOR UPDATE`; the plan is kept and the read says `stale` |
+| `DELETE /trips/{id}` | 204 |
+| `POST /trips/{id}/plan` | plan or re-plan (below), returns the read |
+| `PUT /trips/{id}/swaps` | `{day, slot, garment_id}`; `garment_id: null` clears that swap |
+| `PUT /trips/{id}/checked` | `{garment_id, checked: bool}` |
+
+Validation (all plain 422 messages, loose write bodies like `closet_looks_schemas.py`): name 1..80;
+`days` is exactly one entry per date from `starts_on` to `ends_on`, in order, at most 31 days;
+occasion in `closet.OCCASIONS`; integer `low <= high` within -60..130 F; `laundry_every` null or
+1..31. A swap needs a planned trip, a day in the plan, a slot in that day's slots, and a piece that is
+active and in the day's eligible pool for that slot. A check needs a garment that is on the packing list.
+
+### Plan and re-plan (D1, D2)
+
+`POST /trips/{id}/plan`: lock the trip row `FOR UPDATE` (`populate_existing`), read the pieces with
+`closet_today_routes.load_pieces` (active garments, one pass), `plan_trip(pieces, days, laundry_every)`,
+write `plan`. Pure compute, no HTTP or model call, so no transaction release is needed (#645).
+It then keeps what still holds:
+- **swaps**: kept when the day is still in the trip and the swapped piece is still active and in that
+  day's eligible pool for the slot; dropped otherwise.
+- **checked**: kept for garments still on the new packing list; dropped otherwise.
+
+"Still packed" is judged on the packing list, not the solver's capsule alone: a swapped-in piece is
+packed because the owner chose it, so a kept swap keeps its piece packed.
+
+**Packing list** (read time, not stored): the pieces in the *effective* outfits (plan outfit with swaps
+applied), grouped by slot in `SLOT_ORDER`, each with the days it is worn and its `checked` flag. A piece
+swapped out of its last day drops off the list. `checked` stays stored until the next re-plan so a swap
+back restores the tick; the read shows ticks only for listed pieces.
+
+**stale**: true when the stored `plan` was made from other `days` or `laundry_every` than the trip now
+holds (compared field by field). The page can offer Re-plan.
+
+### D4 and "never packed"
+
+The trip routes import neither `make_plan`, `store`, `make_week` nor any Review write, and write only
+`closet_trips`. They never set `garments.status`, so no piece becomes `packed`. Tests: snapshot
+`outfit_plans`, `wears`, `garments` (status and every column) and `garment_decisions` before and
+after create, plan, re-plan, swap and check, and assert equality; assert no garment is `packed` after
+a plan; an import-level test that `closet_trips_routes` does not import the plan writers.
+
+### Locking (backend/CLAUDE.md conventions)
+
+Trip writes (`PATCH`, `DELETE`, plan, swap, check) read the trip row `FOR UPDATE` with
+`populate_existing=True`, so two phones checking items off serialise and neither loses a tick (a JSON
+column is replaced whole). The garments are read-only inputs here; there is no FK, so nothing to hold
+`FOR SHARE`. The routes take neither `job_lock` nor `wore_lock`: they touch no plan row and no wear, so
+they cannot race Wore this or the week planner (#1027, #1123).
+
+## Decisions (my call, auto)
+
+- **D1:** create is separate from plan. A saved-but-unplanned trip is a valid state (days typed first,
+  planned later), and re-plan is the same call as the first plan.
+- **D2:** `plan` stores ids and the solver's output, not names, so the read is always current.
+  Rejected: storing the full tile bodies (stale names, bigger rows).
+- **D3:** swap eligibility is the solver's own pool for that day and slot (strict for cover slots,
+  relax-to-3 for tops, as `plan_trip` builds it), exposed as `closet_trip.day_pool`. Rejected: any
+  active piece of the category (would allow a winter coat on a hot day).
+- **D4:** swaps and checks are keyed by ISO day and garment id in JSON, not rows: a trip is under ~31
+  days and one owner; a child table would add locks for nothing.
+- **D5:** no `updated_at`: nothing reads it, and the design's column list stands.
+
+## Tasks (one Sonnet implementer at a time, TDD)
+
+1. **Migration and model.** `0046_closet_trips.py` (docstring as `0044`), `ClosetTrip` in `models.py`,
+   head pin in `tests/test_schema_check.py`, a `0046` cycle test in `tests/test_migrations.py` in the
+   style of the `0045` one (upgrade, columns and checks, downgrade drops only this table), and the
+   autogenerate-drift entries `test_migrations.py` needs for a new table.
+2. **Pool helper.** `closet_trip.day_pool(pieces, trip_day, slot) -> list[Scored]` (neutralise as
+   `plan_trip` does, same pool and rank as `_build_day`; raises `ValueError` for a slot the day lacks).
+   Refactor `_build_day` to share it. Tests in `tests/test_closet_trip.py`: parity with `plan_trip`'s
+   ranked pool, determinism, purity gate still green.
+3. **Schemas and CRUD.** `closet_trips_schemas.py`, `closet_trips_routes.py`
+   (`create_closet_trips_router(factory)`): list, create, get, patch, delete, with the read builder
+   (unplanned read first; planned read in task 4), `main.py` include, and the allowlists
+   (`test_closet_response_models.py` router tuple and route count, `test_rest_response_models.py` if it
+   lists routers). Tests `tests/test_closet_trips.py`: validation 422s, 404s, list order, lock on patch.
+4. **Plan and re-plan.** `POST /trips/{id}/plan`, the packing-list read, `stale`, swap and check
+   carry-over on re-plan. Tests: plan stores ids, gaps reported, re-plan keeps a still-valid swap and
+   tick and drops an invalid one, `stale` after a PATCH of days.
+5. **Swap and check, D4.** `PUT /swaps`, `PUT /checked`, the D4 invariance test, the never-packed test,
+   the import test, a concurrency test that two check calls both land. Docs: `backend/CLAUDE.md` bullet
+   next to "Trip capsule solver" (and edit that bullet's "no routes yet"), `backend/README.md` line.
+
+Acceptance: the issue's four boxes; `pytest` for the new and touched test files, the full backend
+suite once, `tests/test_migrations.py`; `ruff check`, `ruff format --check`, pyright on touched files.
+
+Ship notes: one additive migration (CREATE TABLE only; nothing dropped or rewritten, so no data stop).
+It runs on deploy through the repo's usual migration step. Smoke check: none, admin-only routes. A PR
+that changes `smoke.sh`-pinned output: none.
+
+## Second opinion
+
+Plan gate (`gemini-4-carbon-medium`): skipped (quota, resets 08:24Z), wrapper exit 5.
