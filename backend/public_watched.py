@@ -24,6 +24,15 @@ from sqlalchemy.orm import aliased
 
 from models import Item, Watch, WatchTitle
 
+_LINKED = aliased(Item)
+
+_VISIBLE = and_(
+    WatchTitle.media_type == "movie",
+    WatchTitle.is_public.is_(True),
+    or_(WatchTitle.item_id.is_(None), _LINKED.is_public.is_(True)),
+    Watch.minutes_in.is_(None),
+)
+
 
 class PublicWatchedEntry(BaseModel):
     title: str
@@ -42,7 +51,6 @@ async def load_public_watched(session: AsyncSession) -> PublicWatchedOut:
 
     One statement: the linked item is an outer join, not a lookup per title.
     """
-    linked = aliased(Item)
     statement = (
         select(
             WatchTitle.title,
@@ -52,15 +60,8 @@ async def load_public_watched(session: AsyncSession) -> PublicWatchedOut:
             Watch.watched_on,
         )
         .join(WatchTitle, WatchTitle.id == Watch.title_id)
-        .outerjoin(linked, linked.id == WatchTitle.item_id)
-        .where(
-            and_(
-                WatchTitle.media_type == "movie",
-                WatchTitle.is_public.is_(True),
-                or_(WatchTitle.item_id.is_(None), linked.is_public.is_(True)),
-                Watch.minutes_in.is_(None),
-            )
-        )
+        .outerjoin(_LINKED, _LINKED.id == WatchTitle.item_id)
+        .where(_VISIBLE)
         .order_by(Watch.watched_on.desc(), WatchTitle.title, Watch.id)
     )
     rows = (await session.execute(statement)).all()

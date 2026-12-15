@@ -853,7 +853,9 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
         session: AsyncSession = Depends(get_session),
     ) -> PublicWatchedOut:
         """The film diary: finished watches of public films, newest first
-        (public_watched.py). Read-only, uncached, no auth."""
+        (public_watched.py). Read-only, no auth; no server-side cache.
+        The public-read Cache-Control (public_cache.py) applies, so a title
+        made private can stay visible for a few minutes."""
         return await load_public_watched(session)
 
     @router.get("/comics", response_model=PublicComicsOut)

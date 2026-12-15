@@ -59,6 +59,7 @@ snapshot files and never call the API.
 | `/shelf/how` | Tour | How the shelf is built |
 | `/shelf/year`, `/shelf/year/:year` | Year in review | The current year, or a given one, read live from `/api/public/diary` |
 | `/shelf/taste` | Taste Match | Pick 3 to 5 games from the shelf: an overlap score banded in words, a tag grid of who has which tag, and three more games that fit. Picks live in the URL (`?picks=a,b,c`); reads only `/snapshot/items.json`, no API call |
+| `/shelf/watched` | Watched | Public film diary by year and month, read live from /api/public/watched |
 | `/shelf/journal/:month` | Month in review | One month of the play journal |
 | `/shelf/:slug` | Item | (`:slug` is the item's readable slug, `/shelf/catherine-full-body/`; its id also works and redirects to the slug.) One game: cover, copy details, description, rating, time to beat, and similar items from the shelf. A comic series shows what's next, its run as lanes over a box of books, issues and bundles, and its collected editions instead |
 | `/shelf/:id/<n>` | Comic issue | One issue of a comic series, for a canonical number (digits, no leading zero, at most four). Served prerendered only at the slash form, `/shelf/<slug>/<n>/` |
@@ -1106,6 +1107,7 @@ detail and next models' field sets.
 | `GET /api/public/items/{id}` | One public item with description and similar games; 404 for unknown and private alike |
 | `GET /api/public/stats` | Counts over public rows |
 | `GET /api/public/diary?year=` | The play journal for a year, public games only and never the note (`PublicDiaryEntry`) |
+| `GET /api/public/watched` | Finished film watches of public titles, newest first: title, year, poster_url, rating, watched_on only; never where_watched, note or ids |
 | `GET /api/public/status` | The shelf's status strip: when the catalogue last refreshed and how big it is; `Cache-Control: max-age=300` |
 | `GET /api/public/next` | What's next: `generated_at`, `tonight`, `wanted`, `buy_now`, `preorders`, `later`, `not_on_cartridge`, `comics_this_week` (see below) |
 | `GET /api/public/pick-for-me` | Pick for me on What's next: every size and mood combination's top four, precomputed (see below) |

@@ -54,6 +54,7 @@ async def _title(
     watches=(),
     rating=None,
     year=2020,
+    seen_before=False,
 ):
     """Seed a title, an optional linked item, and its watches.
 
@@ -80,6 +81,7 @@ async def _title(
             poster_url=f"https://image.tmdb.org/{title}.jpg",
             rating=rating,
             is_public=is_public,
+            seen_before=seen_before,
         )
         session.add(row)
         await session.flush()
@@ -132,6 +134,19 @@ async def test_a_private_title_is_absent(sessionmaker_for_test):
     assert (await _get(sessionmaker_for_test)).json() == {"entries": []}
 
 
+async def test_a_private_title_linked_to_a_public_item_is_absent(
+    sessionmaker_for_test,
+):
+    await _title(
+        sessionmaker_for_test,
+        "Private title",
+        is_public=False,
+        item_public=True,
+        watches=[(D1, None)],
+    )
+    assert (await _get(sessionmaker_for_test)).json() == {"entries": []}
+
+
 async def test_a_title_linked_to_a_private_item_is_absent(sessionmaker_for_test):
     await _title(
         sessionmaker_for_test,
@@ -156,7 +171,7 @@ async def test_linked_public_and_unlinked_public_titles_are_present(
 
 async def test_stopped_seen_before_and_tv_are_absent(sessionmaker_for_test):
     await _title(sessionmaker_for_test, "Stopped", watches=[(D1, 40)])
-    await _title(sessionmaker_for_test, "Seen before", rating=7)
+    await _title(sessionmaker_for_test, "Seen before", rating=7, seen_before=True)
     await _title(sessionmaker_for_test, "A Show", media_type="tv", watches=[(D1, None)])
     assert (await _get(sessionmaker_for_test)).json() == {"entries": []}
 
