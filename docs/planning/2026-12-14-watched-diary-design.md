@@ -130,7 +130,7 @@ Opus whole-branch review (privacy hunt for field and item leaks): no private-fie
 
 | # | Finding | Severity | Disposition |
 |---|---|---|---|
-| 1 | Every logged film goes public on deploy (`watch_titles.is_public` defaults true; nothing in the admin can set it) | Important | noted for Joey: the PR body asks him to check the logged films before merge; an admin `is_public` toggle is a follow-up story |
+| 1 | Every logged film goes public on deploy (`watch_titles.is_public` defaults true; nothing in the admin can set it) | Important | accepted and fixed: `PATCH /api/watch/titles/{id}` (admin) sets `is_public`, `POST /api/watch/log` takes an optional `is_public`, and the admin log page has a Public / Private chip in the form and a per-row toggle (the coordinator's ruling: fix before merge) |
 | 2 | README did not list the page or the route | Important | accepted: both rows added |
 | 3 | Docstring named a missing `_VISIBLE` | Minor | accepted: the condition is now `_VISIBLE` |
 | 4 | No test for a not-public title linked to a public item | Minor | accepted: test added |
@@ -138,3 +138,13 @@ Opus whole-branch review (privacy hunt for field and item leaks): no private-fie
 | 6 | Seen-before test never set `seen_before` | Minor | accepted |
 | 7 | Watched tab always shown, unlike Lists and Comics | Minor | noted: the page is live-only with no snapshot to gate on; plan call |
 
+Opus scoped re-review of the visibility addition (route, payload, admin control): no leak, auth and lock order correct.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| R1 | Choosing Public on a film that opened Private sent nothing | Medium | accepted and fixed: the body carries `is_public` only when the chip changed from its opening state (never always-send: the log shows only 25 entries) |
+| R2 | A film outside the loaded log opens on Public though it may be private | Low | noted: nothing is sent unless the chip is changed, so no leak; a "keep as is" state is a follow-up |
+| R3 | Two toggles in flight could re-enable the wrong button | Low | accepted and fixed: pending clears only for its own film |
+| R4 | A toggle dismisses the Undo line; Undo does not restore the flag | Low | noted |
+| R5 | Test gaps (disabled while pending, linked-disc PATCH, a test name) | Low | accepted and fixed (the 409 re-link path not covered) |
+| R6 | A film made private can stay on the public page a few minutes (public cache) | Info | accepted: the admin status line says so |
