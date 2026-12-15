@@ -823,3 +823,40 @@ re-running brings the seed back. The row is locked while it is read and
 written. A value edited on the Profile page is reported as
 "kept" and left alone, and a second run changes nothing. `dislikes` and every
 other profile field are never touched. A missing profile row is created.
+
+## move_module.py
+
+Moves one backend module to a new dotted name and rewrites every reference to
+it (#1099, epic #961). It parses each `.py` with `ast` and edits by node
+position, so comments and layout survive. The spike behind the epic found that
+a text-based codemod blinds the purity guard and rewrites file names like
+`"comics.json"`; this one avoids both.
+
+**Run** from `backend/` (use `--dry-run` first; it prints each rewrite and
+changes nothing):
+
+```bash
+./.venv/bin/python scripts/move_module.py --dry-run comics_routes comics.routes
+./.venv/bin/python scripts/move_module.py comics_routes comics.routes
+```
+
+| Rewrites | Rule |
+|---|---|
+| `import old` | `from pkg import mod as old` when `old` is used bare (so `monkeypatch.setattr(old, ...)` hits the real module); `import old as a` keeps its alias |
+| `from old import x`, multi-line `from old import (...)` | module name replaced in place; a trailing `# comment` stays |
+| strings | only as the target of `patch(...)`, `patch.dict(...)`, `.setattr(...)` / `.delattr(...)`, `getLogger(...)` and `logger=`; any other string is left alone |
+| guard names | strings in `PURE_MODULES` / `TOP_LEVEL`, file-name literals in a list, tuple or set (`"comics_routes.py"` -> `"comics/routes.py"`), the pyright `strict` list in `pyproject.toml` |
+
+Then it runs `git mv` (a plain move outside git), creates missing package
+`__init__.py` files holding only a docstring, and runs `ruff check --fix
+--select I` and `ruff format` on the touched files (`--no-ruff` skips that). A
+second run is a no-op. A moved name that also names a package keeps its
+submodule imports (`from comics import routes` is not rewritten).
+
+**Warns, does not guess:** `import a.b` for a dotted old name, `from a import
+b` where `a.b` is the old name, and a `from old import x, submodule` that mixes
+both. Fix those by hand. The codemod does not move names between modules: only
+whole files.
+
+**Tests:** `tests/test_move_module.py` runs it on a throw-away tree in a temp
+directory, never on this repo.
