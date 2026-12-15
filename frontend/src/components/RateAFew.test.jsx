@@ -78,6 +78,43 @@ describe('RateAFew', () => {
     expect(onRated).toHaveBeenCalledTimes(1)
   })
 
+  it('shows the API’s 409 detail after the title, not the refresh wording', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({ detail: 'Already on your shelf.' }),
+      }),
+    )
+    render(<RateAFew items={[game('a')]} />)
+    await userEvent.click(
+      within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
+    )
+    expect(
+      await screen.findByText('Game a: Already on your shelf.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/refresh is already running/)).toBeNull()
+  })
+
+  it('shows the fallback when a 409 body has no string detail', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({ detail: [{ msg: 'x' }] }),
+      }),
+    )
+    render(<RateAFew items={[game('a')]} />)
+    await userEvent.click(
+      within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
+    )
+    expect(
+      await screen.findByText('Game a: Couldn’t save that rating.'),
+    ).toBeInTheDocument()
+  })
+
   it('keeps a rated row when the page reads the items again', async () => {
     stubSaves()
     const { rerender } = render(<RateAFew items={[game('a'), game('b')]} />)

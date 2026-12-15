@@ -74,7 +74,10 @@ export default function RateAFew({ items, onRated }) {
         body: JSON.stringify({ rating }),
       })
       if (!response.ok) {
-        setError(`${item.title}: ${await errorMessage(response)}`)
+        const reason = await errorMessage(response, {
+          conflictFallback: 'Couldn’t save that rating.',
+        })
+        setError(`${item.title}: ${reason}`)
         return
       }
       setScores((current) => new Map(current).set(item.id, rating))

@@ -897,6 +897,42 @@ describe('the registry line', () => {
     )
   })
 
+  it('shows a 409 detail on adopt, not the refresh wording', async () => {
+    stubRegistry({
+      noteFor: () => DISAGREES,
+      patch: () => ({
+        ok: false,
+        status: 409,
+        json: async () => ({ detail: 'Already on your shelf.' }),
+      }),
+    })
+    renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Use registry value' }),
+    )
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Already on your shelf.')
+    expect(alert).not.toHaveTextContent('A refresh is already running')
+  })
+
+  it('shows the adopt fallback when a 409 body has no string detail', async () => {
+    stubRegistry({
+      noteFor: () => DISAGREES,
+      patch: () => ({
+        ok: false,
+        status: 409,
+        json: async () => ({ detail: null }),
+      }),
+    })
+    renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Use registry value' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Couldn’t adopt that edition.',
+    )
+  })
+
   it('says a copy is not in the registry', async () => {
     stubRegistry({
       noteFor: () => ({
