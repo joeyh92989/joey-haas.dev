@@ -43,9 +43,9 @@ Mockups (gitignored, in the folder): `docs/planning/mockups/2026-12-14-closet-hi
 - **Components:** new `AdminClosetHistory` page and a history editor sheet; existing `Sheet`,
   `NavSheet`, `PageHeader`, `EmptyState`, `LoadState`, `Button`, swatches, `SwapSheet` classes.
 - Acceptance: matches `direction-a.html` at 400px and desktop, light and dark.
-- Window: editable days are today back 14 days, as the backend allows (`WORE_DAYS_BACK`).
-  Today stays on the Today page, so History offers days before today plus today only through
-  the missed-day picker if unworn.
+- Window: History covers the 14 days before today (`WORE_DAYS_BACK` in the backend allows
+  today too). Today is left to the Today page: History shows no Edit on it and the missed-day
+  picker starts at yesterday.
 
 ## Backend
 
@@ -94,3 +94,9 @@ admin-closet if feasible locally; read CI.
 ## Second opinion
 
 Plan gate: skipped (quota: Gemini five-hour quota at 0%, resets 2026-12-15T08:24Z; wrapper did not call).
+
+## Follow-ups
+
+- A "Put it back" action after an undo (the mockup shows one); skipped for now.
+- Add does not prefill from the day's plan.
+- Add shows occasion chips the mockup lacks.

@@ -733,7 +733,7 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
             day: today,
             occasion: 'office',
             bike: false,
-            source: 'manual',
+            source: 'own',
             editable: true,
             garments: GARMENTS.slice(0, 2).map((g) => ({
               slot: g.category,

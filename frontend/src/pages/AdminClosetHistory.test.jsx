@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminClosetHistory from './AdminClosetHistory.jsx'
 import { adminCopy } from '../content/adminCopy.js'
+import { ownerDay } from '../lib/formatDate.js'
 
 const editor = vi.hoisted(() => ({ props: null }))
 vi.mock('../components/HistoryEditorSheet.jsx', () => ({
@@ -27,7 +28,7 @@ function day(date, extra = {}) {
     day: date,
     occasion: 'office',
     bike: false,
-    source: 'manual',
+    source: 'own',
     editable: true,
     garments: [
       { slot: 'top', id: 'g1' },
@@ -166,8 +167,7 @@ describe('AdminClosetHistory', () => {
     expect(screen.getAllByRole('button', { name: /^Edit / })).toHaveLength(1)
     // One line, before the first read-only day.
     expect(screen.getAllByText(copy.cutoff)).toHaveLength(1)
-    const items = within(screen.getByRole('list')).getAllByRole('listitem')
-    expect(items[1]).toHaveTextContent(copy.cutoff)
+    expect(screen.getByRole('separator')).toHaveTextContent(copy.cutoff)
   })
 
   it('loads more days and appends them', async () => {
@@ -262,5 +262,82 @@ describe('AdminClosetHistory', () => {
       expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2),
     )
     expect(editor.props.open).toBe(false)
+  })
+
+  it('leaves today to the Today page: no Edit on it', async () => {
+    const today = ownerDay()
+    stub({
+      history: () =>
+        json({
+          days: [day(today), day('2026-12-01')],
+          total: 2,
+          limit: 30,
+          offset: 0,
+        }),
+    })
+    renderPage()
+    await screen.findAllByRole('heading', { level: 2 })
+    expect(screen.getAllByRole('button', { name: /^Edit / })).toHaveLength(1)
+  })
+
+  it('moves focus to the status line after a save', async () => {
+    stub({
+      history: () =>
+        json({ days: [day('2026-12-01')], total: 1, limit: 30, offset: 0 }),
+    })
+    renderPage()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: copy.add }))
+    editor.props.onSaved({ day: '2026-12-01', text: 'Saved Dec 1.' })
+    const status = await screen.findByText('Saved Dec 1.')
+    await waitFor(() => expect(status).toHaveFocus())
+  })
+
+  it('drops loaded extra pages on a save, so no day repeats', async () => {
+    const page = (from, n) =>
+      Array.from({ length: n }, (_, i) =>
+        day(`2026-10-${String(from - i).padStart(2, '0')}`),
+      )
+    stub({
+      history: (offset) =>
+        json({
+          days: offset === 0 ? page(30, 30) : page(10, 5),
+          total: 35,
+          limit: 30,
+          offset,
+        }),
+    })
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderPage()
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(screen.getByRole('button', { name: copy.loadMore }))
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(35),
+    )
+    editor.props.onSaved({ day: '2026-10-30', text: 'Saved.' })
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(30),
+    )
+    expect(
+      errors.mock.calls.some((c) => String(c[0]).includes('same key')),
+    ).toBe(false)
+    errors.mockRestore()
+  })
+
+  it('says so when the list could not be re-read after a save', async () => {
+    let n = 0
+    stub({
+      history: () => {
+        n += 1
+        return n === 1
+          ? json({ days: [day('2026-12-01')], total: 1, limit: 30, offset: 0 })
+          : json({}, 500)
+      },
+    })
+    renderPage()
+    await screen.findAllByRole('heading', { level: 2 })
+    editor.props.onSaved({ day: '2026-12-01', text: 'Saved.' })
+    expect(await screen.findByText(copy.rereadFailed)).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
   })
 })

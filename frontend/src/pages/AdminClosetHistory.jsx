@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import HistoryEditorSheet from '../components/HistoryEditorSheet.jsx'
@@ -29,7 +29,7 @@ import {
   loadHistory,
   longDate,
 } from '../lib/closet.js'
-import { DAY, WEEKDAY_SHORT } from '../lib/formatDate.js'
+import { DAY, WEEKDAY_SHORT, ownerDay } from '../lib/formatDate.js'
 import { useLiveRead } from '../lib/useLiveRead.js'
 
 const copy = adminCopy.closetHistory
@@ -79,6 +79,7 @@ export default function AdminClosetHistory() {
     initial: null,
   })
   const [status, setStatus] = useState('')
+  const statusRef = useRef(null)
 
   const closet = closetRead.data
     ? new Map(closetRead.data.garments.map((g) => [g.id, g]))
@@ -114,9 +115,12 @@ export default function AdminClosetHistory() {
   function saved(result) {
     setEditor((e) => ({ ...e, open: false }))
     setStatus(result?.text ?? '')
-    first
-      .retry()
-      .then(() => setMore({ days: [], loading: false, failed: false }))
+    // Reset first, so a page loaded before the save cannot repeat a day.
+    setMore({ days: [], loading: false, failed: false })
+    first.retry()
+    // The sheet closes and its focus return target may be gone (the Edit
+    // button of a day that just left): the status line says what happened.
+    setTimeout(() => statusRef.current?.focus(), 0)
   }
 
   const header = (
@@ -155,13 +159,18 @@ export default function AdminClosetHistory() {
     )
   }
 
+  const today = ownerDay()
   let cutoffShown = false
   const rows = days.map((entry) => {
     const line = []
     if (!entry.editable && !cutoffShown) {
       cutoffShown = true
       line.push(
-        <li key={`cutoff-${entry.day}`} className={HISTORY_CUTOFF}>
+        <li
+          key={`cutoff-${entry.day}`}
+          role="separator"
+          className={HISTORY_CUTOFF}
+        >
           {copy.cutoff}
         </li>,
       )
@@ -190,7 +199,7 @@ export default function AdminClosetHistory() {
             </span>
           </div>
         )}
-        {entry.editable && (
+        {entry.editable && entry.day !== today && (
           <div className={HISTORY_ACT}>
             <button
               type="button"
@@ -211,6 +220,8 @@ export default function AdminClosetHistory() {
     <section>
       {header}
       <p
+        ref={statusRef}
+        tabIndex={-1}
         role="status"
         className={status ? `${WEEK_STATUS_LINE} mb-4` : 'sr-only'}
       >
@@ -244,6 +255,11 @@ export default function AdminClosetHistory() {
               <p className={`m-0 ${WEEK_SRC}`}>{copy.allShown(total)}</p>
             )}
           </div>
+          {first.failed && (
+            <p className="admin-error" role="alert">
+              {copy.rereadFailed}
+            </p>
+          )}
           {more.failed && (
             <p className="admin-error" role="alert">
               {copy.loadMoreFailed}

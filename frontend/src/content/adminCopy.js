@@ -632,6 +632,8 @@ export const adminCopy = {
     loadMore: 'Load more',
     loadingMore: 'Loading…',
     loadMoreFailed: 'Could not load more days. The ones above are still here.',
+    rereadFailed:
+      'Could not refresh the list after that change. The days shown may be out of date.',
     shown: (shown, total) => `Showing ${shown} of ${total} worn days`,
     allShown: (total) => `All ${total} worn days shown.`,
     // The editor sheet (#834): Add a missed day and Edit.
@@ -662,8 +664,8 @@ export const adminCopy = {
       retry: 'Try again',
       cancel: 'Cancel',
       busy: 'The planner is busy, so nothing was saved. Try again in a moment.',
-      busyUndo:
-        'The planner is busy, so nothing was changed. Try again in a moment.',
+      rejected:
+        'The day was not accepted, so nothing was saved. Check the pieces and the day, then try again.',
       failed: 'Could not save. Your choices are kept. Try again.',
       undoFailed: 'Could not undo this wear. Try again.',
       undo: 'Undo this wear',

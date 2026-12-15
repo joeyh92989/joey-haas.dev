@@ -93,6 +93,9 @@ export default function HistoryEditorSheet({
 }
 
 function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
+  const dayId = useId()
+  const occasionId = useId()
+  const slotId = useId()
   const editing = Boolean(fixedDay)
   const closetRead = useLiveRead('/api/closet/garments')
   // Add mode reads which of the window's days are already recorded.
@@ -121,8 +124,9 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
     if (editing || !recordedRead.data) return null
     const worn = new Set(recordedRead.data.days.map((d) => d.day))
     const today = ownerDay()
-    return Array.from({ length: DAYS_BACK + 1 }, (_, i) =>
-      shift(today, -i),
+    // Today stays on the Today page, so the picker starts at yesterday.
+    return Array.from({ length: DAYS_BACK }, (_, i) =>
+      shift(today, -(i + 1)),
     ).filter((d) => !worn.has(d))
   })()
   const day = editing ? fixedDay : (picked ?? unworn?.[0] ?? null)
@@ -135,7 +139,7 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
   const currentId = chosen[slot]
   const current = byId.get(currentId)
   const options = (garments ?? []).filter(
-    (g) => g.category === slot && g.id !== currentId && g.status === 'active',
+    (g) => g.category === slot && g.id !== currentId,
   )
 
   function pick(id) {
@@ -170,9 +174,16 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
         })
         return
       }
-      setError(result.busy ? copy.busy : copy.failed)
+      setError({
+        kind: 'save',
+        text: result.busy
+          ? copy.busy
+          : result.status === 422
+            ? copy.rejected
+            : copy.failed,
+      })
     } catch {
-      setError(copy.failed)
+      setError({ kind: 'save', text: copy.failed })
     }
     setWorking(false)
   }
@@ -186,11 +197,12 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
         onSaved({ day, text: copy.undone(longDate(day)) })
         return
       }
-      setError(result.status === 409 ? copy.busyUndo : copy.undoFailed)
+      // DELETE never answers 409, so every failure reads the same. The
+      // confirmation stays open: its danger button is the retry.
+      setError({ kind: 'undo', text: copy.undoFailed })
     } catch {
-      setError(copy.undoFailed)
+      setError({ kind: 'undo', text: copy.undoFailed })
     }
-    setConfirming(false)
     setWorking(false)
   }
 
@@ -205,7 +217,7 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
       <p className="muted m-0">{editing ? copy.editLine : copy.addLine}</p>
       {!editing && (
         <div className="grid gap-1.5">
-          <span id="history-day" className="muted m-0 text-sm">
+          <span id={dayId} className="muted m-0 text-sm">
             {copy.day}
           </span>
           {!recordedRead.data && !recordedRead.failed && (
@@ -218,11 +230,7 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
           )}
           {noDays && <p className="muted m-0">{copy.noDays}</p>}
           {unworn && unworn.length > 0 && (
-            <div
-              className={SWAP_SLOTS}
-              role="group"
-              aria-labelledby="history-day"
-            >
+            <div className={SWAP_SLOTS} role="group" aria-labelledby={dayId}>
               {unworn.map((d) => (
                 <button
                   key={d}
@@ -242,14 +250,10 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
       )}
       {!editing && (
         <div className="grid gap-1.5">
-          <span id="history-occasion" className="muted m-0 text-sm">
+          <span id={occasionId} className="muted m-0 text-sm">
             {copy.occasion}
           </span>
-          <div
-            className={SWAP_SLOTS}
-            role="group"
-            aria-labelledby="history-occasion"
-          >
+          <div className={SWAP_SLOTS} role="group" aria-labelledby={occasionId}>
             {Object.entries(OCCASION_LABELS).map(([value, text]) => (
               <button
                 key={value}
@@ -273,10 +277,10 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
         </div>
       )}
       <div className="grid gap-1.5">
-        <span id="history-slot" className="muted m-0 text-sm">
+        <span id={slotId} className="muted m-0 text-sm">
           {copy.piece}
         </span>
-        <div className={SWAP_SLOTS} role="group" aria-labelledby="history-slot">
+        <div className={SWAP_SLOTS} role="group" aria-labelledby={slotId}>
           {slotsShown.map((s) => {
             const piece = byId.get(chosen[s])
             return (
@@ -381,7 +385,7 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
       )}
       {error && (
         <p className="admin-error" role="alert">
-          {error}
+          {error.text}
         </p>
       )}
       {count === 0 && (
@@ -438,7 +442,7 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
           >
             {working
               ? copy.saving
-              : error
+              : error?.kind === 'save'
                 ? copy.retry
                 : editing
                   ? copy.saveEdit

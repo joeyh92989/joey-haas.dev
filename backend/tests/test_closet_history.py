@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -113,6 +113,22 @@ async def test_one_item_per_day_and_feedback_rows_are_left_out(sessionmaker_for_
         body = (await client.get("/api/closet/history")).json()
     assert [d["day"] for d in body["days"]] == [(DAY - timedelta(days=1)).isoformat()]
     assert body["total"] == 1
+
+
+async def test_the_latest_outfit_of_a_day_wins(sessionmaker_for_test):
+    old = await add_garment(sessionmaker_for_test, "old tee", "top")
+    new = await add_garment(sessionmaker_for_test, "new shirt", "top")
+    older = await add_outfit(sessionmaker_for_test, -1, {"top": old})
+    newer = await add_outfit(sessionmaker_for_test, -1, {"top": new})
+    async with sessionmaker_for_test() as session:
+        for outfit_id, hour in ((older, 8), (newer, 18)):
+            row = await session.get(Outfit, uuid.UUID(outfit_id))
+            row.created_at = datetime(2026, 12, 1, hour, tzinfo=timezone.utc)
+        await session.commit()
+    async with client_for(sessionmaker_for_test) as client:
+        body = (await client.get("/api/closet/history")).json()
+    assert body["total"] == 1
+    assert body["days"][0]["garments"] == [{"slot": "top", "id": new}]
 
 
 async def test_paging(sessionmaker_for_test):

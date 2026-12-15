@@ -721,7 +721,7 @@ describe('closet history calls', () => {
       day: '2026-12-10',
       occasion: 'office',
       bike: false,
-      source: 'manual',
+      source: 'own',
       garments: [{ slot: 'top', id: 'a' }],
     })
     expect(result).toMatchObject({ ok: false, busy: true, moved: [] })

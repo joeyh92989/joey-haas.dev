@@ -29,6 +29,11 @@ function g(id, category, name) {
   }
 }
 
+const chip = (n) => {
+  const d = new Date(daysAgo(n))
+  return `${d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}, ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`
+}
+
 function json(body, status = 200) {
   return { ok: status < 300, status, json: async () => body }
 }
@@ -115,6 +120,9 @@ describe('HistoryEditorSheet add', () => {
     await screen.findByRole('button', { name: copy.save })
     const group = screen.getByRole('group', { name: copy.day })
     expect(group.querySelectorAll('button')).toHaveLength(13)
+    expect(
+      screen.queryByRole('button', { name: new RegExp(`^${chip(0)}`) }),
+    ).toBeNull()
     expect(screen.getByRole('button', { name: copy.save })).toBeDisabled()
     expect(screen.getByText(copy.atLeastOne)).toBeInTheDocument()
 
@@ -271,5 +279,29 @@ describe('HistoryEditorSheet edit', () => {
     await userEvent.click(screen.getByRole('button', { name: copy.undo }))
     expect(await screen.findByRole('alert')).toHaveTextContent(copy.undoFailed)
     expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('retries the undo, never the save, after an undo failure', async () => {
+    let fail = true
+    const calls = stub({ del: () => json({}, fail ? 500 : 200) })
+    const { onSaved } = mount({ day: INITIAL.day, initial: INITIAL })
+    await screen.findByText('Test oxford shirt', { selector: 'strong' })
+    await userEvent.click(screen.getByRole('button', { name: copy.undo }))
+    await userEvent.click(screen.getByRole('button', { name: copy.undo }))
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('button', { name: copy.retry })).toBeNull()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: copy.undo }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(2)
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
+  it('says a rejected day was not accepted', async () => {
+    stub({ wore: () => json({}, 422) })
+    mount({ day: INITIAL.day, initial: INITIAL })
+    await screen.findByText('Test oxford shirt', { selector: 'strong' })
+    await userEvent.click(screen.getByRole('button', { name: copy.saveEdit }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.rejected)
   })
 })
