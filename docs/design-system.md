@@ -436,6 +436,16 @@ bar rows, with no behaviour the bars lack. The rules below keep them measured.
   title repeats the meaning in words, so colour never carries it alone. A row
   with nothing to open is a static line with no button and no caret. The group
   has no `overflow-hidden`, so the focus ring is never clipped.
+- **Film log** (#1062, admin, `/admin/watching/log`) is a Tool page in the 45rem column: `AdminPageHeader`, then
+  two `Panel` steps. "Find the film" holds the `Input` and its results (a `role="list"` of full-row buttons with
+  a poster or its first letter, the year, and "logged Dec 12" for a film already in the log); picking a film
+  collapses it to a one-line summary with Change and opens "Log it" (a chip radio group "How it went", then only
+  the fields the mode takes: Watched has Date and Where, Stopped has Minutes in and Where with no date, Seen before has
+  the rating alone). One primary Save, off with its reason beside it. A save leaves one `role="status"` line with Undo
+  (none for Seen before, which makes no row), the new diary row tinted `--accent-soft`. **TMDB not set** is the API's
+  reason as plain muted words under a disabled field, never `role="alert"`; a failed search is `LoadState`.
+  A row's delete is `ConfirmDelete` into the row, never a browser dialog; a watch a disc run counts has no delete.
+  `TmdbCredit` ends the page. Classes are `components/watchLogClasses.js`, tokens only.
 
 ## Experience timeline
 

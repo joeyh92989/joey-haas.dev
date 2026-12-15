@@ -1,0 +1,427 @@
+import '@testing-library/jest-dom'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import WatchLog from './WatchLog.jsx'
+
+const DUNE = {
+  tmdb_id: 693134,
+  title: 'Dune: Part Two',
+  year: 2024,
+  poster_url: null,
+}
+const OFF_REASON =
+  'Needs a TMDB_API_TOKEN on the API; movies are off until it is set.'
+
+function entry(id, over = {}) {
+  return {
+    id,
+    watched_on: '2026-12-12',
+    where: 'prime',
+    minutes_in: null,
+    note: 'Tighter than I expected.',
+    run_linked: false,
+    title: {
+      id: id + 100,
+      tmdb_id: 1000 + id,
+      title: `Film ${id}`,
+      year: 2020,
+      poster_url: null,
+      rating: 7,
+      seen_before: false,
+    },
+    ...over,
+  }
+}
+
+const json = (body, status = 200) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status }))
+
+/**
+ * A fake API: `routes` maps "METHOD /path-prefix" to a body or a function
+ * (url, options) -> Response promise. Every call is recorded in `calls`.
+ */
+function api(routes) {
+  const calls = []
+  const fetchMock = vi.fn((url, options = {}) => {
+    const method = options.method ?? 'GET'
+    calls.push({ method, url, body: options.body && JSON.parse(options.body) })
+    const key = Object.keys(routes).find((k) => {
+      const [m, p] = k.split(' ')
+      return m === method && url.startsWith(p)
+    })
+    if (!key) return json({ detail: `no route ${method} ${url}` }, 404)
+    const route = routes[key]
+    return typeof route === 'function' ? route(url, options) : json(route)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return calls
+}
+
+const found = (results = [DUNE]) => ({ state: 'ok', reason: null, results })
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <WatchLog />
+    </MemoryRouter>,
+  )
+}
+
+async function searchAndPick(user, title = 'dune') {
+  await user.type(screen.getByLabelText('Title'), title)
+  await user.click(
+    await screen.findByRole('button', { name: /Dune: Part Two/ }),
+  )
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('WatchLog', () => {
+  it('searches by title and lists what it finds', async () => {
+    const calls = api({
+      'GET /api/watch/search': found([
+        DUNE,
+        { ...DUNE, tmdb_id: 438631, title: 'Dune', year: 2021 },
+      ]),
+      'GET /api/watch/log': { entries: [] },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(screen.getByLabelText('Title'), 'dune')
+    const list = await screen.findByRole('list', {
+      name: 'Films matching dune',
+    })
+    expect(within(list).getAllByRole('button')).toHaveLength(2)
+    expect(calls.find((c) => c.url.startsWith('/api/watch/search')).url).toBe(
+      '/api/watch/search?query=dune',
+    )
+  })
+
+  it('says so when nothing matches', async () => {
+    api({
+      'GET /api/watch/search': found([]),
+      'GET /api/watch/log': { entries: [] },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(screen.getByLabelText('Title'), 'zzz')
+    expect(await screen.findByText('No films match “zzz”.')).toBeInTheDocument()
+  })
+
+  it('collapses the search to a summary with Change once a film is picked', async () => {
+    api({
+      'GET /api/watch/search': found(),
+      'GET /api/watch/log': { entries: [] },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await searchAndPick(user)
+    expect(screen.queryByLabelText('Title')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Log it' })).toBeInTheDocument()
+    expect(screen.getByText('Dune: Part Two')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Change' }))
+    expect(screen.getByLabelText('Title')).toHaveFocus()
+  })
+
+  it('shows Date and Where for watched, with the date defaulting to today and no minutes', async () => {
+    api({
+      'GET /api/watch/search': found(),
+      'GET /api/watch/log': { entries: [] },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await searchAndPick(user)
+    expect(screen.getByLabelText('Date').value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(screen.getByRole('radio', { name: 'Disc' })).toBeChecked()
+    expect(screen.queryByLabelText('Minutes in')).toBeNull()
+    expect(screen.getByLabelText(/Note/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
+  it('asks for minutes when stopped, with no date, and says why Save is off', async () => {
+    api({
+      'GET /api/watch/search': found(),
+      'GET /api/watch/log': { entries: [] },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await searchAndPick(user)
+    await user.click(screen.getByRole('radio', { name: 'Stopped' }))
+    expect(screen.queryByLabelText('Date')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByText('Enter the minutes in.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Minutes in'), '47')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(screen.queryByText('Enter the minutes in.')).toBeNull()
+  })
+
+  it('takes a rating only for seen before, and asks for it', async () => {
+    api({
+      'GET /api/watch/search': found(),
+      'GET /api/watch/log': { entries: [] },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await searchAndPick(user)
+    await user.click(screen.getByRole('radio', { name: 'Seen before' }))
+    expect(screen.queryByLabelText('Date')).toBeNull()
+    expect(screen.queryByText('Where')).toBeNull()
+    expect(screen.queryByLabelText(/Note/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByText('Pick a rating.')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: '9' }))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
+  it('saves a watched film with a saved line, the new row, and Undo that deletes it', async () => {
+    let log = []
+    const calls = api({
+      'GET /api/watch/search': found(),
+      'GET /api/watch/log': () => json({ entries: log }),
+      'POST /api/watch/log': (url, options) => {
+        const body = JSON.parse(options.body)
+        const row = entry(7, {
+          watched_on: body.watched_on,
+          where: body.where,
+          note: body.note,
+          title: { ...entry(7).title, ...DUNE, rating: 8 },
+        })
+        log = [row]
+        return json({ entry: row, title: row.title })
+      },
+      'DELETE /api/watch/log/7': () => {
+        log = []
+        return json({ id: 7 })
+      },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await searchAndPick(user)
+    await user.click(screen.getByRole('radio', { name: '8' }))
+    await user.type(screen.getByLabelText(/Note/), 'Worth the disc.')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    const status = await screen.findByText(/^Saved\. Dune: Part Two \(2024\)/)
+    expect(status.textContent).toMatch(/Disc, 8\/10\.$/)
+    const post = calls.find((c) => c.method === 'POST')
+    expect(post.body).toMatchObject({
+      tmdb_id: 693134,
+      mode: 'watched',
+      where: 'disc',
+      rating: 8,
+      note: 'Worth the disc.',
+    })
+    expect(post.body).not.toHaveProperty('minutes_in')
+    // The search is back, empty, and the new row is in the log.
+    expect(screen.getByLabelText('Title')).toHaveValue('')
+    expect(await screen.findByText('Worth the disc.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) => c.method === 'DELETE' && c.url === '/api/watch/log/7',
+        ),
+      ).toBe(true),
+    )
+    await waitFor(() => expect(screen.queryByText(/^Saved\./)).toBeNull())
+    expect(screen.queryByText('Worth the disc.')).toBeNull()
+  })
+
+  it('sends minutes and no date for a stopped film', async () => {
+    const calls = api({
+      'GET /api/watch/search': found(),
+      'GET /api/watch/log': { entries: [] },
+      'POST /api/watch/log': () =>
+        json({ entry: entry(8, { minutes_in: 47 }), title: entry(8).title }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await searchAndPick(user)
+    await user.click(screen.getByRole('radio', { name: 'Stopped' }))
+    await user.type(screen.getByLabelText('Minutes in'), '47')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText(/^Saved\./)
+    const post = calls.find((c) => c.method === 'POST')
+    expect(post.body).toMatchObject({ mode: 'stopped', minutes_in: 47 })
+    expect(post.body).not.toHaveProperty('watched_on')
+  })
+
+  it('saves a film seen before with no Undo, since no entry is made', async () => {
+    const calls = api({
+      'GET /api/watch/search': found(),
+      'GET /api/watch/log': { entries: [] },
+      'POST /api/watch/log': () =>
+        json({ entry: null, title: { ...entry(9).title, rating: 9 } }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await searchAndPick(user)
+    await user.click(screen.getByRole('radio', { name: 'Seen before' }))
+    await user.click(screen.getByRole('radio', { name: '9' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const line = await screen.findByText(/^Saved\. Dune: Part Two/)
+    expect(line.textContent).toContain('seen before')
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(calls.find((c) => c.method === 'POST').body).toEqual({
+      ...DUNE,
+      mode: 'seen_before',
+      rating: 9,
+    })
+  })
+
+  it("shows the API's sentence when a save is refused, keeping the form", async () => {
+    api({
+      'GET /api/watch/search': found(),
+      'GET /api/watch/log': { entries: [] },
+      'POST /api/watch/log': () =>
+        json({ detail: 'That film is already stopped.' }, 422),
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await searchAndPick(user)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That film is already stopped.',
+    )
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
+  it('lists the recent log, newest first, with a note, a rating and a pill', async () => {
+    api({
+      'GET /api/watch/log': {
+        entries: [
+          entry(2, { minutes_in: 47, watched_on: '2026-12-14', note: null }),
+          entry(1),
+        ],
+      },
+    })
+    renderPage()
+    const rows = await screen.findAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByText('Film 2')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Stopped')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('stopped at 47 min')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Watched')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Dec 12')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Prime')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('7/10')).toBeInTheDocument()
+    expect(
+      within(rows[1]).getByText('Tighter than I expected.'),
+    ).toBeInTheDocument()
+  })
+
+  it('draws the empty state when nothing is logged', async () => {
+    api({ 'GET /api/watch/log': { entries: [] } })
+    renderPage()
+    expect(await screen.findByText('Nothing logged yet.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Search for a film above to log the first one.'),
+    ).toBeInTheDocument()
+  })
+
+  it('asks in place before it deletes a row, and deletes on confirm', async () => {
+    let log = [entry(1), entry(2)]
+    const calls = api({
+      'GET /api/watch/log': () => json({ entries: log }),
+      'DELETE /api/watch/log/1': () => {
+        log = [log[1]]
+        return json({ id: 1 })
+      },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete entry, Film 1' }),
+    )
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    expect(screen.getByText(/Film 1, watched Dec 12\./)).toBeInTheDocument()
+    expect(screen.getByText(/Its note goes with it\./)).toBeInTheDocument()
+    // The first button is off while armed; the confirming one has its name.
+    const armed = screen.getAllByRole('button', {
+      name: 'Delete entry, Film 1',
+    })
+    await user.click(armed[armed.length - 1])
+    await waitFor(() => expect(screen.queryByText('Film 1')).toBeNull())
+    expect(screen.getByText('Film 2')).toBeInTheDocument()
+  })
+
+  it('offers no delete on a watch a disc run counts', async () => {
+    api({ 'GET /api/watch/log': { entries: [entry(1, { run_linked: true })] } })
+    renderPage()
+    await screen.findByText('Film 1')
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull()
+    expect(screen.getByText('Counted on a disc run')).toBeInTheDocument()
+  })
+
+  it('says the reason as plain words, not an alert, when TMDB is not set', async () => {
+    api({
+      'GET /api/watch/search': {
+        state: 'not_configured',
+        reason: OFF_REASON,
+        results: [],
+      },
+      'GET /api/watch/log': { entries: [entry(1)] },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(screen.getByLabelText('Title'), 'dune')
+    const reason = await screen.findByText(OFF_REASON)
+    expect(reason.closest('[role="alert"]')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByLabelText('Title')).toBeDisabled()
+    // The log still shows.
+    expect(await screen.findByText('Film 1')).toBeInTheDocument()
+  })
+
+  it('says the search failed, in the shared words, and tries again', async () => {
+    let tries = 0
+    api({
+      'GET /api/watch/search': () =>
+        ++tries === 1
+          ? json({
+              state: 'failed',
+              reason: 'TMDB did not answer.',
+              results: [],
+            })
+          : json(found()),
+      'GET /api/watch/log': { entries: [] },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(screen.getByLabelText('Title'), 'dune')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That didn’t load. Try again in a minute.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(
+      await screen.findByRole('button', { name: /Dune: Part Two/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('ends with the TMDB credit, once', async () => {
+    api({ 'GET /api/watch/log': { entries: [] } })
+    renderPage()
+    const links = await screen.findAllByRole('link', {
+      name: /This product uses the TMDB API/,
+    })
+    expect(links).toHaveLength(1)
+  })
+
+  it('marks a film already in the log in the results', async () => {
+    api({
+      'GET /api/watch/search': found([
+        { ...DUNE, tmdb_id: 1001, title: 'Film 1' },
+      ]),
+      'GET /api/watch/log': { entries: [entry(1)] },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findAllByText('Film 1')
+    await user.type(screen.getByLabelText('Title'), 'film')
+    const list = await screen.findByRole('list', { name: /Films matching/ })
+    expect(within(list).getByText('logged Dec 12')).toBeInTheDocument()
+  })
+})

@@ -6,6 +6,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 
 ## 2026-12-14
 
+- A film log in the admin: search a film, pick it, and log it as watched, stopped part-way, or seen before, with a rating and a one-line note.
 - In the [3D shelf](/shelf/3d), the TV shows today’s [Daily game](/daily) when nothing is being played, and a click on it opens the puzzle. Zoomed on the N64, Show N64 games filters the shelf to its games.
 - The bedroom lamp in the [3D shelf](/shelf/3d) now switches on and off, from the lamp itself or a Lamp button over the room. It remembers your choice.
 - [Kitchen](/kitchen): a small recipe box. Each recipe scales to half or double, switches between imperial and metric, and has a cook mode that keeps the screen awake and lets you tick off the steps as you go. It prints cleanly too. Find it under More and in the footer.
