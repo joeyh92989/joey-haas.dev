@@ -34,6 +34,7 @@ from datetime import date
 from typing import Literal, TypeVar
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import playthroughs
@@ -134,6 +135,69 @@ async def title_for_item(session: AsyncSession, item: Item) -> WatchTitle | None
     if item.type != ItemType.MOVIE:
         return None
     return await session.scalar(select(WatchTitle).where(WatchTitle.item_id == item.id))
+
+
+async def _lock_row(session: AsyncSession, title: WatchTitle) -> WatchTitle:
+    """Takes the title row's lock (`SELECT ... FOR UPDATE`) and re-reads it, so
+    what a writer that held the lock first committed is seen. Pending changes
+    are flushed first (autoflush), so none is lost to the refresh."""
+    await session.flush()
+    locked = await session.scalar(
+        select(WatchTitle)
+        .where(WatchTitle.id == title.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if locked is None:
+        raise WatchLogError("That title is gone.")
+    return locked
+
+
+async def lock_title(
+    session: AsyncSession,
+    media_type: str,
+    tmdb_id: int,
+    *,
+    title: str,
+    year: int | None = None,
+    poster_url: str | None = None,
+) -> WatchTitle:
+    """The title for `(media_type, tmdb_id)`, locked `FOR UPDATE`; made from
+    `title`, `year` and `poster_url` when there is none. Does not commit.
+
+    Two sessions logging one title serialise on the row, and the second sees
+    the first's rows. A missing title is created in a savepoint; the loser of
+    a race on the unique key rolls the savepoint back, then re-selects and
+    locks the winner's row. An existing title keeps its fields.
+    """
+    query = (
+        select(WatchTitle)
+        .where(WatchTitle.media_type == media_type, WatchTitle.tmdb_id == tmdb_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    found = await session.scalar(query)
+    if found is not None:
+        return found
+    try:
+        async with session.begin_nested():
+            session.add(
+                WatchTitle(
+                    media_type=media_type,
+                    tmdb_id=tmdb_id,
+                    title=title,
+                    year=year,
+                    poster_url=poster_url,
+                )
+            )
+    except IntegrityError:
+        found = await session.scalar(query)
+        if found is None:
+            raise
+        return found
+    created = await session.scalar(query)
+    assert created is not None
+    return created
 
 
 async def _open_watch(session: AsyncSession, title: WatchTitle) -> Watch | None:
@@ -251,6 +315,47 @@ async def set_rating(
     await session.flush()
 
 
+async def _meet_existing_runs(
+    session: AsyncSession, title: WatchTitle, item: Item, pending: list[Watch]
+) -> list[Watch]:
+    """Before a link pushes watches onto the item: pairs each pending watch
+    with an unlinked finished run of its own day (one to one), and gives every
+    other unlinked dated finished run a `disc` watch. Answers the pending
+    watches that found no run, in their order."""
+    rows = await playthroughs.load_rows(session, item.id)
+    finished = [r for r in rows if r.outcome == PlaythroughOutcome.FINISHED]
+    if not finished:
+        return pending
+    taken = set(
+        await session.scalars(
+            select(Watch.playthrough_id).where(
+                Watch.playthrough_id.in_([r.id for r in finished])
+            )
+        )
+    )
+    free = [r for r in finished if r.id not in taken and r.finished_on is not None]
+    unmatched: list[Watch] = []
+    for watch in pending:
+        run = next((r for r in free if r.finished_on == watch.watched_on), None)
+        if run is None:
+            unmatched.append(watch)
+        else:
+            watch.playthrough_id = run.id
+            free.remove(run)
+    for run in free:
+        session.add(
+            Watch(
+                title_id=title.id,
+                watched_on=run.finished_on,
+                where_watched=DISC,
+                playthrough_id=run.id,
+                note=run.note,
+            )
+        )
+    await session.flush()
+    return unmatched
+
+
 async def link(
     session: AsyncSession, title: WatchTitle, item: Item, *, today: date | None = None
 ) -> None:
@@ -265,6 +370,7 @@ async def link(
     today = today or playthroughs.server_today()
     if title.media_type != "movie" or item.type != ItemType.MOVIE:
         raise WatchLogError("Only a film links to a film on the shelf.")
+    title = await _lock_row(session, title)
     if title.item_id is not None:
         raise WatchLogError("This title is already linked to a disc.")
     if await title_for_item(session, item) is not None:
@@ -283,6 +389,7 @@ async def link(
         .order_by(Watch.watched_on, Watch.created_at)
     )
     pending = list(result.scalars())
+    pending = await _meet_existing_runs(session, title, item, pending)
     by_id = {watch.id: watch for watch in pending}
     # An open run that started after the latest watch cannot finish on it:
     # then that watch, too, is a past run.

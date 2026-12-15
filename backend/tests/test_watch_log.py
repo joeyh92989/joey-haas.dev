@@ -409,3 +409,79 @@ async def test_linking_a_disc_in_progress_keeps_its_open_run(sessionmaker_for_te
         await wl.link(session, title, item, today=TODAY)
         assert item.status == ItemStatus.ACTIVE
         assert item.times_completed == 1
+
+
+# --- Linking a disc that already has finished runs (#1062). -----------------
+
+
+async def _shelf_film(session, *finished_on: date) -> Item:
+    """An unlinked disc item with one finished run per day."""
+    item = Item(type=ItemType.MOVIE, title="Dune", status=ItemStatus.BACKLOG)
+    session.add(item)
+    await session.flush()
+    for day in finished_on:
+        await pt.add_past(session, item, None, day)
+    return item
+
+
+@pytest.mark.asyncio
+async def test_linking_makes_a_disc_watch_for_each_finished_run(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        title = await _title(session)
+        item = await _shelf_film(session, D1, D3)
+        await wl.link(session, title, item, today=TODAY)
+        watches = await _watches(session, title)
+        assert [(w.watched_on, w.where_watched) for w in watches] == [
+            (D1, "disc"),
+            (D3, "disc"),
+        ]
+        runs = {row.id for row in await pt.load_rows(session, item.id)}
+        assert {w.playthrough_id for w in watches} == runs
+        assert item.times_completed == 2
+
+
+@pytest.mark.asyncio
+async def test_linking_counts_a_same_day_finish_once(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title = await _title(session)
+        await wl.log_watch(session, title, D2, where="prime", today=TODAY)
+        item = await _shelf_film(session, D2)
+        assert item.times_completed == 1
+        await wl.link(session, title, item, today=TODAY)
+        [watch] = await _watches(session, title)
+        assert watch.where_watched == "prime"
+        [run] = await pt.load_rows(session, item.id)
+        assert watch.playthrough_id == run.id
+        assert item.times_completed == 1
+
+
+@pytest.mark.asyncio
+async def test_linking_a_mix_matches_adds_and_pushes(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title = await _title(session)
+        await wl.log_watch(session, title, D2, today=TODAY)  # matches a run
+        await wl.log_watch(session, title, D3, today=TODAY)  # no run: pushed
+        item = await _shelf_film(session, D1, D2)  # D1 has no watch
+        await wl.link(session, title, item, today=TODAY)
+        watches = await _watches(session, title)
+        assert [w.watched_on for w in watches] == [D1, D2, D3]
+        assert [w.where_watched for w in watches] == ["disc", None, None]
+        assert all(w.playthrough_id is not None for w in watches)
+        assert len({w.playthrough_id for w in watches}) == 3
+        assert item.times_completed == 3
+
+
+@pytest.mark.asyncio
+async def test_lock_title_gets_or_creates_one_row(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        made = await wl.lock_title(
+            session, "movie", 438631, title="Dune", year=2021, poster_url="u"
+        )
+        assert (made.title, made.year, made.poster_url) == ("Dune", 2021, "u")
+        again = await wl.lock_title(session, "movie", 438631, title="Other")
+        assert again.id == made.id
+        assert again.title == "Dune"
+        count = await session.scalar(select(func.count()).select_from(WatchTitle))
+        assert count == 1
