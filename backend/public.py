@@ -80,6 +80,7 @@ from public_outputs import (
     load_public_next,
 )
 from public_pick_for_me import PublicPickForMeOut, load_pick_for_me
+from public_watched import PublicWatchedOut, load_public_watched
 
 # The owner's calendar. "Finished this year" turns over at midnight in
 # Denver, not at 17:00 there on 31 December, which is UTC midnight.
@@ -846,6 +847,14 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
         public games only (public_pick_for_me.py). Read-only. Served from
         pick_cache on the same fingerprint as /next."""
         return await pick_cache.get(session, datetime.now(UTC), load_pick_for_me)
+
+    @router.get("/watched", response_model=PublicWatchedOut)
+    async def public_watched(
+        session: AsyncSession = Depends(get_session),
+    ) -> PublicWatchedOut:
+        """The film diary: finished watches of public films, newest first
+        (public_watched.py). Read-only, uncached, no auth."""
+        return await load_public_watched(session)
 
     @router.get("/comics", response_model=PublicComicsOut)
     async def public_comics(
