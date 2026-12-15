@@ -391,6 +391,10 @@ export const LOOK_SWATCH_OFF = 'border-dashed opacity-50'
 export const LOOK_DAY_OPT =
   'disabled:cursor-not-allowed disabled:border-dashed aria-pressed:border-primary aria-pressed:font-semibold'
 export const LOOK_DAY_DATE = 'grid font-mono text-[0.8125rem] leading-[1.3]'
+/** An Apply that cannot run: dashed and faded like a disabled button, but
+ *  still focusable so its reason is read (`aria-describedby`). */
+export const LOOK_APPLY_OFF =
+  'aria-disabled:cursor-not-allowed aria-disabled:border-dashed aria-disabled:opacity-55'
 export const LOOK_FORM = 'grid gap-3'
 
 /** The slot #563's buttons go in; it takes no room while empty. */

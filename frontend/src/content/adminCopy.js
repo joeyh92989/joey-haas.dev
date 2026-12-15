@@ -804,7 +804,7 @@ export const adminCopy = {
     notApplied: 'not applied yet',
     anyOccasion: 'Any occasion',
     bikeSuffix: ', by bike',
-    count: (n) => `${n} ${n === 1 ? 'look' : 'looks'} · newest first`,
+    count: (n) => `${n} ${n === 1 ? 'look' : 'looks'} · last applied first`,
     loadFailed: 'Could not load your looks. Try again.',
     apply: 'Apply',
     applyLook: (name) => `Apply ${name}`,
