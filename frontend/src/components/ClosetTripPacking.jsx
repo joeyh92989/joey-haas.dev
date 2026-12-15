@@ -19,7 +19,7 @@ export const SLOT_ORDER = [
 ]
 
 const ROW =
-  'grid min-h-14 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-2 max-[700px]:min-h-11'
+  'grid min-h-14 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-4 py-2 tap-phone'
 
 /** The plural heading for a slot ("Tops"). */
 const slotHeading = (slot) =>

@@ -143,8 +143,8 @@ async def test_the_pool_leaves_out_retired_and_ineligible_tops(sessionmaker_for_
 async def test_the_pool_order_is_the_day_pool_order(sessionmaker_for_test):
     from datetime import date
 
-    from closet_trip import TripDay, day_pool
     from closet_today_routes import load_pieces
+    from closet_trip import TripDay, day_pool
 
     await closet(sessionmaker_for_test, tops=4)
     async with client_for(sessionmaker_for_test) as client:

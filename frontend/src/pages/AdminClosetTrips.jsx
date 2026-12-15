@@ -19,7 +19,7 @@ const copy = adminCopy.closetTrips
 
 /** A row: the whole card is the link; dates and state, then name, then progress. */
 const TRIP_ROW =
-  'grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-inherit no-underline max-[700px]:min-h-11 focus-ring'
+  'grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-inherit no-underline tap-phone focus-ring'
 
 /** Whether a failed read was refused for the session (401 or 403). */
 const refused = (failure) =>
