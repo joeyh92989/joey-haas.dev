@@ -731,8 +731,8 @@ async def load_public_comics(session: AsyncSession, today: date) -> PublicComics
                 pairs[s.id][0],
                 s,
                 today,
-                marks.get(pairs[s.id][0].id, 0),
-                *books.get(pairs[s.id][0].id, (0, [], 0)),
+                marks.get(s.id, 0),
+                *books.get(s.id, (0, [], 0)),
                 editions=own_editions(holds[s.id]),
             )
             for s in ordered

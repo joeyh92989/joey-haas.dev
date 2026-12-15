@@ -93,6 +93,11 @@ def make_item(fields: dict) -> Item:
     return item
 
 
+def set_editions(item: Item, editions: list[dict] | None) -> None:
+    """Replaces the editions a `make_item` row kept aside (`None`: none)."""
+    _KEPT_EDITIONS[item] = editions
+
+
 async def seed_row_volumes(session, *rows: object) -> None:
     """`seed_volumes` for each `make_item` row that kept editions aside."""
     await session.flush()

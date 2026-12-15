@@ -59,10 +59,11 @@ def test_trailing_slash_is_stripped_from_frontend_url():
     assert config.frontend_url == "https://joey-haas.dev"
 
 
-def test_config_is_frozen(monkeypatch):
+def test_config_is_frozen():
     config = load_config(COMPLETE)
+    field = "admin_email"  # a variable name: pyright and B010 reject a literal
     with pytest.raises(FrozenInstanceError):
-        monkeypatch.setattr(config, "admin_email", "someone@else.com")
+        setattr(config, field, "someone@else.com")
 
 
 def test_production_origins_exclude_localhost():

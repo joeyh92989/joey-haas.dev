@@ -451,6 +451,9 @@ async def issues_read_many(
     return counts
 
 
+_ItemId = TypeVar("_ItemId")
+
+
 async def load_holds_many(
     session: AsyncSession, item_ids: Iterable[_ItemId]
 ) -> dict[_ItemId, list[VolumeHold]]:
@@ -1051,9 +1054,6 @@ def row_run(
         "read_next": read_next(read_to, owned),
         "caught_up": caught_up,
     }
-
-
-_ItemId = TypeVar("_ItemId")
 
 
 async def read_numbers_many(

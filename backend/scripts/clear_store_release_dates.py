@@ -20,17 +20,15 @@ import uuid
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any, cast
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
 
 from sqlalchemy import select, tuple_, update  # noqa: E402
-from sqlalchemy.engine import CursorResult  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
 from config import load_config  # noqa: E402
-from db import create_engine_and_sessionmaker  # noqa: E402
+from db import create_engine_and_sessionmaker, rowcount  # noqa: E402
 from items import _release_date  # noqa: E402
 from models import Item, Recommendation, RecommendationStatus  # noqa: E402
 from recommendations_routes import _item_release_date  # noqa: E402
@@ -121,8 +119,7 @@ async def clear(session: AsyncSession, rows: list[Row]) -> int:
         .values(release_date=None)
     )
     await session.commit()
-    # `session.execute` is typed `Result`; an UPDATE returns a CursorResult.
-    return cast(CursorResult[Any], result).rowcount
+    return rowcount(result)
 
 
 async def run(apply: bool) -> None:

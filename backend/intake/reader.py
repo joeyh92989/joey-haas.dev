@@ -441,9 +441,10 @@ async def read_next(
         # Removed between the claim and this read: nothing to read.
         await session.rollback()
         return ReadOutcome("idle")
-    # A photo claimed for reading has its JPEG; a None here is a real bug, so it
-    # is reported rather than skipped (see PR notes).
-    image = Image("image/jpeg", photo.reading_jpeg)  # pyright: ignore[reportArgumentType]  # reading_jpeg is NULL only for a photo never claimed
+    # A shelf photo stores reading_jpeg on upload and loses it only after its
+    # read; a closet photo, which starts READ with none, is never claimed here.
+    # So a claimed photo has its JPEG, and a None would be a real bug to surface.
+    image = Image("image/jpeg", photo.reading_jpeg)  # pyright: ignore[reportArgumentType]  # claimed photos always hold reading_jpeg
     await session.commit()
 
     try:

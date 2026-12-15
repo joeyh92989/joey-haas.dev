@@ -720,8 +720,9 @@ def create_comics_router(
     async def _record_run(session: AsyncSession, run_id, **fields) -> None:
         """Finishes the run row `start_run` committed."""
         finished = await session.get(CatalogueRun, run_id)
-        if finished is not None:
-            await finish_run(session, finished, **fields)
+        if finished is None:
+            raise RuntimeError(f"catalogue run {run_id} is gone")
+        await finish_run(session, finished, **fields)
         await session.commit()
 
     @router.post("/refresh", response_model=RefreshAllOut)
@@ -1063,18 +1064,19 @@ def create_comics_router(
         async def record(*, ok: bool, extra_errors: list[dict] | None = None) -> None:
             finished = await session.get(CatalogueRun, run_id)
             done = sum(1 for s in series if s["complete"])
-            if finished is not None:
-                await finish_run(
-                    session,
-                    finished,
-                    ok=ok,
-                    rows_seen=len(series),
-                    rows_changed=sum(s["written"] for s in series),
-                    items_synced=done,
-                    unresolved_remaining=len(rows) - done,
-                    short_run=(remaining <= 0 or rate_limited) and done < len(rows),
-                    errors=errors + (extra_errors or []),
-                )
+            if finished is None:
+                raise RuntimeError(f"catalogue run {run_id} is gone")
+            await finish_run(
+                session,
+                finished,
+                ok=ok,
+                rows_seen=len(series),
+                rows_changed=sum(s["written"] for s in series),
+                items_synced=done,
+                unresolved_remaining=len(rows) - done,
+                short_run=(remaining <= 0 or rate_limited) and done < len(rows),
+                errors=errors + (extra_errors or []),
+            )
             await session.commit()
 
         try:

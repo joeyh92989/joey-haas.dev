@@ -5,6 +5,7 @@ off unless E2E_TEST_LOGIN is exactly "1", impossible to enable against a
 non-localhost FRONTEND_URL, and absent from the app main.py builds otherwise.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -116,8 +117,10 @@ def test_unset_is_off_and_the_default_is_off():
     assert _config().e2e_test_login is False
 
 
-def _config(e2e_test_login: bool = False) -> Config:
-    return Config(
+def _config(e2e_test_login: bool | None = None) -> Config:
+    """A `Config` with only the required fields; `e2e_test_login` is applied
+    only when given, so an unpassed one keeps `Config`'s own default."""
+    config = Config(
         google_client_id="a",
         google_client_secret="b",
         session_secret="c",
@@ -125,8 +128,10 @@ def _config(e2e_test_login: bool = False) -> Config:
         frontend_url="https://joey-haas.dev",
         database_url="x",
         database_url_direct="y",
-        e2e_test_login=e2e_test_login,
     )
+    if e2e_test_login is None:
+        return config
+    return replace(config, e2e_test_login=e2e_test_login)
 
 
 def test_main_mounts_through_the_guarded_helper_only():

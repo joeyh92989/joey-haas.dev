@@ -905,8 +905,8 @@ def create_physical_router(
             await session.commit()
             return MatchOut(action="ignored")
         if body.igdb_id is None:
-            # MatchIn's validator sends exactly one action, so this is the
-            # igdb_id one; the test only narrows the type.
+            # Unreachable: MatchIn.one_action guarantees exactly one action, so
+            # this is the igdb_id one; the test only narrows the type.
             raise HTTPException(
                 status_code=422,
                 detail="Send one of igdb_id, ignored or new_platform_id.",

@@ -37,7 +37,7 @@ from public_issues import (
     PublicWallEdition,
     PublicWallIssue,
 )
-from tests.volume_seed import make_item, seed_row_volumes
+from tests.volume_seed import make_item, seed_row_volumes, set_editions
 
 pytestmark = pytest.mark.asyncio
 
@@ -405,7 +405,7 @@ async def test_the_item_page_carries_the_comic_block(sessionmaker_for_test):
         ({"read_to": 72}, None),
         # Not started: the first held issue.
         ({"read_to": None}, 1),
-        ({"read_to": None, "issues_owned": "3–5", "seed_editions": None}, 3),
+        ({"read_to": None, "issues_owned": "3–5", "editions": None}, 3),
     ],
 )
 async def test_read_next_is_the_first_held_issue_past_read_to(
@@ -413,7 +413,10 @@ async def test_read_next_is_the_first_held_issue_past_read_to(
 ):
     saga = _saga()
     for field, value in fields.items():
-        setattr(saga, field, value)
+        if field == "editions":
+            set_editions(saga, value)
+        else:
+            setattr(saga, field, value)
     await _add(sessionmaker_for_test, saga)
     async with client_for(sessionmaker_for_test) as client:
         row = (await client.get("/api/public/comics")).json()["series"][0]

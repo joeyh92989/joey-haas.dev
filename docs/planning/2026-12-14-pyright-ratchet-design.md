@@ -127,8 +127,27 @@ all fixed, `pyright` exit 0 over the whole backend. The plan is unchanged, so no
 - Ignores (`pyright: ignore` + `type: ignore`, backend `*.py`): 45 on `main`, 44 after (2 retired in scripts, 1 added).
 - Runtime-branching edits in app code are listed in the PR body. OpenAPI document byte-identical to base.
 
+### PR B second opinion and review
+
+Gate: final review (B-tier: 100+ code files; `public_comics.py` carries a public-route fix) · `gemini-4-neon-high` ·
+conversation `63098d4f-a04a-4693-89f7-f2d90e79e6ff` · weekly quota 15% (row "15% to 39%": every B-tier) · verdict **fix first**.
+Opus whole-branch review: approve, 11 Minor, no hidden runtime change found.
+
+| # | Source | Severity | Finding | Disposition |
+|---|---|---|---|---|
+| 1 | Gemini | Important | `seed_editions` override in a comics test became a dead no-op | accepted: `set_editions` helper, the case runs with no editions again |
+| 2 | Gemini | Important | `test_unset_is_off_and_the_default_is_off` only tested the helper's default | accepted: Config built without the field unless overridden |
+| 3 | Gemini, Opus | Important | `comics_routes` skips `finish_run` silently on a missing row | accepted: `RuntimeError`, as in `physical_routes` |
+| 4 | Gemini, Opus | Important | the `comic_weeks` fix ships in B without its test | accepted as a merge-order note: test is in #1155, the hunk is identical and merges cleanly; merge #1155 first |
+| 5 | Gemini | Important | `TYPE_CHECKING` attributes on `Item` | noted: type-only, never executes, the attributes are set at runtime in `items.py`; building `ItemOut` without mutating ORM rows is a behaviour change, out of scope |
+| 6 | Gemini, Opus | Minor | `reading_jpeg` ignore comment wrong or stale | accepted: comment rewritten to the real invariant; ignore kept (a guard would add a branch) |
+| 7 | Gemini, Opus | Minor | `_ItemId` moved far below its first use | accepted |
+| 8 | Gemini | Minor | `pairs[s.id][0].id` detour and doc contradiction | accepted: `s.id`; carry-over bullet struck |
+| 9 | Gemini | Minor | `ValueError` on a missing `store_date` | noted: unreachable, listed in the PR body |
+| 10 | Gemini, Opus | Minor | README finding count; script skips `db.rowcount` | accepted |
+| 11 | Opus | Minor | 422 in `physical_routes` unreachable; private `_value` import; PEP 695 generic; duplicated test `Config` blocks; `_Noting` fakes; `monkeypatch` frozenness test | 422 commented, frozenness test plain `setattr`; the rest noted |
+
 ## PR C carry-over
 
-- Retype `ComicSeries.id` / `series_from_row` / `title` to the UUID it holds, and drop the `pairs[s.id][0].id` detour in
-  `public_comics.py` (Gemini final #2, Opus review).
+- `ComicSeries.id` retype and the `pairs[s.id][0].id` detour: done in PR B.
 - A small helper for the `or 0` on count scalars (5 sites).
