@@ -193,7 +193,7 @@ const TITLES = [
   ['/admin/closet/trips', 'Trips · Admin · Joey Haas'],
   ['/admin/closet/trips/new', 'Plan a trip · Admin · Joey Haas'],
   ['/admin/closet/trips/5', 'Trip · Admin · Joey Haas'],
-  ['/admin/closet/trips/5/edit', 'Plan a trip · Admin · Joey Haas'],
+  ['/admin/closet/trips/5/edit', 'Edit trip · Admin · Joey Haas'],
   ['/admin/closet/7', 'Garment · Admin · Joey Haas'],
   ['/admin/no-such-page', 'Not found · Joey Haas'],
   ['/shelf/42', 'My Shelf · Joey Haas'],
