@@ -1670,7 +1670,7 @@ def create_items_router(
             playthroughs.check_today(payload.today, playthroughs.server_today())
         except playthroughs.PlaythroughError as error:
             raise _refused(error) from error
-        item = await _load(session, item_id)
+        item = await _load(session, item_id, lock=True)
         # A film linked to the watch log moves through watch_log, which logs
         # the run a finish writes (#1061); everything else as before.
         title = await watch_log.title_for_item(session, item)
@@ -1705,7 +1705,7 @@ def create_items_router(
         session: AsyncSession = Depends(get_session),
     ) -> Item:
         """Records a past finished run, numbered below any open one."""
-        item = await _load(session, item_id)
+        item = await _load(session, item_id, lock=True)
         title = await watch_log.title_for_item(session, item)
         try:
             if title is not None:
@@ -1731,7 +1731,7 @@ def create_items_router(
         changes = payload.model_dump(exclude_unset=True)
         if not changes:
             raise HTTPException(status_code=422, detail="Nothing to change.")
-        item = await _load(session, item_id)
+        item = await _load(session, item_id, lock=True)
         title = await watch_log.title_for_item(session, item)
         try:
             if title is not None:
@@ -1751,7 +1751,7 @@ def create_items_router(
         session: AsyncSession = Depends(get_session),
     ) -> Item:
         """Deletes a closed run. Numbers are history: none is renumbered."""
-        item = await _load(session, item_id)
+        item = await _load(session, item_id, lock=True)
         title = await watch_log.title_for_item(session, item)
         try:
             if title is not None:
