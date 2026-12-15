@@ -206,8 +206,8 @@ def plan_trip(
     not in the hamper) and transient ones dropped; days are taken in date
     order. Each day's pools are strict for the cover slots, relaxed one step
     at a time only when a slot's strict pool is empty (`DayPlan.relaxed`);
-    tops relax to `closet.MIN_POOL`. Bottoms, shoes, mid and outer layers are chosen by greedy set
-    cover; tops go one per day, reused once `laundry_every` days have passed
+    tops relax to `closet.MIN_POOL`. Bottoms, shoes, mid and outer layers are
+    chosen by greedy set cover; tops go one per day, reused once `laundry_every` days have passed
     (None: never reused while a fresh top fits). A day a slot cannot fill is
     a named gap. Pure and deterministic: it writes nothing."""
     if laundry_every is not None and laundry_every < 1:

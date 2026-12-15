@@ -507,8 +507,8 @@ def _relax(
     min_pool: int = MIN_POOL,
 ) -> tuple[list[Piece], tuple[str, ...], list[tuple[str, int]]]:
     """The pool, then `RELAX_STEPS` in order lifted cumulatively until it
-    reaches `min_pool` (default `MIN_POOL`). Returns the final pool, the steps that added a piece
-    and each such step's pool size."""
+    reaches `min_pool` (default `MIN_POOL`). Returns the final pool, the steps
+    that added a piece and each such step's pool size."""
     lifted: frozenset[str] = frozenset()
     steps: list[tuple[str, int]] = []
     found = pool(lifted)
@@ -534,8 +534,8 @@ def slot_pool(
     """One slot's eligible pieces and the steps relaxed to reach `min_pool`
     (default `MIN_POOL`), in order. `min_pool=1` keeps a non-empty strict
     pool as is (no steps) and relaxes an empty one only to its first piece;
-    the capsule solver uses it for its set-cover slots (#1143). Both `candidates` and `slot_fallback` come through here, so
-    the Swap sheet cannot drift from the plan. A step is recorded only when
+    the capsule solver uses it for its set-cover slots (#1143). Both
+    `candidates` and `slot_fallback` come through here, so the Swap sheet cannot drift from the plan. A step is recorded only when
     it added a piece to the pool; a pool still under `min_pool` is the
     caller's to report (`Candidates.short`). The repeat rule, `skip` (the fixed
     piece) and `request.excluded` (pieces turned down) are never relaxed."""
