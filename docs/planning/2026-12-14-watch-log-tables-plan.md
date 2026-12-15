@@ -86,7 +86,7 @@ None changes (no route, no public field).
    the one-open index exist and are gone after downgrade.
 2. **`undo_misclick`.** `plan_transition` and `apply_status` keyword. Tests in `test_playthroughs.py`: a same-day
    replay-then-finish with the rule off is a second finished run.
-3. **`watch_log.py`.** Pure `close_or_add` (which row a finish writes) and the async writer: `log_watch`,
+3. **`watch_log.py`.** The async writer (a planned pure `close_or_add` was never written; `log_watch` and `_log_run` inline which row a finish writes): `log_watch`,
    `set_rating`, `link`, `item_status`, `item_add_past`, `item_edit_dates`, `item_delete_run`. Tests
    (`test_watch_log.py`, real database): first finish → `apply_status` (status finished, one run, watch linked);
    rewatch → `add_past`, `times_completed` 2; finishing a stopped film closes that row; `set_rating` writes both;
@@ -118,4 +118,6 @@ Second opinion: skipped (quota, resets ~01:36Z).
 - Left for the stories that add the log routes (#1062 on): two concurrent stops or finishes on one title can hit
   `ux_watches_one_open` or the unique `playthrough_id` (lock the title row `FOR UPDATE` or answer 409); `link` does
   not match a logged watch to a finished run the disc already has on the same day, so linking such a pair counts
-  the finish twice. Nothing calls either path from a route yet.
+  the finish twice. The item status and playthrough routes in `items.py` already call `set_rating` and the `item_*`
+  functions; they now lock the item row (`_load(..., lock=True)`), but the future log routes (#1062) still must
+  serialize two concurrent stops or finishes on one title (lock the title `FOR UPDATE` or answer 409).
