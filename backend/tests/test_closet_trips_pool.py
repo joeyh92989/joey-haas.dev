@@ -108,3 +108,59 @@ async def test_the_pool_is_401_signed_out(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test, signed_in=False) as client:
         r = await client.get(f"{URL}/{some}/pool", params={"day": DAY, "slot": "top"})
     assert r.status_code == 401
+
+
+async def test_the_pool_leaves_out_retired_and_ineligible_tops(sessionmaker_for_test):
+    """A listed top and a formality-5 top (outside the weekend band, even
+    widened) are not offered, and the swap refuses each with a 422."""
+    from models import GarmentStatus
+
+    ids = await closet(sessionmaker_for_test, tops=3)
+    listed = await garment(
+        sessionmaker_for_test, "top", "Test listed top", status=GarmentStatus.LISTED
+    )
+    gone = await garment(
+        sessionmaker_for_test, "top", "Test gone top", status=GarmentStatus.GONE
+    )
+    formal = await garment(sessionmaker_for_test, "top", "Test tux top", formality=5)
+    async with client_for(sessionmaker_for_test) as client:
+        trip, _ = await planned(client)
+        response = await client.get(pool_url(trip), params={"day": DAY, "slot": "top"})
+        assert response.status_code == 200, response.text
+        offered = {p["id"] for p in response.json()}
+        assert offered, "the active tops are offered"
+        assert offered <= {i for k, i in ids.items() if k.startswith("top")}
+        for refused in (listed, gone, formal):
+            assert refused not in offered
+            r = await client.put(
+                swaps_url(trip),
+                json={"day": DAY, "slot": "top", "garment_id": refused},
+            )
+            assert r.status_code == 422, (refused, r.text)
+            assert isinstance(r.json()["detail"], str)
+
+
+async def test_the_pool_order_is_the_day_pool_order(sessionmaker_for_test):
+    from datetime import date
+
+    from closet_trip import TripDay, day_pool
+    from closet_today_routes import load_pieces
+
+    await closet(sessionmaker_for_test, tops=4)
+    async with client_for(sessionmaker_for_test) as client:
+        trip, _ = await planned(client)
+        response = await client.get(pool_url(trip), params={"day": DAY, "slot": "top"})
+    assert response.status_code == 200, response.text
+    day = trip["days"][0]
+    async with sessionmaker_for_test() as session:
+        pieces, _, _ = await load_pieces(session, date.fromisoformat(trip["starts_on"]))
+    expected = [
+        s.piece.id
+        for s in day_pool(
+            pieces,
+            TripDay(date.fromisoformat(DAY), day["occasion"], day["low"], day["high"]),
+            "top",
+        )
+    ]
+    assert [p["id"] for p in response.json()] == expected
+    assert len(expected) >= 2
