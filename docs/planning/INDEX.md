@@ -99,6 +99,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-14 | [Closet looks: History page and the Closet More sheet (#834, epic #808)](2026-12-14-closet-history-design.md) | plan | done | #834 | #808 |
 | 2026-12-14 | [Closet saved looks: tables and routes (#835, epic #808)](2026-12-14-closet-looks-tables-plan.md) | plan | done | #835 | #808 |
 
 ### Epic #812

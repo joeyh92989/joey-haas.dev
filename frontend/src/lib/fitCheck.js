@@ -60,10 +60,7 @@ export function priceLine(price, currency) {
  * @param {{color_name: string|null, title: string}} colour
  */
 export function colourName(colour) {
-  const name = colour.color_name || colour.title
-  // Deploy-window safety: the static frontend ships before the backend, which
-  // may still send the old British string. Drop after the backend deploy.
-  return name === 'No colour listed' ? 'No color listed' : name
+  return colour.color_name || colour.title
 }
 
 /**

@@ -20,6 +20,7 @@ const ROUTES = [
   '/admin/closet/review',
   '/admin/closet/insights',
   '/admin/closet/profile',
+  '/admin/closet/history',
   '/admin/closet/add',
   '/admin/closet/a',
 ]
@@ -539,6 +540,36 @@ for (const size of [WIDTHS[1], WIDTHS[2]]) {
   })
 }
 
+for (const size of [WIDTHS[1], WIDTHS[2]]) {
+  test(`History: Add a missed day records the chosen pieces at ${size.width}px`, async ({
+    page,
+  }) => {
+    await open(page, '/admin/closet/history', size)
+    await page.getByRole('button', { name: 'Add a missed day' }).first().click()
+    const sheet = page.getByRole('dialog')
+    await expect(
+      sheet.getByRole('heading', { name: 'Add a missed day' }),
+    ).toBeVisible()
+    // One primary, and it waits for a piece.
+    const save = sheet.getByRole('button', { name: 'Record as worn' })
+    await expect(save).toBeDisabled()
+    await sheet.getByRole('button', { name: /^Top/ }).click()
+    await sheet.getByRole('button', { name: /^Navy oxford/ }).click()
+    await expect(save).toBeEnabled()
+    const posted = page.waitForRequest(
+      (r) => r.url().endsWith('/api/closet/wore') && r.method() === 'POST',
+    )
+    await save.click()
+    const body = (await posted).postDataJSON()
+    expect(body.day).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(body.garments).toEqual([{ slot: 'top', id: 'a' }])
+    await expect(sheet).toBeHidden()
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Recorded' }),
+    ).toBeVisible()
+  })
+}
+
 // The names column keeps a floor just above the stacking point: the ledger
 // stacks below 860px of its own width, and never squeezes the names.
 for (const width of [768, 820, 1100, 1160]) {
@@ -572,14 +603,15 @@ for (const size of [WIDTHS[0], WIDTHS[1]]) {
   test(`Week: the Closet strip scrolls to the current segment at ${size.width}px`, async ({
     page,
   }) => {
-    // Profile is the last segment: the strip has to scroll to show it.
+    // Profile is behind More, the last segment: More is current there, and
+    // the strip has to scroll to show it.
     await open(page, '/admin/closet/profile', size)
     const nav = page.getByRole('navigation', { name: 'Closet pages' })
     await expect(nav).toBeVisible()
     const info = await nav.evaluate((strip) => {
       const box = strip.getBoundingClientRect()
       const links = [...strip.querySelectorAll('a, button')]
-      const current = strip.querySelector('[aria-current="page"]')
+      const current = strip.querySelector('[aria-current]')
       const at = current.getBoundingClientRect()
       return {
         scrolls: strip.scrollWidth > strip.clientWidth,
@@ -594,7 +626,7 @@ for (const size of [WIDTHS[0], WIDTHS[1]]) {
     })
     expect(info.count).toBeGreaterThanOrEqual(6)
     expect(info.overflowX).toMatch(/auto|scroll/)
-    expect(info.current).toContain('Profile')
+    expect(info.current).toContain('More')
     expect(info.visible).toBe(true)
     expect(info.short).toEqual([])
     // At the narrowest width the strip really scrolls, and the page does not.

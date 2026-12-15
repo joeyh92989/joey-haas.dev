@@ -169,6 +169,7 @@ from closet_schemas import (
     FeedbackListOut,
     FeedbackOut,
     GarmentOut,
+    HistoryOut,
     PlanJobOut,
     QueueRunTargetOut,
     TodayOut,
@@ -3893,6 +3894,73 @@ def create_closet_today_router(
                     row.queue_note = None
             await session.commit()
         return Response(status_code=204)
+
+    @router.get("/history", response_model=HistoryOut)
+    async def history(
+        limit: int = Query(30, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+        session: AsyncSession = Depends(get_session),
+    ) -> dict[str, Any]:
+        """Worn days, newest first, one per day (the day's latest outfit;
+        turned-down plans are not wears). `editable` is the Wore this window
+        (#834)."""
+        now = today()
+        latest = (
+            select(
+                Outfit.id,
+                func.row_number()
+                .over(
+                    partition_by=Outfit.worn_on,
+                    order_by=(Outfit.created_at.desc(), Outfit.id.desc()),
+                )
+                .label("n"),
+            )
+            .where(Outfit.not_this.is_(None))
+            .subquery()
+        )
+        one_per_day = select(latest.c.id).where(latest.c.n == 1)
+        total = await session.scalar(
+            select(func.count()).select_from(one_per_day.subquery())
+        )
+        rows = (
+            await session.scalars(
+                select(Outfit)
+                .where(Outfit.id.in_(one_per_day))
+                .order_by(Outfit.worn_on.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+        ).all()
+        by_outfit: dict[uuid.UUID, list[dict[str, str]]] = {r.id: [] for r in rows}
+        if rows:
+            pairs = await session.execute(
+                select(
+                    OutfitGarment.outfit_id,
+                    OutfitGarment.slot,
+                    OutfitGarment.garment_id,
+                )
+                .where(OutfitGarment.outfit_id.in_(by_outfit))
+                .order_by(OutfitGarment.slot, OutfitGarment.garment_id)
+            )
+            for outfit_id, slot, garment_id in pairs:
+                by_outfit[outfit_id].append({"slot": slot.value, "id": str(garment_id)})
+        floor = now - timedelta(days=WORE_DAYS_BACK)
+        return {
+            "days": [
+                {
+                    "day": r.worn_on,
+                    "occasion": r.occasion,
+                    "bike": r.bike,
+                    "source": r.source.value,
+                    "garments": by_outfit[r.id],
+                    "editable": floor <= r.worn_on <= now,
+                }
+                for r in rows
+            ],
+            "total": total or 0,
+            "limit": limit,
+            "offset": offset,
+        }
 
     async def _record_wore(session: AsyncSession, day: date, body: WoreIn) -> dict:
         earlier = list(

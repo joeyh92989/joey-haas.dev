@@ -101,6 +101,18 @@ export const ADMIN_AREAS = [
         also: ['/admin/closet/insights'],
       },
       { to: '/admin/closet/profile', label: 'Profile' },
+      { to: '/admin/closet/history', label: 'History' },
+    ],
+    subnav: [
+      { to: '/admin/closet/today', label: 'Today' },
+      { to: '/admin/closet/week', label: 'Week' },
+      { to: '/admin/closet', label: 'Closet' },
+      { to: '/admin/closet/add', label: 'Add' },
+      { to: '/admin/closet/review', label: 'Review' },
+      {
+        label: 'More',
+        sheet: ['/admin/closet/profile', '/admin/closet/history'],
+      },
     ],
   },
   {

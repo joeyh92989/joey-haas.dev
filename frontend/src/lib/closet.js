@@ -661,6 +661,74 @@ export async function runPlanQueue(target = null) {
   }
 }
 
+/** One page of worn days is this many; the API takes 1 to 100. */
+export const HISTORY_PAGE = 30
+
+/**
+ * `GET /api/closet/history`: worn days, newest first.
+ *
+ * @param {{limit?: number, offset?: number}} [page]
+ * @returns {Promise<{days: object[], total: number, limit: number, offset: number}>}
+ * @throws When the read fails.
+ */
+export async function loadHistory({ limit = HISTORY_PAGE, offset = 0 } = {}) {
+  const response = await apiFetch(
+    `/api/closet/history?limit=${limit}&offset=${offset}`,
+  )
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+/**
+ * `POST /api/closet/wore` for any day in the window: `body` is the route's
+ * (`day`, `occasion`, `bike`, `source`, `garments`). `busy` is the 409 (the
+ * planner holds the lock); `moved` is the later days it planned again.
+ *
+ * @param {object} body
+ * @returns {Promise<{ok: boolean, busy: boolean, status: number,
+ *   moved: string[]}>}
+ */
+export async function recordWore(body) {
+  const response = await apiFetch('/api/closet/wore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  let moved = []
+  if (response.ok) {
+    try {
+      const answer = await response.json()
+      if (Array.isArray(answer?.moved)) moved = answer.moved
+    } catch {
+      // An answer with no body: nothing moved.
+    }
+  }
+  return {
+    ok: response.ok,
+    busy: response.status === 409,
+    status: response.status,
+    moved,
+  }
+}
+
+/**
+ * `DELETE /api/closet/wore/{day}`: undo a day's wear. 404 means there was
+ * none, which `missing` tells apart from a failure.
+ *
+ * @param {string} day A 'YYYY-MM-DD' day.
+ * @returns {Promise<{ok: boolean, missing: boolean, status: number}>}
+ */
+export async function deleteWore(day) {
+  const response = await apiFetch(`/api/closet/wore/${day}`, {
+    method: 'DELETE',
+  })
+  return {
+    ok: response.ok,
+    missing: response.status === 404,
+    status: response.status,
+  }
+}
+
 /** The outfit board's order (the backend's `SLOT_ORDER`): the funnel's columns. */
 const BOARD_ORDER = ['outer', 'mid', 'top', 'bottom', 'shoes', 'accessory']
 const labelOf = (key) => categoryLabel(key) ?? key

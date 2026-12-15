@@ -191,7 +191,11 @@ describe('currentPage', () => {
       'Add',
       'Review',
       'Profile',
+      'History',
     ])
+    expect(currentPage(closet.pages, '/admin/closet/history').label).toBe(
+      'History',
+    )
     expect(closet.home).toBe('/admin/closet/today')
     expect(areaFor('/admin/closet/profile').key).toBe('closet')
   })
