@@ -1,4 +1,4 @@
-"""closet_colors.colour_family: a store's colour wording to a plain family (D3)."""
+"""closet.colors.colour_family: a store's colour wording to a plain family (D3)."""
 
 import subprocess
 import sys

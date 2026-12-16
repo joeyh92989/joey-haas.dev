@@ -29,7 +29,7 @@ The closet domain, moved out of the flat `backend/` layout (#1112, epic #961). A
 ## Rules
 
 - `__init__.py` is a docstring only. Import a submodule (`from closet import rank`), never a name from the package.
-- Dependency direction: `domain`, `trip`, `rank`, `opinion`, `colors` and `tag` are pure and import no web or database layer. `snapshot` must not import `today_routes`.
+- Dependency direction: `domain`, `trip`, `rank`, `opinion` and `colors` are pure and import no web or database layer (guarded in `PURE_MODULES`); `tag` is pure today, not guarded. `snapshot` must not import `today_routes`.
 - The bridge `create_closet_today_router` in `today_routes.py` still exists; story 15 of epic #961 deletes it.
 - Logger names follow the module: `closet.routes`, `closet.today_routes`, `closet.review_routes`, `closet.fitcheck_routes` and `closet.resolver` (was `closet_routes` and so on).
 

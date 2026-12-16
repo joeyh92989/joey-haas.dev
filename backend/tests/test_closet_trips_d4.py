@@ -163,9 +163,10 @@ async def test_the_routes_module_does_not_import_the_plan_writers():
     names: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            names |= {a.name.split(".")[0] for a in node.names}
+            for a in node.names:
+                names |= set(a.name.split("."))
         elif isinstance(node, ast.ImportFrom):
-            names.add((node.module or "").split(".")[0])
+            names |= set((node.module or "").split("."))
             names |= {a.name for a in node.names}
         elif isinstance(node, ast.Name):
             names.add(node.id)
