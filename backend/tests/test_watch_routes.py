@@ -121,9 +121,48 @@ async def test_search_answers_ok_with_the_fixture_results(sessionmaker_for_test)
     assert body["state"] == "ok"
     assert body["reason"] is None
     first = body["results"][0]
-    assert set(first) == {"tmdb_id", "title", "year", "poster_url"}
+    assert set(first) == {"tmdb_id", "title", "year", "poster_url", "is_public"}
     assert (first["tmdb_id"], first["title"], first["year"]) == (438631, "Dune", 2021)
     assert first["poster_url"].startswith("https://image.tmdb.org/")
+
+
+async def _seed_title(factory, tmdb_id, *, is_public, media_type="movie"):
+    async with factory() as session:
+        session.add(
+            WatchTitle(
+                media_type=media_type,
+                tmdb_id=tmdb_id,
+                title=f"T{tmdb_id}",
+                is_public=is_public,
+            )
+        )
+        await session.commit()
+
+
+async def _search_flags(factory):
+    registry = _registry(FixtureTmdb(_config()))
+    async with client_for(factory, registry) as client:
+        response = await client.get("/api/watch/search", params={"query": "dune"})
+    return {r["tmdb_id"]: r["is_public"] for r in response.json()["results"]}
+
+
+async def test_search_reports_a_public_title_as_true(sessionmaker_for_test):
+    await _seed_title(sessionmaker_for_test, 438631, is_public=True)
+    assert (await _search_flags(sessionmaker_for_test))[438631] is True
+
+
+async def test_search_reports_a_private_title_as_false(sessionmaker_for_test):
+    await _seed_title(sessionmaker_for_test, 438631, is_public=False)
+    assert (await _search_flags(sessionmaker_for_test))[438631] is False
+
+
+async def test_search_reports_no_title_row_as_null(sessionmaker_for_test):
+    assert (await _search_flags(sessionmaker_for_test))[438631] is None
+
+
+async def test_search_ignores_a_show_with_the_same_tmdb_id(sessionmaker_for_test):
+    await _seed_title(sessionmaker_for_test, 438631, is_public=True, media_type="tv")
+    assert (await _search_flags(sessionmaker_for_test))[438631] is None
 
 
 async def test_unconfigured_tmdb_is_a_200_with_the_reason(sessionmaker_for_test):
@@ -669,7 +708,11 @@ async def test_log_with_is_public_false_makes_a_private_title(sessionmaker_for_t
 
 async def test_log_with_is_public_changes_an_existing_title(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
-        await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+        shown = await client.post(
+            "/api/watch/log", json={**DUNE, "mode": "watched", "is_public": True}
+        )
+        assert shown.json()["title"]["is_public"] is True
+        assert await _public_titles(sessionmaker_for_test) == ["Dune"]
         hidden = await client.post(
             "/api/watch/log",
             json={**DUNE, "mode": "watched", "watched_on": "2026-12-01",

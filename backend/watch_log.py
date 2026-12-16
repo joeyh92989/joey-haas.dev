@@ -393,6 +393,14 @@ async def link(
     its run's id.
     """
     today = today or playthroughs.server_today()
+    # Item lock first, then the title's (item -> title, as everywhere), and
+    # reload the item so is_public below is committed state (#1153). The
+    # refresh updates this same object in place.
+    refreshed = await session.get(
+        Item, item.id, with_for_update=True, populate_existing=True
+    )
+    if refreshed is not None:
+        item = refreshed
     if title.media_type != "movie" or item.type != ItemType.MOVIE:
         raise WatchLogError("Only a film links to a film on the shelf.")
     title = await lock_title_row(session, title)

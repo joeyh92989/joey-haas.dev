@@ -527,6 +527,128 @@ describe('WatchLog', () => {
       expect((await saveWith([], 'Public')).is_public).toBe(true)
     })
 
+    describe('a picked search result with a known state and no loaded row', () => {
+      const saveResult = async (flag, pick, entries = []) => {
+        const result = { ...DUNE, is_public: flag }
+        if (flag === 'absent') delete result.is_public
+        const calls = api({
+          'GET /api/watch/search': found([result]),
+          'GET /api/watch/log': { entries },
+          'POST /api/watch/log': () =>
+            json({ entry: null, title: DUNE, created: false }),
+        })
+        const user = userEvent.setup()
+        renderPage()
+        await searchAndPick(user)
+        const checked = screen
+          .getAllByRole('radio', { name: /^(Public|Private)$/ })
+          .find((r) => r.checked).value
+        if (pick) await user.click(screen.getByRole('radio', { name: pick }))
+        await user.click(screen.getByRole('button', { name: 'Save' }))
+        await waitFor(() =>
+          expect(calls.some((c) => c.method === 'POST')).toBe(true),
+        )
+        return { checked, body: calls.find((c) => c.method === 'POST').body }
+      }
+
+      it('opens a public film as Public and leaves it public on save', async () => {
+        const { checked, body } = await saveResult(true, null)
+        expect(checked).toBe('Public')
+        expect(body).not.toHaveProperty('is_public')
+      })
+
+      it('sends false when a public film is made Private', async () => {
+        expect((await saveResult(true, 'Private')).body.is_public).toBe(false)
+      })
+
+      it('opens a private film as Private and sends true when made Public', async () => {
+        const { checked, body } = await saveResult(false, null)
+        expect(checked).toBe('Private')
+        expect(body).not.toHaveProperty('is_public')
+      })
+
+      it('sends true when a private film is made Public', async () => {
+        expect((await saveResult(false, 'Public')).body.is_public).toBe(true)
+      })
+
+      it('treats null as a new film: Private, nothing sent when left', async () => {
+        const { checked, body } = await saveResult(null, null)
+        expect(checked).toBe('Private')
+        expect(body).not.toHaveProperty('is_public')
+      })
+
+      it('sends true when a null-state film is made Public', async () => {
+        expect((await saveResult(null, 'Public')).body.is_public).toBe(true)
+      })
+
+      it('still sends the choice when the answer has no flag at all', async () => {
+        const { checked, body } = await saveResult('absent', null)
+        expect(checked).toBe('Private')
+        expect(body.is_public).toBe(false)
+      })
+
+      it('lets a loaded log row win over the search result', async () => {
+        const row = entry(1, {
+          title: { ...entry(1).title, tmdb_id: DUNE.tmdb_id, is_public: false },
+        })
+        const { checked, body } = await saveResult(true, null, [row])
+        expect(checked).toBe('Private')
+        expect(body).not.toHaveProperty('is_public')
+      })
+    })
+
+    it('notes in the form that a loaded film is hidden by its private disc', async () => {
+      api({
+        'GET /api/watch/search': found([
+          { ...DUNE, tmdb_id: 1001, title: 'Film 1' },
+        ]),
+        'GET /api/watch/log': {
+          entries: [
+            entry(1, {
+              title: {
+                ...entry(1).title,
+                is_public: true,
+                hidden_by_item: true,
+              },
+            }),
+          ],
+        },
+      })
+      const user = userEvent.setup()
+      renderPage()
+      await screen.findAllByText('Film 1')
+      await user.type(screen.getByLabelText('Title'), 'film')
+      const list = await screen.findByRole('list', { name: /Films matching/ })
+      await user.click(within(list).getByRole('button'))
+      expect(screen.getByRole('radio', { name: 'Public' })).toBeChecked()
+      expect(
+        screen.getByText(/stays hidden while its disc is private/),
+      ).toBeVisible()
+    })
+
+    it('says so when a save makes a film public but its disc keeps it hidden', async () => {
+      api({
+        'GET /api/watch/search': found(),
+        'GET /api/watch/log': { entries: [] },
+        'POST /api/watch/log': () =>
+          json({
+            entry: null,
+            title: { ...DUNE, is_public: true, hidden_by_item: true },
+            created: false,
+          }),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      await searchAndPick(user)
+      await user.click(screen.getByRole('radio', { name: 'Public' }))
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent(
+          /hidden while its disc is private/,
+        ),
+      )
+    })
+
     it('sends is_public true when a Private film is made Public', async () => {
       expect((await saveWith([pub(1, false)], 'Public')).is_public).toBe(true)
     })
@@ -639,6 +761,43 @@ describe('WatchLog', () => {
         'show on the Watched page',
       )
       expect(within(row).getByText('Private')).toBeInTheDocument()
+    })
+
+    it('shows Private with no hidden note once Make private lands on a hidden title', async () => {
+      api({
+        'GET /api/watch/log': {
+          entries: [
+            entry(1, {
+              title: {
+                ...entry(1).title,
+                is_public: true,
+                hidden_by_item: true,
+              },
+            }),
+          ],
+        },
+        'PATCH /api/watch/titles/101': () =>
+          json({
+            id: 101,
+            title: 'Film 1',
+            is_public: false,
+            hidden_by_item: true,
+          }),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      const row = (await screen.findAllByRole('listitem'))[0]
+      await user.click(
+        within(row).getByRole('button', { name: /Make private/ }),
+      )
+      await waitFor(() =>
+        expect(
+          within(row).getByRole('button', { name: /Make public/ }),
+        ).toBeInTheDocument(),
+      )
+      expect(within(row).getByText('Private')).toBeInTheDocument()
+      expect(within(row).queryByText(/its disc is private/)).toBeNull()
+      expect(screen.getByRole('status')).toHaveTextContent('is now private')
     })
 
     it('takes hidden_by_item from the answer when a toggle lands', async () => {

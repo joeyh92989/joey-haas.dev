@@ -398,7 +398,7 @@ async def bulk_delete(
     wanted = set(payload.ids)
     # Locked, so the delete hook sees a committed is_public (#1153).
     result = await session.execute(
-        select(Item).where(Item.id.in_(wanted)).with_for_update()
+        select(Item).where(Item.id.in_(wanted)).order_by(Item.id).with_for_update()
     )
     rows = list(result.scalars())
     missing = wanted - {row.id for row in rows}
@@ -930,7 +930,8 @@ async def redo_item(
     in the newest shelf sitting of the item's kind (or a new one), and
     the item is deleted, all in one transaction. The entry carries the
     item's title and external match so it can be kept or changed."""
-    item = await _load(session, item_id)
+    # Locked, so the delete hook sees a committed is_public (#1153).
+    item = await _load(session, item_id, lock=True)
     kind = item.type.value
     sitting = (
         await session.scalars(

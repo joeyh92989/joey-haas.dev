@@ -68,6 +68,8 @@ function Chip({
  * @param {boolean} [props.initialPublic]  The film's state when it is known
  *   (a loaded log row). Left out, the form shows Private and always sends
  *   the choice, since the film may be older and public.
+ * @param {boolean} [props.hiddenByDisc]  The film is public but its disc is
+ *   private, so it stays off the public page; a note says so.
  * @param {string | null} props.error  A refused save, in words.
  * @param {() => void} props.onCancel
  * @param {(form: object) => void} props.onSave
@@ -78,6 +80,7 @@ export default function LogForm({
   onCancel,
   onSave,
   initialPublic,
+  hiddenByDisc = false,
 }) {
   const uid = useId()
   const formRef = useRef(null)
@@ -224,6 +227,11 @@ export default function LogForm({
             </Chip>
           ))}
         </div>
+        {hiddenByDisc && (
+          <p className={REASON_PLAIN}>
+            Public, but it stays hidden while its disc is private.
+          </p>
+        )}
       </fieldset>
 
       {mode !== 'seen_before' && (

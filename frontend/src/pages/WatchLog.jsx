@@ -50,7 +50,25 @@ function savedSentence(body, title, entry, undoable) {
     undoable && body.rating
       ? ` Undo removes the entry. Rating ${body.rating}/10 stays on the film.`
       : ''
-  return `Saved. ${body.title}${year}, ${parts.join(', ')}.${stays}`
+  const hidden =
+    title?.is_public === true && title?.hidden_by_item === true
+      ? ' It is public, but it stays hidden while its disc is private.'
+      : ''
+  return `Saved. ${body.title}${year}, ${parts.join(', ')}.${stays}${hidden}`
+}
+
+/**
+ * Whether the picked film is public, as far as the page knows: a loaded log
+ * row wins; else the search result's `is_public` (true or false is the
+ * title's state; null is a film with no title yet, which the server creates
+ * private, so Private). Undefined when nothing says (an older API answer):
+ * the form then opens Private and always sends its choice.
+ */
+function knownPublic(row, film) {
+  if (row) return row.title.is_public === true
+  if (film.is_public === true || film.is_public === false) return film.is_public
+  if (film.is_public === null) return false
+  return undefined
 }
 
 /**
@@ -327,10 +345,10 @@ export default function WatchLog() {
               error={saveError}
               onCancel={back}
               onSave={save}
-              initialPublic={
-                lastLog(picked)
-                  ? lastLog(picked).title.is_public === true
-                  : undefined
+              initialPublic={knownPublic(lastLog(picked), picked)}
+              hiddenByDisc={
+                lastLog(picked)?.title.is_public === true &&
+                lastLog(picked)?.title.hidden_by_item === true
               }
             />
           </Panel>

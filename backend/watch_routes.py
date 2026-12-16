@@ -46,6 +46,8 @@ class SearchResultOut(BaseModel):
     title: str
     year: int | None
     poster_url: str | None
+    # The existing title's is_public; null when the film has no title row.
+    is_public: bool | None = None
 
 
 class SearchOut(BaseModel):
@@ -239,6 +241,17 @@ def create_watch_router(
         except SourceError as error:
             logger.warning("watch search failed: %s", error)
             return SearchOut(state="failed", reason=FAILED_REASON, results=[])
+        ids = [int(row.external_id) for row in found]
+        flags: dict[int, bool] = {}
+        if ids:
+            async with factory() as session:
+                rows = await session.execute(
+                    select(WatchTitle.tmdb_id, WatchTitle.is_public).where(
+                        WatchTitle.media_type == "movie",
+                        WatchTitle.tmdb_id.in_(ids),
+                    )
+                )
+                flags = dict(rows.tuples().all())
         return SearchOut(
             state="ok",
             reason=None,
@@ -248,6 +261,7 @@ def create_watch_router(
                     title=row.title,
                     year=row.year,
                     poster_url=row.thumbnail_url,
+                    is_public=flags.get(int(row.external_id)),
                 )
                 for row in found
             ],

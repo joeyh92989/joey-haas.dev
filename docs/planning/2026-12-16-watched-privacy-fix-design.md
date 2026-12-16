@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: 1189
 issue: 1153
 epic: 933
 kind: fix (privacy leak on a public route)
@@ -100,4 +101,24 @@ Each checked against the code on this branch (conversation 9380fa36-3aee-4cc5-ab
 
 ## Review and second opinion
 
-Filled in as they run.
+**Opus whole-branch review** (leaks): no Critical. Two Important, fixed: a PATCH that retypes and privatises in one request (`unlink_item(private=...)`), and the log form's unknown-film state. Minors fixed: row locks on delete/bulk-delete, wider Core-delete guard, hook-attached test, hook docstring. Opus re-review of the fixes: no Critical or Important; two minors left (PATCH of `is_public` alone takes no item lock; a film with an unloaded log row now logged as shown).
+
+### Second opinion
+
+Gate: final review (B-tier, high-risk public data), model `gemini-4-neon-high`, conversation `e6e9deee-4804-4708-a254-4d3bbddba118`. No Critical.
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| 1 | Important | `redo_item` loads the item unlocked: stale `is_public` in the hook, and lock order | accepted: confirmed; `lock=True` added |
+| 2 | Important | Rewatching a public film outside the 25 loaded rows silently un-publishes it | accepted: confirmed (a consequence of the first Opus fix); `GET /api/watch/search` now returns `is_public` per film and the form uses it |
+| 3 | Important | `watch_log.link` locks the title without locking the item | accepted: confirmed; item locked and refreshed first (no route calls it yet) |
+| 4 | Minor | Hidden-by-disc wording in the form and confirmation | accepted: note in the form and the saved sentence |
+| 5 | Minor | Two tests do not exercise their transition | accepted: seed fixed, hidden-hint test added |
+| 6 | Minor | `bulk_delete` locks without an order | accepted: `order_by(Item.id)` |
+| 7 | Minor | Guard regex and `server_default` drift | noted: `server_default` stays true on purpose (a change is a migration; ORM and Core inserts take the new default); follow-up |
+
+Fixes made after the Gemini review are not re-reviewed by Gemini (per the gate rules); targeted tests and mutation checks cover them.
+
+## Follow-ups (not in this PR)
+
+Public cache header policy (#2), `/api/watch/*` smoke and job-token check (#4), `set_visibility` locks and conflict message (#6), the 25-entry reach of the admin toggle, `server_default` to false in a future migration, smoke denylist (#8).
