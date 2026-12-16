@@ -123,7 +123,7 @@ def _garment_fk(**kwargs):
 
 
 class Garment(Base):
-    """One piece of clothing (migration 0014), written by `closet/routes.py`
+    """One piece of clothing (migration 0014), written by `closet/wardrobe/`
     and the tag job (`closet/tag.py`).
 
     Every attribute is nullable because an upload creates the row before

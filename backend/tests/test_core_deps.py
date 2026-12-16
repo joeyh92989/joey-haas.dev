@@ -103,7 +103,7 @@ async def test_put_setting_inserts_then_updates_and_refreshes_updated_at(
         assert rows["probe"].updated_at > datetime(2021, 1, 1, tzinfo=stamp.tzinfo)
 
 
-async def test_owner_today_is_a_date_and_closet_routes_still_exposes_it():
+async def test_owner_today_is_a_date_and_garment_out_still_exposes_it():
     from closet.wardrobe import garment_out
 
     assert isinstance(clocks.owner_today(), date)

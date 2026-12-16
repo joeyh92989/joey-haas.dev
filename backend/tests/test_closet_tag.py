@@ -1,4 +1,4 @@
-"""Garment tagging: closet/tag.py (pure) and the tag routes in closet/routes.py."""
+"""Garment tagging: closet/tag.py (pure) and the routes in wardrobe/tagging.py."""
 
 import ast
 import asyncio

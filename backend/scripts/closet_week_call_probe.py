@@ -136,7 +136,8 @@ def quota_table(
             "per_night": DEFAULT_TAG_BUDGET,
             "first_model": vision_first,
             "variable": False,
-            "source": "wardrobe.base.DEFAULT_TAG_BUDGET (profile tag_budget); photos",
+            "source": "closet.wardrobe.base.DEFAULT_TAG_BUDGET "
+            "(profile tag_budget); photos",
         },
         {
             "name": "closet plan queue",

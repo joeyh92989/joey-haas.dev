@@ -1,4 +1,4 @@
-"""Response bodies of the closet admin routes (`closet/routes.py`,
+"""Response bodies of the closet admin routes (`closet/wardrobe/`,
 `closet/today/`, `closet/review_routes.py`).
 
 Each model describes the JSON its route already answers with, key for key.

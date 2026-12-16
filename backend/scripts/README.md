@@ -791,7 +791,7 @@ Seeds the closet profile's `style_words` and `weekly_occasions` (#554).
 Monday to Friday), so the planner treated a WFH Friday as an office day. The
 script sets `style_words` to `casual`, `smart casual`, `put together` and the
 week, Monday first, to `wfh`, `office`, `office`, `office`, `wfh`, `weekend`,
-`weekend`. `DEFAULT_WEEK` in `closet/routes.py` is unchanged.
+`weekend`. `DEFAULT_WEEK` in `closet/wardrobe/base.py` is unchanged.
 
 **Target:** `--target local` (default) uses `DATABASE_URL` from `backend/.env`,
 which may be the local dev database. `--target neon` uses `DATABASE_URL_DIRECT`,

@@ -15,6 +15,10 @@ BACKEND = Path(__file__).resolve().parent.parent
 TODAY_FILES = sorted(
     f"closet/today/{p.name}" for p in (BACKEND / "closet/today").glob("*.py")
 )
+# The wardrobe package (the old closet/routes.py), every module checked.
+WARDROBE_FILES = sorted(
+    f"closet/wardrobe/{p.name}" for p in (BACKEND / "closet/wardrobe").glob("*.py")
+)
 CLOCK_FILES = [
     "shelf/items_routes.py",
     "shelf/commit.py",
@@ -22,7 +26,7 @@ CLOCK_FILES = [
     "shelf/schemas.py",
     "intake/routes.py",
     "comics/routes.py",
-    "closet/routes.py",
+    *WARDROBE_FILES,
     *TODAY_FILES,
     "core/clocks.py",
 ]
