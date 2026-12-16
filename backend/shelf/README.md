@@ -23,8 +23,12 @@ The shelf domain: items, Play Next, play journal, lists, and the routes and writ
 ## Dependency rule
 
 `schemas` <- `commit`, `enrich` <- `items_routes`. No cycles. `shelf` imports `core` and the
-shared lower-level modules; `core` never imports `shelf`.
+shared lower-level modules; `core` never imports `shelf` directly (`core/deps` and `core/item_helpers` import `models`, which loads `shelf.models`; no cycle).
 
 Tests that monkeypatch a name patch the module that reads it: `shelf.commit.BULK_CHUNK` and
-`shelf.enrich.REFRESH_BATCH`. Loggers are named per module (`shelf.commit`, `shelf.enrich`,
+`shelf.enrich.REFRESH_BATCH`. Loggers are named per module (`shelf.enrich`,
 `shelf.items_routes`).
+
+## Flush order
+
+SQLAlchemy flushes unrelated mappers (no `relationship()`) in `module.Class` order, so `shelf.models.Item` sorts after `models.PickEvent`, `Playthrough`, `PlaySession` and the like. Code that adds an Item and a row with an FK to it must `await session.flush()` after the Item (tests: flush items first).

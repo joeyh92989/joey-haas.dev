@@ -15,6 +15,7 @@ CLOCK_FILES = [
     "shelf/items_routes.py",
     "shelf/commit.py",
     "shelf/enrich.py",
+    "shelf/schemas.py",
     "intake/routes.py",
     "comics/routes.py",
     "closet_routes.py",

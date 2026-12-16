@@ -58,6 +58,8 @@ link to an item carry `item_slug` (`slug`, `series_slug`, `title_slug` on the it
 issue pages). `analytics.py` counts slug paths and `public_path_filter` keeps a slug page
 only while its item is public. Admin routes stay keyed by id.
 
+**Flush order:** SQLAlchemy flushes unrelated mappers (no `relationship()`) in `module.Class` order, so `shelf.models.Item` sorts after `models.PickEvent`, `Playthrough`, `PlaySession` and the like. Code that adds an Item and a row with an FK to it must `await session.flush()` after the Item (tests: flush items first).
+
 ## ISBN lookup, test login
 
 - **ISBN lookup (story #336).** `sources/openlibrary.py` (Open Library,

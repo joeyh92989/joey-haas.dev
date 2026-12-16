@@ -230,7 +230,7 @@ and the entries read from them or typed in.
   (spec D8). Shelf entries become items through `shelf.commit.commit_items`, the
   same create path as `/bulk`, so the rows are the photo importer's: write
   rules, duplicates skipped, playthroughs seeded, private, in INSERTs of at
-  most `items.BULK_CHUNK` (500). Answers `{added, already_owned,
+  most `shelf.commit.BULK_CHUNK` (500). Answers `{added, already_owned,
   issues_added, series_grew, skipped_kept, photos_empty, photos_waiting, refused}`, and the route adds
   `created` (the new items' ids, which Done publishes). By entry state:
   exact, ready and typed are written; owned is counted once per
