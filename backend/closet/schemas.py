@@ -1,5 +1,5 @@
 """Response bodies of the closet admin routes (`closet/routes.py`,
-`closet/today_routes.py`, `closet/review_routes.py`).
+`closet/today/`, `closet/review_routes.py`).
 
 Each model describes the JSON its route already answers with, key for key.
 Where today's body leaves a key out (rather than sending null) the model is
@@ -277,7 +277,7 @@ class TagJobOut(BaseModel):
     note: str | None
 
 
-# --- Today (closet.today_routes) ---------------------------------------------
+# --- Today (closet.today) ---------------------------------------------
 
 
 class TileOut(BaseModel):

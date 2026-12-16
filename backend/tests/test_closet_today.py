@@ -1,4 +1,4 @@
-"""Today's routes: closet/today_routes.py over the database, with a fake model."""
+"""Today's routes: the closet/today package over the database, with a fake model."""
 
 import asyncio
 import io
@@ -6,13 +6,12 @@ import json
 import re
 import types
 import uuid
-from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
-from typing import Any, Protocol, cast
+from typing import Any
 
 import pytest
-from fastapi import APIRouter, FastAPI
+from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from PIL import Image as PILImage
 from sqlalchemy import String, func, select
@@ -22,8 +21,10 @@ import weather
 from closet import domain as closet
 from closet import rank as closet_rank
 from closet import tag as closet_tag
-from closet import today_routes as closet_today_routes
-from closet.today_routes import create_closet_today_router
+from closet.today import base as today_base
+from closet.today import jobs as today_jobs
+from closet.today import plan as today_plan
+from closet.today import reading as today_reading
 from llm import LLMError, LLMProvider, ModelUnavailable, _quota_message
 from models import (
     ClosetProfile,
@@ -37,6 +38,7 @@ from models import (
     OutfitPlan,
     Wear,
 )
+from tests.closet_today_support import install_today, patch_job_clock
 
 pytestmark = pytest.mark.asyncio
 
@@ -44,18 +46,6 @@ DAY = date(2026, 11, 10)  # a Tuesday: office by the default week
 # A November day with no forecast reads as the normals (25° to 52°): a coat
 # and a mid layer over the core three.
 SLOTS = ["outer", "mid", "top", "bottom", "shoes"]
-
-
-class PlannerRouter(Protocol):
-    """The planner entry points `create_closet_today_router` hangs on its router
-    for tests (closet/today_routes.py, `router.make_plan = ...`)."""
-
-    make_plan: Callable[..., Awaitable[Any]]
-    follow_on: Callable[..., Awaitable[Any]]
-
-
-def planner_router(router: APIRouter) -> PlannerRouter:
-    return cast(PlannerRouter, router)
 
 
 class FakeProvider:
@@ -87,12 +77,11 @@ async def client_for(factory, provider=None, signed_in=True, no_model=False, day
         return provider
 
     app = FastAPI()
-    app.include_router(
-        create_closet_today_router(
-            factory,
-            provider_factory=None if no_model else build_provider,
-            today=lambda: day,
-        )
+    install_today(
+        app,
+        factory,
+        provider_factory=None if no_model else build_provider,
+        today=lambda: day,
     )
     if signed_in:
 
@@ -757,15 +746,13 @@ async def test_the_plan_job_stops_calling_a_failing_model(sessionmaker_for_test)
     assert len(planned) == len(summary["plans"]) == 6
     assert {p["ranked_by"] for p in planned} == {"template"}
     assert summary["note"] == "Gemini's daily quota is used up"
-    assert all(
-        p["note"] == closet_today_routes.JOB_SKIP_FAILED for p in summary["plans"][1:]
-    )
+    assert all(p["note"] == today_base.JOB_SKIP_FAILED for p in summary["plans"][1:])
     assert summary["ok"] is True and summary["state"] == "template"
     assert await count(sessionmaker_for_test, OutfitPlan) == 6
 
 
 class FakeClock:
-    """Stands in for the `time` module inside closet.today_routes."""
+    """Stands in for the `time` module in closet.today.jobs and .plan."""
 
     def __init__(self, now=1000.0):
         self.now = now
@@ -792,9 +779,9 @@ class SlowProvider(FakeProvider):
 
 
 def test_the_nightly_deadline_is_270_seconds_and_calls_need_20():
-    assert closet_today_routes.JOB_DEADLINE_S == 270
-    assert closet_today_routes.MIN_CALL_SECONDS == 20
-    assert not hasattr(closet_today_routes, "JOB_MODEL_BUDGET_S")
+    assert today_base.JOB_DEADLINE_S == 270
+    assert today_base.MIN_CALL_SECONDS == 20
+    assert not hasattr(today_base, "JOB_MODEL_BUDGET_S")
 
 
 async def test_a_plan_job_call_never_gets_more_than_what_is_left(
@@ -802,7 +789,7 @@ async def test_a_plan_job_call_never_gets_more_than_what_is_left(
 ):
     await seed(sessionmaker_for_test)
     clock = FakeClock()
-    monkeypatch.setattr(closet_today_routes, "time", clock)
+    patch_job_clock(monkeypatch, clock)
     provider = SlowProvider(clock, 130, *[first_of_each_slot] * 6)
     async with client_for(sessionmaker_for_test, provider) as client:
         await client.post("/api/closet/jobs/plan")
@@ -815,13 +802,11 @@ async def test_a_plan_job_call_is_cut_off_at_the_deadline(
     sessionmaker_for_test, monkeypatch
 ):
     await seed(sessionmaker_for_test)
-    monkeypatch.setattr(closet_today_routes, "JOB_DEADLINE_S", 0.2)
-    monkeypatch.setattr(closet_today_routes, "MIN_CALL_SECONDS", 0)
+    monkeypatch.setattr(today_jobs, "JOB_DEADLINE_S", 0.2)
+    monkeypatch.setattr(today_plan, "MIN_CALL_SECONDS", 0)
     # Freeze the deadline clock: a slow runner must not use up the 0.2 s before
     # the call starts (wait_for below still cuts it off on the loop's own clock).
-    monkeypatch.setattr(
-        closet_today_routes, "time", type("Frozen", (), {"monotonic": lambda: 0.0})
-    )
+    patch_job_clock(monkeypatch, type("Frozen", (), {"monotonic": lambda: 0.0}))
 
     class Sleeper(FakeProvider):
         async def complete_json(self, prompt, schema, images=None, **kwargs):
@@ -833,7 +818,7 @@ async def test_a_plan_job_call_is_cut_off_at_the_deadline(
         summary = (await client.post("/api/closet/jobs/plan")).json()
     assert len(provider.calls) == 1  # the timeout is a failure: the rest skip
     assert "did not answer in time" in summary["plans"][0]["note"]
-    assert summary["plans"][1]["note"] == closet_today_routes.JOB_SKIP_FAILED
+    assert summary["plans"][1]["note"] == today_base.JOB_SKIP_FAILED
 
 
 async def test_the_plan_job_works_with_the_anthropic_only_provider(
@@ -867,7 +852,7 @@ async def test_the_plan_job_works_with_the_anthropic_only_provider(
     ) as client:
         summary = (await client.post("/api/closet/jobs/plan")).json()
     # The call reached the SDK with the deadline-capped timeout (no TypeError).
-    assert timeouts and timeouts[0] <= closet_today_routes.JOB_DEADLINE_S
+    assert timeouts and timeouts[0] <= today_base.JOB_DEADLINE_S
     assert "unexpectedly" not in str(summary)
 
 
@@ -876,13 +861,13 @@ async def test_a_plan_job_with_under_20_seconds_left_makes_no_call(
 ):
     await seed(sessionmaker_for_test)
     clock = FakeClock()
-    monkeypatch.setattr(closet_today_routes, "time", clock)
+    patch_job_clock(monkeypatch, clock)
     # The first chip's call spends 251 s of the 270: 19 s are left.
     provider = SlowProvider(clock, 251, {"titles": []})
     async with client_for(sessionmaker_for_test, provider) as client:
         summary = (await client.post("/api/closet/jobs/plan")).json()
     assert len(provider.calls) == 1
-    assert summary["plans"][1]["note"] == closet_today_routes.JOB_SKIP_TIME
+    assert summary["plans"][1]["note"] == today_base.JOB_SKIP_TIME
     assert summary["ok"] is True
 
 
@@ -893,13 +878,13 @@ async def test_the_text_retry_is_skipped_when_the_photo_call_used_the_time(
     await paint(sessionmaker_for_test, ids)
     await switch_on(sessionmaker_for_test)
     clock = FakeClock()
-    monkeypatch.setattr(closet_today_routes, "time", clock)
+    patch_job_clock(monkeypatch, clock)
     provider = SlowProvider(clock, 255, LLMError("timed out"))
     async with client_for(sessionmaker_for_test, provider) as client:
         summary = (await client.post("/api/closet/jobs/plan")).json()
     assert [n for _, n in provider.calls] == [11]  # photos once, no retry
     assert provider.budgets == [270]
-    assert summary["plans"][0]["note"] == closet_today_routes.JOB_SKIP_TIME
+    assert summary["plans"][0]["note"] == today_base.JOB_SKIP_TIME
 
 
 async def test_a_request_plan_passes_no_budget(sessionmaker_for_test):
@@ -914,12 +899,12 @@ async def test_the_plan_job_out_of_time_makes_no_call(
     sessionmaker_for_test, monkeypatch
 ):
     await seed(sessionmaker_for_test)
-    monkeypatch.setattr(closet_today_routes, "JOB_DEADLINE_S", -1)
+    monkeypatch.setattr(today_jobs, "JOB_DEADLINE_S", -1)
     provider = FakeProvider()
     async with client_for(sessionmaker_for_test, provider) as client:
         summary = (await client.post("/api/closet/jobs/plan")).json()
     assert provider.calls == []
-    assert summary["note"] == closet_today_routes.JOB_SKIP_TIME
+    assert summary["note"] == today_base.JOB_SKIP_TIME
     assert summary["ok"] is True
 
 
@@ -1479,11 +1464,7 @@ async def test_the_text_retry_is_skipped_when_the_deadline_ran_out(
     # not decide whether the first call happens. Only the route's `time` is
     # replaced, never the event loop's clock.
     clock = {"now": 1000.0}
-    monkeypatch.setattr(
-        closet_today_routes,
-        "time",
-        types.SimpleNamespace(monotonic=lambda: clock["now"]),
-    )
+    patch_job_clock(monkeypatch, types.SimpleNamespace(monotonic=lambda: clock["now"]))
 
     class Slow(ImageProvider):
         async def complete_json(
@@ -1491,7 +1472,7 @@ async def test_the_text_retry_is_skipped_when_the_deadline_ran_out(
         ):
             self.sent.append(list(images or []))
             # The call uses up all but 1 s of the run's deadline.
-            clock["now"] += closet_today_routes.JOB_DEADLINE_S - 1
+            clock["now"] += today_base.JOB_DEADLINE_S - 1
             raise LLMError("request too large")
 
     provider = Slow()
@@ -1604,8 +1585,8 @@ async def test_a_full_top_pool_omits_shared_top(sessionmaker_for_test):
 
 
 def test_a_transient_graphic_top_takes_the_office_penalty():
-    graphic = closet_today_routes._transient({"category": "top", "graphic": True})
-    plain = closet_today_routes._transient({"category": "top", "graphic": False})
+    graphic = today_reading._transient({"category": "top", "graphic": True})
+    plain = today_reading._transient({"category": "top", "graphic": False})
     assert graphic.graphic is True
     args = (3, "office", date(2026, 11, 10), False)
     assert (
@@ -1616,6 +1597,6 @@ def test_a_transient_graphic_top_takes_the_office_penalty():
 
 def test_the_piece_loader_passes_graphic_through():
     row = Garment(name="tee", category=GarmentCategory.TOP, seasons=[], graphic=True)
-    assert closet_today_routes._piece(row, None, 0).graphic is True
+    assert today_reading._piece(row, None, 0).graphic is True
     row.graphic = None
-    assert closet_today_routes._piece(row, None, 0).graphic is None
+    assert today_reading._piece(row, None, 0).graphic is None

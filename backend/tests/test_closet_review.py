@@ -14,7 +14,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from closet import review_routes as closet_review_routes
 from closet.review_routes import ReviewDeps, install
-from closet.today_routes import load_pieces
+from closet.today.reading import load_pieces
 from llm import LLMError, LLMProvider, _quota_message
 from models import (
     ClosetProfile,

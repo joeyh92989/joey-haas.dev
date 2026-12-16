@@ -7,7 +7,8 @@ import pytest
 from sqlalchemy import select
 
 from closet import routes as closet_routes
-from closet.today_routes import LAUNDRY_UNPINNED_NOTE, load_pieces
+from closet.today.base import LAUNDRY_UNPINNED_NOTE
+from closet.today.reading import load_pieces
 from models import (
     ClosetProfile,
     ClosetSetting,

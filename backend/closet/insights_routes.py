@@ -34,7 +34,7 @@ from closet import domain as closet
 from closet import routes as closet_routes
 from closet.insights_schemas import InsightsOut
 from closet.routes import load_profile, profile_out
-from closet.today_routes import effective
+from closet.today.reading import effective
 from core.auth import require_admin
 from core.deps import get_session
 from models import (

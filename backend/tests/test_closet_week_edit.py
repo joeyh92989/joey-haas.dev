@@ -18,9 +18,11 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
+import weather
 from closet import domain as closet
 from closet.routes import load_profile, profile_out
-from closet.today_routes import UNPINNED_NOTE, create_closet_today_router
+from closet.today import week as today_week
+from closet.today.base import UNPINNED_NOTE
 from llm import LLMError
 from models import (
     Garment,
@@ -30,6 +32,7 @@ from models import (
     OutfitPlanQueue,
     OutfitPlanState,
 )
+from tests.closet_today_support import install_today, today_deps
 from tests.test_closet_plan_queue import FAIL, answers
 from tests.test_closet_today import (
     DAY,
@@ -37,7 +40,6 @@ from tests.test_closet_today import (
     client_for,
     daily_quota,
     numbers,
-    planner_router,
 )
 from tests.test_closet_week import boom, iso, pin, seed_week, swap_top, tops_of
 
@@ -49,11 +51,7 @@ async def edit_client(factory, provider_factory=boom):
     """A signed-in client whose provider factory fails the test when it is
     called: a week call must never build a model."""
     app = FastAPI()
-    app.include_router(
-        create_closet_today_router(
-            factory, provider_factory=provider_factory, today=lambda: DAY
-        )
-    )
+    install_today(app, factory, provider_factory=provider_factory, today=lambda: DAY)
 
     @app.middleware("http")
     async def _sign_in(request, call_next):
@@ -414,11 +412,7 @@ async def test_a_replan_that_picks_the_same_outfit_is_not_moved(
     stored again nor reported moved."""
     await follow_setup(sessionmaker_for_test)
     friday = await row_on(sessionmaker_for_test, 3)
-    router = planner_router(
-        create_closet_today_router(
-            sessionmaker_for_test, provider_factory=boom, today=lambda: DAY
-        )
-    )
+    deps = today_deps(provider_factory=boom, today=lambda: DAY)
     async with sessionmaker_for_test() as session:
         profile = profile_out(await load_profile(session))
         # A "changed" Wednesday whose lead is Friday's own: what the replan
@@ -429,7 +423,8 @@ async def test_a_replan_that_picks_the_same_outfit_is_not_moved(
             frozenset(g["id"] for g in garments),
             closet.outfit_key([(g["slot"], g["id"]) for g in garments]),
         )
-        moved = await router.follow_on(
+        moved = await today_week.follow_on(
+            deps,
             session,
             profile,
             [fake],
@@ -741,8 +736,6 @@ async def candidate_ids(client, offset, slot="top", extra=""):
 async def test_candidates_read_the_asked_days_forecast(
     sessionmaker_for_test, monkeypatch
 ):
-    from closet.today_routes import weather
-
     seen = []
 
     async def spy(session, day, last=None):

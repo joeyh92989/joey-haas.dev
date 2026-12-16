@@ -595,7 +595,7 @@ document, so it may be blank), and the API's error message on any error
 Measures the closet ranker with and without the shortlist's thumbnails
 (spike #400, the tooling half; the feature is #401).
 
-**Why:** `closet.today_routes.shortlist_images` can send up to four 400px
+**Why:** `closet.today.reading.shortlist_images` can send up to four 400px
 thumbnails per slot with the ranking prompt, but only when
 `closet_settings["rank.images"]` is `{"enabled": true}`. It stays off until
 this probe shows the latency and request size are acceptable. **Measured

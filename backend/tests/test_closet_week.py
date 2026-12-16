@@ -1,6 +1,7 @@
 """The week engine (#557): per-day overrides of the weekly pattern."""
 
 import asyncio
+import functools
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -10,7 +11,8 @@ from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
 from closet import domain as closet
-from closet.today_routes import create_closet_today_router, effective
+from closet.today import plan as today_plan
+from closet.today.reading import effective
 from models import (
     ClosetDayOverride,
     Garment,
@@ -21,12 +23,12 @@ from models import (
     OutfitPlanState,
     Wear,
 )
+from tests.closet_today_support import install_today, today_deps
 from tests.test_closet_today import (
     DAY,
     _webp,
     client_for,
     count,
-    planner_router,
     seed,
 )
 
@@ -138,11 +140,8 @@ async def test_days_routes_are_401_signed_out(sessionmaker_for_test):
 
 
 def planner(factory, provider_factory=None):
-    return planner_router(
-        create_closet_today_router(
-            factory, provider_factory=provider_factory, today=lambda: DAY
-        )
-    ).make_plan
+    deps = today_deps(provider_factory=provider_factory, today=lambda: DAY)
+    return functools.partial(today_plan.make_plan, deps)
 
 
 def boom():
@@ -992,9 +991,7 @@ async def test_the_week_route_is_409_while_a_job_holds_the_lock(
     await seed_week(sessionmaker_for_test)
     lock = asyncio.Lock()
     app = FastAPI()
-    app.include_router(
-        create_closet_today_router(sessionmaker_for_test, lock=lock, today=lambda: DAY)
-    )
+    install_today(app, sessionmaker_for_test, lock=lock, today=lambda: DAY)
 
     @app.middleware("http")
     async def _sign_in(request, call_next):

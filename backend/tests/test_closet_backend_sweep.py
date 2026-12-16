@@ -17,7 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from closet import resolver as closet_resolver
 from closet import routes as closet_routes
 from closet import snapshot as closet_snapshot
-from closet import today_routes as closet_today_routes
+from closet.today import facts as today_facts
+from closet.today import feedback as today_feedback
+from closet.today import match as today_match
+from closet.today import plan as today_plan
+from closet.today import plans as today_plans
+from closet.today import reading as today_reading
+from closet.today import today as today_today
+from closet.today import wore as today_wore
 from llm import LLMError
 from models import (
     ClosetDayOverride,
@@ -37,6 +44,27 @@ from tests.test_closet_week_job import WeekProvider, week_client
 from tests.test_closet_week_read import read_client, seed_the_week
 
 pytestmark = pytest.mark.asyncio
+
+# #1113: a patch must land on every module that reads the name (each does
+# `from ... import name`), not on the module that defines it.
+READERS = {
+    "load_pieces": (today_reading, today_plan, today_plans),
+    "feedback_in_force": (
+        today_reading,
+        today_facts,
+        today_feedback,
+        today_plan,
+        today_plans,
+    ),
+    "require_active": (today_reading, today_today, today_wore),
+    "resize_webp": (today_reading,),
+}
+
+
+def patch_readers(monkeypatch, name, replacement):
+    """Replace `name` in every Today module that reads it."""
+    for module in READERS[name]:
+        monkeypatch.setattr(module, name, replacement)
 
 
 # --- #935: blocking work runs off the event loop ------------------------------
@@ -83,7 +111,7 @@ async def test_a_batch_upload_reads_its_file_off_the_event_loop(
 async def test_a_match_photo_is_read_off_the_event_loop(
     sessionmaker_for_test, monkeypatch
 ):
-    on_loop = _record_threads(monkeypatch, closet_today_routes, "read_capped")
+    on_loop = _record_threads(monkeypatch, today_match, "read_capped")
     async with client_for(sessionmaker_for_test, no_model=True) as client:
         await client.post(
             "/api/closet/match",
@@ -166,7 +194,7 @@ async def test_wore_waits_for_its_lock_before_opening_a_transaction(
     ids = await seed(sessionmaker_for_test)
     entered = 0
     release = asyncio.Event()
-    real = closet_today_routes.require_active
+    real = today_reading.require_active
 
     async def slow(session, found):
         nonlocal entered
@@ -174,7 +202,7 @@ async def test_wore_waits_for_its_lock_before_opening_a_transaction(
         await release.wait()
         return await real(session, found)
 
-    monkeypatch.setattr(closet_today_routes, "require_active", slow)
+    patch_readers(monkeypatch, "require_active", slow)
     body = {
         "occasion": "office",
         "bike": False,
@@ -220,13 +248,13 @@ async def test_a_weekly_run_resizes_each_photo_once(sessionmaker_for_test, monke
     from tests.test_closet_week_job import WeekProvider, week_client
 
     sized: list[bytes] = []
-    real = closet_today_routes.resize_webp
+    real = today_reading.resize_webp
 
     def counting(webp, *args, **kwargs):
         sized.append(webp)
         return real(webp, *args, **kwargs)
 
-    monkeypatch.setattr(closet_today_routes, "resize_webp", counting)
+    patch_readers(monkeypatch, "resize_webp", counting)
     ids = await seed_week(sessionmaker_for_test)
     provider = WeekProvider()
     async with week_client(sessionmaker_for_test, provider) as client:
@@ -328,7 +356,7 @@ async def test_a_wore_during_a_swap_is_kept(sessionmaker_for_test, monkeypatch):
     ids = await seed_week(sessionmaker_for_test)
     release = asyncio.Event()
     entered = asyncio.Event()
-    real = closet_today_routes.feedback_in_force
+    real = today_reading.feedback_in_force
 
     async def slow(session, day, occasion):
         entered.set()
@@ -338,7 +366,7 @@ async def test_a_wore_during_a_swap_is_kept(sessionmaker_for_test, monkeypatch):
     async with client_for(sessionmaker_for_test, no_model=True) as client:
         await plan_week(client, 0, 1)
         pick = await _other_top(sessionmaker_for_test, ids)
-        monkeypatch.setattr(closet_today_routes, "feedback_in_force", slow)
+        patch_readers(monkeypatch, "feedback_in_force", slow)
         swap = asyncio.create_task(
             client.post(
                 f"/api/closet/plans/{iso(0)}/swap",
@@ -407,7 +435,7 @@ async def test_a_day_override_waits_for_a_wore_and_then_refuses(
         await _seed_override(sessionmaker_for_test, "weekend")
     release = asyncio.Event()
     entered = asyncio.Event()
-    real = closet_today_routes.require_active
+    real = today_reading.require_active
 
     async def slow(session, found):
         entered.set()
@@ -416,7 +444,7 @@ async def test_a_day_override_waits_for_a_wore_and_then_refuses(
 
     async with client_for(sessionmaker_for_test, no_model=True) as client:
         await plan_week(client, 0, 1)
-        monkeypatch.setattr(closet_today_routes, "require_active", slow)
+        patch_readers(monkeypatch, "require_active", slow)
         wore = asyncio.create_task(
             client.post("/api/closet/wore", json=_wore_body(ids))
         )
@@ -446,7 +474,7 @@ async def _pause_in_the_plan(monkeypatch):
     """Pause the first `load_pieces` call (inside `make_plan`, after the stale
     check), and return the events: `entered`, and `release` to let it go."""
     entered, release = asyncio.Event(), asyncio.Event()
-    real = closet_today_routes.load_pieces
+    real = today_reading.load_pieces
     first = []
 
     async def slow(*args, **kwargs):
@@ -456,7 +484,7 @@ async def _pause_in_the_plan(monkeypatch):
             await release.wait()
         return await real(*args, **kwargs)
 
-    monkeypatch.setattr(closet_today_routes, "load_pieces", slow)
+    patch_readers(monkeypatch, "load_pieces", slow)
     return entered, release
 
 
