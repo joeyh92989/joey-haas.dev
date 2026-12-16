@@ -646,10 +646,10 @@ async def opinion_job(
     deps: ReviewDeps = Depends(get_deps),
 ) -> dict[str, Any]:
     """The Sunday step: one model call over the flagged deck. Writes
-    `opinion.last_run`.
-
-    Three phases under the job lock, so no session is open across the model
-    call (#645): read the deck and build the prompt, ask, then write."""
+    `opinion.last_run`."""
+    # Three phases under the job lock, so no session is open across the model
+    # call (#645): read the deck and build the prompt, ask, then write. (A
+    # comment, not docstring text: the docstring is the OpenAPI description.)
     require_lock(deps.lock, detail="Opinions are already running")
     async with deps.lock:
         at = datetime.now(UTC).isoformat()
