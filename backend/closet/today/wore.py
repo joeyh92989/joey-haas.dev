@@ -12,13 +12,14 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import domain as closet
-from closet.routes import OCCASIONS, load_profile, profile_out
 from closet.schemas import HistoryOut, WoreOut
 from closet.today.base import OVERRIDE_DAYS_AHEAD, WORE_DAYS_BACK, _unprocessable
 from closet.today.deps import TodayDeps, get_deps, get_session, new_router
 from closet.today.reading import effective, load_override, require_active, worn_today
 from closet.today.schemas import WoreIn
 from closet.today.week import follow_on
+from closet.wardrobe.base import OCCASIONS
+from closet.wardrobe.profile_rules import load_profile, profile_out
 from core.deps import require_lock
 from db import scalar_count
 from models import (

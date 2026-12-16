@@ -16,7 +16,6 @@ import weather
 from closet import domain as closet
 from closet import rank as closet_rank
 from closet import week as closet_week
-from closet.routes import OCCASIONS, load_profile, profile_out
 from closet.schemas import PlanJobOut, WeekJobOut
 from closet.today.base import (
     JOB_DEADLINE_S,
@@ -40,6 +39,8 @@ from closet.today.week import (
     make_week,
     plan_reserved,
 )
+from closet.wardrobe.base import OCCASIONS
+from closet.wardrobe.profile_rules import load_profile, profile_out
 from core.deps import put_setting, require_lock
 from llm import CallTrace, LLMError
 from models import ClosetSetting, OutfitPlan, OutfitPlanQueue, OutfitPlanState

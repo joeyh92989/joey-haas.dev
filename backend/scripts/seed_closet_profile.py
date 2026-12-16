@@ -28,7 +28,7 @@ from sqlalchemy import select  # noqa: E402
 from sqlalchemy.dialects.postgresql import insert  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
-from closet.routes import DEFAULT_WEEK, OCCASIONS  # noqa: E402
+from closet.wardrobe.base import DEFAULT_WEEK, OCCASIONS  # noqa: E402
 from config import load_config  # noqa: E402
 from db import create_engine_and_sessionmaker  # noqa: E402
 from models import ClosetProfile  # noqa: E402

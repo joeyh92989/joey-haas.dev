@@ -14,13 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import tag as closet_tag
 from closet.images import ClosetImageError, make_thumbnail, read_capped
-from closet.routes import garment_out, load_profile, profile_out
 from closet.schemas import GarmentOut, TodayOut
 from closet.today.base import _unprocessable
 from closet.today.deps import TodayDeps, get_deps, get_session, new_router
 from closet.today.facts import answer
 from closet.today.plan import _occasion, make_plan
 from closet.today.reading import _transient, effective, load_override
+from closet.wardrobe.garment_out import garment_out
+from closet.wardrobe.profile_rules import load_profile, profile_out
 from db import release_transaction
 from importer import ACCEPTED_MEDIA_TYPES
 from llm import Image, LLMError

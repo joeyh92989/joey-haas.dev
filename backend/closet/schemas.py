@@ -26,7 +26,7 @@ from models import (
     GarmentTagSource,
 )
 
-# --- garments and the profile (closet.routes) -------------------------------
+# --- garments and the profile (closet.wardrobe) -------------------------------
 
 
 class GarmentOut(BaseModel):

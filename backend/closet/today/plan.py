@@ -20,13 +20,6 @@ from closet import domain as closet
 from closet import rank as closet_rank
 from closet import snapshot as closet_snapshot
 from closet.looks_routes import liked_looks
-from closet.routes import (
-    OCCASIONS,
-    RANK_IMAGES_KEY,
-    load_profile,
-    profile_out,
-    rank_images_enabled,
-)
 from closet.today.base import (
     JOB_SKIP_FAILED,
     JOB_SKIP_TIME,
@@ -47,6 +40,8 @@ from closet.today.reading import (
     shortlist_images,
     worn_outfits,
 )
+from closet.wardrobe.base import OCCASIONS, RANK_IMAGES_KEY
+from closet.wardrobe.profile_rules import load_profile, profile_out, rank_images_enabled
 from llm import CallTrace, Image, LLMError, ModelUnavailable
 from models import ClosetSetting, OutfitPlan, OutfitPlanQueue, OutfitPlanState
 from recommendations_routes import _failure_note

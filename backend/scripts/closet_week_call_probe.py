@@ -123,7 +123,7 @@ def quota_table(
     left exceed `RESERVE`, so it is `variable`: left out of `fits`, and
     `fits_intake_worst` assumes it spends this model's whole day first (its
     bound, capped at the day's requests)."""
-    from closet.routes import DEFAULT_PLAN_BUDGET, DEFAULT_TAG_BUDGET
+    from closet.wardrobe.base import DEFAULT_PLAN_BUDGET, DEFAULT_TAG_BUDGET
     from comics.routes import TAG_JOB_DEFAULT
     from intake import budget as intake_budget
 
@@ -136,14 +136,14 @@ def quota_table(
             "per_night": DEFAULT_TAG_BUDGET,
             "first_model": vision_first,
             "variable": False,
-            "source": "closet_routes.DEFAULT_TAG_BUDGET (profile tag_budget); photos",
+            "source": "wardrobe.base.DEFAULT_TAG_BUDGET (profile tag_budget); photos",
         },
         {
             "name": "closet plan queue",
             "per_night": DEFAULT_PLAN_BUDGET,
             "first_model": vision_first if rank_images_on else text_first,
             "variable": False,
-            "source": "closet_routes.DEFAULT_PLAN_BUDGET (profile plan_budget); "
+            "source": "closet.wardrobe.base.DEFAULT_PLAN_BUDGET (profile plan_budget); "
             + ("photos (rank.images on)" if rank_images_on else "text"),
         },
         {
@@ -319,7 +319,6 @@ async def build_week(session, start: date, count: int = WEEK_DAYS) -> list[Day]:
     picks only), each day's template lead counted as worn by the days after it
     (the week engine's projection). Nothing is stored and no model is called."""
     import weather
-    from closet.routes import load_profile, profile_out
     from closet.today.base import WEARS_WINDOW_DAYS
     from closet.today.reading import (
         declined_today,
@@ -330,6 +329,7 @@ async def build_week(session, start: date, count: int = WEEK_DAYS) -> list[Day]:
         shortlist_images,
         worn_outfits,
     )
+    from closet.wardrobe.profile_rules import load_profile, profile_out
 
     profile = profile_out(await load_profile(session))
     days: list[Day] = []

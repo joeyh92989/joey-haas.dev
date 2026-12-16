@@ -24,11 +24,11 @@ from closet.fitcheck_routes import create_closet_fitcheck_router
 from closet.looks_routes import create_closet_looks_router
 from closet.review_routes import ReviewDeps
 from closet.review_routes import install as install_closet_review
-from closet.routes import ClosetDeps
 from closet.routes import install as install_closet_wardrobe
 from closet.today.deps import TodayDeps
 from closet.today.routes import install as install_closet_today
 from closet.trips_routes import create_closet_trips_router
+from closet.wardrobe.deps import ClosetDeps
 from comics.routes import create_comics_router
 from config import allowed_origins, configure_logging, load_config
 from core.middleware.errors import add_json_errors

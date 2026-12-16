@@ -10,13 +10,13 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from closet.routes import load_profile, profile_out
 from closet.today.base import NO_CALL_NOTES, QUEUE_STRIKES, is_outage
 from closet.today.deps import TodayDeps
 from closet.today.facts import kept_lock
 from closet.today.plan import make_plan, store
 from closet.today.reading import effective
 from closet.today.week import _later_pinned_tops, _projection_before, plan_reserved
+from closet.wardrobe.profile_rules import load_profile, profile_out
 from models import ClosetDayOverride, OutfitPlan, OutfitPlanQueue, OutfitPlanState
 
 
