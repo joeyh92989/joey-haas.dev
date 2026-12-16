@@ -58,9 +58,10 @@ class JsonErrorsMiddleware:
             await self.app(scope, receive, tracking_send)
         except Exception:
             # The path only: a query string is not logged anywhere here.
-            request = Request(scope)
             logger.exception(
-                "unhandled error on %s %s", request.method, request.url.path
+                "unhandled error on %s %s",
+                scope.get("method", "?"),
+                scope.get("path", "?"),
             )
             if started:
                 raise

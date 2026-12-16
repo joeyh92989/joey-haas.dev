@@ -138,7 +138,7 @@ async def test_errors_raise_before_start_is_a_json_500(caplog):
 
 
 @pytest.mark.asyncio
-async def test_errors_raise_after_start_sends_no_second_start_and_reraises():
+async def test_errors_raise_after_start_sends_no_second_start_and_reraises(caplog):
     async def boom(scope, receive, send):
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b"a", "more_body": True})
@@ -148,6 +148,8 @@ async def test_errors_raise_after_start_sends_no_second_start_and_reraises():
     with pytest.raises(RuntimeError, match="mid-body"):
         await JsonErrorsMiddleware(boom)(http_scope("/x"), receive, send)
     assert len(send.starts) == 1
+    assert len(send.messages) == 2
+    assert "unhandled error on GET /x" in caplog.text
 
 
 @pytest.mark.asyncio
@@ -159,6 +161,31 @@ async def test_errors_log_the_path_without_the_query(caplog):
     scope["query_string"] = b"token=secret"
     await JsonErrorsMiddleware(boom)(scope, receive, Recorder())
     assert "secret" not in caplog.text
+    assert "unhandled error on GET /x" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_errors_cope_with_an_undecodable_query_string(caplog):
+    async def boom(scope, receive, send):
+        raise RuntimeError("down")
+
+    scope = http_scope("/x")
+    scope["query_string"] = b"\xff"
+    send = Recorder()
+    await JsonErrorsMiddleware(boom)(scope, receive, send)
+    assert send.starts[0]["status"] == 500
+    assert "unhandled error on GET /x" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_origin_check_copes_with_an_undecodable_query_string():
+    scope = http_scope("/x", "POST", [(b"origin", EVIL.encode())])
+    scope["query_string"] = b"\xff"
+    send = Recorder()
+    await OriginCheckMiddleware(Inner(), allowed=frozenset({OURS}))(
+        scope, receive, send
+    )
+    assert send.starts[0]["status"] == 403
 
 
 # ---- origin_check ---------------------------------------------------------
@@ -468,3 +495,65 @@ async def test_lowercase_method_and_null_origin_are_refused(method, origin):
     await _make(OriginCheckMiddleware, inner)(scope, receive, send)
     assert inner.scopes == []
     assert send.starts[0]["status"] == 403
+
+
+@pytest.mark.asyncio
+async def test_a_200_with_trailers_is_forwarded_untouched():
+    messages = [
+        {
+            "type": "http.response.start",
+            "status": 200,
+            "headers": [(b"content-length", b"2")],
+            "trailers": True,
+        },
+        {"type": "http.response.body", "body": b"{}", "more_body": False},
+        {"type": "http.response.trailers", "headers": [(b"x-t", b"1")]},
+    ]
+
+    async def app(scope, receive, send):
+        for m in messages:
+            await send(m)
+
+    send = await run_cache(app)
+    assert send.messages == messages
+
+
+@pytest.mark.asyncio
+async def test_a_message_before_start_does_not_stop_the_rewrite():
+    async def app(scope, receive, send):
+        await send({"type": "http.response.early_hint", "links": [b"</a>"]})
+        await responder()(scope, receive, send)
+
+    send = await run_cache(app)
+    assert send.messages[0]["type"] == "http.response.early_hint"
+    start = send.messages[1]
+    assert (b"etag", etag_of(b"{}")) in start["headers"]
+    assert (b"cache-control", CACHE_CONTROL.encode()) in start["headers"]
+
+
+@pytest.mark.asyncio
+async def test_a_start_without_headers_still_gets_etag_and_cache_control():
+    async def app(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200})
+        await send({"type": "http.response.body", "body": b"{}"})
+
+    send = await run_cache(app)
+    assert (b"etag", etag_of(b"{}")) in send.messages[0]["headers"]
+    assert (b"cache-control", CACHE_CONTROL.encode()) in send.messages[0]["headers"]
+
+
+@pytest.mark.asyncio
+async def test_public_cache_copes_with_an_undecodable_query_string():
+    scope = http_scope()
+    scope["query_string"] = b"\xff"
+    send = Recorder()
+    await PublicCacheMiddleware(responder())(scope, receive, send)
+    assert (b"etag", etag_of(b"{}")) in send.messages[0]["headers"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", [b"etag", b"ETag"])
+async def test_a_routes_own_etag_is_replaced_by_the_computed_one(name):
+    send = await run_cache(responder(headers=[(name, b'"mine"')]))
+    etags = [v for k, v in send.messages[0]["headers"] if k.lower() == b"etag"]
+    assert etags == [etag_of(b"{}")]

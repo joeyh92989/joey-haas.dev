@@ -44,3 +44,4 @@ Three pure ASGI middlewares, moved from the backend root (`errors.py`, `public_c
 - Never send a second `http.response.start`. `errors` answers its JSON 500 only when no response has started; after that it logs and re-raises.
 - `public_cache` buffers a 200 only (to hash the body); a non-200 is streamed message by message. Any message other than `http.response.start` and `http.response.body` (pathsend, trailers) flushes what is held and stops buffering.
 - Header names are compared lowercased, and duplicate headers (two `Set-Cookie`) are kept in order.
+- The loggers are now `core.middleware.errors` and `core.middleware.origin_check` (they were `errors` and `origin_check`).

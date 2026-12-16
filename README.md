@@ -252,7 +252,7 @@ that. Rotating `SESSION_SECRET` still ends every session at once.
 ### Cross-origin writes are refused
 
 `SameSite=Lax` withholds the cookie from cross-site requests, but every
-`*.joey-haas.dev` host is the same site. `origin_check.py` refuses any POST,
+`*.joey-haas.dev` host is the same site. `backend/core/middleware/origin_check.py` refuses any POST,
 PUT, PATCH or DELETE whose `Origin` header is present and not the frontend's
 origin (403 `Origin not allowed`). Requests with no `Origin` (curl, the
 nightly job) are not from a browser page and pass to the usual auth check.
@@ -1127,7 +1127,7 @@ carries `following`, `test_public_outputs.py` forbids the key in `/next`, and
 design: the only reader is the signed-in admin UI or a nightly job, and a
 model per route would duplicate the dict it already builds. Add a model when
 a route becomes public or a second client reads it. Every error body is
-`{"detail": ...}` (`backend/errors.py`): a string, or for a 422 a list of
+`{"detail": ...}` (`backend/core/middleware/errors.py`): a string, or for a 422 a list of
 `{type, loc, msg}` that never echoes the request's `input`; a 404 reads
 "Not found" whichever layer raised it.
 

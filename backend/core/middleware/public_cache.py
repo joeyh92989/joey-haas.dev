@@ -19,7 +19,8 @@ from __future__ import annotations
 
 import hashlib
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
+from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 PREFIX = "/api/public/"
@@ -53,12 +54,11 @@ class PublicCacheMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        request = Request(scope)
-        if request.method != "GET" or not request.url.path.startswith(PREFIX):
+        if scope["method"] != "GET" or not scope["path"].startswith(PREFIX):
             await self.app(scope, receive, send)
             return
 
-        if_none_match = request.headers.get("if-none-match", "")
+        if_none_match = Headers(scope=scope).get("if-none-match", "")
         held: Message | None = None  # the 200 start, until the body is complete
         chunks: list[bytes] = []
         passthrough = False
@@ -81,7 +81,7 @@ class PublicCacheMiddleware:
                 return
             kind = message["type"]
             if held is None and kind == "http.response.start":
-                if message["status"] != 200:
+                if message["status"] != 200 or message.get("trailers"):
                     passthrough = True
                     await send(message)
                 else:
@@ -97,9 +97,14 @@ class PublicCacheMiddleware:
                 passthrough = True
                 await self._send_rewritten(start, body, if_none_match, send)
                 return
-            # Anything else (pathsend, zerosend, trailers, debug...) is not a
-            # plain body we can hash: send what is held as it came and stop
-            # buffering, so those messages keep working and stay untouched.
+            if held is None:
+                # Nothing held yet (early_hint, debug...): forward it and keep
+                # waiting for the start.
+                await send(message)
+                return
+            # Anything else while a 200 is held (pathsend, zerosend, trailers
+            # ...) is not a plain body we can hash: send what is held as it
+            # came and stop buffering, so those messages stay untouched.
             await flush_held()
             passthrough = True
             await send(message)
@@ -121,7 +126,7 @@ class PublicCacheMiddleware:
         # cache-control only if absent, then starlette's own content-length.
         headers: list[tuple[bytes, bytes]] = []
         has_etag = has_cache_control = False
-        for name, value in start["headers"]:
+        for name, value in start.get("headers", ()):
             name = name.lower()
             if name in (b"content-length", b"content-encoding"):
                 continue

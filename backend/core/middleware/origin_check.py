@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -56,7 +56,7 @@ class OriginCheckMiddleware:
         logger.warning(
             "refused %s %s from origin %r",
             scope["method"],
-            Request(scope).url.path,
+            scope["path"],
             origin,
         )
         response = JSONResponse(
