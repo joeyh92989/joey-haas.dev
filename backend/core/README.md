@@ -45,6 +45,7 @@ Three pure ASGI middlewares, moved from the backend root (`errors.py`, `public_c
 
 - A scope whose `type` is not `http` (websocket, lifespan) goes straight to the inner app, untouched, whatever its headers.
 - Never send a second `http.response.start`. `errors` answers its JSON 500 only when no response has started; after that it logs and re-raises.
-- `public_cache` buffers a 200 only (to hash the body); a non-200 is streamed message by message. Any message other than `http.response.start` and `http.response.body` (pathsend, trailers) flushes what is held and stops buffering.
-- Header names are compared lowercased, and duplicate headers (two `Set-Cookie`) are kept in order.
+- `public_cache` buffers a 200 only (to hash the body); a non-200 is streamed message by message. Any message other than `http.response.start` and `http.response.body` (pathsend, trailers) flushes what is held and stops buffering only while a 200 is held; messages that arrive before the start are forwarded untouched.
+- `public_cache` acts on `GET /api/public/*` only. A 200 there never carries `Set-Cookie`, whether it is rewritten, flushed unrewritten, or sent with trailers (#1175); the 304 `public_cache` builds likewise. `SessionMiddleware` sits inside it, and a `Cache-Control: public` response carrying a session cookie could be stored by a shared cache and replayed to others. Non-200 responses are forwarded untouched. A rewritten 200 also loses `content-length` and `content-encoding` (length is recomputed).
+- Header names are compared lowercased, and duplicate headers (two `X-Odd`) are kept in order; `public_cache` drops only `Set-Cookie`, `content-length` and `content-encoding`, as above.
 - The loggers are now `core.middleware.errors` and `core.middleware.origin_check` (they were `errors` and `origin_check`).
