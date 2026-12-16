@@ -18,9 +18,9 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet
-from closet_routes import load_profile, profile_out
-from closet_today_routes import UNPINNED_NOTE, create_closet_today_router
+from closet import domain as closet
+from closet.routes import load_profile, profile_out
+from closet.today_routes import UNPINNED_NOTE, create_closet_today_router
 from llm import LLMError
 from models import (
     Garment,
@@ -741,7 +741,7 @@ async def candidate_ids(client, offset, slot="top", extra=""):
 async def test_candidates_read_the_asked_days_forecast(
     sessionmaker_for_test, monkeypatch
 ):
-    from closet_today_routes import weather
+    from closet.today_routes import weather
 
     seen = []
 

@@ -30,8 +30,8 @@ A derivation asked for a day or range outside `first..last` raises
 `ValueError` rather than answering from rows that were never loaded.
 
 This is a data-access module, not a pure one, so it stays off the purity list:
-it runs SQL and imports `closet_routes`. It must not import
-`closet_today_routes`, which imports it.
+it runs SQL and imports `closet.routes`. It must not import
+`closet.today_routes`, which imports it.
 """
 
 from __future__ import annotations
@@ -45,8 +45,8 @@ from typing import Any
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import closet
-from closet_routes import LAUNDRY_STATUSES, dirty_from, profile_out
+from closet import domain as closet
+from closet.routes import LAUNDRY_STATUSES, dirty_from, profile_out
 from models import (
     ClosetDayOverride,
     ClosetProfile,
@@ -65,7 +65,7 @@ from models import (
 )
 from weather import Hour, day_window
 
-# `closet_today_routes` owns these; a test holds the copies equal, since this
+# `closet.today_routes` owns these; a test holds the copies equal, since this
 # module cannot import it.
 WEARS_WINDOW_DAYS = 30
 WEEK_LOOKBACK_MAX = 28
@@ -75,7 +75,7 @@ PlanKey = tuple[date, str, bool]
 
 def window_of(profile: dict[str, Any]) -> int:
     """The repeat window in days the week engine looks back and ahead over:
-    the same rule as `closet_today_routes._window`."""
+    the same rule as `closet.today_routes._window`."""
     return min(
         max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
         WEEK_LOOKBACK_MAX,

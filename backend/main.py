@@ -15,18 +15,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet_insights_routes
 import submissions_admin
 from analytics_routes import AnalyticsDeps, site_stats_router, track_router
 from analytics_routes import install as install_analytics
 from auth import admin_identity, create_auth_router
-from closet_fitcheck_routes import create_closet_fitcheck_router
-from closet_looks_routes import create_closet_looks_router
-from closet_review_routes import ReviewDeps
-from closet_review_routes import install as install_closet_review
-from closet_routes import create_closet_router
-from closet_today_routes import create_closet_today_router
-from closet_trips_routes import create_closet_trips_router
+from closet import insights_routes as closet_insights_routes
+from closet.fitcheck_routes import create_closet_fitcheck_router
+from closet.looks_routes import create_closet_looks_router
+from closet.review_routes import ReviewDeps
+from closet.review_routes import install as install_closet_review
+from closet.routes import create_closet_router
+from closet.today_routes import create_closet_today_router
+from closet.trips_routes import create_closet_trips_router
 from comics.routes import create_comics_router
 from config import allowed_origins, configure_logging, load_config
 from core.middleware.errors import add_json_errors

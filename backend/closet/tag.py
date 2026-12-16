@@ -1,6 +1,6 @@
 """Garment tagging: the prompt, the schema and the answer's validation.
 
-Pure: no FastAPI or database. The routes (`closet_routes.py`) own the
+Pure: no FastAPI or database. The routes (`closet/routes.py`) own the
 queue, the budget and the writes; this module owns what one model call
 says and whether its answer can be used.
 

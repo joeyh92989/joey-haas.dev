@@ -1,10 +1,10 @@
 """The Closet's admin routes: garments, their photos, the profile, the jobs.
 
 - **Upload is decoupled from tagging.** `POST /api/closet/garments/photos`
-  takes several photos, makes each a 400px WebP (`closet_images.py`, one at
+  takes several photos, makes each a 400px WebP (`closet/images.py`, one at
   a time so a decoded 12 MP HEIC never sits beside eleven others), and
   creates one `untagged` garment per photo. No model is called; the tag
-  queue (`closet_tag.py`, the routes below) fills the details later.
+  queue (`closet/tag.py`, the routes below) fills the details later.
 - **A hand save is final for every field it set.** PATCH sets
   `tag_source = manual`, which takes the garment out of the first-time tag
   queue for good, and moves an `untagged` garment to `active` unless the save
@@ -18,13 +18,13 @@
   replaces one garment's photo (800px) and moves `updated_at`, so the image
   URL changes; nothing else about the garment moves. `POST` and `PATCH`
   `/garments/{id}/product` attach a store product from a pasted link
-  (`closet_product.py`; `intake/README.md`).
+  (`closet/product.py`; `intake/README.md`).
 - **The profile is one row** (`closet_profile`, `id = 1`). GET answers the
   defaults before it is first saved; PATCH validates every field it is
   given and writes the row. PATCH rather than PUT because the API's CORS
   policy (`main.py`) also allows PUT (#638); PATCH stays the convention here.
 - **Tagging is a queue.** `untagged`, `tag_source IS NULL`, fewer than
-  `closet_tag.MAX_ATTEMPTS` failed answers, with a photo, oldest first.
+  `closet.tag.MAX_ATTEMPTS` failed answers, with a photo, oldest first.
   `POST /api/closet/tag` (the page's button) tags one batch;
   `POST /api/closet/jobs/tag` (nightly) tags batches until the profile's
   `tag_budget` calls are spent, a model error, or the queue is empty, and
@@ -38,7 +38,7 @@
 - **A formality re-tag follows the first-time queue** (#548), in the nightly
   job only (Tag now never takes it). Once nothing is untagged, the same
   call and budget re-tag `tag_source = model` pieces
-  whose `tag_scale` is below `closet_tag.SCALE_VERSION` (`active` or
+  whose `tag_scale` is below `closet.tag.SCALE_VERSION` (`active` or
   `packed`, with a photo, oldest first). A batch is all first-time or all
   re-tag. A re-tag writes `formality`, `graphic` (only when the answer is a
   real boolean) and `tag_scale` only, guarded by
@@ -90,16 +90,16 @@ from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import closet_product
-import closet_resolver
-import closet_tag
-from closet_images import (
+from closet import product as closet_product
+from closet import resolver as closet_resolver
+from closet import tag as closet_tag
+from closet.images import (
     ClosetImageError,
     make_garment_image,
     read_capped,
     resize_webp,
 )
-from closet_schemas import (
+from closet.schemas import (
     GarmentListOut,
     GarmentOut,
     JobStatusOut,
@@ -1202,6 +1202,7 @@ def create_closet_router(
             session, row, link.url, has_photo=await _has_image(session, row.id)
         )
 
+    # The old file name in this docstring is kept on purpose: it is OpenAPI text.
     @router.patch("/garments/{garment_id}/product", response_model=ProductAttachOut)
     async def attach_product(
         garment_id: uuid.UUID,

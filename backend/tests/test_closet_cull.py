@@ -1,11 +1,11 @@
-"""The cull: closet.py's Review flags, the deck, the season turn and due-back."""
+"""The cull: closet/domain.py's Review flags, the deck, the season turn and due-back."""
 
 from datetime import date
 
 import pytest
 
-import closet
-from closet import Held
+from closet import domain as closet
+from closet.domain import Held
 
 DAY = date(2026, 11, 10)
 YEAR_AGO = date(2025, 11, 1)

@@ -58,7 +58,7 @@ and the entries read from them or typed in.
     as `file_import` (Done's tiles), and removed with the sitting.
   - An entry's payload holds the fields Check edits (name, brand, store
     colour `color_name`, size, category from `category_hint` or none,
-    `primary_color` from `closet_colors.colour_family`, `acquired_on`) and
+    `primary_color` from `closet.colors.colour_family`, `acquired_on`) and
     two keys only the server writes: `seed` (the row, its keys and its
     `image_url`) and `image` (`pending`, `held`, `failed` with
     `image_error`, or `none`). `PATCH` keeps those keys whatever the page
@@ -94,7 +94,7 @@ and the entries read from them or typed in.
     same instant can write them twice (no unique index backs the "already
     imported" check; one would need a migration). There is no undo route; the list is plain JSON in
     `closet_settings` (`{"keys": [...]}`).
-- `closet_product.py` (backend root; issue #399) — the same resolver for a
+- `closet/product.py` (issue #399) — the same resolver for a
   garment that already exists, from the garment's edit page (`/admin/closet/:id`),
   outside any sitting. All three routes are in the admin-only closet router:
   - `POST /api/closet/garments/{id}/photo` (multipart `photo`): adds or
@@ -134,11 +134,11 @@ and the entries read from them or typed in.
     `failed`, with `photo_error`). `status` and `tag_source` are untouched.
   A colour typed by hand is `manual`; one sent back unchanged by the edit
   form keeps its source.
-- `closet_resolver.py` (backend root), `link_import.py` — the closet's
+- `closet/resolver.py` (in `closet/`), `link_import.py` — the closet's
   **From links** way in (issue #398, design D11). Paste up to 10 product
   addresses (the add bar's **From links**, or one link typed into the bar);
   `POST /sittings/{id}/links` makes one `typed` garment entry per link, with
-  **no model call**. `closet_resolver.resolve(url)` reads a link in this
+  **no model call**. `closet.resolver.resolve(url)` reads a link in this
   order and never raises for a store's behaviour:
   1. **Shopify's per-product JSON**, `<origin>/products/<handle>.json` (also
      behind `/collections/x/` or a locale prefix): title, vendor (brand),
@@ -173,14 +173,14 @@ and the entries read from them or typed in.
     `?variant=` in the link, is chosen at once; with several Check's radio
     calls `POST /entries/{id}/choose {external_id}` (row locked; 409 for a
     removed or written piece; only a stored candidate can be picked), which
-    sets the store colour verbatim, the family (`closet_colors.colour_family`,
+    sets the store colour verbatim, the family (`closet.colors.colour_family`,
     blank to be asked), the price and the photo (the old held photo is
     dropped; the new one is fetched next). A size the owner typed stays
     unless the new colour lists sizes without it. Size is a select over the
     colour's sizes.
   - **One piece is one product, colour and size.** The store's own ids are
     only unique inside a product (a JSON-LD page with no sku is `c0`
-    everywhere), so `store_item_no` is `closet_resolver.item_ref`: host,
+    everywhere), so `store_item_no` is `closet.resolver.item_ref`: host,
     path and colour id, cut to 80 characters and hashed past that. A kept
     link's is its address. The "already imported" key is
     `source|item|<store_item_no>|<size>`, rebuilt **at commit** from the

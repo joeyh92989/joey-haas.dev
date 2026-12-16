@@ -13,7 +13,7 @@ from sqlalchemy import delete, select, text
 from starlette.middleware.sessions import SessionMiddleware
 
 import weather
-from closet_today_routes import create_closet_today_router
+from closet.today_routes import create_closet_today_router
 from llm import GeminiProvider, LLMError, ModelUnavailable
 from models import (
     ClosetProfile,

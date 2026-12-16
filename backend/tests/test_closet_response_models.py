@@ -6,11 +6,11 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
-from closet_looks_routes import create_closet_looks_router
-from closet_review_routes import ReviewDeps, install
-from closet_routes import create_closet_router
-from closet_today_routes import create_closet_today_router
-from closet_trips_routes import create_closet_trips_router
+from closet.looks_routes import create_closet_looks_router
+from closet.review_routes import ReviewDeps, install
+from closet.routes import create_closet_router
+from closet.today_routes import create_closet_today_router
+from closet.trips_routes import create_closet_trips_router
 from tests import test_closet_review as review
 from tests import test_closet_routes as garments
 from tests import test_closet_today as today

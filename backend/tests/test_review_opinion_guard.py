@@ -10,7 +10,7 @@ a job that kept a session across the call.
 import pytest
 from sqlalchemy import text
 
-import closet_review_routes
+from closet import review_routes as closet_review_routes
 from tests.test_closet_review import FakeProvider, client_for, opinion_for, seed
 
 pytestmark = pytest.mark.asyncio

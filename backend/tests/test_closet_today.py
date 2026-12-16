@@ -1,4 +1,4 @@
-"""Today's routes: closet_today_routes.py over the database, with a fake model."""
+"""Today's routes: closet/today_routes.py over the database, with a fake model."""
 
 import asyncio
 import io
@@ -18,12 +18,12 @@ from PIL import Image as PILImage
 from sqlalchemy import String, func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet
-import closet_rank
-import closet_tag
-import closet_today_routes
 import weather
-from closet_today_routes import create_closet_today_router
+from closet import domain as closet
+from closet import rank as closet_rank
+from closet import tag as closet_tag
+from closet import today_routes as closet_today_routes
+from closet.today_routes import create_closet_today_router
 from llm import LLMError, LLMProvider, ModelUnavailable, _quota_message
 from models import (
     ClosetProfile,
@@ -48,7 +48,7 @@ SLOTS = ["outer", "mid", "top", "bottom", "shoes"]
 
 class PlannerRouter(Protocol):
     """The planner entry points `create_closet_today_router` hangs on its router
-    for tests (closet_today_routes.py, `router.make_plan = ...`)."""
+    for tests (closet/today_routes.py, `router.make_plan = ...`)."""
 
     make_plan: Callable[..., Awaitable[Any]]
     follow_on: Callable[..., Awaitable[Any]]
@@ -765,7 +765,7 @@ async def test_the_plan_job_stops_calling_a_failing_model(sessionmaker_for_test)
 
 
 class FakeClock:
-    """Stands in for the `time` module inside closet_today_routes."""
+    """Stands in for the `time` module inside closet.today_routes."""
 
     def __init__(self, now=1000.0):
         self.now = now

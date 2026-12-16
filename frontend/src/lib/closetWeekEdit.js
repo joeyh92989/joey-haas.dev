@@ -294,7 +294,7 @@ export function planBanner(week) {
 
 // What the server's drain writes into a waiting row's note when the model
 // could not answer: an outage, or no call made. Mirrors `OUTAGE_MARKERS` and
-// `NO_CALL_NOTES` in closet_today_routes.py; keep the two in step.
+// `NO_CALL_NOTES` in closet/today_routes.py; keep the two in step.
 const OUTAGE_MARKERS = [
   'used up',
   'quota',

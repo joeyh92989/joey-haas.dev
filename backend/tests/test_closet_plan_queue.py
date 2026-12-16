@@ -12,8 +12,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet_today_routes
-from closet_today_routes import create_closet_today_router
+from closet import today_routes as closet_today_routes
+from closet.today_routes import create_closet_today_router
 from llm import LLMError
 from models import (
     ClosetDayOverride,

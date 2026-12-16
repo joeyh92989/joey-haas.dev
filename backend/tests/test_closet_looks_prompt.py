@@ -8,9 +8,9 @@ from datetime import date, timedelta
 
 import pytest
 
-import closet_today_routes
-from closet_looks_routes import liked_looks
-from closet_today_routes import create_closet_today_router
+from closet import today_routes as closet_today_routes
+from closet.looks_routes import liked_looks
+from closet.today_routes import create_closet_today_router
 from models import (
     Garment,
     GarmentCategory,

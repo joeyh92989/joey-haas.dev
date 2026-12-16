@@ -121,7 +121,7 @@
   --status-finished: #e3e6ea;
   --status-backlog: #c4c8cd;
   --status-abandoned: #a6acb3;
-  /* Garment colour families (closet_colors.FAMILIES): the swatch a piece
+  /* Garment colour families (closet.colors.FAMILIES): the swatch a piece
      without a photo or hex is drawn in. Data colours, one set for both
      themes (a navy shirt is navy in either); the swatch's --line border
      keeps black and white visible on either ground. */

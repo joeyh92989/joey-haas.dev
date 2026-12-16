@@ -22,7 +22,7 @@ A route that reads, then waits on HTTP or a model, calls `db.release_transaction
 after the call starts a new transaction, so it must re-read or lock what it depends on
 (`_replace_pending` and `import_links` do; `_create` leans on `ux_items_external`). With `expire_on_commit=False`, objects loaded before the release keep stale attributes even under `FOR UPDATE` unless re-selected with `populate_existing=True` (as `comics.routes._refresh_followed` does, with `with_for_update=True` plus `populate_existing=True`).
 A global guard backs the rule (#1100, `tests/transaction_guard_support.py`, armed by an autouse fixture in `tests/conftest.py`): any test in which an app-created session is `in_transaction()` while `httpx2.AsyncClient.send` or a `complete_json` coroutine (real or fake) runs in that task or a child of it fails, naming the call and where the session was made, even if the route swallowed the error. A fake that replaces some other whole layer can call `check_no_open_transaction(name)`. The main fakes that replace a source or client layer (Comic Vine, items sources, Open Library, link stores, image fetchers, photo decodes) call `check_no_open_transaction` too, so all 19 release sites are covered; a new fake of that kind must do the same. Opt out a unit test with `@pytest.mark.allow_open_transaction` and a comment saying why.
-`tests/test_no_transaction_across_slow_calls.py` shows the probe; `..._942.py` adds the item refresh and enrichment, comic refresh (no row lock across Comic Vine), opinion job, photo decodes, seed images and the catalogue refreshes. The six long jobs (`items.refresh_metadata_bulk`, `intake/seed_import.fetch_pending`, and in `physical_routes.py` `refresh_store`, `refresh_editions`, plus `physical_sources/resolve.resolve_batch` and `switch1_ingest.ingest_switch1`) take the router's session factory and open a short session per read or write phase; none calls `release_transaction`. `guarded(source, work)` takes no session. `fill_games` still takes a session and commits before each request. A new long job should follow the same shape: factory in, one short session per phase, none open across the outbound call. A route that decodes an upload releases first and re-locks its row after. `closet_today_routes.make_plan` reads the
+`tests/test_no_transaction_across_slow_calls.py` shows the probe; `..._942.py` adds the item refresh and enrichment, comic refresh (no row lock across Comic Vine), opinion job, photo decodes, seed images and the catalogue refreshes. The six long jobs (`items.refresh_metadata_bulk`, `intake/seed_import.fetch_pending`, and in `physical_routes.py` `refresh_store`, `refresh_editions`, plus `physical_sources/resolve.resolve_batch` and `switch1_ingest.ingest_switch1`) take the router's session factory and open a short session per read or write phase; none calls `release_transaction`. `guarded(source, work)` takes no session. `fill_games` still takes a session and commits before each request. A new long job should follow the same shape: factory in, one short session per phase, none open across the outbound call. A route that decodes an upload releases first and re-locks its row after. `closet.today_routes.make_plan` reads the
 `rank.images` setting before its commit and `store`, `_record_wore`, `pin_plan`, `swap_plan` and
 `_set_override` lock and re-read the plan row with `populate_existing=True`. `PUT` / `DELETE /days/{day}`
 take `wore_lock(day)` then `job_lock` (409 when busy, checked before and after the wait) before any
@@ -31,15 +31,15 @@ day's lock is dropped only when nobody holds or waits for it.
 
 ## Router DI convention (ADR 0012, #1107)
 
-`app.state.session_factory` is set once (`main.py`, and by hand in every test app); `core.deps.get_session` reads it. A router gets a `Deps` dataclass only for extras (provider factory, lock, clock, per-app caches), never for the session factory. It exposes a module-level `router`, a `get_deps` built on `core.deps.state_of(request, name, installer)` (a missing attribute raises an error naming the `install` call), and `install(app, deps)`, called once per app. `closet_review_routes.py` is the model. Its `opinion_job` takes the factory and uses three phases under the job lock: a short session to read, no session for the model call, a new session to write (no `release_transaction`).
+`app.state.session_factory` is set once (`main.py`, and by hand in every test app); `core.deps.get_session` reads it. A router gets a `Deps` dataclass only for extras (provider factory, lock, clock, per-app caches), never for the session factory. It exposes a module-level `router`, a `get_deps` built on `core.deps.state_of(request, name, installer)` (a missing attribute raises an error naming the `install` call), and `install(app, deps)`, called once per app. `closet/review_routes.py` is the model. Its `opinion_job` takes the factory and uses three phases under the job lock: a short session to read, no session for the model call, a new session to write (no `release_transaction`).
 
-A router that needs nothing but the session (`shelf/journal_routes.py`, `shelf/lists.py`, `submissions_admin.py`, `closet_insights_routes.py`, #1109) has no `Deps` and no `install`: a module-level `router` whose handlers take `Depends(core.deps.get_session)`, wired in `main.py` with `app.include_router(<module>.router)`. A test app sets `app.state.session_factory = factory` and includes the module's `router`.
+A router that needs nothing but the session (`shelf/journal_routes.py`, `shelf/lists.py`, `submissions_admin.py`, `closet/insights_routes.py`, #1109) has no `Deps` and no `install`: a module-level `router` whose handlers take `Depends(core.deps.get_session)`, wired in `main.py` with `app.include_router(<module>.router)`. A test app sets `app.state.session_factory = factory` and includes the module's `router`.
 
 `shelf/items_routes.py` (`ItemsDeps`: the source registry and `on_visibility_change`; `items_routes.install(app, deps)`, #1115) follows the `Deps` pattern; `shelf/picker_routes.py` is session-only (`app.include_router(picker_routes.router)`).
 
 `submissions.py` (`SubmissionsDeps`, #1110) and `analytics_routes.py` (`AnalyticsDeps`) follow the `Deps` pattern. Their per-app state (the daily caps, the token signer, the recent request ids, the shared `SummaryCache`, the rollup lock) lives on the `Deps` instance, so two apps in one process do not share it. `submissions.install(app, deps)` includes the public router. `analytics_routes.install(app, deps)` includes the admin router only; `site_stats_router` and `track_router` read the same deps and `main.py` includes them in its public block, which keeps the `/openapi.json` path order. `main.py` keeps `summary_cache = analytics_deps.cache` for `shelf/items_routes.py`'s `on_visibility_change`.
 
-`closet_today_routes.py` (`TodayDeps`, #1111) is lifted to module level: `TodayDeps` holds `provider_factory`, `judgement_factory`, the job `lock`, `today`, and `wore_locks` / `wore_users` per instance (plus a bridge-only `factory`), with a module `router`, `get_deps`, `install` and `get_session`; `make_plan` is a module function that takes deps. `create_closet_today_router` stays as a bridge: it builds a `TodayDeps`, binds it to `request.state` through a wrapper router, and exposes `make_plan`, `make_week`, `follow_on`, `plan_reserved`, `body_day`, `names_inactive`, `read_row`, `week_facts` and `facts_from`, so tests need no edits. Story 15 deletes it and moves the tests to `install`. Review lift PRs with `git diff -w`.
+`closet/today_routes.py` (`TodayDeps`, #1111) is lifted to module level: `TodayDeps` holds `provider_factory`, `judgement_factory`, the job `lock`, `today`, and `wore_locks` / `wore_users` per instance (plus a bridge-only `factory`), with a module `router`, `get_deps`, `install` and `get_session`; `make_plan` is a module function that takes deps. `create_closet_today_router` stays as a bridge: it builds a `TodayDeps`, binds it to `request.state` through a wrapper router, and exposes `make_plan`, `make_week`, `follow_on`, `plan_reserved`, `body_day`, `names_inactive`, `read_row`, `week_facts` and `facts_from`, so tests need no edits. Story 15 deletes it and moves the tests to `install`. Review lift PRs with `git diff -w`.
 
 ## Item slugs (readable URLs, #479)
 
@@ -82,7 +82,7 @@ only while its item is public. Admin routes stay keyed by id.
 
 ## Closet
 
-- **Week planner snapshot (#982).** `make_week` calls `closet_snapshot.load_snapshot`
+- **Week planner snapshot (#982).** `make_week` calls `closet.snapshot.load_snapshot`
   once (8 statements: profile, garments, wears, feedback, hours, outfits, overrides, plan
   rows) and plans every day from the `ClosetSnapshot`; a 7-day re-plan went from 122
   statements to 22. `make_plan`, `follow_on`, `_projection_before`, `_later_pinned_tops`,
@@ -99,8 +99,8 @@ only while its item is public. Admin routes stay keyed by id.
   `make_week(used=…)` hands back the snapshot's profile, which `_plan_week` ranks and
   weather-checks with. Parity with the per-day loaders is pinned by
   `tests/test_closet_snapshot.py`; the module is data access, not on the purity list.
-- **Saved looks (#835).** `closet_looks_routes.py` (CRUD: `GET`/`POST /looks`, `GET`/`PATCH`/
-  `DELETE /looks/{id}`; `create_closet_looks_router(factory)`) and `closet_looks_schemas.py`
+- **Saved looks (#835).** `closet/looks_routes.py` (CRUD: `GET`/`POST /looks`, `GET`/`PATCH`/
+  `DELETE /looks/{id}`; `create_closet_looks_router(factory)`) and `closet/looks_schemas.py`
   (loose write bodies so every refusal is a plain-message 422) over `Look` and `LookGarment`
   (migration 0044; one piece per slot, a hard garment delete cascades the slot). Reads take a
   constant number of statements. A look piece is `available` when active and still in its
@@ -108,7 +108,7 @@ only while its item is public. Admin routes stay keyed by id.
   present. `in_wash` (hamper or `derived_dirty`) is shown, never blocking. `POST/PATCH` read
   the chosen garments `FOR SHARE ORDER BY id`; `PATCH`/`DELETE` read the look `FOR UPDATE`;
   an `IntegrityError` at commit is a 422 "A piece of that look is gone". **Apply** is
-  `POST /plans/{day}/look {look_id}` in `closet_today_routes.py` beside `swap_plan` (same
+  `POST /plans/{day}/look {look_id}` in `closet/today_routes.py` beside `swap_plan` (same
   `job_lock`, day window, 404/409). Lock order: plan row `FOR UPDATE`, then the look
   `FOR UPDATE`, then its garments `FOR SHARE ORDER BY id`. 422s name the slot: a lost core
   slot, not active, changed category, turned down for that day, in the wash (the plan's own
@@ -118,8 +118,8 @@ only while its item is public. Admin routes stay keyed by id.
   sets `look.last_applied_on`, and runs `follow_on`. `lead.look_id` is a hint: `swap_plan`
   pops it when a piece changes and swapping back does not restore it, and it can dangle after
   the look is deleted; consumers must tolerate both. A look's occasion and bike are tags, not limits.
-  **In the ranking prompt (#837):** `closet_looks_routes.liked_looks(session, occasion, excluded)` hands
-  `closet_rank.build_prompt(looks=…)` the garment names of up to `closet_rank.LOOKS_CAP` (3) looks tagged
+  **In the ranking prompt (#837):** `closet.looks_routes.liked_looks(session, occasion, excluded)` hands
+  `closet.rank.build_prompt(looks=…)` the garment names of up to `closet.rank.LOOKS_CAP` (3) looks tagged
   with the request's occasion (untagged looks match none; bike ignored), `last_applied_on` desc nulls last,
   then `created_at` desc. A look with any inactive, re-categorised or turned-down piece (`excluded` also covers tops reserved for later pinned days; a locked piece is not
   counted as turned down) is left out whole
@@ -149,16 +149,16 @@ only while its item is public. Admin routes stay keyed by id.
   wrote can linger until the next `follow_on` or week job. A stale (laundry) day that repeats
   a backfilled piece is left alone, as `follow_on` always does.
 - **Review's flags are data; the model only comments.** The cull is
-  `closet.flags_for` / `closet.deck` (pure): unworn, condition, rare,
+  `closet.domain.flags_for` / `closet.domain.deck` (pure): unworn, condition, rare,
   duplicate, and out of season only while a season turn is open, each
-  with the sentence the card shows. `closet_opinion.py` (pure, in
+  with the sentence the card shows. `closet/opinion.py` (pure, in
   `test_physical_imports.py`'s purity list) is a second pass over the deck:
   the model answers with card numbers, so an opinion attaches only to a
   piece already flagged and never adds one. It is shown last, labelled
   "Opinion:". A failed Sunday run keeps last week's `opinion.batch` and
   writes the reason to `opinion.last_run` (the Jobs page's Closet opinions
   row reads it through `GET /api/closet/status`).
-- **Review writes go through `closet_review_routes.py`**: one
+- **Review writes go through `closet/review_routes.py`**: one
   `garment_decisions` row per outcome, and one level of undo under
   `closet_settings["review.undo"]` that puts back exactly what the last
   write changed. A stale token gets a 409 whose `detail` the page shows
@@ -172,8 +172,8 @@ only while its item is public. Admin routes stay keyed by id.
   and Untagged.
 - **A garment can be a real product (epic #392).** `garments.color_name` is
   the store's own wording, verbatim; `primary_color` stays the plain colour
-  family that filters and `closet.duplicate_clusters` key on, derived from
-  the store name by `closet_colors.colour_family` (pure keyword table, no
+  family that filters and `closet.domain.duplicate_clusters` key on, derived from
+  the store name by `closet.colors.colour_family` (pure keyword table, no
   model; no match leaves it empty and Check asks). `color_source`
   (`vendor`, `manual`, `model`) says who set the colour: a hand edit sets
   `manual` only when the colour actually changed, and the tag job keeps a
@@ -183,8 +183,8 @@ only while its item is public. Admin routes stay keyed by id.
   snapshot of the parsed product, `fetched_at`); `size` is per garment and
   wins over the profile size on the Sell checklist.
 - **Formality and graphic re-tag** (#548, #550): `garments.tag_scale` is the formality scale a
-  piece was tagged on; `closet_tag.SCALE_VERSION` is the current one. To start a
-  re-tag after changing the formality anchors in `closet_tag.INSTRUCTIONS`, raise
+  piece was tagged on; `closet.tag.SCALE_VERSION` is the current one. To start a
+  re-tag after changing the formality anchors in `closet.tag.INSTRUCTIONS`, raise
   `SCALE_VERSION`: the nightly tag job (never Tag now), once nothing is untagged,
   re-tags `formality` and `graphic` (scale 3; graphic on tops only) on
   `tag_source = model`, `active`/`packed` pieces below it. A top whose graphic
@@ -192,18 +192,18 @@ only while its item is public. Admin routes stay keyed by id.
   `retag_remaining` in `tag.last_run`. A fill queue (#549) runs before it:
   `manual` pieces missing warmth or formality, and `manual` tops with a NULL
   `graphic`, get just those (COALESCE, `tag_source` stays `manual`); progress
-  is `filled` / `fill_remaining`. `closet.score` takes `WEIGHTS["graphic"]`
+  is `filled` / `fill_remaining`. `closet.domain.score` takes `WEIGHTS["graphic"]`
   (4.0) off a graphic top for the office only; `is_tagged` ignores graphic.
 - **Piece feedback** (#551, `garment_feedback`, migration `0033`): the owner turns a
   piece down for a day (`not_today`, `too_cold`, `too_warm`: that day, every occasion)
   or for an occasion until removed (`never_for_occasion`). The day is the owner's
-  (`owner_today()`) unless the body names one. `closet_today_routes.feedback_in_force`
+  (`owner_today()`) unless the body names one. `closet.today_routes.feedback_in_force`
   reads the rows; `make_plan` (so `POST /plan`, the nightly job and Match this) and
   `GET /candidates` pass them as `Request.excluded`, which `slot_pool` drops outside the
   relaxation loop (never relaxed, `slot_fallback` included). **A lock wins**: a locked
   piece stays, and the prompt does not call it turned down. Adding feedback rewrites no
   stored plan; the client re-plans. The ranking prompt gets "Turned down for this day:
-  name (too warm); never for office: name." (`closet_rank.turned_down_line`, at most 8,
+  name (too warm); never for office: name." (`closet.rank.turned_down_line`, at most 8,
   newest first). `GET /garments` adds `temperature_flags` (too cold / too warm counts
   over 60 days) for the Closet page's "Check warmth" button; no tag is ever edited by
   feedback. A stored plan naming a piece turned down for its day and occasion (the lock
@@ -213,10 +213,10 @@ only while its item is public. Admin routes stay keyed by id.
   rows also carry `name`, `slot`, `primary_color` and `primary_hex` (`FeedbackRowOut`) for the
   never-rules panel on Today. POST takes a `day` of today to 14 days ahead (`OVERRIDE_DAYS_AHEAD`). Outfit-level Not
   this (`outfits.not_this`) is unchanged.
-- **Laundry routes** (#830, `closet_routes.py`, admin-only, none a job route). `POST` / `DELETE
+- **Laundry routes** (#830, `closet/routes.py`, admin-only, none a job route). `POST` / `DELETE
   /garments/{id}/hamper` set (keeps an earlier time) and clear `in_hamper_since`; 404 unknown,
   409 unless the piece is `active` or `packed`. `POST /laundry` locks the hamper rows, clears
-  them, sets `last_washed_on` to `owner_today()` (read from `closet_routes` at call time; Today and
+  them, sets `last_washed_on` to `owner_today()` (read from `closet.routes` at call time; Today and
   Review take `today` through their router factories) and answers `{ids, washed_on, token}`;
   only active and packed pieces are washed; an empty hamper changes nothing and answers `token: null` (no Undo to offer). Both routes take
   one advisory lock first, then garments by id, so they cannot deadlock.
@@ -229,7 +229,7 @@ only while its item is public. Admin routes stay keyed by id.
   **Thresholds (#832, migration `0039`):** `closet_profile.wears_before_wash` (JSONB keyed by
   category, default `{}`; `GET`/`PATCH /profile` validate known categories and whole numbers
   1..30, null drops a key, a missing key is no threshold). Dirty is **derived at read time and
-  never stored**: `closet_routes.derived_dirty(session, rows)` (one profile read, one grouped
+  never stored**: `closet.routes.derived_dirty(session, rows)` (one profile read, one grouped
   `wears` query) answers the active or packed pieces whose wears dated strictly after
   `last_washed_on` (all wears while it is NULL; a wear on the wash day counts as washed) have
   reached the category's threshold. A derived piece counts as in the hamper wherever the
@@ -246,11 +246,11 @@ only while its item is public. Admin routes stay keyed by id.
   of a piece is `paid`, else the linked product's price (`garment_products.price`, unchanged),
   else unpriced. `GarmentFields` takes `paid` (0 to 999999.99, two decimals, null clears;
   422 otherwise) and `GarmentOut` carries `paid` and `product_price`, both decimal strings
-  ("12.50") or null. `closet_routes.product_prices(session, ids)` loads the product prices in
+  ("12.50") or null. `closet.routes.product_prices(session, ids)` loads the product prices in
   one query; `GET /garments`, `_one_out` and `GET /review` use it, so the other
   `garment_out` callers (create, upload, Today) leave `product_price` null. Both fields are
   admin-only: no public serializer carries them.
-- **Fit check** (#842, `closet_fitcheck_routes.py`, `closet_fitcheck_schemas.py`): admin-only
+- **Fit check** (#842, `closet/fitcheck_routes.py`, `closet/fitcheck_schemas.py`): admin-only
   `POST /api/closet/fit-check {url, colour?}`, "does this go with what I own", writes nothing
   (no garment, product, intake entry or plan). 503 before any network call when no
   `provider_factory` is passed or it raises `LLMError`; 422 for a bad body (`url` stripped, 1..2000
@@ -259,27 +259,27 @@ only while its item is public. Admin routes stay keyed by id.
   its sentence with the intake tail cut) or `no_photo` (no image for the colour, fetch or decode
   failed, the tag call failed or was unusable, or the tag left warmth or formality null: never
   guessed). The provider is built first, `release_transaction` runs before `resolve`,
-  `fetch_image` (the guard above) and the one-photo `closet_tag` call, and the closet is read
+  `fetch_image` (the guard above) and the one-photo `closet.tag` call, and the closet is read
   only after, ending in an empty `session.commit()` (probe in
   `test_no_transaction_across_slow_calls.py`). The store's title and colour name win over
-  the model's (`store_piece`; the family from `closet_colors.colour_family` when it maps).
+  the model's (`store_piece`; the family from `closet.colors.colour_family` when it maps).
   The weather is a typed dry read in the middle of the piece's warmth band (`BAND_MIDDLE`),
   and the day is a neutral one: hamper pieces count, `repeat_top_days=0`, no recent outfits,
   only standing `never_for_occasion` feedback excludes (`standing_never`). Occasions are the
-  week's, most frequent first, kept when `closet.fits_occasion`, at most 3 (none: `fits`
-  `[]` and a message). Per occasion, `pairs` is the uncapped `closet.slot_pool` size (with
+  week's, most frequent first, kept when `closet.domain.fits_occasion`, at most 3 (none: `fits`
+  `[]` and a message). Per occasion, `pairs` is the uncapped `closet.domain.slot_pool` size (with
   its relax steps) for each core slot but the piece's own, never a product of pool sizes;
-  `outfits` (up to 3, from `closet.candidates` and `closet.template`) is `[]` when any slot
+  `outfits` (up to 3, from `closet.domain.candidates` and `closet.domain.template`) is `[]` when any slot
   pairs with 0 and drops any outfit missing a core slot; the reason is "Built around the
-  <name>." `closet_today_routes.py` is untouched: its module-level helpers (`load_pieces`,
+  <name>." `closet/today_routes.py` is untouched: its module-level helpers (`load_pieces`,
   `_transient`, `_outfit_out`, `TRANSIENT_ID`) are imported as they are, and since its
-  `make_plan` is a closure the rule-only plan is assembled here from `closet.py`.
+  `make_plan` is a closure the rule-only plan is assembled here from `closet/domain.py`.
   Load limits: at most `MAX_IN_FLIGHT` (2) fit-checks run per router, a third is a 429
   ("A fit check is already running; try again in a moment") checked before any network
   call; the photo decode runs behind a module-level `Semaphore(1)` (one at a time); the
   store's photo above `REMOTE_MAX_PIXELS` (16 MP, `make_thumbnail(max_pixels=)`) is refused
   from its header and is `no_photo`. `photo` (required, nullable) is the photo it read: the 400px
-  thumbnail shrunk with `closet_images.resize_webp` to `FIT_PHOTO_EDGE` (240px), sent as a
+  thumbnail shrunk with `closet.images.resize_webp` to `FIT_PHOTO_EDGE` (240px), sent as a
   `data:image/webp;base64,` URL only when at most `FIT_PHOTO_MAX_BYTES` (24,000; else null and an
   info log), because the policy's `img-src` (report-only today) allows `data:` but not store hosts. It is set on `read`
   and on a `no_photo` whose decode worked (tag failed); null on `refused`, fetch or decode
@@ -289,7 +289,7 @@ only while its item is public. Admin routes stay keyed by id.
   resolver's sentence about the owner's own link, kept as it is.
   Overlap and gap (#843), both `null` on `refused` and `no_photo`. `overlap`: the active pieces
   `load_pieces` already loaded (hamper ones count: owned is owned) whose
-  `closet.duplicate_key(category, primary_color, formality)` equals the transient piece's (the
+  `closet.domain.duplicate_key(category, primary_color, formality)` equals the transient piece's (the
   key the cull's `duplicate_clusters` shares: colour stripped and lower-cased, None when any part
   is missing, so no colour is `{key: null, count: 0, warn: false, pieces: []}`, never a guess);
   the answer's `key` is built from the tuple ("navy", not "Navy"); `warn` from `OVERLAP_WARN`
@@ -298,24 +298,24 @@ only while its item is public. Admin routes stay keyed by id.
   `read_gaps(session, day, limit=None, profile=profile)` (the Gap Finder query, every group not
   the top 10, the route's own `day` and loaded profile, made before the final `commit()`).
   `gap_bands(slot, warmth)` sweeps every morning low -20..110 with high = low + each whole-degree
-  Denver `closet.NORMALS` daily swing (`GAP_SWINGS`, 26..31: a gap row is keyed by its low, and
+  Denver `closet.domain.NORMALS` daily swing (`GAP_SWINGS`, 26..31: a gap row is keyed by its low, and
   `top` / `bottom` read the high / the average), and keeps the `band_for` bands where the picker
-  asks for the slot (`closet.layer_slots` for `outer` / `mid`) at that warmth
-  (`closet.targets`); `accessory` is `[]` (no gap names it); a light outer (warmth 1-3) is never asked for, so it answers no gap.
+  asks for the slot (`closet.domain.layer_slots` for `outer` / `mid`) at that warmth
+  (`closet.domain.targets`); `accessory` is `[]` (no gap names it); a light outer (warmth 1-3) is never asked for, so it answers no gap.
   Bands come coldest first (under 35, 35-49, 50-61, 62+). If the gap read raises, the route
   logs a warning and answers `gap: null`; the rest of the answer and the commit stand. A row
   matches when its slot is the piece's category, its band is one of
-  those and `count >= GAP_RECURRING` (2). `fills` per match is `closet.fits_occasion(piece,
+  those and `count >= GAP_RECURRING` (2). `fills` per match is `closet.domain.fits_occasion(piece,
   row.occasion)` (an override or a fourth weekly occasion judged on its own) and the piece not
-  `closet.clearly_out_of_season` at the band's warmest low (shorts and linen in a cold band); the top-level
+  `closet.domain.clearly_out_of_season` at the band's warmest low (shorts and linen in a cold band); the top-level
   `fills` is any match's. `top_stage` is the insights shape or null (no rule cut anything).
   Matches are ordered by count desc, occasion, band.
-- **Trip capsule solver** (#845, `closet_trip.py`, pure, in `PURE_MODULES`):
+- **Trip capsule solver** (#845, `closet/trip.py`, pure, in `PURE_MODULES`):
   `plan_trip(pieces, days, laundry_every=None)` returns a `TripPlan` (capsule of `CapsuleItem`s
   with the days each covers, a `DayPlan` per day, and `gaps` as `(day, slot)` pairs). Inputs
   are neutral (D4): each piece loses `last_worn`, `wears_30` and `in_hamper`, transient pieces
   are dropped, and each day is a `Request` with repeat rules off plus a typed `WeatherRead`, so
-  home history cannot change a trip. Pools come from `closet.slot_pool` and are ranked as
+  home history cannot change a trip. Pools come from `closet.domain.slot_pool` and are ranked as
   `candidates` ranks them (a test pins the parity). The cover slots pass `min_pool=1` (#1143): a
   strict pool is used as is and only an empty one relaxes, only until it holds a piece (the first relax step that adds one), so a piece cannot win
   a day it fits only after relaxation; tops keep relax-to-`MIN_POOL`. Bottom, shoes, mid and
@@ -326,7 +326,7 @@ only while its item is public. Admin routes stay keyed by id.
   fills on a day is a named gap; other days still plan. `day_pool(pieces, day, slot)` is one day's
   ranked pool for a slot (what a swap may choose from; `ValueError` for a slot the day lacks).
   Deterministic, writes nothing, never touches `make_plan`, the stores or `garments.status`.
-- **Saved trips** (#846, `closet_trips_routes.py`, `closet_trips_schemas.py`, migration 0046
+- **Saved trips** (#846, `closet/trips_routes.py`, `closet/trips_schemas.py`, migration 0046
   `closet_trips`, no FKs): admin-only `/api/closet/trips` (list, create, get, patch, delete),
   `POST /{id}/plan`, `PUT /{id}/swaps`, `GET /{id}/pool?day=&slot=` (#847: the ranked `day_pool` the swap
   validates against, `[{id, name, image, primary_hex, available}]`), `PUT /{id}/checked`; bodies are loose, every refusal a plain
@@ -343,7 +343,7 @@ only while its item is public. Admin routes stay keyed by id.
   touched. D4: the routes write only `closet_trips`, never import `make_plan`, `store`,
   `make_week` or Review, and never set `garments.status`, so nothing becomes `packed`
   (`tests/test_closet_trips_d4.py` pins it).
-- **Insights** (#839, `closet_insights_routes.py`, `closet_insights_schemas.py`): admin-only
+- **Insights** (#839, `closet/insights_routes.py`, `closet/insights_schemas.py`): admin-only
   `GET /api/closet/insights?window=30|90` (any other value 422), read-only, no model call.
   Active means `status = active` (`packed` is out, as `counts` keeps it apart). Price is
   `coalesce(garments.paid, garment_products.price)`. Cost per wear (all-time wears, top 5
@@ -353,14 +353,14 @@ only while its item is public. Admin routes stay keyed by id.
   selects the last 90 days of `outfit_plans` and walks the bodies in Python: a plan with no
   `funnel` or no real `weather.forecast` (pre-#553, NORMALS) is `plans_skipped`; each short,
   non-fixed slot is one gap keyed (slot, occasion, `band_for(weather.low)`), the bands built
-  from `closet.LAYER_RULES`. A `Stage.count` is the pieces left, so a rule's cut is the count
+  from `closet.domain.LAYER_RULES`. A `Stage.count` is the pieces left, so a rule's cut is the count
   before it (the slot's `total` for the first) minus its own; `top_stage` is the rule with
   the largest cut summed over the group's gaps (`removed` is the per-gap average; ties go to
-  the rule earlier in `closet.RULES`). A bike plan is banded by `low - BIKE_CHILL`, the
+  the rule earlier in `closet.domain.RULES`). A bike plan is banded by `low - BIKE_CHILL`, the
   morning the picker used. A body that is not shaped as `funnel_out` writes it (`parse_plan`)
   counts in `plans_skipped`, never a 500. Least worn ties go to the piece owned longest.
-  Tests freeze `closet_routes.owner_today` (defined in `core/clocks.py`, re-exported there), which the route reads at call time.
-- **Funnel** (#553): `closet.RULES` is the one ordered table; `eligible`, `slot_pool` and
+  Tests freeze `closet.routes.owner_today` (defined in `core/clocks.py`, re-exported there), which the route reads at call time.
+- **Funnel** (#553): `closet.domain.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
   from `funnel_out`, per slot: `total`, `stages` in order with their counts and numbers,
   `relaxed` steps, `pool`, `short` and `fixed` (`lock` or `photo`, in which case the slot
@@ -375,7 +375,7 @@ only while its item is public. Admin routes stay keyed by id.
   override. `effective()` is the only way to pick a day's occasion and bike (every
   former `defaults_for` caller uses it). `make_week` plans rule picks only (no model
   call), in order, each day seeing the earlier planned days as projected wears
-  (`closet.with_projection`); the seed reads today-on unworn rows. Worn days and past
+  (`closet.domain.with_projection`); the seed reads today-on unworn rows. Worn days and past
   wears come from `wears` (`worn_history`) and are never projected. Kept pinned and
   worn rows keep their garments; only their repeat notes are rewritten. The projection
   holds planned or pinned days (rows seeded from today on and those the run makes or
@@ -499,14 +499,14 @@ only while its item is public. Admin routes stay keyed by id.
   `JOB_MODEL_BUDGET_S` is gone. `GET /today` answers
   `queue_state` and `queue_note`, `plan_budget` is on the profile; Today shows the
   waiting and failed lines and the Jobs row says "N plans waiting".
-- **Garment photos are 800px** (`closet_images.GARMENT_LONG_EDGE`; shelf and
+- **Garment photos are 800px** (`closet.images.GARMENT_LONG_EDGE`; shelf and
   Match-this photos stay 400). `GET /api/closet/garments/{id}/image?size=thumb`
   makes the 400px rendition on read, with its own ETag; older garments stay
   at 400 until re-uploaded.
 - **Ways into the closet that carry a product**, all through the intake
   sitting and Check, none making a model call: the **seed file**
   (`intake/seed_file.py`, `seed_import.py`; CSV columns in
-  `intake/README.md`) and **pasted links** (`closet_resolver.py`: Shopify
+  `intake/README.md`) and **pasted links** (`closet/resolver.py`: Shopify
   per-product JSON, then JSON-LD `Product`/`ProductGroup`, then kept as
   typed; a candidate is a colour, not a variant; a product with no colour
   option takes its colour from a `color_` tag, else the title's ` | ` or ` - `
@@ -526,7 +526,7 @@ only while its item is public. Admin routes stay keyed by id.
   `tests/test_safe_http.py`, one per protection). It is reached two ways, each keeping only
   its policy: `seed_image.fetch_image` for photos (https on
   443, no userinfo, redirects followed by hand and re-checked, total deadline, no
-  compression, byte cap; `ImageFetchError`) and `closet_resolver`'s own `check_url` /
+  compression, byte cap; `ImageFetchError`) and `closet.resolver`'s own `check_url` /
   `Fetcher` for product pages (`LinkError` instead of `ImageFetchError`; same site only,
   robots per hop). Both parse once with
   `core.safe_http.parse_https_url` (`httpx2.URL`; backslash and control characters refused),
@@ -538,7 +538,7 @@ only while its item is public. Admin routes stay keyed by id.
   connection to the checked IP was rejected (it needs a custom transport for SNI and
   Host); DNS rebinding is an accepted limit (admin-only routes, third-party pages and
   images decoded as images only).
-- **On an existing garment** (`closet_product.py`): `POST
+- **On an existing garment** (`closet/product.py`): `POST
   /garments/{id}/photo` adds or replaces the photo and touches no field;
   `POST /garments/{id}/product` reads a link and writes nothing; `PATCH
   /garments/{id}/product` (PATCH by convention; CORS allows PUT since #638) re-resolves the
@@ -547,10 +547,10 @@ only while its item is public. Admin routes stay keyed by id.
   brand is kept unless its `replace_*` flag is sent, and an existing photo is
   never overwritten. The network work runs first and the write runs after a
   `FOR UPDATE` on the garment.
-- **Ranking can send thumbnails** (`closet_rank.image_picks`, at most 4 per
+- **Ranking can send thumbnails** (`closet.rank.image_picks`, at most 4 per
   slot, under the 20 MB payload ceiling, each tied to its garment number), but
   only while `closet_settings["rank.images"]` is the JSON boolean `{"enabled": true}`
-  (`closet_routes.rank_images_enabled` reads it for the plan and the profile).
+  (`closet.routes.rank_images_enabled` reads it for the plan and the profile).
   It is off until Joey switches it on from the Profile checkbox
   (`rank_images` on `GET`/`PATCH /profile`, #555). A plan ranked from photos
   records `photos: {sent, without}` in its body, null otherwise (and on older
@@ -1413,11 +1413,11 @@ only while its item is public. Admin routes stay keyed by id.
   (Sunday evenings in Denver), then resolve (up to 5 rounds), then Radar,
   then Discover (Sunday evenings),
   then the Closet's Review opinion (`POST /api/closet/jobs/opinion`, Sunday
-  evenings, or any night started by hand with `closet_opinion`), then the
+  evenings, or any night started by hand with `closet.opinion`), then the
   page-view rollup, then the snapshot compare and the deploy hook.
   The forecast job (`POST /api/weather/refresh`, `weather_routes.py`, summary in
   `closet_settings["weather.last_run"]`) runs first, every night.
-  The week job (`closet_today_routes.py`, `closet_week.py`): the rule week
+  The week job (`closet/today_routes.py`, `closet/week.py`): the rule week
   (`make_week`, mode `fill`: pinned, worn and valid stored days are kept), then
   one call through `llm.build_judgement_provider` (the `judgement_factory` of
   the closet today router; Gemini alone, its own 242 s budget) for the days

@@ -3,7 +3,7 @@
 Pure: no FastAPI or database (tests/test_physical_imports.py holds it to
 that). Discover's pattern (`discover.py`), applied to clothes:
 
-- **Indices, never names.** Every candidate `closet.candidates` kept is
+- **Indices, never names.** Every candidate `closet.domain.candidates` kept is
   numbered once across the slots; the model answers with those numbers,
   so it can never name a garment the owner does not have. A number out of
   range, a second piece for a slot already filled, or a piece for the
@@ -17,7 +17,7 @@ that). Discover's pattern (`discover.py`), applied to clothes:
   labels with a count (`summarise_not_this`).
 - **A partial answer tops up.** A slot the model left empty takes that
   slot's best candidate; fewer than three good outfits are filled from
-  `closet.template`. No good outfit at all is the template plan with a
+  `closet.domain.template`. No good outfit at all is the template plan with a
   note (`outcome`), so Today never blocks on the model.
 
 Spec and plan: docs/planning/2026-11-09-outfit-design.md (PR C, task 13).
@@ -31,8 +31,8 @@ from collections.abc import Set as AbstractSet
 from datetime import date
 from typing import Any
 
-import closet
-from closet import Candidates, Outfit, Piece, Request, WeatherRead
+from closet import domain as closet
+from closet.domain import Candidates, Outfit, Piece, Request, WeatherRead
 
 MAX_REASON = 300
 NOT_THIS_RECENT = 5
@@ -167,7 +167,7 @@ def looks_line(looks: Iterable[Sequence[str]]) -> str | None:
     """The prompt's line for saved looks the owner liked (#837): each look is
     its garments' names (not shortlist numbers: a look may use pieces outside
     the shortlist), already filtered and ordered by the caller
-    (`closet_looks_routes.liked_looks`). At most `LOOKS_CAP`; a look with no
+    (`closet.looks_routes.liked_looks`). At most `LOOKS_CAP`; a look with no
     names is not a look. None when nothing is left."""
     shown = [
         " + ".join(" ".join(name.split()) for name in names) for names in looks if names

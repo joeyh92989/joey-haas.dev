@@ -1,12 +1,12 @@
-"""closet_rank.py: the prompt, the indices and the top-up."""
+"""closet/rank.py: the prompt, the indices and the top-up."""
 
 from datetime import date, timedelta
 
 import pytest
 
-import closet
-import closet_rank
-from closet import Piece, Request
+from closet import domain as closet
+from closet import rank as closet_rank
+from closet.domain import Piece, Request
 
 DAY = date(2026, 11, 10)
 READ = closet.WeatherRead(66, 78, wet=False, snow=False, forecast=True)

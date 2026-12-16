@@ -1,4 +1,4 @@
-"""Review's routes: closet_review_routes.py over the database, with a fake model."""
+"""Review's routes: closet/review_routes.py over the database, with a fake model."""
 
 import asyncio
 import uuid
@@ -12,9 +12,9 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet_review_routes
-from closet_review_routes import ReviewDeps, install
-from closet_today_routes import load_pieces
+from closet import review_routes as closet_review_routes
+from closet.review_routes import ReviewDeps, install
+from closet.today_routes import load_pieces
 from llm import LLMError, LLMProvider, _quota_message
 from models import (
     ClosetProfile,

@@ -1,4 +1,4 @@
-"""Garment tagging: closet_tag.py (pure) and the tag routes in closet_routes.py."""
+"""Garment tagging: closet/tag.py (pure) and the tag routes in closet/routes.py."""
 
 import ast
 import asyncio
@@ -15,9 +15,9 @@ from PIL import Image as PILImage
 from sqlalchemy import String, select
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet_tag
-from closet_routes import create_closet_router
-from closet_tag import BATCH_SIZE, TAG_SCHEMA, TagBatchError, build_prompt, validate
+from closet import tag as closet_tag
+from closet.routes import create_closet_router
+from closet.tag import BATCH_SIZE, TAG_SCHEMA, TagBatchError, build_prompt, validate
 from llm import LLMError, LLMProvider, _quota_message, to_gemini_schema
 from models import (
     ClosetProfile,
@@ -153,7 +153,7 @@ def test_the_schema_converts_for_gemini():
 
 
 def test_the_module_stays_pure():
-    tree = ast.parse((BACKEND / "closet_tag.py").read_text())
+    tree = ast.parse((BACKEND / "closet/tag.py").read_text())
     imported = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

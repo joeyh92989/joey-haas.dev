@@ -11,7 +11,7 @@ import httpx2
 import pytest
 
 import http_pool
-from closet_resolver import Fetcher
+from closet.resolver import Fetcher
 from core import safe_http
 from core.safe_http import (
     SafeHttpError,

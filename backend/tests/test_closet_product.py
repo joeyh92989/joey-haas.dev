@@ -1,8 +1,8 @@
-"""Attaching a product to an existing garment (#399, closet_product.py).
+"""Attaching a product to an existing garment (#399, closet/product.py).
 
 The store answers are the recorded Marine Layer and Duer fixtures plus the
 SYNTHETIC two-colour product, read by the real parsers; only the network
-(`closet_product.resolve` and the photo fetch) is replaced."""
+(`closet.product.resolve` and the photo fetch) is replaced."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-import closet_product
-import closet_resolver as cr
+import closet.resolver as cr
+from closet import product as closet_product
 from intake.seed_image import ImageFetchError
 from models import (
     Garment,

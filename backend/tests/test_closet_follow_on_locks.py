@@ -9,10 +9,10 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-import closet
-import closet_today_routes
-from closet_routes import load_profile, profile_out
-from closet_today_routes import create_closet_today_router
+from closet import domain as closet
+from closet import today_routes as closet_today_routes
+from closet.routes import load_profile, profile_out
+from closet.today_routes import create_closet_today_router
 from models import OutfitPlan, OutfitPlanState
 from tests.test_closet_snapshot import wear_it
 from tests.test_closet_today import DAY

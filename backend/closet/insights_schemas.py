@@ -1,4 +1,4 @@
-"""Response bodies of `GET /api/closet/insights` (`closet_insights_routes.py`).
+"""Response bodies of `GET /api/closet/insights` (`closet/insights_routes.py`).
 
 Money is a `Decimal` with two places, which JSON carries as a string ("12.50"),
 as `GarmentOut.paid` does."""

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from closet_routes import GarmentFields
+from closet.routes import GarmentFields
 from intake.kinds import FieldSpec, Kind, register, select
 from models import GarmentCategory, IntakeArea
 

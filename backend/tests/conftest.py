@@ -138,7 +138,7 @@ def _guard_photo_decodes(monkeypatch):
     transaction through (#942). No test fakes it (the real decode runs), so the
     #645 guard is wired in here: every `convert_upload` caller, closet and
     intake, checks before the decode starts."""
-    import closet_routes
+    from closet import routes as closet_routes
     from intake import routes as intake_routes
 
     real = closet_routes.convert_upload

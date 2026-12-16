@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-import closet
 import weather
-from closet_today_routes import NOTHING_TO_WEAR, WHATIF_AHEAD
+from closet import domain as closet
+from closet.today_routes import NOTHING_TO_WEAR, WHATIF_AHEAD
 from models import (
     ClosetDayOverride,
     ClosetProfile,
