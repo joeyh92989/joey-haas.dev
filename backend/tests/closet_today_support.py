@@ -37,3 +37,12 @@ def install_today(app: FastAPI, factory: Any, **kw: Any) -> TodayDeps:
     deps = today_deps(**kw)
     today_routes.install(app, deps)
     return deps
+
+
+def patch_job_clock(monkeypatch: Any, clock: Any) -> None:
+    """Replace the `time` the nightly job reads: `jobs` sets the run's deadline
+    from it and `plan` measures what is left of it, so both are patched."""
+    from closet.today import jobs, plan
+
+    monkeypatch.setattr(jobs, "time", clock)
+    monkeypatch.setattr(plan, "time", clock)
