@@ -29,7 +29,7 @@ from closet_review_routes import create_closet_review_router
 from closet_routes import create_closet_router
 from closet_today_routes import create_closet_today_router
 from closet_trips_routes import create_closet_trips_router
-from comics_routes import create_comics_router
+from comics.routes import create_comics_router
 from config import allowed_origins, configure_logging, load_config
 from db import create_engine_and_sessionmaker, engine_lifespan
 from e2e_login import mount_e2e_login

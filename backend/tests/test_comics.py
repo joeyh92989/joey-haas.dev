@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from comics import (
+from comics.domain import (
     ComicSeries,
     Issue,
     RangeError,
@@ -545,7 +545,7 @@ BOOK = {"kind": "TPB", "label": "Book 1", "from": 3, "to": 4}
 
 @pytest.mark.parametrize("state", ["owned", "read", "missing"])
 def test_range_mark_matches_tapping_each_number(state):
-    from comics import MarkRefused, plan_mark, plan_mark_range
+    from comics.domain import MarkRefused, plan_mark, plan_mark_range
 
     owned, skipped, reads = "1,5–6", "2,9", {1, 3, 5}
     try:
@@ -565,7 +565,7 @@ def test_range_mark_matches_tapping_each_number(state):
 
 
 def test_range_mark_without_a_volume_matches_tapping_each_number():
-    from comics import plan_mark, plan_mark_range
+    from comics.domain import plan_mark, plan_mark_range
 
     owned, skipped, reads = "1,5–6", "2,9", {1, 3, 5}
     for each in range(2, 8):
@@ -581,7 +581,7 @@ def test_range_mark_without_a_volume_matches_tapping_each_number():
 
 
 def test_range_mark_parses_the_text_once_not_per_number(monkeypatch):
-    import comics
+    from comics import domain as comics
 
     calls = []
     real = comics.parse_ranges
@@ -595,7 +595,7 @@ def test_range_mark_parses_the_text_once_not_per_number(monkeypatch):
 
 
 def test_range_mark_missing_is_refused_where_a_volume_holds_a_number():
-    from comics import MarkRefused, plan_mark_range
+    from comics.domain import MarkRefused, plan_mark_range
 
     with pytest.raises(MarkRefused, match="Book 1"):
         plan_mark_range(None, None, [BOOK], set(), 1, 6, "missing")

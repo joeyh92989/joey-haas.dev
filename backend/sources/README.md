@@ -241,7 +241,7 @@ fakes of the HTTP client and say so.
 
 ### Metron — `METRON_TOKEN`, a trade's contents (#337)
 
-`sources/metron.py` (client, reprint reader) and `comic_metron.py` (the search
+`sources/metron.py` (client, reprint reader) and `comics/metron.py` (the search
 and ranking). **Not a `SourceAdapter`**: it answers "which issues does this
 trade collect" for the volume page's Find contents button, not "find a title".
 Design: `docs/planning/2026-11-18-metron-contents-design.md`. Auth is
@@ -255,8 +255,8 @@ Confirmed live (2026-11-18, real fixtures `tests/fixtures/metron_*.json`):
 
 - `GET /api/issue/?series_name=Saga&number=1` matches the name as a
   **substring**: 34 rows, alphabetical, "Clone Saga" first and the Saga trade
-  24th. So `comic_metron.pick_rows` keeps only rows whose series name equals the
-  title (`comic_contents.normalize_name`), trade-labelled rows first, at most 5
+  24th. So `comics.metron.pick_rows` keeps only rows whose series name equals the
+  title (`comics.contents.normalize_name`), trade-labelled rows first, at most 5
   detail calls. There is **no ISBN filter**, so the ISBN is a match check only.
 - `GET /api/issue/{id}/` has `isbn`, `title`, `page`, `resource_url`,
   `series.series_type.name` and `reprints`. **On a trade `reprints` is its

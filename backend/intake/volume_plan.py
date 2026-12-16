@@ -18,7 +18,7 @@ linked when it is a sane range of a matched series, since the owner read it
 off the book; everything else is text, and a link is never required.
 
 Which title a book goes to (#330): a book matched to a series joins that
-series' title only when `comics.shares_title` says so (its title is the
+series' title only when `comics.domain.shares_title` says so (its title is the
 series' name with volume words, and at least 60% of its contents come from
 the series). `unshared_series` is that test; a book that fails it is placed
 as though it had no match (its own manual title, reused by name), with the
@@ -36,8 +36,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import comic_contents
-from comics import MAX_ISSUE, shares_title, volume_kind_from_edition
+from comics import contents as comic_contents
+from comics.domain import MAX_ISSUE, shares_title, volume_kind_from_edition
 from intake.comic_books import EDITION_KINDS
 from models import ComicVolume, ComicVolumeCollect, Item, ItemType
 
@@ -126,7 +126,7 @@ def unshared_series(
     payload: dict[str, Any], row: dict[str, Any], chosen: dict[str, Any] | None
 ) -> str | None:
     """The matched series' name when this collected book matched a series but
-    does NOT share its title (`comics.shares_title`): the book is then placed
+    does NOT share its title (`comics.domain.shares_title`): the book is then placed
     as its own title. None when the book has no match, or it shares.
 
     The contents it is judged on are the printed range (the series' own) and

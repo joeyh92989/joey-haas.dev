@@ -28,14 +28,14 @@ PURE_MODULES = sorted(
         "radar",
         "discover",
         "next_list",
-        "comics",
+        "comics.domain",
         "weather",
         "closet",
         "closet_trip",
         "closet_rank",
         "closet_opinion",
         "closet_colors",
-        "comic_contents",
+        "comics.contents",
     }
 )
 TOP_LEVEL = {
@@ -44,14 +44,14 @@ TOP_LEVEL = {
     "radar",
     "discover",
     "next_list",
-    "comics",
+    "comics.domain",
     "weather",
     "closet",
     "closet_trip",
     "closet_rank",
     "closet_opinion",
     "closet_colors",
-    "comic_contents",
+    "comics.contents",
 }
 
 

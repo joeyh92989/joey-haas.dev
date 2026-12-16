@@ -19,8 +19,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-import comics_routes
-from comics_routes import create_comics_router
+from comics import routes as comics_routes
+from comics.routes import create_comics_router
 from config import Config
 from items import create_items_router
 from models import Item, ItemStatus, ItemType, OwnedFormat

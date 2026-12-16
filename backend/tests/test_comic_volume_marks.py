@@ -7,7 +7,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from comics import (
+from comics.domain import (
     MarkRefused,
     VolumeHold,
     expand,

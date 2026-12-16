@@ -2,7 +2,7 @@
 
 Shelf entries go through `items.commit_items`, the create path `/bulk` uses,
 so a sitting writes the same rows the photo importer did (AC 6): the write
-rules (`formats.py`, `comics.py`), duplicates skipped, playthroughs seeded,
+rules (`formats.py`, `comics/domain.py`), duplicates skipped, playthroughs seeded,
 new items private. Every row is checked first, so a refusal maps back to
 its entry and nothing is written until it is fixed (all or nothing).
 
@@ -48,7 +48,7 @@ from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet_routes import GarmentFields, apply_garment_fields
-from comics import (
+from comics.domain import (
     RangeError,
     edition_issues,
     expand,
@@ -62,7 +62,7 @@ from comics import (
     sync_marks,
     union,
 )
-from comics_routes import got_issues
+from comics.routes import got_issues
 from core.item_helpers import _write_fields
 from db import scalar_count
 from formats import CopyFieldError
@@ -591,7 +591,7 @@ def _typed_json(plan: VolumePlan) -> dict[str, Any]:
 
 def _clear_skips(item: Item, editions: list[dict]) -> None:
     """A volume that now covers a skipped issue takes it out of the
-    skipped ones (Got it's rule), canonicalised through comics.py."""
+    skipped ones (Got it's rule), canonicalised through comics/domain.py."""
     skipped = expand(parse_ranges(item.issues_skipped))
     covered = skipped & edition_issues(editions)
     if covered:

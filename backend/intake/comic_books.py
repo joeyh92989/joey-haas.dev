@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from comics import (
+from comics.domain import (
     BOOK_KIND_MAX,
     BOOK_LABEL_MAX,
     MAX_BOOKS,

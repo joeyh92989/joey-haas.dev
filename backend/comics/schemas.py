@@ -1,4 +1,4 @@
-"""Response bodies of the comics admin routes (`comics_routes.py`).
+"""Response bodies of the comics admin routes (`comics/routes.py`).
 
 Each model describes the JSON its route already answers with, key for key.
 Where today's body leaves a key out (rather than sending null) the model is
@@ -24,7 +24,7 @@ from pydantic import (
     model_validator,
 )
 
-from comics import MAX_ISSUE
+from comics.domain import MAX_ISSUE
 from public_comics import PublicComicDetail
 from public_issues import PublicWall
 

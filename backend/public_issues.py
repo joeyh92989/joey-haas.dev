@@ -23,8 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
-from comic_issues import load_issues
-from comics import (
+from comics.domain import (
     MAX_ISSUE,
     ComicSeries,
     expand,
@@ -36,6 +35,7 @@ from comics import (
     parse_ranges,
     title_kind,
 )
+from comics.issues import load_issues
 from models import (
     ComicIssue,
     ComicVolume,
@@ -155,7 +155,7 @@ class PublicComicIndex(BaseModel):
     item_id: uuid.UUID
     item_slug: str | None = None
     series_title: str
-    # What the title is (`comics.title_kind`), so the build's link preview
+    # What the title is (`comics.domain.title_kind`), so the build's link preview
     # for the title's page can say "a book line" and not "a series".
     kind: str
     issues: list[PublicComicIndexIssue]

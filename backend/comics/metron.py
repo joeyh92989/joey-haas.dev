@@ -6,7 +6,7 @@ the rows whose series name equals the title (Metron matches by substring, so
 keeps those that are a collected series type with a reprint list. A candidate
 whose ISBN equals the volume's is `strong`; otherwise they are `possible` and
 show their ISBN. Every failure is a status and a sentence, never an exception.
-The route (`comics_routes.py`) adds the reconcile rule and the owner Accepts
+The route (`comics/routes.py`) adds the reconcile rule and the owner Accepts
 through the ordinary volume save. Design:
 `docs/planning/2026-11-18-metron-contents-design.md`.
 """
@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 
-from comic_contents import Entry, normalize_name
+from comics.contents import Entry, normalize_name
 from sources.base import (
     SourceError,
     SourceNotConfigured,

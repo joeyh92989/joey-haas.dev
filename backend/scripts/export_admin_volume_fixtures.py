@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pydantic import TypeAdapter
 
-from comics_schemas import (
+from comics.schemas import (
     VolumeAdminOut,
     VolumeDeletePreviewOut,
     VolumeLinkOut,

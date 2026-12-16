@@ -429,7 +429,7 @@ rules (deploy order, invariants, tuning points); this is the map.
 | Radar | `backend/radar.py`, `/admin/radar` | Upcoming physical releases and open pre-orders from the catalogue, ranked by taste; Want adds the game as a public want, and registry-dated cartridges appear on What's next |
 | Discover | `backend/discover.py`, `/admin/discover` | Released physical games on the owner's platforms, pre-scored by taste and re-ranked by one Gemini call with reasons; falls back to the deterministic ranking when the model cannot answer; its top picks appear on What's next, with reasons that name only public games |
 | Tags | `backend/tags.py`, `content/tags.js`, `components/TagPicker.jsx` | A curated word list per type: games get Play style, Setting and Tone from IGDB's genres, themes and keywords (no model), comics get Genre, Based on and Form from one model call per series that answers with positions in the list, so it can never invent a tag. Shown in labelled groups on the item page, filtered on Games and Comics, and editable on the edit pages (saving keeps them). Migration `0018`; `POST /api/comics/tags/generate` is a nightly job step and `POST /api/items/tags/backfill` is run once by hand |
-| Comics | `backend/comics.py`, `comics_routes.py`, `public_comics.py`, `/shelf/comics`, `/admin/pull-list` | Series rows with the issues I own as range text and collected books (volumes); Comic Vine's issue list per followed series feeds the pull list and the public "Out this week". Only public series are ever shown publicly; following and skips stay private |
+| Comics | `backend/comics/domain.py`, `comics/routes.py`, `public_comics.py`, `/shelf/comics`, `/admin/pull-list` | Series rows with the issues I own as range text and collected books (volumes); Comic Vine's issue list per followed series feeds the pull list and the public "Out this week". Only public series are ever shown publicly; following and skips stay private |
 | What's next | `backend/next_list.py`, `next_load.py`, `/shelf/next`, `/admin/store-list` | One pure sectioning authority over pending Discover and Radar rows, used by the public page (registry dates only, reasons rebuilt over public games) and the admin store list (any date, stored reasons) |
 
 Migrations `0001`–`0014` build this up: items, enrichment columns, copy
@@ -1122,7 +1122,7 @@ carries `following`, `test_public_outputs.py` forbids the key in `/next`, and
 `/api/items`.
 
 **Response models and error bodies.** Everything under `/api/public/` has a
-`response_model`. Admin and job routes (`intake`, `comics_routes`,
+`response_model`. Admin and job routes (`intake`, `comics/routes`,
 `closet_routes`, `recommendations_routes` and the like) return dicts by
 design: the only reader is the signed-in admin UI or a nightly job, and a
 model per route would duplicate the dict it already builds. Add a model when

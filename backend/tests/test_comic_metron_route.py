@@ -17,8 +17,8 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
-import comic_metron
-from comics_routes import create_comics_router
+from comics import metron as comic_metron
+from comics.routes import create_comics_router
 from models import ComicVolume, ItemType
 from sources.base import SourceNotConfigured, SourceRateLimited
 from sources.metron import (

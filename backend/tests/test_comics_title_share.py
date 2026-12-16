@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from comics import SHARE_MIN_FRACTION, collect_issue_count, shares_title
+from comics.domain import SHARE_MIN_FRACTION, collect_issue_count, shares_title
 
 
 def _from(series: str, text: str):

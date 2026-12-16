@@ -2,7 +2,7 @@
 
 `GET /api/public/items/{id}` for a comic carries a `comic` block
 (`PublicComicDetail`) with `kind`, `volumes`, `volumes_owned` and `slots`.
-Here the kind and the slots come from the real `comics.title_kind` and
+Here the kind and the slots come from the real `comics.domain.title_kind` and
 `public_comics.volume_slots`, run over unattached `ComicVolume` rows, and the
 whole body is validated through `PublicItemDetailOut`, so the frontend's tests
 cannot carry a key the API never sends. Run from `backend/`:
@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from comics import owned_line_numbers, sort_series, title_kind
+from comics.domain import owned_line_numbers, sort_series, title_kind
 from models import (
     ComicShelfFormat,
     ComicVolume,

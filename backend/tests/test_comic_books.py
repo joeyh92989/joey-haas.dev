@@ -354,7 +354,7 @@ def test_other_edition_kinds_are_refused_with_a_field(kind):
 def test_the_edition_kinds_are_exactly_the_volume_kinds():
     from sqlalchemy import CheckConstraint, Table
 
-    from comics_schemas import VolumeKind
+    from comics.schemas import VolumeKind
     from intake.comic_books import EDITION_KINDS
     from models import ComicVolume
 

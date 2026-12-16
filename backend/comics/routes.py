@@ -1,7 +1,7 @@
 """The comics admin routes: series search, follow and want, the pull list,
 Got it and Skip, and the ComicVine refreshes.
 
-Every rule about issue numbers lives in comics.py; this module loads rows,
+Every rule about issue numbers lives in comics/domain.py; this module loads rows,
 calls ComicVine and writes. Writes to a row's comic fields go through
 core.item_helpers._copy_fields, the same gate as create and PATCH, so a range Got it
 builds is canonicalised and checked exactly as a typed one is.
@@ -27,11 +27,10 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import comic_contents
-import comic_metron
 import tags as tag_words
-from comic_issues import load_issues, sync_series
-from comics import (
+from comics import contents as comic_contents
+from comics import metron as comic_metron
+from comics.domain import (
     MARK_STATES,
     MAX_ISSUE,
     MarkRefused,
@@ -53,7 +52,8 @@ from comics import (
     volume_counts,
     volume_reads,
 )
-from comics_schemas import (
+from comics.issues import load_issues, sync_series
+from comics.schemas import (
     ComicsStatusOut,
     ComicStateOut,
     ContentsParseIn,

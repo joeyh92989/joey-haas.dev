@@ -14,7 +14,7 @@ BACKEND = Path(__file__).resolve().parent.parent
 CLOCK_FILES = [
     "items.py",
     "intake/routes.py",
-    "comics_routes.py",
+    "comics/routes.py",
     "closet_routes.py",
     "closet_today_routes.py",
     "core/clocks.py",

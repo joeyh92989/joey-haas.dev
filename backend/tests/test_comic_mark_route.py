@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from comics import plan_mark, read_to_of
+from comics.domain import plan_mark, read_to_of
 from models import ComicIssue, Item, ItemType, OwnedFormat
 from tests.test_comic_marks_paths import marks, sync_all_marks
 from tests.test_comics_routes import FakeComicVine

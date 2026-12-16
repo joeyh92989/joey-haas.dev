@@ -20,7 +20,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import playthroughs
-from comics import held_ranges, load_holds_many, owned_set, read_state
+from comics.domain import held_ranges, load_holds_many, owned_set, read_state
 from continuing import ContinuingCard, build_continuing
 from core.auth import require_admin
 from core.deps import make_get_session

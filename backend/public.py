@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import item_slugs
 import playthroughs
-from comics import VolumeHold, held_ranges, load_holds
+from comics.domain import VolumeHold, held_ranges, load_holds
 from core.clocks import OWNER_TZ as OWNER_TZ
 from core.deps import make_get_session
 from db import scalar_count

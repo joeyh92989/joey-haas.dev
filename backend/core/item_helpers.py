@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from comics import (
+from comics.domain import (
     HELD_FIELDS,
     ISSUE_SNAPSHOT_KEYS,
     RangeError,
@@ -123,7 +123,7 @@ def _apply_detail(item: Item, detail) -> None:
 
 def _retag_game(item: Item) -> None:
     """Works a game's tags out from its snapshot, unless the owner saved
-    them. Comics are tagged by their own job (comics_routes), never here."""
+    them. Comics are tagged by their own job (comics/routes), never here."""
     if item.type == ItemType.GAME and not item.tags_edited:
         item.tags = game_tags(item.source_metadata)
 

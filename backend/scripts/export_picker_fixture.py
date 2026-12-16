@@ -211,7 +211,7 @@ async def load(session, public_only: bool = False) -> tuple[list[dict], dict]:
     """Every item (or every public one) as the plain rows `anonymise` reads."""
     from sqlalchemy import select
 
-    from comics import held_ranges, load_holds_many, owned_set, read_state
+    from comics.domain import held_ranges, load_holds_many, owned_set, read_state
     from models import Item, OwnedFormat
     from playthroughs import runs_with_journal
 

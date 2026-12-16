@@ -192,6 +192,12 @@
 | 2026-12-14 | [Pyright ratchet: the disabled basic rules back on, three modules strict](2026-12-14-pyright-ratchet-design.md) | design | done | #1047 | #964 |
 | 2026-12-13 | [Spike: frontend typing strategy, eslint-plugin-jsx-a11y and knip](2026-12-13-frontend-typing-lint-spike.md) | spike-findings | done | #998 | #964 |
 
+### Epic #988
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-16 | [Backend arch: comics package move (#1106)](2026-12-16-comics-package-design.md) | design | done | #1106 | #988 |
+
 ### No epic
 
 | Date | Title | Type | Status | Issue | Epic |

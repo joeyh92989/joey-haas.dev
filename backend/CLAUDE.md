@@ -20,7 +20,7 @@ schema and runs alone in `backend-migrations`. Worker databases are not dropped 
 A route that reads, then waits on HTTP or a model, calls `db.release_transaction(session)`
 (a commit with nothing pending) first: Neon pins a connection per open transaction. The write
 after the call starts a new transaction, so it must re-read or lock what it depends on
-(`_replace_pending` and `import_links` do; `_create` leans on `ux_items_external`). With `expire_on_commit=False`, objects loaded before the release keep stale attributes even under `FOR UPDATE` unless re-selected with `populate_existing=True` (as `comics_routes._refresh_followed` does, with `with_for_update=True` plus `populate_existing=True`).
+(`_replace_pending` and `import_links` do; `_create` leans on `ux_items_external`). With `expire_on_commit=False`, objects loaded before the release keep stale attributes even under `FOR UPDATE` unless re-selected with `populate_existing=True` (as `comics.routes._refresh_followed` does, with `with_for_update=True` plus `populate_existing=True`).
 A global guard backs the rule (#1100, `tests/transaction_guard_support.py`, armed by an autouse fixture in `tests/conftest.py`): any test in which an app-created session is `in_transaction()` while `httpx2.AsyncClient.send` or a `complete_json` coroutine (real or fake) runs in that task or a child of it fails, naming the call and where the session was made, even if the route swallowed the error. A fake that replaces some other whole layer can call `check_no_open_transaction(name)`. The main fakes that replace a source or client layer (Comic Vine, items sources, Open Library, link stores, image fetchers, photo decodes) call `check_no_open_transaction` too, so all 19 release sites are covered; a new fake of that kind must do the same. Opt out a unit test with `@pytest.mark.allow_open_transaction` and a comment saying why.
 `tests/test_no_transaction_across_slow_calls.py` shows the probe; `..._942.py` adds the item refresh and enrichment, comic refresh (no row lock across Comic Vine), opinion job, photo decodes, seed images and the catalogue refreshes. Where a loop talks to a source one key or batch at a time (`resolve_batch`, `fill_games`), each step commits before its request. A route that decodes an upload releases first and re-locks its row after. `closet_today_routes.make_plan` reads the
 `rank.images` setting before its commit and `store`, `_record_wore`, `pin_plan`, `swap_plan` and
@@ -809,18 +809,18 @@ only while its item is public. Admin routes stay keyed by id.
   Migration `0010` adds `issues_owned` and `issues_skipped` (range text,
   "1–54, 60"), `editions` (JSONB, `[{kind, label, from, to}]`), `read_to`,
   `shelf_format` (`comic_shelf_format`) and `following`.
-  **`backend/comics.py` is the one range parser** (spec, D7): every write
+  **`backend/comics/domain.py` is the one range parser** (spec, D7): every write
   path canonicalises through it and answers a bad range with a 422 the
   form shows beside its field; `lib/comics.js` only expands the canonical
   text and checks an edition row's shape. The pull list's short
   Comic Vine snapshot (10 issues) per followed series lives in
   `source_metadata.issues` (`sources/comicvine.py` `fetch_issues`, one call
   per series; an answer naming another volume is refused whole); every
-  issue of every series lives in `comic_issues`, not there. The pull list (`comics_routes.py`, admin only) groups
+  issue of every series lives in `comic_issues`, not there. The pull list (`comics/routes.py`, admin only) groups
   issues into weeks of Wednesday to Tuesday in UTC days (D4); Got it adds
   the number to `issues_owned`, Skip to `issues_skipped`, and Skip refuses
   an owned issue; every item write path refuses it too
-  (`comics.check_skips`, a 422 from `apply_comic_fields`, which reads the
+  (`comics.domain.check_skips`, a 422 from `apply_comic_fields`, which reads the
   stored row for whichever field a request leaves out). **Only public
   series are shown publicly** (D5): a series reaches
   `/api/public/comics`, Out this week and `comics_this_week` on
@@ -890,7 +890,7 @@ only while its item is public. Admin routes stay keyed by id.
   `owned` with no match writes nothing (counted as already owned). Its contents are `photo` collects
   entries: the printed `collects_from`/`collects_to` as `#a-b` (or `#n`),
   linked to the title when the series is matched and the range is 1 to
-  9999, then the entries `comic_contents.parse_contents` reads from
+  9999, then the entries `comics.contents.parse_contents` reads from
   `reprint_note` (rules only, never the model), skipping any that repeat the
   range, linked only by the contents route's rule (own title, one plain range
   within the known issue count, a bracketed year that is the title's, else
@@ -938,14 +938,14 @@ only while its item is public. Admin routes stay keyed by id.
   books_added` and `series_new[].books` carry the typed books
   (`{kind, label, from, to}`, for Done; renamed from `editions_added` and
   `editions` in the retire plan's PR 4).
-  **Which title a matched book goes to (#330, `comics.shares_title`; the
+  **Which title a matched book goes to (#330, `comics.domain.shares_title`; the
   commit, the add bar and Check's preview all decide it in `commit._placed`):**
   a book that matched a series joins its title only when BOTH hold: (a) its
   title (`detected_title`, else `title`; the series' name if neither) with
   volume and format words removed (`Vol`, `Volume`, `Book`, `Deluxe`,
   `Edition`, `Omnibus`, `Compendium`, `Hardcover`, `TPB`, `Trade`, `Paperback`
   anywhere; `one`..`twelve`, numerals and roman numerals up to XII when they
-  trail; `HC` is a format word) equals the series' name under `comic_contents.normalize_name`
+  trail; `HC` is a format word) equals the series' name under `comics.contents.normalize_name`
   (case, `&`, a bracketed year, a leading "The"), punctuation ignored; and
   (b) when its contents are known (the printed range plus the reprint note's
   entries), at least `SHARE_MIN_FRACTION = 0.6` of their issues (a range counts
@@ -1042,7 +1042,7 @@ only while its item is public. Admin routes stay keyed by id.
   page; there is no film on the shelf today, so no page carries it.
 - **Comic issue pages** (migration `0016`, additive: the
   `comic_issues` table, keyed `(item_id, number)`, `ON DELETE CASCADE`, and
-  `items.issues_synced_on`). `comic_issues.sync_series` pages a linked
+  `items.issues_synced_on`). `comics.issues.sync_series` pages a linked
   series' every issue from Comic Vine (`sort=id:asc`, one request per 100
   issues, descriptions included) and sets `issues_synced_on` only when the
   last page was reached; a partial run leaves the series stalest and the
@@ -1085,17 +1085,17 @@ only while its item is public. Admin routes stay keyed by id.
   column) and is dropped by migration `0026` in the release after this one (the
   retire plan's PR 5b, so the old code never maps a missing column): the compat shim that mirrored it into `ed-*` volumes is gone,
   and an `ed-*` volume is an ordinary volume.
-  **Volumes are the source of the marks (#326):** `comics.sync_marks` counts a
+  **Volumes are the source of the marks (#326):** `comics.domain.sync_marks` counts a
   row's loose singles plus the linked ranges (`collects.item_id` = the row,
   both bounds set) of every OWNED volume, a cross-series link marking the
   other title's issues; a volume with `read` marks those issues read; text-only
-  or unlinked collects mark nothing. `comics.load_holds` is the one query,
+  or unlinked collects mark nothing. `comics.domain.load_holds` is the one query,
   `held_ranges` turns it into the `{from, to, label}` entries the pure
   functions always took for editions. **The public issue page body** (`GET /api/public/items/{id}/issues/{n}`, #332) has no single-edition `held_as`/`edition` fields; it carries `held_single` (the number is in `issues_owned`, so the page can say single only, volumes only or both) and `also_in`, a list (empty when none) of every OWNED volume, of any PUBLIC title (`items.is_public`), that has a LINKED collects entry (`item_id` = this title, `from_number <= n <= to_number`), as `{slug, label, kind, line_number, title_id, title, same_title}`: one query in `public_issues._also_in` (it needs the volume's kind and title, which `load_holds` does not carry), each volume once, same title first, then title name, `line_number` nulls last, position. A text-only or unlinked entry, an unowned volume and a private title's volume never appear, and the private title's id and name never leak; no skip, intake id, `edited`, `source`, position or collects text is in the body. The links go to `/shelf/<title_id>/<slug>/`. **Volume writes:** `PATCH /api/comics/volumes/{id}`
   `{owned?, read?}` is the volume's own write: it re-syncs every title the
   collects touch and keeps `read_to` in step. `shown_status` takes
   `volumes_owned`/`volumes_read` (owned unread volumes are never caught up;
-  `comics.volume_counts`); only the admin wall passes them until #329. Every
+  `comics.domain.volume_counts`); only the admin wall passes them until #329. Every
   reader of a comic's run counts the owned volumes (`load_holds_many`):
   `_state`, the followed-only unfollow check, the pull list, the item list's
   `comic_run`, intake's `SeriesGrew` and Check's on-shelf run, Play Next and
@@ -1103,14 +1103,14 @@ only while its item is public. Admin routes stay keyed by id.
   issue page, index and stats (`series_of(item, held)`, `public_holds`). The
   public `editions` fields (the wall's `PublicWallEdition`, the detail's
   `PublicEdition`, the row's `edition_labels`) no longer read `items.editions`
-  either: `comics.own_editions(holds)` builds them from the OWNED volumes of
+  either: `comics.domain.own_editions(holds)` builds them from the OWNED volumes of
   that very title, one entry per linked range (slug = the volume's own slug,
   `kind` = `kind_raw` else the mapped kind, cover = the volume's), so a
   `vol-*` book with a linked range shows too and a column entry with no volume
   shows nowhere; no extra query (the holds were already loaded). Nothing reads
   `items.editions` any more; an un-owned `ed-*` volume no longer shows on a book page. **Known limits (follow-ups):** (1) un-reading a volume keeps issues that are singles or read
   through another volume, but `read_to` cannot protect them (it is derived from
-  the marks). `comics.title_kind(volumes, issues)` derives a
+  the marks). `comics.domain.title_kind(volumes, issues)` derives a
   title's kind (`run`, `book_line`, `single_book`, `both`); it is never stored.
   **Public title kind and slots (#330, PR 7a):** `PublicComicDetail` (the
   item page's `comic` block, and `GET /api/comics/{id}/wall`'s, which shares
@@ -1125,8 +1125,8 @@ only while its item is public. Admin routes stay keyed by id.
   `PublicComicRow` of `GET /api/public/comics` gains `kind`,
   `volumes_owned` and (#331) `volume_numbers` (the line numbers 1..9999 of the
   OWNED books that have one, ascending, each once; never the line's size;
-  one grouped query, `owned_volume_shelf`, for the whole shelf, no N+1) and `volumes_unnumbered` (how many OWNED books have no `line_number`; two books sharing a number are both numbered, so the card's "and 1 book with no number" is this field, not `volumes_owned` minus the numbers listed; the admin `comic_run` carries it too, from `comics.title_shape`). The
-  admin item read's `comic_run` carries the same three keys (`comics.title_shape`,
+  one grouped query, `owned_volume_shelf`, for the whole shelf, no N+1) and `volumes_unnumbered` (how many OWNED books have no `line_number`; two books sharing a number are both numbered, so the card's "and 1 book with no number" is this field, not `volumes_owned` minus the numbers listed; the admin `comic_run` carries it too, from `comics.domain.title_shape`). The
+  admin item read's `comic_run` carries the same three keys (`comics.domain.title_shape`,
   from the row's own owned volumes), so the admin shelf says the same words, and each
   `comic-issues` index row gains `kind` (what the build's prerender reads; it
   does not read comics.json). Never published: non-owned volumes, intake ids,
@@ -1152,7 +1152,7 @@ only while its item is public. Admin routes stay keyed by id.
   tests are `tests/test_public_comics_stats.py`.
   **Admin volume editor (#334, PR 4a, migration `0022`):** `comic_volumes.edited`
   (default false) is set by every hand edit (create, replace, move, link). Routes in
-  `comics_routes.py`, all admin-only with response models: `GET
+  `comics/routes.py`, all admin-only with response models: `GET
   /{item_id}/volumes` (the Books panel: a title's books in line order, owned
   or not, each `id, slug, label, kind, line_number, owned, read, edited,
   collects_count, cover_url`; 404 for an unknown title), `GET
@@ -1186,7 +1186,7 @@ only while its item is public. Admin routes stay keyed by id.
   the owned volumes' `held_ranges` as `held`, so a skip on a held issue is still
   refused (`check_skips`); `item.editions` is not read. Tests seed a comic's
   books with `tests/volume_seed.py` (`seed_volumes`, `make_item`).
-  **Contents parse (#327, PR 5, no migration):** `comic_contents.py` (pure,
+  **Contents parse (#327, PR 5, no migration):** `comics/contents.py` (pure,
   in `test_physical_imports.py`'s purity list) turns a description or reprint
   note into `Entry{series_name, issue_text, year}`. `parse_contents` is rules
   only and never guesses: it needs a trigger (collects, reprints, includes,
@@ -1207,7 +1207,7 @@ only while its item is public. Admin routes stay keyed by id.
   40 s, `CONTENTS_CALL_SECONDS`, usage recorded by the provider's recorder
   like the tag job's; no retry). The model sees `model_source` (note FIRST,
   then the description, cut to 4000) and its answer is checked against that
-  same text by `comic_contents.validate_model`: every clause of an issue text
+  same text by `comics.contents.validate_model`: every clause of an issue text
   must be reproducible from it (the exact `#1-6`/`#7`/`Annual #2`, or "1 to
   6"/"issue 7" for a plain range or number; numbers merely being present is
   not enough), no backwards range, nothing over 9999, a series name that is in
@@ -1258,7 +1258,7 @@ only while its item is public. Admin routes stay keyed by id.
   other body is byte-identical); `source` stays unpublished. Accept sends the whole list, so the metron rows move to the end, after the
   rows that stay (their position relative to other rows is not kept).
   Entries already held are compared on issue text with a leading `#`, spaces
-  and dash style ignored (`comic_metron.issue_key`); a series listed in two
+  and dash style ignored (`comics.metron.issue_key`); a series listed in two
   years is saved as `Saga (2012)` / `Saga (2018)`; `resource_url` is kept only
   on https://metron.cloud/. Read
   `sources/README.md` ("Metron") first: the search matches by substring.
@@ -1291,13 +1291,13 @@ only while its item is public. Admin routes stay keyed by id.
 - **Issue marks** (migration `0017`, comics-book design 5b): each
   `comic_issues` row carries `owned`, `read` and `skipped`, and a row with a
   null `cv_id` is a stub, a held or skipped book Comic Vine has not synced.
-  `comics.sync_marks(session, item)` is the one writer of the marks: from the
+  `comics.domain.sync_marks(session, item)` is the one writer of the marks: from the
   ranges, `editions` and `read_to` it sets every row (owned = single or in an
   edition; read = owned and at or below `read_to`; skipped = in
   `issues_skipped` and not held), inserts stubs, and clears rows no longer
   held. It runs in the same transaction as every comic write: item create,
   bulk create and PATCH (`items.py`), Got it, Skip and the edition link
-  (`comics_routes.py`), and intake's commit. `sync_series` never touches the
+  (`comics/routes.py`), and intake's commit. `sync_series` never touches the
   marks and fills a stub when the issue arrives; `load_issues` hides stubs
   unless `include_stubs`, so Check and the build's index ignore them. From 5c
   the public wall and issue page read owned and read from these rows (a held

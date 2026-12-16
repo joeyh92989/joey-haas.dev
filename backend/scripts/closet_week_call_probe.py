@@ -124,7 +124,7 @@ def quota_table(
     `fits_intake_worst` assumes it spends this model's whole day first (its
     bound, capped at the day's requests)."""
     from closet_routes import DEFAULT_PLAN_BUDGET, DEFAULT_TAG_BUDGET
-    from comics_routes import TAG_JOB_DEFAULT
+    from comics.routes import TAG_JOB_DEFAULT
     from intake import budget as intake_budget
 
     quota = llm.FREE_TIER_DAILY_REQUESTS
@@ -151,7 +151,7 @@ def quota_table(
             "per_night": TAG_JOB_DEFAULT,
             "first_model": text_first,
             "variable": False,
-            "source": "comics_routes.TAG_JOB_DEFAULT; text",
+            "source": "comics.routes.TAG_JOB_DEFAULT; text",
         },
         {
             "name": "intake nightly",

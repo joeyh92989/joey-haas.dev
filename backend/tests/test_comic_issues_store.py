@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 from sqlalchemy import func, select
 
-from comic_issues import load_issues, upsert_issues
+from comics.issues import load_issues, upsert_issues
 from models import ComicIssue, Item, ItemStatus, ItemType
 from sources.comicvine import CvIssue
 

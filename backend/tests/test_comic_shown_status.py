@@ -2,7 +2,7 @@
 
 import pytest
 
-from comics import shown_status
+from comics.domain import shown_status
 
 
 def shown(

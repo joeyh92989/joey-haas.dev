@@ -23,13 +23,13 @@ and the entries read from them or typed in.
 - `volume_plan.py` — a collected comic book as a volume (#328). `book_plan`
   (pure) decides the volume (label, one of the five kinds, number in its
   line) and its contents (the printed range, then the reprint note read by
-  `comic_contents.parse_contents`: rules only, no model), each with whether
+  `comics.contents.parse_contents`: rules only, no model), each with whether
   it links to the title; `preview` is what Check shows from it;
   `write_volume` writes it once per intake entry (`intake_entry_id`, unique),
   taking a second writer's volume instead of failing. The commit and Check
   both go through `book_plan`, so the preview is what is written.
   A book matched to a series joins that series' title only when
-  `comics.shares_title` says so (`unshared_series`, applied by
+  `comics.domain.shares_title` says so (`unshared_series`, applied by
   `commit._placed`): its title, with volume and format words removed, is the
   series' name and at least 60% of its contents are the series' own.
   Otherwise it is placed as unmatched, on its own manual title, with the
@@ -239,10 +239,10 @@ and the entries read from them or typed in.
   `photos_waiting`. **Comics merge, never drop:** a comic is one row per
   series, so every comic entry (written or owned) resolving to one
   `(external_source, external_id)` joins its `issues_owned` through
-  `comics.union`, the one range parser; other fields follow the first
+  `comics.domain.union`, the one range parser; other fields follow the first
   written entry. A series not yet an item is one new row (`added` 1). A
   series already in `items` gains the sitting's issues through
-  `comics_routes.got_issues`, Got it's own rule (union, never lowered; a
+  `comics.routes.got_issues`, Got it's own rule (union, never lowered; a
   newly owned number leaves `issues_skipped`; a followed or wanted row
   becomes owned, To read), and `issues_added` counts the issues it gained; a
   shelf format set in Details (the first entry that has one) is saved on that
@@ -251,7 +251,7 @@ and the entries read from them or typed in.
   to) are volumes, written by the same code as a photographed book
   (`volume_plan.typed_plans`, `commit._write_volumes`): one `vol-<n>` volume
   per book (owned, unread, `edited`; kind mapped by
-  `comics.volume_kind_from_edition`, the typed text kept in `kind_raw`), with
+  `comics.domain.volume_kind_from_edition`, the typed text kept in `kind_raw`), with
   one `typed` collects row linked to the title and the range. They count only
   on a trades or omnibus row of an entry that is not itself a photographed
   book (a photographed book's one volume wins; `books` on it is ignored), so a
@@ -308,7 +308,7 @@ and the entries read from them or typed in.
   entry payload only when non-empty, so older entries look the same. PATCH
   checks it (`comic_books.edit_book`: a string up to 300 characters, kept
   when a payload omits it). Nothing consumes it at commit yet: story #328
-  hands it to `comic_contents.parse_contents` as the volume's collects.
+  hands it to `comics.contents.parse_contents` as the volume's collects.
   Before any commit, `series_on_shelf_for()` marks each comic entry whose
   series is already an item (by the commit's own key) with that series'
   run as it stands: every route that answers with entries (the sitting,
