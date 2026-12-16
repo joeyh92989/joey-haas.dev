@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { apiFetch, errorMessage } from '../../lib/api.js'
+import { refreshGarments } from '../../lib/closetLaundry.js'
 import { PHOTO_ACCEPT } from '../../lib/closet.js'
 import { takeFiles } from '../../lib/intakeHandoff.js'
 import {
@@ -111,6 +113,7 @@ export default function ShootStep({
   onPhotoRemoved = () => {},
   headingRef,
 }) {
+  const queryClient = useQueryClient()
   const closet = sitting.area === 'closet'
   const [uploads, setUploads] = useState([])
   const [searching, setSearching] = useState(false)
@@ -155,6 +158,9 @@ export default function ShootStep({
           `/api/intake/sittings/${sitting.id}/photos`,
           { method: 'POST', body: form },
         )
+        // The garment is made on upload: refresh the cached closet list even
+        // when the step has unmounted since.
+        if (closet && response.ok) void refreshGarments(queryClient)
         if (!alive.current) return
         if (!response.ok) {
           const message = await errorMessage(response, { ownConflicts: true })
@@ -166,7 +172,9 @@ export default function ShootStep({
         const photo = await response.json()
         setUploads((old) => old.filter((u) => u.key !== key))
         if (closet) {
-          // The garment and its entry are made on upload; read them back.
+          // The garment and its entry are made on upload; read them back,
+          // and the cached closet list with them.
+          await refreshGarments(queryClient)
           const again = await apiFetch(`/api/intake/sittings/${sitting.id}`)
           if (again.ok && alive.current) {
             const fresh = await again.json()
@@ -230,12 +238,20 @@ export default function ShootStep({
   const removePhoto = (photo) =>
     removal(
       () => removePhotoRequest(sitting.id, photo.id),
-      () => onPhotoRemoved(photo.id),
+      async () => {
+        // A closet photo takes its untagged piece along: the list moves.
+        if (closet) void refreshGarments(queryClient)
+        onPhotoRemoved(photo.id)
+      },
     )
 
   async function removeTitle(entry) {
     setRemoving(true)
-    await removeEntry(entry, { onEntry, onError: setError })
+    await removeEntry(entry, {
+      onEntry,
+      onError: setError,
+      client: queryClient,
+    })
     if (alive.current) setRemoving(false)
   }
 

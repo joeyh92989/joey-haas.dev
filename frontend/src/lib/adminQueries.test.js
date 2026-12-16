@@ -7,6 +7,7 @@ import {
   rearmSessionEnded,
   readCached,
   readJson,
+  readQuery,
 } from './adminQueries.js'
 
 /** A fetch stub that answers each call from `answers`, the last one repeating. */
@@ -80,7 +81,7 @@ describe('readJson with a caller signal', () => {
 describe('readCached', () => {
   it('reads the key path and serves the second call from the cache', async () => {
     const fetch = stubFetch(ok({ counts: { untagged: 2 } }))
-    const client = createAdminQueryClient({ staleTime: 60_000 })
+    const client = createAdminQueryClient()
     const first = await readCached(client, ADMIN_KEYS.closetGarments)
     const second = await readCached(client, ADMIN_KEYS.closetGarments)
     expect(first).toEqual({ counts: { untagged: 2 } })
@@ -88,7 +89,12 @@ describe('readCached', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('refetches at the default staleTime of 0', async () => {
+  it('gives the garments key a 30 s staleTime and leaves the others at 0', () => {
+    expect(readQuery(ADMIN_KEYS.closetGarments).staleTime).toBe(30_000)
+    expect(readQuery(ADMIN_KEYS.items).staleTime).toBeUndefined()
+  })
+
+  it('refetches a key with no STALE_MS entry at the default of 0', async () => {
     const fetch = stubFetch(ok([]))
     const client = createAdminQueryClient()
     await readCached(client, ADMIN_KEYS.items)

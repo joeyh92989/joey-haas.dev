@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createAdminQueryClient } from '../lib/adminQueries.js'
 import {
   hamperLine,
   hasLaundry,
@@ -84,6 +85,7 @@ describe('the words', () => {
 })
 
 describe('loadHamperIds', () => {
+  const newClient = () => createAdminQueryClient({ retry: false })
   it('collects the ids in the hamper', async () => {
     vi.stubGlobal(
       'fetch',
@@ -106,7 +108,27 @@ describe('loadHamperIds', () => {
         }),
       ),
     )
-    expect([...(await loadHamperIds())]).toEqual(['a'])
+    expect([...(await loadHamperIds(newClient()))]).toEqual(['a'])
+  })
+
+  it('reads through the cache: a second call makes no request', async () => {
+    const fetchMock = vi.fn(async () =>
+      reply(200, {
+        garments: [
+          {
+            id: 'a',
+            status: 'active',
+            in_hamper_since: '2026-12-09T15:00:00Z',
+            in_hamper: true,
+          },
+        ],
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const client = createAdminQueryClient({ retry: false, staleTime: 60_000 })
+    await loadHamperIds(client)
+    expect([...(await loadHamperIds(client))]).toEqual(['a'])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('is empty on any failure, quietly', async () => {
@@ -114,13 +136,13 @@ describe('loadHamperIds', () => {
       'fetch',
       vi.fn(async () => reply(500)),
     )
-    expect((await loadHamperIds()).size).toBe(0)
+    expect((await loadHamperIds(newClient())).size).toBe(0)
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
         throw new Error('offline')
       }),
     )
-    expect((await loadHamperIds()).size).toBe(0)
+    expect((await loadHamperIds(newClient())).size).toBe(0)
   })
 })

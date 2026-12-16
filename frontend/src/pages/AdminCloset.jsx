@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS, onSessionEnded, readQuery } from '../lib/adminQueries.js'
 import { useLocation } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
@@ -42,6 +42,7 @@ import {
 import {
   doLaundry,
   laundryRefusal,
+  refreshGarments,
   undoLaundry,
   undoneWords,
   washedWords,
@@ -71,20 +72,10 @@ import {
   INTAKE_WAITING_ACTIONS,
 } from '../components/intakeClasses.js'
 
-/** `GET /api/closet/garments`, returned rather than set. */
-async function fetchCloset() {
-  try {
-    const response = await apiFetch('/api/closet/garments')
-    if (response.ok) return { closet: await response.json() }
-    return {
-      error:
-        response.status === 401 || response.status === 403
-          ? SESSION_ENDED
-          : LOAD_ERROR,
-    }
-  } catch {
-    return { error: LOAD_ERROR }
-  }
+/** The words for a failed garments read: a lost session or a plain failure. */
+function readError(error) {
+  const status = error?.status
+  return status === 401 || status === 403 ? SESSION_ENDED : LOAD_ERROR
 }
 
 /** A piece the tag queue will still take: untagged, never saved by hand. */
@@ -110,8 +101,22 @@ function queued(garment) {
 export default function AdminCloset() {
   const location = useLocation()
   const queryClient = useQueryClient()
-  const [closet, setCloset] = useState(null)
-  const [error, setError] = useState(null)
+  // A lost session purges the cache; the page must not read again into it.
+  const [ended, setEnded] = useState(false)
+  useEffect(
+    () => onSessionEnded(queryClient, () => setEnded(true)),
+    [queryClient],
+  )
+  const garmentsRead = useQuery({
+    ...readQuery(ADMIN_KEYS.closetGarments),
+    enabled: !ended,
+  })
+  const closet = garmentsRead.data ?? null
+  const error = ended
+    ? SESSION_ENDED
+    : garmentsRead.isError && garmentsRead.data === undefined
+      ? readError(garmentsRead.error)
+      : null
   const [slow, setSlow] = useState(false)
   const [filter, setFilter] = useState(() =>
     location.state?.closetStatus === 'untagged'
@@ -146,19 +151,10 @@ export default function AdminCloset() {
   }, [])
 
   useEffect(() => {
-    let live = true
+    if (!garmentsRead.isPending) return undefined
     const timer = setTimeout(() => setSlow(true), SLOW_LOAD_AFTER_S * 1000)
-    fetchCloset().then((result) => {
-      clearTimeout(timer)
-      if (!live) return
-      if (result.error) setError(result.error)
-      else setCloset(result.closet)
-    })
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [])
+    return () => clearTimeout(timer)
+  }, [garmentsRead.isPending])
 
   // The garments just read may disagree with the badge's cached counts (a
   // tagged batch, a laundry run): then have the counts read again. Equal or
@@ -195,13 +191,10 @@ export default function AdminCloset() {
     writeShelfPref(VIEW_PREF, next)
   }
 
+  /** Reads the garments again through the cache: every write here (and the
+   * add bar's) ends in it. */
   async function reread() {
-    const result = await fetchCloset()
-    if (unmounted.current.signal.aborted) return
-    if (result.closet) {
-      setCloset(result.closet)
-      setError(null)
-    } else setError(result.error)
+    await refreshGarments(queryClient)
   }
 
   async function tagNow() {
@@ -226,13 +219,20 @@ export default function AdminCloset() {
         { signal: stop },
       )
     } catch (failure) {
-      if (stop.aborted) return
+      // The page may be gone but the server may have tagged: always re-read.
+      if (stop.aborted) {
+        void reread()
+        return
+      }
       if (failure instanceof WaitTimeout) {
         result = TAGGING_TIMEOUT
         failed = true
       } else result = 'tagging did not start. Check your connection'
     }
-    if (stop.aborted) return
+    if (stop.aborted) {
+      void reread()
+      return
+    }
     setTagging({ state: 'done', result, failed })
     await reread()
   }
@@ -247,7 +247,8 @@ export default function AdminCloset() {
    * cannot leave a stale "Did laundry (N)" behind. */
   function markWashed(ids) {
     const washed = new Set(ids)
-    setCloset(
+    queryClient.setQueryData(
+      ADMIN_KEYS.closetGarments,
       (was) =>
         was && {
           ...was,
@@ -288,9 +289,11 @@ export default function AdminCloset() {
       await reread()
       focusNote()
     } catch {
-      if (!stop.aborted) {
+      // The reply may have been lost after the wash, or the page left mid-write:
+      // the server may have changed either way, so always read the truth.
+      if (stop.aborted) void reread()
+      else {
         setLaundryError(adminCopy.closetLaundry.failed)
-        // The reply may have been lost after the wash: read the truth.
         await reread()
       }
     } finally {
@@ -319,7 +322,8 @@ export default function AdminCloset() {
       await reread()
       focusNote()
     } catch {
-      if (!stop.aborted) {
+      if (stop.aborted) void reread()
+      else {
         setLaundryError(adminCopy.closetLaundry.failed)
         await reread()
       }

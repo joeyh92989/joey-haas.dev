@@ -191,6 +191,7 @@
 |---|---|---|---|---|---|
 | 2026-12-16 | [Admin query client (#1076, epic #962)](2026-12-16-admin-query-client-design.md) | plan | done | #1076 | #962 |
 | 2026-12-16 | [`GET /api/closet/counts` (#1078, epic #962)](2026-12-16-closet-counts-design.md) | design | done | #1078 | #962 |
+| 2026-12-16 | [Closet pages share the garments read (#1081, epic #962)](2026-12-16-closet-garments-read-design.md) | plan | done | #1081 | #962 |
 | 2026-12-16 | [AdminLayout and Home on the query client (#1079, epic #962)](2026-12-16-layout-query-client-design.md) | plan | done | #1079 | #962 |
 | 2026-12-16 | [Retire the layout's Outlet callbacks (#1080, epic #962)](2026-12-16-retire-outlet-callbacks-design.md) | plan | done | #1080 | #962 |
 | 2026-12-16 | [Session-ended redirect on 401/403 (#1191, epic #962)](2026-12-16-session-ended-redirect-design.md) | design | done | #1191 | #962 |

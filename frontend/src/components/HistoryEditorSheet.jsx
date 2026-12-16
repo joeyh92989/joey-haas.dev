@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { adminCopy } from '../content/adminCopy.js'
+import { ADMIN_KEYS, readQuery } from '../lib/adminQueries.js'
+import { refreshGarments } from '../lib/closetLaundry.js'
 import {
   CATEGORIES,
   OCCASION_LABELS,
@@ -97,7 +100,8 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
   const occasionId = useId()
   const slotId = useId()
   const editing = Boolean(fixedDay)
-  const closetRead = useLiveRead('/api/closet/garments')
+  const queryClient = useQueryClient()
+  const closetRead = useQuery(readQuery(ADMIN_KEYS.closetGarments))
   // Add mode reads which of the window's days are already recorded.
   const recordedRead = useLiveRead(
     editing ? null : () => loadHistory({ limit: HISTORY_READ }),
@@ -164,6 +168,7 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
         garments: ids.map(([s, id]) => ({ slot: s, id })),
       })
       if (result.ok) {
+        await refreshGarments(queryClient)
         const words = longDate(day)
         const moved = result.moved.length
         onSaved({
@@ -194,6 +199,7 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
     try {
       const result = await deleteWore(day)
       if (result.ok || result.missing) {
+        await refreshGarments(queryClient)
         onSaved({ day, text: copy.undone(longDate(day)) })
         return
       }
@@ -310,10 +316,10 @@ function EditorBody({ titleId, day: fixedDay, initial, onClose, onSaved }) {
           })}
         </div>
       </div>
-      {!garments && !closetRead.failed && (
+      {!garments && !closetRead.isError && (
         <p className="muted m-0">{copy.loading}</p>
       )}
-      {closetRead.failed && (
+      {closetRead.isError && (
         <p className="admin-error" role="alert">
           {copy.loadFailed}
         </p>

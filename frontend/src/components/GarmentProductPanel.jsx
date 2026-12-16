@@ -1,6 +1,8 @@
 import { useId, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { productCopy as copy } from '../content/closetProduct.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshGarments } from '../lib/closetLaundry.js'
 import { btn, field, FILE_PICK } from './closetClasses.js'
 import {
   GARMENT_ATTACH,
@@ -31,6 +33,7 @@ function priceText(price) {
  *   attach; its fields changed, so the form starts again from them.
  */
 export default function GarmentProductPanel({ garment, onPhoto, onAttached }) {
+  const queryClient = useQueryClient()
   const id = useId()
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
@@ -71,6 +74,7 @@ export default function GarmentProductPanel({ garment, onPhoto, onAttached }) {
       }
       onPhoto(await response.json())
       setNotice(copy.photoDone)
+      await refreshGarments(queryClient)
     } catch {
       setError(copy.photoFailed)
     } finally {
@@ -150,6 +154,7 @@ export default function GarmentProductPanel({ garment, onPhoto, onAttached }) {
       setRead(null)
       setLink('')
       onAttached(body.garment)
+      await refreshGarments(queryClient)
     } catch {
       setError(copy.attachFailed)
     } finally {

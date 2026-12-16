@@ -11,6 +11,7 @@ import SittingStepper from '../components/intake/SittingStepper.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 import { LOAD_ERROR } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshGarments } from '../lib/closetLaundry.js'
 import { useReadNext } from '../lib/useReadNext.js'
 import {
   addPath,
@@ -202,6 +203,8 @@ function AdminSitting() {
       }
       setAnswer(await response.json())
       void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
+      // A closet sitting writes garments: the cached list is read again.
+      if (area === 'closet') await refreshGarments(queryClient)
       goTo('done')
     } catch {
       setCommitError('The server did not answer; try again.')
