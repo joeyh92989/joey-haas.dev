@@ -42,7 +42,7 @@ from models import (
     Item,
     ItemType,
 )
-from public_comics import (
+from public.comics import (
     line_order,
     loose_issues,
     public_comic_items,
@@ -229,7 +229,7 @@ async def _public_comic(
 ) -> Item | None:
     """One row by id, held to the public predicate. `public_only=False` is
     for the admin comic page, which draws the same wall for a private row.
-    None (a key that names no item, public.py `_resolve_key`) finds nothing."""
+    None (a key that names no item, public/routes.py `_resolve_key`) finds nothing."""
     if item_id is None:
         return None
     query = select(Item).where(Item.id == item_id, Item.type == ItemType.COMIC)

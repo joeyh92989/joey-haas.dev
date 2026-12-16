@@ -48,7 +48,7 @@ from models import (
 from physical_sources import registry, registry_switch1, tracker
 from physical_sources.catalogue import status_counts
 from physical_sources.stores import STORES
-from public_comics import (
+from public.comics import (
     PublicComicDetail,
     PublicComicsOut,
     PublicTag,
@@ -58,7 +58,7 @@ from public_comics import (
     public_tags,
     read_marks_count,
 )
-from public_issues import (
+from public.issues import (
     PublicComicIndex,
     PublicIssuePage,
     PublicVolumePage,
@@ -68,21 +68,21 @@ from public_issues import (
     build_wall,
     load_comic_index,
 )
-from public_lists import (
+from public.lists import (
     PublicItemList,
     PublicListRow,
     list_rows,
     lists_of_item,
     shown_entries,
 )
-from public_next_cache import PublicNextCache
-from public_outputs import (
+from public.next_cache import PublicNextCache
+from public.outputs import (
     PublicNextOut,
     PublicStatusOut,
     load_public_next,
 )
-from public_pick_for_me import PublicPickForMeOut, load_pick_for_me
-from public_watched import PublicWatchedOut, load_public_watched
+from public.pick_for_me import PublicPickForMeOut, load_pick_for_me
+from public.watched import PublicWatchedOut, load_public_watched
 from shelf import playthroughs as playthroughs
 
 # OWNER_TZ lives in core.clocks; the import above re-exports it.

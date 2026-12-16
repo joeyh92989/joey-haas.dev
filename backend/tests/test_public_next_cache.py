@@ -20,7 +20,6 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.sessions import SessionMiddleware
 
-import public
 from models import (
     CatalogueRun,
     Item,
@@ -36,8 +35,9 @@ from models import (
     RecommendationStatus,
 )
 from physical_sources.stores import STORES
-from public_next_cache import PublicNextCache, next_fingerprint
-from public_outputs import load_public_next
+from public import routes as public_routes
+from public.next_cache import PublicNextCache, next_fingerprint
+from public.outputs import load_public_next
 from recommendations_routes import create_recommendations_router
 from shelf import items_routes
 
@@ -59,7 +59,7 @@ def clock(monkeypatch):
         def now(cls, tz=None):
             return frozen["now"].astimezone(tz) if tz else frozen["now"]
 
-    monkeypatch.setattr(public, "datetime", FrozenDatetime)
+    monkeypatch.setattr(public_routes, "datetime", FrozenDatetime)
 
     def move_to(when: datetime) -> None:
         frozen["now"] = when
@@ -86,7 +86,7 @@ def build(monkeypatch) -> CountingBuild:
     """The route's builder, counted. The route reads the module global at
     call time, so patching it here counts every build the route asks for."""
     counting = CountingBuild()
-    monkeypatch.setattr(public, "load_public_next", counting)
+    monkeypatch.setattr(public_routes, "load_public_next", counting)
     return counting
 
 
@@ -680,7 +680,7 @@ async def test_a_volume_or_collects_write_moves_the_fingerprint(
 async def test_a_stale_miss_never_regresses_the_key(monkeypatch):
     """Request A reads K2, a write lands, request B reads K3 and builds; A then
     takes the lock. A must see K3 is current, not rebuild and store K2 (#944)."""
-    import public_next_cache
+    from public import next_cache as public_next_cache
 
     database = {"key": "K2"}
     first_read_done = asyncio.Event()

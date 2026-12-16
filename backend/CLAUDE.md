@@ -55,7 +55,7 @@ never changed by a retitle** (shared links). Every ORM `Item(...)` insert gets o
 `before_insert` listener at the foot of `shelf/models.py` (re-exported from `models`); the bulk import (`shelf.commit.commit_items`,
 a Core `pg_insert`) calls `_new_slug` itself. `test_item_slugs.py` fails if another Core
 insert of `Item` appears. The public reads under `/api/public/items/{key}` (item, `/issues`,
-`/issues/{n}`, `/volumes/{slug}`) take a slug or a UUID (`public._resolve_key`); rows that
+`/issues/{n}`, `/volumes/{slug}`) take a slug or a UUID (`public.routes._resolve_key`); rows that
 link to an item carry `item_slug` (`slug`, `series_slug`, `title_slug` on the item and
 issue pages). `analytics.py` counts slug paths and `public_path_filter` keeps a slug page
 only while its item is public. Admin routes stay keyed by id.

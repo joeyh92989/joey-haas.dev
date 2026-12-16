@@ -42,8 +42,8 @@ from intake.routes import create_intake_router
 from llm import build_free_provider, build_judgement_provider, build_provider
 from physical_routes import create_physical_router
 from physical_sources.limits import REQUEST_TIMEOUT_SECONDS, USER_AGENT
-from public import PublicDeps
-from public import install as install_public
+from public.routes import PublicDeps
+from public.routes import install as install_public
 from recommendations_routes import create_recommendations_router
 from schema_check import verify_schema_is_current
 from shelf import items_routes, journal_routes, picker_routes

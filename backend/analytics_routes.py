@@ -53,7 +53,7 @@ from daily_cap import DailyCap
 from db import rowcount
 from misc_schemas import AdminSummaryOut, RollupOut
 from models import DailyStat, Item, PageView
-from public_outputs import PublicSiteStatsOut
+from public.outputs import PublicSiteStatsOut
 from request_body import read_capped
 
 logger = logging.getLogger(__name__)

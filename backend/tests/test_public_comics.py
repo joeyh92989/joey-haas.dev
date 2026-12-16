@@ -11,15 +11,15 @@ from httpx2 import ASGITransport, AsyncClient
 from public_support import install_public
 from sqlalchemy import select
 
-import public
 from models import ComicShelfFormat, Item, ItemStatus, ItemType, OwnedFormat
-from public_comics import (
+from public import routes as public_routes
+from public.comics import (
     PublicComicDetail,
     PublicComicIssue,
     PublicComicRow,
     PublicComicStats,
 )
-from public_issues import (
+from public.issues import (
     PublicComicIndex,
     PublicComicIndexIssue,
     PublicComicIndexVolume,
@@ -85,7 +85,7 @@ def clock(monkeypatch):
         def now(cls, tz=None):
             return NOW.astimezone(tz) if tz else NOW
 
-    monkeypatch.setattr(public, "datetime", FrozenDatetime)
+    monkeypatch.setattr(public_routes, "datetime", FrozenDatetime)
     monkeypatch.setattr(playthroughs, "server_today", lambda: NOW.date())
 
 

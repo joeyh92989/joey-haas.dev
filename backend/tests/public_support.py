@@ -6,8 +6,8 @@ from typing import Any
 
 from fastapi import FastAPI
 
-import public
-from public import PublicDeps
+from public import routes as public_routes
+from public.routes import PublicDeps
 
 
 def install_public(
@@ -17,5 +17,5 @@ def install_public(
     (fresh caches by default). Returns the deps, so a test can reach the caches."""
     app.state.session_factory = factory
     deps = deps if deps is not None else PublicDeps()
-    public.install(app, deps)
+    public_routes.install(app, deps)
     return deps

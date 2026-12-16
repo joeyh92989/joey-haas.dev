@@ -14,7 +14,6 @@ from public_support import install_public
 from sqlalchemy import select, update
 from starlette.middleware.sessions import SessionMiddleware
 
-import public
 from continuing import STALE_DAYS, ContinuingCard
 from models import (
     CatalogueGame,
@@ -35,7 +34,8 @@ from models import (
     StoreListing,
 )
 from physical_sources.stores import STORES
-from public_outputs import (
+from public import routes as public_routes
+from public.outputs import (
     PublicBestDayOut,
     PublicLastFinish,
     PublicNextOut,
@@ -90,7 +90,7 @@ def clock(monkeypatch):
         def now(cls, tz=None):
             return frozen["now"].astimezone(tz) if tz else frozen["now"]
 
-    monkeypatch.setattr(public, "datetime", FrozenDatetime)
+    monkeypatch.setattr(public_routes, "datetime", FrozenDatetime)
     monkeypatch.setattr(playthroughs, "server_today", lambda: frozen["now"].date())
 
     def move_to(when: datetime) -> None:

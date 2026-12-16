@@ -47,7 +47,7 @@ from models import (
 from next_list import PUBLIC_DATE_SOURCES
 from next_list import sections as next_sections
 from next_load import catalogue_times, load_next, row_of
-from public_outputs import _igdb_url
+from public.outputs import _igdb_url
 from radar import SECTIONS, _line_dict, build
 from radar_load import (
     DISCOVER_PLATFORMS,

@@ -37,8 +37,8 @@ from models import (
 )
 from next_list import public_taste
 from next_load import NextData, PrivateGame, _candidate, catalogue_times
-from public_comics import read_marks_by_item
-from public_picks import PublicInputs
+from public.comics import read_marks_by_item
+from public.picks import PublicInputs
 from shelf.picker_routes import load_play_records, to_picker_item
 
 

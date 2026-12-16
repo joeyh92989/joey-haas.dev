@@ -4,10 +4,10 @@ and Radar's stored rows.
 Outputs, never inputs or state: tonight's games, the wanted list and what to
 look for in a store. Nothing here writes, generates or spends quota; it
 reads what the admin tools already stored. The models are allowlists, as in
-public.py, and tests/test_public_outputs.py pins them. (The separate picks and
+public/routes.py, and tests/test_public_outputs.py pins them. (The separate picks and
 radar endpoints were retired in favour of /api/public/next.)
 
-Registered on the public router (public.py) rather than a router of its own,
+Registered on the public router (public/routes.py) rather than a router of its own,
 so "the one unauthenticated router" stays one.
 """
 
@@ -38,9 +38,9 @@ from next_list import (
     sections,
 )
 from next_load import row_of, taste_sparing_owned
-from public_comics import PublicComicIssue, _publisher, comic_weeks
-from public_next_inputs import load_public_next_inputs
-from public_picks import PublicPick, PublicSets, build_public_sets
+from public.comics import PublicComicIssue, _publisher, comic_weeks
+from public.next_inputs import load_public_next_inputs
+from public.picks import PublicPick, PublicSets, build_public_sets
 from shelf.picker import JUST_FINISHED_WINDOW
 from shelf.picker_items import PickerItem
 from shelf.picker_routes import to_picker_item
@@ -414,7 +414,7 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
     comics = store.comics
     comic_held = store.comic_held
     wanted = sorted(
-        # Wanted is "no copy owned", as public.py derives it.
+        # Wanted is "no copy owned", as public/routes.py derives it.
         (
             item
             for item in [*data.public_games, *comics]

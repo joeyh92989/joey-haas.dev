@@ -25,8 +25,8 @@ from pydantic import (
 )
 
 from comics.domain import MAX_ISSUE
-from public_comics import PublicComicDetail
-from public_issues import PublicWall
+from public.comics import PublicComicDetail
+from public.issues import PublicWall
 
 
 class RunSegmentOut(BaseModel):

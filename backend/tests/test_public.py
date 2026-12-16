@@ -31,7 +31,15 @@ from models import (
     RecommendationStatus,
     StoreListing,
 )
-from public import (
+from public.comics import PublicComicsOut
+from public.issues import (
+    PublicComicIndex,
+    PublicIssuePage,
+    PublicVolumePage,
+    PublicWall,
+)
+from public.outputs import PublicNextOut, PublicStatusOut
+from public.routes import (
     OWNER_TZ,
     PublicDiaryEntry,
     PublicItemDetailOut,
@@ -39,14 +47,6 @@ from public import (
     PublicStatsOut,
     PublicTag,
 )
-from public_comics import PublicComicsOut
-from public_issues import (
-    PublicComicIndex,
-    PublicIssuePage,
-    PublicVolumePage,
-    PublicWall,
-)
-from public_outputs import PublicNextOut, PublicStatusOut
 from shelf import playthroughs as playthroughs
 
 pytestmark = pytest.mark.asyncio
