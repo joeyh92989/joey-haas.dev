@@ -33,6 +33,8 @@ day's lock is dropped only when nobody holds or waits for it.
 
 `app.state.session_factory` is set once (`main.py`, and by hand in every test app); `core.deps.get_session` reads it. A router gets a `Deps` dataclass only for extras (provider factory, lock, clock, per-app caches), never for the session factory. It exposes a module-level `router`, a `get_deps` built on `core.deps.state_of(request, name, installer)` (a missing attribute raises an error naming the `install` call), and `install(app, deps)`, called once per app. `closet_review_routes.py` is the model. Its `opinion_job` takes the factory and uses three phases under the job lock: a short session to read, no session for the model call, a new session to write (no `release_transaction`).
 
+A router that needs nothing but the session (`journal_routes.py`, `shelf_lists.py`, `submissions_admin.py`, `closet_insights_routes.py`, #1109) has no `Deps` and no `install`: a module-level `router` whose handlers take `Depends(core.deps.get_session)`, wired in `main.py` with `app.include_router(<module>.router)`. A test app sets `app.state.session_factory = factory` and includes the module's `router`.
+
 ## Item slugs (readable URLs, #479)
 
 `items.slug` (migration `0029`, nullable, partial unique index `ux_items_slug`) is the

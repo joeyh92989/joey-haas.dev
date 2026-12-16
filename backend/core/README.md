@@ -53,3 +53,5 @@ Three pure ASGI middlewares, moved from the backend root (`errors.py`, `public_c
 ## deps.py state_of (#1107)
 
 `state_of(request, name, installer)` is the one helper that reads `request.app.state`. It returns the named attribute, and when it is missing it raises a `RuntimeError` that names the `installer` call to make. `get_session_factory` uses it for `session_factory`, and `closet_review_routes.install(app, deps)` sets the `closet_review` attribute that its `get_deps` reads the same way.
+
+Session-only routers (`journal_routes`, `shelf_lists`, `submissions_admin`, `closet_insights_routes`) use `get_session` directly on a module-level `router`; they have no `Deps` and no `install`, and `main.py` includes the router as is.
