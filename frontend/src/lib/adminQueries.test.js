@@ -165,6 +165,14 @@ describe('the admin query client', () => {
   })
 })
 
+describe('createAdminQueryClient defaults', () => {
+  it('does not refetch on window focus or reconnect (admin reads never did)', () => {
+    const queries = createAdminQueryClient().getDefaultOptions().queries
+    expect(queries.refetchOnWindowFocus).toBe(false)
+    expect(queries.refetchOnReconnect).toBe(false)
+  })
+})
+
 describe('session-ended notice (#1191)', () => {
   /** Fails every key in `statuses` at once on a client with one cached key. */
   async function failTogether(statuses) {

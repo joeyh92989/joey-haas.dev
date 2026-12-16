@@ -183,17 +183,42 @@ describe('AdminLayout session states', () => {
   })
 
   it('clears the query cache when sign-out succeeds (#1076)', async () => {
-    stubApi()
+    const fetch = stubApi()
+    const real = fetch.getMockImplementation()
+    const bodies = {
+      '/api/closet/counts': { flagged: 2, untagged: 1 },
+      '/api/intake/counts': { shelf: 3, closet: 0 },
+      '/api/submissions/count': { pending: 4 },
+    }
+    fetch.mockImplementation(async (url, options) => {
+      const body = Object.entries(bodies).find(([path]) =>
+        String(url).endsWith(path),
+      )?.[1]
+      return body
+        ? { ok: true, status: 200, json: async () => body }
+        : real(url, options)
+    })
     const { client } = renderAt()
-    client.setQueryData(['/api/items'], [{ id: 'a' }])
+    await waitFor(() =>
+      expect(
+        screen.getByRole('link', { name: /^Closet/ }),
+      ).toHaveAccessibleName('Closet, 2 to review'),
+    )
+    expect(client.getQueryData(['/api/submissions/count'])).toEqual({
+      pending: 4,
+    })
     await openMenu()
     screen.getByRole('button', { name: 'Sign out' }).click()
     expect(await screen.findByText(/sign in with google/i)).toBeInTheDocument()
     // The layout's own (now disabled) observers keep empty entries; no data
     // survives in any of them.
-    expect(client.getQueryData(['/api/items'])).toBeUndefined()
     for (const query of client.getQueryCache().getAll())
       expect(query.state.data).toBeUndefined()
+    const reads = () =>
+      fetch.mock.calls.filter(([url]) => String(url).includes('/count')).length
+    const settled = reads()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(reads()).toBe(settled)
   })
 
   it('keeps the query cache when sign-out fails (#1076)', async () => {

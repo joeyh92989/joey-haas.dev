@@ -1,7 +1,13 @@
 import '@testing-library/jest-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useOutletContext } from 'react-router'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useNavigate,
+  useOutletContext,
+} from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Admin from '../pages/Admin.jsx'
 import AdminCloset from '../pages/AdminCloset.jsx'
@@ -159,5 +165,137 @@ describe('AdminLayout reads per route (#1079)', () => {
     expect(counts['/api/intake/counts']).toBe(2)
     expect(counts['/api/closet/counts']).toBe(2)
     expect(counts['/api/submissions/count']).toBe(2)
+  })
+  /** Renders the layout with stub pages that call the layout's callbacks. */
+  function renderCallbackPages(path, counts) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        const key = String(url)
+          .replace(/^https?:\/\/[^/]+/, '')
+          .split('?')[0]
+        counts[key] = (counts[key] ?? 0) + 1
+        return answer(key)
+      }),
+    )
+    function Page() {
+      const context = useOutletContext()
+      return (
+        <>
+          <button onClick={() => context.setSubmissionsPending(5)}>
+            decide
+          </button>
+          <button onClick={() => context.setClosetReview(7)}>review</button>
+          <button onClick={() => context.setClosetUntagged(4)}>untag</button>
+        </>
+      )
+    }
+    return renderWithAdminClient(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route path="analytics" element={<Page />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('takes the submissions figure a page passes, with no second read', async () => {
+    const counts = {}
+    renderCallbackPages('/admin/analytics', counts)
+    const pages = await screen.findByRole('navigation', {
+      name: 'Site & jobs pages',
+    })
+    await waitFor(() =>
+      within(pages).getByRole('link', { name: 'Submissions, 1 to review' }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'decide' }))
+    await waitFor(() =>
+      within(pages).getByRole('link', { name: 'Submissions, 5 to review' }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(counts['/api/submissions/count']).toBe(1)
+  })
+
+  it('has the Closet badge follow a Review decision with no extra read', async () => {
+    const counts = {}
+    renderCallbackPages('/admin/analytics', counts)
+    const areas = await screen.findByRole('navigation', { name: 'Areas' })
+    await waitFor(() =>
+      within(areas).getByRole('link', { name: 'Closet, 2 to review' }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'review' }))
+    await waitFor(() =>
+      within(areas).getByRole('link', { name: 'Closet, 7 to review' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'untag' }))
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(counts['/api/closet/counts']).toBe(1)
+  })
+
+  describe('returning to a page', () => {
+    /** Renders Home/Jobs/stub with a navigator outside the routes. */
+    async function visit(counts) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url) => {
+          const key = String(url)
+            .replace(/^https?:\/\/[^/]+/, '')
+            .split('?')[0]
+          counts[key] = (counts[key] ?? 0) + 1
+          return answer(key)
+        }),
+      )
+      function Go() {
+        const navigate = useNavigate()
+        return (
+          <>
+            <button onClick={() => navigate('/admin')}>go home</button>
+            <button onClick={() => navigate('/admin/jobs')}>go jobs</button>
+            <button onClick={() => navigate('/admin/shelf/games')}>
+              go away
+            </button>
+          </>
+        )
+      }
+      renderWithAdminClient(
+        <MemoryRouter initialEntries={['/admin']}>
+          <Go />
+          <Routes>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<Admin />} />
+              <Route path="jobs" element={<AdminJobs />} />
+              <Route path="shelf/games" element={<p>stub page</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>,
+      )
+      await screen.findByRole('navigation', { name: 'Areas' })
+    }
+    const go = (name) => fireEvent.click(screen.getByRole('button', { name }))
+
+    it('reads items and closet counts again on returning to Home', async () => {
+      const counts = {}
+      await visit(counts)
+      await waitFor(() => expect(counts['/api/items']).toBe(1))
+      await waitFor(() => expect(counts['/api/closet/counts']).toBe(1))
+      go('go away')
+      await screen.findByText('stub page')
+      go('go home')
+      await waitFor(() => expect(counts['/api/items']).toBe(2))
+      await waitFor(() => expect(counts['/api/closet/counts']).toBe(2))
+    })
+
+    it('reads items again on returning to Jobs', async () => {
+      const counts = {}
+      await visit(counts)
+      go('go jobs')
+      await waitFor(() => expect(counts['/api/items']).toBe(2))
+      go('go away')
+      await screen.findByText('stub page')
+      go('go jobs')
+      await waitFor(() => expect(counts['/api/items']).toBe(3))
+    })
   })
 })

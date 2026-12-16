@@ -113,7 +113,15 @@ export function createAdminQueryClient(overrides = {}) {
       },
     }),
     defaultOptions: {
-      queries: { staleTime: 0, retry: shouldRetry, ...overrides },
+      queries: {
+        staleTime: 0,
+        // The admin pages never re-read on focus or reconnect (the old
+        // per-page reads did not); reads happen on mount and on invalidation.
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        retry: shouldRetry,
+        ...overrides,
+      },
     },
   })
   return client

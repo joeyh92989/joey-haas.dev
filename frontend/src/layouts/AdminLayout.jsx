@@ -64,14 +64,15 @@ function intakeBadges(counts) {
  * The layout reads no rows: Home and Jobs read the shelf rows themselves.
  *
  * Routed pages get the layout's outlet context plus five callbacks that
- * re-read the layout's own badges (they only invalidate the matching key, so
- * a page calling one from an effect does not retrigger itself):
+ * update or re-read the layout's own badges (they touch only the matching key,
+ * so a page calling one from an effect does not retrigger itself):
  * `setClosetUntagged` and `setClosetReview`, which the Closet and Review
- * pages call with the figure they just read (the closet counts are re-read
- * unless that figure is the cached one), `refreshIntakeCounts`, which a sitting calls
+ * pages call with the figure they just read (the cached counts take it),
+ * `refreshIntakeCounts`, which a sitting calls
  * after it changes what is left to check, `refreshItems`, which an add calls
  * so the shelf rows are read again where something shows them, and
- * `setSubmissionsPending`, which Submissions calls after each decision.
+ * `setSubmissionsPending`, which Submissions calls after each decision with
+ * the pending figure it read (the cached count takes it).
  */
 export default function AdminLayout() {
   const context = useOutletContext()
@@ -197,16 +198,21 @@ export default function AdminLayout() {
   // The pages' callbacks: each re-reads only the layout's matching key (or,
   // for the rows, the shelf rows where a page shows them).
   /**
-   * A closet page read `value` of `field` and says so. Only a figure that
-   * differs from the cached one is worth a read: a page calls this after
-   * every load, and an unchanged count needs no second request.
+   * A closet page read `value` of `field` and says so: the cached counts take
+   * it, so the badge follows at once with no second request. With no cached
+   * counts the layout's own read is in flight or pending, so there is nothing
+   * to update. A non-number (a bare call) re-reads the counts.
    * @param {'flagged'|'untagged'} field
    */
   const closetCountsChanged = useCallback(
     (field) => (value) => {
-      const cached = queryClient.getQueryData(ADMIN_KEYS.closetCounts)
-      if (typeof value === 'number' && cached?.[field] === value) return
-      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.closetCounts })
+      if (typeof value !== 'number') {
+        queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.closetCounts })
+        return
+      }
+      queryClient.setQueryData(ADMIN_KEYS.closetCounts, (old) =>
+        old ? { ...old, [field]: value } : old,
+      )
     },
     [queryClient],
   )
@@ -226,9 +232,17 @@ export default function AdminLayout() {
     () => queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts }),
     [queryClient],
   )
+  // Submissions passes the pending figure it just read: take it, no re-read.
   const refreshSubmissions = useCallback(
-    () =>
-      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.submissionsCount }),
+    (value) => {
+      if (typeof value === 'number') {
+        queryClient.setQueryData(ADMIN_KEYS.submissionsCount, {
+          pending: value,
+        })
+        return
+      }
+      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.submissionsCount })
+    },
     [queryClient],
   )
 

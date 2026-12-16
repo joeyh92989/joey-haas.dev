@@ -225,7 +225,7 @@ function ClosetCard({ review, untagged, round, onFailure }) {
           )
         }
         figures={[
-          // Both come from the layout's reads, not this card's own.
+          // Both come from the closet counts query, shared with the layout's badge.
           { label: 'To review', value: figure(review) },
           { label: 'Untagged', value: figure(untagged) },
         ]}
