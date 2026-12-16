@@ -27,9 +27,9 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import comic_metron
 import tags as tag_words
 from comics import contents as comic_contents
+from comics import metron as comic_metron
 from comics.domain import (
     MARK_STATES,
     MAX_ISSUE,
