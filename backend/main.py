@@ -42,7 +42,8 @@ from intake.routes import create_intake_router
 from llm import build_free_provider, build_judgement_provider, build_provider
 from physical_routes import create_physical_router
 from physical_sources.limits import REQUEST_TIMEOUT_SECONDS, USER_AGENT
-from public import create_public_router
+from public import PublicDeps
+from public import install as install_public
 from recommendations_routes import create_recommendations_router
 from schema_check import verify_schema_is_current
 from shelf import items_routes, journal_routes, picker_routes
@@ -265,7 +266,7 @@ app.include_router(submissions_admin.router)
 # hour. The beacon only writes: a validated path, referrer and device under a
 # daily-salted visitor hash, capped per IP per day, answering 204 whatever it
 # does.
-app.include_router(create_public_router(session_factory))
+install_public(app, PublicDeps())
 app.include_router(site_stats_router)
 app.include_router(track_router)
 # A visitor's game suggestion: guarded write, held for moderation, never

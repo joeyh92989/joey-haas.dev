@@ -15,6 +15,7 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from public_support import install_public
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.sessions import SessionMiddleware
@@ -94,7 +95,7 @@ async def site_for(factory):
     """One app, so one cache, for the whole test: the public router and the
     admin routes whose writes must invalidate it, signed in."""
     app = FastAPI()
-    app.include_router(public.create_public_router(factory))
+    install_public(app, factory)
     app.state.session_factory = factory
     items_routes.install(app, items_routes.ItemsDeps())
     app.include_router(

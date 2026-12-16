@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from public_support import install_public
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
 from models import Item, ItemType, ShelfList, ShelfListEntry
-from public import create_public_router
 from shelf import items_routes
 from shelf import lists as shelf_lists
 
@@ -27,7 +27,7 @@ async def client_for(factory, signed_in=True):
     app = FastAPI()
     app.state.session_factory = factory
     app.include_router(shelf_lists.router)
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     app.state.session_factory = factory
     items_routes.install(app, items_routes.ItemsDeps())
     if signed_in:

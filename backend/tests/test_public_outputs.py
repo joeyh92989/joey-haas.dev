@@ -10,6 +10,7 @@ from datetime import UTC, date, datetime, time, timedelta
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from public_support import install_public
 from sqlalchemy import select, update
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -34,7 +35,6 @@ from models import (
     StoreListing,
 )
 from physical_sources.stores import STORES
-from public import create_public_router
 from public_outputs import (
     PublicBestDayOut,
     PublicLastFinish,
@@ -102,7 +102,7 @@ def clock(monkeypatch):
 @asynccontextmanager
 async def client_for(factory):
     app = FastAPI()
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
     ) as client:

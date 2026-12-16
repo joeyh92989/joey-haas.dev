@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from physical_support import edition
+from public_support import install_public
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -28,7 +29,6 @@ from models import (
     RecommendationStatus,
 )
 from physical_sources.catalogue import upsert_editions
-from public import create_public_router
 from recommendations_routes import create_recommendations_router
 
 pytestmark = pytest.mark.asyncio
@@ -70,7 +70,7 @@ async def discover_client(
 
     app = FastAPI()
     if with_public:
-        app.include_router(create_public_router(factory))
+        install_public(app, factory)
     app.include_router(
         create_recommendations_router(
             factory,

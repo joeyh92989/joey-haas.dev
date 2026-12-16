@@ -14,21 +14,21 @@ publish it with no code change, no review signal, and no failing test.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import String, and_, func, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import item_slugs
 from comics.domain import VolumeHold, held_ranges
 from comics.store import load_holds
 from core.clocks import OWNER_TZ as OWNER_TZ
-from core.deps import make_get_session
+from core.deps import get_session_factory, state_of
 from db import scalar_count
 from formats import KEY_CARD_PLATFORMS
 from models import (
@@ -649,399 +649,433 @@ async def _resolve_key(session: AsyncSession, key: str) -> uuid.UUID | None:
     )
 
 
-def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter:
-    """Builds the unauthenticated collection routes.
+@dataclass
+class PublicDeps:
+    """What the public routes need beyond the session: two caches, one per app.
+    `next_cache` holds /next's body, rebuilt only when its inputs change
+    (public_next_cache.py); `pick_cache` holds /pick-for-me's, on the same
+    fingerprint."""
 
-    Deliberately has no require_admin dependency. Every query filters on
-    is_public, so the gate is the data rather than the caller.
+    next_cache: PublicNextCache[PublicNextOut] = dc_field(
+        default_factory=PublicNextCache
+    )
+    pick_cache: PublicNextCache[PublicPickForMeOut] = dc_field(
+        default_factory=PublicNextCache
+    )
+
+
+def get_deps(request: Request) -> PublicDeps:
+    """The app's `PublicDeps`, set by `install`."""
+    return state_of(request, "public", "public.install(app, ...)")
+
+
+async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """One session per request, closed when the response is done."""
+    async with get_session_factory(request)() as session:
+        yield session
+
+
+# The unauthenticated collection routes. Deliberately no require_admin
+# dependency: every query filters on is_public, so the gate is the data rather
+# than the caller.
+router = APIRouter(prefix="/api/public", tags=["public"])
+
+
+@router.get("/items", response_model=list[PublicItemOut])
+async def list_public_items(
+    session: AsyncSession = Depends(get_session),
+) -> list[PublicItemOut]:
+    """Every item flagged public, most recently finished first."""
+    statement = (
+        select(Item)
+        .where(Item.is_public.is_(True))
+        .order_by(Item.finished_at.desc().nullslast(), Item.created_at.desc())
+    )
+    result = await session.execute(statement)
+    runs = await _run_dates(session, Item.is_public.is_(True))
+    played = await _last_played(session, Item.is_public.is_(True))
+    return [_to_public(item, runs, played) for item in result.scalars()]
+
+
+@router.get("/diary", response_model=list[PublicDiaryEntry])
+async def public_diary(
+    year: int = Query(ge=2000, le=2100),
+    session: AsyncSession = Depends(get_session),
+) -> list[PublicDiaryEntry]:
+    """A year of play sessions, public games only, most recent first."""
+    statement = (
+        select(PlaySession, Item)
+        .join(Item, Item.id == PlaySession.item_id)
+        .where(
+            Item.is_public.is_(True),
+            PlaySession.played_on >= date(year, 1, 1),
+            PlaySession.played_on <= date(year, 12, 31),
+        )
+        .order_by(PlaySession.played_on.desc(), PlaySession.created_at.desc())
+    )
+    return [
+        PublicDiaryEntry(
+            item_id=item.id,
+            item_slug=item.slug,
+            title=item.title,
+            cover_url=item.cover_url,
+            platform=item.platform,
+            played_on=row.played_on,
+            minutes=row.minutes,
+        )
+        for row, item in (await session.execute(statement)).all()
+    ]
+
+
+@router.get("/stats", response_model=PublicStatsOut)
+async def public_stats(
+    type: ItemType | None = Query(None),
+    session: AsyncSession = Depends(get_session),
+) -> PublicStatsOut:
+    """Counts over public rows, computed in SQL.
+
+    Aggregated by the database rather than by loading every row into
+    Python: the page renders these next to the grid, and a collection is
+    expected to outgrow the point where counting in the application is
+    reasonable.
+
+    With ``type`` every figure counts that type only, so the Games page
+    is not counting comics. Private rows are out either way.
     """
-    router = APIRouter(prefix="/api/public", tags=["public"])
-    # One per router, so one per app: /next's body, rebuilt only when its
-    # inputs change (public_next_cache.py).
-    next_cache: PublicNextCache[PublicNextOut] = PublicNextCache()
-    pick_cache: PublicNextCache[PublicPickForMeOut] = PublicNextCache()
+    public = Item.is_public.is_(True)
+    if type is not None:
+        public = and_(public, Item.type == type)
 
-    get_session = make_get_session(factory)
+    by_type = await session.execute(
+        select(Item.type, func.count()).where(public).group_by(Item.type)
+    )
+    by_status = await session.execute(
+        select(Item.status, func.count()).where(public).group_by(Item.status)
+    )
+    ratings = await session.execute(
+        select(Item.rating, func.count())
+        .where(public, Item.rating.is_not(None))
+        .group_by(Item.rating)
+    )
+    # Finishes are counted per playthrough, so a replay counts in the
+    # month it was finished again; a dateless finish is in no month.
+    finished_run = (
+        Playthrough.outcome == PlaythroughOutcome.FINISHED,
+        Playthrough.finished_on.is_not(None),
+    )
+    month = func.to_char(Playthrough.finished_on, "YYYY-MM")
+    finishes = await session.execute(
+        select(month, func.count())
+        .join(Item, Item.id == Playthrough.item_id)
+        .where(public, *finished_run)
+        .group_by(month)
+        .order_by(month)
+    )
 
-    @router.get("/items", response_model=list[PublicItemOut])
-    async def list_public_items(
-        session: AsyncSession = Depends(get_session),
-    ) -> list[PublicItemOut]:
-        """Every item flagged public, most recently finished first."""
-        statement = (
-            select(Item)
-            .where(Item.is_public.is_(True))
-            .order_by(Item.finished_at.desc().nullslast(), Item.created_at.desc())
+    # The owner's current calendar year, bounded as a date range so the
+    # index on finished_on can serve it.
+    year = datetime.now(OWNER_TZ).year
+    finished_this_year = await session.scalar(
+        select(func.count())
+        .select_from(Playthrough)
+        .join(Item, Item.id == Playthrough.item_id)
+        .where(
+            public,
+            *finished_run,
+            Playthrough.finished_on.between(date(year, 1, 1), date(year, 12, 31)),
         )
-        result = await session.execute(statement)
-        runs = await _run_dates(session, Item.is_public.is_(True))
-        played = await _last_played(session, Item.is_public.is_(True))
-        return [_to_public(item, runs, played) for item in result.scalars()]
-
-    @router.get("/diary", response_model=list[PublicDiaryEntry])
-    async def public_diary(
-        year: int = Query(ge=2000, le=2100),
-        session: AsyncSession = Depends(get_session),
-    ) -> list[PublicDiaryEntry]:
-        """A year of play sessions, public games only, most recent first."""
-        statement = (
-            select(PlaySession, Item)
-            .join(Item, Item.id == PlaySession.item_id)
-            .where(
-                Item.is_public.is_(True),
-                PlaySession.played_on >= date(year, 1, 1),
-                PlaySession.played_on <= date(year, 12, 31),
-            )
-            .order_by(PlaySession.played_on.desc(), PlaySession.created_at.desc())
-        )
-        return [
-            PublicDiaryEntry(
-                item_id=item.id,
-                item_slug=item.slug,
-                title=item.title,
-                cover_url=item.cover_url,
-                platform=item.platform,
-                played_on=row.played_on,
-                minutes=row.minutes,
-            )
-            for row, item in (await session.execute(statement)).all()
-        ]
-
-    @router.get("/stats", response_model=PublicStatsOut)
-    async def public_stats(
-        type: ItemType | None = Query(None),
-        session: AsyncSession = Depends(get_session),
-    ) -> PublicStatsOut:
-        """Counts over public rows, computed in SQL.
-
-        Aggregated by the database rather than by loading every row into
-        Python: the page renders these next to the grid, and a collection is
-        expected to outgrow the point where counting in the application is
-        reasonable.
-
-        With ``type`` every figure counts that type only, so the Games page
-        is not counting comics. Private rows are out either way.
-        """
-        public = Item.is_public.is_(True)
-        if type is not None:
-            public = and_(public, Item.type == type)
-
-        by_type = await session.execute(
-            select(Item.type, func.count()).where(public).group_by(Item.type)
-        )
-        by_status = await session.execute(
-            select(Item.status, func.count()).where(public).group_by(Item.status)
-        )
-        ratings = await session.execute(
-            select(Item.rating, func.count())
-            .where(public, Item.rating.is_not(None))
-            .group_by(Item.rating)
-        )
-        # Finishes are counted per playthrough, so a replay counts in the
-        # month it was finished again; a dateless finish is in no month.
-        finished_run = (
-            Playthrough.outcome == PlaythroughOutcome.FINISHED,
-            Playthrough.finished_on.is_not(None),
-        )
-        month = func.to_char(Playthrough.finished_on, "YYYY-MM")
-        finishes = await session.execute(
-            select(month, func.count())
-            .join(Item, Item.id == Playthrough.item_id)
-            .where(public, *finished_run)
-            .group_by(month)
-            .order_by(month)
-        )
-
-        # The owner's current calendar year, bounded as a date range so the
-        # index on finished_on can serve it.
-        year = datetime.now(OWNER_TZ).year
-        finished_this_year = await session.scalar(
-            select(func.count())
-            .select_from(Playthrough)
-            .join(Item, Item.id == Playthrough.item_id)
-            .where(
-                public,
-                *finished_run,
-                Playthrough.finished_on.between(date(year, 1, 1), date(year, 12, 31)),
-            )
-        )
-        totals = await session.execute(
-            select(
-                func.count().filter(
-                    Item.owned_format.is_distinct_from(OwnedFormat.NONE)
-                ),
-                func.count().filter(
-                    Item.owned_format.is_distinct_from(OwnedFormat.NONE),
-                    Item.status == ItemStatus.FINISHED,
-                ),
-                func.round(func.avg(Item.rating), 1),
-            ).where(public)
-        )
-        owned, finished_owned, average = totals.one()
-
-        platforms = await session.execute(
-            select(Item.platform, func.count())
-            .where(public, Item.platform.is_not(None))
-            .group_by(Item.platform)
-        )
-        formats = await session.execute(
-            select(Item.platform_id, Item.physical_format, func.count())
-            .where(
-                public,
+    )
+    totals = await session.execute(
+        select(
+            func.count().filter(Item.owned_format.is_distinct_from(OwnedFormat.NONE)),
+            func.count().filter(
                 Item.owned_format.is_distinct_from(OwnedFormat.NONE),
-                Item.platform_id.in_(KEY_CARD_PLATFORMS),
-            )
-            .group_by(Item.platform_id, Item.physical_format)
-        )
-        by_format: dict[str, dict[str, int]] = {}
-        for platform, physical_format, count in formats:
-            counts = by_format.setdefault(
-                str(platform),
-                {
-                    "game_card": 0,
-                    "game_key_card": 0,
-                    "code_in_box": 0,
-                    "unknown": 0,
-                    "total": 0,
-                },
-            )
-            # A disc counts toward the total and nothing else.
-            key = "unknown" if physical_format is None else physical_format.value
-            if key in counts:
-                counts[key] += count
-            counts["total"] += count
+                Item.status == ItemStatus.FINISHED,
+            ),
+            func.round(func.avg(Item.rating), 1),
+        ).where(public)
+    )
+    owned, finished_owned, average = totals.one()
 
-        type_counts = {row[0].value: row[1] for row in by_type}
-        return PublicStatsOut(
-            total=sum(type_counts.values()),
-            by_type=type_counts,
-            by_status={row[0].value: row[1] for row in by_status},
-            rating_histogram={str(row[0]): row[1] for row in ratings},
-            finishes_by_month={row[0]: row[1] for row in finishes},
-            owned=owned,
-            finished_owned=finished_owned,
-            finished_this_year=finished_this_year or 0,
-            average_rating=float(average) if average is not None else None,
-            by_platform={name: n for name, n in platforms if name is not None},
-            by_format={
-                platform: PublicFormatCounts(**counts)
-                for platform, counts in by_format.items()
+    platforms = await session.execute(
+        select(Item.platform, func.count())
+        .where(public, Item.platform.is_not(None))
+        .group_by(Item.platform)
+    )
+    formats = await session.execute(
+        select(Item.platform_id, Item.physical_format, func.count())
+        .where(
+            public,
+            Item.owned_format.is_distinct_from(OwnedFormat.NONE),
+            Item.platform_id.in_(KEY_CARD_PLATFORMS),
+        )
+        .group_by(Item.platform_id, Item.physical_format)
+    )
+    by_format: dict[str, dict[str, int]] = {}
+    for platform, physical_format, count in formats:
+        counts = by_format.setdefault(
+            str(platform),
+            {
+                "game_card": 0,
+                "game_key_card": 0,
+                "code_in_box": 0,
+                "unknown": 0,
+                "total": 0,
             },
         )
+        # A disc counts toward the total and nothing else.
+        key = "unknown" if physical_format is None else physical_format.value
+        if key in counts:
+            counts[key] += count
+        counts["total"] += count
 
-    @router.get("/next", response_model=PublicNextOut)
-    async def public_next(
-        session: AsyncSession = Depends(get_session),
-    ) -> PublicNextOut:
-        """What's next: tonight's games, the wanted list, and what to look
-        for in a store. Read-only; names only public games; no store data.
-        Served from next_cache while the data it was built from is unchanged."""
-        return await next_cache.get(session, datetime.now(UTC), load_public_next)
-
-    @router.get("/pick-for-me", response_model=PublicPickForMeOut)
-    async def public_pick_for_me(
-        session: AsyncSession = Depends(get_session),
-    ) -> PublicPickForMeOut:
-        """Pick for me: every size and mood combination's top three, over
-        public games only (public_pick_for_me.py). Read-only. Served from
-        pick_cache on the same fingerprint as /next."""
-        return await pick_cache.get(session, datetime.now(UTC), load_pick_for_me)
-
-    @router.get("/watched", response_model=PublicWatchedOut)
-    async def public_watched(
-        session: AsyncSession = Depends(get_session),
-    ) -> PublicWatchedOut:
-        """The film diary: finished watches of public films, newest first
-        (public_watched.py). Read-only, no auth; no server-side cache.
-        The public-read Cache-Control (public_cache.py) applies, so a title
-        made private can stay visible for a few minutes."""
-        return await load_public_watched(session)
-
-    @router.get("/comics", response_model=PublicComicsOut)
-    async def public_comics(
-        session: AsyncSession = Depends(get_session),
-    ) -> PublicComicsOut:
-        """/shelf/comics: public series, their stats and the weeks ahead.
-        A series that is only followed is private and never listed (D5)."""
-        return await load_public_comics(session, playthroughs.server_today())
-
-    @router.get("/status", response_model=PublicStatusOut)
-    async def public_status(
-        response: Response,
-        session: AsyncSession = Depends(get_session),
-    ) -> PublicStatusOut:
-        """The /spine status strip: when the catalogue last refreshed and how
-        big it is. Uncached on the server (four counts over about 10k rows);
-        the header spares repeat visits."""
-        response.headers["Cache-Control"] = "public, max-age=300"
-        counts = await status_counts(session, REFRESH_SOURCES)
-        return PublicStatusOut(**counts, stores_watched=len(STORES))
-
-    @router.get("/comic-issues", response_model=list[PublicComicIndex])
-    async def public_comic_issues(
-        session: AsyncSession = Depends(get_session),
-    ) -> list[PublicComicIndex]:
-        """The build's list of issue and edition pages (their link-preview
-        heads): public series only, numbers that have a page, no state."""
-        return await load_comic_index(session, playthroughs.server_today())
-
-    @router.get("/items/{item_id}/issues", response_model=PublicWall)
-    async def public_wall(
-        item_id: str, session: AsyncSession = Depends(get_session)
-    ) -> PublicWall:
-        """The cover wall of one public comic series: its issues and editions."""
-        wall = await build_wall(
-            session, await _resolve_key(session, item_id), playthroughs.server_today()
-        )
-        if wall is None:
-            raise HTTPException(status_code=404, detail="Not found")
-        return wall
-
-    @router.get("/items/{item_id}/issues/{number}", response_model=PublicIssuePage)
-    async def public_issue_page(
-        item_id: str,
-        number: str,
-        session: AsyncSession = Depends(get_session),
-    ) -> PublicIssuePage:
-        """One issue of a public comic series; 404 past the run or for a
-        non-number."""
-        if len(number) > 4 or not (number.isascii() and number.isdigit()):
-            raise HTTPException(status_code=404, detail="Not found")
-        page = await build_issue_page(
-            session,
-            await _resolve_key(session, item_id),
-            int(number),
-            playthroughs.server_today(),
-        )
-        if page is None:
-            raise HTTPException(status_code=404, detail="Not found")
-        return page
-
-    @router.get(
-        "/items/{item_id}/volumes/{slug}",
-        response_model=PublicVolumePage,
-        response_model_exclude_unset=True,
+    type_counts = {row[0].value: row[1] for row in by_type}
+    return PublicStatsOut(
+        total=sum(type_counts.values()),
+        by_type=type_counts,
+        by_status={row[0].value: row[1] for row in by_status},
+        rating_histogram={str(row[0]): row[1] for row in ratings},
+        finishes_by_month={row[0]: row[1] for row in finishes},
+        owned=owned,
+        finished_owned=finished_owned,
+        finished_this_year=finished_this_year or 0,
+        average_rating=float(average) if average is not None else None,
+        by_platform={name: n for name, n in platforms if name is not None},
+        by_format={
+            platform: PublicFormatCounts(**counts)
+            for platform, counts in by_format.items()
+        },
     )
-    async def public_volume_page(
-        item_id: str,
-        slug: str,
-        session: AsyncSession = Depends(get_session),
-    ) -> PublicVolumePage:
-        """One owned volume (book) of a public comic title. Private, unknown
-        and not-owned all answer the same 404."""
-        page = await build_volume_page(
-            session,
-            await _resolve_key(session, item_id),
-            slug,
-            playthroughs.server_today(),
-        )
-        if page is None:
-            raise HTTPException(status_code=404, detail="Not found")
-        return page
 
-    # Declared last, after the literal /items and /stats: a typed uuid would
-    # 422 rather than fall through, but the order keeps that from mattering.
-    @router.get("/items/{item_id}", response_model=PublicItemDetailOut)
-    async def get_public_item(
-        item_id: str,
-        session: AsyncSession = Depends(get_session),
-    ) -> PublicItemDetailOut:
-        """One public item with its similar-items strip.
 
-        `item_id` is the item's slug or its UUID (item_slugs.py). Unknown and
-        private keys both 404: a 403 would confirm that a private row exists
-        at that key.
-        """
-        item_id = await _resolve_key(session, item_id)  # pyright: ignore[reportAssignmentType]
-        if item_id is None:
-            raise HTTPException(status_code=404, detail="Not found")
-        item = await session.scalar(
-            select(Item).where(Item.id == item_id, Item.is_public.is_(True))
-        )
-        if item is None:
-            raise HTTPException(status_code=404, detail="Not found")
-        # Only a hit pays for the other public items, which feed the similar
-        # strip, and only as the few columns it reads.
-        public_items = await _similar_candidates(session, item)
-        runs = await _run_dates(session, Item.id == item.id)
-        played = await _last_played(session, Item.id == item.id)
-        read_marks = None
-        owned_volumes: list[ComicVolume] = []
-        held: list[dict] = []
-        holds: list[VolumeHold] = []
-        if item.type == ItemType.COMIC:
-            read_marks = await read_marks_count(session, item.id)
-            owned_volumes = await owned_volumes_of(session, item.id)
-            holds = await load_holds(session, item.id)
-            held = held_ranges(holds)
-        # Activity is a game's: other types skip the query.
-        play_days: list[date] = []
-        if item.type == ItemType.GAME:
-            play_days = list(
-                await session.scalars(
-                    select(PlaySession.played_on)
-                    .where(PlaySession.item_id == item.id)
-                    .distinct()
-                    .order_by(PlaySession.played_on)
-                )
+@router.get("/next", response_model=PublicNextOut)
+async def public_next(
+    session: AsyncSession = Depends(get_session),
+    deps: PublicDeps = Depends(get_deps),
+) -> PublicNextOut:
+    """What's next: tonight's games, the wanted list, and what to look
+    for in a store. Read-only; names only public games; no store data.
+    Served from next_cache while the data it was built from is unchanged."""
+    return await deps.next_cache.get(session, datetime.now(UTC), load_public_next)
+
+
+@router.get("/pick-for-me", response_model=PublicPickForMeOut)
+async def public_pick_for_me(
+    session: AsyncSession = Depends(get_session),
+    deps: PublicDeps = Depends(get_deps),
+) -> PublicPickForMeOut:
+    """Pick for me: every size and mood combination's top three, over
+    public games only (public_pick_for_me.py). Read-only. Served from
+    pick_cache on the same fingerprint as /next."""
+    return await deps.pick_cache.get(session, datetime.now(UTC), load_pick_for_me)
+
+
+@router.get("/watched", response_model=PublicWatchedOut)
+async def public_watched(
+    session: AsyncSession = Depends(get_session),
+) -> PublicWatchedOut:
+    """The film diary: finished watches of public films, newest first
+    (public_watched.py). Read-only, no auth; no server-side cache.
+    The public-read Cache-Control (public_cache.py) applies, so a title
+    made private can stay visible for a few minutes."""
+    return await load_public_watched(session)
+
+
+@router.get("/comics", response_model=PublicComicsOut)
+async def public_comics(
+    session: AsyncSession = Depends(get_session),
+) -> PublicComicsOut:
+    """/shelf/comics: public series, their stats and the weeks ahead.
+    A series that is only followed is private and never listed (D5)."""
+    return await load_public_comics(session, playthroughs.server_today())
+
+
+@router.get("/status", response_model=PublicStatusOut)
+async def public_status(
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+) -> PublicStatusOut:
+    """The /spine status strip: when the catalogue last refreshed and how
+    big it is. Uncached on the server (four counts over about 10k rows);
+    the header spares repeat visits."""
+    response.headers["Cache-Control"] = "public, max-age=300"
+    counts = await status_counts(session, REFRESH_SOURCES)
+    return PublicStatusOut(**counts, stores_watched=len(STORES))
+
+
+@router.get("/comic-issues", response_model=list[PublicComicIndex])
+async def public_comic_issues(
+    session: AsyncSession = Depends(get_session),
+) -> list[PublicComicIndex]:
+    """The build's list of issue and edition pages (their link-preview
+    heads): public series only, numbers that have a page, no state."""
+    return await load_comic_index(session, playthroughs.server_today())
+
+
+@router.get("/items/{item_id}/issues", response_model=PublicWall)
+async def public_wall(
+    item_id: str, session: AsyncSession = Depends(get_session)
+) -> PublicWall:
+    """The cover wall of one public comic series: its issues and editions."""
+    wall = await build_wall(
+        session, await _resolve_key(session, item_id), playthroughs.server_today()
+    )
+    if wall is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    return wall
+
+
+@router.get("/items/{item_id}/issues/{number}", response_model=PublicIssuePage)
+async def public_issue_page(
+    item_id: str,
+    number: str,
+    session: AsyncSession = Depends(get_session),
+) -> PublicIssuePage:
+    """One issue of a public comic series; 404 past the run or for a
+    non-number."""
+    if len(number) > 4 or not (number.isascii() and number.isdigit()):
+        raise HTTPException(status_code=404, detail="Not found")
+    page = await build_issue_page(
+        session,
+        await _resolve_key(session, item_id),
+        int(number),
+        playthroughs.server_today(),
+    )
+    if page is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    return page
+
+
+@router.get(
+    "/items/{item_id}/volumes/{slug}",
+    response_model=PublicVolumePage,
+    response_model_exclude_unset=True,
+)
+async def public_volume_page(
+    item_id: str,
+    slug: str,
+    session: AsyncSession = Depends(get_session),
+) -> PublicVolumePage:
+    """One owned volume (book) of a public comic title. Private, unknown
+    and not-owned all answer the same 404."""
+    page = await build_volume_page(
+        session,
+        await _resolve_key(session, item_id),
+        slug,
+        playthroughs.server_today(),
+    )
+    if page is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    return page
+
+
+# Declared last, after the literal /items and /stats: a typed uuid would
+# 422 rather than fall through, but the order keeps that from mattering.
+@router.get("/items/{item_id}", response_model=PublicItemDetailOut)
+async def get_public_item(
+    item_id: str,
+    session: AsyncSession = Depends(get_session),
+) -> PublicItemDetailOut:
+    """One public item with its similar-items strip.
+
+    `item_id` is the item's slug or its UUID (item_slugs.py). Unknown and
+    private keys both 404: a 403 would confirm that a private row exists
+    at that key.
+    """
+    item_id = await _resolve_key(session, item_id)  # pyright: ignore[reportAssignmentType]
+    if item_id is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    item = await session.scalar(
+        select(Item).where(Item.id == item_id, Item.is_public.is_(True))
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    # Only a hit pays for the other public items, which feed the similar
+    # strip, and only as the few columns it reads.
+    public_items = await _similar_candidates(session, item)
+    runs = await _run_dates(session, Item.id == item.id)
+    played = await _last_played(session, Item.id == item.id)
+    read_marks = None
+    owned_volumes: list[ComicVolume] = []
+    held: list[dict] = []
+    holds: list[VolumeHold] = []
+    if item.type == ItemType.COMIC:
+        read_marks = await read_marks_count(session, item.id)
+        owned_volumes = await owned_volumes_of(session, item.id)
+        holds = await load_holds(session, item.id)
+        held = held_ranges(holds)
+    # Activity is a game's: other types skip the query.
+    play_days: list[date] = []
+    if item.type == ItemType.GAME:
+        play_days = list(
+            await session.scalars(
+                select(PlaySession.played_on)
+                .where(PlaySession.item_id == item.id)
+                .distinct()
+                .order_by(PlaySession.played_on)
             )
-        return _to_public_detail(
-            item,
-            similar_in_collection(item, public_items),
-            runs=runs,
-            played=played,
-            read_marks=read_marks,
-            owned_volumes=owned_volumes,
-            held=held,
-            holds=holds,
-            shelf_number=await _shelf_number(session, item),
-            play_days=play_days,
-            lists=await lists_of_item(session, item),
         )
+    return _to_public_detail(
+        item,
+        similar_in_collection(item, public_items),
+        runs=runs,
+        played=played,
+        read_marks=read_marks,
+        owned_volumes=owned_volumes,
+        held=held,
+        holds=holds,
+        shelf_number=await _shelf_number(session, item),
+        play_days=play_days,
+        lists=await lists_of_item(session, item),
+    )
 
-    @router.get("/lists", response_model=list[PublicListRow])
-    async def get_public_lists(
-        session: AsyncSession = Depends(get_session),
-    ) -> list[PublicListRow]:
-        """Public lists with their public count and up to five covers."""
-        return await list_rows(session)
 
-    @router.get("/lists/{slug}", response_model=PublicListOut)
-    async def get_public_list(
-        slug: str, session: AsyncSession = Depends(get_session)
-    ) -> PublicListOut:
-        """One public list, entries renumbered over public items. An unknown
-        and a private list both 404."""
-        row = await session.scalar(
-            select(ShelfList).where(
-                ShelfList.slug == slug, ShelfList.is_public.is_(True)
-            )
-        )
-        if row is None:
-            raise HTTPException(status_code=404, detail="Not found")
-        entries = (await shown_entries(session, [row.id]))[row.id]
-        if not entries:
-            return PublicListOut(
-                slug=row.slug,
-                title=row.title,
-                description=row.description,
-                entries=[],
-            )
-        where = Item.id.in_([entry.item.id for entry in entries])
-        runs = await _run_dates(session, where)
-        played = await _last_played(session, where)
+@router.get("/lists", response_model=list[PublicListRow])
+async def get_public_lists(
+    session: AsyncSession = Depends(get_session),
+) -> list[PublicListRow]:
+    """Public lists with their public count and up to five covers."""
+    return await list_rows(session)
+
+
+@router.get("/lists/{slug}", response_model=PublicListOut)
+async def get_public_list(
+    slug: str, session: AsyncSession = Depends(get_session)
+) -> PublicListOut:
+    """One public list, entries renumbered over public items. An unknown
+    and a private list both 404."""
+    row = await session.scalar(
+        select(ShelfList).where(ShelfList.slug == slug, ShelfList.is_public.is_(True))
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    entries = (await shown_entries(session, [row.id]))[row.id]
+    if not entries:
         return PublicListOut(
             slug=row.slug,
             title=row.title,
             description=row.description,
-            entries=[
-                PublicListEntry(
-                    position=entry.position,
-                    entry_note=entry.entry_note,
-                    item=_to_public(entry.item, runs, played),
-                )
-                for entry in entries
-            ],
+            entries=[],
         )
+    where = Item.id.in_([entry.item.id for entry in entries])
+    runs = await _run_dates(session, where)
+    played = await _last_played(session, where)
+    return PublicListOut(
+        slug=row.slug,
+        title=row.title,
+        description=row.description,
+        entries=[
+            PublicListEntry(
+                position=entry.position,
+                entry_note=entry.entry_note,
+                item=_to_public(entry.item, runs, played),
+            )
+            for entry in entries
+        ],
+    )
 
-    return router
+
+def install(app: FastAPI, deps: PublicDeps) -> None:
+    """Set the app's `PublicDeps` and mount the public router."""
+    app.state.public = deps
+    app.include_router(router)

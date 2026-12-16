@@ -11,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from itsdangerous import TimestampSigner
+from public_support import install_public
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 
@@ -18,7 +19,6 @@ from analytics_routes import AnalyticsDeps, site_stats_router
 from analytics_routes import install as install_analytics
 from core.middleware.origin_check import add_origin_check
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
-from public import create_public_router
 from submissions import TOKEN_SALT, TOKEN_VALUE, SubmissionsDeps
 from submissions import install as install_submissions
 
@@ -48,7 +48,7 @@ async def client_for(factory, clock):
     app = FastAPI()
     app.state.session_factory = factory
     install_submissions(app, SubmissionsDeps(SECRET, now=clock))
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     install_analytics(app, AnalyticsDeps(SECRET, now=clock))
     app.include_router(site_stats_router)
     add_origin_check(app, [SITE])

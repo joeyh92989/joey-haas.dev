@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from public_support import install_public
 from pydantic import BaseModel
 
 from analytics_routes import AnalyticsDeps, site_stats_router
@@ -37,7 +38,6 @@ from public import (
     PublicItemOut,
     PublicStatsOut,
     PublicTag,
-    create_public_router,
 )
 from public_comics import PublicComicsOut
 from public_issues import (
@@ -55,7 +55,7 @@ pytestmark = pytest.mark.asyncio
 @asynccontextmanager
 async def client_for(factory):
     app = FastAPI()
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     # The site-stats read is public too, mounted from analytics_routes.
     app.state.session_factory = factory
     install_analytics(app, AnalyticsDeps(secret="test"))
