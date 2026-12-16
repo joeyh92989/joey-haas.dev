@@ -1,6 +1,6 @@
 ---
 type: design
-status: active
+status: done
 issue: 1078
 epic: 962
 kind: feature
