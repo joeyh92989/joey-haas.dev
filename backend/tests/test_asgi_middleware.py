@@ -264,12 +264,14 @@ async def test_mixed_case_names_are_honoured_and_stripped_or_kept():
             (b"Cache-Control", b"public, max-age=300"),
             (b"Content-Length", b"77"),
             (b"Content-Encoding", b"gzip"),
+            (b"Set-Cookie", b"s=1"),
         ],
         chunks=(b"abc",),
     )
     send = await run_cache(app)
     headers = header_list(send.messages[0])
     names = [k for k, _ in headers]
+    assert b"set-cookie" not in names
     assert names.count(b"cache-control") == 1
     assert (b"cache-control", b"public, max-age=300") in headers
     assert b"content-encoding" not in names

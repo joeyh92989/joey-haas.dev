@@ -38,6 +38,8 @@ def _app() -> FastAPI:
 
 
 def _client(app):
+    # httpx's cookie jar drops cookies for a dotless host like "t",
+    # so the session cookie needs "testserver".
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver")
 
 
