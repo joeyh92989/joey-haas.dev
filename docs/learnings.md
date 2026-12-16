@@ -84,7 +84,7 @@ PR #636 · PR #691 · PR #773 · PR #777 · PR #726 · docs/planning/2026-12-01-
 PR #773 · PR #238
 
 ### 2026-12-07 · lesson · A new public route needs analytics counting and a reserved slug
-Add the path to `_EXACT_PATHS` or `_PATTERNS` in `backend/analytics.py` and the word to `RESERVED` in `item_slugs.py`, or an item's slug can shadow the route. `/shelf/<id>/<n>/` shipped without a pattern and only the full backend suite caught it; list analytics, prerender, sitemap and `render.yaml` in the plan.
+Add the path to `_EXACT_PATHS` or `_PATTERNS` in `backend/analytics/domain.py` and the word to `RESERVED` in `item_slugs.py`, or an item's slug can shadow the route. `/shelf/<id>/<n>/` shipped without a pattern and only the full backend suite caught it; list analytics, prerender, sitemap and `render.yaml` in the plan.
 PR #173 · PR #773
 
 ### 2026-12-07 · lesson · Review skills diff the wrong thing: `/security-review` and `/code-review`
