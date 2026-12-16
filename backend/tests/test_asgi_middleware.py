@@ -279,13 +279,19 @@ async def test_mixed_case_names_are_honoured_and_stripped_or_kept():
 
 
 @pytest.mark.asyncio
-async def test_duplicate_set_cookie_headers_survive_in_order():
+async def test_duplicate_headers_survive_in_order_but_set_cookie_is_dropped():
     app = responder(
-        headers=[(b"set-cookie", b"a=1"), (b"set-cookie", b"b=2")],
+        headers=[
+            (b"x-odd", b"1"),
+            (b"set-cookie", b"a=1"),
+            (b"x-odd", b"2"),
+            (b"set-cookie", b"b=2"),
+        ],
     )
     send = await run_cache(app)
-    cookies = [v for k, v in header_list(send.messages[0]) if k == b"set-cookie"]
-    assert cookies == [b"a=1", b"b=2"]
+    headers = header_list(send.messages[0])
+    assert [v for k, v in headers if k == b"x-odd"] == [b"1", b"2"]
+    assert not [v for k, v in headers if k == b"set-cookie"]
 
 
 @pytest.mark.asyncio

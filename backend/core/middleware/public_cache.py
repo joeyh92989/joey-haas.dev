@@ -13,6 +13,14 @@ the transfer is saved.
 
 Only a 200 GET under /api/public/ is touched, so no error or write gets a
 cache header. A route that sets its own Cache-Control (/status) keeps it.
+
+A public 200 (and the 304 made from it) never carries a Set-Cookie (#1175).
+SessionMiddleware sits inside this one and can add the session cookie to a
+signed-in admin's public read; sent as `Cache-Control: public` beside it, a
+shared cache or CDN could store the response and replay that cookie to others.
+Every Set-Cookie is dropped, the route's own included. The cost is that a
+public read no longer refreshes the session cookie; any other route still does,
+and login sets it outside /api/public/.
 """
 
 from __future__ import annotations
@@ -44,8 +52,9 @@ class PublicCacheMiddleware:
     non-200 response is forwarded message by message, never buffered. A 200 is
     held until its last body chunk, then rewritten: weak ETag of the body,
     Cache-Control only when the route sent none, 304 on a matching
-    If-None-Match. Header names are compared lowercased; duplicates (two
-    Set-Cookie) all survive, the one change from the old dict-based version."""
+    If-None-Match. Every Set-Cookie is dropped from that 200 or 304 (#1175).
+    Header names are compared lowercased; other duplicate headers all survive,
+    the one change from the old dict-based version."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -122,13 +131,13 @@ class PublicCacheMiddleware:
     ) -> None:
         etag = f'W/"{hashlib.sha256(body).hexdigest()[:32]}"'
         # Same list the old dict-then-Response() built: lowercase names, no
-        # content-length/content-encoding, etag in place or appended,
+        # content-length/content-encoding/set-cookie, etag in place or appended,
         # cache-control only if absent, then starlette's own content-length.
         headers: list[tuple[bytes, bytes]] = []
         has_etag = has_cache_control = False
         for name, value in start.get("headers", ()):
             name = name.lower()
-            if name in (b"content-length", b"content-encoding"):
+            if name in (b"content-length", b"content-encoding", b"set-cookie"):
                 continue
             if name == b"etag":
                 if has_etag:

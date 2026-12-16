@@ -1,7 +1,7 @@
 """Public reads carry Cache-Control and an ETag, and answer 304 (#265)."""
 
 import pytest
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from httpx2 import ASGITransport, AsyncClient
 
 from core.middleware.public_cache import CACHE_CONTROL, add_public_cache
@@ -38,7 +38,7 @@ def _app() -> FastAPI:
 
 
 def _client(app):
-    return AsyncClient(transport=ASGITransport(app=app), base_url="http://t")
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver")
 
 
 @pytest.mark.asyncio
@@ -97,3 +97,123 @@ async def test_errors_other_paths_and_writes_are_left_alone():
     for r in (missing, private, post):
         assert "etag" not in r.headers
         assert "cache-control" not in r.headers
+
+
+# ---- no Set-Cookie on a public response (#1175) ----------------------------
+
+
+def _session_app() -> FastAPI:
+    """Stack as in main.py: SessionMiddleware inner, public_cache outside it.
+
+    Every route but /test-login writes to the session, so SessionMiddleware
+    re-sends the cookie on it whatever the Starlette version (newer ones send
+    only a modified session; older ones sent any non-empty one)."""
+    from starlette.middleware.sessions import SessionMiddleware
+
+    app = FastAPI()
+
+    @app.get("/api/public/thing")
+    async def thing(request: Request):
+        request.session["seen"] = 1
+        return {"a": 1}
+
+    @app.get("/api/public/cookie")
+    async def cookie(request: Request, response: Response):
+        request.session["seen"] = 1
+        response.set_cookie("own", "1")
+        response.headers.append("set-cookie", "dup=2")
+        return {"c": 1}
+
+    @app.get("/api/public/missing")
+    async def missing(request: Request):
+        request.session["seen"] = 1
+        return Response(status_code=404)
+
+    @app.get("/api/items")
+    async def private(request: Request):
+        request.session["seen"] = 1
+        return {"private": True}
+
+    @app.get("/test-login")
+    async def login(request: Request):
+        request.session["user"] = "admin"
+        return {"ok": True}
+
+    app.add_middleware(SessionMiddleware, secret_key="test-secret", https_only=False)
+    add_public_cache(app)
+    return app
+
+
+async def _login(c: AsyncClient) -> None:
+    r = await c.get("/test-login")
+    assert "session=" in r.headers["set-cookie"]
+
+
+@pytest.mark.asyncio
+async def test_an_anonymous_public_read_sets_no_cookie():
+    async with _client(_app()) as c:
+        r = await c.get("/api/public/thing")
+    assert "set-cookie" not in r.headers
+    assert r.headers["cache-control"] == CACHE_CONTROL
+    assert "etag" in r.headers
+
+
+@pytest.mark.asyncio
+async def test_a_signed_in_public_read_has_no_set_cookie_but_stays_cacheable():
+    app = _session_app()
+    async with _client(app) as c:
+        await _login(c)
+        r = await c.get("/api/public/thing")
+    assert r.status_code == 200
+    assert r.headers.get_list("set-cookie") == []
+    assert r.headers["cache-control"] == CACHE_CONTROL
+    assert r.headers["etag"].startswith('W/"')
+
+
+@pytest.mark.asyncio
+async def test_a_signed_in_304_has_no_set_cookie():
+    app = _session_app()
+    async with _client(app) as c:
+        await _login(c)
+        first = await c.get("/api/public/thing")
+        again = await c.get(
+            "/api/public/thing", headers={"If-None-Match": first.headers["etag"]}
+        )
+    assert again.status_code == 304
+    assert again.headers.get_list("set-cookie") == []
+
+
+@pytest.mark.asyncio
+async def test_a_cookie_set_by_the_public_route_is_dropped_on_200_and_304():
+    app = _session_app()
+    async with _client(app) as c:
+        await _login(c)
+        first = await c.get("/api/public/cookie")
+        again = await c.get(
+            "/api/public/cookie", headers={"If-None-Match": first.headers["etag"]}
+        )
+    assert first.status_code == 200
+    assert first.headers.get_list("set-cookie") == []
+    assert again.status_code == 304
+    assert again.headers.get_list("set-cookie") == []
+
+
+@pytest.mark.asyncio
+async def test_a_non_public_route_still_refreshes_the_session_cookie():
+    app = _session_app()
+    async with _client(app) as c:
+        await _login(c)
+        r = await c.get("/api/items")
+    assert "session=" in r.headers["set-cookie"]
+
+
+@pytest.mark.asyncio
+async def test_a_non_200_public_response_is_untouched():
+    app = _session_app()
+    async with _client(app) as c:
+        await _login(c)
+        r = await c.get("/api/public/missing")
+    assert r.status_code == 404
+    assert "session=" in r.headers["set-cookie"]
+    assert "etag" not in r.headers
+    assert "cache-control" not in r.headers
