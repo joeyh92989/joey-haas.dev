@@ -2,7 +2,7 @@
  * Pick for me's combination keys and choices (Pick for me spec).
  *
  * A key is `<size>|<moods sorted, joined with +>`, `any|` with no mood. The
- * order and spelling must match `combo_key` in backend/picker.py: the band
+ * order and spelling must match `combo_key` in backend/shelf/picker.py: the band
  * looks its picks up by this string in the table the API precomputes.
  * pickForMe.test.js and backend/tests/test_picker_public_table.py both read
  * src/lib/pick-for-me-keys.json, so the two sides cannot drift.

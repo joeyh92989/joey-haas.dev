@@ -331,7 +331,7 @@ describe('HowItWorks', () => {
       within(stop(3)).getByRole('link', { name: /backend\/picker\.py/ }),
     ).toHaveAttribute(
       'href',
-      'https://github.com/joeyh92989/joey-haas.dev/blob/main/backend/picker.py',
+      'https://github.com/joeyh92989/joey-haas.dev/blob/main/backend/shelf/picker.py',
     )
   })
 

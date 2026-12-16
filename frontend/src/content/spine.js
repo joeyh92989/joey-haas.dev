@@ -66,7 +66,7 @@ export const spine = {
         code: [
           'backend/intake/kinds.py',
           'backend/intake/reader.py',
-          'backend/matching.py',
+          'backend/shelf/matching.py',
         ],
         live: {
           caption:
@@ -156,7 +156,7 @@ export const spine = {
           lead: 'No model here.',
           text: 'The scoring is pure Python, tested without a database, and the public reasons are always rebuilt from public games only.',
         },
-        code: ['backend/picker.py'],
+        code: ['backend/shelf/picker.py'],
         live: {
           caption:
             'The game I’m playing, if there is one; Up next, which I pin by hand; and the picks, which change the moment I finish something.',
