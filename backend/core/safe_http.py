@@ -50,14 +50,20 @@ import ipaddress
 import re
 import socket
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Literal, TypeVar
+from typing import Literal, Protocol, TypeVar
 from urllib.parse import urljoin
 
 import httpx2
 
-from physical_sources.base import HostThrottle
-
 T = TypeVar("T")
+
+
+class Throttle(Protocol):
+    """The one method `fetch` calls on a per-host throttle (a caller passes its
+    own, e.g. `physical_sources.base.HostThrottle`; core imports no domain)."""
+
+    async def wait(self, host: str) -> None: ...
+
 
 Resolver = Callable[[str], Awaitable[list[str]]]
 
@@ -205,6 +211,16 @@ async def check_https_url(
 # --- the body -------------------------------------------------------------------
 
 
+def _shown_host(parsed: httpx2.URL, ascii_host: str) -> str:
+    """The client's display form of the host, else the ASCII host: `.host` runs
+    IDNA decoding and raises for hosts such as `_a.xn--bcher-kva.example`, which
+    `parse_https_url` accepts."""
+    try:
+        return parsed.host
+    except (ValueError, UnicodeError):
+        return ascii_host
+
+
 def refuse_compressed(response: httpx2.Response) -> None:
     """SafeHttpError("compressed") for a Content-Encoding other than identity:
     the byte cap counts what is read, and compression could hide a bomb."""
@@ -219,7 +235,12 @@ async def read_capped(response: httpx2.Response, max_bytes: int) -> bytes:
     a streamed body that outgrows it (a server can omit or lie about the length)."""
     refuse_compressed(response)
     declared = response.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > max_bytes:
+    if (
+        declared
+        and declared.isascii()
+        and declared.isdigit()
+        and int(declared) > max_bytes
+    ):
         raise SafeHttpError("too_large")
     data = bytearray()
     async for chunk in response.aiter_bytes():
@@ -238,7 +259,7 @@ async def fetch(
     *,
     on_response: Callable[[httpx2.Response, str], Awaitable[T]],
     resolver: Resolver = resolve_addresses,
-    throttle: HostThrottle | None = None,
+    throttle: Throttle | None = None,
     max_redirects: int = 3,
     headers: Mapping[str, str] | None = None,
     join_from: Literal["parsed", "typed"] = "parsed",
@@ -253,16 +274,24 @@ async def fetch(
     Every hop (the first included) is re-validated by `check_https_url`, then
     `before_request(url, host)` runs (a caller's robots check), then the throttle
     waits for the host, then the request goes out. `client` must not follow
-    redirects itself. A redirect's `Location` is joined against the parsed URL
+    redirects itself (a client that does is refused with ValueError, a programming
+    error). A redirect's `Location` is joined against the parsed URL
     (`join_from="parsed"`) or against the URL as typed (`"typed"`), then
     `redirect_policy(current_url, next_url)` may refuse it by raising.
 
     Raises SafeHttpError: the guard's kinds from `check_https_url`, plus
-    `unreachable` (an httpx2.HTTPError; `cause` is its class name),
-    `bad_request` (InvalidURL or ValueError from the client), `no_location`,
+    `unreachable` (an httpx2.HTTPError; `cause` is its class name; no `original`,
+    since client errors carry request URLs), `bad_request` (an InvalidURL or
+    ValueError raised by the client *or by `on_response`*, so a body-read error
+    counts too; `original` is kept, and closet_resolver re-raises it unless it is
+    an InvalidURL), `no_location`,
     `bad_redirect` (a `Location` that cannot be joined) and `too_many_redirects`.
     Exceptions a caller's resolver or hooks raise themselves propagate as they
     are. The caller owns the overall deadline."""
+    if getattr(client, "follow_redirects", False):
+        raise ValueError(
+            "safe_http.fetch needs a client that does not follow redirects"
+        )
     for _ in range(max_redirects + 1):
         parsed = await check_https_url(url, resolver, precheck=precheck)
         host = parsed.raw_host.decode("ascii")
@@ -271,7 +300,9 @@ async def fetch(
         if throttle is not None:
             await throttle.wait(host)
         try:
-            async with client.stream("GET", parsed, headers=headers) as response:
+            async with client.stream(
+                "GET", parsed, headers=headers, follow_redirects=False
+            ) as response:
                 if not response.is_redirect:
                     return await on_response(response, url)
                 location = response.headers.get("location") or ""
@@ -279,15 +310,14 @@ async def fetch(
             raise SafeHttpError(
                 "unreachable",
                 host=host,
-                shown_host=parsed.host,
+                shown_host=_shown_host(parsed, host),
                 cause=type(error).__name__,
-                original=error,
             ) from None
         except (httpx2.InvalidURL, ValueError) as error:
             raise SafeHttpError(
                 "bad_request",
                 host=host,
-                shown_host=parsed.host,
+                shown_host=_shown_host(parsed, host),
                 cause=type(error).__name__,
                 original=error,
             ) from None

@@ -120,6 +120,14 @@ async def test_a_host_that_is_not_plain_ascii_after_idna_is_refused(url):
     assert await kind_of(check_https_url(url, public)) == "invalid_url"
 
 
+@pytest.mark.asyncio
+async def test_an_ascii_host_with_a_character_a_host_cannot_hold_is_refused():
+    # Plain ASCII and parsed by the client, so only the _HOST_CHARS rule stops it.
+    url = "https://a!b.example.test/x"
+    assert httpx2.URL(url).raw_host == b"a!b.example.test"
+    assert await kind_of(check_https_url(url, public)) == "invalid_url"
+
+
 def test_the_host_rule_reads_the_host_the_client_connects_to():
     # IDNA 2008 form: this is the host that is resolved and connected to.
     assert (
@@ -360,13 +368,31 @@ async def test_a_redirect_to_userinfo_or_another_port_is_refused(location):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("location", ["https://[bad", "https://b.example.test/a\x00b"])
-async def test_a_malformed_redirect_target_is_a_safe_http_error_not_a_crash(location):
-    async with client(redirect_to(location)) as http:
-        with pytest.raises(SafeHttpError):
-            await fetch(
+@pytest.mark.parametrize(
+    "location, expected",
+    [
+        ("https://[bad", "bad_redirect"),  # urljoin itself raises
+        # httpx2 refuses a control character in a response header before the
+        # guard sees it, so it surfaces as a transport error.
+        ("https://b.example.test/a\x00b", "unreachable"),
+    ],
+)
+async def test_a_malformed_redirect_target_is_a_safe_http_error_not_a_crash(
+    location, expected
+):
+    seen = []
+
+    def handler(request):
+        seen.append(request.url.host)
+        return redirect_to(location)(request)
+
+    async with client(handler) as http:
+        kind = await kind_of(
+            fetch(
                 "https://a.example.test/x", http, on_response=body_of, resolver=public
             )
+        )
+    assert kind == expected and seen == ["a.example.test"]
 
 
 @pytest.mark.asyncio
@@ -387,6 +413,17 @@ async def test_a_redirect_whose_location_cannot_be_joined_is_bad_redirect(monkey
 @pytest.mark.asyncio
 async def test_a_redirect_with_an_empty_location_goes_nowhere():
     async with client(redirect_to("")) as http:
+        kind = await kind_of(
+            fetch(
+                "https://a.example.test/x", http, on_response=body_of, resolver=public
+            )
+        )
+    assert kind == "no_location"
+
+
+@pytest.mark.asyncio
+async def test_a_redirect_with_no_location_header_goes_nowhere():
+    async with client(lambda request: httpx2.Response(302)) as http:
         kind = await kind_of(
             fetch(
                 "https://a.example.test/x", http, on_response=body_of, resolver=public
@@ -505,8 +542,8 @@ async def test_every_hop_is_checked_then_throttled_before_its_request():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("join_from, joined", [("parsed", "b"), ("typed", "b")])
-async def test_a_relative_location_is_joined_to_the_current_url(join_from, joined):
+@pytest.mark.parametrize("join_from", ["parsed", "typed"])
+async def test_a_relative_location_is_joined_to_the_current_url(join_from):
     seen = []
 
     def handler(request):
@@ -524,6 +561,48 @@ async def test_a_relative_location_is_joined_to_the_current_url(join_from, joine
             join_from=join_from,
         )
     assert seen[-1] == "https://a.example.test/dir/b"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "join_from, base",
+    [
+        ("parsed", "https://xn--strae-oqa.example/dir/a"),
+        ("typed", "https://straße.example/dir/a"),
+    ],
+)
+async def test_join_from_decides_which_form_of_the_host_the_policy_and_next_hop_get(
+    join_from, base
+):
+    # The URL as typed keeps the IDN host; the parsed URL has its IDNA 2008 form.
+    # Either way the request goes to the same (ASCII) host.
+    policy_saw = []
+    requested = []
+
+    def handler(request):
+        requested.append(str(request.url))
+        if request.url.path == "/dir/a":
+            return redirect_to("b")(request)
+        return httpx2.Response(200, content=b"ok")
+
+    def policy(current, following):
+        policy_saw.append((current, following))
+
+    async with client(handler) as http:
+        await fetch(
+            "https://straße.example/dir/a",
+            http,
+            on_response=body_of,
+            resolver=public,
+            join_from=join_from,
+            redirect_policy=policy,
+        )
+    host = base.split("/")[2]
+    assert policy_saw == [("https://straße.example/dir/a", f"https://{host}/dir/b")]
+    assert requested == [
+        "https://xn--strae-oqa.example/dir/a",
+        "https://xn--strae-oqa.example/dir/b",
+    ]
 
 
 @pytest.mark.asyncio
@@ -546,6 +625,74 @@ async def test_a_transport_error_is_unreachable_with_the_class_name_and_no_url()
         "ConnectError",
     )
     assert "secret" not in str(error) and "token" not in str(error)
+
+
+BAD_DISPLAY = "https://_a.xn--bcher-kva.example/x"
+
+
+class RaisingClient(httpx2.AsyncClient):
+    """A client whose transport fails at once, before any request is built."""
+
+    def stream(self, *args, **kwargs):
+        raise httpx2.ConnectError("down")
+
+
+def test_a_host_the_guard_accepts_can_still_have_no_display_form():
+    assert parse_https_url(BAD_DISPLAY).raw_host == b"_a.xn--bcher-kva.example"
+    with pytest.raises(ValueError):
+        _ = parse_https_url(BAD_DISPLAY).host
+
+
+@pytest.mark.asyncio
+async def test_a_transport_error_on_a_host_with_no_display_form_is_unreachable():
+    async with RaisingClient() as http:
+        with pytest.raises(SafeHttpError) as caught:
+            await fetch(BAD_DISPLAY, http, on_response=body_of, resolver=public)
+    error = caught.value
+    assert error.kind == "unreachable"
+    assert error.host == error.shown_host == "_a.xn--bcher-kva.example"
+    assert error.original is None
+
+
+@pytest.mark.asyncio
+async def test_the_client_refusing_such_a_host_is_bad_request_not_a_crash():
+    # The real client reads the host while building the request and raises
+    # IDNAError (a ValueError) there, before any transport.
+    async with client(lambda request: httpx2.Response(200)) as http:
+        with pytest.raises(SafeHttpError) as caught:
+            await fetch(BAD_DISPLAY, http, on_response=body_of, resolver=public)
+    error = caught.value
+    assert error.kind == "bad_request"
+    assert error.shown_host == "_a.xn--bcher-kva.example"
+    assert isinstance(error.original, ValueError)
+
+
+@pytest.mark.asyncio
+async def test_seed_image_gives_an_image_error_not_a_crash_for_such_a_host():
+    async with client(lambda request: httpx2.Response(200)) as http:
+        with pytest.raises(seed_image.ImageFetchError) as caught:
+            await seed_image.fetch_image(
+                BAD_DISPLAY, client=http, resolver=public, throttle=None
+            )
+    assert str(caught.value) == "the photo address is not a valid URL"
+    async with RaisingClient() as http:
+        with pytest.raises(seed_image.ImageFetchError) as caught:
+            await seed_image.fetch_image(
+                BAD_DISPLAY, client=http, resolver=public, throttle=None
+            )
+    assert str(caught.value) == "the photo could not be fetched"
+
+
+@pytest.mark.asyncio
+async def test_a_client_that_follows_redirects_itself_is_refused():
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(lambda r: httpx2.Response(200)),
+        follow_redirects=True,
+    ) as http:
+        with pytest.raises(ValueError):
+            await fetch(
+                "https://a.example.test/x", http, on_response=body_of, resolver=public
+            )
 
 
 # --- the body ---------------------------------------------------------------------
@@ -613,9 +760,12 @@ async def test_a_declared_length_over_the_cap_is_refused_before_reading():
 
 @pytest.mark.asyncio
 async def test_a_streamed_body_over_the_cap_is_refused_with_no_declared_length():
+    yielded = []
+
     class Endless(httpx2.AsyncByteStream):
         async def __aiter__(self):
             for _ in range(1000):
+                yielded.append(1)
                 yield b"x" * 10
 
     def handler(request):
@@ -627,7 +777,19 @@ async def test_a_streamed_body_over_the_cap_is_refused_with_no_declared_length()
                 "https://a.example.test/x", http, on_response=body_of, resolver=public
             )
         )
-    assert kind == "too_large"
+    # The cap is 100 bytes: the eleventh 10-byte chunk crosses it and the read
+    # stops there, rather than buffering all 1000.
+    assert kind == "too_large" and len(yielded) == 11
+
+
+@pytest.mark.asyncio
+async def test_a_non_ascii_digit_content_length_is_ignored_not_a_crash():
+    # "\xb2" passes str.isdigit() but int() raises on it.
+    response = httpx2.Response(
+        200, headers=[(b"content-length", "\xb2".encode("latin-1"))], content=b"ab"
+    )
+    assert "\xb2".isdigit()
+    assert await read_capped(response, 100) == b"ab"
 
 
 @pytest.mark.asyncio
@@ -642,11 +804,12 @@ async def test_a_body_exactly_at_the_cap_is_read():
 # --- the shipped clients ----------------------------------------------------------
 
 
-def test_the_seed_image_client_never_follows_redirects_and_asks_for_identity():
-    spec = http_pool._specs["seed_image"]
-    assert spec["follow_redirects"] is False
-    assert spec["headers"]["Accept-Encoding"] == "identity"
-    assert seed_image.MAX_REDIRECTS >= 0
+@pytest.mark.asyncio
+async def test_the_seed_image_client_never_follows_redirects_and_asks_for_identity():
+    async with http_pool.client_for("seed_image") as http:
+        assert http.follow_redirects is False
+        assert http.headers["accept-encoding"] == "identity"
+    assert seed_image.MAX_REDIRECTS == 3
 
 
 @pytest.mark.asyncio

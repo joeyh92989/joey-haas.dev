@@ -767,9 +767,12 @@ class Fetcher:
                 redirect_policy=same_site_only,
             )
         except SafeHttpError as error:
-            if error.kind == "bad_request" and error.cause != "InvalidURL":
+            if (
+                error.kind == "bad_request"
+                and error.original is not None
+                and not isinstance(error.original, httpx2.InvalidURL)
+            ):
                 # A ValueError from the client is not this module's to word.
-                assert error.original is not None
                 raise error.original from None
             raise _link_error(error) from None
 

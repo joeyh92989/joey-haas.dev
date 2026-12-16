@@ -21,7 +21,7 @@ between two domains.
 
 `deps.py` and `clocks.py` are new (#1103): the local copies of these helpers in the routers were replaced by them, with no change to a route, status code or detail text. The one behaviour delta: three settings writes that left `updated_at` alone (`laundry.undo`, `import.not_owned`, the import summary) now stamp it; nothing reads it.
 
-`safe_http.py` was moved from `intake/seed_image.py` (address rule, URL parser) and `closet_resolver.py` (host resolution, URL checks, the redirect loop, the capped read) without any change to a message, code or protection.
+`safe_http.py` was moved from `intake/seed_image.py` (address rule, URL parser, the redirect loop, the capped read) and `closet_resolver.py` (host resolution, URL checks, the redirect loop, the capped read); both had their own copy of the loop and the read. It imports no domain: the throttle is a local `Protocol` that `physical_sources.base.HostThrottle` satisfies. `fetch` refuses (ValueError) a client that follows redirects itself. The move changed no message, code or protection; two edge cases now end differently, both from review: a host whose display form cannot be built no longer escapes as a raw error, and a non-ASCII digit in `Content-Length` no longer makes the length check raise (the streamed cap still applies).
 
 `auth.py` and `item_helpers.py` were moved from `items.py`, and `db_base.py` and `model_types.py` from
 `models.py`, without any change to behaviour; the bodies are unchanged. `db_base.py` and `model_types.py` are leaf modules: they import SQLAlchemy and the standard library only, never
