@@ -10,6 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from items import create_items_router
 from models import ItemType
 from sources.base import SourceDetail, SourceError
+from tests.transaction_guard_support import check_no_open_transaction
 
 pytestmark = pytest.mark.asyncio
 
@@ -31,6 +32,7 @@ class StubSource:
         return []
 
     async def fetch(self, external_id):
+        check_no_open_transaction("items_bulk.StubSource.fetch")
         self.fetched.append(external_id)
         if self._raises:
             raise self._raises

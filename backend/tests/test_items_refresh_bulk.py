@@ -17,6 +17,7 @@ import items
 from items import create_items_router
 from models import Item, ItemStatus, ItemType
 from sources.base import SourceDetail, SourceError
+from tests.transaction_guard_support import check_no_open_transaction
 
 pytestmark = pytest.mark.asyncio
 
@@ -39,9 +40,11 @@ class StubIgdb:
         return []
 
     async def fetch(self, external_id):
+        check_no_open_transaction("StubIgdb.fetch")
         return self._details[external_id]
 
     async def fetch_many(self, external_ids):
+        check_no_open_transaction("StubIgdb.fetch_many")
         self.batches.append(list(external_ids))
         if self._fail_on in external_ids:
             raise SourceError("igdb", "HTTP 500 from IGDB")
@@ -229,6 +232,7 @@ class StubOneByOne:
         return []
 
     async def fetch(self, external_id):
+        check_no_open_transaction("StubOneByOne.fetch")
         self.fetched.append(external_id)
         if external_id == self._fail_on:
             raise SourceError(self.source_name, "HTTP 500")

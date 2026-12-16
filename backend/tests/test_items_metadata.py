@@ -16,6 +16,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from items import create_items_router
 from models import Item, ItemStatus, ItemType
 from sources.base import SourceDetail, SourceError, SourceNotConfigured, SourceResult
+from tests.transaction_guard_support import check_no_open_transaction
 
 pytestmark = pytest.mark.asyncio
 
@@ -46,6 +47,7 @@ class StubSource:
         ]
 
     async def fetch(self, external_id):
+        check_no_open_transaction("items_metadata.StubSource.fetch")
         if self._raises:
             raise self._raises
         return SourceDetail(

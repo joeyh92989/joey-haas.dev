@@ -19,6 +19,7 @@ from core.auth import JOB_ROUTES
 from items import create_items_router
 from models import Item, ItemStatus, ItemType
 from sources.base import SourceDetail
+from tests.transaction_guard_support import check_no_open_transaction
 
 pytestmark = pytest.mark.asyncio
 
@@ -53,9 +54,11 @@ class StubIgdb:
         )
 
     async def fetch(self, external_id):
+        check_no_open_transaction("items_tags stub.fetch")
         return self._detail(external_id)
 
     async def fetch_many(self, external_ids):
+        check_no_open_transaction("items_tags stub.fetch_many")
         return [self._detail(i) for i in external_ids]
 
 

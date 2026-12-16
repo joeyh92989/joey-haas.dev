@@ -25,7 +25,11 @@ from testdb import ensure_database, test_database_url
 
 from db import connect_args_for, normalize_async_url
 from models import Base
-from tests.transaction_guard_support import TransactionGuard, set_current
+from tests.transaction_guard_support import (
+    TransactionGuard,
+    check_no_open_transaction,
+    set_current,
+)
 
 # A local run gets its own database per checkout (testdb.py), so worktrees can
 # run pytest at the same time; CI and an explicit TEST_DATABASE_URL are as-is.
@@ -126,6 +130,25 @@ def _forget_exhausted_models():
     llm.reset_exhaustion()
     yield
     llm.reset_exhaustion()
+
+
+@pytest.fixture(autouse=True)
+def _guard_photo_decodes(monkeypatch):
+    """The upload decode is a multi-second wait a route must not hold a
+    transaction through (#942). No test fakes it (the real decode runs), so the
+    #645 guard is wired in here: every `convert_upload` caller, closet and
+    intake, checks before the decode starts."""
+    import closet_routes
+    from intake import routes as intake_routes
+
+    real = closet_routes.convert_upload
+
+    async def guarded(upload, *converters):
+        check_no_open_transaction("convert_upload (photo decode)")
+        return await real(upload, *converters)
+
+    monkeypatch.setattr(closet_routes, "convert_upload", guarded)
+    monkeypatch.setattr(intake_routes, "convert_upload", guarded)
 
 
 _call_report = pytest.StashKey[pytest.TestReport]()
