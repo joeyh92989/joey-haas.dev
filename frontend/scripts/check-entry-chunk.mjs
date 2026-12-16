@@ -12,7 +12,8 @@
 //    (#1075): server-state caching is for the admin pages only.
 // 5. The chunks that do carry it (the lazy admin query chunk, found by
 //    QUERY_MARKERS) must exist, and together gzip to at most
-//    ADMIN_QUERY_GZIP_BUDGET (12 KB, measured 8.8 KB at 5.108.7, #1076).
+//    ADMIN_QUERY_GZIP_BUDGET (about 9.2 KB gzip measured, 8,925 + 249 bytes;
+//    budget 12 KB, 12,288 bytes; 5.108.7, #1076).
 //    No chunk carrying the markers fails too: the guard would be blind.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

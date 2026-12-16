@@ -39,14 +39,19 @@ chunk and every public chunk carry 0 bytes of library code. Second opinion: not 
 |---|---|---|
 | Entry `index` | 336,316 / 107,752 | 336,540 / 107,850 |
 | `AdminLayout` | 14,824 / 5,136 | 14,899 / 5,173 |
-| `AdminQueryRoot` (new, react-query) | n/a | 29,331 / 8,970 |
-| `QueryClientProvider` (new, shared) | n/a | 336 / 281 |
+| `AdminQueryRoot` (new, react-query) | n/a | see guard: 8,925 gzip |
+| `QueryClientProvider` (new, shared) | n/a | see guard: 249 gzip |
 | All JS (sum of files) | 3,122,992 / 1,002,397 | 3,152,963 / 1,011,839 |
 
-Query cost about 9.2 KB gzip, under the 12 KB budget. The entry grows by 224 raw / 98 gzip: the
+Query cost about 9.2 KB gzip (8,925 + 249 bytes = 9,174), budget 12 KB (12,288 bytes), as the
+`check-entry-chunk` guard sums it. The entry grows by 224 raw / 98 gzip: the
 lazy import and wrapper in `App.jsx`, no library code (neither marker string is in the entry or
 any public chunk).
 
 ## Out of scope
+
+The session-ended redirect on 401/403 is not in this story (the issue asks only for the purge); the
+first adopting story (#1077) owns it.
+
 
 Page adoption (#1077 onward), backend.

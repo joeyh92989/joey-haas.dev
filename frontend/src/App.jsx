@@ -35,7 +35,13 @@ const CurrentYear = lazy(() =>
   import('./pages/YearInReview.jsx').then((m) => ({ default: m.CurrentYear })),
 )
 // The query client lives in its own lazy chunk: only /admin pays for it (#1076).
-const AdminQueryRoot = lazy(() => import('./layouts/AdminQueryRoot.jsx'))
+// AdminLayout renders inside AdminQueryRoot, so its chunk would only start
+// downloading once the provider's had finished. The provider's factory starts
+// both downloads at once; the layout's own lazy() reuses the same import.
+const AdminQueryRoot = lazy(() => {
+  void import('./layouts/AdminLayout.jsx')
+  return import('./layouts/AdminQueryRoot.jsx')
+})
 const AdminLayout = lazy(() => import('./layouts/AdminLayout.jsx'))
 const Admin = lazy(() => import('./pages/Admin.jsx'))
 const AdminAnalytics = lazy(() => import('./pages/AdminAnalytics.jsx'))

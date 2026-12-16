@@ -7,7 +7,7 @@
  */
 import { QueryCache, QueryClient } from '@tanstack/react-query'
 import { apiFetch } from './api.js'
-import { READ_DEADLINE_MS, withDeadline } from './waits.js'
+import { READ_DEADLINE_MS, WaitTimeout, withDeadline } from './waits.js'
 
 /** A non-OK API answer; `status` is the HTTP status. */
 export class HttpError extends Error {
@@ -32,7 +32,8 @@ function isSessionGone(error) {
   return typeof status === 'number' && SESSION_GONE.includes(status)
 }
 
-/** Failed reads retry this many times, except a lost session, which never does. */
+/** Failed reads retry this many times, except a lost session or a read that
+ * already used its whole deadline (`WaitTimeout`), which never do. */
 const MAX_RETRIES = 2
 
 /**
@@ -41,6 +42,7 @@ const MAX_RETRIES = 2
  */
 function shouldRetry(failureCount, error) {
   if (isSessionGone(error)) return false
+  if (error instanceof WaitTimeout) return false
   return failureCount < MAX_RETRIES
 }
 
@@ -73,16 +75,17 @@ export function createAdminQueryClient(overrides = {}) {
  * cookie. Throws `HttpError` on a non-OK answer.
  *
  * @param {string} path
+ * @param {AbortSignal} [signal] aborts the read (react-query passes its own)
  * @returns {Promise<any>}
  */
-export function readJson(path) {
+export function readJson(path, signal) {
   return withDeadline(
-    async (signal) => {
-      const response = await apiFetch(path, { signal })
+    async (deadline) => {
+      const response = await apiFetch(path, { signal: deadline })
       if (!response.ok) throw new HttpError(response.status)
       return response.json()
     },
-    { ms: READ_DEADLINE_MS },
+    { ms: READ_DEADLINE_MS, signal },
   )
 }
 
@@ -91,11 +94,11 @@ export function readJson(path) {
  * `readJson` fetches.
  */
 export const ADMIN_KEYS = {
-  items: ['/api/items'],
-  closetGarments: ['/api/closet/garments'],
-  closetReview: ['/api/closet/review'],
-  intakeCounts: ['/api/intake/counts'],
-  submissionsCount: ['/api/submissions/count'],
+  items: /** @type {const} */ (['/api/items']),
+  closetGarments: /** @type {const} */ (['/api/closet/garments']),
+  closetReview: /** @type {const} */ (['/api/closet/review']),
+  intakeCounts: /** @type {const} */ (['/api/intake/counts']),
+  submissionsCount: /** @type {const} */ (['/api/submissions/count']),
 }
 
 /**
@@ -107,5 +110,8 @@ export const ADMIN_KEYS = {
  * @returns {Promise<any>}
  */
 export function readCached(client, key) {
-  return client.fetchQuery({ queryKey: key, queryFn: () => readJson(key[0]) })
+  return client.fetchQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => readJson(key[0], signal),
+  })
 }

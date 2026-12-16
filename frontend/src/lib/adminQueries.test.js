@@ -57,6 +57,24 @@ describe('readJson', () => {
   })
 })
 
+describe('readJson with a caller signal', () => {
+  it('aborts the request when the caller aborts, as an AbortError', async () => {
+    let signal
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url, options) => {
+        signal = options.signal
+        return new Promise(() => {})
+      }),
+    )
+    const controller = new AbortController()
+    const result = readJson('/api/items', controller.signal).catch((e) => e)
+    controller.abort()
+    expect((await result).name).toBe('AbortError')
+    expect(signal.aborted).toBe(true)
+  })
+})
+
 describe('readCached', () => {
   it('reads the key path and serves the second call from the cache', async () => {
     const fetch = stubFetch(ok({ counts: { untagged: 2 } }))
@@ -108,6 +126,24 @@ describe('the admin query client', () => {
 
   it.each([401, 403])('does not retry a %i', async (status) => {
     const { fetch } = await failWith(status)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not retry a read that hit its deadline', async () => {
+    vi.useFakeTimers()
+    const fetch = vi.fn(() => new Promise(() => {}))
+    vi.stubGlobal('fetch', fetch)
+    const client = createAdminQueryClient({ retryDelay: 0 })
+    const result = client
+      .fetchQuery({
+        queryKey: ['/api/items'],
+        queryFn: ({ signal }) => readJson('/api/items', signal),
+        retry: client.getDefaultOptions().queries.retry,
+        retryDelay: 0,
+      })
+      .catch((e) => e)
+    await vi.advanceTimersByTimeAsync(200_000)
+    expect((await result).name).toBe('WaitTimeout')
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
