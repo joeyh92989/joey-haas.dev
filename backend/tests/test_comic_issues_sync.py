@@ -6,9 +6,9 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import delete, func, select
 
-import comics_routes
 from comic_issues import sync_series
-from comics_routes import ISSUE_SYNC_BUDGET, issues_run_summary
+from comics import routes as comics_routes
+from comics.routes import ISSUE_SYNC_BUDGET, issues_run_summary
 from models import CatalogueRun, ComicIssue, Item, ItemType
 from sources.base import SourceError, SourceRateLimited
 from sources.comicvine import CvIssue, CvIssueHit, IssuePage
@@ -366,7 +366,7 @@ async def test_status_is_admin_only(sessionmaker_for_test):
     from httpx2 import ASGITransport, AsyncClient
     from starlette.middleware.sessions import SessionMiddleware
 
-    from comics_routes import create_comics_router
+    from comics.routes import create_comics_router
 
     app = FastAPI()
     app.include_router(create_comics_router(sessionmaker_for_test, {}))

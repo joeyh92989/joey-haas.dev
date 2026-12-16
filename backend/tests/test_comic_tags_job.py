@@ -10,9 +10,9 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-import comics_routes
 import tags
-from comics_routes import create_comics_router
+from comics import routes as comics_routes
+from comics.routes import create_comics_router
 from core.auth import JOB_ROUTES
 from intake.budget import DAILY_REQUESTS, RESERVE, pacific_day
 from llm import GEMINI_MODELS, LLMError

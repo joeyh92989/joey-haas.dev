@@ -112,7 +112,7 @@ async def test_owner_today_is_a_date_and_closet_routes_still_exposes_it():
 @pytest.mark.parametrize(
     ("path", "text_"),
     [
-        ("comics_routes.py", "A refresh is already running"),
+        ("comics/routes.py", "A refresh is already running"),
         ("recommendations_routes.py", "A refresh is already running"),
         ("physical_routes.py", "A refresh is already running"),
         ("weather_routes.py", "A refresh is already running"),

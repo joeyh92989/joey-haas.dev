@@ -329,7 +329,7 @@ async def test_a_stray_editions_key_is_ignored_not_refused(sessionmaker_for_test
 
 
 async def test_the_edition_link_route_is_gone(sessionmaker_for_test):
-    from comics_routes import create_comics_router
+    from comics.routes import create_comics_router
 
     app = FastAPI()
     app.include_router(create_comics_router(sessionmaker_for_test, {}))

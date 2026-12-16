@@ -62,7 +62,7 @@ from comics.domain import (
     sync_marks,
     union,
 )
-from comics_routes import got_issues
+from comics.routes import got_issues
 from core.item_helpers import _write_fields
 from db import scalar_count
 from formats import CopyFieldError

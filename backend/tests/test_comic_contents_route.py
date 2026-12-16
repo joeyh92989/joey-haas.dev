@@ -12,7 +12,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from comics_routes import create_comics_router
+from comics.routes import create_comics_router
 from llm import LLMError
 from models import ComicVolume, ComicVolumeCollect, Item, ItemType
 from tests.test_comic_issues_sync import PagingComicVine, _cv
@@ -369,7 +369,7 @@ async def test_the_link_never_calls_the_model_even_when_the_rules_find_nothing(
 async def test_a_parse_failure_does_not_fail_the_link(
     sessionmaker_for_test, monkeypatch
 ):
-    import comics_routes
+    from comics import routes as comics_routes
 
     def boom(text):
         raise RuntimeError("parser broke")

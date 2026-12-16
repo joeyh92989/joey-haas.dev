@@ -7,7 +7,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from comics_routes import create_comics_router
+from comics.routes import create_comics_router
 from llm import LLMError
 from models import CatalogueRun
 from tests.test_comic_tags_job import StubProvider, _leave, _series

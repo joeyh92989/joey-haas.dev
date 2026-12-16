@@ -23,7 +23,7 @@ from analytics_routes import create_analytics_router
 from closet_review_routes import create_closet_review_router
 from closet_routes import create_closet_router
 from closet_today_routes import create_closet_today_router
-from comics_routes import create_comics_router
+from comics.routes import create_comics_router
 from core.auth import JOB_ROUTES, _job_token_route, require_admin
 from intake.routes import create_intake_router
 from items import create_items_router
