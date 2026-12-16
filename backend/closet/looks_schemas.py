@@ -1,4 +1,4 @@
-"""Bodies of the saved-looks routes (`closet_looks_routes.py`, #835).
+"""Bodies of the saved-looks routes (`closet/looks_routes.py`, #835).
 
 The write bodies take loose types and the router checks them, so every refusal
 is a 422 with a plain message rather than a pydantic location list. `LookPatch`

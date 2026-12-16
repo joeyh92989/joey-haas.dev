@@ -2,7 +2,7 @@
 
 Two steps, so nothing is written on a guess:
 
-1. `preview(url)` reads the link with `closet_resolver.resolve` (https only,
+1. `preview(url)` reads the link with `closet.resolver.resolve` (https only,
    public addresses only, robots honoured) and answers the colours the store
    offers. It writes nothing.
 2. `attach(...)` reads the link again and takes the colour the owner chose
@@ -16,7 +16,7 @@ Two steps, so nothing is written on a guess:
    `intake.seed_image.fetch_image` (which re-checks the address); a garment
    with a photo keeps it.
 
-The routes (`closet_routes.py`) own the HTTP answer; this module owns the
+The routes (`closet/routes.py`) own the HTTP answer; this module owns the
 rules and raises `AttachRefused` with the owner's sentence and a status.
 """
 

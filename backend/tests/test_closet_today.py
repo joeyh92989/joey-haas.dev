@@ -1,4 +1,4 @@
-"""Today's routes: closet_today_routes.py over the database, with a fake model."""
+"""Today's routes: closet/today_routes.py over the database, with a fake model."""
 
 import asyncio
 import io
@@ -48,7 +48,7 @@ SLOTS = ["outer", "mid", "top", "bottom", "shoes"]
 
 class PlannerRouter(Protocol):
     """The planner entry points `create_closet_today_router` hangs on its router
-    for tests (closet_today_routes.py, `router.make_plan = ...`)."""
+    for tests (closet/today_routes.py, `router.make_plan = ...`)."""
 
     make_plan: Callable[..., Awaitable[Any]]
     follow_on: Callable[..., Awaitable[Any]]
@@ -765,7 +765,7 @@ async def test_the_plan_job_stops_calling_a_failing_model(sessionmaker_for_test)
 
 
 class FakeClock:
-    """Stands in for the `time` module inside closet_today_routes."""
+    """Stands in for the `time` module inside closet.today_routes."""
 
     def __init__(self, now=1000.0):
         self.now = now

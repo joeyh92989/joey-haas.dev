@@ -1,5 +1,5 @@
 """Applying a saved look to a planned day (#835): `POST /plans/{day}/look`, in
-closet_today_routes.py beside `swap_plan`. The look CRUD has its own tests in
+closet/today_routes.py beside `swap_plan`. The look CRUD has its own tests in
 test_closet_looks.py."""
 
 from __future__ import annotations

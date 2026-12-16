@@ -2,7 +2,7 @@
 
 Pure: no FastAPI or database (tests/test_physical_imports.py holds it to
 that). The Sunday job (`POST /api/closet/jobs/opinion`,
-`closet_review_routes.py`) builds the deck with `closet.deck`, sends it here
+`closet/review_routes.py`) builds the deck with `closet.domain.deck`, sends it here
 as one prompt, and stores what `validate` keeps under the batch date.
 
 - **Only flagged pieces.** The prompt numbers the deck's cards and the model

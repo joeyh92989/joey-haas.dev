@@ -1,4 +1,4 @@
-"""closet_rank.py: the prompt, the indices and the top-up."""
+"""closet/rank.py: the prompt, the indices and the top-up."""
 
 from datetime import date, timedelta
 

@@ -2,7 +2,7 @@
 
 A look is a named outfit the owner keeps (`Look`, `LookGarment`, migration
 0044). Design: docs/planning/2026-12-10-closet-looks-design.md (D1). Applying
-one to a day lives in `closet_today_routes.py`, beside `swap_plan`, because it
+one to a day lives in `closet/today_routes.py`, beside `swap_plan`, because it
 needs that factory's lock and tile builders.
 
 Admin only, like the rest of `/api/closet`. Reads take a constant number of

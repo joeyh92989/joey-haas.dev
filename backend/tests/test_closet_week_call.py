@@ -1,4 +1,4 @@
-"""closet_week.py: the week call's prompt, schema and per-day validation (pure)."""
+"""closet/week.py: the week call's prompt, schema and per-day validation (pure)."""
 
 from datetime import date, timedelta
 

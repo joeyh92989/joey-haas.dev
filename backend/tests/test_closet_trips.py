@@ -1,4 +1,4 @@
-"""Saved trips (#846, closet_trips_routes.py): CRUD, validation, list order and
+"""Saved trips (#846, closet/trips_routes.py): CRUD, validation, list order and
 the row lock. Plan, swap and check routes have their own tests."""
 
 from __future__ import annotations

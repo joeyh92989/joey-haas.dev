@@ -14,7 +14,7 @@ design is docs/planning/2026-12-10-closet-insights-design.md (D1-D3).
   and walks the JSONB bodies in Python. It is the same read the fit check (#812)
   wants, so `read_gaps` stands alone.
 
-Read-only, admin only, no model call. `closet_routes.owner_today` is read at
+Read-only, admin only, no model call. `closet.routes.owner_today` is read at
 call time so a test can freeze it.
 """
 
@@ -68,7 +68,7 @@ class Window(IntEnum):
 
 
 def band_for(low: float) -> str:
-    """The morning band of a forecast low, from `closet.LAYER_RULES`' edges:
+    """The morning band of a forecast low, from `closet.domain.LAYER_RULES`' edges:
     "under 35", "35-49", "50-61", "62+" while those are the thresholds."""
     edges = [below for below, _ in closet.LAYER_RULES]
     if low < edges[0]:
@@ -235,7 +235,7 @@ def _drops(slot: dict[str, Any]) -> list[tuple[str, int]]:
 
 def _slot_gap(found: Any) -> tuple[bool, list[tuple[str, int]], bool] | None:
     """(short and not fixed, cuts, relaxed) for one funnel slot, or None when
-    the slot is not shaped as `closet.funnel_out` writes it."""
+    the slot is not shaped as `closet.domain.funnel_out` writes it."""
     if not isinstance(found, dict):
         return None
     fixed, short = found.get("fixed"), found.get("short")
@@ -307,7 +307,7 @@ async def read_gaps(
     (planned before #553, on the month's normals, or unreadable). Only the
     funnel, the low, the forecast flag and the occasion are selected. A bike
     plan is banded by the effective morning, `low - BIKE_CHILL`, as the picker
-    reads it (`closet.targets`). A day can hold several rows (an override that
+    reads it (`closet.domain.targets`). A day can hold several rows (an override that
     changed the key leaves the old one; every chip stores its own), so each day
     counts once (#901): the worn row, else the one at the day's effective
     (occasion, bike), else the latest `planned_at`. `limit` caps the rows
@@ -377,7 +377,7 @@ async def read_gaps(
     for (slot, occasion, band), group in groups.items():
         top = None
         if group["cut"]:
-            # Ties go to the rule earlier in `closet.RULES`; unknown rules last.
+            # Ties go to the rule earlier in `closet.domain.RULES`; unknown rules last.
             best = max(group["cut"].values())
             rule = min(
                 (r for r, v in group["cut"].items() if v == best), key=_rule_rank

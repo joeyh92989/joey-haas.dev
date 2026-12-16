@@ -2,7 +2,7 @@
 
 Store answers are the recorded Marine Layer and Duer fixtures plus the
 SYNTHETIC two-colour product, read by the real parsers; only the network
-(`closet_fitcheck_routes.resolve` and `.fetch_image`) and the model are
+(`closet.fitcheck_routes.resolve` and `.fetch_image`) and the model are
 replaced."""
 
 from __future__ import annotations

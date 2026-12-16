@@ -7,7 +7,7 @@ plan: docs/planning/2026-12-16-review-router-di-design.md
 # 0012. DI convention: session_factory on app.state, a Deps dataclass only for extras, install(app, deps)
 
 ## Context
-Every router was a closure over its session factory, provider factory and lock. That blocks lifting the large routers out of their closures (packaging spike stories 13 to 17) and left `opinion_job` holding one session across the model call, patched over by `release_transaction` (#645). `closet_review_routes.py` is the first router on the new shape, and the shape is fixed once here before the bigger routers copy it. Prototype E5 in the packaging spike showed the lift works: handlers take `deps: ReviewDeps = Depends(get_deps)` where they used a closure variable, and 4 test call sites move to `install(app, deps)`.
+Every router was a closure over its session factory, provider factory and lock. That blocks lifting the large routers out of their closures (packaging spike stories 13 to 17) and left `opinion_job` holding one session across the model call, patched over by `release_transaction` (#645). `closet/review_routes.py` is the first router on the new shape, and the shape is fixed once here before the bigger routers copy it. Prototype E5 in the packaging spike showed the lift works: handlers take `deps: ReviewDeps = Depends(get_deps)` where they used a closure variable, and 4 test call sites move to `install(app, deps)`.
 
 ## Options
 - **Keep the closure factory.** No test edits, but the router cannot be split or lifted, and state stays hidden inside the factory call.

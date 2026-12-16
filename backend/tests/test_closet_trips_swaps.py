@@ -165,7 +165,7 @@ async def test_swap_refuses_a_slot_the_day_lacks(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
         trip = await make(client, count=1)
         await client.post(plan_url(trip))
-        # A piece in a slot outside `closet.day_slots` for this mild day.
+        # A piece in a slot outside `closet.domain.day_slots` for this mild day.
         outer = await garment(sessionmaker_for_test, "outer", "Test coat", warmth=5)
         r = await client.put(
             swaps_url(trip), json={"day": DAY, "slot": "outer", "garment_id": outer}

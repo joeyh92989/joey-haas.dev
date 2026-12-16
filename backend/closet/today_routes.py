@@ -9,7 +9,7 @@
   (keeping a still-active Build-around lock); `stored_only` lets the Home
   card read without planning and answers no plan when the stored one is stale.
 - **One model call per plan**, Discover's contract (`rank`, never raises):
-  `closet.py` filters and ranks, `closet_rank.py` asks the model to choose
+  `closet/domain.py` filters and ranks, `closet/rank.py` asks the model to choose
   by indices, and any failure is the template plan with the reason in
   `model_note`. Nothing is read from the database during the call.
 - **Not this** stores the turned-down lead as an `outfits` row with
@@ -32,12 +32,12 @@
 - **The weekly baseline** (#560): `POST /jobs/week` (a job route, under
   `job_lock`) acts only on the night before the profile's `plan_day`: the rule
   week (`make_week`, `fill`), then one call on the judgement order
-  (`judgement_factory`, `closet_week.py`) for the days neither pinned nor worn,
+  (`judgement_factory`, `closet/week.py`) for the days neither pinned nor worn,
   each valid day stored as a model plan (`picked_by: "full"`), the others left
   as their rule pick, `waiting`, no strike. It writes `week.last_run`.
   On every other night (#561) it follows the weather over the rest of the
   planned week: a projected day whose stored read moved past
-  `closet.weather_moved` is re-planned with all the others in one call (a
+  `closet.domain.weather_moved` is re-planned with all the others in one call (a
   failed call keeps each day's plan), and a pinned day gets a weather note
   ("12 degrees colder than when you pinned this"), never a change. The run
   counts them as `replanned` and `pinned_notes`.
@@ -59,7 +59,7 @@
   (`unpinned`) and is 409 on a worn one. Wore this marks the day's plan `worn`
   and records `worn_garments`. The nightly step and GET /today never
   overwrite a pinned or worn row; an explicit re-plan unpins. `make_week`
-  plans over one `ClosetSnapshot` (#982, `closet_snapshot.py`) instead of
+  plans over one `ClosetSnapshot` (#982, `closet/snapshot.py`) instead of
   reading the closet per day, and commits per day: a failed run leaves earlier
   days stored, a re-run converges.
   `POST /week/plan` takes a `mode` (#563): `replace` (default), `fill` (keep
@@ -101,7 +101,7 @@
   waiting again (a redo, #563): the drain asks the model for it, and a failed
   call leaves the plan on screen.
 
-Admin only, at the router. A separate module from `closet_routes.py`, which
+Admin only, at the router. A separate module from `closet/routes.py`, which
 owns garments, the profile and tagging; this one reads those and writes
 only plans, outfits, wears and day overrides (and a garment on Save as owned).
 Spec and plan: docs/planning/2026-11-09-outfit-design.md (PR C, task 14).
@@ -999,7 +999,7 @@ def get_deps(request: Request) -> TodayDeps:
     bound = getattr(request.state, "closet_today", None)
     if bound is not None:
         return bound
-    return state_of(request, "closet_today", "closet_today_routes.install(app, ...)")
+    return state_of(request, "closet_today", "closet.today_routes.install(app, ...)")
 
 
 def install(app: FastAPI, deps: TodayDeps) -> None:
@@ -4337,7 +4337,7 @@ async def _rank_days(
     summary: dict[str, Any],
     stored_days: list[closet.ProjectedDay] | None = None,
 ) -> dict[str, int]:
-    """Build a `closet_week.Day` for each (day, occasion, bike) key, ask
+    """Build a `closet.week.Day` for each (day, occasion, bike) key, ask
     the judgement model once for all of them, and store each valid answer
     as a `full` plan (#560). The planning night passes every unpinned day
     of the week; the other nights pass only the days whose weather moved
@@ -4494,7 +4494,7 @@ async def _weather_check(
 ) -> tuple[list[tuple[date, str, bool]], int]:
     """Against tonight's read, for the days `first`..`last` (#561): the
     keys of the projected days whose weather moved past the threshold
-    (`closet.weather_moved`), and the number of pinned days that now carry
+    (`closet.domain.weather_moved`), and the number of pinned days that now carry
     a weather note. A pinned day is never changed but for that note, which
     replaces last night's; a worn day and a day with no stored read are
     left alone."""

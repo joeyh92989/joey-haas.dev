@@ -1,12 +1,12 @@
 """Review: the cull's deck, its four outcomes, the season turn and due-back.
 
-- **`GET /review`** is the whole page: the deck (`closet.deck` over every
+- **`GET /review`** is the whole page: the deck (`closet.domain.deck` over every
   garment, with the latest opinion batch attached to flagged pieces only),
   the four tiles, the season-turn banner, the packed garments due back,
   the listed garments awaiting Mark sold, and the next turn for the empty
   state. Nothing is stored about the deck itself; it is recomputed.
 - **The season turn** in force is the latest turn date on or before today
-  (`closet.current_turn`, from the profile). It is *open* until its banner
+  (`closet.domain.current_turn`, from the profile). It is *open* until its banner
   is dismissed (`review.dismissed` in `closet_settings`, the turn's date):
   while open, out-of-season pieces are flagged and the banner offers Pack
   all. A Keep decided on or after the turn date keeps the piece out of the
@@ -27,7 +27,7 @@
   decision row kept, and counted in the answer's `skipped`. A write that
   touches nothing stores no undo, so the last one survives it.
 - **The Sunday opinion** (`POST /jobs/opinion`, a job route) asks the
-  model once about the deck (`closet_opinion.py`) and replaces
+  model once about the deck (`closet/opinion.py`) and replaces
   `opinion.batch`; a valid answer with no opinions stores an empty batch,
   while any failure keeps the last batch, stores nothing new, and writes
   the reason to `opinion.last_run`. A batch older than
@@ -184,7 +184,7 @@ router = APIRouter(
 
 
 def get_deps(request: Request) -> ReviewDeps:
-    return state_of(request, "closet_review", "closet_review_routes.install(app, ...)")
+    return state_of(request, "closet_review", "closet.review_routes.install(app, ...)")
 
 
 def install(app: FastAPI, deps: ReviewDeps) -> None:

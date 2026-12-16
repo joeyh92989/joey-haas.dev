@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * The fit check's words: pure formatting of a `FitCheckOut`
- * (backend/closet_fitcheck_schemas.py) into the lines the Match this sheet
+ * (backend/closet/fitcheck_schemas.py) into the lines the Match this sheet
  * shows (#844). The server sends machine keys (occasion, band, rule, slot);
  * every one is turned into words here, and a null is dropped, never printed.
  */

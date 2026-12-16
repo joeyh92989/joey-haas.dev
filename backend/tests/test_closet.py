@@ -1,4 +1,4 @@
-"""closet.py: the day's read, the filter and the outfit without a model."""
+"""closet/domain.py: the day's read, the filter and the outfit without a model."""
 
 from dataclasses import replace
 from datetime import date, datetime, timedelta

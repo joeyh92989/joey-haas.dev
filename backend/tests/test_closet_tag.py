@@ -1,4 +1,4 @@
-"""Garment tagging: closet_tag.py (pure) and the tag routes in closet_routes.py."""
+"""Garment tagging: closet/tag.py (pure) and the tag routes in closet/routes.py."""
 
 import ast
 import asyncio
@@ -153,7 +153,7 @@ def test_the_schema_converts_for_gemini():
 
 
 def test_the_module_stays_pure():
-    tree = ast.parse((BACKEND / "closet_tag.py").read_text())
+    tree = ast.parse((BACKEND / "closet/tag.py").read_text())
     imported = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

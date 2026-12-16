@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * The Trips pages' calls and pure helpers (#847): one function per route of
- * `backend/closet_trips_routes.py`, and the day list the form builds. Days are
+ * `backend/closet/trips_routes.py`, and the day list the form builds. Days are
  * ISO strings moved by UTC math, so no browser zone shifts one; "today" is the
  * caller's (`ownerDay()` in `formatDate.js`, the owner's Denver day).
  *

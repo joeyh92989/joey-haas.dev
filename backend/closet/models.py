@@ -123,8 +123,8 @@ def _garment_fk(**kwargs):
 
 
 class Garment(Base):
-    """One piece of clothing (migration 0014), written by `closet_routes.py`
-    and the tag job (`closet_tag.py`).
+    """One piece of clothing (migration 0014), written by `closet/routes.py`
+    and the tag job (`closet/tag.py`).
 
     Every attribute is nullable because an upload creates the row before
     anything is known about it; `status` stays `untagged` until a hand save
@@ -193,7 +193,7 @@ class Garment(Base):
     tag_attempts: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, default=0, server_default="0"
     )
-    # The formality scale this piece was tagged on (closet_tag.SCALE_VERSION);
+    # The formality scale this piece was tagged on (closet.tag.SCALE_VERSION);
     # a model-tagged piece below it is queued for a formality re-tag (#548).
     tag_scale: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, default=1, server_default="1"
@@ -216,7 +216,7 @@ class Garment(Base):
 
 class GarmentImage(Base):
     """A garment's photo as a WebP, long edge at most 400px (migration 0014,
-    `closet_images.py`). The original is never kept."""
+    `closet/images.py`). The original is never kept."""
 
     __tablename__ = "garment_images"
 
@@ -416,7 +416,7 @@ class OutfitPlan(Base):
     __tablename__ = "outfit_plans"
     __table_args__ = (
         # The model queue and the pin/projection sweeps filter on state and
-        # queue_state (closet_today_routes.py).
+        # queue_state (closet/today_routes.py).
         Index("ix_outfit_plans_state_queue_day", "state", "queue_state", "day"),
     )
 

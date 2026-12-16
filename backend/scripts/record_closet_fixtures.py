@@ -1,5 +1,5 @@
 """Records two public store product links as test fixtures for the closet's
-link way in (`closet_resolver.py`, issue #398).
+link way in (`closet/resolver.py`, issue #398).
 
 Run from backend/, by the owner:
 

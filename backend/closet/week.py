@@ -8,7 +8,7 @@ Nothing here touches the database or a model, so each part is tested with fakes
 Garments are numbered once across the week and each photo is sent once. The
 model answers `{days: [{date, outfits}]}` with the week-wide numbers;
 `validate_week` translates them to each day's own numbering and runs
-`closet_rank.validate` on the day, so one bad day never discards the others.
+`closet.rank.validate` on the day, so one bad day never discards the others.
 Days that did not hold up are reported with a reason, so the caller can store
 the valid ones and queue the rest.
 
@@ -83,7 +83,7 @@ def _numbering(days: list[Day]) -> tuple[list[tuple[str, closet.Piece, date]], l
     """Every garment once across the week, in order of first appearance:
     `[(slot, piece, first day)]` (the position is the week-wide number), and
     per day the map week-wide number -> that day's own number (the one
-    `closet_rank.validate` reads)."""
+    `closet.rank.validate` reads)."""
     number: dict[str, int] = {}
     listed: list[tuple[str, closet.Piece, date]] = []
     maps: list[dict[int, int]] = []
@@ -174,7 +174,7 @@ def week_prompt(
 
 def week_schema(count: int = WEEK_DAYS) -> dict[str, Any]:
     """`{days: [{date, outfits}] x count}` (a week, or the days not pinned or
-    worn), each `outfits` as `closet_rank.SCHEMA`'s."""
+    worn), each `outfits` as `closet.rank.SCHEMA`'s."""
     outfits = closet_rank.SCHEMA["properties"]["outfits"]
     entry = {
         "type": "object",
@@ -229,13 +229,13 @@ def _entries_by_day(entries: list[Any], days: list[Day]) -> list[Any]:
 def validate_week(answer: Any, days: list[Day]) -> list[dict[str, Any]]:
     """Each asked day's verdict, in the order asked; one bad day does not
     discard the others. A day is `ok` when at least one of its outfits holds up
-    under `closet_rank.validate`, run on the week's numbers translated to the
+    under `closet.rank.validate`, run on the week's numbers translated to the
     day's own. A day the answer lacks, or whose outfits are not a list, is not
     ok and says why in `reason`; an answer with no `days` list fails every day.
 
     Per day: `date` (ISO), `ok`, `returned` (outfits the model gave), `kept`,
     `foreign_indices` (numbers the day did not list), `reason` (None when
-    nothing was wrong), `outfits` (the kept `closet_rank.Outfit`s, to store)
+    nothing was wrong), `outfits` (the kept `closet.rank.Outfit`s, to store)
     and `picks` (the same as names and reasons; garment names, so for a report,
     never a summary). Dates in the answer that match no asked day are
     ignored."""

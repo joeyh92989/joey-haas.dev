@@ -413,7 +413,7 @@ async def test_pinned_plans_active_ids_and_categories_match(sessionmaker_for_tes
     async with sessionmaker_for_test() as a, sessionmaker_for_test() as b:
         snap = await load_snapshot(a, FIRST, LAST)
         for day in days():
-            # Mirrors `_later_pinned_tops`' select in closet_today_routes.
+            # Mirrors `_later_pinned_tops`' select in closet.today_routes.
             want = await b.scalars(
                 select(OutfitPlan).where(
                     OutfitPlan.state == OutfitPlanState.PINNED,

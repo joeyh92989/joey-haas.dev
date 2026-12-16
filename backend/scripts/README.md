@@ -213,7 +213,7 @@ search results, never on the public file. Re-record rather than edit.
 ## record_closet_fixtures.py
 
 Records one Marine Layer and one Duer product link for the closet's link way
-in (`closet_resolver.py`, issue #398) into `tests/fixtures/closet/`: each
+in (`closet/resolver.py`, issue #398) into `tests/fixtures/closet/`: each
 store's per-product JSON (`/products/<handle>.json`) and `robots.txt` byte for
 byte, and an excerpt of the product page (its `<title>`, `og:title` and
 JSON-LD scripts, copied verbatim into a bare document, because the whole page
@@ -595,7 +595,7 @@ document, so it may be blank), and the API's error message on any error
 Measures the closet ranker with and without the shortlist's thumbnails
 (spike #400, the tooling half; the feature is #401).
 
-**Why:** `closet_today_routes.shortlist_images` can send up to four 400px
+**Why:** `closet.today_routes.shortlist_images` can send up to four 400px
 thumbnails per slot with the ranking prompt, but only when
 `closet_settings["rank.images"]` is `{"enabled": true}`. It stays off until
 this probe shows the latency and request size are acceptable. **Measured
@@ -646,7 +646,7 @@ pinned lite model (spike #556; the decision it feeds is #539).
 whole week: the rule shortlists for seven days in one prompt (each garment
 numbered once, each photo sent once, under `IMAGE_BUDGET_BYTES`), answered as
 seven `{date, outfits}` entries. The probe shows whether that fits the time and
-output limits, how many days survive `closet_rank.validate`, and what it costs
+output limits, how many days survive `closet.rank.validate`, and what it costs
 from the free daily quota.
 
 **Local only.** It reads a local copy of the closet (`--database-url` or
@@ -791,7 +791,7 @@ Seeds the closet profile's `style_words` and `weekly_occasions` (#554).
 Monday to Friday), so the planner treated a WFH Friday as an office day. The
 script sets `style_words` to `casual`, `smart casual`, `put together` and the
 week, Monday first, to `wfh`, `office`, `office`, `office`, `wfh`, `weekend`,
-`weekend`. `DEFAULT_WEEK` in `closet_routes.py` is unchanged.
+`weekend`. `DEFAULT_WEEK` in `closet/routes.py` is unchanged.
 
 **Target:** `--target local` (default) uses `DATABASE_URL` from `backend/.env`,
 which may be the local dev database. `--target neon` uses `DATABASE_URL_DIRECT`,

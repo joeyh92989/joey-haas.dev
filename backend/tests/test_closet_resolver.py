@@ -1,4 +1,4 @@
-"""The closet's link resolver (closet_resolver.py, #398).
+"""The closet's link resolver (closet/resolver.py, #398).
 
 Marine Layer and Duer are RECORDED fixtures (tests/fixtures/closet/, written
 by scripts/record_closet_fixtures.py from the stores' public pages). Every

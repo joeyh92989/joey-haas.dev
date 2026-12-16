@@ -1,4 +1,4 @@
-"""The Closet's admin routes (closet_routes.py): garments, photos, profile."""
+"""The Closet's admin routes (closet/routes.py): garments, photos, profile."""
 
 import io
 import uuid

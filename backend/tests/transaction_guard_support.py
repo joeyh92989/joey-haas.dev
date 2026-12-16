@@ -24,7 +24,7 @@ sessions, and one request's model call says nothing about another's (a refused
 with @pytest.mark.allow_open_transaction.
 
 Covered: httpx2 `send`, any `async def complete_json`, and fakes that call
-`check_no_open_transaction` (the source and client fakes of closet_routes,
+`check_no_open_transaction` (the source and client fakes of closet.routes,
 comics_routes, items and intake cover all 19 release sites). A new fake that
 replaces a source or client layer must call the helper. Not covered: an
 AsyncMock or sync `def` stand-in, and a model call under another name.

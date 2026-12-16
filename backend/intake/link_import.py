@@ -1,6 +1,6 @@
 """Product links to draft garments: the database half (issue #398, D11).
 
-`closet_resolver.py` reads a link; this module decides what each link
+`closet/resolver.py` reads a link; this module decides what each link
 becomes in a sitting and what choosing a colour does.
 
 - A link the store let us read becomes one `typed` garment entry whose

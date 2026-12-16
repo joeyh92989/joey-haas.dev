@@ -73,7 +73,7 @@ const copy = adminCopy.closetToday
 /** Sample outfits drawn per occasion. */
 const SAMPLES = 3
 
-/** The server's cap on a link (URL_MAX in closet_fitcheck_schemas.py). */
+/** The server's cap on a link (URL_MAX in closet/fitcheck_schemas.py). */
 const URL_MAX = 2000
 
 /** The colour a chip's dot shows for the chosen colour: the piece's own hex,

@@ -1,5 +1,5 @@
-"""Response bodies of the closet admin routes (`closet_routes.py`,
-`closet_today_routes.py`, `closet_review_routes.py`).
+"""Response bodies of the closet admin routes (`closet/routes.py`,
+`closet/today_routes.py`, `closet/review_routes.py`).
 
 Each model describes the JSON its route already answers with, key for key.
 Where today's body leaves a key out (rather than sending null) the model is
@@ -26,7 +26,7 @@ from models import (
     GarmentTagSource,
 )
 
-# --- garments and the profile (closet_routes) -------------------------------
+# --- garments and the profile (closet.routes) -------------------------------
 
 
 class GarmentOut(BaseModel):
@@ -163,7 +163,7 @@ class ProductSizeOut(BaseModel):
 
 
 class ProductColourOut(BaseModel):
-    """One colour a linked product comes in (`closet_resolver.Colour`)."""
+    """One colour a linked product comes in (`closet.resolver.Colour`)."""
 
     external_id: str
     title: str
@@ -216,7 +216,7 @@ class UploadOut(BaseModel):
 
 
 class ProfileOut(BaseModel):
-    """`GET` and `PATCH /profile` (`closet_routes.profile_out`)."""
+    """`GET` and `PATCH /profile` (`closet.routes.profile_out`)."""
 
     sizes: dict[str, str]
     coloring: dict[str, str]
@@ -275,7 +275,7 @@ class TagJobOut(BaseModel):
     note: str | None
 
 
-# --- Today (closet_today_routes) ---------------------------------------------
+# --- Today (closet.today_routes) ---------------------------------------------
 
 
 class TileOut(BaseModel):
@@ -429,7 +429,7 @@ class PlanJobOut(BaseModel):
     queue: NightlyQueueOut
 
 
-# --- Review (closet_review_routes) -------------------------------------------
+# --- Review (closet.review_routes) -------------------------------------------
 
 
 class TurnOut(BaseModel):

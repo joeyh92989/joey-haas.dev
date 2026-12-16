@@ -2,7 +2,7 @@
 upright reading JPEG (intake) out.
 
 Pure: Pillow and pillow-heif only, no FastAPI or database, so the route
-(`closet_routes.py`) owns the HTTP answer and this module owns the bytes.
+(`closet/routes.py`) owns the HTTP answer and this module owns the bytes.
 
 - **Refused before reading.** A photo over `MAX_PHOTO_BYTES` is refused from
   its declared size without a read, and a stream with no declared size is

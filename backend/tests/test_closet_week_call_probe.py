@@ -240,7 +240,8 @@ def test_the_summary_carries_no_garment_names():
     assert report["side_by_side"][0]["picks"]["flash"]["outfits"]
     text = "\n".join(probe.summary_lines(report))
     for day in days:
-        for _, p in __import__("closet.rank", fromlist=["numbered"]).numbered(day.found):
+        numbered = __import__("closet.rank", fromlist=["numbered"]).numbered
+        for _, p in numbered(day.found):
             assert p.name not in text
     assert "7/7 days pass" in text
 

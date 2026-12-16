@@ -1,4 +1,4 @@
-"""Review's routes: closet_review_routes.py over the database, with a fake model."""
+"""Review's routes: closet/review_routes.py over the database, with a fake model."""
 
 import asyncio
 import uuid

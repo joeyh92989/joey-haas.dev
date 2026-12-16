@@ -1,7 +1,7 @@
 """The one SSRF guard for server-side fetches of owner- and store-supplied URLs.
 
 Two callers fetch addresses nobody here controls: `intake/seed_image.py` (a
-garment's photo, also the fit-check and product photos) and `closet_resolver.py`
+garment's photo, also the fit-check and product photos) and `closet/resolver.py`
 (a pasted product page). Both used to carry their own copy of the guard; two
 loops drifting apart is how an SSRF hole appears, so it lives here once and each
 caller keeps only its policy (its error sentences, status handling, byte cap,
@@ -283,7 +283,7 @@ async def fetch(
     `unreachable` (an httpx2.HTTPError; `cause` is its class name; no `original`,
     since client errors carry request URLs), `bad_request` (an InvalidURL or
     ValueError raised by the client *or by `on_response`*, so a body-read error
-    counts too; `original` is kept, and closet_resolver re-raises it unless it is
+    counts too; `original` is kept, and closet.resolver re-raises it unless it is
     an InvalidURL), `no_location`,
     `bad_redirect` (a `Location` that cannot be joined) and `too_many_redirects`.
     Exceptions a caller's resolver or hooks raise themselves propagate as they

@@ -6,7 +6,7 @@ Run from backend/ in any checkout or worktree:
     ./.venv/bin/python scripts/record_intake_demo.py PATH/TO/shelf.jpg --yes
 
 The photo goes through the same path a sitting's photo does: the reading
-copy (`closet_images.make_reading_copy`), one model call with the reader's
+copy (`closet.images.make_reading_copy`), one model call with the reader's
 prompt and schema (`importer.EXTRACTION_PROMPT`, `DETECTION_SCHEMA`), then
 the matcher against the configured sources (`importer.resolve_detections`).
 Confidence comes from `matching.py`, never from the model. It writes

@@ -1,4 +1,4 @@
-"""The cull: closet.py's Review flags, the deck, the season turn and due-back."""
+"""The cull: closet/domain.py's Review flags, the deck, the season turn and due-back."""
 
 from datetime import date
 

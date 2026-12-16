@@ -7,7 +7,7 @@ once for the whole week: the rule shortlists for seven days go in one prompt
 fall-through), several times, with and without photos, and writes one JSON
 report: wall time against the 120 s per-call limit and the chain's 150 s
 budget, request size, output size and token counts, how many of the seven days
-pass `closet_rank.validate`, and each model's picks side by side. It also
+pass `closet.rank.validate`, and each model's picks side by side. It also
 computes a quota table from the constants in `llm.py` and the nightly jobs'
 defaults, so the week call's requests can be read against what already
 spends the free daily quota.
@@ -167,7 +167,7 @@ def quota_table(
             "per_night": 1,
             "first_model": text_first,
             "variable": False,
-            "source": "closet_review_routes: one call a week, counted as 1 on its day",
+            "source": "closet.review_routes: one call a week, counted as 1 on its day",
         },
     ]
     retries = llm.OVERLOAD_RETRIES

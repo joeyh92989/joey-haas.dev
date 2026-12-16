@@ -1,4 +1,4 @@
-"""The Sunday opinion's pure half: closet_opinion.py's prompt and validation."""
+"""The Sunday opinion's pure half: closet/opinion.py's prompt and validation."""
 
 from datetime import date
 

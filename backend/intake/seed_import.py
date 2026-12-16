@@ -292,7 +292,7 @@ async def _fetch_one(url: str) -> tuple[Any, str | None]:
     """(the 800px photo, None), or (None, the owner's sentence).
 
     The downloads overlap; the decodes take turns on the loop's one lock, so one
-    decoded photo sits in memory at a time (closet_images' invariant, #663)
+    decoded photo sits in memory at a time (closet.images' invariant, #663)
     and the raw bytes are dropped as soon as the 800px copy exists."""
     try:
         data = await fetch_image(url)

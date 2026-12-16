@@ -1,4 +1,4 @@
-"""closet_trip.py: the pure capsule solver for trip packing (#845)."""
+"""closet/trip.py: the pure capsule solver for trip packing (#845)."""
 
 import random
 from datetime import date, timedelta
