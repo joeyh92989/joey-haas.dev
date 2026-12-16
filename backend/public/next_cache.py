@@ -135,7 +135,7 @@ class PublicNextCache(Generic[Body]):
     """Holds one built body and the fingerprint it was built at.
 
     Any body built only from what next_fingerprint covers may use one: Pick
-    for me (public_pick_for_me.py) has its own instance, since its "never"
+    for me (public/pick_for_me.py) has its own instance, since its "never"
     events count only before today's UTC midnight and the day is in the key.
     """
 

@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import event
 
 from models import ComicVolume, Item
-from public_comics import PublicComicRow, PublicTitleVolume, PublicVolumeSlot
+from public.comics import PublicComicRow, PublicTitleVolume, PublicVolumeSlot
 from tests.test_comics_routes import FakeComicVine
 from tests.test_comics_routes import client_for as comics_client
 from tests.test_public_comics import (

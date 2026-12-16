@@ -10,10 +10,10 @@ from datetime import UTC, date, datetime, time, timedelta
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from public_support import install_public, patch_public
 from sqlalchemy import select, update
 from starlette.middleware.sessions import SessionMiddleware
 
-import public
 from continuing import STALE_DAYS, ContinuingCard
 from models import (
     CatalogueGame,
@@ -34,8 +34,7 @@ from models import (
     StoreListing,
 )
 from physical_sources.stores import STORES
-from public import create_public_router
-from public_outputs import (
+from public.outputs import (
     PublicBestDayOut,
     PublicLastFinish,
     PublicNextOut,
@@ -90,7 +89,7 @@ def clock(monkeypatch):
         def now(cls, tz=None):
             return frozen["now"].astimezone(tz) if tz else frozen["now"]
 
-    monkeypatch.setattr(public, "datetime", FrozenDatetime)
+    patch_public(monkeypatch, "datetime", FrozenDatetime)
     monkeypatch.setattr(playthroughs, "server_today", lambda: frozen["now"].date())
 
     def move_to(when: datetime) -> None:
@@ -102,7 +101,7 @@ def clock(monkeypatch):
 @asynccontextmanager
 async def client_for(factory):
     app = FastAPI()
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
     ) as client:

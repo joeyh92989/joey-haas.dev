@@ -8,18 +8,17 @@ from datetime import UTC, date, datetime
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from public_support import install_public, patch_public
 from sqlalchemy import select
 
-import public
 from models import ComicShelfFormat, Item, ItemStatus, ItemType, OwnedFormat
-from public import create_public_router
-from public_comics import (
+from public.comics import (
     PublicComicDetail,
     PublicComicIssue,
     PublicComicRow,
     PublicComicStats,
 )
-from public_issues import (
+from public.issues import (
     PublicComicIndex,
     PublicComicIndexIssue,
     PublicComicIndexVolume,
@@ -85,14 +84,14 @@ def clock(monkeypatch):
         def now(cls, tz=None):
             return NOW.astimezone(tz) if tz else NOW
 
-    monkeypatch.setattr(public, "datetime", FrozenDatetime)
+    patch_public(monkeypatch, "datetime", FrozenDatetime)
     monkeypatch.setattr(playthroughs, "server_today", lambda: NOW.date())
 
 
 @asynccontextmanager
 async def client_for(factory):
     app = FastAPI()
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
     ) as client:

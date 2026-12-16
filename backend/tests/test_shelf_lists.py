@@ -1,5 +1,5 @@
 """Shelf lists: the admin routes (shelf_lists.py), the public reads
-(public_lists.py) and the item take (migration 0036)."""
+(public/lists.py) and the item take (migration 0036)."""
 
 import re
 import uuid
@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from public_support import install_public, patch_public
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
 from models import Item, ItemType, ShelfList, ShelfListEntry
-from public import create_public_router
 from shelf import items_routes
 from shelf import lists as shelf_lists
 
@@ -27,7 +27,7 @@ async def client_for(factory, signed_in=True):
     app = FastAPI()
     app.state.session_factory = factory
     app.include_router(shelf_lists.router)
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     app.state.session_factory = factory
     items_routes.install(app, items_routes.ItemsDeps())
     if signed_in:
@@ -385,16 +385,14 @@ async def test_description_and_entries_are_capped(sessionmaker_for_test):
 async def test_empty_public_list_skips_the_run_and_played_queries(
     sessionmaker_for_test, monkeypatch
 ):
-    import public
-
     calls = []
 
     async def _boom(*args, **kwargs):
         calls.append(args)
         raise AssertionError("no query for a list with no public entries")
 
-    monkeypatch.setattr(public, "_run_dates", _boom)
-    monkeypatch.setattr(public, "_last_played", _boom)
+    patch_public(monkeypatch, "_run_dates", _boom)
+    patch_public(monkeypatch, "_last_played", _boom)
     (hidden,) = await _items(sessionmaker_for_test, ("Hidden", False, None))
     async with client_for(sessionmaker_for_test) as client:
         await _list(client, [hidden], title="Quiet")

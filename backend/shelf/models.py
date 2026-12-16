@@ -127,7 +127,7 @@ class Item(Base):
             ),
         ),
         Index("ix_items_finished_at", "finished_at"),
-        # Public shelf reads: where is_public and type = ? (public.py rank and
+        # Public shelf reads: where is_public and type = ? (public/shaping.py rank and
         # list queries).
         Index("ix_items_public_type", "is_public", "type"),
         # The pull list: where type = comic and following is true

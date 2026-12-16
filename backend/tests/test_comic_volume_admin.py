@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from public_support import install_public
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -22,7 +23,6 @@ from models import (
     ItemStatus,
     ItemType,
 )
-from public import create_public_router
 from tests.test_comic_issues_sync import PagingComicVine, _cv
 from tests.test_comic_volume_marks import ed, make, marks, volumes
 from tests.test_comics_routes import client_for
@@ -257,7 +257,7 @@ async def test_admin_view_shows_a_private_title_the_public_route_hides(
 @asynccontextmanager
 async def anonymous_public(factory):
     app = FastAPI()
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
     ) as client:

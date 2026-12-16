@@ -1,7 +1,7 @@
 """Comics on the public site: /api/public/comics, the comic block on a
 series' item page, and What's next's Comics this week.
 
-An allowlist like public.py: every field is named by hand. Only public rows
+An allowlist like public/schemas.py: every field is named by hand. Only public rows
 are read (spec, D5), so a series that is only followed never appears, and
 nothing here reads `issues_skipped` except through the run, where a skipped
 issue is a gap like any other: Skip is a pull-list answer and stays private.

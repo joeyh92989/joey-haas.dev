@@ -39,8 +39,7 @@ from models import (
     ItemType,
     OwnedFormat,
 )
-from public import PublicItemDetailOut
-from public_comics import (
+from public.comics import (
     PublicComicDetail,
     PublicComicsOut,
     PublicRunSegment,
@@ -52,7 +51,8 @@ from public_comics import (
     series_of,
     volume_slots,
 )
-from public_issues import PublicIssuePage, PublicWall, also_in_rows, held_single
+from public.issues import PublicIssuePage, PublicWall, also_in_rows, held_single
+from public.schemas import PublicItemDetailOut
 
 FIXTURES = Path(__file__).resolve().parents[2] / "frontend/e2e/fixtures"
 OUT = str(FIXTURES / "api") + "/"

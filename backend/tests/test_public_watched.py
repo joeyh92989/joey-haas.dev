@@ -11,10 +11,10 @@ from datetime import date
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from public_support import install_public
 from sqlalchemy import event
 
 from models import Item, ItemStatus, ItemType, Watch, WatchTitle
-from public import create_public_router
 
 pytestmark = pytest.mark.asyncio
 
@@ -34,7 +34,7 @@ FORBIDDEN = (
 @asynccontextmanager
 async def client_for(factory):
     app = FastAPI()
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
     ) as client:

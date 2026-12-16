@@ -3,7 +3,7 @@
 A list is private until `is_public`. `PUT /{id}/entries` replaces the whole
 ordered set in one transaction, so a reorder never meets the unique
 (list_id, position) rule half-written. The public reads are in
-public_lists.py; the entry note is published there as `entry_note`.
+public/lists.py; the entry note is published there as `entry_note`.
 """
 
 from __future__ import annotations

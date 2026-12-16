@@ -31,7 +31,7 @@ from models import (
     RecommendationKind,
     RecommendationStatus,
 )
-from public_next_cache import (
+from public.next_cache import (
     LEGACY_FINGERPRINT_MODELS,
     PublicNextCache,
     next_fingerprint,
@@ -312,8 +312,8 @@ async def test_the_bodies_read_only_tables_the_triggers_cover(
     import re
 
     from models import Base, PickEvent
-    from public_outputs import load_public_next
-    from public_pick_for_me import load_pick_for_me
+    from public.outputs import load_public_next
+    from public.pick_for_me import load_pick_for_me
 
     item_id = uuid.uuid4()
     async with sessionmaker_for_test() as session:
