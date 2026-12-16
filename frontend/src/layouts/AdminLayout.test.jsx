@@ -10,7 +10,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminLayout from './AdminLayout.jsx'
 import { useQuery } from '@tanstack/react-query'
-import { readJson } from '../lib/adminQueries.js'
+import { ADMIN_KEYS, readJson, readQuery } from '../lib/adminQueries.js'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 
 vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
@@ -20,10 +20,9 @@ async function openMenu() {
   fireEvent.click(await screen.findByRole('button', { name: /^Account/ }))
 }
 
-/** A routed page that shows what the layout handed it. */
+/** A routed page. */
 function Page() {
-  const { items } = useOutletContext()
-  return <p data-testid="page">{items ? `${items.length} rows` : 'no rows'}</p>
+  return <p data-testid="page">page</p>
 }
 
 function renderAt(path = '/admin') {
@@ -99,12 +98,13 @@ describe('AdminLayout session states', () => {
     expect(await screen.findByText('You are signed out.')).toBeInTheDocument()
   })
 
-  it('reloads the rows when a page asks (#489)', async () => {
+  it('re-reads the rows a page shows when a page asks (#489)', async () => {
     const fetch = stubApi({
       items: [{ id: 'a', type: 'game', owned_format: 'physical' }],
     })
     function Asker() {
       const { refreshItems } = useOutletContext()
+      useQuery(readQuery(ADMIN_KEYS.items))
       return <button onClick={refreshItems}>again</button>
     }
     renderWithAdminClient(
@@ -189,7 +189,11 @@ describe('AdminLayout session states', () => {
     await openMenu()
     screen.getByRole('button', { name: 'Sign out' }).click()
     expect(await screen.findByText(/sign in with google/i)).toBeInTheDocument()
-    expect(client.getQueryCache().getAll()).toHaveLength(0)
+    // The layout's own (now disabled) observers keep empty entries; no data
+    // survives in any of them.
+    expect(client.getQueryData(['/api/items'])).toBeUndefined()
+    for (const query of client.getQueryCache().getAll())
+      expect(query.state.data).toBeUndefined()
   })
 
   it('keeps the query cache when sign-out fails (#1076)', async () => {
@@ -236,22 +240,27 @@ describe('AdminLayout session states', () => {
   })
 })
 
-describe('AdminLayout rows', () => {
-  it('shows no count beside Games, and the page still gets every row', async () => {
-    stubApi({
-      items: [
-        { id: 1, type: 'game', owned_format: 'cartridge' },
-        { id: 2, type: 'game', owned_format: null },
-      ],
-    })
+describe('AdminLayout reads', () => {
+  it('reads no rows, garments or review: Games shows no count', async () => {
+    const fetch = stubApi({ items: [{ id: 1, type: 'game' }] })
     renderAt('/admin/shelf/games')
+    await screen.findByTestId('page')
     await waitFor(() =>
-      expect(screen.getByTestId('page')).toHaveTextContent('2 rows'),
+      expect(
+        fetch.mock.calls.some(([url]) => String(url).endsWith('/api/auth/me')),
+      ).toBe(true),
     )
     expect(screen.getByRole('link', { name: 'Games' })).toBeInTheDocument()
+    const paths = fetch.mock.calls.map(([url]) => String(url))
+    for (const gone of [
+      '/api/items',
+      '/api/closet/garments',
+      '/api/closet/review',
+    ])
+      expect(paths.some((path) => path.endsWith(gone))).toBe(false)
   })
 
-  it('keeps the page up when the rows cannot be loaded', async () => {
+  it('keeps the page and shell up when every badge read fails', async () => {
     const fetch = vi.fn(async (url) =>
       String(url).endsWith('/api/auth/me')
         ? { ok: true, status: 200, json: async () => ({ email: 'a@b.c' }) }
@@ -259,50 +268,28 @@ describe('AdminLayout rows', () => {
     )
     vi.stubGlobal('fetch', fetch)
     renderAt()
-    expect(await screen.findByTestId('page')).toHaveTextContent('no rows')
+    expect(await screen.findByTestId('page')).toHaveTextContent('page')
     expect(screen.getByRole('link', { name: 'Shelf' })).toBeInTheDocument()
-  })
-
-  it('reloads the rows when Jobs opens, so Recent changes is current', async () => {
-    const fetch = stubApi({ items: [{ id: 1, owned_format: 'cartridge' }] })
-    renderWithAdminClient(
-      <MemoryRouter initialEntries={['/admin/collection']}>
-        <Routes>
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route
-              path="collection"
-              element={<Link to="/admin/jobs">to jobs</Link>}
-            />
-            <Route path="jobs" element={<Page />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>,
+    expect(screen.getByRole('link', { name: /^Closet/ })).toHaveAccessibleName(
+      'Closet',
     )
-    const itemCalls = () =>
-      fetch.mock.calls.filter(([url]) => String(url).endsWith('/api/items'))
-        .length
-    fireEvent.click(await screen.findByRole('link', { name: 'to jobs' }))
-    expect(await screen.findByTestId('page')).toHaveTextContent('1 rows')
-    await waitFor(() => expect(itemCalls()).toBe(2))
   })
 })
 
 describe('AdminLayout closet badge', () => {
-  /** The session, no rows, and `/api/closet/review` answering `flagged`. */
+  /** The session, and `/api/closet/counts` answering each `flagged` in turn. */
   function stubReview(...flagged) {
     let index = 0
     const fetch = vi.fn(async (url) => {
       const path = String(url)
       if (path.endsWith('/api/auth/me'))
         return { ok: true, status: 200, json: async () => ({ email: 'a@b.c' }) }
-      if (path.endsWith('/api/items'))
-        return { ok: true, status: 200, json: async () => [] }
-      if (path.endsWith('/api/closet/review')) {
+      if (path.endsWith('/api/closet/counts')) {
         const value = flagged[Math.min(index++, flagged.length - 1)]
         return {
           ok: true,
           status: 200,
-          json: async () => ({ tiles: { flagged: value } }),
+          json: async () => ({ flagged: value, untagged: 0 }),
         }
       }
       return { ok: false, status: 404, json: async () => ({}) }
@@ -333,7 +320,7 @@ describe('AdminLayout closet badge', () => {
     await waitFor(() =>
       expect(
         fetch.mock.calls.some(([url]) =>
-          String(url).endsWith('/api/closet/review'),
+          String(url).endsWith('/api/closet/counts'),
         ),
       ).toBe(true),
     )
@@ -364,7 +351,7 @@ describe('AdminLayout closet badge', () => {
     )
     expect(
       fetch.mock.calls.filter(([url]) =>
-        String(url).endsWith('/api/closet/review'),
+        String(url).endsWith('/api/closet/counts'),
       ),
     ).toHaveLength(2)
   })

@@ -1,5 +1,6 @@
+import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useOutletContext } from 'react-router'
+import { Link } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import {
   AREA_CARDS,
@@ -17,6 +18,7 @@ import OutfitSwatches from '../components/OutfitSwatches.jsx'
 import SwapSheet from '../components/SwapSheet.jsx'
 import WrapUpSheet from '../components/WrapUpSheet.jsx'
 import { jobsSummary, useNightly } from '../lib/adminJobs.js'
+import { ADMIN_KEYS, readQuery } from '../lib/adminQueries.js'
 import { counted } from '../lib/analytics.js'
 import { SESSION_ENDED } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
@@ -139,7 +141,7 @@ function outfitMeta(plan) {
  * Closet: the day's stored lead outfit as swatches, with Wore this and
  * Swap. Only a stored plan is read (`stored_only`), so Home never spends a
  * model call; the card hides until the nightly job (or Today) has planned.
- * Its figures are the layout's: what Review has flagged, and what is still
+ * Its figures are Home's own closet counts: what Review has flagged, and what is still
  * untagged.
  */
 function ClosetCard({ review, untagged, round, onFailure }) {
@@ -409,7 +411,7 @@ function ShelfCard({ items, year, round: retryRound, onFailure }) {
         linkLabel="Play next"
         lead={lead}
         figures={[
-          // Owned and Finished come from the layout's items, not a read here.
+          // Owned and Finished come from the items Home reads, not a read here.
           { label: 'Owned', value: figure(counts?.owned) },
           {
             label: `Finished · ${year}`,
@@ -471,11 +473,21 @@ function SiteCard({ nightly, round, onFailure }) {
 /**
  * Admin Home, at /admin: one card per area with the one thing that matters
  * today; the Site card sums up the nightly jobs and links to Jobs.
- * AdminLayout has already checked the session
- * and loads the rows.
+ * AdminLayout has already checked the session; Home reads the shelf rows
+ * and the closet counts itself.
  */
 export default function Admin() {
-  const { items, closetUntagged, closetReview } = useOutletContext() ?? {}
+  // Opening Home re-reads both (the client's staleTime is 0), so the figures
+  // include what was changed on the other pages.
+  const { data: items } = useQuery({
+    ...readQuery(ADMIN_KEYS.items),
+    select: (body) => (Array.isArray(body) ? body : null),
+  })
+  const { data: closetCounts } = useQuery(readQuery(ADMIN_KEYS.closetCounts))
+  const closetReview =
+    typeof closetCounts?.flagged === 'number' ? closetCounts.flagged : null
+  const closetUntagged =
+    typeof closetCounts?.untagged === 'number' ? closetCounts.untagged : null
   const nightly = useNightly()
   const year = ownerYear(nightly.now)
   // Which cards have a read that failed, and how often each was retried.

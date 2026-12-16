@@ -146,8 +146,22 @@ export const ADMIN_KEYS = {
   items: /** @type {const} */ (['/api/items']),
   closetGarments: /** @type {const} */ (['/api/closet/garments']),
   closetReview: /** @type {const} */ (['/api/closet/review']),
+  closetCounts: /** @type {const} */ (['/api/closet/counts']),
   intakeCounts: /** @type {const} */ (['/api/intake/counts']),
   submissionsCount: /** @type {const} */ (['/api/submissions/count']),
+}
+
+/**
+ * The `useQuery` options that read a key: its path, through `readJson`.
+ *
+ * @param {readonly [string, ...unknown[]]} key a key whose first element is the path
+ */
+export function readQuery(key) {
+  return {
+    queryKey: key,
+    queryFn: ({ /** @type {AbortSignal} */ signal }) =>
+      readJson(key[0], signal),
+  }
 }
 
 /**

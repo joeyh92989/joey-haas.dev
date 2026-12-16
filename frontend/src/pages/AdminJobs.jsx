@@ -1,4 +1,5 @@
-import { Link, useOutletContext } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import JobsList, { NightlyStatus } from '../components/JobsList.jsx'
 import {
@@ -14,6 +15,7 @@ import {
 } from '../components/adminHomeClasses.js'
 import Panel from '../components/Panel.jsx'
 import { useNightly } from '../lib/adminJobs.js'
+import { ADMIN_KEYS, readQuery } from '../lib/adminQueries.js'
 import { recentChanges } from '../lib/dashboard.js'
 import { whenWords } from '../lib/nightly.js'
 import { adminCopy } from '../content/adminCopy.js'
@@ -23,7 +25,11 @@ import { adminCopy } from '../content/adminCopy.js'
  * its last run, and the newest edits and runs. Listed under Home and Site.
  */
 export default function AdminJobs() {
-  const { items } = useOutletContext() ?? {}
+  // Re-read on every open (staleTime 0), so Recent changes is current.
+  const { data: items } = useQuery({
+    ...readQuery(ADMIN_KEYS.items),
+    select: (body) => (Array.isArray(body) ? body : null),
+  })
   const nightly = useNightly()
   const changes = items ? recentChanges(items, nightly.jobs ?? []) : []
 

@@ -1,5 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   Link,
   Outlet,
@@ -18,87 +25,15 @@ import {
 } from '../components/adminShellClasses.js'
 import { WAKING } from '../content/status.js'
 import LoadState from '../components/LoadState.jsx'
-import { onSessionEnded, rearmSessionEnded } from '../lib/adminQueries.js'
+import {
+  ADMIN_KEYS,
+  onSessionEnded,
+  readQuery,
+  rearmSessionEnded,
+} from '../lib/adminQueries.js'
 import { apiFetch, loginUrl } from '../lib/api.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { useRouteFocus } from '../lib/useRouteFocus.js'
-
-/**
- * Loads the admin rows: Home's figures. Null until loaded, and left null when the request fails, since
- * every page that needs the rows to work loads its own.
- */
-async function loadItems() {
-  try {
-    const response = await apiFetch('/api/items')
-    if (!response.ok) return null
-    const body = await response.json()
-    return Array.isArray(body) ? body : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * The closet's untagged count, for the Closet area's badge. Null when the
- * request fails: a missing badge is better than a page that breaks.
- */
-async function loadUntagged() {
-  try {
-    const response = await apiFetch('/api/closet/garments')
-    if (!response.ok) return null
-    const body = await response.json()
-    return typeof body?.counts?.untagged === 'number'
-      ? body.counts.untagged
-      : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * How many pieces Review has flagged, for the Closet area's badge. Null
- * when the request fails, like the untagged count.
- */
-async function loadReview() {
-  try {
-    const response = await apiFetch('/api/closet/review')
-    if (!response.ok) return null
-    const body = await response.json()
-    return typeof body?.tiles?.flagged === 'number' ? body.tiles.flagged : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * Intake entries left to check per area (`{shelf, closet}`), for the Add
- * pages' badges. Null when the request fails, like the closet counts.
- */
-async function loadIntakeCounts() {
-  try {
-    const response = await apiFetch('/api/intake/counts')
-    if (!response.ok) return null
-    const body = await response.json()
-    return body && typeof body === 'object' ? body : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * Suggestions waiting for a decision, for the Submissions page's badge. Null
- * when the request fails, like the intake counts.
- */
-async function loadSubmissionsPending() {
-  try {
-    const response = await apiFetch('/api/submissions/count')
-    if (!response.ok) return null
-    const body = await response.json()
-    return typeof body?.pending === 'number' ? body.pending : null
-  } catch {
-    return null
-  }
-}
 
 /** The Add pages' badges from the counts: nothing where nothing waits. */
 function intakeBadges(counts) {
@@ -109,9 +44,6 @@ function intakeBadges(counts) {
   }
   return badges
 }
-
-/** The pages that reload the rows each time they open. */
-const RELOAD_PATHS = ['/admin', '/admin/jobs']
 
 /**
  * Every /admin route. It checks the session once, then renders the routed
@@ -124,17 +56,22 @@ const RELOAD_PATHS = ['/admin', '/admin/jobs']
  * not a security control; the server-side session check is. It keeps a
  * personal site from looking like an app with a login wall.
  *
- * Routed pages get the layout's outlet context plus `items`, the admin rows
- * (null until loaded), reloaded each time Home or Jobs is opened, and
- * `setClosetUntagged`, which the Closet page calls with the count it last
- * read, so Home's figure follows an upload or a tagging run, and
- * `closetReview` / `setClosetReview`, the flagged count Review calls with
- * after every read, so the area's badge follows each decision, and
- * `refreshIntakeCounts`, which a sitting calls after it changes what is
- * left to check, so the Add pages' badges follow it, and `refreshItems`,
- * which an add calls so the Shelf count follows it, and
- * `setSubmissionsPending`, which Submissions calls with the pending count it
- * last read, so the page's badge follows each decision.
+ * The badges come from three small reads through the admin query client,
+ * each made once on sign-in: the closet counts (the Closet area's badge,
+ * the flagged figure; read again on the way into the Closet area), the
+ * intake counts (the Add pages' badges; read again on the way into an Add
+ * page) and the pending submissions count. A read that fails shows no badge.
+ * The layout reads no rows: Home and Jobs read the shelf rows themselves.
+ *
+ * Routed pages get the layout's outlet context plus five callbacks that
+ * re-read the layout's own badges (they only invalidate the matching key, so
+ * a page calling one from an effect does not retrigger itself):
+ * `setClosetUntagged` and `setClosetReview`, which the Closet and Review
+ * pages call with the figure they just read (the closet counts are re-read
+ * unless that figure is the cached one), `refreshIntakeCounts`, which a sitting calls
+ * after it changes what is left to check, `refreshItems`, which an add calls
+ * so the shelf rows are read again where something shows them, and
+ * `setSubmissionsPending`, which Submissions calls after each decision.
  */
 export default function AdminLayout() {
   const context = useOutletContext()
@@ -143,26 +80,16 @@ export default function AdminLayout() {
   const [status, setStatus] = useState('checking')
   const [email, setEmail] = useState(null)
   const [slow, setSlow] = useState(false)
-  const [items, setItems] = useState(null)
-  const [closetUntagged, setClosetUntagged] = useState(null)
-  const [closetReview, setClosetReview] = useState(null)
-  const [intakeCounts, setIntakeCounts] = useState(null)
-  const [submissionsPending, setSubmissionsPending] = useState(null)
   const [signOutFailed, setSignOutFailed] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const signOutBusy = useRef(false)
   const [attempt, setAttempt] = useState(0)
-  const itemsLoaded = useRef(false)
-  const reviewLoaded = useRef(false)
-  const intakeLoaded = useRef(false)
   const signedOutHere = useRef(false)
   const [searchParams] = useSearchParams()
   const { pathname } = useLocation()
   const mainRef = useRouteFocus()
   const denied = searchParams.get('error') === 'access_denied'
   const signedIn = status === 'signed-in'
-  // Home and Jobs read the rows for their figures and Recent changes.
-  const onDashboard = RELOAD_PATHS.includes(pathname.replace(/\/+$/, ''))
   const inCloset = /^\/admin\/closet(\/|$)/.test(pathname)
   const inAdd = /^\/admin\/(collection|closet)\/add(\/|$)/.test(pathname)
   // The signed-in pages title themselves through AdminPageHeader.
@@ -226,88 +153,84 @@ export default function AdminLayout() {
     }
   }, [status, mainRef])
 
+  // Once on sign-in. A failed read leaves the data undefined: no badge.
+  const closetCounts = useQuery({
+    ...readQuery(ADMIN_KEYS.closetCounts),
+    enabled: signedIn,
+  }).data
+  const intakeCounts = useQuery({
+    ...readQuery(ADMIN_KEYS.intakeCounts),
+    enabled: signedIn,
+  }).data
+  const submissionsCount = useQuery({
+    ...readQuery(ADMIN_KEYS.submissionsCount),
+    enabled: signedIn,
+  }).data
+  const closetReview =
+    typeof closetCounts?.flagged === 'number' ? closetCounts.flagged : null
+  const submissionsPending =
+    typeof submissionsCount?.pending === 'number'
+      ? submissionsCount.pending
+      : null
+
+  // Read again on the way into the Closet area (a nightly opinion or a season
+  // turn changes the count without any page here writing) and into an Add
+  // page (the nightly reads photos while nobody is looking), not on leaving.
+  // The first render is not a way in: the query's own mount read covers it.
+  const wasInCloset = useRef(inCloset)
+  const wasInAdd = useRef(inAdd)
   useEffect(() => {
-    // Loaded once on sign-in, and again whenever Home or Jobs opens, so
-    // their figures include what was changed on the other pages.
-    if (!signedIn || (!onDashboard && itemsLoaded.current)) return
-    let live = true
-    loadItems().then((rows) => {
-      if (!live || !rows) return
-      itemsLoaded.current = true
-      setItems(rows)
-    })
-    return () => {
-      live = false
+    const entered = inCloset && !wasInCloset.current
+    wasInCloset.current = inCloset
+    if (signedIn && entered) {
+      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.closetCounts })
     }
-  }, [signedIn, onDashboard])
-
+  }, [inCloset, signedIn, queryClient])
   useEffect(() => {
-    // Once per sign-in; the Closet page keeps it current.
-    if (!signedIn) return
-    let live = true
-    loadUntagged().then((count) => {
-      if (live && count !== null) setClosetUntagged(count)
-    })
-    return () => {
-      live = false
+    const entered = inAdd && !wasInAdd.current
+    wasInAdd.current = inAdd
+    if (signedIn && entered) {
+      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
     }
-  }, [signedIn])
+  }, [inAdd, signedIn, queryClient])
 
-  useEffect(() => {
-    // On sign-in, and again on the way into the Closet area: a nightly
-    // opinion or a season turn changes the count without any page here
-    // writing, and one small read is cheaper than a stale badge.
-    if (!signedIn || (!inCloset && reviewLoaded.current)) return
-    let live = true
-    loadReview().then((count) => {
-      if (!live || count === null) return
-      reviewLoaded.current = true
-      setClosetReview(count)
-    })
-    return () => {
-      live = false
-    }
-  }, [signedIn, inCloset])
-
-  useEffect(() => {
-    // On sign-in, and again on the way into an Add page: the nightly reads
-    // photos while nobody is looking, so the count can move on its own.
-    if (!signedIn || (!inAdd && intakeLoaded.current)) return
-    let live = true
-    loadIntakeCounts().then((counts) => {
-      if (!live || !counts) return
-      intakeLoaded.current = true
-      setIntakeCounts(counts)
-    })
-    return () => {
-      live = false
-    }
-  }, [signedIn, inAdd])
-
-  useEffect(() => {
-    // Once per sign-in; the Submissions page keeps it current.
-    if (!signedIn) return
-    let live = true
-    loadSubmissionsPending().then((count) => {
-      if (live && count !== null) setSubmissionsPending(count)
-    })
-    return () => {
-      live = false
-    }
-  }, [signedIn])
-
-  /** Reloads the rows Home and the pages read. */
-  function refreshItems() {
-    loadItems().then((rows) => {
-      if (rows) setItems(rows)
-    })
-  }
-
-  function refreshIntakeCounts() {
-    loadIntakeCounts().then((counts) => {
-      if (counts) setIntakeCounts(counts)
-    })
-  }
+  // The pages' callbacks: each re-reads only the layout's matching key (or,
+  // for the rows, the shelf rows where a page shows them).
+  /**
+   * A closet page read `value` of `field` and says so. Only a figure that
+   * differs from the cached one is worth a read: a page calls this after
+   * every load, and an unchanged count needs no second request.
+   * @param {'flagged'|'untagged'} field
+   */
+  const closetCountsChanged = useCallback(
+    (field) => (value) => {
+      const cached = queryClient.getQueryData(ADMIN_KEYS.closetCounts)
+      if (typeof value === 'number' && cached?.[field] === value) return
+      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.closetCounts })
+    },
+    [queryClient],
+  )
+  const setClosetUntagged = useMemo(
+    () => closetCountsChanged('untagged'),
+    [closetCountsChanged],
+  )
+  const setClosetReview = useMemo(
+    () => closetCountsChanged('flagged'),
+    [closetCountsChanged],
+  )
+  const refreshItems = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items }),
+    [queryClient],
+  )
+  const refreshIntakeCounts = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts }),
+    [queryClient],
+  )
+  const refreshSubmissions = useCallback(
+    () =>
+      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.submissionsCount }),
+    [queryClient],
+  )
 
   async function signOut() {
     // Only claim to be signed out if the server actually cleared the session.
@@ -335,14 +258,6 @@ export default function AdminLayout() {
     // Nothing cached may outlive the session.
     queryClient.clear()
     setEmail(null)
-    setItems(null)
-    setClosetUntagged(null)
-    setClosetReview(null)
-    setIntakeCounts(null)
-    setSubmissionsPending(null)
-    itemsLoaded.current = false
-    reviewLoaded.current = false
-    intakeLoaded.current = false
     signedOutHere.current = true
     setStatus('signed-out')
     setSiteSignedIn?.(false)
@@ -391,14 +306,11 @@ export default function AdminLayout() {
             <Outlet
               context={{
                 ...context,
-                items,
-                closetUntagged,
                 setClosetUntagged,
-                closetReview,
                 setClosetReview,
                 refreshIntakeCounts,
                 refreshItems,
-                setSubmissionsPending,
+                setSubmissionsPending: refreshSubmissions,
               }}
             />
           </Suspense>
