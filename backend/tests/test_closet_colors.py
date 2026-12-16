@@ -86,7 +86,7 @@ def test_every_answer_is_in_the_vocabulary():
 
 def test_the_module_is_pure():
     code = (
-        "import sys, closet_colors; "
+        "import sys, closet.colors; "
         "bad = [m for m in ('fastapi', 'sqlalchemy', 'models', 'db') "
         "if m in sys.modules]; print(','.join(bad))"
     )
