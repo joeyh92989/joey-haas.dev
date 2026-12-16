@@ -1,4 +1,4 @@
-"""Response bodies of the comics admin routes (`comics_routes.py`).
+"""Response bodies of the comics admin routes (`comics/routes.py`).
 
 Each model describes the JSON its route already answers with, key for key.
 Where today's body leaves a key out (rather than sending null) the model is

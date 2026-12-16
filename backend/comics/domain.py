@@ -294,7 +294,7 @@ def shares_title(
 
     (a) the book's title, with volume and format words removed (`FORMAT_WORDS`
         anywhere; number words, numerals and roman numerals when they trail),
-        equals the series' title under `comic_contents.normalize_name` (case,
+        equals the series' title under `comics.contents.normalize_name` (case,
         `&`, a bracketed year, a leading "The"), punctuation ignored. "Saga
         Book Two", "Saga Compendium" and "Batman Vol. 3" share; "Batman: Year
         One" and "Saga: The Complete Collection" do not (their extra words are
@@ -715,7 +715,7 @@ async def sync_marks(
     to it is read, those above are not) or `reads` (exactly these numbers are
     read, when owned: the mark route).
 
-    Inserts a stub (null `cv_id`, which `comic_issues.sync_series` fills when
+    Inserts a stub (null `cv_id`, which `comics.issues.sync_series` fills when
     the issue arrives) for a held or skipped number with no row, and clears the
     marks of a row no longer held, and deletes a stub that has no mark left
     (a row with a `cv_id` is never deleted). Idempotent. Flushes, never

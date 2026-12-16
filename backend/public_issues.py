@@ -155,7 +155,7 @@ class PublicComicIndex(BaseModel):
     item_id: uuid.UUID
     item_slug: str | None = None
     series_title: str
-    # What the title is (`comics.title_kind`), so the build's link preview
+    # What the title is (`comics.domain.title_kind`), so the build's link preview
     # for the title's page can say "a book line" and not "a series".
     kind: str
     issues: list[PublicComicIndexIssue]

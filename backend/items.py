@@ -114,7 +114,7 @@ class ItemIn(BaseModel):
     completeness: Completeness | None = None
     acquired_at: date | None = None
     release_date: date | None = None
-    # A comic series (comics.py canonicalises the ranges and refuses them on
+    # A comic series (comics/domain.py canonicalises the ranges and refuses them on
     # any other type).
     issues_owned: str | None = Field(default=None, max_length=2000)
     issues_skipped: str | None = Field(default=None, max_length=2000)
@@ -170,7 +170,7 @@ class ItemPatch(BaseModel):
     acquired_at: date | None = None
     release_date: date | None = None
     source_metadata: dict | None = None
-    # A comic series (comics.py canonicalises the ranges and refuses them on
+    # A comic series (comics/domain.py canonicalises the ranges and refuses them on
     # any other type).
     issues_owned: str | None = Field(default=None, max_length=2000)
     issues_skipped: str | None = Field(default=None, max_length=2000)
@@ -305,7 +305,7 @@ class ItemOut(BaseModel):
     issues_synced_on: date | None = None
     # Play Next was told never to suggest it; the edit page offers Restore.
     play_next_excluded: bool = False
-    # A comic's run against its snapshot (comics.row_run); None otherwise.
+    # A comic's run against its snapshot (comics.domain.row_run); None otherwise.
     comic_run: dict | None = None
     # Every run, oldest first (playthroughs.py).
     playthroughs: list[PlaythroughOut] = []
@@ -500,7 +500,7 @@ async def _edition_format(
     return getattr(fmt, "value", fmt)
 
 
-# The fields the marks on the issue rows derive from (comics.sync_marks).
+# The fields the marks on the issue rows derive from (comics.domain.sync_marks).
 MARK_FIELDS = frozenset(("issues_owned", "issues_skipped", "read_to"))
 
 

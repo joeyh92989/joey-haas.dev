@@ -2,7 +2,7 @@
 
 `GET /api/public/items/{id}` for a comic carries a `comic` block
 (`PublicComicDetail`) with `kind`, `volumes`, `volumes_owned` and `slots`.
-Here the kind and the slots come from the real `comics.title_kind` and
+Here the kind and the slots come from the real `comics.domain.title_kind` and
 `public_comics.volume_slots`, run over unattached `ComicVolume` rows, and the
 whole body is validated through `PublicItemDetailOut`, so the frontend's tests
 cannot carry a key the API never sends. Run from `backend/`:

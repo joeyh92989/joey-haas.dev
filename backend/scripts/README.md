@@ -727,7 +727,7 @@ a model or a database.
 Writes the admin volume editor's API bodies (`GET /api/comics/{id}/volumes`,
 `GET /api/comics/volumes/{id}`, the delete preview, the owned/read PATCH, move
 and Comic Vine link answers) to `frontend/e2e/fixtures/api/admin-volume*.json`.
-Each body is validated through the real response model in `comics_schemas.py`
+Each body is validated through the real response model in `comics/schemas.py`
 and dumped from it, so the frontend's component tests cannot carry a key the
 API never sends. The data is invented. Run it again whenever one of those
 models changes, then commit the JSON:
@@ -769,7 +769,7 @@ issue page bodies `issue.json` (a single and two books, one of another title),
 `issue-single.json` and `issue-volumes.json` (`GET /api/public/items/{id}/issues/{n}`):
 `also_in` comes from the real `public_issues.also_in_rows` and `held_single`
 from `public_issues.held_single`, validated through `PublicIssuePage`.
-The `kind` and the book line's `slots` come from the real `comics.title_kind`
+The `kind` and the book line's `slots` come from the real `comics.domain.title_kind`
 and `public_comics.volume_slots` run over unattached `ComicVolume` rows (the
 script asserts each title's kind is the one it names), and each body is
 validated through `PublicItemDetailOut` or `PublicWall`, so the title page's
@@ -845,7 +845,7 @@ changes nothing):
 | `import old` | `from pkg import mod as old` when `old` is used bare (so `monkeypatch.setattr(old, ...)` hits the real module); `import old as a` keeps its alias |
 | `from old import x`, multi-line `from old import (...)` | module name replaced in place; a trailing `# comment` stays |
 | strings | only as the target of `patch(...)`, `patch.dict(...)`, `.setattr(...)` / `.delattr(...)`, `getLogger(...)` and `logger=`; any other string is left alone |
-| guard names | strings in `PURE_MODULES` / `TOP_LEVEL`, file-name literals in a list, tuple or set (`"comics_routes.py"` -> `"comics/routes.py"`), the pyright `strict` list in `pyproject.toml` |
+| guard names | strings in `PURE_MODULES` / `TOP_LEVEL`, file-name literals in a list, tuple or set (`"comics/routes.py"` -> `"comics/routes.py"`), the pyright `strict` list in `pyproject.toml` |
 
 Then it runs `git mv` (a plain move outside git), creates missing package
 `__init__.py` files holding only a docstring, and runs `ruff check --fix
@@ -854,9 +854,9 @@ second run is a no-op. A moved name that also names a package keeps its
 submodule imports (`from comics import routes` is not rewritten).
 
 **Order:** when the target package has the same name as a module that still
-exists (`comics.py` and a new `comics/`), the run refuses, because the package
+exists (`comics/domain.py` and a new `comics/`), the run refuses, because the package
 would shadow the module. Move that module first: `comics` -> `comics.domain`
-must come before `comics_routes` -> `comics.routes`.
+must come before `comics/routes` -> `comics.routes`.
 
 **Warns, does not guess:** `import a.b` for a dotted old name, `from a import
 b` where `a.b` is the old name, a `from old import x, submodule` that mixes

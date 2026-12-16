@@ -1,7 +1,7 @@
 """The comics admin routes: series search, follow and want, the pull list,
 Got it and Skip, and the ComicVine refreshes.
 
-Every rule about issue numbers lives in comics.py; this module loads rows,
+Every rule about issue numbers lives in comics/domain.py; this module loads rows,
 calls ComicVine and writes. Writes to a row's comic fields go through
 core.item_helpers._copy_fields, the same gate as create and PATCH, so a range Got it
 builds is canonicalised and checked exactly as a typed one is.

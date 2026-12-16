@@ -151,7 +151,7 @@ def quota_table(
             "per_night": TAG_JOB_DEFAULT,
             "first_model": text_first,
             "variable": False,
-            "source": "comics_routes.TAG_JOB_DEFAULT; text",
+            "source": "comics.routes.TAG_JOB_DEFAULT; text",
         },
         {
             "name": "intake nightly",

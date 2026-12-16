@@ -120,7 +120,7 @@ class PublicComicRow(BaseModel):
     tags: list[PublicTag]
     created_at: datetime
     # What the title is, derived from its owned books and issues
-    # (`comics.title_kind`), and how many books it holds: the shelf (#331)
+    # (`comics.domain.title_kind`), and how many books it holds: the shelf (#331)
     # draws "Vol. 1, 2 and 4 of 6" from them.
     kind: str
     volumes_owned: int
@@ -264,7 +264,7 @@ class PublicComicDetail(BaseModel):
     shelf_format: ComicShelfFormat | None
     # The day the issues were last fetched from Comic Vine.
     as_of: date | None
-    # What the title is (`comics.title_kind`: run, book_line, single_book or
+    # What the title is (`comics.domain.title_kind`: run, book_line, single_book or
     # both) from its owned volumes and its issues; derived, never stored.
     kind: str
     # The OWNED books in line order (numbered first, then position).
@@ -391,7 +391,7 @@ def derived_status(
     read_marks: int,
     volumes: tuple[int, int] = (0, 0),
 ) -> tuple[ItemStatus, bool]:
-    """`comics.shown_status` for a row: the one place the stored status, the
+    """`comics.domain.shown_status` for a row: the one place the stored status, the
     run and the read count meet. Read counts the marks and read_to, as the
     series page does."""
     run = series.run()

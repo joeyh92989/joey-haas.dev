@@ -3,7 +3,7 @@
 A volume is a series, which is the level a physical shelf is organised at: the
 row is "Saga", not "Saga #17". Issues are read only as a series' latest few
 (fetch_issues), for the pull list and the run bar's released count; which
-issues I own is range text on the row (comics.py), never an issue record.
+issues I own is range text on the row (comics/domain.py), never an issue record.
 
 Two things confirmed against the live API rather than the documentation:
 
@@ -104,7 +104,7 @@ class VolumeResult:
 class CvIssue:
     """One issue as the public issue pages store it.
 
-    `number` is the whole number comics.py accepts, or None for an issue the
+    `number` is the whole number comics/domain.py accepts, or None for an issue the
     shelf's ranges cannot hold (only fetch_issue returns those: an edition
     link may point anywhere). `description` is cleaned paragraphs, never HTML.
     """
@@ -343,7 +343,7 @@ class ComicVineSource:
     async def fetch_issue_page(self, volume_id: str, offset: int) -> IssuePage:
         """One page of a volume's issues with descriptions, oldest id first.
 
-        Only whole-numbered issues are returned (the numbers comics.py accepts);
+        Only whole-numbered issues are returned (the numbers comics/domain.py accepts);
         `total` counts every issue Comic Vine lists, so a caller pages until
         `offset` passes it. An answer naming another volume is refused whole.
         """

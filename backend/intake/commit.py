@@ -2,7 +2,7 @@
 
 Shelf entries go through `items.commit_items`, the create path `/bulk` uses,
 so a sitting writes the same rows the photo importer did (AC 6): the write
-rules (`formats.py`, `comics.py`), duplicates skipped, playthroughs seeded,
+rules (`formats.py`, `comics/domain.py`), duplicates skipped, playthroughs seeded,
 new items private. Every row is checked first, so a refusal maps back to
 its entry and nothing is written until it is fixed (all or nothing).
 
@@ -591,7 +591,7 @@ def _typed_json(plan: VolumePlan) -> dict[str, Any]:
 
 def _clear_skips(item: Item, editions: list[dict]) -> None:
     """A volume that now covers a skipped issue takes it out of the
-    skipped ones (Got it's rule), canonicalised through comics.py."""
+    skipped ones (Got it's rule), canonicalised through comics/domain.py."""
     skipped = expand(parse_ranges(item.issues_skipped))
     covered = skipped & edition_issues(editions)
     if covered:

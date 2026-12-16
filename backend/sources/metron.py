@@ -2,7 +2,7 @@
 
 Not a `SourceAdapter`: it is not asked to find a title for the picker. It answers
 one question, "which issues does this trade collect", for the volume page's
-"Find contents" button (`comic_metron.py`, `comics_routes.py`). Design:
+"Find contents" button (`comics/metron.py`, `comics/routes.py`). Design:
 `docs/planning/2026-11-18-metron-contents-design.md`.
 
 `https://metron.cloud/api/` is a community comics database. Auth is a Bearer
