@@ -63,6 +63,7 @@ from closet.routes import (
     profile_out,
 )
 from closet.schemas import (
+    ClosetCountsOut,
     DecisionOut,
     DismissOut,
     GarmentOut,
@@ -271,6 +272,29 @@ async def _deck(
         rows,
         {"profile": profile, "turn": turn, "open": is_open, "kept": kept},
     )
+
+
+async def untagged_count(session: AsyncSession) -> int:
+    """How many garments await tagging: one aggregate, no rows loaded."""
+    return (
+        await session.scalar(
+            select(func.count())
+            .select_from(Garment)
+            .where(Garment.status == GarmentStatus.UNTAGGED)
+        )
+        or 0
+    )
+
+
+@router.get("/counts", response_model=ClosetCountsOut)
+async def counts(
+    session: AsyncSession = Depends(get_session),
+    deps: ReviewDeps = Depends(get_deps),
+) -> dict[str, int]:
+    """The two badge numbers: `flagged` is `/review`'s `tiles.flagged`,
+    `untagged` is `/garments`' `counts.untagged`."""
+    cards, _held, _rows, _state = await _deck(session, deps.today())
+    return {"flagged": len(cards), "untagged": await untagged_count(session)}
 
 
 @router.get("/review", response_model=ReviewOut)

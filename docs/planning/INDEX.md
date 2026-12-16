@@ -186,6 +186,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-16 | [Admin query client (#1076, epic #962)](2026-12-16-admin-query-client-design.md) | plan | done | #1076 | #962 |
+| 2026-12-16 | [`GET /api/closet/counts` (#1078, epic #962)](2026-12-16-closet-counts-design.md) | design | done | #1078 | #962 |
 | 2026-12-14 | [One 409 wording through `errorMessage` (#1077)](2026-12-14-conflict-wording-plan.md) | plan | done | #1077 | #962 |
 | 2026-12-14 | [Bare `errorMessage` calls that can show the lock wording for another 409 (#1137)](2026-12-14-errormessage-409-design.md) | design | done | #1137 | #962 |
 | 2026-12-14 | [Guards that see `src/features/` (#1075)](2026-12-14-features-guards-plan.md) | plan | done | #1075 | #962 |
