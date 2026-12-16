@@ -73,4 +73,9 @@ Ship notes: no migration.
 
 ## Result
 
-(filled in before the PR is final)
+`public/` holds: `routes` 39, `deps` 53, `schemas` 212, `shaping` 417, `collection` 198, `feeds` 87, `comic_pages` 90, `item_detail` 101, `list_routes` 67, plus the nine moved modules (largest `comics` 743; ceiling 800).
+
+- OpenAPI component keys: none renamed. `/openapi.json`, the 212-route fingerprint and the DDL dump are byte-identical; `compare_metadata` is `[]`. Bodies, statuses, `Cache-Control`, `ETag`, `Set-Cookie` and `Content-Type` of all 143 `GET /api/public/*` requests (57 x 200 with their 304 re-request, 83 x 404, 3 x 422) over a seeded scratch database are byte-identical before and after (the `/stats` key order and the random `/submissions/token` are normalised in both).
+- Commits: lift (reindent only, in `.git-blame-ignore-revs`), move, split.
+- Test retargets (paths only): `public` -> `public_routes` first, then `patch_public(monkeypatch, name, value)` in `tests/public_support.py`, which patches every public module holding the name: `datetime` (test_public_outputs, test_public_next_cache, test_public_issues, test_public_comics; lands on `collection`, `feeds`), `load_public_next` and `load_pick_for_me` (`feeds`), `_resolve_key` and the loaders (test_route_clock_1037; `comic_pages`, `item_detail`, `shaping`, `feeds`), `_run_dates` and `_last_played` (test_shelf_lists; `collection`, `item_detail`, `list_routes`, `shaping`). `import public_next_cache` became `from public import next_cache as public_next_cache`. `UTC_DAY_FILES` in the clock guard lists the new route modules. `closet/review_routes.py` takes `OWNER_TZ` from `core.clocks`.
+- The privacy tests (`test_public_watched.py`, `public/watched.py`) change only how the app is installed (`install_public`); `public/watched.py` is a 100% rename.
