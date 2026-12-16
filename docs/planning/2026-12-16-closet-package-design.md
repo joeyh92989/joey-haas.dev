@@ -34,7 +34,7 @@ No test used a string patch target. Every test patches module objects through `f
 
 ## Logger names
 
-Loggers use `getLogger(__name__)`, so they become `closet.routes`, `closet.today_routes`, `closet.review_routes`, `closet.fitcheck_routes`, `closet.resolver`. Nothing in `config.configure_logging`, `render.yaml` or `scripts/*.sh` (including `render-logs.sh`) filters on the old names. Log message text such as "closet_resolver failed" is unchanged.
+Loggers use `getLogger(__name__)`, so they become `closet.routes`, `closet.today_routes`, `closet.review_routes`, `closet.fitcheck_routes`, `closet.resolver`. Nothing in `config.configure_logging`, `render.yaml` or `scripts/*.sh` (including `render-logs.sh`) filters on the old names. Log message text such as "closet_resolver failed" is unchanged. Three docstrings (`ProductColourOut`, `ProfileOut`, `attach_product`) keep the old module names on purpose, because they are OpenAPI text and `/openapi.json` must stay byte-identical.
 
 ## Proof (behaviour identical)
 

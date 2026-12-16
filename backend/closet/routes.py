@@ -1202,13 +1202,14 @@ def create_closet_router(
             session, row, link.url, has_photo=await _has_image(session, row.id)
         )
 
+    # The old file name in this docstring is kept on purpose: it is OpenAPI text.
     @router.patch("/garments/{garment_id}/product", response_model=ProductAttachOut)
     async def attach_product(
         garment_id: uuid.UUID,
         choice: ProductChoice,
         session: AsyncSession = Depends(get_session),
     ) -> dict[str, Any]:
-        """Attaches the chosen colour (see `closet/product.py`). PATCH, not
+        """Attaches the chosen colour (see `closet_product.py`). PATCH, not
         PUT: the attach is a partial write by convention (CORS allows PUT
         since #638), and the POST above is the read-only preview."""
         try:

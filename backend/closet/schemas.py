@@ -162,8 +162,9 @@ class ProductSizeOut(BaseModel):
     available: bool | None
 
 
+# The old module name in this docstring is kept on purpose: it is OpenAPI text.
 class ProductColourOut(BaseModel):
-    """One colour a linked product comes in (`closet.resolver.Colour`)."""
+    """One colour a linked product comes in (`closet_resolver.Colour`)."""
 
     external_id: str
     title: str
@@ -215,8 +216,9 @@ class UploadOut(BaseModel):
     garments: list[GarmentOut]
 
 
+# The old module name in this docstring is kept on purpose: it is OpenAPI text.
 class ProfileOut(BaseModel):
-    """`GET` and `PATCH /profile` (`closet.routes.profile_out`)."""
+    """`GET` and `PATCH /profile` (`closet_routes.profile_out`)."""
 
     sizes: dict[str, str]
     coloring: dict[str, str]
