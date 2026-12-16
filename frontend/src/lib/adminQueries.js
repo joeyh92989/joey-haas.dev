@@ -90,8 +90,8 @@ export function rearmSessionEnded(client) {
 }
 
 /**
- * Makes the admin query client. `staleTime` is 0 until every writer of a key
- * invalidates it. A 401 or 403 from any query purges the whole cache (the
+ * Makes the admin query client. `staleTime` is 0 unless the key has a
+ * `STALE_MS` entry (set once every writer of the key invalidates it). A 401 or 403 from any query purges the whole cache (the
  * session is gone, so nothing cached may outlive it) and tells the
  * `onSessionEnded` subscribers, once.
  *
@@ -160,12 +160,34 @@ export const ADMIN_KEYS = {
 }
 
 /**
- * The `useQuery` options that read a key: its path, through `readJson`.
+ * How long a key's data counts as fresh, by key path. A key is listed only
+ * once every writer of it invalidates it, so a fresh read can never be older
+ * than the app's own last write; the others stay at the client's 0.
+ *
+ * @type {Record<string, number>}
+ */
+const STALE_MS = {
+  '/api/closet/garments': 30_000,
+}
+
+/**
+ * @param {readonly [string, ...unknown[]]} key
+ * @returns {{staleTime?: number}}
+ */
+function freshness(key) {
+  const staleTime = STALE_MS[key[0]]
+  return staleTime === undefined ? {} : { staleTime }
+}
+
+/**
+ * The `useQuery` options that read a key: its path, through `readJson`, and
+ * its `STALE_MS` entry if it has one.
  *
  * @param {readonly [string, ...unknown[]]} key a key whose first element is the path
  */
 export function readQuery(key) {
   return {
+    ...freshness(key),
     queryKey: key,
     queryFn: ({ /** @type {AbortSignal} */ signal }) =>
       readJson(key[0], signal),
@@ -182,6 +204,7 @@ export function readQuery(key) {
  */
 export function readCached(client, key) {
   return client.fetchQuery({
+    ...freshness(key),
     queryKey: key,
     queryFn: ({ signal }) => readJson(key[0], signal),
   })

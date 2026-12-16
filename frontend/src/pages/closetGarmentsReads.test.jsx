@@ -14,19 +14,22 @@ import AdminGarment from './AdminGarment.jsx'
 /**
  * Probe (#1081): how many `GET /api/closet/garments` requests each closet
  * route makes alone, and across one walk through them in one router and one
- * query client. The numbers are the current behaviour; the story that shares
- * the read changes them, and this table with it.
+ * query client. The numbers are the behaviour once the pages share one read (30 s
+ * staleTime, every writer invalidating); before the story they were Closet 1,
+ * Today 0, Profile 0, Garment 0, Check 1, and 2 across the walk.
  */
 const EXPECTED = {
   alone: {
     AdminCloset: 1,
     AdminClosetToday: 0,
     AdminClosetProfile: 0,
-    AdminGarment: 0,
+    AdminGarment: 1,
     GarmentCheck: 1,
   },
   // Closet -> Garment -> Closet -> Today -> Profile
-  navigation: 2,
+  navigation: 1,
+  // The same walk with a delete in Garment: the first read, then one re-read
+  navigationWithDelete: 2,
 }
 
 const GARMENTS_PATH = '/api/closet/garments'
@@ -144,12 +147,13 @@ const json = (body, status = 200) => ({
 function serve() {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url) => {
+    vi.fn(async (url, options = {}) => {
       const path = String(url)
         .replace(/^https?:\/\/[^/]+/, '')
         .split('?')[0]
       if (path === '/api/closet/profile') return json(PROFILE)
       if (path === '/api/closet/today') return json(TODAY)
+      if (options.method === 'DELETE') return { ok: true, status: 204 }
       const one = path.match(/^\/api\/closet\/garments\/([^/]+)$/)
       if (one) {
         const found = LIST.find((g) => g.id === one[1])
@@ -238,5 +242,29 @@ describe('closet garments reads (probe)', () => {
       `PROBE garments reads across navigation: ${requests[GARMENTS_PATH]}`,
     )
     expect(requests[GARMENTS_PATH]).toBe(EXPECTED.navigation)
+  })
+  it('a delete inside the walk forces exactly one re-read', async () => {
+    const requests = serve()
+    const user = userEvent.setup()
+    renderWithAdminClient(
+      <MemoryRouter initialEntries={['/admin/closet']}>
+        <Nav />
+        <Routes>
+          <Route path="/admin/closet" element={<AdminCloset />} />
+          <Route path="/admin/closet/:id" element={<AdminGarment />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await settle()
+    await user.click(screen.getByRole('link', { name: 'to garment' }))
+    await settle()
+    expect(requests[GARMENTS_PATH]).toBe(1)
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(screen.getByRole('button', { name: 'Delete for good' }))
+    await settle()
+    console.info(
+      `PROBE garments reads across navigation with a delete: ${requests[GARMENTS_PATH]}`,
+    )
+    expect(requests[GARMENTS_PATH]).toBe(EXPECTED.navigationWithDelete)
   })
 })
