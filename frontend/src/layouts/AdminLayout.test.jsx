@@ -9,6 +9,8 @@ import {
 } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminLayout from './AdminLayout.jsx'
+import { useQuery } from '@tanstack/react-query'
+import { readJson } from '../lib/adminQueries.js'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 
 vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
@@ -483,5 +485,61 @@ describe('AdminLayout submissions badge', () => {
     expect(
       within(pages).getByRole('link', { name: 'Submissions' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('AdminLayout session ended by a query (#1191)', () => {
+  /** An adopted page: reads one path through the query client. */
+  function Adopted() {
+    const { isError } = useQuery({
+      queryKey: ['/api/adopted'],
+      queryFn: ({ signal }) => readJson('/api/adopted', signal),
+    })
+    return <p data-testid="page">{isError ? 'failed' : 'loading'}</p>
+  }
+
+  function renderAdopted() {
+    return renderWithAdminClient(
+      <MemoryRouter initialEntries={['/admin']}>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<Adopted />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  /** The base stub, with `/api/adopted` answered by `status`. */
+  function stubAdopted(status) {
+    const base = stubApi()
+    const fetch = vi.fn(async (url, options) =>
+      String(url).endsWith('/api/adopted')
+        ? { ok: false, status, json: async () => ({}) }
+        : base(url, options),
+    )
+    vi.stubGlobal('fetch', fetch)
+    return fetch
+  }
+
+  it('shows the signed-out gate when a query gets a 401, and stops asking', async () => {
+    const fetch = stubAdopted(401)
+    renderAdopted()
+    expect(await screen.findByText(/sign in with google/i)).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Areas' })).toBeNull()
+    await waitFor(() => expect(document.activeElement?.id).toBe('main'))
+    const settled = fetch.mock.calls.length
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(fetch.mock.calls).toHaveLength(settled)
+  })
+
+  it('keeps the shell up when a query gets a 500', async () => {
+    stubAdopted(500)
+    renderAdopted()
+    expect(await screen.findByText('failed')).toBeInTheDocument()
+    expect(
+      screen.getByRole('navigation', { name: 'Areas' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/sign in with google/i)).toBeNull()
   })
 })
