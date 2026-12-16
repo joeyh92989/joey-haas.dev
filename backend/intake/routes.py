@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -35,6 +35,7 @@ from closet_images import make_garment_image, make_reading_copy, make_thumbnail
 from closet_routes import add_garment_photo, check_media_type, convert_upload
 from config import Config
 from core.auth import require_admin
+from core.deps import make_get_session, require_lock
 from db import release_transaction, scalar_count
 from intake.budget import budget_state
 from intake.comic_books import (
@@ -290,9 +291,7 @@ def create_intake_router(
     # One nightly run at a time; a second is a 409, as the closet's jobs are.
     nightly_lock = asyncio.Lock()
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with session_factory() as session:
-            yield session
+    get_session = make_get_session(session_factory)
 
     async def _sitting_or_404(session: AsyncSession, sitting_id: uuid.UUID):
         sitting = await session.get(IntakeSitting, sitting_id)
@@ -1000,8 +999,7 @@ def create_intake_router(
         """The nightly step (job token): expire sittings untouched for 30
         days, then read waiting shelf photos while the budget lasts. Its
         summary is stored as `nightly.last_run` whatever happened."""
-        if nightly_lock.locked():
-            raise HTTPException(409, "The intake nightly is already running")
+        require_lock(nightly_lock, detail="The intake nightly is already running")
         async with nightly_lock:
             return await run_nightly(session, config, provider_factory, registry)
 

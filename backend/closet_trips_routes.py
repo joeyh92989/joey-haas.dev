@@ -20,7 +20,7 @@ these routes writes a garment, an outfit or a wear.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import Any
 
@@ -42,6 +42,7 @@ from closet_trips_schemas import (
     TripSummary,
 )
 from core.auth import require_admin
+from core.deps import make_get_session
 from models import ClosetTrip, Garment, GarmentImage, GarmentStatus
 
 MAX_NAME = 80
@@ -407,9 +408,7 @@ def create_closet_trips_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     async def locked(session: AsyncSession, trip_id: uuid.UUID) -> ClosetTrip:
         trip = await session.scalar(

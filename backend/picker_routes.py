@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 import random
 import uuid
-from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 
@@ -24,6 +23,7 @@ import playthroughs
 from comics import held_ranges, load_holds_many, owned_set, read_state
 from continuing import ContinuingCard, build_continuing
 from core.auth import require_admin
+from core.deps import make_get_session
 from facets import snapshot_tags
 from models import Item, ItemStatus, ItemType, OwnedFormat, PickAction, PickEvent
 from picker import PickerEvent, PickerItem, PickRequest, PlayRecord, recommend
@@ -258,9 +258,7 @@ def create_picker_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     def _today_midnight() -> datetime:
         return datetime.combine(playthroughs.server_today(), time.min, tzinfo=UTC)

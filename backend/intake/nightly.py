@@ -31,10 +31,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, exists, func, select, update
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import Config
+from core.deps import put_setting
 from db import rowcount, scalar_count
 from intake.budget import budget_state
 from intake.reader import read_next, retry_reading
@@ -216,14 +216,7 @@ async def run_nightly(
         "waiting": await _waiting(session),
         "note": note,
     }
-    await session.execute(
-        insert(IntakeSetting)
-        .values(key=LAST_RUN_KEY, value=summary)
-        .on_conflict_do_update(
-            index_elements=[IntakeSetting.key],
-            set_={"value": summary, "updated_at": func.now()},
-        )
-    )
+    await put_setting(session, IntakeSetting, LAST_RUN_KEY, summary)
     await session.commit()
     logger.info(
         "intake nightly: %s, %d expired, %d read, %d waiting",

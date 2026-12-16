@@ -17,6 +17,7 @@ CLOCK_FILES = [
     "comics_routes.py",
     "closet_routes.py",
     "closet_today_routes.py",
+    "core/clocks.py",
 ]
 # #1037: these read the day from `playthroughs.server_today()`. public.py keeps
 # `datetime.now(OWNER_TZ)` for the owner's calendar year, so it is checked for
@@ -65,7 +66,7 @@ def _is_now_utc_date(call: ast.Call) -> bool:
 
 @pytest.mark.parametrize("path", CLOCK_FILES)
 def test_no_direct_clock_calls_in_routes(path):
-    allowed = {("closet_routes.py", "owner_today")}
+    allowed = {("core/clocks.py", "owner_today")}
     bad = []
     tree = ast.parse((BACKEND / path).read_text())
     for fn in ast.walk(tree):

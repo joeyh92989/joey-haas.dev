@@ -102,6 +102,8 @@ app = FastAPI(
 app.state.job_token = config.job_token
 # Every request's session is held to today's allowlist (auth.session_admin).
 app.state.admin_identity = admin_identity(config)
+# core.deps.get_session reads the session factory from here.
+app.state.session_factory = session_factory
 
 # Signed, HttpOnly, Secure, SameSite=Lax. Thirty days.
 #

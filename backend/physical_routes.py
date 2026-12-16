@@ -28,7 +28,7 @@ import asyncio
 import json
 import logging
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from datetime import datetime
 from typing import Literal
 
@@ -38,6 +38,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from core.auth import require_admin
+from core.deps import make_get_session, require_lock
 from db import release_transaction, scalar_count
 from models import (
     CatalogueGame,
@@ -414,16 +415,13 @@ def create_physical_router(
     )
     lock = lock or asyncio.Lock()
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     def igdb():
         return registry[ItemType.GAME]
 
     async def exclusive():
-        if lock.locked():
-            raise HTTPException(status_code=409, detail="A refresh is already running")
+        require_lock(lock, detail="A refresh is already running")
         async with lock:
             yield
 

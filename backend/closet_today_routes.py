@@ -178,6 +178,7 @@ from closet_schemas import (
     WoreOut,
 )
 from core.auth import require_admin
+from core.deps import make_get_session, put_setting, require_lock
 from db import release_transaction, rowcount, scalar_count
 from importer import ACCEPTED_MEDIA_TYPES
 from llm import (
@@ -988,9 +989,7 @@ def create_closet_today_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     async def rank_images_on(session: AsyncSession) -> bool:
         """`closet_settings["rank.images"]` (`{"enabled": bool}`): off unless
@@ -3003,8 +3002,7 @@ def create_closet_today_router(
         `moved` (#563) is the later days of the target's week the follow-on
         check planned again, when the call ranked the target and its lead
         changed; always empty without a body."""
-        if job_lock.locked():
-            raise HTTPException(status_code=409, detail="Planning is already running")
+        require_lock(job_lock, detail="Planning is already running")
         async with job_lock:
             target = (body.day, body.occasion, body.bike) if body else None
             before = await _stamp(session, target) if target else None
@@ -3057,8 +3055,7 @@ def create_closet_today_router(
         last = body.start + timedelta(days=body.days - 1)
         _check_override_day(body.start)
         _check_override_day(last)
-        if job_lock.locked():
-            raise HTTPException(status_code=409, detail="Planning is already running")
+        require_lock(job_lock, detail="Planning is already running")
         async with job_lock:
             return await make_week(
                 session, body.start, body.days, body.mode, body.rekeyed
@@ -3072,8 +3069,7 @@ def create_closet_today_router(
         outside today..+14, 409 while the planner holds `job_lock` or when the
         outfit was worn; the row is read `FOR UPDATE` (as in `swap_plan`)."""
         _check_override_day(day)
-        if job_lock.locked():
-            raise HTTPException(status_code=409, detail="Planning is already running")
+        require_lock(job_lock, detail="Planning is already running")
         async with job_lock:
             occasion, bike = effective(
                 profile_out(await load_profile(session)),
@@ -3175,8 +3171,7 @@ def create_closet_today_router(
         have. Later days that now repeat the new piece move (`moved`, see
         `follow_on`)."""
         _check_override_day(day)
-        if job_lock.locked():
-            raise HTTPException(status_code=409, detail="Planning is already running")
+        require_lock(job_lock, detail="Planning is already running")
         async with job_lock:
             profile = profile_out(await load_profile(session))
             occasion, bike = effective(profile, await load_override(session, day), day)
@@ -3316,8 +3311,7 @@ def create_closet_today_router(
         plan's own lock piece is exempt from the last two). The look's own
         occasion and bike are tags: they do not limit where it applies."""
         _check_override_day(day)
-        if job_lock.locked():
-            raise HTTPException(status_code=409, detail="Planning is already running")
+        require_lock(job_lock, detail="Planning is already running")
         async with job_lock:
             profile = profile_out(await load_profile(session))
             occasion, bike = effective(profile, await load_override(session, day), day)
@@ -3619,13 +3613,9 @@ def create_closet_today_router(
         pick the day's row by the override this replaces, then `job_lock`, so
         no plan reads the override mid-change. `job_lock` is never held while
         waiting for a wore, so a waiting override does not 409 the planner."""
-        if job_lock.locked():
-            raise HTTPException(status_code=409, detail="Planning is already running")
+        require_lock(job_lock, detail="Planning is already running")
         async with wore_lock(day):
-            if job_lock.locked():
-                raise HTTPException(
-                    status_code=409, detail="Planning is already running"
-                )
+            require_lock(job_lock, detail="Planning is already running")
             async with job_lock:
                 return await _replace_override(session, day, occasion, bike)
 
@@ -3841,13 +3831,9 @@ def create_closet_today_router(
                 return {**await _record_wore(session, day, body), "moved": []}
         # A past day: `follow_on` writes later plan rows, so `job_lock` too,
         # after `wore_lock(day)` and without waiting (the #1027 order).
-        if job_lock.locked():
-            raise HTTPException(status_code=409, detail="Planning is already running")
+        require_lock(job_lock, detail="Planning is already running")
         async with wore_lock(day):
-            if job_lock.locked():
-                raise HTTPException(
-                    status_code=409, detail="Planning is already running"
-                )
+            require_lock(job_lock, detail="Planning is already running")
             async with job_lock:
                 await require_wearable(session, ids)
                 out = await _record_wore(session, day, body)
@@ -4034,14 +4020,7 @@ def create_closet_today_router(
         return {"worn": await worn_today(session, day)}
 
     async def _write_status(session: AsyncSession, summary: dict[str, Any]) -> None:
-        await session.execute(
-            insert(ClosetSetting)
-            .values(key=PLAN_STATUS_KEY, value=summary)
-            .on_conflict_do_update(
-                index_elements=[ClosetSetting.key],
-                set_={"value": summary, "updated_at": func.now()},
-            )
-        )
+        await put_setting(session, ClosetSetting, PLAN_STATUS_KEY, summary)
         await session.commit()
 
     @router.post("/jobs/plan", response_model=PlanJobOut)
@@ -4049,8 +4028,7 @@ def create_closet_today_router(
         """The nightly step: tomorrow's plans, one per occasion chip in the
         profile's default week (tomorrow's default first), each with
         tomorrow's default bike and one model call. Writes `plan.last_run`."""
-        if job_lock.locked():
-            raise HTTPException(status_code=409, detail="Planning is already running")
+        require_lock(job_lock, detail="Planning is already running")
         async with job_lock:
             at = datetime.now(UTC).isoformat()
             try:
@@ -4177,14 +4155,7 @@ def create_closet_today_router(
     async def _write_week_status(
         session: AsyncSession, summary: dict[str, Any]
     ) -> None:
-        await session.execute(
-            insert(ClosetSetting)
-            .values(key=WEEK_STATUS_KEY, value=summary)
-            .on_conflict_do_update(
-                index_elements=[ClosetSetting.key],
-                set_={"value": summary, "updated_at": func.now()},
-            )
-        )
+        await put_setting(session, ClosetSetting, WEEK_STATUS_KEY, summary)
         await session.commit()
 
     @router.post("/jobs/week", response_model=WeekJobOut)
@@ -4200,8 +4171,7 @@ def create_closet_today_router(
         earns no strike. Any other night re-plans the projected days whose
         weather moved and notes the pinned ones (#561). Writes `week.last_run`;
         409 when busy."""
-        if job_lock.locked():
-            raise HTTPException(status_code=409, detail="Planning is already running")
+        require_lock(job_lock, detail="Planning is already running")
         async with job_lock:
             ran_at = datetime.now(UTC).isoformat()
             try:

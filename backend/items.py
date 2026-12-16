@@ -6,7 +6,7 @@ import asyncio
 import logging
 import uuid
 from collections import defaultdict
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import NamedTuple
@@ -34,6 +34,7 @@ from comics import (
     title_shape,
 )
 from core.auth import require_admin
+from core.deps import make_get_session
 from core.item_helpers import (
     _apply_detail,
     _backfill_platform,
@@ -884,9 +885,7 @@ def create_items_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     def _visibility_changed() -> None:
         if on_visibility_change is not None:

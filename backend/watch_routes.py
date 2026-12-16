@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import AsyncIterator
 from datetime import date
 from typing import Literal
 
@@ -29,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import playthroughs
 import watch_log
 from core.auth import require_admin
+from core.deps import make_get_session
 from models import Item, ItemType, Watch, WatchTitle
 from sources.base import SourceAdapter, SourceError, SourceNotConfigured
 from sources.tmdb import SHORT_REASON
@@ -208,9 +208,7 @@ def create_watch_router(
         prefix="/api/watch", tags=["watch"], dependencies=[Depends(require_admin)]
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     @router.get("/search", response_model=SearchOut)
     async def search(query: str = Query(min_length=1, max_length=200)) -> SearchOut:

@@ -43,14 +43,13 @@ import asyncio
 import logging
 import uuid
 from collections import Counter
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import delete, func, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import closet
@@ -73,6 +72,7 @@ from closet_schemas import (
 )
 from closet_today_routes import owner_today
 from core.auth import require_admin
+from core.deps import make_get_session, put_setting, require_lock
 from db import release_transaction, scalar_count
 from llm import LLMError, LLMProvider
 from models import (
@@ -172,9 +172,7 @@ def create_closet_review_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     # --- reading ------------------------------------------------------------
 
@@ -183,14 +181,7 @@ def create_closet_review_router(
         return row.value if row else None
 
     async def _put(session: AsyncSession, key: str, value: dict[str, Any]) -> None:
-        await session.execute(
-            insert(ClosetSetting)
-            .values(key=key, value=value)
-            .on_conflict_do_update(
-                index_elements=[ClosetSetting.key],
-                set_={"value": value, "updated_at": func.now()},
-            )
-        )
+        await put_setting(session, ClosetSetting, key, value)
 
     async def _load(
         session: AsyncSession, day: date
@@ -648,8 +639,7 @@ def create_closet_review_router(
     ) -> dict[str, Any]:
         """The Sunday step: one model call over the flagged deck. Writes
         `opinion.last_run`."""
-        if job_lock.locked():
-            raise HTTPException(status_code=409, detail="Opinions are already running")
+        require_lock(job_lock, detail="Opinions are already running")
         async with job_lock:
             at = datetime.now(UTC).isoformat()
             try:

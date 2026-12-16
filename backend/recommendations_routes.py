@@ -14,7 +14,7 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from typing import Literal
 
@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import discover
 from core.auth import require_admin
+from core.deps import make_get_session, require_lock
 from core.item_helpers import _copy_fields
 from db import release_transaction
 from formats import apply_registry_format
@@ -189,14 +190,11 @@ def create_recommendations_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     async def exclusive():
         """The catalogue's write lock, or 409 while a refresh holds it."""
-        if lock.locked():
-            raise HTTPException(status_code=409, detail="A refresh is already running")
+        require_lock(lock, detail="A refresh is already running")
         async with lock:
             yield
 

@@ -30,11 +30,11 @@ from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet_images import ClosetImageError, make_garment_image
 from closet_routes import GarmentFields
+from core.deps import put_setting
 from db import release_transaction
 from intake.kinds import REGISTRY
 from intake.seed_file import (
@@ -102,13 +102,7 @@ async def add_not_owned(session: AsyncSession, keys: Iterable[str]) -> int:
     fresh = [key for key in dict.fromkeys(keys) if key not in held]
     if fresh or row is None:
         value = {"keys": held + fresh}
-        await session.execute(
-            insert(ClosetSetting)
-            .values(key=NOT_OWNED_KEY, value=value)
-            .on_conflict_do_update(
-                index_elements=[ClosetSetting.key], set_={"value": value}
-            )
-        )
+        await put_setting(session, ClosetSetting, NOT_OWNED_KEY, value)
     return len(fresh)
 
 
@@ -237,13 +231,7 @@ async def _add_summary(
     )
     before = (row.value or {}) if row else {}
     value = {name: before.get(name, 0) + counts[name] for name in COUNTS}
-    await session.execute(
-        insert(IntakeSetting)
-        .values(key=key, value=value)
-        .on_conflict_do_update(
-            index_elements=[IntakeSetting.key], set_={"value": value}
-        )
-    )
+    await put_setting(session, IntakeSetting, key, value)
 
 
 async def take_summary(

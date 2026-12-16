@@ -71,7 +71,7 @@ import asyncio
 import logging
 import re
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
@@ -87,7 +87,6 @@ from fastapi import (
 )
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, func, or_, select, update
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -115,6 +114,8 @@ from closet_schemas import (
     UploadOut,
 )
 from core.auth import require_admin
+from core.clocks import owner_today as owner_today
+from core.deps import make_get_session, put_setting, require_lock
 from db import release_transaction, rowcount, scalar_count
 from importer import ACCEPTED_MEDIA_TYPES
 from llm import Image, LLMError, LLMProvider
@@ -132,7 +133,6 @@ from models import (
     GarmentTagSource,
     Wear,
 )
-from public import OWNER_TZ
 from recommendations_routes import _failure_note
 
 logger = logging.getLogger(__name__)
@@ -267,11 +267,6 @@ class ProfileFields(BaseModel):
     # Whole numbers by category, checked by hand (`_thresholds`); null drops one.
     wears_before_wash: dict[str, Any] | None = None
     rank_images: Any = None
-
-
-def owner_today() -> date:
-    """The owner's calendar day (tests freeze this one function)."""
-    return datetime.now(OWNER_TZ).date()
 
 
 LAUNDRY_UNDO_KEY = "laundry.undo"
@@ -767,9 +762,7 @@ def create_closet_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     async def _found(session: AsyncSession, garment_id: uuid.UUID) -> Garment:
         row = await session.get(Garment, garment_id)
@@ -1006,13 +999,7 @@ def create_closet_router(
                 for row in rows
             }
             value = {"token": token, "washed_on": day.isoformat(), "pieces": pieces}
-            await session.execute(
-                insert(ClosetSetting)
-                .values(key=LAUNDRY_UNDO_KEY, value=value)
-                .on_conflict_do_update(
-                    index_elements=[ClosetSetting.key], set_={"value": value}
-                )
-            )
+            await put_setting(session, ClosetSetting, LAUNDRY_UNDO_KEY, value)
             for row in rows:
                 row.in_hamper_since = None
                 row.last_washed_on = day
@@ -1309,14 +1296,7 @@ def create_closet_router(
             if not isinstance(fields.rank_images, bool):
                 raise _unprocessable("Photo ranking is on or off")
             value = {"enabled": fields.rank_images}
-            await session.execute(
-                insert(ClosetSetting)
-                .values(key=RANK_IMAGES_KEY, value=value)
-                .on_conflict_do_update(
-                    index_elements=[ClosetSetting.key],
-                    set_={"value": value, "updated_at": func.now()},
-                )
-            )
+            await put_setting(session, ClosetSetting, RANK_IMAGES_KEY, value)
         await session.commit()
         await session.refresh(row)
         return profile_page(
@@ -1793,21 +1773,13 @@ def create_closet_router(
         }
 
     async def _write_tag_status(session: AsyncSession, summary: dict[str, Any]) -> None:
-        await session.execute(
-            insert(ClosetSetting)
-            .values(key=TAG_STATUS_KEY, value=summary)
-            .on_conflict_do_update(
-                index_elements=[ClosetSetting.key],
-                set_={"value": summary, "updated_at": func.now()},
-            )
-        )
+        await put_setting(session, ClosetSetting, TAG_STATUS_KEY, summary)
         await session.commit()
 
     @router.post("/tag", response_model=TagNowOut)
     async def tag_now(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
         """The page's Tag now: one batch, whatever the nightly budget says."""
-        if run_lock.locked():
-            raise HTTPException(status_code=409, detail="Tagging is already running")
+        require_lock(run_lock, detail="Tagging is already running")
         async with run_lock:
             # One batch, and its photos one at a time if it is rejected.
             result = await _run(
@@ -1826,8 +1798,7 @@ def create_closet_router(
         """The nightly step: batches until the profile's budget of calls is
         spent, a model error stops it, or the queue is empty. Writes its
         summary to `tag.last_run` whatever happened."""
-        if run_lock.locked():
-            raise HTTPException(status_code=409, detail="Tagging is already running")
+        require_lock(run_lock, detail="Tagging is already running")
         async with run_lock:
             profile = await load_profile(session)
             budget = profile.tag_budget if profile is not None else DEFAULT_TAG_BUDGET

@@ -162,6 +162,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-15 | [Backend arch: core/auth.py and the shared item helpers (#1101)](2026-12-15-core-auth-design.md) | design | done | #1101 | #961 |
+| 2026-12-15 | [Backend arch: shared session, lock, settings and clock primitives (#1103)](2026-12-15-core-deps-design.md) | design | done | #1103 | #961 |
 | 2026-12-15 | [Backend arch: core/ model base and shared column types (#1102)](2026-12-15-core-model-base-design.md) | design | done | #1102 | #961 |
 | 2026-12-15 | [Backend arch: move-module codemod and guard hardening (#1099)](2026-12-15-move-module-codemod-design.md) | design | done | #1099 | #961 |
 | 2026-12-15 | [Backend arch: global #645 transaction guard in conftest.py (#1100)](2026-12-15-transaction-guard-design.md) | design | done | #1100 | #961 |

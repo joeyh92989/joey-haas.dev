@@ -8,7 +8,6 @@ the public diary in public.py carries the date, the game and the minutes.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -18,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import playthroughs
 from core.auth import require_admin
+from core.deps import make_get_session
 from models import Item, PlaySession
 
 # A day has 1,440 minutes; more is a typo, not a session.
@@ -61,9 +61,7 @@ def create_journal_router(factory: async_sessionmaker[AsyncSession]) -> APIRoute
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     async def _item(session: AsyncSession, item_id: uuid.UUID) -> Item:
         item = await session.get(Item, item_id)
