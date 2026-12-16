@@ -18,7 +18,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 from datetime import UTC, date, datetime
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
@@ -28,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import item_slugs
 import playthroughs
 from comics import VolumeHold, held_ranges, load_holds
+from core.clocks import OWNER_TZ as OWNER_TZ
 from core.deps import make_get_session
 from db import scalar_count
 from formats import KEY_CARD_PLATFORMS
@@ -84,9 +84,7 @@ from public_outputs import (
 from public_pick_for_me import PublicPickForMeOut, load_pick_for_me
 from public_watched import PublicWatchedOut, load_public_watched
 
-# The owner's calendar. "Finished this year" turns over at midnight in
-# Denver, not at 17:00 there on 31 December, which is UTC midnight.
-OWNER_TZ = ZoneInfo("America/Denver")
+# OWNER_TZ lives in core.clocks; the import above re-exports it.
 
 # The runs that date the status strip's "Last refreshed": the stores and the
 # registries, as on the Dashboard (lib/nightly.js, ANCHOR_KINDS). Resolve and

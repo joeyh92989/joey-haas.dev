@@ -1,8 +1,11 @@
 """The owner's calendar day, in one place so a test can freeze one function."""
 
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
-from public import OWNER_TZ
+# The owner's calendar. "Finished this year" turns over at midnight in
+# Denver, not at 17:00 there on 31 December, which is UTC midnight.
+OWNER_TZ = ZoneInfo("America/Denver")
 
 
 def owner_today() -> date:
