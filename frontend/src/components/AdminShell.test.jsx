@@ -99,6 +99,7 @@ describe('AdminShell on a desktop', () => {
       'Review',
       'Profile',
       'History',
+      'Looks',
       'Trips',
     ])
     expect(within(list).getByRole('link', { name: 'Week' })).toHaveAttribute(
@@ -315,7 +316,7 @@ describe('AdminShell on a phone', () => {
     ).not.toHaveAttribute('aria-current')
   })
 
-  it('lists Week after Today and puts Profile and History behind More', () => {
+  it('lists Week after Today and puts Profile, History, Looks and Trips behind More', () => {
     renderAt('/admin/closet/week')
     const sub = screen.getByRole('navigation', { name: 'Closet pages' })
     expect(
@@ -331,7 +332,7 @@ describe('AdminShell on a phone', () => {
       within(sheet)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Profile', 'History', 'Trips'])
+    ).toEqual(['Profile', 'History', 'Looks', 'Trips'])
   })
 
   describe('when the segments overflow', () => {

@@ -2148,3 +2148,160 @@ describe('AdminClosetToday', () => {
     })
   })
 })
+
+describe('Save this look (#836)', () => {
+  const lookCopy = adminCopy.closetLooks
+  const SAVED = {
+    id: 'look-1',
+    name: 'Office',
+    occasion: 'office',
+    bike: false,
+    note: null,
+    last_applied_on: null,
+    available: true,
+    garments: [],
+  }
+  const saveButton = () =>
+    within(card()).getByRole('button', { name: lookCopy.save })
+
+  const routes = (today = answer()) => ({
+    'GET /api/closet/today': today,
+    'POST /api/closet/looks': () => json({ ...SAVED }, 201),
+  })
+
+  it('opens a sheet with the outfit on screen and saves it, then says so with a link', async () => {
+    const calls = stub(routes())
+    renderPage()
+    await screen.findByText('navy oxford')
+    await userEvent.click(saveButton())
+    const dialog = await screen.findByRole('dialog', {
+      name: lookCopy.sheet.saveTitle,
+    })
+    expect(within(dialog).getByLabelText(lookCopy.sheet.name)).toHaveValue(
+      'Office',
+    )
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: lookCopy.sheet.saveAction }),
+    )
+    await waitFor(() =>
+      expect(
+        calls.find((c) => c.method === 'POST' && c.path.endsWith('/looks')),
+      ).toBeTruthy(),
+    )
+    const post = calls.find((c) => c.path === '/api/closet/looks')
+    expect(post.body).toEqual({
+      name: 'Office',
+      occasion: 'office',
+      bike: false,
+      garments: [
+        { slot: 'top', id: 't1' },
+        { slot: 'bottom', id: 'b1' },
+        { slot: 'shoes', id: 's1' },
+      ],
+    })
+    expect(
+      await screen.findByText(lookCopy.saved('Office')),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: lookCopy.seeLooks }),
+    ).toHaveAttribute('href', '/admin/closet/looks')
+    expect(
+      within(card()).getByRole('button', { name: lookCopy.savedTo }),
+    ).toBeDisabled()
+    // The opener is disabled now: focus lands on the status line.
+    await waitFor(() =>
+      expect(
+        screen
+          .getByText(lookCopy.saved('Office'))
+          .closest('[data-look-status]'),
+      ).toHaveFocus(),
+    )
+  })
+
+  it('is offered on a worn outfit, saving the same pieces', async () => {
+    const calls = stub(routes(answer({ worn: WORN_LEAD })))
+    renderPage()
+    await screen.findByText('Worn ✓')
+    await userEvent.click(saveButton())
+    const dialog = await screen.findByRole('dialog', {
+      name: lookCopy.sheet.saveTitle,
+    })
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: lookCopy.sheet.saveAction }),
+    )
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/api/closet/looks')).toBe(true),
+    )
+    expect(
+      calls.find((c) => c.path === '/api/closet/looks').body.garments,
+    ).toHaveLength(3)
+  })
+
+  it('when another outfit was worn, saves that one', async () => {
+    const calls = stub(
+      routes(
+        answer({
+          worn: {
+            id: 3,
+            source: 'planned',
+            occasion: 'date',
+            bike: true,
+            garments: [
+              { slot: 'top', id: 't2' },
+              { slot: 'bottom', id: 'b2' },
+              { slot: 'shoes', id: 's1' },
+            ],
+          },
+        }),
+      ),
+    )
+    renderPage()
+    await screen.findByText('navy oxford')
+    await within(card()).findByText('Worn today: another outfit')
+    await userEvent.click(saveButton())
+    const dialog = await screen.findByRole('dialog', {
+      name: lookCopy.sheet.saveTitle,
+    })
+    expect(within(dialog).getByText(/grey tee/)).toBeInTheDocument()
+    // The form starts from the worn outfit's own tags.
+    expect(within(dialog).getByLabelText(lookCopy.sheet.name)).toHaveValue(
+      'Date, by bike',
+    )
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: lookCopy.sheet.saveAction }),
+    )
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === '/api/closet/looks')).toBe(true),
+    )
+    expect(
+      calls.find((c) => c.path === '/api/closet/looks').body.garments,
+    ).toEqual([
+      { slot: 'top', id: 't2' },
+      { slot: 'bottom', id: 'b2' },
+      { slot: 'shoes', id: 's1' },
+    ])
+  })
+
+  it('is off while the outfit holds a photographed piece the closet lacks', async () => {
+    stub(
+      routes(
+        answer(
+          {},
+          {
+            lead: {
+              ...LEAD,
+              garments: [
+                tile('top', 'photo', 'photographed tee', { transient: true }),
+                LEAD.garments[1],
+                LEAD.garments[2],
+              ],
+            },
+          },
+        ),
+      ),
+    )
+    renderPage()
+    await screen.findByText('photographed tee')
+    expect(saveButton()).toBeDisabled()
+  })
+})

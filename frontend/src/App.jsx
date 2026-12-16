@@ -61,6 +61,7 @@ const AdminClosetHistory = lazy(() => import('./pages/AdminClosetHistory.jsx'))
 const AdminClosetToday = lazy(() => import('./pages/AdminClosetToday.jsx'))
 const AdminClosetWeek = lazy(() => import('./pages/AdminClosetWeek.jsx'))
 const AdminClosetReview = lazy(() => import('./pages/AdminClosetReview.jsx'))
+const AdminClosetLooks = lazy(() => import('./pages/AdminClosetLooks.jsx'))
 const AdminClosetTrips = lazy(() => import('./pages/AdminClosetTrips.jsx'))
 const AdminClosetTrip = lazy(() => import('./pages/AdminClosetTrip.jsx'))
 const AdminClosetTripForm = lazy(
@@ -274,6 +275,7 @@ export default function App() {
           <Route path="closet/week" element={<AdminClosetWeek />} />
           <Route path="closet/review" element={<AdminClosetReview />} />
           <Route path="closet/insights" element={<AdminClosetInsights />} />
+          <Route path="closet/looks" element={<AdminClosetLooks />} />
           <Route path="closet/trips" element={<AdminClosetTrips />} />
           {/* `new` is declared before `:id`, so it is never read as an id. */}
           <Route path="closet/trips/new" element={<KeyedTripForm />} />

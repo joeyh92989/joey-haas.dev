@@ -102,6 +102,7 @@ export const ADMIN_AREAS = [
       },
       { to: '/admin/closet/profile', label: 'Profile' },
       { to: '/admin/closet/history', label: 'History' },
+      { to: '/admin/closet/looks', label: 'Looks' },
       {
         to: '/admin/closet/trips',
         label: 'Trips',
@@ -119,6 +120,7 @@ export const ADMIN_AREAS = [
         sheet: [
           '/admin/closet/profile',
           '/admin/closet/history',
+          '/admin/closet/looks',
           '/admin/closet/trips',
         ],
       },

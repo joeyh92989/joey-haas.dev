@@ -192,11 +192,13 @@ describe('currentPage', () => {
       'Review',
       'Profile',
       'History',
+      'Looks',
       'Trips',
     ])
     expect(currentPage(closet.pages, '/admin/closet/history').label).toBe(
       'History',
     )
+    expect(currentPage(closet.pages, '/admin/closet/looks').label).toBe('Looks')
     // Plan a trip is reached from Trips and the Week header.
     expect(currentPage(closet.pages, '/admin/closet/trips/new').label).toBe(
       'Trips',

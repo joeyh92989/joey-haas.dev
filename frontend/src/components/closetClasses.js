@@ -371,6 +371,32 @@ export const HISTORY_CUTOFF =
 /** Load more and its count. */
 export const HISTORY_MORE = 'mt-4 flex flex-wrap items-center gap-3'
 
+// ---- Saved looks (#836) ---------------------------------------------------
+
+/** A look's row: name, what, look, then Apply and Edit; the reason a look
+ *  cannot be applied runs under all of them. Stacks under 860px. */
+export const LOOK_ROW =
+  "grid min-h-14 grid-cols-[9rem_10rem_minmax(8rem,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 [grid-template-areas:'name_what_look_act'_'why_why_why_why'] @max-[860px]:grid-cols-[minmax(0,1fr)_auto] @max-[860px]:px-3 @max-[860px]:[grid-template-areas:'name_act'_'what_what'_'look_look'_'why_why']"
+export const LOOK_NAME =
+  '[grid-area:name] m-0 min-w-0 font-display text-[1.125rem] leading-[1.2] font-medium text-foreground [overflow-wrap:anywhere]'
+export const LOOK_ACT = '[grid-area:act] flex flex-wrap justify-end gap-2'
+/** "Can't be applied: ...", a row's last line. */
+export const LOOK_WHY =
+  '[grid-area:why] m-0 border-l-[3px] border-l-(--warn) pl-2 text-[0.8125rem] leading-[1.4] text-foreground'
+/** A piece that is out: a dimmed swatch with a dashed edge. The status is
+ *  always said in words beside the name; this only repeats it. */
+export const LOOK_SWATCH_OFF = 'border-dashed opacity-50'
+/** A day in the apply sheet: the swap sheet's row, pressed when chosen, and a
+ *  dashed edge (no fade) when it cannot take a look. */
+export const LOOK_DAY_OPT =
+  'disabled:cursor-not-allowed disabled:border-dashed aria-pressed:border-primary aria-pressed:font-semibold'
+export const LOOK_DAY_DATE = 'grid font-mono text-[0.8125rem] leading-[1.3]'
+/** An Apply that cannot run: dashed and faded like a disabled button, but
+ *  still focusable so its reason is read (`aria-describedby`). */
+export const LOOK_APPLY_OFF =
+  'aria-disabled:cursor-not-allowed aria-disabled:border-dashed aria-disabled:opacity-55'
+export const LOOK_FORM = 'grid gap-3'
+
 /** The slot #563's buttons go in; it takes no room while empty. */
 export const WEEK_ACTIONS = 'flex flex-wrap gap-2 empty:hidden'
 export const WEEK_ALTS = 'grid list-none gap-3'
