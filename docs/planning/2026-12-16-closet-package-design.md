@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1112
 epic: 988
 kind: refactor
 mode: auto
+pr: 1186
 ---
 
 # Backend arch: closet package move (#1112)
