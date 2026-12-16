@@ -25,7 +25,8 @@ from auth import admin_identity, create_auth_router
 from closet_fitcheck_routes import create_closet_fitcheck_router
 from closet_insights_routes import create_closet_insights_router
 from closet_looks_routes import create_closet_looks_router
-from closet_review_routes import create_closet_review_router
+from closet_review_routes import ReviewDeps
+from closet_review_routes import install as install_closet_review
 from closet_routes import create_closet_router
 from closet_today_routes import create_closet_today_router
 from closet_trips_routes import create_closet_trips_router
@@ -238,12 +239,12 @@ app.include_router(
 )
 # Review: the cull's deck, its outcomes, the season turn and the Sunday
 # opinion job. Its own lock for the job; one model call per run.
-app.include_router(
-    create_closet_review_router(
-        session_factory,
+install_closet_review(
+    app,
+    ReviewDeps(
         provider_factory=lambda: build_provider(config, recorder),
         lock=asyncio.Lock(),
-    )
+    ),
 )
 # Insights: wear, price and plan figures, read-only, no model call (#839).
 app.include_router(create_closet_insights_router(session_factory))

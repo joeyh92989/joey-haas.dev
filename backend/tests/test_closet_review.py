@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
 import closet_review_routes
-from closet_review_routes import create_closet_review_router
+from closet_review_routes import ReviewDeps, install
 from closet_today_routes import load_pieces
 from llm import LLMError, LLMProvider, _quota_message
 from models import (
@@ -57,12 +57,13 @@ async def client_for(factory, provider=None, signed_in=True, no_model=False, day
         return provider
 
     app = FastAPI()
-    app.include_router(
-        create_closet_review_router(
-            factory,
+    app.state.session_factory = factory
+    install(
+        app,
+        ReviewDeps(
             provider_factory=None if no_model else build_provider,
             today=lambda: day,
-        )
+        ),
     )
     if signed_in:
 

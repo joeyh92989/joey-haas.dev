@@ -18,9 +18,22 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from models import ClosetSetting, IntakeSetting
 
 
+def state_of(request: Request, name: str, installer: str) -> Any:
+    """`request.app.state.<name>`, or a `RuntimeError` naming `installer`.
+
+    The one place a dependency reads `app.state`, so a router used without its
+    install call fails with the call to make, not an `AttributeError`."""
+    try:
+        return getattr(request.app.state, name)
+    except AttributeError:
+        raise RuntimeError(
+            f"app.state.{name} is not set: {installer} was not called"
+        ) from None
+
+
 def get_session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
     """The process's session factory, as `main.py` set it on the app."""
-    return request.app.state.session_factory
+    return state_of(request, "session_factory", "the session factory setup in main.py")
 
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
