@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 import weather
 from closet import domain as closet
-from closet.today_routes import NOTHING_TO_WEAR, WHATIF_AHEAD
+from closet.today.base import NOTHING_TO_WEAR, WHATIF_AHEAD
 from models import (
     ClosetDayOverride,
     ClosetProfile,

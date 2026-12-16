@@ -22,9 +22,9 @@ A route that reads, then waits on HTTP or a model, calls `db.release_transaction
 after the call starts a new transaction, so it must re-read or lock what it depends on
 (`_replace_pending` and `import_links` do; `_create` leans on `ux_items_external`). With `expire_on_commit=False`, objects loaded before the release keep stale attributes even under `FOR UPDATE` unless re-selected with `populate_existing=True` (as `comics.routes._refresh_followed` does, with `with_for_update=True` plus `populate_existing=True`).
 A global guard backs the rule (#1100, `tests/transaction_guard_support.py`, armed by an autouse fixture in `tests/conftest.py`): any test in which an app-created session is `in_transaction()` while `httpx2.AsyncClient.send` or a `complete_json` coroutine (real or fake) runs in that task or a child of it fails, naming the call and where the session was made, even if the route swallowed the error. A fake that replaces some other whole layer can call `check_no_open_transaction(name)`. The main fakes that replace a source or client layer (Comic Vine, items sources, Open Library, link stores, image fetchers, photo decodes) call `check_no_open_transaction` too, so all 19 release sites are covered; a new fake of that kind must do the same. Opt out a unit test with `@pytest.mark.allow_open_transaction` and a comment saying why.
-`tests/test_no_transaction_across_slow_calls.py` shows the probe; `..._942.py` adds the item refresh and enrichment, comic refresh (no row lock across Comic Vine), opinion job, photo decodes, seed images and the catalogue refreshes. The six long jobs (`items.refresh_metadata_bulk`, `intake/seed_import.fetch_pending`, and in `physical_routes.py` `refresh_store`, `refresh_editions`, plus `physical_sources/resolve.resolve_batch` and `switch1_ingest.ingest_switch1`) take the router's session factory and open a short session per read or write phase; none calls `release_transaction`. `guarded(source, work)` takes no session. `fill_games` still takes a session and commits before each request. A new long job should follow the same shape: factory in, one short session per phase, none open across the outbound call. A route that decodes an upload releases first and re-locks its row after. `closet.today_routes.make_plan` reads the
+`tests/test_no_transaction_across_slow_calls.py` shows the probe; `..._942.py` adds the item refresh and enrichment, comic refresh (no row lock across Comic Vine), opinion job, photo decodes, seed images and the catalogue refreshes. The six long jobs (`items.refresh_metadata_bulk`, `intake/seed_import.fetch_pending`, and in `physical_routes.py` `refresh_store`, `refresh_editions`, plus `physical_sources/resolve.resolve_batch` and `switch1_ingest.ingest_switch1`) take the router's session factory and open a short session per read or write phase; none calls `release_transaction`. `guarded(source, work)` takes no session. `fill_games` still takes a session and commits before each request. A new long job should follow the same shape: factory in, one short session per phase, none open across the outbound call. A route that decodes an upload releases first and re-locks its row after. `closet.today.plan.make_plan` reads the
 `rank.images` setting before its commit and `store`, `_record_wore`, `pin_plan`, `swap_plan` and
-`_set_override` lock and re-read the plan row with `populate_existing=True`. `PUT` / `DELETE /days/{day}`
+`_set_override` (in `closet/today/`) lock and re-read the plan row with `populate_existing=True`. `PUT` / `DELETE /days/{day}`
 take `wore_lock(day)` then `job_lock` (409 when busy, checked before and after the wait) before any
 query (#1027); nothing waits on `wore_lock` while holding `job_lock`. `wore_lock` is refcounted: a
 day's lock is dropped only when nobody holds or waits for it.
@@ -37,7 +37,7 @@ A router that needs nothing but the session (`journal_routes.py`, `shelf_lists.p
 
 `submissions.py` (`SubmissionsDeps`, #1110) and `analytics_routes.py` (`AnalyticsDeps`) follow the `Deps` pattern. Their per-app state (the daily caps, the token signer, the recent request ids, the shared `SummaryCache`, the rollup lock) lives on the `Deps` instance, so two apps in one process do not share it. `submissions.install(app, deps)` includes the public router. `analytics_routes.install(app, deps)` includes the admin router only; `site_stats_router` and `track_router` read the same deps and `main.py` includes them in its public block, which keeps the `/openapi.json` path order. `main.py` keeps `summary_cache = analytics_deps.cache` for `items.py`'s `on_visibility_change`.
 
-`closet/today_routes.py` (`TodayDeps`, #1111) is lifted to module level: `TodayDeps` holds `provider_factory`, `judgement_factory`, the job `lock`, `today`, and `wore_locks` / `wore_users` per instance (plus a bridge-only `factory`), with a module `router`, `get_deps`, `install` and `get_session`; `make_plan` is a module function that takes deps. `create_closet_today_router` stays as a bridge: it builds a `TodayDeps`, binds it to `request.state` through a wrapper router, and exposes `make_plan`, `make_week`, `follow_on`, `plan_reserved`, `body_day`, `names_inactive`, `read_row`, `week_facts` and `facts_from`, so tests need no edits. Story 15 deletes it and moves the tests to `install`. Review lift PRs with `git diff -w`.
+The Today routes (`closet/today/`, #1113) are a package, split from the old `closet/today_routes.py` with no behaviour change. `routes.py` owns `install(app, deps)`, which sets `app.state.closet_today` and includes the route modules' routers in order; `deps.py` holds `TodayDeps` (`provider_factory`, `judgement_factory`, the job `lock`, `today`, and `wore_locks` / `wore_users` per instance), `get_deps` (reads `app.state.closet_today` through `state_of`), `get_session` and `new_router()`. The bridge `create_closet_today_router`, `TodayDeps.factory` and the `request.state` binding are gone: `make_plan(deps, session, ...)`, `make_week`, `follow_on` and the rest are module functions that take deps. Layers, each module opening with what it owns: `base`, `schemas`, `deps` (import nothing from the package, except `schemas` -> `base`) <- `reading` <- `plan`, `facts` <- `week`, `queue` <- the route modules (`today`, `plans`, `feedback`, `overrides`, `match`, `wore`, `jobs`); route modules never import each other, and no module is over 800 lines. Route order is the contract: `/openapi.json` path order and the route fingerprint follow registration order, so `routes.ROUTERS` keeps the original order (today, plans, feedback, overrides, match, wore, jobs), each module's routes stay contiguous, and a new route goes in the module whose run it belongs to. Every route module builds its router with `deps.new_router()` (prefix `/api/closet`, tag, `require_admin`) and `install` includes each one flat: nesting them under one parent router leaves each route's `.path` relative (`/jobs/plan`), and the job-token gate (`core/auth.py` `JOB_ROUTES`) matches the full template, so the nightly jobs would answer 401. A test installs the router with `tests/closet_today_support.py`: `today_deps(...)` builds `TodayDeps`, `install_today(app, factory, **kw)` sets `app.state.session_factory`, installs and returns the deps. A monkeypatch of a name another Today module imports (`load_pieces`, `feedback_in_force`, `require_active`, `liked_looks`, `read_capped`, `resize_webp`) lands on each module that reads it, not the one that defines it (`patch_readers` in `tests/test_closet_backend_sweep.py`). Logger names are `closet.today.<module>`. The one OpenAPI component key that changed is `closet__today_routes__SwapIn` -> `closet__today__schemas__SwapIn` (nothing consumes it).
 
 ## Item slugs (readable URLs, #479)
 
@@ -104,7 +104,7 @@ only while its item is public. Admin routes stay keyed by id.
   present. `in_wash` (hamper or `derived_dirty`) is shown, never blocking. `POST/PATCH` read
   the chosen garments `FOR SHARE ORDER BY id`; `PATCH`/`DELETE` read the look `FOR UPDATE`;
   an `IntegrityError` at commit is a 422 "A piece of that look is gone". **Apply** is
-  `POST /plans/{day}/look {look_id}` in `closet/today_routes.py` beside `swap_plan` (same
+  `POST /plans/{day}/look {look_id}` in `closet/today/plans.py` beside `swap_plan` (same
   `job_lock`, day window, 404/409). Lock order: plan row `FOR UPDATE`, then the look
   `FOR UPDATE`, then its garments `FOR SHARE ORDER BY id`. 422s name the slot: a lost core
   slot, not active, changed category, turned down for that day, in the wash (the plan's own
@@ -193,7 +193,7 @@ only while its item is public. Admin routes stay keyed by id.
 - **Piece feedback** (#551, `garment_feedback`, migration `0033`): the owner turns a
   piece down for a day (`not_today`, `too_cold`, `too_warm`: that day, every occasion)
   or for an occasion until removed (`never_for_occasion`). The day is the owner's
-  (`owner_today()`) unless the body names one. `closet.today_routes.feedback_in_force`
+  (`owner_today()`) unless the body names one. `closet.today.reading.feedback_in_force`
   reads the rows; `make_plan` (so `POST /plan`, the nightly job and Match this) and
   `GET /candidates` pass them as `Request.excluded`, which `slot_pool` drops outside the
   relaxation loop (never relaxed, `slot_fallback` included). **A lock wins**: a locked
@@ -267,7 +267,7 @@ only while its item is public. Admin routes stay keyed by id.
   its relax steps) for each core slot but the piece's own, never a product of pool sizes;
   `outfits` (up to 3, from `closet.domain.candidates` and `closet.domain.template`) is `[]` when any slot
   pairs with 0 and drops any outfit missing a core slot; the reason is "Built around the
-  <name>." `closet/today_routes.py` is untouched: its module-level helpers (`load_pieces`,
+  <name>." `closet/today_routes.py` (now `closet/today/`) is untouched: its module-level helpers (`load_pieces`,
   `_transient`, `_outfit_out`, `TRANSIENT_ID`) are imported as they are, and since its
   `make_plan` is a closure the rule-only plan is assembled here from `closet/domain.py`.
   Load limits: at most `MAX_IN_FLIGHT` (2) fit-checks run per router, a third is a 429
@@ -1413,7 +1413,7 @@ only while its item is public. Admin routes stay keyed by id.
   page-view rollup, then the snapshot compare and the deploy hook.
   The forecast job (`POST /api/weather/refresh`, `weather_routes.py`, summary in
   `closet_settings["weather.last_run"]`) runs first, every night.
-  The week job (`closet/today_routes.py`, `closet/week.py`): the rule week
+  The week job (`closet/today/jobs.py`, `closet/today/week.py`, `closet/week.py`): the rule week
   (`make_week`, mode `fill`: pinned, worn and valid stored days are kept), then
   one call through `llm.build_judgement_provider` (the `judgement_factory` of
   the closet today router; Gemini alone, its own 242 s budget) for the days

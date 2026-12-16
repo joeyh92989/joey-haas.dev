@@ -11,12 +11,22 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from datetime import date
 
-from fastapi import Depends, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet.routes import owner_today
+from core.auth import require_admin
 from core.deps import get_session_factory, state_of
 from llm import LLMProvider
+
+
+def new_router() -> APIRouter:
+    """One route module's router: the prefix, tag and admin gate live on each router,
+    not on a parent. A parent that includes sub-routers leaves each route's `.path`
+    relative (`/jobs/plan`), and the job-token gate matches the full template."""
+    return APIRouter(
+        prefix="/api/closet", tags=["closet"], dependencies=[Depends(require_admin)]
+    )
 
 
 @dataclass

@@ -9,7 +9,7 @@ import json
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import tag as closet_tag
@@ -17,7 +17,7 @@ from closet.images import ClosetImageError, make_thumbnail, read_capped
 from closet.routes import garment_out, load_profile, profile_out
 from closet.schemas import GarmentOut, TodayOut
 from closet.today.base import _unprocessable
-from closet.today.deps import TodayDeps, get_deps, get_session
+from closet.today.deps import TodayDeps, get_deps, get_session, new_router
 from closet.today.facts import answer
 from closet.today.plan import _occasion, make_plan
 from closet.today.reading import _transient, effective, load_override
@@ -35,7 +35,7 @@ from recommendations_routes import _failure_note
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
+router = new_router()
 
 
 async def _thumbnail(photo: UploadFile):

@@ -6,7 +6,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import Depends, HTTPException, Query, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +15,7 @@ from closet import domain as closet
 from closet.routes import OCCASIONS, load_profile, profile_out
 from closet.schemas import HistoryOut, WoreOut
 from closet.today.base import OVERRIDE_DAYS_AHEAD, WORE_DAYS_BACK, _unprocessable
-from closet.today.deps import TodayDeps, get_deps, get_session
+from closet.today.deps import TodayDeps, get_deps, get_session, new_router
 from closet.today.reading import effective, load_override, require_active, worn_today
 from closet.today.schemas import WoreIn
 from closet.today.week import follow_on
@@ -31,7 +31,7 @@ from models import (
     Wear,
 )
 
-router = APIRouter()
+router = new_router()
 
 
 def _wore_window(day: date, now: date) -> None:

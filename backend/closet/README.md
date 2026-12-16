@@ -7,13 +7,13 @@ The closet domain, moved out of the flat `backend/` layout (#1112, epic #961). A
 | `closet.py` | `domain.py` | Pure rules: the day's read, the filter, the funnel, the cull and the outfit without a model. Held to the purity guard and pyright strict. |
 | (in `models.py`) | `models.py` | The ORM classes (`Garment`, `Outfit`, `Look`, `ClosetTrip`, `Wear`, `OutfitPlan`, `ClosetProfile`, `ClosetSetting`, ...). `models.py` re-exports them, so Alembic and old imports still work. |
 | `closet_routes.py` | `routes.py` | Admin routes: garments, photos, tag job, laundry, thresholds, product links. |
-| `closet_today_routes.py` | `today_routes.py` | Today, the week planner, plans, swaps, feedback, follow-ons. |
+| `closet_today_routes.py` | `today/` (package, #1113) | Today, the week planner, plans, swaps, feedback, follow-ons. See `today/README.md`. |
 | `closet_review_routes.py` | `review_routes.py` | Review deck, the Sunday opinion, undo. |
 | `closet_fitcheck_routes.py` | `fitcheck_routes.py` | Fit check: does this link go with what I own. |
 | `closet_insights_routes.py` | `insights_routes.py` | Read-only insights. |
 | `closet_looks_routes.py` | `looks_routes.py` | Saved looks. |
 | `closet_trips_routes.py` | `trips_routes.py` | Saved packing trips. |
-| `closet_schemas.py` | `schemas.py` | Response bodies of `routes.py`, `today_routes.py`, `review_routes.py`. |
+| `closet_schemas.py` | `schemas.py` | Response bodies of `routes.py`, `today/`, `review_routes.py`. |
 | `closet_fitcheck_schemas.py`, `closet_insights_schemas.py`, `closet_looks_schemas.py`, `closet_trips_schemas.py` | `fitcheck_schemas.py`, `insights_schemas.py`, `looks_schemas.py`, `trips_schemas.py` | Bodies of the matching routes module. |
 | `closet_colors.py` | `colors.py` | Pure: store colour wording to a colour family. Held to the purity guard. |
 | `closet_images.py` | `images.py` | Garment thumbnails and reading copies. |
@@ -29,8 +29,7 @@ The closet domain, moved out of the flat `backend/` layout (#1112, epic #961). A
 ## Rules
 
 - `__init__.py` is a docstring only. Import a submodule (`from closet import rank`), never a name from the package.
-- Dependency direction: `domain`, `trip`, `rank`, `opinion` and `colors` are pure and import no web or database layer (guarded in `PURE_MODULES`); `tag` is pure today, not guarded. `snapshot` must not import `today_routes`.
-- The bridge `create_closet_today_router` in `today_routes.py` still exists; story 15 of epic #961 deletes it.
-- Logger names follow the module: `closet.routes`, `closet.today_routes`, `closet.review_routes`, `closet.fitcheck_routes` and `closet.resolver` (was `closet_routes` and so on).
+- Dependency direction: `domain`, `trip`, `rank`, `opinion` and `colors` are pure and import no web or database layer (guarded in `PURE_MODULES`); `tag` is pure today, not guarded. `snapshot` must not import `today`.
+- Logger names follow the module: `closet.routes`, `closet.today.<module>` (one per module of the `today/` package), `closet.review_routes`, `closet.fitcheck_routes` and `closet.resolver` (was `closet_routes` and so on).
 
 Rules and history: `backend/CLAUDE.md` (closet sections).

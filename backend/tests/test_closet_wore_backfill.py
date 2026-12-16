@@ -13,9 +13,9 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet import today_routes as closet_today_routes
 from closet.routes import load_profile, profile_out
-from closet.today_routes import create_closet_today_router, effective, load_pieces
+from closet.today import base as today_base
+from closet.today.reading import effective, load_pieces
 from models import (
     ClosetProfile,
     Garment,
@@ -27,6 +27,7 @@ from models import (
     OutfitPlanState,
     Wear,
 )
+from tests.closet_today_support import install_today
 from tests.test_closet_follow_on_locks import pause_before_today
 from tests.test_closet_snapshot import wear_it
 from tests.test_closet_today import DAY, client_for
@@ -91,11 +92,8 @@ async def add_row_for(factory, offset, **fields):
 
 def locked_client(factory, lock):
     """A signed-in client whose router uses `lock` as the planner's job lock."""
-    router = create_closet_today_router(
-        factory, provider_factory=boom, today=lambda: DAY, lock=lock
-    )
     app = FastAPI()
-    app.include_router(router)
+    install_today(app, factory, provider_factory=boom, today=lambda: DAY, lock=lock)
 
     @app.middleware("http")
     async def _sign_in(request, call_next):
@@ -483,7 +481,7 @@ async def test_the_walk_reaches_the_days_after_the_planning_weeks_last_day(
 ):
     """`through` is today + 14 days, so a backfill on the planning week's last
     day still reaches the days after it."""
-    assert closet_today_routes.OVERRIDE_DAYS_AHEAD == 14
+    assert today_base.OVERRIDE_DAYS_AHEAD == 14
     ids, tops = await follow_setup(sessionmaker_for_test)
     async with sessionmaker_for_test() as session:
         profile = await session.get(ClosetProfile, 1)

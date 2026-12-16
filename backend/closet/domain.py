@@ -1,7 +1,7 @@
 """Today's outfit without a model: the weather read, the filter, the ranking.
 
 Pure: no FastAPI or database (tests/test_physical_imports.py holds it to
-that). The routes (`closet/today_routes.py`) load garments, wears and the
+that). The routes (`closet/today/`) load garments, wears and the
 profile into the dataclasses below; this module decides what fits the day
 and in what order, and `closet/rank.py` asks the model to choose among what
 is left. When the model cannot answer, `template()` here is the plan.

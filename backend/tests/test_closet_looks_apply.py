@@ -1,5 +1,5 @@
 """Applying a saved look to a planned day (#835): `POST /plans/{day}/look`, in
-closet/today_routes.py beside `swap_plan`. The look CRUD has its own tests in
+closet/today/plans.py beside `swap_plan`. The look CRUD has its own tests in
 test_closet_looks.py."""
 
 from __future__ import annotations
@@ -15,8 +15,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet import today_routes as closet_today_routes
-from closet.today_routes import create_closet_today_router
+from closet.today import reading as today_reading
 from models import (
     Garment,
     GarmentCategory,
@@ -26,11 +25,13 @@ from models import (
     OutfitPlan,
     OutfitPlanState,
 )
+from tests.closet_today_support import install_today
 from tests.test_closet_backend_sweep import (
     _plan_reads,
     _record_statements,
     _until_blocked_or_done,
     _wore_body,
+    patch_readers,
 )
 from tests.test_closet_today import DAY, client_for
 from tests.test_closet_week import boom, iso, plan_week, seed_week
@@ -52,11 +53,7 @@ WEATHER_NOTE = "32 degrees colder than when you pinned this"
 @asynccontextmanager
 async def apply_client(factory, lock=None, signed_in=True):
     app = FastAPI()
-    app.include_router(
-        create_closet_today_router(
-            factory, provider_factory=boom, today=lambda: DAY, lock=lock
-        )
-    )
+    install_today(app, factory, provider_factory=boom, today=lambda: DAY, lock=lock)
     if signed_in:
 
         @app.middleware("http")
@@ -295,13 +292,13 @@ async def test_a_piece_the_pool_no_longer_has_is_422_naming_the_slot(
     factory = sessionmaker_for_test
     ids, look_id = await ready(factory)
     before = await row_on(factory, 1)
-    real = closet_today_routes.load_pieces
+    real = today_reading.load_pieces
 
     async def without_the_shoes(session, day):
         pieces, rows, photos = await real(session, day)
         return [p for p in pieces if p.id != ids["sneakers"]], rows, photos
 
-    monkeypatch.setattr(closet_today_routes, "load_pieces", without_the_shoes)
+    patch_readers(monkeypatch, "load_pieces", without_the_shoes)
     async with edit_client(factory) as client:
         response = await apply(client, 1, look_id)
     assert response.status_code == 422
@@ -510,7 +507,7 @@ async def test_a_wore_during_an_apply_is_kept(sessionmaker_for_test, monkeypatch
     ids = await seed_week(factory)
     release = asyncio.Event()
     entered = asyncio.Event()
-    real = closet_today_routes.feedback_in_force
+    real = today_reading.feedback_in_force
 
     async def slow(session, day, occasion):
         entered.set()
@@ -520,7 +517,7 @@ async def test_a_wore_during_an_apply_is_kept(sessionmaker_for_test, monkeypatch
     async with client_for(factory, no_model=True) as client:
         await plan_week(client, 0, 1)
         look_id = await make_look(factory, ids["top 7"], ids["chinos"], ids["sneakers"])
-        monkeypatch.setattr(closet_today_routes, "feedback_in_force", slow)
+        patch_readers(monkeypatch, "feedback_in_force", slow)
         applying = asyncio.create_task(apply(client, 0, look_id))
         await asyncio.wait_for(entered.wait(), 5)
         wore = asyncio.create_task(

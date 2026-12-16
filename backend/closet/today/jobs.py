@@ -9,7 +9,7 @@ import time
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import weather
@@ -27,7 +27,7 @@ from closet.today.base import (
     weather_note,
     week_span,
 )
-from closet.today.deps import TodayDeps, get_deps, get_session
+from closet.today.deps import TodayDeps, get_deps, get_session, new_router
 from closet.today.facts import kept_lock
 from closet.today.plan import make_plan, store
 from closet.today.queue import _current, _drain, _waiting_count
@@ -47,7 +47,7 @@ from recommendations_routes import _failure_note
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
+router = new_router()
 
 
 async def _write_status(session: AsyncSession, summary: dict[str, Any]) -> None:

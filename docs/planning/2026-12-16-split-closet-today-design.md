@@ -70,3 +70,31 @@ Helper modules (placement is the implementer's call inside these rules): `deps.p
 Second opinion: not run (weekly budget 7%)
 
 Ship notes: no migration.
+
+## Result
+
+Module line counts (`wc -l`, ceiling 800):
+
+| Module | Lines |
+|---|---|
+| `__init__.py` | 115 |
+| `base.py` | 195 |
+| `deps.py` | 73 |
+| `facts.py` | 417 |
+| `feedback.py` | 152 |
+| `jobs.py` | 545 |
+| `match.py` | 145 |
+| `overrides.py` | 138 |
+| `plan.py` | 497 |
+| `plans.py` | 536 |
+| `queue.py` | 245 |
+| `reading.py` | 491 |
+| `routes.py` | 34 |
+| `schemas.py` | 190 |
+| `today.py` | 369 |
+| `week.py` | 707 |
+| `wore.py` | 276 |
+
+- OpenAPI component key change (the only one): `closet__today_routes__SwapIn` -> `closet__today__schemas__SwapIn`. Nothing consumes it (prod OpenAPI is disabled, the frontend has no generated types).
+- Deviation from the design: `routes.py` does not nest the sub-routers under one parent router. With FastAPI 0.162 a route inside a nested include keeps a relative `.path` (`/jobs/plan`), so the job-token gate (`core/auth.py` `_job_route`, matched against the full template in `JOB_ROUTES`) answered 401 on `/api/closet/jobs/plan` and `/jobs/week` (caught by `tests/test_job_token.py`). Each route module now builds its router with `deps.new_router()` (prefix, tag, `require_admin`) and `install` includes the seven routers flat in the original order.
+- Tests patch each reading module: `patch_readers` in `tests/test_closet_backend_sweep.py` maps `load_pieces`, `feedback_in_force`, `require_active` and `resize_webp` to the modules that import them.

@@ -58,4 +58,4 @@ Session-only routers (`journal_routes`, `shelf_lists`, `submissions_admin`, `clo
 
 `submissions.install(app, SubmissionsDeps(secret))` and `analytics_routes.install(app, AnalyticsDeps(secret))` (#1110) follow the same pattern, with `get_deps` reading `app.state.submissions` and `app.state.analytics`. Their handlers open sessions with `get_session` or `get_session_factory(request)`. The analytics `install` includes only the admin router; `site_stats_router` and `track_router` are included by `main.py` where they were.
 
-`closet.today_routes.install(app, TodayDeps(...))` (#1111) follows the same pattern: its module `get_session` and `get_deps` (which reads `app.state.closet_today` through `state_of`) serve the Today router.
+`closet.today.routes.install(app, TodayDeps(...))` (#1111, #1113) follows the same pattern: `closet/today/deps.py` holds `get_session` and `get_deps` (which reads `app.state.closet_today` through `state_of`), and every Today route module's router uses them.

@@ -8,9 +8,9 @@ from datetime import date, timedelta
 
 import pytest
 
-from closet import today_routes as closet_today_routes
 from closet.looks_routes import liked_looks
-from closet.today_routes import create_closet_today_router
+from closet.today import plan as today_plan
+from closet.today.plan import make_plan
 from models import (
     Garment,
     GarmentCategory,
@@ -20,6 +20,7 @@ from models import (
     Look,
     LookGarment,
 )
+from tests.closet_today_support import today_deps
 from tests.test_closet_today import DAY, FakeProvider, client_for, seed
 
 pytestmark = pytest.mark.asyncio
@@ -199,14 +200,10 @@ async def test_a_rules_only_plan_skips_the_looks_read(
     async def boom(*args, **kwargs):
         raise AssertionError("liked_looks must not run without the model")
 
-    monkeypatch.setattr(closet_today_routes, "liked_looks", boom)
-    router = create_closet_today_router(
-        sessionmaker_for_test, provider_factory=None, today=lambda: DAY
-    )
+    monkeypatch.setattr(today_plan, "liked_looks", boom)
+    deps = today_deps(provider_factory=None, today=lambda: DAY)
     async with sessionmaker_for_test() as session:
-        plan = await router.make_plan(  # type: ignore[attr-defined]
-            session, DAY, "office", False, use_model=False
-        )
+        plan = await make_plan(deps, session, DAY, "office", False, use_model=False)
     assert plan is not None
 
 

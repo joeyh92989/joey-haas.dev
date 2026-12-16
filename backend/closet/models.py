@@ -416,7 +416,7 @@ class OutfitPlan(Base):
     __tablename__ = "outfit_plans"
     __table_args__ = (
         # The model queue and the pin/projection sweeps filter on state and
-        # queue_state (closet/today_routes.py).
+        # queue_state (closet/today/).
         Index("ix_outfit_plans_state_queue_day", "state", "queue_state", "day"),
     )
 

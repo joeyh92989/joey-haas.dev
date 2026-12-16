@@ -8,7 +8,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Any, cast
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import Depends, Query
 from sqlalchemy import delete, select
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,7 +31,7 @@ from closet.today.base import (
     _unprocessable,
     week_span,
 )
-from closet.today.deps import TodayDeps, get_deps, get_session
+from closet.today.deps import TodayDeps, get_deps, get_session, new_router
 from closet.today.facts import (
     active_ids,
     answer,
@@ -64,7 +64,7 @@ from models import (
     OutfitSource,
 )
 
-router = APIRouter()
+router = new_router()
 
 
 @router.get("/today", response_model=TodayOut)

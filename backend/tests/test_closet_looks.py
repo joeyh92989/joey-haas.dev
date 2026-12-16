@@ -1,5 +1,5 @@
 """Saved looks (#835, closet/looks_routes.py): CRUD, availability and the
-statement count. The apply route lives in closet/today_routes.py and has its own
+statement count. The apply route lives in closet/today/plans.py and has its own
 tests."""
 
 from __future__ import annotations

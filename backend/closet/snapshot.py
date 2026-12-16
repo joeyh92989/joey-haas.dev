@@ -31,7 +31,7 @@ A derivation asked for a day or range outside `first..last` raises
 
 This is a data-access module, not a pure one, so it stays off the purity list:
 it runs SQL and imports `closet.routes`. It must not import
-`closet.today_routes`, which imports it.
+`closet.today`, which imports it.
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ from models import (
 )
 from weather import Hour, day_window
 
-# `closet.today_routes` owns these; a test holds the copies equal, since this
+# `closet.today.base` owns these; a test holds the copies equal, since this
 # module cannot import it.
 WEARS_WINDOW_DAYS = 30
 WEEK_LOOKBACK_MAX = 28
@@ -75,7 +75,7 @@ PlanKey = tuple[date, str, bool]
 
 def window_of(profile: dict[str, Any]) -> int:
     """The repeat window in days the week engine looks back and ahead over:
-    the same rule as `closet.today_routes._window`."""
+    the same rule as `closet.today.base._window`."""
     return min(
         max(profile["repeat_top_days"], profile["repeat_outfit_weeks"] * 7),
         WEEK_LOOKBACK_MAX,

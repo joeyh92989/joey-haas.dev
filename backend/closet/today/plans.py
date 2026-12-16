@@ -8,7 +8,7 @@ import copy
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,7 +25,7 @@ from closet.today.base import (
     week_span,
     with_weather_note,
 )
-from closet.today.deps import TodayDeps, get_deps, get_session
+from closet.today.deps import TodayDeps, get_deps, get_session, new_router
 from closet.today.plan import _occasion
 from closet.today.queue import _drain
 from closet.today.reading import (
@@ -65,7 +65,7 @@ from models import (
     OutfitPlanState,
 )
 
-router = APIRouter()
+router = new_router()
 
 
 @router.post("/plans/queue/run", response_model=QueueRunTargetOut)
