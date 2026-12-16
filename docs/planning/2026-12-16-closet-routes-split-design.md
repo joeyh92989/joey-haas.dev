@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: PRNUM
 issue: 1114
 epic: 961
 kind: refactor
@@ -60,3 +61,13 @@ Helper modules (placement is the implementer's call inside these rules): `deps.p
 Second opinion: not run (weekly budget about 7%; a refactor, not high-risk).
 
 Ship notes: no migration.
+
+## Result
+
+`closet/routes.py` is 33 lines (`install` and the router order). `closet/wardrobe/` holds: `__init__` 73, `base` 67, `schemas` 93, `deps` 49, `validation` 17, `wash` 92, `uploads` 85, `garment_fields` 84, `garment_out` 137, `profile_rules` 234, `tag_queue` 498, `listing` 126, `laundry` 208, `garments` 80, `photos` 218, `profile` 82, `tagging` 106 (ceiling 800).
+
+- OpenAPI component keys: none renamed; `/openapi.json`, the 212-route fingerprint and the DDL dump are byte-identical, `compare_metadata` is `[]`.
+- Sub-routers are included flat in the original order (`tests/test_job_token.py` passes).
+- Test retargets (paths only): `owner_today` patched on `garment_out`, `listing`, `laundry` and `insights_routes`; `convert_upload` on `wardrobe.photos` and `intake.routes`; `make_garment_image` and `resize_webp` on `wardrobe.photos`; `read_capped` on `wardrobe.uploads`; `derived_dirty` on `wardrobe.laundry`. `insights_routes` now reads its own module-level `owner_today`. Loggers are `closet.wardrobe.<module>`.
+- The tag queue helpers lost their leading underscores and `tag_batch`/`run_tagging` take the provider factory as an argument.
+- Review: Opus whole-branch review found no Critical findings; one Important (the clock guard listed `closet/routes.py`, now a glob of `closet/wardrobe`) and stale references, fixed in test and doc text only.
