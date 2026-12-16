@@ -466,9 +466,7 @@ describe('Admin Home', () => {
       '/api/closet/today?stored_only=true': () => json(TODAY),
       '/api/closet/wore': (options) =>
         json({ worn: { id: 5, garments: JSON.parse(options.body).garments } }),
-      '/api/closet/garments': () =>
-        json({ garments: [], counts: { untagged: 3 } }),
-      '/api/closet/review': () => json({ tiles: { flagged: 4 } }),
+      '/api/closet/counts': () => json({ flagged: 4, untagged: 3 }),
     })
     renderAt()
     const closet = await card('Closet')

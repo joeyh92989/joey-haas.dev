@@ -159,7 +159,7 @@ export default function AdminCloset() {
     }
   }, [])
 
-  // The area badge follows what this page last read.
+  // Hand the layout the untagged figure this page read; its cached counts take it.
   useEffect(() => {
     if (closet && setClosetUntagged) setClosetUntagged(closet.counts.untagged)
   }, [closet, setClosetUntagged])
