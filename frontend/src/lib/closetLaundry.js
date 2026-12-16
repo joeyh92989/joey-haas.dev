@@ -4,6 +4,7 @@
  */
 import { adminCopy } from '../content/adminCopy.js'
 import { apiFetch, errorMessage } from './api.js'
+import { ADMIN_KEYS, readCached } from './adminQueries.js'
 import { denverDay } from './formatDate.js'
 import { inHamper, shortDate } from './closet.js'
 
@@ -77,17 +78,29 @@ export function hasLaundry(garment) {
  * one. A quiet read: any failure is an empty set, since the hint is a bonus
  * and the page must not draw an error for it.
  *
+ * @param {import('@tanstack/react-query').QueryClient} client
  * @returns {Promise<Set<string>>}
  */
-export async function loadHamperIds({ signal } = {}) {
+export async function loadHamperIds(client) {
   try {
-    const response = await apiFetch('/api/closet/garments', { signal })
-    if (!response.ok) return new Set()
-    const body = await response.json()
+    const body = await readCached(client, ADMIN_KEYS.closetGarments)
     return new Set(
       (body.garments ?? []).filter(inHamper).map((garment) => garment.id),
     )
   } catch {
     return new Set()
   }
+}
+
+/**
+ * After a write that changes garments: the garments read and the badge's
+ * counts are read again. The garments are awaited, so the caller clears its
+ * busy state on fresh data; the counts are not, so a slow counts read never
+ * holds a navigation (#1080).
+ *
+ * @param {import('@tanstack/react-query').QueryClient} client
+ */
+export async function refreshGarments(client) {
+  client.invalidateQueries({ queryKey: ADMIN_KEYS.closetCounts })
+  await client.invalidateQueries({ queryKey: ADMIN_KEYS.closetGarments })
 }

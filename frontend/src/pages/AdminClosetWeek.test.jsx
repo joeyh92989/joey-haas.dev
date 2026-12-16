@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 import process from 'node:process'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,7 @@ import { addDays, honestyLines, weekPieces } from '../lib/closetWeek.js'
 import answers from '../../../backend/tests/fixtures/whatif.json'
 import { WEEK_READ } from '../testing/weekFixture.js'
 import AdminClosetWeek from './AdminClosetWeek.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 
 const copy = adminCopy.closetWeek
 
@@ -61,7 +62,7 @@ function Where() {
 }
 
 function renderAt(path = '/admin/closet/week') {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={[path]}>
       <AdminClosetWeek />
       <Where />

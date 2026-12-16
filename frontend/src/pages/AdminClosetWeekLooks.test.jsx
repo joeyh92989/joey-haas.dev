@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { adminCopy } from '../content/adminCopy.js'
 import { WEEK_READ } from '../testing/weekFixture.js'
 import AdminClosetWeek from './AdminClosetWeek.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 
 const copy = adminCopy.closetLooks
 
@@ -55,7 +56,7 @@ const dayButton = (li) =>
 const ledger = () => Array.from(document.querySelector('.week-ledger').children)
 
 function mount() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/closet/week']}>
       <AdminClosetWeek />
     </MemoryRouter>,

@@ -365,6 +365,33 @@ describe('AdminCloset', () => {
     expect(calls.filter((c) => c.path === '/api/closet/tag')).toHaveLength(1)
   })
 
+  it('reads the garments and the counts again after Tag now (#1081)', async () => {
+    const queued = [
+      garment('e', null, { status: 'untagged', tag_source: null }),
+    ]
+    let after = [...queued, ...GARMENTS]
+    const calls = stubApi({
+      'GET /api/closet/garments': () => json(closet(after)),
+      'POST /api/closet/tag': () => {
+        after = GARMENTS
+        return json({ tagged: 1, calls: 1, note: null, remaining: 0 })
+      },
+    })
+    const { client } = renderCloset()
+    const spy = vi.spyOn(client, 'invalidateQueries')
+    await userEvent.click(
+      await screen.findByRole('button', { name: adminCopy.closet.tagNow }),
+    )
+    expect(await screen.findByText(/1 tagged/)).toBeInTheDocument()
+    const keys = spy.mock.calls.map(([f]) => f.queryKey[0])
+    expect(keys).toContain('/api/closet/garments')
+    expect(keys).toContain('/api/closet/counts')
+    // One read on mount, one from the invalidation: no hand-made second fetch.
+    expect(calls.filter((c) => c.path === '/api/closet/garments')).toHaveLength(
+      2,
+    )
+  })
+
   it('has the Closet badge follow the garments the page reads (#1080)', async () => {
     const queued = [
       garment('e', null, { status: 'untagged', tag_source: null }),

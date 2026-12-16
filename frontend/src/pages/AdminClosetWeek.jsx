@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import ClosetWhatIf from '../components/ClosetWhatIf.jsx'
@@ -83,6 +84,7 @@ export default function AdminClosetWeek() {
  * and Tomorrow opens tomorrow's row, or loads next week on a Saturday.
  */
 function WeekLedger({ focusWhatIf = false }) {
+  const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const dayParam = params.get('day')
   const [week, setWeek] = useState(null)
@@ -217,11 +219,11 @@ function WeekLedger({ focusWhatIf = false }) {
   useEffect(() => {
     if (!lockKey) return undefined
     const controller = new AbortController()
-    loadHamperIds({ signal: controller.signal }).then((ids) => {
+    loadHamperIds(queryClient).then((ids) => {
       if (!controller.signal.aborted) setHamperIds(ids)
     })
     return () => controller.abort()
-  }, [lockKey])
+  }, [lockKey, queryClient])
 
   // Back from What-if: focus its button once the ledger has drawn it.
   const focusBack = useRef(focusWhatIf)

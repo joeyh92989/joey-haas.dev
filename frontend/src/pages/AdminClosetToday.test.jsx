@@ -1,10 +1,11 @@
 import { LITERAL_FUNNEL } from '../testing/funnelFixture.js'
 import '@testing-library/jest-dom'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminClosetToday from './AdminClosetToday.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 import { READ, URL0 } from '../testing/fitCheckFixture.js'
 
@@ -142,8 +143,12 @@ function stub(routes) {
   return calls
 }
 
+/** The query keys an `invalidateQueries` spy was called with. */
+const invalidatedKeys = (spy) =>
+  spy.mock.calls.map(([filters]) => filters.queryKey[0])
+
 function renderPage() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter>
       <AdminClosetToday />
     </MemoryRouter>,
@@ -1036,7 +1041,8 @@ describe('AdminClosetToday', () => {
       ),
       'POST /api/closet/wore': recordWore,
     })
-    renderPage()
+    const { client } = renderPage()
+    const spy = vi.spyOn(client, 'invalidateQueries')
     await screen.findByText('navy oxford')
     await userEvent.click(
       screen.getByRole('button', { name: adminCopy.closetToday.matchThis }),
@@ -1076,11 +1082,20 @@ describe('AdminClosetToday', () => {
     expect(save.body.get('photo')).toBe(file)
     expect(JSON.parse(save.body.get('attributes'))).toEqual(attributes)
     expect(within(card()).getByText('not worn yet')).toBeInTheDocument()
+    // Saving the piece adds a garment: the list and the badge read again.
+    expect(invalidatedKeys(spy)).toEqual([
+      '/api/closet/counts',
+      '/api/closet/garments',
+    ])
 
     await userEvent.click(
       screen.getByRole('button', { name: adminCopy.closetToday.woreThis }),
     )
     await screen.findByText('Worn ✓')
+    expect(invalidatedKeys(spy).slice(2)).toEqual([
+      '/api/closet/counts',
+      '/api/closet/garments',
+    ])
     expect(calls.at(-1).body).toMatchObject({
       source: 'own',
       garments: [
@@ -1767,6 +1782,30 @@ describe('AdminClosetToday', () => {
         expect(
           await within(card()).findByText('Swapped the top: it needs a wash.'),
         ).toBeInTheDocument()
+      })
+
+      it('reads the garments and the counts again after the hamper write and its Undo (#1081)', async () => {
+        stub(washRoutes())
+        const { client } = renderPage()
+        const spy = vi.spyOn(client, 'invalidateQueries')
+        await screen.findByText('navy oxford')
+        await press('Needs wash, navy oxford')
+        const undo = await within(card()).findByRole('button', {
+          name: 'Undo',
+        })
+        expect(invalidatedKeys(spy)).toEqual([
+          '/api/closet/counts',
+          '/api/closet/garments',
+        ])
+        stub({ ...washRoutes(), 'POST /api/closet/plan': answer() })
+        await userEvent.click(undo)
+        await within(card()).findByText('Undone. The navy oxford is back.')
+        expect(invalidatedKeys(spy)).toEqual([
+          '/api/closet/counts',
+          '/api/closet/garments',
+          '/api/closet/counts',
+          '/api/closet/garments',
+        ])
       })
 
       it('Undo takes it back out of the hamper and plans again', async () => {
