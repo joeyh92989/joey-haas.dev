@@ -16,8 +16,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from physical_sources.release_rules import is_out, is_upcoming, period_end
-from picker import PickerItem, attribute_table, reference_weights, similarity
 from radar import KEY_CARD_FORMATS, NEAR_PRECISIONS, _picker_item, _taste_reasons
+from shelf.picker import PickerItem, attribute_table, reference_weights, similarity
 
 PREORDER_DAYS = 90
 NEW_DAYS = 30

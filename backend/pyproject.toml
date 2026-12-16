@@ -67,6 +67,6 @@ extraPaths = ["scripts"]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
 # Pure domain modules held to strict (see README -> Type checking).
-strict = ["formats.py", "comics/domain.py", "closet/domain.py", "picker.py"]
+strict = ["formats.py", "comics/domain.py", "closet/domain.py", "shelf/picker.py"]
 
 # Every rule in basic is on and clean.

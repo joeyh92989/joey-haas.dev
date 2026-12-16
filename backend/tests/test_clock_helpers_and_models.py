@@ -12,7 +12,10 @@ import pytest
 
 BACKEND = Path(__file__).resolve().parent.parent
 CLOCK_FILES = [
-    "items.py",
+    "shelf/items_routes.py",
+    "shelf/commit.py",
+    "shelf/enrich.py",
+    "shelf/schemas.py",
     "intake/routes.py",
     "comics/routes.py",
     "closet/routes.py",
@@ -22,8 +25,8 @@ CLOCK_FILES = [
 # #1037: these read the day from `playthroughs.server_today()`. public.py keeps
 # `datetime.now(OWNER_TZ)` for the owner's calendar year, so it is checked for
 # the UTC day only.
-UTC_DAY_FILES = ["picker_routes.py", "journal_routes.py", "public.py"]
-NO_CONTENT_FILES = ["closet/today_routes.py", "shelf_lists.py"]
+UTC_DAY_FILES = ["shelf/picker_routes.py", "shelf/journal_routes.py", "public.py"]
+NO_CONTENT_FILES = ["closet/today_routes.py", "shelf/lists.py"]
 
 
 def _calls(path: str):

@@ -10,8 +10,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-import journal_routes
 from models import Item, ItemType, PlaySession
+from shelf import journal_routes as journal_routes
 
 pytestmark = pytest.mark.asyncio
 

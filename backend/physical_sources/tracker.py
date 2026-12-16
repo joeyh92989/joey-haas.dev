@@ -13,10 +13,10 @@ never by the file's `id`, which is a sort index and shifts.
 
 from __future__ import annotations
 
-from matching import normalize_title
 from physical_sources.base import EditionRow, HostThrottle, PhysicalSourceError
 from physical_sources.limits import SWITCH_2
 from physical_sources.parse import game_title, parse_loose_date
+from shelf.matching import normalize_title
 
 SOURCE = "switch2tracker"
 URL = (

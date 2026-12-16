@@ -12,7 +12,7 @@ For readable keywords, run `export_picker_fixture.py --coverage MIN`, which
 reads the live rows.
 
 Each line is `count  source  kind  value`. A tag carried by two or more items
-is a candidate for a FACET_MAP row (the curation rule in facets.py); copy the
+is a candidate for a FACET_MAP row (the curation rule in shelf/facets.py); copy the
 value exactly as printed.
 """
 
@@ -27,7 +27,7 @@ from typing import NamedTuple
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
 
-from facets import TAG_KINDS, coverage  # noqa: E402
+from shelf.facets import TAG_KINDS, coverage  # noqa: E402
 
 EXPORT = BACKEND / "tests" / "fixtures" / "picker_collection.json"
 

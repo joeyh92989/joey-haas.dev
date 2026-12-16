@@ -25,16 +25,16 @@ from functools import cache
 from itertools import combinations
 from statistics import mean
 
-from facets import FACET_MAP, facet_for, facet_label, facets_of
+from shelf.facets import FACET_MAP, facet_for, facet_label, facets_of
 
 # The item dataclasses and size bands live in picker_items, a leaf module, so
 # taste.py and strategies.py can import them while picker imports those two.
-from picker_items import (
+from shelf.picker_items import (
     SIZE_BANDS,
     PickerEvent,
     PickerItem,
 )
-from picker_items import (
+from shelf.picker_items import (
     PlayRecord as PlayRecord,
 )
 from strategies import ADMIN, PUBLIC, Strategy, strategy_for

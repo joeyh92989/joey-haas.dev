@@ -38,12 +38,12 @@ from next_list import (
     sections,
 )
 from next_load import row_of, taste_sparing_owned
-from picker import JUST_FINISHED_WINDOW
-from picker_items import PickerItem
-from picker_routes import to_picker_item
 from public_comics import PublicComicIssue, _publisher, comic_weeks
 from public_next_inputs import load_public_next_inputs
 from public_picks import PublicPick, PublicSets, build_public_sets
+from shelf.picker import JUST_FINISHED_WINDOW
+from shelf.picker_items import PickerItem
+from shelf.picker_routes import to_picker_item
 from sources.igdb import IGDB_URL_PREFIX
 from strategies import strategy_for
 

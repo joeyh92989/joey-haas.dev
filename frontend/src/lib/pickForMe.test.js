@@ -25,7 +25,7 @@ function bandKeys() {
 }
 
 describe('pickForMeKey', () => {
-  it('builds exactly the keys backend/picker.py precomputes', () => {
+  it('builds exactly the keys backend/shelf/picker.py precomputes', () => {
     expect(new Set(bandKeys())).toEqual(new Set(KEYS))
     expect(KEYS).toHaveLength(88)
   })

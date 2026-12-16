@@ -2,7 +2,7 @@
  * How big a pick is: a game from IGDB's "normally" hours to finish it, a
  * comic from the issues left, a movie from its runtime.
  *
- * Upper bounds in hours, mirroring SIZE_BANDS in backend/picker_items.py (a
+ * Upper bounds in hours, mirroring SIZE_BANDS in backend/shelf/picker_items.py (a
  * game of exactly six hours is Short, one of exactly fifteen is Medium). Keep
  * the two in step: the Size filter, the pill and the daily puzzle's Size
  * column all read this table.

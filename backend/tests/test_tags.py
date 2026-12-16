@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import tags
-from facets import FACET_MAP
+from shelf.facets import FACET_MAP
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 

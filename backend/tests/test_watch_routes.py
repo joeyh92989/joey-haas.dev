@@ -12,9 +12,9 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import delete, func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-import playthroughs
 from config import Config
 from models import Item, ItemStatus, ItemType, Watch, WatchTitle
+from shelf import playthroughs as playthroughs
 from sources.base import SourceError, SourceNotConfigured
 from sources.tmdb import SHORT_REASON, TmdbSource
 from watch_routes import create_watch_router
@@ -427,7 +427,7 @@ async def test_a_film_log_finish_and_the_item_status_route_do_not_deadlock(
     sessionmaker_for_test,
 ):
     """Both take the item lock, then the title lock, so they serialise."""
-    from items import create_items_router
+    from shelf import items_routes
 
     for _ in range(5):
         async with sessionmaker_for_test() as session:
@@ -443,7 +443,8 @@ async def test_a_film_log_finish_and_the_item_status_route_do_not_deadlock(
             item_id = item.id
         app = FastAPI()
         app.include_router(create_watch_router(sessionmaker_for_test, {}))
-        app.include_router(create_items_router(sessionmaker_for_test))
+        app.state.session_factory = sessionmaker_for_test
+        items_routes.install(app, items_routes.ItemsDeps())
 
         @app.middleware("http")
         async def _sign_in(request, call_next):

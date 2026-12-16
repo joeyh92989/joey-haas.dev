@@ -25,11 +25,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import playthroughs
 import watch_log
 from core.auth import require_admin
 from core.deps import make_get_session
 from models import Item, ItemType, Watch, WatchTitle
+from shelf import playthroughs as playthroughs
 from sources.base import SourceAdapter, SourceError, SourceNotConfigured
 from sources.tmdb import SHORT_REASON
 

@@ -11,7 +11,6 @@ from typing import Any
 
 from formats import FORMAT_LABELS
 from intake.kinds import FieldSpec, Kind, register, select
-from items import ItemIn
 from models import (
     ComicShelfFormat,
     IntakeArea,
@@ -20,6 +19,7 @@ from models import (
     OwnedFormat,
 )
 from models import ItemType as T
+from shelf.schemas import ItemIn
 from sources.igdb import PLATFORM_NAMES
 
 # What a chosen match carries onto the row.

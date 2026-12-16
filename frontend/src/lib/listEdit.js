@@ -3,7 +3,7 @@
  * games can still be added, and the body `PUT /api/lists/{id}/entries` takes.
  */
 
-/** The longest note the API takes (`MAX_NOTE` in backend/shelf_lists.py). */
+/** The longest note the API takes (`MAX_NOTE` in backend/shelf/lists.py). */
 export const NOTE_MAX = 200
 
 /** The most search hits shown at once. */

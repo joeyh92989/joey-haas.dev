@@ -9,7 +9,6 @@ import pytest
 from physical_support import FakeIgdb
 from sqlalchemy import func, select
 
-from matching import normalize_title
 from models import (
     CatalogueGame,
     CatalogueMatch,
@@ -27,6 +26,7 @@ from physical_sources.switch1_ingest import (
     load_switch_titles,
     release_listed_ignores,
 )
+from shelf.matching import normalize_title
 from sources.base import SourceError, SourceRateLimited
 
 pytestmark = pytest.mark.asyncio

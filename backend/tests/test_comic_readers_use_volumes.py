@@ -15,7 +15,7 @@ from models import (
     ItemType,
     OwnedFormat,
 )
-from picker_routes import to_picker_item
+from shelf.picker_routes import to_picker_item
 from tests.test_comics_routes import VOLUME, FakeComicVine
 from tests.test_comics_routes import client_for as comics_client_for
 from tests.test_intake_commit import S, _commit, _match

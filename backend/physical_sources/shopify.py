@@ -18,7 +18,6 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote
 
-from matching import normalize_title
 from physical_sources.base import (
     HostThrottle,
     PhysicalSourceError,
@@ -43,6 +42,7 @@ from physical_sources.parse import (
     strip_title,
 )
 from physical_sources.stores import StoreConfig, admits, resolve_platform
+from shelf.matching import normalize_title
 
 logger = logging.getLogger(__name__)
 

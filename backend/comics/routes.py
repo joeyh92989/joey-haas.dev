@@ -103,9 +103,9 @@ from models import (
     OwnedFormat,
 )
 from physical_sources.catalogue import finish_run, run_failed, start_run
-from playthroughs import apply_status
 from public_comics import comic_detail, owned_volumes_of
 from public_issues import _line_order, wall_of
+from shelf.playthroughs import apply_status
 from sources.base import SourceError
 from sources.cv_text import paragraphs
 from sources.registry import adapter_for
@@ -170,7 +170,7 @@ async def got_issues(
     }
     if item.owned_format == OwnedFormat.NONE:
         body.update(owned_format=OwnedFormat.PHYSICAL)
-        # Through playthroughs.py, the one writer of status (a no-op for
+        # Through shelf/playthroughs.py, the one writer of status (a no-op for
         # the usual Want, already in the backlog).
         await apply_status(session, item, ItemStatus.BACKLOG, today)
     for field, value in _copy_fields(body, item).items():

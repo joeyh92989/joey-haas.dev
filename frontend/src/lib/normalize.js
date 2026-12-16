@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * Search normalization, the browser's copy of `normalize_title` in
- * backend/matching.py: case-folded, accent-folded (NFKD, combining marks
+ * backend/shelf/matching.py: case-folded, accent-folded (NFKD, combining marks
  * dropped, so "Pokémon" is "pokemon" and "²" is "2"), every run of
  * anything but letters and digits to one space, trimmed. Keep the two in
  * step; a query and an index entry only meet if both sides fold alike.

@@ -22,8 +22,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from comics import routes as comics_routes
 from comics.routes import create_comics_router
 from config import Config
-from items import create_items_router
 from models import Item, ItemStatus, ItemType, OwnedFormat
+from shelf import items_routes
 from sources.base import SourceAdapter, SourceError, SourceResult
 from sources.comicvine import ComicVineSource
 from tests.transaction_guard_support import check_no_open_transaction
@@ -113,7 +113,8 @@ async def client_for(factory, source: FakeComicVine, lock=None):
     app = FastAPI()
     registry: dict[ItemType, SourceAdapter] = {ItemType.COMIC: source}
     app.include_router(create_comics_router(factory, registry, lock))
-    app.include_router(create_items_router(factory, registry))
+    app.state.session_factory = factory
+    items_routes.install(app, items_routes.ItemsDeps(registry=registry))
 
     @app.middleware("http")
     async def _sign_in(request, call_next):

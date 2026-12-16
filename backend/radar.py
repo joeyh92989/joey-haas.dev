@@ -15,7 +15,7 @@ from datetime import date, timedelta
 
 from physical_sources.collapse import Candidate, StoreLine
 from physical_sources.release_rules import is_upcoming
-from picker import (
+from shelf.picker import (
     PickerItem,
     _named,
     affinity,

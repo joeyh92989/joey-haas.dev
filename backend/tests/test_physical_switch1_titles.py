@@ -4,7 +4,6 @@ import json
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from matching import normalize_title
 from physical_sources.base import EditionRow
 from physical_sources.switch1_titles import (
     PAGE,
@@ -14,6 +13,7 @@ from physical_sources.switch1_titles import (
     parse_titles,
     sheet_years,
 )
+from shelf.matching import normalize_title
 
 IGDB = Path(__file__).parent / "fixtures" / "physical" / "igdb"
 

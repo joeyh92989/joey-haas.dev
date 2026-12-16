@@ -27,10 +27,10 @@ from closet.today_routes import create_closet_today_router
 from comics.routes import create_comics_router
 from core.auth import JOB_ROUTES, _job_token_route, require_admin
 from intake.routes import create_intake_router
-from items import create_items_router
 from physical_routes import create_physical_router
-from picker_routes import create_picker_router
 from recommendations_routes import create_recommendations_router
+from shelf import items_routes
+from shelf import picker_routes as picker_routes
 from tests.no_database import NO_DATABASE
 from tests.test_intake_budget import _config
 from weather_routes import create_weather_router
@@ -105,8 +105,9 @@ def _real_app() -> FastAPI:
     app = FastAPI()
     app.state.job_token = TOKEN
     lock = asyncio.Lock()
-    app.include_router(create_items_router(NO_DATABASE, {}))
-    app.include_router(create_picker_router(NO_DATABASE))
+    app.state.session_factory = NO_DATABASE
+    items_routes.install(app, items_routes.ItemsDeps(registry={}))
+    app.include_router(picker_routes.router)
     app.include_router(
         create_physical_router(NO_DATABASE, {}, lambda: None, None, lock=lock)
     )
@@ -141,8 +142,9 @@ async def test_the_whitelist_is_exactly_the_nightly_routes():
 async def test_every_whitelisted_route_exists_on_the_real_routers():
     app = FastAPI()
     lock = asyncio.Lock()
-    app.include_router(create_items_router(NO_DATABASE, {}))
-    app.include_router(create_picker_router(NO_DATABASE))
+    app.state.session_factory = NO_DATABASE
+    items_routes.install(app, items_routes.ItemsDeps(registry={}))
+    app.include_router(picker_routes.router)
     app.include_router(
         create_physical_router(NO_DATABASE, {}, lambda: None, None, lock=lock)
     )

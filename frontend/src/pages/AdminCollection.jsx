@@ -103,7 +103,7 @@ const TAG_LIMITS = { play_style: 8 }
 const VIEWS = ['shelf', 'list']
 const SIZES = ['comfortable', 'compact']
 
-/** The favourites row's size; the API refuses a fifth (see items.py). */
+/** The favourites row's size; the API refuses a fifth (see shelf/commit.py). */
 const FAVORITES_LIMIT = 4
 const FAVORITES_FULL = `You already have ${FAVORITES_LIMIT} favorites. Remove one first.`
 

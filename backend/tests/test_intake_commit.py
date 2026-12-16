@@ -9,7 +9,6 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import delete, func, select
 
-import items
 from intake.commit import (
     NOTHING_TO_ADD,
     PHOTOS_STILL_WAITING,
@@ -33,6 +32,7 @@ from models import (
     ItemType,
     Playthrough,
 )
+from shelf import commit as shelf_commit
 from tests.test_intake_kinds import client_for
 from tests.test_items_bulk import client_for as items_client_for
 from tests.volume_seed import seed_volumes
@@ -606,7 +606,7 @@ async def test_a_sitting_with_only_unread_photos_is_409_and_keeps_them(
 
 @pytest.mark.asyncio
 async def test_rows_go_in_chunks(sessionmaker_for_test, monkeypatch):
-    monkeypatch.setattr(items, "BULK_CHUNK", 2)
+    monkeypatch.setattr(shelf_commit, "BULK_CHUNK", 2)
     entries = [("game", S.EXACT, {}, _match(n)) for n in range(5)]
     sitting_id = await _seed(sessionmaker_for_test, entries=entries)
     async with client_for(sessionmaker_for_test) as client:

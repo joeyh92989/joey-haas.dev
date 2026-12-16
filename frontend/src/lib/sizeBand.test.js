@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SIZE_LABELS, sizeBand, sizeLabel } from './sizeBand.js'
 
 describe('sizeBand', () => {
-  // The same edges test_picker.py pins for backend/picker.py.
+  // The same edges test_picker.py pins for backend/shelf/picker.py.
   it.each([
     [2, 0, 'Short'],
     [6, 0, 'Short'],

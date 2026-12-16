@@ -6,8 +6,15 @@ from pathlib import Path
 
 import pytest
 
-import facets
-from facets import FACET_MAP, coverage, facets_of, is_form, snapshot_tags, specificity
+from shelf import facets as facets
+from shelf.facets import (
+    FACET_MAP,
+    coverage,
+    facets_of,
+    is_form,
+    snapshot_tags,
+    specificity,
+)
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 IGDB_KINDS = ("genres", "themes", "keywords", "game_modes", "player_perspectives")
