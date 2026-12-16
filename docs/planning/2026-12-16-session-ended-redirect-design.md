@@ -1,8 +1,9 @@
 ---
 type: design
-status: active
+status: done
 issue: 1191
 epic: 962
+pr: 1193
 kind: fix
 mode: auto
 ---
