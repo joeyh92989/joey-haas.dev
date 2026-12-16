@@ -1,6 +1,6 @@
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ADMIN_KEYS } from '../lib/adminQueries.js'
-import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import CheckStep from '../components/intake/CheckStep.jsx'
@@ -139,7 +139,7 @@ function AdminSitting() {
       ...old,
       entries: old.entries.map((e) => (e.id === entry.id ? entry : e)),
     }))
-    queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
+    void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
   }
 
   /** Clothes · Check removed a piece: its entry, and its photo with it. */
@@ -161,7 +161,7 @@ function AdminSitting() {
       photos: old.photos.filter((photo) => photo.id !== photoId),
       entries: old.entries.filter((entry) => entry.photo_id !== photoId),
     }))
-    queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
+    void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
   }
 
   async function commit() {
@@ -201,7 +201,7 @@ function AdminSitting() {
         return
       }
       setAnswer(await response.json())
-      await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
+      void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
       goTo('done')
     } catch {
       setCommitError('The server did not answer; try again.')

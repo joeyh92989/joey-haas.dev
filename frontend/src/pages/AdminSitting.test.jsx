@@ -289,6 +289,56 @@ describe('AdminSitting', () => {
     expect(screen.queryByText(/exact matches are a grid/)).toBeNull()
   })
 
+  it('has the Add badge follow an entry changed on Check (#1080)', async () => {
+    const user = userEvent.setup()
+    const saga = candidate(3, 'Saga', 2012)
+    fakeIntakeApi({
+      sittings: [
+        longbox({
+          step: 'check',
+          entries: [
+            entry('e1', 'probable', {
+              photo_id: 'p1',
+              payload: { detected_title: 'SAGA' },
+              candidates: [saga],
+              chosen: saga,
+            }),
+          ],
+        }),
+      ],
+    })
+    let toConfirm = 1
+    serveCounts({
+      '/api/intake/counts': () => ({ shelf: toConfirm, closet: 0 }),
+    })
+    renderWithAdminClient(
+      <MemoryRouter initialEntries={['/admin/collection/add/s1']}>
+        <Routes>
+          <Route
+            element={
+              <CountsProbe
+                queryKey={ADMIN_KEYS.intakeCounts}
+                pick={(body) => body.shelf}
+                label="Add badge"
+              />
+            }
+          >
+            <Route
+              path="/admin/collection/add/:sittingId"
+              element={<AdminSitting />}
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    const badge = await screen.findByLabelText('Add badge')
+    await waitFor(() => expect(badge).toHaveTextContent('1'))
+    await screen.findByRole('radiogroup', { name: 'Which one is it?' })
+    toConfirm = 0
+    await user.click(screen.getByRole('button', { name: 'Yes, this one' }))
+    await waitFor(() => expect(badge).toHaveTextContent('0'))
+  })
+
   it('has the Add badge follow a photo removed from Shoot (#1080)', async () => {
     const user = userEvent.setup()
     fakeIntakeApi({ sittings: [longbox({ step: 'shoot' })] })

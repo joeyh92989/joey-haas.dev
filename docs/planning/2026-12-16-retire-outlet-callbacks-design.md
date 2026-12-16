@@ -47,6 +47,16 @@ names in `frontend/src`.
 
 Admin query chunk gzip (the `check-entry-chunk` guard) before and after. Before: 9,466 (budget 12,288).
 
+## Decisions
+
+- Closet and Review invalidate `closetCounts` only when the figure they read
+  differs from the cached counts. This avoids a second counts read on a plain
+  visit. An empty cache means the layout's own read is in flight, so there is
+  nothing to correct.
+- Badge invalidations are not awaited ahead of navigation: a slow counts read
+  would hold the user on the page after a successful write. The `items`
+  invalidations stay awaited.
+
 ## Out of scope
 
 The other Frontend arch stories (#1081 and later), backend.

@@ -652,8 +652,8 @@ the phone and finish at the desk.
   ownConflicts: true })`, which reads the `detail` instead of the catalogue
   lock wording.
 - The Add pages' badges are the entries left to check or confirm, `check`
-  and `probable` (`GET /api/intake/counts`), loaded by `AdminLayout` and refreshed by a sitting
-  through `refreshIntakeCounts`.
+  and `probable` (`GET /api/intake/counts`), loaded by `AdminLayout` and refreshed when a sitting
+  invalidates the matching query key.
 
 ### Admin copy scan
 

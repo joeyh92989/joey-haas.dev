@@ -1,6 +1,6 @@
+import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ADMIN_KEYS } from '../lib/adminQueries.js'
-import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import KindTile from '../components/intake/KindTile.jsx'
@@ -88,7 +88,7 @@ export default function AdminAdd() {
         return
       }
       setSittings((old) => old.filter((s) => s.id !== sitting.id))
-      await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
+      void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
     } catch {
       setError('The server did not answer; try again.')
     }

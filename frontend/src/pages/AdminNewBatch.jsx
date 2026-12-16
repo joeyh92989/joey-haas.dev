@@ -1,6 +1,6 @@
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ADMIN_KEYS } from '../lib/adminQueries.js'
-import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import LoadState from '../components/LoadState.jsx'
@@ -97,7 +97,7 @@ export default function AdminNewBatch() {
       }
       const created = await response.json()
       stashFiles(created.id, accepted)
-      await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
+      void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
       navigate(`${addPath(area)}/${created.id}`, { replace: true })
     } catch {
       setError('The server did not answer; try again.')

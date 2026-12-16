@@ -1,6 +1,6 @@
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ADMIN_KEYS } from '../../lib/adminQueries.js'
-import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { adminCopy } from '../../content/adminCopy.js'
 import { isbnIntake } from '../../content/isbnIntake.js'
@@ -229,7 +229,7 @@ export default function AddSection({ area, onAdded, children }) {
       return false
     }
     setSittings((old) => old.filter((s) => s.id !== sitting.id))
-    await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
+    void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
     return true
   }
 
@@ -386,7 +386,7 @@ export default function AddSection({ area, onAdded, children }) {
         })
         return
       }
-      await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
+      void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
       navigate(`${addPath(area)}/${sittingId}`)
     } catch {
       setError(NO_ANSWER)
@@ -435,7 +435,7 @@ export default function AddSection({ area, onAdded, children }) {
       }
       setLinksOpen(false)
       setLinksText('')
-      await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
+      void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
       navigate(`${addPath(area)}/${sittingId}`)
     } catch {
       setError(NO_ANSWER)

@@ -790,6 +790,24 @@ describe('AddSection in the Closet', () => {
       })
     })
 
+    it('has the Add badge follow a sitting started from links (#1080)', async () => {
+      const user = userEvent.setup()
+      fakeIntakeApi()
+      let unfinished = 0
+      serveCounts({
+        '/api/intake/counts': () => ({ shelf: 0, closet: unfinished }),
+      })
+      renderBadged('closet', 'closet')
+      const badge = await screen.findByLabelText('Add badge')
+      await waitFor(() => expect(badge).toHaveTextContent('0'))
+      const box = await open(user)
+      await user.type(box, 'https://a.test/products/x')
+      unfinished = 1
+      await user.click(screen.getByRole('button', { name: 'Read the links' }))
+      await screen.findByTestId('where')
+      await waitFor(() => expect(badge).toHaveTextContent('1'))
+    })
+
     it('reads a link typed into the bar as one pasted link', async () => {
       const user = userEvent.setup()
       const api = fakeIntakeApi()
