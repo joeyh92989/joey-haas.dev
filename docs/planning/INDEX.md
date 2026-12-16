@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-16 | [Backend arch: DI convention on the closet review router (#1107)](2026-12-16-review-router-di-design.md) | design | active | #1107 | #961 |
 | 2026-12-14 | [Closet: backfill and undo a past wear (#833, epic #808)](2026-12-14-closet-wore-backfill-plan.md) | plan | active | #833 | #808 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
@@ -165,6 +164,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-16 | [Backend arch: pure ASGI middleware (#1105)](2026-12-16-asgi-middleware-design.md) | design | done | #1105 | #961 |
+| 2026-12-16 | [Backend arch: DI convention on the closet review router (#1107)](2026-12-16-review-router-di-design.md) | design | done | #1107 | #961 |
 | 2026-12-15 | [Backend arch: core/auth.py and the shared item helpers (#1101)](2026-12-15-core-auth-design.md) | design | done | #1101 | #961 |
 | 2026-12-15 | [Backend arch: shared session, lock, settings and clock primitives (#1103)](2026-12-15-core-deps-design.md) | design | done | #1103 | #961 |
 | 2026-12-15 | [Backend arch: core/ model base and shared column types (#1102)](2026-12-15-core-model-base-design.md) | design | done | #1102 | #961 |

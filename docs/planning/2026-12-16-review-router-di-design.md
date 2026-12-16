@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1107
 epic: 961
 kind: refactor
 mode: auto
+pr: 1180
 ---
 
 # Backend arch: DI convention on the closet review router (#1107)

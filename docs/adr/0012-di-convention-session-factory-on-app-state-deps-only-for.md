@@ -19,7 +19,7 @@ Every router was a closure over its session factory, provider factory and lock. 
 `session_factory` lives on `app.state` once, read by `core.deps.get_session` and `get_session_factory`. A router that has extras (provider factory, lock, clock, per-app caches) defines a `Deps` dataclass with those fields only, a `get_deps` dependency, a module-level `router`, and `install(app, deps)` that sets `app.state.<name>` and includes the router; it is called once per app. `core.deps.state_of(request, name, installer)` is the single helper that reads `request.app.state`, and a missing attribute raises a `RuntimeError` naming the `install` call. Session-only routers use `get_session` with no `Deps`. Stateless factories stay as they are. Tests build an app, set `app.state.session_factory`, and call `install`.
 
 ## Gives up
-Every test app must set `app.state.session_factory` (one line per app). `app.state` is untyped, so `state_of` and its error message stand in for static checks. Lifting a closure reindents the whole body (1,024 raw diff lines for a 668-line file, 162 with `git diff -w`), so lift PRs are read with `-w`.
+Every test app must set `app.state.session_factory` (one line per app). `app.state` is untyped, so `state_of` and its error message stand in for static checks. Lifting a closure reindents the whole body (this PR: about 1,050 raw diff lines for a 663-line file, 439 with `git diff -w`), so lift PRs are read with `-w`.
 
 ## Hard to undo
 Later routers (stories 11 to 19) copy this shape and their tests set `app.state.session_factory`; changing the convention afterwards touches every converted router and test app.
