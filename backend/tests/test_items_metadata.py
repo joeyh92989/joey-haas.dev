@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
-from items import create_items_router
+import items
 from models import Item, ItemStatus, ItemType
 from sources.base import SourceDetail, SourceError, SourceNotConfigured, SourceResult
 from tests.transaction_guard_support import check_no_open_transaction
@@ -63,7 +63,8 @@ class StubSource:
 @asynccontextmanager
 async def client_for(factory, registry, signed_in: bool = True):
     app = FastAPI()
-    app.include_router(create_items_router(factory, registry))
+    app.state.session_factory = factory
+    items.install(app, items.ItemsDeps(registry=registry))
 
     if signed_in:
 

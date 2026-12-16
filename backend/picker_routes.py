@@ -17,14 +17,14 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import playthroughs
 from comics.domain import held_ranges, owned_set, read_state
 from comics.store import load_holds_many
 from continuing import ContinuingCard, build_continuing
 from core.auth import require_admin
-from core.deps import make_get_session
+from core.deps import get_session
 from facets import snapshot_tags
 from models import Item, ItemStatus, ItemType, OwnedFormat, PickAction, PickEvent
 from picker import PickerEvent, PickerItem, PickRequest, PlayRecord, recommend
@@ -251,206 +251,203 @@ async def open_run_details(
     return details
 
 
-def create_picker_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter:
-    """Builds the Play Next routes; admin only, like everything that writes."""
-    router = APIRouter(
-        prefix="/api/picker",
-        tags=["picker"],
-        dependencies=[Depends(require_admin)],
+router = APIRouter(
+    prefix="/api/picker",
+    tags=["picker"],
+    dependencies=[Depends(require_admin)],
+)
+
+
+def _today_midnight() -> datetime:
+    return datetime.combine(playthroughs.server_today(), time.min, tzinfo=UTC)
+
+
+@router.post("/next", response_model=PickNextOut)
+async def pick_next(
+    payload: PickNextIn,
+    session: AsyncSession = Depends(get_session),
+) -> PickNextOut:
+    """Three named picks, recorded as shown.
+
+    No candidates is an answer, not an error: the page offers to drop the
+    moods instead.
+    """
+    now = datetime.now(UTC)
+    rows = list((await session.execute(select(Item))).scalars())
+    open_runs = await open_run_details(session, rows)
+    plays = await load_play_records(session, [row.id for row in rows])
+    holds = await load_holds_many(
+        session, [row.id for row in rows if row.type == ItemType.COMIC]
+    )
+    # "never" is permanent, so it is loaded whatever its age; every other
+    # rule looks back a month at most.
+    event_rows = (
+        await session.execute(
+            select(PickEvent).where(
+                or_(
+                    PickEvent.action == PickAction.NEVER,
+                    PickEvent.created_at >= now - EVENT_WINDOW,
+                )
+            )
+        )
+    ).scalars()
+    events = [
+        PickerEvent(
+            item_id=str(event.item_id),
+            action=event.action.value,
+            created_at=event.created_at,
+        )
+        for event in event_rows
+    ]
+    request = PickRequest(
+        type=payload.type,
+        size=payload.size,
+        moods=tuple(payload.moods),
+        platforms=tuple(payload.platforms),
+        exclude=tuple(str(item_id) for item_id in payload.exclude),
+    )
+    result = recommend(
+        [
+            to_picker_item(
+                row,
+                *open_runs.get(row.id, (None, 0, None)),
+                play=plays.get(row.id),
+                held=held_ranges(holds.get(row.id)),
+            )
+            for row in rows
+        ],
+        events,
+        request,
+        now,
+        random.Random(),
     )
 
-    get_session = make_get_session(factory)
-
-    def _today_midnight() -> datetime:
-        return datetime.combine(playthroughs.server_today(), time.min, tzinfo=UTC)
-
-    @router.post("/next", response_model=PickNextOut)
-    async def pick_next(
-        payload: PickNextIn,
-        session: AsyncSession = Depends(get_session),
-    ) -> PickNextOut:
-        """Three named picks, recorded as shown.
-
-        No candidates is an answer, not an error: the page offers to drop the
-        moods instead.
-        """
-        now = datetime.now(UTC)
-        rows = list((await session.execute(select(Item))).scalars())
-        open_runs = await open_run_details(session, rows)
-        plays = await load_play_records(session, [row.id for row in rows])
-        holds = await load_holds_many(
-            session, [row.id for row in rows if row.type == ItemType.COMIC]
-        )
-        # "never" is permanent, so it is loaded whatever its age; every other
-        # rule looks back a month at most.
-        event_rows = (
-            await session.execute(
-                select(PickEvent).where(
-                    or_(
-                        PickEvent.action == PickAction.NEVER,
-                        PickEvent.created_at >= now - EVENT_WINDOW,
-                    )
-                )
-            )
-        ).scalars()
-        events = [
-            PickerEvent(
-                item_id=str(event.item_id),
-                action=event.action.value,
-                created_at=event.created_at,
-            )
-            for event in event_rows
-        ]
-        request = PickRequest(
-            type=payload.type,
-            size=payload.size,
-            moods=tuple(payload.moods),
-            platforms=tuple(payload.platforms),
-            exclude=tuple(str(item_id) for item_id in payload.exclude),
-        )
-        result = recommend(
-            [
-                to_picker_item(
-                    row,
-                    *open_runs.get(row.id, (None, 0, None)),
-                    play=plays.get(row.id),
-                    held=held_ranges(holds.get(row.id)),
-                )
-                for row in rows
-            ],
-            events,
-            request,
-            now,
-            random.Random(),
-        )
-
-        midnight = datetime.combine(now.date(), time.min, tzinfo=UTC)
-        shown_today = {
-            event.item_id
-            for event in events
-            if event.action == "shown" and event.created_at >= midnight
-        }
-        for pick in result.picks:
-            if pick.item.id not in shown_today:
-                session.add(
-                    PickEvent(
-                        item_id=uuid.UUID(pick.item.id),
-                        action=PickAction.SHOWN,
-                        slot=pick.slot,
-                    )
-                )
-        await session.commit()
-        logger.info(
-            "play next: %s picks from %s candidates",
-            len(result.picks),
-            result.candidate_count,
-        )
-
-        return PickNextOut(
-            picks=[
-                PickOut(
+    midnight = datetime.combine(now.date(), time.min, tzinfo=UTC)
+    shown_today = {
+        event.item_id
+        for event in events
+        if event.action == "shown" and event.created_at >= midnight
+    }
+    for pick in result.picks:
+        if pick.item.id not in shown_today:
+            session.add(
+                PickEvent(
+                    item_id=uuid.UUID(pick.item.id),
+                    action=PickAction.SHOWN,
                     slot=pick.slot,
-                    slot_label=pick.slot_label,
-                    score=pick.score,
-                    reasons=list(pick.reasons),
-                    item=PickItemOut(
-                        id=uuid.UUID(pick.item.id),
-                        title=pick.item.title,
-                        year=pick.item.year,
-                        cover_url=pick.item.cover_url,
-                        type=pick.item.type,
-                        platform=pick.item.platform,
-                        genres=list(pick.item.genres),
-                        time_to_beat_hours=pick.item.time_to_beat_hours,
-                    ),
                 )
-                for pick in result.picks
-            ],
-            candidate_count=result.candidate_count,
-            profile_size=result.profile_size,
-        )
-
-    # No body: a 204 answers with an empty Response.
-    @router.post("/events", status_code=204, response_model=None)
-    async def record_event(
-        payload: PickEventIn,
-        session: AsyncSession = Depends(get_session),
-    ) -> Response:
-        """Records "not tonight" (a week out) or "never suggest"."""
-        if await session.get(Item, payload.item_id) is None:
-            raise HTTPException(status_code=404, detail="Not found")
-        session.add(
-            PickEvent(item_id=payload.item_id, action=PickAction(payload.action))
-        )
-        await session.commit()
-        return Response(status_code=204)
-
-    # No body: a 204 answers with an empty Response.
-    @router.delete("/events/{item_id}/never", status_code=204, response_model=None)
-    async def restore(
-        item_id: uuid.UUID,
-        session: AsyncSession = Depends(get_session),
-    ) -> Response:
-        """Undoes "never suggest". Idempotent: restoring twice is fine."""
-        await session.execute(
-            delete(PickEvent).where(
-                PickEvent.item_id == item_id, PickEvent.action == PickAction.NEVER
             )
-        )
-        await session.commit()
-        return Response(status_code=204)
+    await session.commit()
+    logger.info(
+        "play next: %s picks from %s candidates",
+        len(result.picks),
+        result.candidate_count,
+    )
 
-    @router.get("/continuing", response_model=ContinuingOut)
-    async def continuing(
-        session: AsyncSession = Depends(get_session),
-    ) -> ContinuingOut:
-        """Every owned game being played, most recent session first: the
-        same builder as the public body, over private games too."""
-        rows = list(
-            (
-                await session.execute(
-                    select(Item).where(Item.status == ItemStatus.ACTIVE)
-                )
-            ).scalars()
-        )
-        cards = await build_continuing(session, rows, playthroughs.server_today())
-        return ContinuingOut(cards=cards)
-
-    @router.get("/skipped-today", response_model=SkippedTodayOut)
-    async def skipped_today(
-        session: AsyncSession = Depends(get_session),
-    ) -> SkippedTodayOut:
-        """The games answered "not tonight" since UTC midnight, for Tonight's
-        owner view to leave out until the snapshot catches up."""
-        item_ids = (
-            await session.execute(
-                select(PickEvent.item_id)
-                .where(
-                    PickEvent.action == PickAction.SKIPPED,
-                    PickEvent.created_at >= _today_midnight(),
-                )
-                .distinct()
-                .order_by(PickEvent.item_id)
+    return PickNextOut(
+        picks=[
+            PickOut(
+                slot=pick.slot,
+                slot_label=pick.slot_label,
+                score=pick.score,
+                reasons=list(pick.reasons),
+                item=PickItemOut(
+                    id=uuid.UUID(pick.item.id),
+                    title=pick.item.title,
+                    year=pick.item.year,
+                    cover_url=pick.item.cover_url,
+                    type=pick.item.type,
+                    platform=pick.item.platform,
+                    genres=list(pick.item.genres),
+                    time_to_beat_hours=pick.item.time_to_beat_hours,
+                ),
             )
+            for pick in result.picks
+        ],
+        candidate_count=result.candidate_count,
+        profile_size=result.profile_size,
+    )
+
+
+# No body: a 204 answers with an empty Response.
+@router.post("/events", status_code=204, response_model=None)
+async def record_event(
+    payload: PickEventIn,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Records "not tonight" (a week out) or "never suggest"."""
+    if await session.get(Item, payload.item_id) is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    session.add(PickEvent(item_id=payload.item_id, action=PickAction(payload.action)))
+    await session.commit()
+    return Response(status_code=204)
+
+
+# No body: a 204 answers with an empty Response.
+@router.delete("/events/{item_id}/never", status_code=204, response_model=None)
+async def restore(
+    item_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Undoes "never suggest". Idempotent: restoring twice is fine."""
+    await session.execute(
+        delete(PickEvent).where(
+            PickEvent.item_id == item_id, PickEvent.action == PickAction.NEVER
+        )
+    )
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.get("/continuing", response_model=ContinuingOut)
+async def continuing(
+    session: AsyncSession = Depends(get_session),
+) -> ContinuingOut:
+    """Every owned game being played, most recent session first: the
+    same builder as the public body, over private games too."""
+    rows = list(
+        (
+            await session.execute(select(Item).where(Item.status == ItemStatus.ACTIVE))
         ).scalars()
-        return SkippedTodayOut(item_ids=list(item_ids))
+    )
+    cards = await build_continuing(session, rows, playthroughs.server_today())
+    return ContinuingOut(cards=cards)
 
-    # No body: a 204 answers with an empty Response.
-    @router.delete("/events/{item_id}/skipped", status_code=204, response_model=None)
-    async def undo_skip(
-        item_id: uuid.UUID,
-        session: AsyncSession = Depends(get_session),
-    ) -> Response:
-        """Undoes today's "not tonight". Earlier skips stand, so an Undo never
-        reaches back past the day it was offered. Idempotent."""
+
+@router.get("/skipped-today", response_model=SkippedTodayOut)
+async def skipped_today(
+    session: AsyncSession = Depends(get_session),
+) -> SkippedTodayOut:
+    """The games answered "not tonight" since UTC midnight, for Tonight's
+    owner view to leave out until the snapshot catches up."""
+    item_ids = (
         await session.execute(
-            delete(PickEvent).where(
-                PickEvent.item_id == item_id,
+            select(PickEvent.item_id)
+            .where(
                 PickEvent.action == PickAction.SKIPPED,
                 PickEvent.created_at >= _today_midnight(),
             )
+            .distinct()
+            .order_by(PickEvent.item_id)
         )
-        await session.commit()
-        return Response(status_code=204)
+    ).scalars()
+    return SkippedTodayOut(item_ids=list(item_ids))
 
-    return router
+
+# No body: a 204 answers with an empty Response.
+@router.delete("/events/{item_id}/skipped", status_code=204, response_model=None)
+async def undo_skip(
+    item_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Undoes today's "not tonight". Earlier skips stand, so an Undo never
+    reaches back past the day it was offered. Idempotent."""
+    await session.execute(
+        delete(PickEvent).where(
+            PickEvent.item_id == item_id,
+            PickEvent.action == PickAction.SKIPPED,
+            PickEvent.created_at >= _today_midnight(),
+        )
+    )
+    await session.commit()
+    return Response(status_code=204)

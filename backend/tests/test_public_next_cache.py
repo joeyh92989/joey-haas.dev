@@ -19,8 +19,8 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.sessions import SessionMiddleware
 
+import items
 import public
-from items import create_items_router
 from models import (
     CatalogueRun,
     Item,
@@ -95,7 +95,8 @@ async def site_for(factory):
     admin routes whose writes must invalidate it, signed in."""
     app = FastAPI()
     app.include_router(public.create_public_router(factory))
-    app.include_router(create_items_router(factory))
+    app.state.session_factory = factory
+    items.install(app, items.ItemsDeps())
     app.include_router(
         create_recommendations_router(factory, {}, asyncio.Lock()),
     )

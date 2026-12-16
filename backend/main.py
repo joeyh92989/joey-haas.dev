@@ -16,7 +16,9 @@ from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
 import closet_insights_routes
+import items
 import journal_routes
+import picker_routes
 import shelf_lists
 import submissions_admin
 from analytics_routes import AnalyticsDeps, site_stats_router, track_router
@@ -39,11 +41,9 @@ from e2e_login import mount_e2e_login
 from http_pool import pool_lifespan
 from intake.budget import UsageRecorder
 from intake.routes import create_intake_router
-from items import create_items_router
 from llm import build_free_provider, build_judgement_provider, build_provider
 from physical_routes import create_physical_router
 from physical_sources.limits import REQUEST_TIMEOUT_SECONDS, USER_AGENT
-from picker_routes import create_picker_router
 from public import create_public_router
 from recommendations_routes import create_recommendations_router
 from schema_check import verify_schema_is_current
@@ -150,10 +150,8 @@ mount_e2e_login(app, config)
 # item (the public read names item pages while their item is public).
 analytics_deps = AnalyticsDeps(secret=config.session_secret)
 summary_cache = analytics_deps.cache
-app.include_router(
-    create_items_router(
-        session_factory, registry, on_visibility_change=summary_cache.clear
-    )
+items.install(
+    app, items.ItemsDeps(registry=registry, on_visibility_change=summary_cache.clear)
 )
 app.include_router(
     create_intake_router(
@@ -164,7 +162,7 @@ app.include_router(
     )
 )
 app.include_router(create_watch_router(session_factory, registry))
-app.include_router(create_picker_router(session_factory))
+app.include_router(picker_routes.router)
 app.include_router(journal_routes.router)
 app.include_router(shelf_lists.router)
 install_analytics(app, analytics_deps)

@@ -14,7 +14,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-from items import FAVORITES_LIMIT, create_items_router
+import items
+from items import FAVORITES_LIMIT
 from models import Item, ItemStatus, ItemType
 
 pytestmark = pytest.mark.asyncio
@@ -23,7 +24,8 @@ pytestmark = pytest.mark.asyncio
 @asynccontextmanager
 async def client_for(factory):
     app = FastAPI()
-    app.include_router(create_items_router(factory))
+    app.state.session_factory = factory
+    items.install(app, items.ItemsDeps())
 
     @app.middleware("http")
     async def _sign_in(request, call_next):

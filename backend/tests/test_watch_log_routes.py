@@ -12,8 +12,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
+import items
 import playthroughs
-from items import create_items_router
 from models import Item, ItemStatus, ItemType, Watch, WatchTitle
 
 pytestmark = pytest.mark.asyncio
@@ -29,7 +29,8 @@ def _frozen_today(monkeypatch):
 @asynccontextmanager
 async def client_for(factory):
     app = FastAPI()
-    app.include_router(create_items_router(factory))
+    app.state.session_factory = factory
+    items.install(app, items.ItemsDeps())
 
     @app.middleware("http")
     async def _sign_in(request, call_next):

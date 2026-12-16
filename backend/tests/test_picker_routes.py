@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.sessions import SessionMiddleware
 
+import picker_routes
 from continuing import ContinuingCard
 from models import (
     Item,
@@ -21,7 +22,6 @@ from models import (
     PickEvent,
     PlaySession,
 )
-from picker_routes import create_picker_router
 from playthroughs import apply_status
 
 pytestmark = pytest.mark.asyncio
@@ -30,7 +30,8 @@ pytestmark = pytest.mark.asyncio
 @asynccontextmanager
 async def client_for(factory, signed_in: bool = True):
     app = FastAPI()
-    app.include_router(create_picker_router(factory))
+    app.state.session_factory = factory
+    app.include_router(picker_routes.router)
 
     if signed_in:
 
