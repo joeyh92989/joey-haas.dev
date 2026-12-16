@@ -31,21 +31,21 @@ from closet_today_routes import create_closet_today_router
 from closet_trips_routes import create_closet_trips_router
 from comics_routes import create_comics_router
 from config import allowed_origins, configure_logging, load_config
+from core.middleware.errors import add_json_errors
+from core.middleware.origin_check import add_origin_check
+from core.middleware.public_cache import add_public_cache
 from db import create_engine_and_sessionmaker, engine_lifespan
 from e2e_login import mount_e2e_login
-from errors import add_json_errors
 from http_pool import pool_lifespan
 from intake.budget import UsageRecorder
 from intake.routes import create_intake_router
 from items import create_items_router
 from journal_routes import create_journal_router
 from llm import build_free_provider, build_judgement_provider, build_provider
-from origin_check import add_origin_check
 from physical_routes import create_physical_router
 from physical_sources.limits import REQUEST_TIMEOUT_SECONDS, USER_AGENT
 from picker_routes import create_picker_router
 from public import create_public_router
-from public_cache import add_public_cache
 from recommendations_routes import create_recommendations_router
 from schema_check import verify_schema_is_current
 from shelf_lists import create_shelf_lists_router
@@ -120,9 +120,9 @@ app.add_middleware(
 )
 
 # Inside CORS (added before it), so an unhandled error's 500 still carries
-# Access-Control-Allow-Origin and the SPA can read it (errors.py).
+# Access-Control-Allow-Origin and the SPA can read it (core/middleware/errors.py).
 add_json_errors(app)
-# Cache-Control and an ETag on the public reads (public_cache.py).
+# Cache-Control and an ETag on the public reads (core/middleware/public_cache.py).
 add_public_cache(app)
 # Inside CORS too: a state-changing request from a foreign browser origin is
 # refused, which SameSite=Lax alone does not do for *.joey-haas.dev.

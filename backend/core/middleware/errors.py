@@ -16,8 +16,55 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
+
+
+class JsonErrorsMiddleware:
+    """Pure ASGI catch-all: an unhandled exception becomes a JSON 500.
+
+    Only `http` scopes are handled; websocket and lifespan go straight on.
+
+    The 500 is sent only while no response has started. Once
+    `http.response.start` is out, a second start would be a protocol error, so
+    the error is logged and re-raised for the server to abort the connection.
+    The old `BaseHTTPMiddleware` version differed for a streaming body that
+    fails midway: its `try` covered only `call_next`, so a mid-body failure
+    bypassed it and reached ServerErrorMiddleware unlogged here. Now it is
+    logged here too (path only) and then re-raised, so the client still sees
+    a truncated body, never a second response."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        started = False
+
+        async def tracking_send(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, tracking_send)
+        except Exception:
+            # The path only: a query string is not logged anywhere here.
+            request = Request(scope)
+            logger.exception(
+                "unhandled error on %s %s", request.method, request.url.path
+            )
+            if started:
+                raise
+            response = JSONResponse(
+                status_code=500, content={"detail": "Internal Server Error"}
+            )
+            await response(scope, receive, send)
 
 
 def add_json_errors(app: FastAPI) -> None:
@@ -50,15 +97,4 @@ def add_json_errors(app: FastAPI) -> None:
         ]
         return JSONResponse({"detail": detail}, status_code=422)
 
-    @app.middleware("http")
-    async def json_errors(request: Request, call_next):
-        try:
-            return await call_next(request)
-        except Exception:
-            # The path only: a query string is not logged anywhere here.
-            logger.exception(
-                "unhandled error on %s %s", request.method, request.url.path
-            )
-            return JSONResponse(
-                status_code=500, content={"detail": "Internal Server Error"}
-            )
+    app.add_middleware(JsonErrorsMiddleware)

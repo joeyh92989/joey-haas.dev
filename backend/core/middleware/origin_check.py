@@ -21,6 +21,8 @@ import logging
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
@@ -34,18 +36,36 @@ def origin_allowed(method: str, origin: str | None, allowed: frozenset[str]) -> 
     return origin in allowed
 
 
+class OriginCheckMiddleware:
+    """Pure ASGI origin check. Only `http` scopes are judged: a websocket or
+    lifespan scope goes straight to the app, whatever Origin it carries."""
+
+    def __init__(self, app: ASGIApp, allowed: frozenset[str]) -> None:
+        self.app = app
+        self.allowed = allowed
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        origin = Headers(scope=scope).get("origin")
+        if origin_allowed(scope["method"], origin, self.allowed):
+            await self.app(scope, receive, send)
+            return
+        logger.warning(
+            "refused %s %s from origin %r",
+            scope["method"],
+            Request(scope).url.path,
+            origin,
+        )
+        response = JSONResponse(
+            status_code=403, content={"detail": "Origin not allowed"}
+        )
+        await response(scope, receive, send)
+
+
 def add_origin_check(app: FastAPI, origins: list[str]) -> None:
     """Registers the check. Call it before adding CORSMiddleware, so the
     refusal still carries CORS headers and reads as a 403, not a network
     error, to a page on an allowed origin that was misconfigured."""
-    allowed = frozenset(origins)
-
-    @app.middleware("http")
-    async def origin_check(request: Request, call_next):
-        origin = request.headers.get("origin")
-        if origin_allowed(request.method, origin, allowed):
-            return await call_next(request)
-        logger.warning(
-            "refused %s %s from origin %r", request.method, request.url.path, origin
-        )
-        return JSONResponse(status_code=403, content={"detail": "Origin not allowed"})
+    app.add_middleware(OriginCheckMiddleware, allowed=frozenset(origins))

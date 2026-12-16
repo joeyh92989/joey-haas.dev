@@ -4,7 +4,7 @@ import pytest
 from fastapi import FastAPI, Response
 from httpx2 import ASGITransport, AsyncClient
 
-from public_cache import CACHE_CONTROL, add_public_cache
+from core.middleware.public_cache import CACHE_CONTROL, add_public_cache
 
 
 def _app() -> FastAPI:

@@ -16,8 +16,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from auth import admin_identity
 from config import Config, ConfigError, load_config
 from core.auth import require_admin
+from core.middleware.origin_check import add_origin_check
 from e2e_login import create_e2e_login_router, mount_e2e_login
-from origin_check import add_origin_check
 from tests.test_config import COMPLETE
 
 LOCAL = {**COMPLETE, "FRONTEND_URL": "http://localhost:5173"}

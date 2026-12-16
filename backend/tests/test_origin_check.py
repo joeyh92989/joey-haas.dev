@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from httpx2 import ASGITransport, AsyncClient
 
-from origin_check import add_origin_check, origin_allowed
+from core.middleware.origin_check import add_origin_check, origin_allowed
 
 OURS = "https://joey-haas.dev"
 ALLOWED = frozenset({OURS})
