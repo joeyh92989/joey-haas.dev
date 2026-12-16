@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from public_support import install_public
+from public_support import install_public, patch_public
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -385,7 +385,6 @@ async def test_description_and_entries_are_capped(sessionmaker_for_test):
 async def test_empty_public_list_skips_the_run_and_played_queries(
     sessionmaker_for_test, monkeypatch
 ):
-    from public import routes as public_routes
 
     calls = []
 
@@ -393,8 +392,8 @@ async def test_empty_public_list_skips_the_run_and_played_queries(
         calls.append(args)
         raise AssertionError("no query for a list with no public entries")
 
-    monkeypatch.setattr(public_routes, "_run_dates", _boom)
-    monkeypatch.setattr(public_routes, "_last_played", _boom)
+    patch_public(monkeypatch, "_run_dates", _boom)
+    patch_public(monkeypatch, "_last_played", _boom)
     (hidden,) = await _items(sessionmaker_for_test, ("Hidden", False, None))
     async with client_for(sessionmaker_for_test) as client:
         await _list(client, [hidden], title="Quiet")

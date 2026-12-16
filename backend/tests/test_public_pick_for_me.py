@@ -154,8 +154,9 @@ async def test_the_table_is_cached_until_an_item_changes(
 ):
     """One build serves repeat reads; an items write rebuilds. The route
     reads the module global at call time, so patching it counts the builds."""
+    from public_support import patch_public
+
     from models import Item
-    from public import routes as public_routes
 
     calls = 0
 
@@ -164,7 +165,7 @@ async def test_the_table_is_cached_until_an_item_changes(
         calls += 1
         return await load_pick_for_me(session, now)
 
-    monkeypatch.setattr(public_routes, "load_pick_for_me", counting)
+    patch_public(monkeypatch, "load_pick_for_me", counting)
     game = _game("Celeste")
     await _add(sessionmaker_for_test, game)
     async with client_for(sessionmaker_for_test) as client:

@@ -4,10 +4,10 @@ and Radar's stored rows.
 Outputs, never inputs or state: tonight's games, the wanted list and what to
 look for in a store. Nothing here writes, generates or spends quota; it
 reads what the admin tools already stored. The models are allowlists, as in
-public/routes.py, and tests/test_public_outputs.py pins them. (The separate picks and
+public/schemas.py, and tests/test_public_outputs.py pins them. (The separate picks and
 radar endpoints were retired in favour of /api/public/next.)
 
-Registered on the public router (public/routes.py) rather than a router of its own,
+Registered on the public router (public/feeds.py) rather than a router of its own,
 so "the one unauthenticated router" stays one.
 """
 
@@ -414,7 +414,7 @@ async def load_public_next(session: AsyncSession, now: datetime) -> PublicNextOu
     comics = store.comics
     comic_held = store.comic_held
     wanted = sorted(
-        # Wanted is "no copy owned", as public/routes.py derives it.
+        # Wanted is "no copy owned", as public/shaping.py derives it.
         (
             item
             for item in [*data.public_games, *comics]

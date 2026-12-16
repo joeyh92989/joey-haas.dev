@@ -2,7 +2,7 @@
 
 One session is one day a game was played (models.PlaySession, migration
 0007). Minutes and a note are optional, and the note never leaves the admin:
-the public diary in public/routes.py carries the date, the game and the minutes.
+the public diary in public/collection.py carries the date, the game and the minutes.
 """
 
 from __future__ import annotations

@@ -15,7 +15,7 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from public_support import install_public
+from public_support import install_public, patch_public
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.sessions import SessionMiddleware
@@ -35,7 +35,6 @@ from models import (
     RecommendationStatus,
 )
 from physical_sources.stores import STORES
-from public import routes as public_routes
 from public.next_cache import PublicNextCache, next_fingerprint
 from public.outputs import load_public_next
 from recommendations_routes import create_recommendations_router
@@ -59,7 +58,7 @@ def clock(monkeypatch):
         def now(cls, tz=None):
             return frozen["now"].astimezone(tz) if tz else frozen["now"]
 
-    monkeypatch.setattr(public_routes, "datetime", FrozenDatetime)
+    patch_public(monkeypatch, "datetime", FrozenDatetime)
 
     def move_to(when: datetime) -> None:
         frozen["now"] = when
@@ -86,7 +85,7 @@ def build(monkeypatch) -> CountingBuild:
     """The route's builder, counted. The route reads the module global at
     call time, so patching it here counts every build the route asks for."""
     counting = CountingBuild()
-    monkeypatch.setattr(public_routes, "load_public_next", counting)
+    patch_public(monkeypatch, "load_public_next", counting)
     return counting
 
 

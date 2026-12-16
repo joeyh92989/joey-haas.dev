@@ -52,7 +52,7 @@ from public.comics import (
     volume_slots,
 )
 from public.issues import PublicIssuePage, PublicWall, also_in_rows, held_single
-from public.routes import PublicItemDetailOut
+from public.schemas import PublicItemDetailOut
 
 FIXTURES = Path(__file__).resolve().parents[2] / "frontend/e2e/fixtures"
 OUT = str(FIXTURES / "api") + "/"

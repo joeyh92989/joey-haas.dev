@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, time, timedelta
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from public_support import install_public
+from public_support import install_public, patch_public
 from sqlalchemy import select, update
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -34,7 +34,6 @@ from models import (
     StoreListing,
 )
 from physical_sources.stores import STORES
-from public import routes as public_routes
 from public.outputs import (
     PublicBestDayOut,
     PublicLastFinish,
@@ -90,7 +89,7 @@ def clock(monkeypatch):
         def now(cls, tz=None):
             return frozen["now"].astimezone(tz) if tz else frozen["now"]
 
-    monkeypatch.setattr(public_routes, "datetime", FrozenDatetime)
+    patch_public(monkeypatch, "datetime", FrozenDatetime)
     monkeypatch.setattr(playthroughs, "server_today", lambda: frozen["now"].date())
 
     def move_to(when: datetime) -> None:

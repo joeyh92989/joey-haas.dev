@@ -30,13 +30,19 @@ CLOCK_FILES = [
     *TODAY_FILES,
     "core/clocks.py",
 ]
-# #1037: these read the day from `playthroughs.server_today()`. public/routes.py keeps
-# `datetime.now(OWNER_TZ)` for the owner's calendar year, so it is checked for
+# #1037: these read the day from `playthroughs.server_today()`. public/collection.py
+# keeps `datetime.now(OWNER_TZ)` for the owner's calendar year, and public/feeds.py
+# `datetime.now(UTC)` as the cache's clock, so the public modules are checked for
 # the UTC day only.
 UTC_DAY_FILES = [
     "shelf/picker_routes.py",
     "shelf/journal_routes.py",
-    "public/routes.py",
+    "public/collection.py",
+    "public/feeds.py",
+    "public/comic_pages.py",
+    "public/item_detail.py",
+    "public/list_routes.py",
+    "public/shaping.py",
 ]
 NO_CONTENT_FILES = [*TODAY_FILES, "shelf/lists.py"]
 

@@ -1,0 +1,417 @@
+"""The helpers the public handlers share: snapshot allowlisting, run dates,
+the similar-items strip, and the item/detail shapers.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from dataclasses import field as dc_field
+from datetime import date
+
+from sqlalchemy import String, and_, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import item_slugs
+from comics.domain import VolumeHold
+from db import scalar_count
+from models import (
+    ComicVolume,
+    Item,
+    ItemStatus,
+    ItemType,
+    OwnedFormat,
+    PlaySession,
+    Playthrough,
+    PlaythroughOutcome,
+)
+from public.comics import (
+    comic_detail,
+    public_tags,
+)
+from public.lists import (
+    PublicItemList,
+)
+from public.schemas import (
+    PUBLIC_DETAIL_METADATA_FIELDS,
+    PUBLIC_METADATA_FIELDS,
+    SIMILAR_LIMIT,
+    SIMILAR_MIN_SHARED_GENRES,
+    SIMILAR_SOURCE,
+    PublicItemCard,
+    PublicItemDetailOut,
+    PublicItemOut,
+    PublicTimeToBeat,
+)
+from shelf import playthroughs
+
+
+def _string_list(value: object) -> list[str]:
+    """A snapshot list as strings, tolerating a missing or malformed value."""
+    if not isinstance(value, list):
+        return []
+    return [str(entry) for entry in value if entry]
+
+
+def _number(value: object) -> float | None:
+    # bool is an int subclass; a stray True is not a score.
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
+
+
+def _allowed_snapshot(item: Item, fields: tuple[str, ...]) -> dict:
+    """Only the named snapshot keys; everything else never leaves the row."""
+    raw = item.source_metadata or {}
+    return {key: raw.get(key) for key in fields}
+
+
+def _time_to_beat(snapshot: dict) -> PublicTimeToBeat | None:
+    raw = snapshot.get("time_to_beat")
+    if not isinstance(raw, dict):
+        return None
+    return PublicTimeToBeat(
+        hastily=_number(raw.get("hastily")),
+        normally=_number(raw.get("normally")),
+        completely=_number(raw.get("completely")),
+        count=raw.get("count") if isinstance(raw.get("count"), int) else None,
+    )
+
+
+@dataclass
+class _Runs:
+    """What the public pages read from one item's playthroughs."""
+
+    paused_on: date | None = None
+    finishes: list[date] = dc_field(default_factory=list)
+    # Run 1's start: the item page's "Started", never a replay's.
+    first_started: date | None = None
+    # The open run's start: "Playing since" on an active or paused game.
+    open_started: date | None = None
+
+
+RunDates = dict[uuid.UUID, _Runs]
+
+
+async def _run_dates(session: AsyncSession, *where) -> RunDates:
+    """Each item's run dates, for the items `where` selects.
+
+    One query joined on the item, one of the three a list read takes
+    (the rows, their run dates and their latest journal day).
+    """
+    rows = await session.execute(
+        select(
+            Playthrough.item_id,
+            Playthrough.number,
+            Playthrough.outcome,
+            Playthrough.started_on,
+            Playthrough.finished_on,
+            Playthrough.paused_on,
+        )
+        .join(Item, Item.id == Playthrough.item_id)
+        .where(*where)
+        .order_by(Playthrough.item_id, Playthrough.finished_on)
+    )
+    dates: RunDates = {}
+    for item_id, number, outcome, started_on, finished_on, paused_on in rows:
+        runs = dates.setdefault(item_id, _Runs())
+        if outcome == PlaythroughOutcome.FINISHED and finished_on is not None:
+            runs.finishes.append(finished_on)
+        if outcome is None:
+            runs.paused_on = paused_on
+            runs.open_started = started_on
+        if number == 1:
+            runs.first_started = started_on
+    return dates
+
+
+LastPlayed = dict[uuid.UUID, date]
+
+
+async def _last_played(session: AsyncSession, *where) -> LastPlayed:
+    """Each item's latest journal day, for the items `where` selects."""
+    rows = await session.execute(
+        select(PlaySession.item_id, func.max(PlaySession.played_on))
+        .join(Item, Item.id == PlaySession.item_id)
+        .where(*where)
+        .group_by(PlaySession.item_id)
+    )
+    return {item_id: played_on for item_id, played_on in rows}  # noqa: C416 -- a Result has keys(); dict(rows) would read it as a mapping
+
+
+def _list_fields(
+    item: Item, runs: RunDates | None = None, played: LastPlayed | None = None
+) -> dict:
+    """The publishable list fields, named one by one."""
+    item_runs = (runs or {}).get(item.id)
+    dates = item_runs or _Runs()
+    snapshot = _allowed_snapshot(item, PUBLIC_METADATA_FIELDS)
+    return {
+        "id": item.id,
+        "slug": item.slug,
+        "type": item.type,
+        "title": item.title,
+        "year": item.year,
+        "creator": item.creator,
+        "cover_url": item.cover_url,
+        "status": item.status,
+        "rating": item.rating,
+        "favorite": item.favorite,
+        "finished_at": item.finished_at,
+        "genres": _string_list(snapshot.get("genres")),
+        "tags": public_tags(item.tags),
+        "community_score": _number(snapshot.get("community_score")),
+        "platforms": _string_list(snapshot.get("platforms")),
+        "created_at": item.created_at,
+        # NULL is owned: the want list is only what was explicitly marked so.
+        "wanted": item.owned_format == OwnedFormat.NONE,
+        "release_date": item.release_date,
+        "platform": item.platform,
+        "physical_format": item.physical_format,
+        "disc_format": item.disc_format,
+        "completeness": item.completeness,
+        "time_to_beat_hours": _hours(_time_to_beat(snapshot)),
+        "pinned": item.pinned_at is not None,
+        "playing_since": _start_fields(item, item_runs)["playing_since"],
+        "paused_on": dates.paused_on if item.status == ItemStatus.PAUSED else None,
+        "finishes": dates.finishes,
+        "times_completed": item.times_completed,
+        "last_played_on": (played or {}).get(item.id),
+        "take": item.take,
+    }
+
+
+def _hours(time_to_beat: PublicTimeToBeat | None) -> int | None:
+    if time_to_beat is None or time_to_beat.normally is None:
+        return None
+    return round(time_to_beat.normally)
+
+
+def _to_public(
+    item: Item, runs: RunDates | None = None, played: LastPlayed | None = None
+) -> PublicItemOut:
+    """Maps a row onto the publishable fields, and only those."""
+    return PublicItemOut(**_list_fields(item, runs, played))
+
+
+def _similar_ids(item: Item | SimilarCandidate) -> set[str]:
+    """IGDB ids this item's snapshot links to, as external_id strings.
+
+    Snapshot ids are ints and external_id is a string column, so the
+    comparison has to happen on one side's terms.
+    """
+    if item.external_source != SIMILAR_SOURCE:
+        return set()
+    links = (item.source_metadata or {}).get("similar_games")
+    if not isinstance(links, list):
+        return set()
+    return {str(link) for link in links}
+
+
+def _is_linked(item: Item | SimilarCandidate, other: Item | SimilarCandidate) -> bool:
+    """True when either IGDB row lists the other in similar_games."""
+    if item.external_source != SIMILAR_SOURCE:
+        return False
+    if other.external_source != SIMILAR_SOURCE:
+        return False
+    return other.external_id in _similar_ids(item) or (
+        item.external_id in _similar_ids(other)
+    )
+
+
+@dataclass(frozen=True)
+class SimilarCandidate:
+    """A public item as the similar strip reads it: the card's fields, the
+    rating and title it sorts on, the link fields, and only the two snapshot
+    keys it matches on (`genres`, `similar_games`). Never the rest of
+    `source_metadata` (#1010)."""
+
+    id: uuid.UUID
+    slug: str | None
+    type: ItemType
+    title: str
+    cover_url: str | None
+    rating: int | None
+    external_source: str | None
+    external_id: str | None
+    source_metadata: dict
+
+
+async def _similar_candidates(
+    session: AsyncSession, item: Item
+) -> list[SimilarCandidate]:
+    """Every other public item, as a column projection: the strip needs a few
+    fields and two snapshot keys, so the snapshot is not read whole."""
+    metadata = Item.source_metadata
+    rows = await session.execute(
+        select(
+            Item.id,
+            Item.slug,
+            Item.type,
+            Item.title,
+            Item.cover_url,
+            Item.rating,
+            Item.external_source,
+            Item.external_id,
+            metadata["genres"],
+            metadata["similar_games"],
+        ).where(Item.is_public.is_(True), Item.id != item.id)
+    )
+    return [
+        SimilarCandidate(
+            *row[:8],
+            source_metadata={
+                key: value
+                for key, value in (("genres", row[8]), ("similar_games", row[9]))
+                if value is not None
+            },
+        )
+        for row in rows
+    ]
+
+
+def similar_in_collection(
+    item: Item, candidates: Sequence[SimilarCandidate | Item]
+) -> list[SimilarCandidate | Item]:
+    """Other public items linked to this one, or sharing two genres.
+
+    Pure over candidates already loaded (`SimilarCandidate`s from
+    `_similar_candidates`, or whole rows). Rating descending with unrated
+    last, then title; capped for the strip.
+    """
+    genres = set(_string_list((item.source_metadata or {}).get("genres")))
+    matches = []
+    for other in candidates:
+        if other.id == item.id:
+            continue
+        shared = genres & set(_string_list((other.source_metadata or {}).get("genres")))
+        if _is_linked(item, other) or len(shared) >= SIMILAR_MIN_SHARED_GENRES:
+            matches.append(other)
+    matches.sort(
+        key=lambda other: (
+            other.rating is None,
+            -(other.rating or 0),
+            other.title.casefold(),
+        )
+    )
+    return matches[:SIMILAR_LIMIT]
+
+
+def _start_fields(item: Item, dates: _Runs | None) -> dict:
+    """When the game was first started, and when the current run was.
+
+    `started_at` is run 1's start rather than the item column, which is the
+    earliest start of any run: with run 1 undated, that would be a replay's
+    date presented as the first. An item with no runs keeps its column.
+    """
+    in_play = item.status in (ItemStatus.ACTIVE, ItemStatus.PAUSED)
+    if dates is None:
+        started = item.started_at
+        return {"started_at": started, "playing_since": started if in_play else None}
+    return {
+        "started_at": dates.first_started,
+        "playing_since": dates.open_started if in_play else None,
+    }
+
+
+def _to_public_detail(
+    item: Item,
+    similar: Sequence[SimilarCandidate | Item],
+    today: date | None = None,
+    runs: RunDates | None = None,
+    played: LastPlayed | None = None,
+    read_marks: int | None = None,
+    owned_volumes: Sequence[ComicVolume] = (),
+    held: Sequence[dict] | None = None,
+    holds: Sequence[VolumeHold] | None = None,
+    shelf_number: int | None = None,
+    play_days: Sequence[date] = (),
+    lists: Sequence[PublicItemList] = (),
+) -> PublicItemDetailOut:
+    """Maps a row onto the item page's publishable fields, and only those."""
+    snapshot = _allowed_snapshot(item, PUBLIC_DETAIL_METADATA_FIELDS)
+    description = snapshot.get("description")
+    votes = snapshot.get("community_votes")
+    fields = _list_fields(item, runs, played)
+    comic = (
+        comic_detail(
+            item,
+            today or playthroughs.server_today(),
+            read_marks,
+            owned_volumes=owned_volumes,
+            held=held,
+            holds=holds,
+        )
+        if item.type == ItemType.COMIC
+        else None
+    )
+    if comic is not None:
+        # The marks decide what a comic's status reads as (#277).
+        fields["status"] = comic.status
+    return PublicItemDetailOut(
+        **fields,
+        description=description if isinstance(description, str) else None,
+        community_votes=(
+            votes if isinstance(votes, int) and not isinstance(votes, bool) else None
+        ),
+        started_at=_start_fields(item, (runs or {}).get(item.id))["started_at"],
+        themes=_string_list(snapshot.get("themes")),
+        time_to_beat=_time_to_beat(snapshot),
+        similar_in_collection=[
+            PublicItemCard(
+                id=other.id,
+                slug=other.slug,
+                type=other.type,
+                title=other.title,
+                cover_url=other.cover_url,
+            )
+            for other in similar
+        ],
+        comic=comic,
+        shelf_number=shelf_number,
+        play_days=list(play_days),
+        lists=list(lists),
+    )
+
+
+async def _shelf_number(session: AsyncSession, item: Item) -> int:
+    """The item's 1-based place among public items of its type: oldest
+    `created_at` first, a missing one last, ties by id as text. One count of
+    the rows that sort before it. The id comparison is byte-wise (COLLATE "C")
+    to match the string compare in lib/catalogue.js."""
+    id_text = func.cast(Item.id, String).collate("C")
+    mine = str(item.id)
+    if item.created_at is None:
+        # NULL sorts last: only dated rows, and NULL rows with a smaller id.
+        before = or_(
+            Item.created_at.is_not(None),
+            and_(Item.created_at.is_(None), id_text < mine),
+        )
+    else:
+        before = or_(
+            Item.created_at < item.created_at,
+            and_(Item.created_at == item.created_at, id_text < mine),
+        )
+    count = await session.scalar(
+        select(func.count()).where(
+            Item.is_public.is_(True),
+            Item.type == item.type,
+            before,
+        )
+    )
+    return scalar_count(count) + 1
+
+
+async def _resolve_key(session: AsyncSession, key: str) -> uuid.UUID | None:
+    """The id an item page's URL key names: the key itself when it is a UUID,
+    else the id of the public item with that slug. None when nothing matches;
+    callers answer that with the 404 they already have (privacy is the
+    callers' `is_public` check, as before)."""
+    if item_slugs.is_id(key):
+        return uuid.UUID(key)
+    if not item_slugs.SLUG_SHAPE.fullmatch(key):
+        return None
+    return await session.scalar(
+        select(Item.id).where(Item.slug == key, Item.is_public.is_(True))
+    )
