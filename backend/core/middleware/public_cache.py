@@ -6,7 +6,7 @@ time. A 60 second max-age spares repeat visits, and an ETag lets a
 revalidation cost a 304 instead of 100 KB.
 
 The ETag is a hash of the body actually served, not the `/next` fingerprint
-(public_next_cache.py): the fingerprint remains the server-side cache key for
+(public/next_cache.py): the fingerprint remains the server-side cache key for
 that one body, and nothing new a body reads has to join anything here, since
 a changed body changes its hash. The body is still built per request; only
 the transfer is saved.

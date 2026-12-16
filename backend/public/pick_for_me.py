@@ -27,9 +27,9 @@ from datetime import UTC, date, datetime
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from public_next_inputs import load_public_next_inputs
-from public_outputs import _hours, _igdb_url
-from public_picks import public_pool
+from public.next_inputs import load_public_next_inputs
+from public.outputs import _hours, _igdb_url
+from public.picks import public_pool
 from shelf.picker import PICKER_WEIGHTS, PUBLIC_TERMS, public_pick_table
 
 

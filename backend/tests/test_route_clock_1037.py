@@ -6,8 +6,8 @@ from datetime import UTC, date, datetime
 
 import pytest
 from fastapi import HTTPException
+from public_support import patch_public
 
-import public
 from models import Item, ItemType
 from shelf import picker_routes as picker_routes
 from shelf import playthroughs as playthroughs
@@ -88,8 +88,8 @@ async def test_public_comic_routes_follow_the_clock(
     async def resolve(session, key):
         return uuid.uuid4()
 
-    monkeypatch.setattr(public, loader, spy)
-    monkeypatch.setattr(public, "_resolve_key", resolve)
+    patch_public(monkeypatch, loader, spy)
+    patch_public(monkeypatch, "_resolve_key", resolve)
     async with public_client(sessionmaker_for_test) as client:
         await client.get(path)
     assert seen == [FROZEN]

@@ -2,3 +2,6 @@
 43b06621cecf02e5f9814ee6d8a0df3582e3c916
 # Backend arch: lift closet/routes.py closure to module level (#1114), reindent only
 d592f91391b4d797474802d3065a297ff99f3277
+
+# Public lift (#1117): public.py closure to module level, reindent only
+d0c18cb1ce506b9ab0c6ebef8ab9248838141082

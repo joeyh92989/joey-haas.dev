@@ -69,7 +69,7 @@ from closet.wardrobe.garment_out import garment_out
 from closet.wardrobe.profile_rules import load_profile, profile_out
 from closet.wardrobe.wash import derived_dirty, product_prices
 from core.auth import require_admin
-from core.clocks import owner_today
+from core.clocks import OWNER_TZ, owner_today
 from core.deps import (
     get_session,
     get_session_factory,
@@ -88,7 +88,6 @@ from models import (
     GarmentStatus,
     Wear,
 )
-from public import OWNER_TZ
 from recommendations_routes import _failure_note
 
 logger = logging.getLogger(__name__)

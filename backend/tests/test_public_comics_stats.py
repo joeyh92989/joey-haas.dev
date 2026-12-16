@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import event
 
 from models import ComicIssue
-from public_comics import PublicComicStats
+from public.comics import PublicComicStats
 from tests.test_public_comics import (
     STATS_FIELDS,
     _add,

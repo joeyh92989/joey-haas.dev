@@ -247,10 +247,10 @@ async def test_a_rating_with_a_colliding_relink_is_still_a_409(sessionmaker_for_
 
 
 async def _public_titles(factory) -> list[str]:
-    from public import create_public_router
+    from public_support import install_public
 
     app = FastAPI()
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
     ) as client:

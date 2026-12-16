@@ -170,6 +170,7 @@
 | 2026-12-16 | [Backend arch: DI for submissions and analytics (#1110)](2026-12-16-di-submissions-analytics-design.md) | design | done | #1110 | #961 |
 | 2026-12-16 | [Backend arch: long jobs take a session factory (#1116)](2026-12-16-jobs-session-factory-design.md) | design | done | #1116 | #961 |
 | 2026-12-16 | [Public cache: no Set-Cookie on public responses (#1175)](2026-12-16-public-cache-cookie-design.md) | design | done | #1175 | #961 |
+| 2026-12-16 | [Backend arch: public package (#1117)](2026-12-16-public-package-design.md) | design | done | #1117 | #961 |
 | 2026-12-16 | [Backend arch: DI convention on the closet review router (#1107)](2026-12-16-review-router-di-design.md) | design | done | #1107 | #961 |
 | 2026-12-16 | [Backend arch: DI for the session-only routers (#1109)](2026-12-16-session-only-di-design.md) | design | done | #1109 | #961 |
 | 2026-12-16 | [Backend arch: split Closet Today into route modules (#1113)](2026-12-16-split-closet-today-design.md) | design | done | #1113 | #961 |

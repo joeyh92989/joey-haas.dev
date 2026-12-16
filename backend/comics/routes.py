@@ -103,8 +103,8 @@ from models import (
     OwnedFormat,
 )
 from physical_sources.catalogue import finish_run, run_failed, start_run
-from public_comics import comic_detail, owned_volumes_of
-from public_issues import _line_order, wall_of
+from public.comics import comic_detail, owned_volumes_of
+from public.issues import _line_order, wall_of
 from shelf.playthroughs import apply_status
 from sources.base import SourceError
 from sources.cv_text import paragraphs

@@ -587,10 +587,10 @@ async def test_a_stop_and_a_finish_race_ends_with_a_consistent_log(
 
 
 async def _public_titles(factory):
-    from public import create_public_router
+    from public_support import install_public
 
     app = FastAPI()
-    app.include_router(create_public_router(factory))
+    install_public(app, factory)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
     ) as client:

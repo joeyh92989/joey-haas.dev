@@ -645,7 +645,7 @@ async def test_a_stored_colour_with_stray_space_is_not_flipped_by_an_untouched_s
 async def test_the_list_counts_temperature_feedback_over_sixty_days(
     sessionmaker_for_test,
 ):
-    from public import OWNER_TZ
+    from core.clocks import OWNER_TZ
 
     today = datetime.now(OWNER_TZ).date()
     chilly = await _garment(sessionmaker_for_test, status=GarmentStatus.ACTIVE)

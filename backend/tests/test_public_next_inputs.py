@@ -11,10 +11,10 @@ from comics.domain import held_ranges
 from comics.store import load_holds_many
 from models import Item, ItemType, PickAction, PickEvent
 from next_load import catalogue_times, load_next, row_of
-from public_next_inputs import PrivateGame, load_public_next_inputs
-from public_outputs import load_public_next
-from public_pick_for_me import load_pick_for_me
-from public_picks import PublicInputs, build_public_sets
+from public.next_inputs import PrivateGame, load_public_next_inputs
+from public.outputs import load_public_next
+from public.pick_for_me import load_pick_for_me
+from public.picks import PublicInputs, build_public_sets
 from tests.test_public_loaders_snapshot import NOW, _seed
 from tests.test_public_query_counts import counting, per_table
 
@@ -24,7 +24,7 @@ pytestmark = pytest.mark.asyncio
 async def _old_public_inputs(session, now) -> PublicInputs:
     """The oracle: public_picks.load_public_inputs as it was before the shared
     loader (kept here so the new one is compared against the old reads)."""
-    from public_comics import read_marks_by_item
+    from public.comics import read_marks_by_item
     from shelf.picker_routes import load_play_records, to_picker_item
 
     rows = list(

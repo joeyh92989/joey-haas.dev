@@ -43,6 +43,8 @@ The Today routes (`closet/today/`, #1113) are a package, split from the old `clo
 
 The Closet's wardrobe routes (`closet/wardrobe/`, #1114) are a package, split from the old `closet/routes.py` (a `create_closet_router(factory, provider_factory, lock)` closure) with no behaviour change. `closet/routes.py` is `ROUTERS` and `install(app, deps)`, which sets `app.state.closet_wardrobe` and includes the routers flat, in order; `wardrobe/deps.py` holds `ClosetDeps` (`provider_factory`, the tag job `lock`), `get_deps`, `get_session` (reads `app.state.session_factory`) and `new_router()`. `tag_batch` and `run_tagging` take the provider factory as an argument. Layers: `base`, `schemas`, `deps`, `validation` <- `wash`, `uploads`, `garment_fields`, `profile_rules`, `garment_out` <- `tag_queue` <- the route modules (`listing`, `laundry`, `garments`, `photos`, `profile`, `tagging`); route modules never import each other, no module is over 800 lines, and route order is the contract (see Today above). Logger names are `closet.wardrobe.<module>`. A monkeypatch of a name another wardrobe module imports (`owner_today`, `convert_upload`, `make_garment_image`, `resize_webp`, `read_capped`, `derived_dirty`) lands on each module that reads it. No OpenAPI key changed.
 
+The public routes (`public/`, #1117) are a package, lifted from the `create_public_router(factory)` closure and split from the old `public.py` with no behaviour change; the nine `public_*.py` modules moved in as `public/comics.py`, `issues.py`, `lists.py`, `next_cache.py`, `next_inputs.py`, `outputs.py`, `pick_for_me.py`, `picks.py` and `watched.py`. `public/routes.py` is `ROUTERS` and `install(app, PublicDeps())`, which sets `app.state.public` (the `next_cache` and `pick_cache`, one pair per app) and includes the five route modules flat, in order (`collection`, `feeds`, `comic_pages`, `item_detail`, `list_routes`); each builds its router with `deps.new_router()` (prefix `/api/public`, no `require_admin`: the gate is the data). Route order is the contract. A test installs it with `tests/public_support.py` (`install_public`); a monkeypatch of a name several public modules read (`datetime`, a loader, `_resolve_key`, `_run_dates`, `_last_played`) goes through `patch_public(monkeypatch, name, value)`. `OWNER_TZ` is imported from `core.clocks`. No OpenAPI key changed. See `public/README.md`.
+
 ## Item slugs (readable URLs, #479)
 
 `items.slug` (migration `0029`, nullable, partial unique index `ux_items_slug`) is the
@@ -55,7 +57,7 @@ never changed by a retitle** (shared links). Every ORM `Item(...)` insert gets o
 `before_insert` listener at the foot of `shelf/models.py` (re-exported from `models`); the bulk import (`shelf.commit.commit_items`,
 a Core `pg_insert`) calls `_new_slug` itself. `test_item_slugs.py` fails if another Core
 insert of `Item` appears. The public reads under `/api/public/items/{key}` (item, `/issues`,
-`/issues/{n}`, `/volumes/{slug}`) take a slug or a UUID (`public._resolve_key`); rows that
+`/issues/{n}`, `/volumes/{slug}`) take a slug or a UUID (`public.shaping._resolve_key`); rows that
 link to an item carry `item_slug` (`slug`, `series_slug`, `title_slug` on the item and
 issue pages). `analytics.py` counts slug paths and `public_path_filter` keeps a slug page
 only while its item is public. Admin routes stay keyed by id.
@@ -784,7 +786,7 @@ only while its item is public. Admin routes stay keyed by id.
   the previous pin and records an event in one transaction.
   **The public picks are live** (recommendation engine spec,
   `docs/planning/2026-11-09-recommendation-engine-design.md`):
-  `backend/public_picks.py` builds `tonight.picks` (three games),
+  `backend/public/picks.py` builds `tonight.picks` (three games),
   `tonight.read_next` (two comics) and `tonight.watch_next` (two movies),
   `LANE_SIZES`, as a pure function of public rows of every type with their
   play records, the "never" events dated before today's UTC midnight, and
@@ -815,7 +817,7 @@ only while its item is public. Admin routes stay keyed by id.
   picker's. Reasons are first person everywhere ("which I rated 9").
 - **Pick for me** (`/shelf/next#pick-for-me`, README → `GET
   /api/public/pick-for-me`) is `picker.public_pick_table` (pure, no model)
-  served by `public_pick_for_me.py` through a second `PublicNextCache` on
+  served by `public/pick_for_me.py` through a second `PublicNextCache` on
   `/next`'s key, so anything new it reads must have a
   revision trigger (see the cache section below). All 88 size and mood combinations are precomputed; the
   band only looks one up. It publishes `score` and `terms` and nothing else
@@ -844,7 +846,7 @@ only while its item is public. Admin routes stay keyed by id.
   `/api/public/comics`, Out this week and `comics_this_week` on
   `/api/public/next` only when its row is public
   (owned and published, or a Want). Following alone is private, and so is
-  every skip: `public_comics.py` never emits `issues_skipped`, a price or a
+  every skip: `public/comics.py` never emits `issues_skipped`, a price or a
   store. **A run is drawn one way everywhere** (comic series display
   spec, `docs/planning/2026-11-11-comic-series-display-design.md`): the
   pure `lib/comicRun.js` derives per-issue state (held = a single or in an
@@ -1443,7 +1445,7 @@ only while its item is public. Admin routes stay keyed by id.
   `/shelf/next` paints `/snapshot/next.json` when present; `fetch-snapshot`
   writes it as an optional snapshot.
 - **`/api/public/next` is cached on a revision counter** (#1008,
-  `backend/public_next_cache.py`, one entry per app; Pick for me has its own
+  `backend/public/next_cache.py`, one entry per app; Pick for me has its own
   instance on the same key); admin routes are not, and the store list stays
   live. The key is `(UTC day, public_revision.rev)`, so a cache hit is one
   primary-key read. `rev` is bumped by triggers (migration 0043, and the same
@@ -1481,7 +1483,7 @@ only while its item is public. Admin routes stay keyed by id.
 
 `shelf_lists` / `shelf_list_entries` (position unique per list, note <= 200) and `items.take`
 (<= 200, trimmed, empty clears). Admin: `shelf/lists.py` under `/api/lists` (CRUD; `PUT
-/{id}/entries` replaces the whole ordered set in one transaction). Public: `public_lists.py`,
+/{id}/entries` replaces the whole ordered set in one transaction). Public: `public/lists.py`,
 `GET /api/public/lists[/{slug}]`; only public lists and public items, positions renumbered 1..N
 over what is shown, and the entry note is published as `entry_note` (smoke's `PRIVATE_KEYS`
 matches `note`). `PublicItemOut` gains `take`; the detail gains `lists`. No server cache.
