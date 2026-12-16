@@ -12,7 +12,6 @@ from urllib.parse import unquote
 import httpx2
 import pytest
 
-from matching import normalize_title
 from physical_sources.limits import SWITCH, SWITCH_1_CART_ID_PATTERN
 from physical_sources.parse import game_title, parse_loose_date, parse_ymd
 from physical_sources.registry import (
@@ -33,6 +32,7 @@ from physical_sources.registry_switch1 import (
     parse_master,
     to_editions,
 )
+from shelf.matching import normalize_title
 
 FIXTURES = Path(__file__).parent / "fixtures" / "physical" / "registry_switch1"
 SPEC_MASTER_HEADER = [

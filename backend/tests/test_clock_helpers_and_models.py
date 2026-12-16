@@ -24,8 +24,8 @@ CLOCK_FILES = [
 # #1037: these read the day from `playthroughs.server_today()`. public.py keeps
 # `datetime.now(OWNER_TZ)` for the owner's calendar year, so it is checked for
 # the UTC day only.
-UTC_DAY_FILES = ["picker_routes.py", "journal_routes.py", "public.py"]
-NO_CONTENT_FILES = ["closet_today_routes.py", "shelf_lists.py"]
+UTC_DAY_FILES = ["shelf/picker_routes.py", "shelf/journal_routes.py", "public.py"]
+NO_CONTENT_FILES = ["closet_today_routes.py", "shelf/lists.py"]
 
 
 def _calls(path: str):

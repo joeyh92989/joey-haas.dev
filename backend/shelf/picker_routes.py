@@ -19,16 +19,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import playthroughs
 from comics.domain import held_ranges, owned_set, read_state
 from comics.store import load_holds_many
 from continuing import ContinuingCard, build_continuing
 from core.auth import require_admin
 from core.deps import get_session
-from facets import snapshot_tags
 from models import Item, ItemStatus, ItemType, OwnedFormat, PickAction, PickEvent
-from picker import PickerEvent, PickerItem, PickRequest, PlayRecord, recommend
-from playthroughs import Run, runs_with_journal
+from shelf import playthroughs as playthroughs
+from shelf.facets import snapshot_tags
+from shelf.picker import PickerEvent, PickerItem, PickRequest, PlayRecord, recommend
+from shelf.playthroughs import Run, runs_with_journal
 
 logger = logging.getLogger(__name__)
 

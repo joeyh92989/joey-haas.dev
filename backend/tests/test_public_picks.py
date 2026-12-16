@@ -4,8 +4,8 @@ side is in test_public_outputs.py."""
 
 from datetime import date
 
-from picker import PickerItem
 from public_picks import LANE_SIZES, build_public_sets
+from shelf.picker import PickerItem
 
 TODAY = date(2026, 11, 9)
 

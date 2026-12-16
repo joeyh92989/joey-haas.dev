@@ -13,7 +13,6 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select, update
 from starlette.middleware.sessions import SessionMiddleware
 
-import playthroughs
 import public
 from continuing import STALE_DAYS, ContinuingCard
 from models import (
@@ -35,7 +34,6 @@ from models import (
     StoreListing,
 )
 from physical_sources.stores import STORES
-from playthroughs import add_past, apply_status
 from public import create_public_router
 from public_outputs import (
     PublicBestDayOut,
@@ -51,6 +49,8 @@ from public_outputs import (
     PublicTonightCard,
 )
 from recommendations_routes import create_recommendations_router
+from shelf import playthroughs as playthroughs
+from shelf.playthroughs import add_past, apply_status
 
 pytestmark = pytest.mark.asyncio
 
@@ -123,7 +123,11 @@ def _game(title: str, **fields) -> Item:
 
 async def _add(factory, *rows):
     async with factory() as session:
-        session.add_all(rows)
+        # Items first: unrelated mappers flush in `module.Class` order, and
+        # `shelf.models.Item` sorts after `models.PickEvent`.
+        session.add_all(row for row in rows if isinstance(row, Item))
+        await session.flush()
+        session.add_all(row for row in rows if not isinstance(row, Item))
         await session.commit()
 
 

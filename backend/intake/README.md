@@ -217,7 +217,7 @@ and the entries read from them or typed in.
   statement (`state='reading'` on `FOR UPDATE SKIP LOCKED`, committed
   before the model call, so two readers never take the same photo) and
   reads it with the photo importer's prompt, `parse_detections` and
-  `resolve_detections`; each title becomes an entry in its `matching.py` confidence (`exact`, `probable`,
+  `resolve_detections`; each title becomes an entry in its `shelf/matching.py` confidence (`exact`, `probable`,
   `check`), `owned` when a trusted match is already an item, or `reading`
   when its source was busy. `retry_reading()` matches `reading` entries
   again from their `payload.detected_*` fields with the same mapping and

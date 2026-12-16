@@ -1,7 +1,7 @@
 """One strategy per media type (recommendation engine spec, strategy table)."""
 
 from models import ItemType
-from picker_items import SIZE_BANDS, PickerItem
+from shelf.picker_items import SIZE_BANDS, PickerItem
 from strategies import ADMIN, PUBLIC, STRATEGIES, completeness, strategy_for
 
 

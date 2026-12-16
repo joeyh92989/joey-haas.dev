@@ -17,7 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.expression import any_, literal
 
 import item_slugs
-import playthroughs
 from comics.domain import RangeError
 from comics.store import sync_marks
 from core.item_helpers import (
@@ -29,6 +28,7 @@ from models import (
     Item,
     ItemType,
 )
+from shelf import playthroughs as playthroughs
 from shelf.schemas import ItemIn
 from tags import game_tags
 

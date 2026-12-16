@@ -7,10 +7,10 @@ from datetime import UTC, date, datetime
 import pytest
 from fastapi import HTTPException
 
-import picker_routes
-import playthroughs
 import public
 from models import Item, ItemType
+from shelf import picker_routes as picker_routes
+from shelf import playthroughs as playthroughs
 from tests.test_journal_routes import client_for as journal_client
 from tests.test_picker_routes import client_for as picker_client
 from tests.test_public_comics import client_for as public_client

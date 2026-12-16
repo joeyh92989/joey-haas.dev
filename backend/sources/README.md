@@ -13,7 +13,7 @@ source stays behind `SourceAdapter`, so the metadata picker
 never learn which API they are talking to.
 
 That boundary is what makes the rest testable. Resolution is a pure function of
-a title and a list of candidates, so `matching.py` and the importer are covered
+a title and a list of candidates, so `shelf/matching.py` and the importer are covered
 without a single network call or model call.
 
 ## The interface
@@ -118,7 +118,7 @@ here was confirmed against the live API instead:
 - **`first_release_date` is a Unix timestamp, not a date string.** The shared
   `year_from_date` helper reads `1559001600` as the year 1559 — plausible
   enough to survive review, and it would then filter the candidate list in
-  `matching.py` and hide the right game. `year_from_unix` exists for this.
+  `shelf/matching.py` and hide the right game. `year_from_unix` exists for this.
 
 `creator` is the developer, not the publisher.
 

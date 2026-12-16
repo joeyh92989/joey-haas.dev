@@ -12,10 +12,10 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-import shelf_lists
 from models import Item, ItemType, ShelfList, ShelfListEntry
 from public import create_public_router
 from shelf import items_routes
+from shelf import lists as shelf_lists
 
 pytestmark = pytest.mark.asyncio
 

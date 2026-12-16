@@ -19,11 +19,11 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
-from matching import normalize_title
 from models import ItemType
 from physical_routes import create_physical_router
 from physical_sources.base import EditionRow, StoreProduct
 from physical_sources.stores import STORES
+from shelf.matching import normalize_title
 from sources.base import SourceDetail, SourceRateLimited, SourceResult
 
 N64_PAGE = Path(__file__).parent / "fixtures" / "physical" / "igdb" / "n64_page1.json"

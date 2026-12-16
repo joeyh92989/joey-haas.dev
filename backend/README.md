@@ -73,7 +73,7 @@ flowchart LR
   `*_routes.py` (or `shelf/items_routes.py`, `auth.py`, ...) module. Routers take their
   dependencies as arguments, so tests build small apps around one router.
 - Domain logic lives in plain modules the routes call (`comics/domain.py`, `closet.py`,
-  `picker.py`, `formats.py`, `taste.py`, ...). Most are pure functions.
+  `shelf/picker.py`, `formats.py`, `taste.py`, ...). Most are pure functions.
 - `models.py` holds every SQLAlchemy model; `migrations/` is Alembic. `Base` and the shared column
   helpers and enums live in `core/db_base.py` and `core/model_types.py`; `models.py` re-exports them.
 - Subpackage READMEs: [core/](core/README.md), [intake/](intake/README.md),
@@ -148,7 +148,7 @@ backend is deployed from `requirements.txt`, not built as a package.
 it can resolve the installed packages.
 
 - Mode: `basic` over all of `backend/`, with every rule on; `strict` on the pure domain modules
-  `formats.py`, `comics/domain.py`, `closet.py` and `picker.py`. New code in those four stays strict-clean
+  `formats.py`, `comics/domain.py`, `closet.py` and `shelf/picker.py`. New code in those four stays strict-clean
   (no unknown types from untyped lambdas, bare `dict`/`list` or missing type arguments).
 - Next step: add further pure modules to `strict` in `pyproject.toml` one file at a time.
 - A handful of remaining findings carry a `# pyright: ignore[rule]` on the line.

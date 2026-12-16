@@ -9,7 +9,7 @@ The photo goes through the same path a sitting's photo does: the reading
 copy (`closet_images.make_reading_copy`), one model call with the reader's
 prompt and schema (`importer.EXTRACTION_PROMPT`, `DETECTION_SCHEMA`), then
 the matcher against the configured sources (`importer.resolve_detections`).
-Confidence comes from `matching.py`, never from the model. It writes
+Confidence comes from `shelf/matching.py`, never from the model. It writes
 frontend/src/content/intake-demo.json, the only file the public demo at
 /shelf/intake reads: what was read, the candidates' titles and years, the
 confidence and the two stages' timings. No image bytes, no external ids,

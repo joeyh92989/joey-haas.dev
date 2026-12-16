@@ -27,9 +27,9 @@ from physical_sources.collapse import GameView, ListingView, collapse, listing_l
 from physical_sources.release_rules import listing_date, preorder_open
 from physical_sources.stores import STORES
 from physical_sources.sync import _value, edition_view
-from picker import PickerItem
-from picker_routes import to_picker_item
 from radar import PoolGame
+from shelf.picker import PickerItem
+from shelf.picker_routes import to_picker_item
 
 # The catalogue platforms with upcoming releases; N64 has none.
 RADAR_PLATFORMS = (130, 508)

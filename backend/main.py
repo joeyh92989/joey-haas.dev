@@ -16,9 +16,6 @@ from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
 import closet_insights_routes
-import journal_routes
-import picker_routes
-import shelf_lists
 import submissions_admin
 from analytics_routes import AnalyticsDeps, site_stats_router, track_router
 from analytics_routes import install as install_analytics
@@ -46,7 +43,8 @@ from physical_sources.limits import REQUEST_TIMEOUT_SECONDS, USER_AGENT
 from public import create_public_router
 from recommendations_routes import create_recommendations_router
 from schema_check import verify_schema_is_current
-from shelf import items_routes
+from shelf import items_routes, journal_routes, picker_routes
+from shelf import lists as shelf_lists
 from sources.metron import MetronClient
 from sources.registry import build_registry, configured_sources
 from submissions import SubmissionsDeps

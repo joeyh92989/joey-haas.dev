@@ -12,9 +12,9 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import delete, func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-import playthroughs
 from config import Config
 from models import Item, ItemStatus, ItemType, Watch, WatchTitle
+from shelf import playthroughs as playthroughs
 from sources.base import SourceError, SourceNotConfigured
 from sources.tmdb import SHORT_REASON, TmdbSource
 from watch_routes import create_watch_router

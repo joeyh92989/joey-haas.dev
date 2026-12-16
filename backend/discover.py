@@ -19,14 +19,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from physical_sources.release_rules import is_upcoming, listing_date, preorder_open
-from picker import (
-    PickerItem,
-    affinity,
-    attribute_table,
-    quality,
-    reference_weights,
-    similarity,
-)
 from radar import (
     FORMAT_WORDS,
     KEY_CARD_FORMATS,
@@ -35,6 +27,14 @@ from radar import (
     _picker_item,
     _taste_reasons,
     _window_reason,
+)
+from shelf.picker import (
+    PickerItem,
+    affinity,
+    attribute_table,
+    quality,
+    reference_weights,
+    similarity,
 )
 
 # Picker's 0-100 scales, summing to 1: taste first, then the community.

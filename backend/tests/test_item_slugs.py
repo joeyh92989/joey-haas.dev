@@ -216,8 +216,9 @@ def check_item_insert_paths(root: Path) -> None:
 def test_no_module_inserts_items_outside_the_covered_paths():
     """A new way to create an Item that skips the ORM listener would leave its
     slug null. Every `Item(` construction outside tests is an ORM insert
-    (covered by models.py's listener); the only Core insert is shelf/commit.py's bulk
-    path, which names `_new_slug`. Anything else fails here, in any package."""
+    (covered by shelf/models.py's listener); the only Core insert is
+    shelf/commit.py's bulk path, which names
+    `_new_slug`. Anything else fails here, in any package."""
     check_item_insert_paths(BACKEND)
 
 

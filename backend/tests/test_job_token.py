@@ -19,7 +19,6 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
-import picker_routes
 from analytics_routes import AnalyticsDeps
 from analytics_routes import install as install_analytics
 from closet_review_routes import ReviewDeps, install
@@ -31,6 +30,7 @@ from intake.routes import create_intake_router
 from physical_routes import create_physical_router
 from recommendations_routes import create_recommendations_router
 from shelf import items_routes
+from shelf import picker_routes as picker_routes
 from tests.no_database import NO_DATABASE
 from tests.test_intake_budget import _config
 from weather_routes import create_weather_router

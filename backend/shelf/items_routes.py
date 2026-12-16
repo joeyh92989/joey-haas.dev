@@ -22,7 +22,6 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import playthroughs
 import watch_log
 from comics.domain import ISSUE_SNAPSHOT_KEYS, held_ranges, title_shape
 from comics.store import load_holds_many, read_numbers_many, run_for_items, sync_marks
@@ -52,6 +51,7 @@ from models import (
     PlaySession,
     Playthrough,
 )
+from shelf import playthroughs as playthroughs
 from shelf.commit import (
     ALREADY_ON_SHELF,
     RowRefused,

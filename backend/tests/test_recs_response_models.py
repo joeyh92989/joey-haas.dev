@@ -8,8 +8,8 @@ import asyncio
 import pytest
 from fastapi import FastAPI
 
-import picker_routes
 from recommendations_routes import create_recommendations_router
+from shelf import picker_routes as picker_routes
 from tests.no_database import NO_DATABASE
 from tests.test_recommendations_routes import _seed, radar_client
 

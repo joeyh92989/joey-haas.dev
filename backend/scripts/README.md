@@ -165,7 +165,7 @@ configured sources), written to `frontend/src/content/intake-demo.json`.
 **Why a recording:** the site's public pages make no API or model calls
 (intake spec, decision 9), so the demo replays a real run instead of making
 one. Confidence in the file is the matcher's (string distance,
-`matching.py`), never the model's.
+`shelf/matching.py`), never the model's.
 
 > **Pick a shelf of published titles.** Everything on the photo becomes
 > public text at `/shelf/intake`. Photograph only titles whose items are
@@ -548,7 +548,7 @@ map is tended from what the collection actually carries, not from memory.
 ```
 
 A tag carried by two or more items is a candidate for a row (the curation
-rule in `facets.py`). Copy the value exactly as printed:
+rule in `shelf/facets.py`). Copy the value exactly as printed:
 `tests/test_facets.py` fails on any mapped string no fixture or export
 carries.
 

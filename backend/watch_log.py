@@ -37,7 +37,6 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import playthroughs
 from models import (
     WATCH_WHERE,
     Item,
@@ -48,6 +47,7 @@ from models import (
     Watch,
     WatchTitle,
 )
+from shelf import playthroughs as playthroughs
 
 FinishMove = Literal["apply_status", "add_past"]
 Key = TypeVar("Key")

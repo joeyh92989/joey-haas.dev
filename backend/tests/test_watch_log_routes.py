@@ -12,9 +12,9 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-import playthroughs
 from models import Item, ItemStatus, ItemType, Watch, WatchTitle
 from shelf import items_routes
+from shelf import playthroughs as playthroughs
 
 pytestmark = pytest.mark.asyncio
 

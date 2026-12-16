@@ -47,7 +47,6 @@ from models import (
 from next_list import PUBLIC_DATE_SOURCES
 from next_list import sections as next_sections
 from next_load import catalogue_times, load_next, row_of
-from picker import attribute_table, reference_weights
 from public_outputs import _igdb_url
 from radar import SECTIONS, _line_dict, build
 from radar_load import (
@@ -69,6 +68,7 @@ from recs_schemas import (
     StoreListOut,
     WatchingOut,
 )
+from shelf.picker import attribute_table, reference_weights
 from shelf.schemas import ItemIn
 from sources.base import SourceError
 from sources.igdb import PLATFORM_NAMES

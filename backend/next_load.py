@@ -28,7 +28,7 @@ from models import (
 from next_list import NextCandidate, PublicTaste, public_taste
 from physical_sources.catalogue import latest_runs
 from physical_sources.stores import STORES
-from picker_routes import to_picker_item
+from shelf.picker_routes import to_picker_item
 
 
 @dataclass(frozen=True)

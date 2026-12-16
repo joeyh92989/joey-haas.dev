@@ -4,7 +4,7 @@ The browser calls `read-next` serially while Shoot is open, and the nightly
 job calls `read_next` within the reserve, so one call reads at most one
 photo: the oldest still `uploaded`. It reuses the photo importer's prompt,
 schema and resolution (`importer.py`) unchanged; confidence comes from
-`matching.py` through `resolve_detections`, never from the model.
+`shelf/matching.py` through `resolve_detections`, never from the model.
 
 - **Budget first.** A budget of zero or less returns `waiting` and touches
   nothing: the photo keeps its reading copy until a day with calls left.
@@ -50,7 +50,6 @@ from importer import (
     resolve_detections,
 )
 from llm import Image, LLMProvider
-from matching import Confidence
 from models import (
     IntakeArea,
     IntakeEntry,
@@ -62,6 +61,7 @@ from models import (
     ItemType,
     photo_blobs_deferred,
 )
+from shelf.matching import Confidence
 from sources.base import Searchable, SourceAdapter, SourceRateLimited, SourceUnavailable
 
 logger = logging.getLogger(__name__)

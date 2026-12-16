@@ -4,8 +4,8 @@ from datetime import date, timedelta
 
 import pytest
 
-import picker
-from picker import PickerItem, PlayRecord
+from shelf import picker as picker
+from shelf.picker import PickerItem, PlayRecord
 from taste import (
     BOUNCE_PENALTY,
     ENGAGEMENT_BONUS,

@@ -10,7 +10,6 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-import playthroughs
 import public
 from models import ComicShelfFormat, Item, ItemStatus, ItemType, OwnedFormat
 from public import create_public_router
@@ -37,6 +36,7 @@ from public_issues import (
     PublicWallEdition,
     PublicWallIssue,
 )
+from shelf import playthroughs as playthroughs
 from tests.volume_seed import make_item, seed_row_volumes, set_editions
 
 pytestmark = pytest.mark.asyncio
