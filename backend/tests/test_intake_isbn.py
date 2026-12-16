@@ -22,6 +22,7 @@ from tests.test_intake_commit import (
     _volumes,
 )
 from tests.test_intake_kinds import client_for
+from tests.transaction_guard_support import check_no_open_transaction
 
 SAGA = "9781607066019"
 
@@ -44,6 +45,7 @@ def _stub(monkeypatch, result=None, raises=None) -> list[str]:
     seen: list[str] = []
 
     async def fake(isbn):
+        check_no_open_transaction("openlibrary.lookup")
         seen.append(isbn)
         if raises:
             raise raises

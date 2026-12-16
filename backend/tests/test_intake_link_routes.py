@@ -30,6 +30,7 @@ from models import (
 from tests.test_closet_resolver import one_per_colour, shopify
 from tests.test_closet_routes import jpeg
 from tests.test_intake_kinds import client_for
+from tests.transaction_guard_support import check_no_open_transaction
 
 FIXTURES = Path(__file__).parent / "fixtures" / "closet"
 ML = "https://www.marinelayer.com/products/chalet-lounge-pant"
@@ -72,6 +73,7 @@ def network(monkeypatch):
     }
 
     async def fake(url, *, fetcher=None):
+        check_no_open_transaction("link_import.resolve (store fetch)")
         url = cr.normalise(url)
         if url.split("?")[0] in answers:
             return cr.Resolution(url, product=answers[url.split("?")[0]])
@@ -83,6 +85,7 @@ def network(monkeypatch):
         )
 
     async def photo(url, **_):
+        check_no_open_transaction("seed_import.fetch_image")
         if url == MISSING_PHOTO:
             raise ImageFetchError("the store answered 404")
         return jpeg(1600, 1200)
@@ -456,6 +459,7 @@ async def test_a_photo_for_a_colour_no_longer_chosen_is_not_kept(
         ]
 
         async def slow(url, **_):
+            check_no_open_transaction("seed_import.fetch_image")
             # The owner picks blue while the red photo is on its way.
             await client.post(
                 f"/api/intake/entries/{entry['id']}/choose",
@@ -480,6 +484,7 @@ async def test_a_photo_for_a_colour_no_longer_chosen_is_not_kept(
 
 
 async def photo_ok(url, **_):
+    check_no_open_transaction("seed_import.fetch_image")
     return jpeg(1600, 1200)
 
 
@@ -610,6 +615,7 @@ async def test_a_slow_store_is_kept_as_typed_not_waited_for(
     import asyncio
 
     async def hang(url, *, fetcher=None):
+        check_no_open_transaction("link_import.resolve (store fetch)")
         await asyncio.sleep(30)
 
     monkeypatch.setattr(link_import, "resolve", hang)

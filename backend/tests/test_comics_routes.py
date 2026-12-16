@@ -26,6 +26,7 @@ from items import create_items_router
 from models import Item, ItemStatus, ItemType, OwnedFormat
 from sources.base import SourceAdapter, SourceError, SourceResult
 from sources.comicvine import ComicVineSource
+from tests.transaction_guard_support import check_no_open_transaction
 from tests.volume_seed import seed_volumes
 
 pytestmark = pytest.mark.asyncio
@@ -77,21 +78,29 @@ class FakeComicVine:
         raise NotImplementedError
 
     async def search_volumes(self, query: str):
+        check_no_open_transaction("FakeComicVine.search_volumes")
         self.calls.append(("search", query))
         payload = json.loads((FIXTURES / "comicvine_search.json").read_text())
         return self._parser._parse_volumes(payload)
 
     async def fetch(self, external_id: str):
+        check_no_open_transaction("FakeComicVine.fetch")
         self.calls.append(("fetch", external_id))
         payload = json.loads((FIXTURES / "comicvine_volume.json").read_text())
         detail = self._parser._parse_detail(payload)
         return type(detail)(**{**detail.__dict__, "external_id": external_id})
 
     async def fetch_issues(self, external_id: str):
+        check_no_open_transaction("FakeComicVine.fetch_issues")
         self.calls.append(("issues", external_id))
         if external_id in self.fail:
             raise SourceError(self.source_name, "the /issues call failed")
         return list(self.issues.get(external_id, []))
+
+    async def fetch_issue_page(self, volume_id: str, offset: int):
+        # The issue sync's first page (after _create / refresh).
+        check_no_open_transaction("FakeComicVine.fetch_issue_page")
+        raise SourceError(self.source_name, "no issue pages in tests")
 
 
 @pytest.fixture(autouse=True)

@@ -32,6 +32,7 @@ from models import (
 )
 from tests.test_closet_routes import jpeg
 from tests.test_intake_kinds import client_for
+from tests.transaction_guard_support import check_no_open_transaction
 
 HEADER = (
     "n,source,order_id,date,date_basis,brand,name,color_name,size,price_usd,"
@@ -70,6 +71,7 @@ def photos(monkeypatch):
     """The store's photos: GOOD is a 1600 px JPEG, BAD is refused."""
 
     async def fake(url, **_):
+        check_no_open_transaction("seed_import.fetch_image")
         if url == BAD:
             raise ImageFetchError("the store answered 404")
         return jpeg(1600, 1200)

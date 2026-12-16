@@ -20,6 +20,7 @@ from tests.test_comics_routes import (
     _seed,
     client_for,
 )
+from tests.transaction_guard_support import check_no_open_transaction
 
 pytestmark = pytest.mark.asyncio
 
@@ -49,6 +50,7 @@ class PagingComicVine(FakeComicVine):
         self.linkable: dict[int, CvIssue] = {}
 
     async def fetch_issue_page(self, volume_id: str, offset: int) -> IssuePage:
+        check_no_open_transaction("PagingComicVine.fetch_issue_page")
         self.calls.append(("page", f"{volume_id}@{offset}"))
         if volume_id in self.rate_limited:
             raise SourceRateLimited(self.source_name, "slow down")
