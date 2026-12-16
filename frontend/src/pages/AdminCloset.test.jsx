@@ -514,9 +514,12 @@ describe('AdminCloset', () => {
         },
       )
       await act(async () => {})
+      await act(async () => {})
+      expect(reads).toBe(2)
       expect(
         screen.queryByText('That didn’t load. Try again in a minute.'),
       ).not.toBeInTheDocument()
+      expect(screen.getByText(GARMENTS[0].name)).toBeInTheDocument()
     })
 
     it('says "photo" for a single piece', async () => {

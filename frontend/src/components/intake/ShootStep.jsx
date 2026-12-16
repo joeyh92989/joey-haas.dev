@@ -158,6 +158,9 @@ export default function ShootStep({
           `/api/intake/sittings/${sitting.id}/photos`,
           { method: 'POST', body: form },
         )
+        // The garment is made on upload: refresh the cached closet list even
+        // when the step has unmounted since.
+        if (closet && response.ok) void refreshGarments(queryClient)
         if (!alive.current) return
         if (!response.ok) {
           const message = await errorMessage(response, { ownConflicts: true })
@@ -171,8 +174,7 @@ export default function ShootStep({
         if (closet) {
           // The garment and its entry are made on upload; read them back,
           // and the cached closet list with them.
-          if (alive.current) await refreshGarments(queryClient)
-          else void refreshGarments(queryClient)
+          await refreshGarments(queryClient)
           const again = await apiFetch(`/api/intake/sittings/${sitting.id}`)
           if (again.ok && alive.current) {
             const fresh = await again.json()

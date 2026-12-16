@@ -1264,6 +1264,40 @@ describe('AdminSitting', () => {
     expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull()
   })
 
+  it('refreshes the closet list when an upload finishes after Shoot unmounted', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({
+      sittings: [{ id: 'c1', area: 'closet', kind: 'garment', label: 'Rack' }],
+    })
+    const inner = globalThis.fetch
+    let release
+    const gate = new Promise((resolve) => {
+      release = resolve
+    })
+    vi.stubGlobal('fetch', (url, init) =>
+      String(url).endsWith('/photos') && init?.method === 'POST'
+        ? gate.then(() => inner(url, init))
+        : inner(url, init),
+    )
+    const { client, unmount } = renderSitting('c1', 'closet')
+    await screen.findByRole('heading', { name: 'Shoot' })
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    await user.upload(
+      screen.getByLabelText('Choose files'),
+      new File(['jpeg'], 'shirt.jpg', { type: 'image/jpeg' }),
+    )
+    unmount()
+    await act(async () => {
+      release()
+      await gate
+    })
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ADMIN_KEYS.closetGarments,
+      }),
+    )
+  })
+
   // #664: a Closet sitting commits from Check, so its 422 refusals must show
   // there, on the card they name, and go once that card is saved again.
   it('shows a 422 refusal on its card in Clothes · Check until the card is saved (#664)', async () => {

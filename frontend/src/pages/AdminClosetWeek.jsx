@@ -489,10 +489,10 @@ function WeekLedger({ focusWhatIf = false }) {
         entry.occasion,
         { signal },
       )
+      // The answer changes temperature_flags on the garments read.
+      if (saved.ok) await refreshGarments(queryClient)
       if (signal.aborted) return undefined
       if (!saved.ok) return refuse(saved)
-      // The answer changes temperature_flags on the garments read.
-      await refreshGarments(queryClient)
       const existed = saved.status === 200
       const feedbackId = existed ? null : saved.body.id
       const wasPinned = entry.state === 'pinned'
@@ -603,10 +603,10 @@ function WeekLedger({ focusWhatIf = false }) {
         if (!done.wasPinned) await repin(false)
       } else if (done.kind === 'answer') {
         const gone = await undoAnswer(done.feedbackId, { signal })
+        if (gone.ok) await refreshGarments(queryClient)
         if (signal.aborted) return undefined
         // A 404 means the rule is already gone: the same end.
         if (!gone.ok && gone.status !== 404) return refuse(gone)
-        if (gone.ok) await refreshGarments(queryClient)
         const plan = await planDays(day, 1, 'replace', { signal })
         replanFailed = !plan.ok
       }
