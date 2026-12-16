@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-import closet_trips_routes
+from closet import trips_routes as closet_trips_routes
 from models import (
     Base,
     ClosetSetting,
@@ -159,7 +159,7 @@ async def test_a_plan_never_marks_or_changes_a_garment(sessionmaker_for_test):
 async def test_the_routes_module_does_not_import_the_plan_writers():
     source = Path(closet_trips_routes.__file__).read_text()
     tree = ast.parse(source)
-    banned = {"make_plan", "store", "make_week", "closet_review_routes"}
+    banned = {"make_plan", "store", "make_week", "review_routes"}
     names: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

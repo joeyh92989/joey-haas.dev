@@ -15,9 +15,9 @@ from PIL import Image as PILImage
 from sqlalchemy import String, select
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet_tag
-from closet_routes import create_closet_router
-from closet_tag import BATCH_SIZE, TAG_SCHEMA, TagBatchError, build_prompt, validate
+from closet import tag as closet_tag
+from closet.routes import create_closet_router
+from closet.tag import BATCH_SIZE, TAG_SCHEMA, TagBatchError, build_prompt, validate
 from llm import LLMError, LLMProvider, _quota_message, to_gemini_schema
 from models import (
     ClosetProfile,

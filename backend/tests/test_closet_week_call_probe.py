@@ -8,8 +8,8 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from pathlib import Path
 
-import closet
-from closet import Piece, Request
+from closet import domain as closet
+from closet.domain import Piece, Request
 from llm import Image
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "closet_week_call_probe.py"
@@ -115,7 +115,7 @@ def test_the_schema_is_seven_dated_days_of_the_outfit_item():
     assert days["minItems"] == days["maxItems"] == 7
     entry = days["items"]
     assert set(entry["required"]) == {"date", "outfits"}
-    import closet_rank
+    from closet import rank as closet_rank
 
     assert entry["properties"]["outfits"] == closet_rank.SCHEMA["properties"]["outfits"]
 
@@ -240,7 +240,7 @@ def test_the_summary_carries_no_garment_names():
     assert report["side_by_side"][0]["picks"]["flash"]["outfits"]
     text = "\n".join(probe.summary_lines(report))
     for day in days:
-        for _, p in __import__("closet_rank").numbered(day.found):
+        for _, p in __import__("closet.rank", fromlist=["numbered"]).numbered(day.found):
             assert p.name not in text
     assert "7/7 days pass" in text
 

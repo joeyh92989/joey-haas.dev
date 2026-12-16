@@ -6,8 +6,8 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
-import closet_routes
-from closet_today_routes import LAUNDRY_UNPINNED_NOTE, load_pieces
+from closet import routes as closet_routes
+from closet.today_routes import LAUNDRY_UNPINNED_NOTE, load_pieces
 from models import (
     ClosetProfile,
     ClosetSetting,

@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from closet_colors import FAMILIES, colour_family
+from closet.colors import FAMILIES, colour_family
 
 
 @pytest.mark.parametrize(

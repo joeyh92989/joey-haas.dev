@@ -46,7 +46,7 @@ sys.path.insert(0, str(BACKEND / "scripts"))
 from sqlalchemy import select, tuple_  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
-from closet_images import make_reading_copy  # noqa: E402
+from closet.images import make_reading_copy  # noqa: E402
 from importer import (  # noqa: E402
     DETECTION_SCHEMA,
     EXTRACTION_PROMPT,

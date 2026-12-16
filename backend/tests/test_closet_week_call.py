@@ -2,10 +2,10 @@
 
 from datetime import date, timedelta
 
-import closet
-import closet_rank
-from closet import Piece, Request
-from closet_week import Day, _numbering, validate_week, week_prompt, week_schema
+from closet import domain as closet
+from closet import rank as closet_rank
+from closet.domain import Piece, Request
+from closet.week import Day, _numbering, validate_week, week_prompt, week_schema
 from llm import Image
 
 START = date(2026, 12, 4)

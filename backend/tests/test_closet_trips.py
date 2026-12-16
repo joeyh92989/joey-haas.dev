@@ -14,7 +14,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import event, select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet_trips_routes import create_closet_trips_router, is_stale
+from closet.trips_routes import create_closet_trips_router, is_stale
 from models import ClosetTrip
 
 pytestmark = pytest.mark.asyncio

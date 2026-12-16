@@ -32,8 +32,8 @@ from pydantic import ValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from closet_images import ClosetImageError, make_garment_image
-from closet_routes import GarmentFields
+from closet.images import ClosetImageError, make_garment_image
+from closet.routes import GarmentFields
 from core.deps import put_setting
 from intake.kinds import REGISTRY
 from intake.seed_file import (

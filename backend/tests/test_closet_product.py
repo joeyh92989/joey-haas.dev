@@ -14,8 +14,8 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-import closet_product
-import closet_resolver as cr
+import closet.resolver as cr
+from closet import product as closet_product
 from intake.seed_image import ImageFetchError
 from models import (
     Garment,

@@ -31,9 +31,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from closet_colors import colour_family
-from closet_images import ClosetImageError, make_garment_image
-from closet_resolver import Resolution, item_ref, resolve, source_for
+from closet.colors import colour_family
+from closet.images import ClosetImageError, make_garment_image
+from closet.resolver import Resolution, item_ref, resolve, source_for
 from intake.seed_image import ImageFetchError, fetch_image
 from models import (
     Garment,

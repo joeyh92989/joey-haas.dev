@@ -2,9 +2,9 @@
 
 from datetime import date
 
-import closet
-import closet_opinion
-from closet import Flag, Flagged, Held
+from closet import domain as closet
+from closet import opinion as closet_opinion
+from closet.domain import Flag, Flagged, Held
 
 
 def card(key: str, *sentences: str) -> Flagged:

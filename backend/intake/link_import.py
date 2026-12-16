@@ -31,8 +31,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from closet_colors import colour_family
-from closet_resolver import (
+from closet.colors import colour_family
+from closet.resolver import (
     MAX_URL_CHARS,
     Fetcher,
     Product,

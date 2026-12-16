@@ -5,10 +5,10 @@ from datetime import date, timedelta
 
 import pytest
 
-import closet
-import closet_trip
-from closet import Piece
-from closet_trip import TripDay, plan_trip
+from closet import domain as closet
+from closet import trip as closet_trip
+from closet.domain import Piece
+from closet.trip import TripDay, plan_trip
 
 START = date(2026, 6, 1)  # a Monday, in the middle of summer
 

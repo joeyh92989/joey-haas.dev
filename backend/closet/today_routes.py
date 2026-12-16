@@ -142,21 +142,21 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.elements import ColumnElement
 
-import closet
-import closet_rank
-import closet_snapshot
-import closet_tag
-import closet_week
 import weather
-from closet_images import (
+from closet import domain as closet
+from closet import rank as closet_rank
+from closet import snapshot as closet_snapshot
+from closet import tag as closet_tag
+from closet import week as closet_week
+from closet.images import (
     LONG_EDGE,
     ClosetImageError,
     make_thumbnail,
     read_capped,
     resize_webp,
 )
-from closet_looks_routes import liked_looks
-from closet_routes import (
+from closet.looks_routes import liked_looks
+from closet.routes import (
     DEFAULT_WEEK,
     OCCASIONS,
     RANK_IMAGES_KEY,
@@ -168,7 +168,7 @@ from closet_routes import (
     profile_out,
     rank_images_enabled,
 )
-from closet_schemas import (
+from closet.schemas import (
     CandidatesOut,
     FeedbackListOut,
     FeedbackOut,

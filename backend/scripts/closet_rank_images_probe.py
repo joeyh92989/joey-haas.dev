@@ -97,11 +97,11 @@ async def measure(session, providers: dict, day: date, occasion: str, bike: bool
     """The report: for each provider, the plan's prompt without and with the
     shortlist's thumbnails. `providers` maps a name to an object with
     `complete_json(prompt, schema, images=None)`."""
-    import closet
-    import closet_rank
     import weather
-    from closet_routes import load_profile, profile_out
-    from closet_today_routes import load_pieces, shortlist_images
+    from closet import domain as closet
+    from closet import rank as closet_rank
+    from closet.routes import load_profile, profile_out
+    from closet.today_routes import load_pieces, shortlist_images
 
     profile = profile_out(await load_profile(session))
     pieces, _rows, _photos = await load_pieces(session, day)

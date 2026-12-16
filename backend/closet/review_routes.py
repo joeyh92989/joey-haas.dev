@@ -53,16 +53,16 @@ from pydantic import BaseModel
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import closet
-import closet_opinion
-from closet_routes import (
+from closet import domain as closet
+from closet import opinion as closet_opinion
+from closet.routes import (
     derived_dirty,
     garment_out,
     load_profile,
     product_prices,
     profile_out,
 )
-from closet_schemas import (
+from closet.schemas import (
     DecisionOut,
     DismissOut,
     GarmentOut,
@@ -71,7 +71,7 @@ from closet_schemas import (
     ReviewOut,
     UndoOut,
 )
-from closet_today_routes import owner_today
+from closet.today_routes import owner_today
 from core.auth import require_admin
 from core.deps import (
     get_session,

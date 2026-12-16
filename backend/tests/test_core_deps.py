@@ -104,7 +104,7 @@ async def test_put_setting_inserts_then_updates_and_refreshes_updated_at(
 
 
 async def test_owner_today_is_a_date_and_closet_routes_still_exposes_it():
-    import closet_routes
+    from closet import routes as closet_routes
 
     assert isinstance(clocks.owner_today(), date)
     assert closet_routes.owner_today is clocks.owner_today
@@ -117,9 +117,9 @@ async def test_owner_today_is_a_date_and_closet_routes_still_exposes_it():
         ("recommendations_routes.py", "A refresh is already running"),
         ("physical_routes.py", "A refresh is already running"),
         ("weather_routes.py", "A refresh is already running"),
-        ("closet_today_routes.py", "Planning is already running"),
-        ("closet_routes.py", "Tagging is already running"),
-        ("closet_review_routes.py", "Opinions are already running"),
+        ("closet/today_routes.py", "Planning is already running"),
+        ("closet/routes.py", "Tagging is already running"),
+        ("closet/review_routes.py", "Opinions are already running"),
         ("intake/routes.py", "The intake nightly is already running"),
     ],
 )

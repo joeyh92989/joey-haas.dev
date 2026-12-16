@@ -161,7 +161,7 @@ async def test_a_refused_file_is_named(sessionmaker_for_test, monkeypatch):
         wrong_type = await client.post(
             url, files=_photo("notes.pdf", b"%PDF", "application/pdf")
         )
-        monkeypatch.setattr("closet_images.MAX_PHOTO_BYTES", 10)
+        monkeypatch.setattr("closet.images.MAX_PHOTO_BYTES", 10)
         too_big = await client.post(url, files=_photo("huge.jpg"))
     assert wrong_type.status_code == 415
     assert "notes.pdf" in wrong_type.json()["detail"]

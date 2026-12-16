@@ -27,12 +27,12 @@ from PIL import Image as PILImage
 from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet
-import closet_fitcheck_routes
-import closet_images
-import closet_resolver as cr
-from closet_colors import colour_family
-from closet_fitcheck_routes import create_closet_fitcheck_router
+import closet.resolver as cr
+from closet import domain as closet
+from closet import fitcheck_routes as closet_fitcheck_routes
+from closet import images as closet_images
+from closet.colors import colour_family
+from closet.fitcheck_routes import create_closet_fitcheck_router
 from intake.seed_image import ImageFetchError, fetch_image
 from llm import LLMError
 from models import (

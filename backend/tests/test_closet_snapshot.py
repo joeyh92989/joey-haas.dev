@@ -10,12 +10,12 @@ from datetime import UTC, date, datetime, time, timedelta
 import pytest
 from sqlalchemy import event, select, update
 
-import closet
-import closet_snapshot
-import closet_today_routes
 import weather
-from closet_routes import derived_dirty
-from closet_snapshot import ClosetSnapshot, load_snapshot, window_of
+from closet import domain as closet
+from closet import snapshot as closet_snapshot
+from closet import today_routes as closet_today_routes
+from closet.routes import derived_dirty
+from closet.snapshot import ClosetSnapshot, load_snapshot, window_of
 from models import (
     ClosetDayOverride,
     ClosetProfile,

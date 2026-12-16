@@ -31,8 +31,8 @@ from collections.abc import Set as AbstractSet
 from datetime import date
 from typing import Any
 
-import closet
-from closet import Candidates, Outfit, Piece, Request, WeatherRead
+from closet import domain as closet
+from closet.domain import Candidates, Outfit, Piece, Request, WeatherRead
 
 MAX_REASON = 300
 NOT_THIS_RECENT = 5

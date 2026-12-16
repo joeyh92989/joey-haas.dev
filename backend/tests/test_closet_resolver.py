@@ -13,8 +13,8 @@ from pathlib import Path
 import httpx2
 import pytest
 
-import closet_resolver as cr
-from closet_resolver import (
+import closet.resolver as cr
+from closet.resolver import (
     Fetcher,
     parse_jsonld,
     parse_shopify_json,
@@ -884,7 +884,7 @@ async def test_a_transport_failure_sentence_names_no_exception_class(caplog):
     client = httpx2.AsyncClient(transport=httpx2.MockTransport(boom))
     async with Fetcher(client=client, resolver=public, throttle=None) as f:
         with (
-            caplog.at_level("WARNING", logger="closet_resolver"),
+            caplog.at_level("WARNING", logger="closet.resolver"),
             pytest.raises(cr.LinkError) as caught,
         ):
             await f.get("https://shop.test/secret?token=1", "text/html", own_site=False)

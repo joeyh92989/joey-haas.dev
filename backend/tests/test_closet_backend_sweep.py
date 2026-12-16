@@ -14,10 +14,10 @@ import pytest
 from sqlalchemy import delete, event, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import closet_resolver
-import closet_routes
-import closet_snapshot
-import closet_today_routes
+from closet import resolver as closet_resolver
+from closet import routes as closet_routes
+from closet import snapshot as closet_snapshot
+from closet import today_routes as closet_today_routes
 from llm import LLMError
 from models import (
     ClosetDayOverride,
@@ -202,7 +202,7 @@ async def test_an_unexpected_resolver_error_is_logged_without_the_query(
         raise RuntimeError("failed for https://shop.test/p?key=SECRET")
 
     monkeypatch.setattr(closet_resolver, "_resolve", explode)
-    with caplog.at_level(logging.WARNING, logger="closet_resolver"):
+    with caplog.at_level(logging.WARNING, logger="closet.resolver"):
         found = await closet_resolver.resolve(
             "https://shop.test/products/t?token=SECRET",
             fetcher=closet_resolver.Fetcher(),

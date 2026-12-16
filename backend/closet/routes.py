@@ -90,16 +90,16 @@ from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import closet_product
-import closet_resolver
-import closet_tag
-from closet_images import (
+from closet import product as closet_product
+from closet import resolver as closet_resolver
+from closet import tag as closet_tag
+from closet.images import (
     ClosetImageError,
     make_garment_image,
     read_capped,
     resize_webp,
 )
-from closet_schemas import (
+from closet.schemas import (
     GarmentListOut,
     GarmentOut,
     JobStatusOut,

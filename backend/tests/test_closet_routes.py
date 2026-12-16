@@ -12,7 +12,7 @@ from PIL import Image
 from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet_routes import STATUS_KEYS, create_closet_router
+from closet.routes import STATUS_KEYS, create_closet_router
 from models import (
     ClosetProfile,
     ClosetSetting,

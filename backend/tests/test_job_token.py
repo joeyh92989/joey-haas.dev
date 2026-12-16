@@ -21,9 +21,9 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from analytics_routes import AnalyticsDeps
 from analytics_routes import install as install_analytics
-from closet_review_routes import ReviewDeps, install
-from closet_routes import create_closet_router
-from closet_today_routes import create_closet_today_router
+from closet.review_routes import ReviewDeps, install
+from closet.routes import create_closet_router
+from closet.today_routes import create_closet_today_router
 from comics.routes import create_comics_router
 from core.auth import JOB_ROUTES, _job_token_route, require_admin
 from intake.routes import create_intake_router

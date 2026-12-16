@@ -31,8 +31,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import intake.garment_kind
 import intake.shelf_kinds  # noqa: F401  (registers the shelf's kinds)
 import playthroughs
-from closet_images import make_garment_image, make_reading_copy, make_thumbnail
-from closet_routes import add_garment_photo, check_media_type, convert_upload
+from closet.images import make_garment_image, make_reading_copy, make_thumbnail
+from closet.routes import add_garment_photo, check_media_type, convert_upload
 from config import Config
 from core.auth import require_admin
 from core.deps import make_get_session, require_lock

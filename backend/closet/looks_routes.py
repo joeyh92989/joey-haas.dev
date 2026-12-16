@@ -25,10 +25,10 @@ from sqlalchemy import delete, exists, nulls_last, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import closet_rank
-from closet import CORE_SLOTS, OCCASIONS, SLOT_ORDER
-from closet_looks_schemas import LookGarmentIn, LookIn, LookOut, LookPatch
-from closet_routes import _image_url, derived_dirty
+from closet import rank as closet_rank
+from closet.domain import CORE_SLOTS, OCCASIONS, SLOT_ORDER
+from closet.looks_schemas import LookGarmentIn, LookIn, LookOut, LookPatch
+from closet.routes import _image_url, derived_dirty
 from core.auth import require_admin
 from core.deps import make_get_session
 from models import (

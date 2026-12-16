@@ -30,7 +30,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
-from closet import Flagged
+from closet.domain import Flagged
 
 MAX_OPINION = 200
 

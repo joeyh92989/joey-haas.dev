@@ -16,9 +16,9 @@ import pytest
 from PIL import Image
 from pillow_heif import from_pillow
 
-import closet_images
 import importer
-from closet_images import (
+from closet import images as closet_images
+from closet.images import (
     GARMENT_LONG_EDGE,
     LONG_EDGE,
     MAX_PHOTO_BYTES,

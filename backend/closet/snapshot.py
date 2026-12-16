@@ -45,8 +45,8 @@ from typing import Any
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import closet
-from closet_routes import LAUNDRY_STATUSES, dirty_from, profile_out
+from closet import domain as closet
+from closet.routes import LAUNDRY_STATUSES, dirty_from, profile_out
 from models import (
     ClosetDayOverride,
     ClosetProfile,

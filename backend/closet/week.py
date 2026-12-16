@@ -24,8 +24,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-import closet
-import closet_rank
+from closet import domain as closet
+from closet import rank as closet_rank
 from llm import Image
 
 WEEK_DAYS = 7

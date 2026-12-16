@@ -5,8 +5,8 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-import closet
-from closet import Piece, Request
+from closet import domain as closet
+from closet.domain import Piece, Request
 from weather import DENVER_TZ, Hour
 
 DAY = date(2026, 11, 10)  # a Tuesday

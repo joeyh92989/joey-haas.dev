@@ -13,8 +13,8 @@ import uuid
 import pytest
 from sqlalchemy import select, text
 
-import closet_routes
 import intake.routes as intake_routes
+from closet import routes as closet_routes
 from intake import seed_import
 from models import IntakeSitting, Item, ItemStatus, ItemType
 from sources.base import SourceDetail, SourceError

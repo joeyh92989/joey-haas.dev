@@ -34,16 +34,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import closet
-import closet_images
-import closet_tag
-from closet_colors import colour_family
-from closet_fitcheck_schemas import FitCheckIn, FitCheckOut
-from closet_images import ClosetImageError, make_thumbnail
-from closet_insights_routes import band_for, read_gaps
-from closet_resolver import Colour, Product, resolve
-from closet_routes import _image_url, load_profile, owner_today, profile_out
-from closet_today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
+from closet import domain as closet
+from closet import images as closet_images
+from closet import tag as closet_tag
+from closet.colors import colour_family
+from closet.fitcheck_schemas import FitCheckIn, FitCheckOut
+from closet.images import ClosetImageError, make_thumbnail
+from closet.insights_routes import band_for, read_gaps
+from closet.resolver import Colour, Product, resolve
+from closet.routes import _image_url, load_profile, owner_today, profile_out
+from closet.today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
 from core.auth import require_admin
 from core.deps import make_get_session
 from db import release_transaction

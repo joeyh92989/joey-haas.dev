@@ -16,7 +16,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet_today_routes import create_closet_today_router, week_span
+from closet.today_routes import create_closet_today_router, week_span
 from models import (
     ClosetDayOverride,
     ClosetProfile,

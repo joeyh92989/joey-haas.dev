@@ -14,7 +14,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import delete, event, func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet_looks_routes import create_closet_looks_router
+from closet.looks_routes import create_closet_looks_router
 from models import (
     ClosetProfile,
     Garment,

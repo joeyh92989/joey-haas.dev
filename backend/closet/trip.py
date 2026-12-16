@@ -11,8 +11,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
-import closet
-from closet import Candidates, Outfit, Piece, Request, Scored, WeatherRead
+from closet import domain as closet
+from closet.domain import Candidates, Outfit, Piece, Request, Scored, WeatherRead
 
 COVER_SLOTS = ("bottom", "shoes", "mid", "outer")  # the set-cover order
 

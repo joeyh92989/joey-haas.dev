@@ -18,12 +18,12 @@ from PIL import Image as PILImage
 from sqlalchemy import String, func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet
-import closet_rank
-import closet_tag
-import closet_today_routes
 import weather
-from closet_today_routes import create_closet_today_router
+from closet import domain as closet
+from closet import rank as closet_rank
+from closet import tag as closet_tag
+from closet import today_routes as closet_today_routes
+from closet.today_routes import create_closet_today_router
 from llm import LLMError, LLMProvider, ModelUnavailable, _quota_message
 from models import (
     ClosetProfile,

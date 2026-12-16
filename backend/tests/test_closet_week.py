@@ -9,8 +9,8 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet
-from closet_today_routes import create_closet_today_router, effective
+from closet import domain as closet
+from closet.today_routes import create_closet_today_router, effective
 from models import (
     ClosetDayOverride,
     Garment,
