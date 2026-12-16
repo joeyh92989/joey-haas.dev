@@ -18,6 +18,7 @@ import {
 } from '../components/adminShellClasses.js'
 import { WAKING } from '../content/status.js'
 import LoadState from '../components/LoadState.jsx'
+import { onSessionEnded, rearmSessionEnded } from '../lib/adminQueries.js'
 import { apiFetch, loginUrl } from '../lib/api.js'
 import { usePageTitle } from '../lib/usePageTitle.js'
 import { useRouteFocus } from '../lib/useRouteFocus.js'
@@ -200,6 +201,21 @@ export default function AdminLayout() {
       clearTimeout(timer)
     }
   }, [attempt, setSiteSignedIn])
+
+  useEffect(() => {
+    // A query on any page got a 401/403: the client has purged its cache, so
+    // show the signed-out gate. It renders no queries, so nothing re-asks.
+    return onSessionEnded(queryClient, () => {
+      signedOutHere.current = true
+      setStatus('signed-out')
+      setSiteSignedIn?.(false)
+    })
+  }, [queryClient, setSiteSignedIn])
+
+  useEffect(() => {
+    // Signed in again (a re-check): a later session end must be caught too.
+    if (signedIn) rearmSessionEnded(queryClient)
+  }, [signedIn, queryClient])
 
   useEffect(() => {
     // The shell, and the control that had focus, have just gone: start the
