@@ -5,8 +5,8 @@ from datetime import date
 import pytest
 from sqlalchemy import select
 
-from comic_issues import upsert_issues
 from comics.domain import mark_plan, sync_marks
+from comics.issues import upsert_issues
 from models import ComicIssue, Item, ItemStatus, ItemType, OwnedFormat
 from sources.comicvine import CvIssue
 

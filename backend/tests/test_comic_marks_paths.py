@@ -157,7 +157,7 @@ async def test_intake_commit_on_a_series_on_the_shelf_writes_marks(
 
 
 async def test_comic_vine_sync_leaves_marks_alone(sessionmaker_for_test):
-    from comic_issues import upsert_issues
+    from comics.issues import upsert_issues
 
     item_id = await seed_comic(
         sessionmaker_for_test,

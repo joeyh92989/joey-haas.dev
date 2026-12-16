@@ -6,8 +6,8 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import delete, func, select
 
-from comic_issues import sync_series
 from comics import routes as comics_routes
+from comics.issues import sync_series
 from comics.routes import ISSUE_SYNC_BUDGET, issues_run_summary
 from models import CatalogueRun, ComicIssue, Item, ItemType
 from sources.base import SourceError, SourceRateLimited
@@ -285,7 +285,7 @@ async def test_a_series_deleted_mid_sync_does_not_stop_the_run(sessionmaker_for_
 async def test_a_write_failure_is_reported_and_the_run_continues(
     sessionmaker_for_test, monkeypatch
 ):
-    import comic_issues
+    from comics import issues as comic_issues
 
     bad = await _seed(
         sessionmaker_for_test, is_public=True, title="A", external_id="77"

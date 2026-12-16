@@ -23,7 +23,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
-from comic_issues import load_issues
 from comics.domain import (
     MAX_ISSUE,
     ComicSeries,
@@ -36,6 +35,7 @@ from comics.domain import (
     parse_ranges,
     title_kind,
 )
+from comics.issues import load_issues
 from models import (
     ComicIssue,
     ComicVolume,

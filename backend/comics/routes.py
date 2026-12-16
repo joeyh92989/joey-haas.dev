@@ -29,7 +29,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import comic_metron
 import tags as tag_words
-from comic_issues import load_issues, sync_series
 from comics import contents as comic_contents
 from comics.domain import (
     MARK_STATES,
@@ -53,6 +52,7 @@ from comics.domain import (
     volume_counts,
     volume_reads,
 )
+from comics.issues import load_issues, sync_series
 from comics.schemas import (
     ComicsStatusOut,
     ComicStateOut,
