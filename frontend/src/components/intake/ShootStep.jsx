@@ -169,7 +169,9 @@ export default function ShootStep({
         const photo = await response.json()
         setUploads((old) => old.filter((u) => u.key !== key))
         if (closet) {
-          // The garment and its entry are made on upload; read them back.
+          // The garment and its entry are made on upload; read them back,
+          // and the cached closet list with them.
+          if (alive.current) await refreshGarments(queryClient)
           const again = await apiFetch(`/api/intake/sittings/${sitting.id}`)
           if (again.ok && alive.current) {
             const fresh = await again.json()
