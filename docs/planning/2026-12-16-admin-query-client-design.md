@@ -1,8 +1,9 @@
 ---
 type: plan
-status: active
+status: done
 issue: 1076
 epic: 962
+pr: 1190
 kind: feature
 mode: auto
 ---
