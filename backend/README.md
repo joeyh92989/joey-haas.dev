@@ -70,7 +70,7 @@ flowchart LR
   mounts every router. It checks the schema is current before serving
   (`schema_check.py`).
 - Each feature is a `create_*_router(session_factory, ...)` function in a
-  `*_routes.py` (or `items.py`, `auth.py`, ...) module. Routers take their
+  `*_routes.py` (or `shelf/items_routes.py`, `auth.py`, ...) module. Routers take their
   dependencies as arguments, so tests build small apps around one router.
 - Domain logic lives in plain modules the routes call (`comics/domain.py`, `closet.py`,
   `picker.py`, `formats.py`, `taste.py`, ...). Most are pure functions.

@@ -183,7 +183,7 @@ async def test_bulk_gives_every_row_a_distinct_slug(sessionmaker_for_test):
 
 
 # The one app file allowed a Core insert of Item, as a POSIX path from backend/.
-ALLOWED_BULK_INSERT = "items.py"
+ALLOWED_BULK_INSERT = "shelf/commit.py"
 NOT_APP_CODE = {".venv", "tests", "migrations", "scripts", "node_modules"}
 
 
@@ -216,7 +216,7 @@ def check_item_insert_paths(root: Path) -> None:
 def test_no_module_inserts_items_outside_the_covered_paths():
     """A new way to create an Item that skips the ORM listener would leave its
     slug null. Every `Item(` construction outside tests is an ORM insert
-    (covered by models.py's listener); the only Core insert is items.py's bulk
+    (covered by models.py's listener); the only Core insert is shelf/commit.py's bulk
     path, which names `_new_slug`. Anything else fails here, in any package."""
     check_item_insert_paths(BACKEND)
 
@@ -231,6 +231,7 @@ def test_the_insert_scan_fails_on_an_empty_package_and_on_a_stray_insert(tmp_pat
 
     ok = tmp_path / "ok"
     ok.mkdir()
+    (ok / ALLOWED_BULK_INSERT).parent.mkdir()
     (ok / ALLOWED_BULK_INSERT).write_text("stmt = insert(Item)\n_new_slug = 1\n")
     (ok / "tests").mkdir()
     (ok / "tests" / "t.py").write_text("stmt = insert(Item)\n")
@@ -239,6 +240,7 @@ def test_the_insert_scan_fails_on_an_empty_package_and_on_a_stray_insert(tmp_pat
     check_item_insert_paths(ok)
 
     (ok / "sub").mkdir()
+    (ok / "sub" / ALLOWED_BULK_INSERT).parent.mkdir(parents=True)
     (ok / "sub" / ALLOWED_BULK_INSERT).write_text("stmt = pg_insert(Item)\n")
     assert core_item_inserts(ok) == [ALLOWED_BULK_INSERT, f"sub/{ALLOWED_BULK_INSERT}"]
     with pytest.raises(AssertionError):

@@ -16,7 +16,6 @@ from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
 import closet_insights_routes
-import items
 import journal_routes
 import picker_routes
 import shelf_lists
@@ -47,6 +46,7 @@ from physical_sources.limits import REQUEST_TIMEOUT_SECONDS, USER_AGENT
 from public import create_public_router
 from recommendations_routes import create_recommendations_router
 from schema_check import verify_schema_is_current
+from shelf import items_routes
 from sources.metron import MetronClient
 from sources.registry import build_registry, configured_sources
 from submissions import SubmissionsDeps
@@ -150,8 +150,9 @@ mount_e2e_login(app, config)
 # item (the public read names item pages while their item is public).
 analytics_deps = AnalyticsDeps(secret=config.session_secret)
 summary_cache = analytics_deps.cache
-items.install(
-    app, items.ItemsDeps(registry=registry, on_visibility_change=summary_cache.clear)
+items_routes.install(
+    app,
+    items_routes.ItemsDeps(registry=registry, on_visibility_change=summary_cache.clear),
 )
 app.include_router(
     create_intake_router(

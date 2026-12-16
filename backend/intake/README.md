@@ -227,7 +227,7 @@ and the entries read from them or typed in.
   marks only that photo `failed` (Retry requeues it). A photo removed while it was being read is dropped with its read (`idle`, no error). Closet sittings read
   nothing here: their garments are tagged by the Closet's tag queue.
 - `commit.py` — `commit_sitting()`, behind `POST /api/intake/sittings/{id}/commit`
-  (spec D8). Shelf entries become items through `items.commit_items`, the
+  (spec D8). Shelf entries become items through `shelf.commit.commit_items`, the
   same create path as `/bulk`, so the rows are the photo importer's: write
   rules, duplicates skipped, playthroughs seeded, private, in INSERTs of at
   most `items.BULK_CHUNK` (500). Answers `{added, already_owned,
@@ -438,7 +438,7 @@ is created as `POST /api/closet/garments` creates one, and a seed-file entry
 is created at commit with its product and photo (see `seed_import.py`
 above). The answer also carries `images_missing` and `file_import`
 (the seed file's counts, null for a sitting no file was added to). After the commit,
-covers and creators are filled in as `/bulk` does (`items._enrich`, best
+covers and creators are filled in as `/bulk` does (`shelf.enrich._enrich`, best
 effort).
 
 ## ISBN lookup and typed books (story #336)

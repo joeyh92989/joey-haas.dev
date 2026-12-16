@@ -19,11 +19,11 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-import items
 from comics import routes as comics_routes
 from comics.routes import create_comics_router
 from config import Config
 from models import Item, ItemStatus, ItemType, OwnedFormat
+from shelf import items_routes
 from sources.base import SourceAdapter, SourceError, SourceResult
 from sources.comicvine import ComicVineSource
 from tests.transaction_guard_support import check_no_open_transaction
@@ -114,7 +114,7 @@ async def client_for(factory, source: FakeComicVine, lock=None):
     registry: dict[ItemType, SourceAdapter] = {ItemType.COMIC: source}
     app.include_router(create_comics_router(factory, registry, lock))
     app.state.session_factory = factory
-    items.install(app, items.ItemsDeps(registry=registry))
+    items_routes.install(app, items_routes.ItemsDeps(registry=registry))
 
     @app.middleware("http")
     async def _sign_in(request, call_next):

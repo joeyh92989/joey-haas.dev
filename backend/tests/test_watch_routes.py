@@ -427,7 +427,7 @@ async def test_a_film_log_finish_and_the_item_status_route_do_not_deadlock(
     sessionmaker_for_test,
 ):
     """Both take the item lock, then the title lock, so they serialise."""
-    import items
+    from shelf import items_routes
 
     for _ in range(5):
         async with sessionmaker_for_test() as session:
@@ -444,7 +444,7 @@ async def test_a_film_log_finish_and_the_item_status_route_do_not_deadlock(
         app = FastAPI()
         app.include_router(create_watch_router(sessionmaker_for_test, {}))
         app.state.session_factory = sessionmaker_for_test
-        items.install(app, items.ItemsDeps())
+        items_routes.install(app, items_routes.ItemsDeps())
 
         @app.middleware("http")
         async def _sign_in(request, call_next):

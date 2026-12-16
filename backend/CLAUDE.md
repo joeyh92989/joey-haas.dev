@@ -35,9 +35,9 @@ day's lock is dropped only when nobody holds or waits for it.
 
 A router that needs nothing but the session (`journal_routes.py`, `shelf_lists.py`, `submissions_admin.py`, `closet_insights_routes.py`, #1109) has no `Deps` and no `install`: a module-level `router` whose handlers take `Depends(core.deps.get_session)`, wired in `main.py` with `app.include_router(<module>.router)`. A test app sets `app.state.session_factory = factory` and includes the module's `router`.
 
-`items.py` (`ItemsDeps`: the source registry and `on_visibility_change`; `items.install(app, deps)`, #1115) follows the `Deps` pattern; `picker_routes.py` is session-only (`app.include_router(picker_routes.router)`).
+`shelf/items_routes.py` (`ItemsDeps`: the source registry and `on_visibility_change`; `items_routes.install(app, deps)`, #1115) follows the `Deps` pattern; `picker_routes.py` is session-only (`app.include_router(picker_routes.router)`).
 
-`submissions.py` (`SubmissionsDeps`, #1110) and `analytics_routes.py` (`AnalyticsDeps`) follow the `Deps` pattern. Their per-app state (the daily caps, the token signer, the recent request ids, the shared `SummaryCache`, the rollup lock) lives on the `Deps` instance, so two apps in one process do not share it. `submissions.install(app, deps)` includes the public router. `analytics_routes.install(app, deps)` includes the admin router only; `site_stats_router` and `track_router` read the same deps and `main.py` includes them in its public block, which keeps the `/openapi.json` path order. `main.py` keeps `summary_cache = analytics_deps.cache` for `items.py`'s `on_visibility_change`.
+`submissions.py` (`SubmissionsDeps`, #1110) and `analytics_routes.py` (`AnalyticsDeps`) follow the `Deps` pattern. Their per-app state (the daily caps, the token signer, the recent request ids, the shared `SummaryCache`, the rollup lock) lives on the `Deps` instance, so two apps in one process do not share it. `submissions.install(app, deps)` includes the public router. `analytics_routes.install(app, deps)` includes the admin router only; `site_stats_router` and `track_router` read the same deps and `main.py` includes them in its public block, which keeps the `/openapi.json` path order. `main.py` keeps `summary_cache = analytics_deps.cache` for `shelf/items_routes.py`'s `on_visibility_change`.
 
 ## Item slugs (readable URLs, #479)
 
@@ -48,7 +48,7 @@ migration uses it. Rules: lowercase ASCII, hyphens, at most 80 characters, the i
 when the title has nothing usable, `-<first 6 hex of the id>` on a collision, a reserved
 page name (`games`, `next`, `year`...) or a UUID-shaped slug. **Set once at insert and
 never changed by a retitle** (shared links). Every ORM `Item(...)` insert gets one from the
-`before_insert` listener at the foot of `models.py`; the bulk import (`items.commit_items`,
+`before_insert` listener at the foot of `models.py`; the bulk import (`shelf.commit.commit_items`,
 a Core `pg_insert`) calls `_new_slug` itself. `test_item_slugs.py` fails if another Core
 insert of `Item` appears. The public reads under `/api/public/items/{key}` (item, `/issues`,
 `/issues/{n}`, `/volumes/{slug}`) take a slug or a UUID (`public._resolve_key`); rows that
@@ -695,7 +695,7 @@ only while its item is public. Admin routes stay keyed by id.
   `backend/migrations/README.md` → Restore).
 - **Favourites are capped at four**, the size of the favourites row. The
   API refuses a fifth with a 409 on PATCH, create and bulk create
-  (`FAVORITES_LIMIT` in `items.py`); unfavouriting is never refused. Rows
+  (`FAVORITES_LIMIT` in `shelf/commit.py`); unfavouriting is never refused. Rows
   favourited before the cap are kept, not trimmed: the admin row lists them
   all with a note until they are, and the public row shows the top four.
 - **Radar** (E8c) is `backend/radar.py` (pure: sections, score, reasons,
@@ -1306,7 +1306,7 @@ only while its item is public. Admin routes stay keyed by id.
   edition; read = owned and at or below `read_to`; skipped = in
   `issues_skipped` and not held), inserts stubs, and clears rows no longer
   held. It runs in the same transaction as every comic write: item create,
-  bulk create and PATCH (`items.py`), Got it, Skip and the edition link
+  bulk create and PATCH (`shelf/items_routes.py`), Got it, Skip and the edition link
   (`comics/routes.py`), and intake's commit. `sync_series` never touches the
   marks and fills a stub when the issue arrives; `load_issues` hides stubs
   unless `include_stubs`, so Check and the build's index ignore them. From 5c

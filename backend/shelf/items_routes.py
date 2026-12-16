@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import asyncio
 import dataclasses
 import logging
 import uuid
-from collections import defaultdict
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from typing import NamedTuple
 
 from fastapi import (
     APIRouter,
@@ -21,36 +18,26 @@ from fastapi import (
     Request,
     Response,
 )
-from pydantic import BaseModel, Field, field_validator, model_validator
-from sqlalchemy import Text, func, select, text, update
-from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.sql.expression import any_, literal
 
-import item_slugs
 import playthroughs
 import watch_log
-from comics.domain import ISSUE_SNAPSHOT_KEYS, RangeError, held_ranges, title_shape
+from comics.domain import ISSUE_SNAPSHOT_KEYS, held_ranges, title_shape
 from comics.store import load_holds_many, read_numbers_many, run_for_items, sync_marks
 from core.auth import require_admin
 from core.deps import get_session, get_session_factory, state_of
 from core.item_helpers import (
     _apply_detail,
-    _backfill_platform,
     _copy_fields,
     _http_error_for,
     _retag_game,
-    _write_fields,
 )
 from db import release_transaction, rowcount, scalar_count
 from formats import CopyFieldError, apply_copy_fields
 from models import (
     ComicIssue,
-    ComicShelfFormat,
-    Completeness,
-    FormatSource,
     IntakeArea,
     IntakeEntry,
     IntakeEntryState,
@@ -58,14 +45,52 @@ from models import (
     Item,
     ItemStatus,
     ItemType,
-    MovieDiscFormat,
     OwnedFormat,
     PhysicalEdition,
-    PhysicalFormat,
     PickAction,
     PickEvent,
     PlaySession,
     Playthrough,
+)
+from shelf.commit import (
+    ALREADY_ON_SHELF,
+    RowRefused,
+    _require_favorite_slots,
+    commit_items,
+)
+from shelf.enrich import (
+    BULK_REFRESH_SOURCES,
+    MARK_FIELDS,
+    Link,
+    _enrich,
+    _fetch_in_batches,
+    _fetch_one_by_one,
+    _write_fetched,
+)
+from shelf.schemas import (
+    NO_RUN,
+    STATUS_FIELDS,
+    STATUS_FIELDS_REFUSED,
+    BulkDeleteOut,
+    BulkIn,
+    BulkOut,
+    BulkSetIn,
+    BulkSetOut,
+    CandidateOut,
+    DeleteIdsIn,
+    DeletePreviewOut,
+    ItemIn,
+    ItemOut,
+    ItemPatch,
+    PastPlaythroughIn,
+    PlaythroughDatesIn,
+    PlaythroughOut,
+    RedoOut,
+    RefreshBulkOut,
+    StatusIn,
+    TagsBackfillOut,
+    VisibilityIn,
+    VisibilityOut,
 )
 from sources.base import (
     SourceAdapter,
@@ -75,392 +100,6 @@ from sources.registry import adapter_for
 from tags import clean_tags, game_tags
 
 logger = logging.getLogger(__name__)
-
-
-# The favourites row has room for four covers. A fifth favourite used to be
-# saved but never shown, so the cap is enforced here, where every way of
-# setting the flag -- the shelf, the edit page, the create form and the photo
-# importer -- has to pass through.
-FAVORITES_LIMIT = 4
-FAVORITES_FULL = f"You already have {FAVORITES_LIMIT} favorites. Remove one first."
-
-
-class ItemIn(BaseModel):
-    """Fields accepted when creating an item."""
-
-    type: ItemType
-    title: str = Field(min_length=1, max_length=500)
-    status: ItemStatus
-    rating: int | None = Field(default=None, ge=1, le=10)
-    notes: str | None = None
-    is_public: bool = False
-    year: int | None = Field(default=None, ge=1880, le=2100)
-    creator: str | None = Field(default=None, max_length=300)
-    cover_url: str | None = None
-    external_source: str | None = Field(default=None, max_length=20)
-    external_id: str | None = Field(default=None, max_length=50)
-    favorite: bool = False
-    started_at: date | None = None
-    finished_at: date | None = None
-    times_completed: int = Field(default=0, ge=0, le=999)
-    owned_format: OwnedFormat | None = None
-    source_metadata: dict | None = None
-    # The copy on the shelf (formats.py). platform, format_source and
-    # pinned_at are deliberately absent: the first two are derived on the
-    # server and the third has no writer yet.
-    platform_id: int | None = None
-    physical_format: PhysicalFormat | None = None
-    cart_id: str | None = Field(default=None, max_length=20)
-    region: str | None = Field(default=None, max_length=4)
-    completeness: Completeness | None = None
-    acquired_at: date | None = None
-    release_date: date | None = None
-    # A comic series (comics/domain.py canonicalises the ranges and refuses them on
-    # any other type).
-    issues_owned: str | None = Field(default=None, max_length=2000)
-    issues_skipped: str | None = Field(default=None, max_length=2000)
-    read_to: int | None = None
-    shelf_format: ComicShelfFormat | None = None
-    disc_format: MovieDiscFormat | None = None
-    following: bool = False
-
-
-class TagIn(BaseModel):
-    """One tag as the edit page sends it: a group and a word from the vocabulary."""
-
-    group: str = Field(max_length=40)
-    tag: str = Field(max_length=40)
-
-
-class ItemPatch(BaseModel):
-    """Every field optional: most edits change exactly one thing."""
-
-    @field_validator("take", mode="before")
-    @classmethod
-    def _trim_take(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip() or None
-        return value
-
-    type: ItemType | None = None
-    title: str | None = Field(default=None, min_length=1, max_length=500)
-    status: ItemStatus | None = None
-    rating: int | None = Field(default=None, ge=1, le=10)
-    notes: str | None = None
-    is_public: bool | None = None
-    year: int | None = Field(default=None, ge=1880, le=2100)
-    creator: str | None = Field(default=None, max_length=300)
-    cover_url: str | None = None
-    external_source: str | None = Field(default=None, max_length=20)
-    external_id: str | None = Field(default=None, max_length=50)
-    favorite: bool | None = None
-    # A one-line opinion (migration 0036): trimmed, empty clears it.
-    take: str | None = Field(default=None, max_length=200)
-    started_at: date | None = None
-    finished_at: date | None = None
-    times_completed: int | None = Field(default=None, ge=0)
-    owned_format: OwnedFormat | None = None
-    # The copy on the shelf (formats.py). platform, format_source and
-    # pinned_at are deliberately absent: the first two are derived on the
-    # server and the third has no writer yet.
-    platform_id: int | None = None
-    physical_format: PhysicalFormat | None = None
-    cart_id: str | None = Field(default=None, max_length=20)
-    region: str | None = Field(default=None, max_length=4)
-    completeness: Completeness | None = None
-    acquired_at: date | None = None
-    release_date: date | None = None
-    source_metadata: dict | None = None
-    # A comic series (comics/domain.py canonicalises the ranges and refuses them on
-    # any other type).
-    issues_owned: str | None = Field(default=None, max_length=2000)
-    issues_skipped: str | None = Field(default=None, max_length=2000)
-    read_to: int | None = None
-    shelf_format: ComicShelfFormat | None = None
-    disc_format: MovieDiscFormat | None = None
-    following: bool | None = None
-    # "Use registry value" (E7c): the format of this registry edition, with
-    # format_source registry. The edition's cart ID is never copied.
-    edition_id: uuid.UUID | None = None
-    # The owner's tags (tags.py). Saving them sets tags_edited, so nothing
-    # regenerates them. Checked against the type's vocabulary on write.
-    tags: list[TagIn] | None = None
-
-    @model_validator(mode="after")
-    def _refuse_null_for_required(self) -> ItemPatch:
-        """An explicit null on a NOT NULL column would reach the database
-        as an IntegrityError (a 500); refuse it here as a 422 instead."""
-        columns = Item.__table__.columns
-        nulled = [
-            field
-            for field in sorted(self.model_fields_set)
-            if getattr(self, field) is None
-            and field in columns
-            and not columns[field].nullable
-        ]
-        if nulled:
-            raise ValueError(f"{', '.join(nulled)} cannot be null")
-        return self
-
-
-class PlaythroughOut(BaseModel):
-    """One run of a game, with the journal days its dates hold."""
-
-    number: int
-    started_on: date | None
-    finished_on: date | None
-    paused_on: date | None
-    outcome: str | None
-    journal_days: int
-    journal_minutes: int
-    # The Wrap up sheet's line, written as the run closed or paused.
-    note: str | None = None
-
-
-# The longest line the Wrap up sheet takes (spec, Open questions).
-NOTE_MAX = 500
-
-
-class StatusIn(BaseModel):
-    """A status move. `today` is the owner's local date (localToday()).
-
-    `on` dates a Finished, Paused or Abandoned move instead of today, and
-    `note` is the line written on the run it touches (playthroughs.py);
-    both are refused on other moves.
-    """
-
-    status: ItemStatus
-    today: date
-    on: date | None = None
-    note: str | None = Field(default=None, max_length=NOTE_MAX)
-
-
-class PlaythroughDatesIn(BaseModel):
-    """A hand edit of a run's dates; absent fields are left alone."""
-
-    started_on: date | None = None
-    finished_on: date | None = None
-
-
-class PastPlaythroughIn(BaseModel):
-    """A finished run from before the tracker knew about it."""
-
-    started_on: date | None = None
-    finished_on: date | None = None
-
-
-NO_RUN = "No such playthrough"
-
-# The fields the status route owns (playthroughs.py). PATCH refuses them
-# rather than ignoring them, so a caller that still sends one finds out.
-STATUS_FIELDS = ("status", "started_at", "finished_at", "times_completed")
-STATUS_FIELDS_REFUSED = (
-    "Status and play dates change through POST /api/items/{id}/status "
-    "and the playthrough routes, not PATCH."
-)
-
-
-class ItemOut(BaseModel):
-    """An item as returned by the API."""
-
-    id: uuid.UUID
-    slug: str | None = None
-    type: ItemType
-    title: str
-    status: ItemStatus
-    rating: int | None
-    notes: str | None
-    is_public: bool
-    year: int | None
-    creator: str | None
-    cover_url: str | None
-    external_source: str | None
-    external_id: str | None
-    favorite: bool
-    take: str | None = None
-    started_at: date | None
-    finished_at: date | None
-    times_completed: int
-    owned_format: OwnedFormat | None
-    source_metadata: dict | None
-    release_date: date | None
-    pinned_at: datetime | None
-    acquired_at: date | None
-    platform_id: int | None
-    platform: str | None
-    physical_format: PhysicalFormat | None
-    format_source: FormatSource | None
-    cart_id: str | None
-    region: str | None
-    completeness: Completeness | None
-    issues_owned: str | None = None
-    issues_skipped: str | None = None
-    read_to: int | None = None
-    shelf_format: ComicShelfFormat | None = None
-    disc_format: MovieDiscFormat | None = None
-    following: bool = False
-    # Curated tags and whether the owner has saved them (tags.py).
-    tags: list[dict] = []
-    tags_edited: bool = False
-    # When the issue sync last walked a comic's series; None = never.
-    issues_synced_on: date | None = None
-    # Play Next was told never to suggest it; the edit page offers Restore.
-    play_next_excluded: bool = False
-    # A comic's run against its snapshot (comics.domain.row_run); None otherwise.
-    comic_run: dict | None = None
-    # Every run, oldest first (playthroughs.py).
-    playthroughs: list[PlaythroughOut] = []
-    created_at: datetime
-    updated_at: datetime
-
-    model_config = {"from_attributes": True}
-
-
-class BulkIn(BaseModel):
-    """A batch of items to create in one request.
-
-    Capped because this is a review-then-commit step, not a bulk data load: a
-    shelf is tens of items, and an unbounded list would let one request hold a
-    connection open for as long as it liked.
-    """
-
-    items: list[ItemIn] = Field(min_length=1, max_length=500)
-
-
-class BulkOut(BaseModel):
-    """What a bulk create actually did."""
-
-    created: int
-    skipped_duplicates: int
-    enriched: int
-    ids: list[uuid.UUID]
-
-
-class TagsBackfillOut(BaseModel):
-    """What the game tag backfill did."""
-
-    games: int
-    changed: int
-    skipped_edited: int
-    untagged: int
-    by_tag: dict[str, dict[str, int]]
-
-
-class RefreshBulkOut(BaseModel):
-    """What a bulk refresh did, per linked item.
-
-    `skipped` is a linked item the source returned nothing for (a deleted or
-    merged record); `failed` is an item in a batch whose request failed.
-    """
-
-    updated: int
-    skipped: int
-    failed: int
-
-
-class BulkSetChanges(BaseModel):
-    """What a bulk set may change: fields shared by many copies.
-
-    No cart_id: a cart ID belongs to exactly one copy.
-    """
-
-    platform_id: int | None = None
-    physical_format: PhysicalFormat | None = None
-    region: str | None = Field(default=None, max_length=4)
-    completeness: Completeness | None = None
-
-
-class BulkSetIn(BaseModel):
-    """The same copy-field change applied to many items at once.
-
-    Capped like BulkIn and VisibilityIn, for the same parameter-ceiling reason.
-    """
-
-    ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
-    changes: BulkSetChanges
-
-
-class BulkSetOut(BaseModel):
-    """How many items the change was applied to."""
-
-    updated: int
-
-
-class DeleteIdsIn(BaseModel):
-    """The rows a delete or its preview is about; capped like BulkSetIn."""
-
-    ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
-
-
-class DeletePreviewOut(BaseModel):
-    """What deleting those rows takes with them: the rows themselves and the
-    child rows that cascade (`ON DELETE CASCADE`), plus the first three titles
-    for the confirm to name. Pick events are counted, not shown."""
-
-    items: int
-    playthroughs: int
-    play_sessions: int
-    comic_issues: int
-    pick_events: int
-    titles: list[str]
-
-
-class BulkDeleteOut(BaseModel):
-    """How many items were deleted."""
-
-    deleted: int
-
-
-class RedoOut(BaseModel):
-    """The intake entry a redo left, and the sitting it sits in."""
-
-    sitting_id: uuid.UUID
-    entry_id: uuid.UUID
-
-
-class VisibilityIn(BaseModel):
-    """Which items to publish or hide.
-
-    `ids` omitted or null means every item; a list means exactly those. An
-    empty list is therefore meaningfully different from null, and changes
-    nothing -- a caller that sent [] intending "all" would otherwise publish
-    the whole collection by accident.
-    """
-
-    is_public: bool
-    # Capped for the same reason BulkIn is: an unbounded list becomes an
-    # unbounded IN clause, which fails as a 500 from the driver's parameter
-    # ceiling rather than as a 422 anyone can act on.
-    ids: list[uuid.UUID] | None = Field(default=None, max_length=500)
-
-
-class VisibilityOut(BaseModel):
-    """How many rows the change applied to.
-
-    Rows *matched*, not rows whose value differed: Postgres reports everything
-    the WHERE clause selected, so publishing an already-public collection
-    reports all of them rather than zero. Unknown ids are ignored rather than
-    raising, so this is also not necessarily the number of ids sent.
-    """
-
-    updated: int
-
-
-class CandidateOut(BaseModel):
-    """One picker row: a search hit from an external source."""
-
-    external_source: str
-    external_id: str
-    title: str
-    year: int | None
-    thumbnail_url: str | None
-
-
-# Must match the predicate on ux_items_external in models.py and migration
-# 0002. Postgres matches a partial index by its predicate, so these three
-# have to stay in step.
-EXTERNAL_PRESENT = "external_source IS NOT NULL AND external_id IS NOT NULL"
-ALREADY_ON_SHELF = "Already on your shelf"
 
 
 async def _write_or_conflict(
@@ -501,368 +140,6 @@ async def _edition_format(
     return getattr(fmt, "value", fmt)
 
 
-# The fields the marks on the issue rows derive from (comics.store.sync_marks).
-MARK_FIELDS = frozenset(("issues_owned", "issues_skipped", "read_to"))
-
-
-# Games per bulk-refresh request: IGDB answers up to 500 rows, and 100 keeps
-# one failed request from costing more than a hundred refreshes.
-REFRESH_BATCH = 100
-
-# The types a bulk refresh covers, and the source each one's links point at.
-# Games go in batches (IGDB's fetch_many); comics and movies one fetch per
-# item, since neither Comic Vine nor TMDB has a batched detail call.
-BULK_REFRESH_SOURCES = {
-    ItemType.GAME: "igdb",
-    ItemType.COMIC: "comicvine",
-    ItemType.MOVIE: "tmdb",
-}
-
-
-class Link(NamedTuple):
-    """What a row pointed at when it was read: the whole link, not just the id
-    (#1033). A source or type changed during the unlocked fetch makes the
-    fetched record someone else's."""
-
-    type: ItemType
-    source: str | None
-    external_id: str
-
-    def holds_for(self, row: Item) -> bool:
-        return (row.type, row.external_source, row.external_id) == tuple(self)
-
-
-# What a refresh fetched while no transaction was open: row id -> (the link it
-# was fetched for, the source's record).
-Fetched = dict[uuid.UUID, tuple[Link, object]]
-
-
-async def _fetch_in_batches(
-    adapter, targets: list[tuple[uuid.UUID, Link]]
-) -> tuple[Fetched, int, int]:
-    """Games: fetch_many per REFRESH_BATCH; (fetched, skipped, failed)."""
-    fetched: Fetched = {}
-    skipped = failed = 0
-    for start in range(0, len(targets), REFRESH_BATCH):
-        batch = targets[start : start + REFRESH_BATCH]
-        try:
-            details = await adapter.fetch_many([link.external_id for _, link in batch])
-        except SourceError as error:
-            logger.warning("bulk refresh batch failed: %s", error)
-            failed += len(batch)
-            continue
-        by_id = {detail.external_id: detail for detail in details}
-        for row_id, link in batch:
-            detail = by_id.get(link.external_id)
-            if detail is None:
-                skipped += 1
-                continue
-            fetched[row_id] = (link, detail)
-    return fetched, skipped, failed
-
-
-async def _fetch_one_by_one(
-    adapter, targets: list[tuple[uuid.UUID, Link]]
-) -> tuple[Fetched, int, int]:
-    """Comics and movies: one fetch each; a failed fetch is one failure."""
-    fetched: Fetched = {}
-    failed = 0
-    for row_id, link in targets:
-        try:
-            fetched[row_id] = (link, await adapter.fetch(link.external_id))
-        except SourceError as error:
-            logger.warning("bulk refresh of %s failed: %s", row_id, error)
-            failed += 1
-    return fetched, 0, failed
-
-
-async def _write_fetched(
-    session: AsyncSession, fetched: Fetched, *, backfill_platform: bool = False
-) -> int:
-    """Writes records fetched with no transaction open (#942).
-
-    The rows are locked and re-read (`populate_existing`) in id order, and a
-    row relinked or deleted during the fetch is skipped: its record belongs to
-    another link now. Returns the rows written; the caller commits."""
-    if not fetched:
-        return 0
-    rows = await session.scalars(
-        select(Item)
-        .where(Item.id.in_(list(fetched)))
-        .order_by(Item.id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    written = 0
-    for row in rows:
-        link, detail = fetched[row.id]
-        if not link.holds_for(row):
-            continue
-        _apply_detail(row, detail)
-        if backfill_platform:
-            _backfill_platform(row)
-        written += 1
-    return written
-
-
-async def _enrich(
-    session: AsyncSession,
-    registry: dict[ItemType, SourceAdapter],
-    ids: list[uuid.UUID],
-) -> int:
-    """Fills in cover art, creator, and the snapshot for newly created rows.
-
-    Bulk creation carries only what the browser could verify -- the external
-    link, the title, the year -- so without this step an imported collection
-    has no covers at all, and the public page is a poster grid with no
-    posters.
-
-    Grouped by source and serial within a group, matching the importer: the
-    per-source throttle lives in the adapter, so films resolve quickly while
-    the slow sources do not hold them up. A source that fails leaves its rows
-    unenriched rather than failing the import that already succeeded -- the
-    items exist, and refresh-metadata can fill them in later.
-    """
-    if not ids:
-        return 0
-
-    result = await session.execute(
-        select(Item).where(
-            Item.id.in_(ids),
-            Item.external_source.is_not(None),
-            Item.external_id.is_not(None),
-        )
-    )
-    linked = [
-        (i.id, i.type, i.title, Link(i.type, i.external_source, i.external_id))
-        for i in result.scalars()
-        if i.external_id is not None
-    ]
-    if not linked:
-        return 0
-
-    grouped: dict[ItemType, list[tuple[uuid.UUID, str, Link]]] = defaultdict(list)
-    for row_id, item_type, title, link in linked:
-        grouped[item_type].append((row_id, title, link))
-    # No transaction across the source calls (#942): the rows are read, the
-    # wait is free, and `_write_fetched` locks and re-reads before writing.
-    await release_transaction(session)
-
-    async def enrich_group(
-        item_type: ItemType, group: list[tuple[uuid.UUID, str, Link]]
-    ) -> Fetched:
-        got: Fetched = {}
-        try:
-            adapter = adapter_for(registry, item_type)
-        except SourceError as error:
-            logger.info("bulk enrich skipped %s: %s", item_type.value, error)
-            return got
-        for row_id, title, link in group:
-            try:
-                got[row_id] = (link, await adapter.fetch(link.external_id))
-            except SourceError as error:
-                logger.info("bulk enrich failed for %s: %s", title, error)
-        return got
-
-    groups = await asyncio.gather(
-        *(enrich_group(item_type, group) for item_type, group in grouped.items())
-    )
-    fetched: Fetched = {}
-    for got in groups:
-        fetched.update(got)
-    total = await _write_fetched(session, fetched)
-    await session.commit()
-
-    logger.info("bulk enrich: %d of %d linked rows", total, len(linked))
-    return total
-
-
-# Rows per INSERT in commit_items: Postgres caps a statement at 65,535 bound
-# parameters, and an items row carries some forty columns.
-BULK_CHUNK = 500
-
-
-class RowRefused(Exception):
-    """A row the write rules refuse; `index` is its place in the batch and
-    `error` the rule's own words."""
-
-    def __init__(self, index: int, error: Exception):
-        super().__init__(str(error))
-        self.index = index
-        self.error = error
-
-
-@dataclass(frozen=True)
-class CommitResult:
-    """What commit_items wrote: the new ids, rows dropped as repeats within
-    the batch, and rows already in the collection."""
-
-    created: list[uuid.UUID]
-    duplicates: int
-    existing: int
-
-
-async def _require_favorite_slots(session: AsyncSession, adding: int) -> None:
-    """Refuses a change that would add favourites past the limit.
-
-    Counts only what the change adds, so unfavouriting, re-saving an
-    existing favourite, and rows favourited before the cap existed are
-    never refused. Those extras are kept, not trimmed, and block new
-    favourites until they are. 409 rather than 422: the request is valid,
-    the collection's state is what conflicts with it.
-
-    An application check with no row lock, so two simultaneous requests
-    could both pass. With one admin that is not a realistic race, and a
-    guarantee would take a trigger and a migration.
-    """
-    if adding <= 0:
-        return
-    current = scalar_count(
-        await session.scalar(
-            select(func.count()).select_from(Item).where(Item.favorite.is_(True))
-        )
-    )
-    if current + adding > FAVORITES_LIMIT:
-        raise HTTPException(status_code=409, detail=FAVORITES_FULL)
-
-
-def _slug_base(values: dict) -> str:
-    kind = values["type"].value if hasattr(values["type"], "value") else values["type"]
-    return item_slugs.slugify(values.get("title"), str(kind))
-
-
-async def _existing_slugs(session: AsyncSession, rows: list[dict]) -> set[str]:
-    """Every stored slug that shares a base with any row of the batch: one
-    query for the whole batch, not one per row."""
-    bases = {_slug_base(values) for values in rows}
-    if not bases:
-        return set()
-    patterns = [f"{base}%" for base in sorted(bases)]
-    slugs = await session.scalars(
-        select(Item.slug).where(Item.slug.like(any_(literal(patterns, ARRAY(Text)))))
-    )
-    return {slug for slug in slugs if slug is not None}
-
-
-def _new_slug(values: dict, existing: set[str], used: set[str]) -> str:
-    """The slug for one row of the bulk insert, which is a Core INSERT and so
-    does not reach models.py's ORM listener. `existing` holds the table's
-    slugs that share a base with the batch (`_existing_slugs`); `used` the
-    batch's own earlier slugs."""
-    slug = item_slugs.unique_slug(
-        values.get("title"),
-        str(
-            values["type"].value if hasattr(values["type"], "value") else values["type"]
-        ),
-        values["id"],
-        lambda candidate: candidate in existing or candidate in used,
-    )
-    used.add(slug)
-    return slug
-
-
-async def commit_items(
-    session: AsyncSession, rows: Sequence[ItemIn], *, today: date
-) -> CommitResult:
-    """Creates `rows` as items, skipping ones already in the collection (spec
-    D8: the one create path `/bulk` and intake's commit share).
-
-    Photographing the same shelf twice is expected behaviour, not a
-    mistake, so a duplicate is counted rather than raised.
-
-    Duplicates within the batch are removed here first: ON CONFLICT does
-    not deduplicate rows inside a single statement, so two identical rows
-    in one INSERT would both be written.
-
-    One refused row refuses the batch (RowRefused, before any write for the
-    write rules): this is a review-then-commit step, and a half-imported
-    shelf is harder to reason about. Rows go in INSERTs of at most
-    BULK_CHUNK, all in the caller's transaction. Does not commit.
-    """
-    seen: set[tuple[str, str]] = set()
-    used_slugs: set[str] = set()
-    values_list: list[dict] = []
-    index_of: dict[uuid.UUID, int] = {}
-    duplicates = 0
-
-    for index, item in enumerate(rows):
-        values = item.model_dump()
-        try:
-            values.update(_write_fields(item.model_dump(exclude_unset=True), None))
-        except (CopyFieldError, RangeError) as error:
-            raise RowRefused(index, error) from error
-        # Every row names tags: a multi-row INSERT fills a missing key with
-        # NULL below, and the column is NOT NULL.
-        values["tags"] = (
-            game_tags(values.get("source_metadata"))
-            if values.get("type") == ItemType.GAME
-            else []
-        )
-        source, external_id = values.get("external_source"), values.get("external_id")
-        # A manual row has NULL on both and is never a duplicate of
-        # another manual row -- the same reason the index is partial.
-        if source and external_id:
-            key = (source, external_id)
-            if key in seen:
-                duplicates += 1
-                continue
-            seen.add(key)
-        values["id"] = uuid.uuid4()
-        index_of[values["id"]] = index
-        values_list.append(values)
-
-    existing_slugs = await _existing_slugs(session, values_list)
-    for values in values_list:
-        values["slug"] = _new_slug(values, existing_slugs, used_slugs)
-
-    # A multi-row INSERT takes its columns from the first row: a key some
-    # rows lack (apply_copy_fields adds `platform` and `format_source`
-    # only when their inputs were sent) either fails to compile or is
-    # silently dropped from the later rows. Every row gets every key.
-    columns = set().union(*values_list) if values_list else set()
-    for values in values_list:
-        for column in columns:
-            values.setdefault(column, None)
-
-    # Checked before the insert and over the whole batch, so a batch that
-    # would cross the limit is refused whole. A favourited row that ON
-    # CONFLICT would skip as a duplicate still counts: conservative, and
-    # the importer never sets the flag anyway.
-    await _require_favorite_slots(
-        session, sum(1 for values in values_list if values.get("favorite"))
-    )
-
-    created: list[uuid.UUID] = []
-    for start in range(0, len(values_list), BULK_CHUNK):
-        statement = (
-            pg_insert(Item)
-            .values(values_list[start : start + BULK_CHUNK])
-            .on_conflict_do_nothing(
-                index_elements=["external_source", "external_id"],
-                # The index is partial, so Postgres will not match it unless
-                # the predicate is restated here -- without index_where it
-                # answers "no unique or exclusion constraint matching the ON
-                # CONFLICT specification", which reads like a missing index.
-                index_where=text(EXTERNAL_PRESENT),
-            )
-            .returning(Item.id)
-        )
-        created.extend((await session.execute(statement)).scalars())
-    if created:
-        new_items = await session.execute(select(Item).where(Item.id.in_(created)))
-        for new_item in new_items.scalars():
-            try:
-                await playthroughs.seed_rows(session, new_item, today)
-            except playthroughs.PlaythroughError as error:
-                raise RowRefused(index_of[new_item.id], error) from error
-            await sync_marks(session, new_item)
-    return CommitResult(
-        created=created,
-        duplicates=duplicates,
-        existing=len(values_list) - len(created),
-    )
-
-
 @dataclass
 class ItemsDeps:
     """What the items router needs beyond the session factory.
@@ -889,7 +166,7 @@ router = APIRouter(
 
 
 def get_deps(request: Request) -> ItemsDeps:
-    return state_of(request, "items", "items.install(app, ...)")
+    return state_of(request, "items", "items_routes.install(app, ...)")
 
 
 def install(app: FastAPI, deps: ItemsDeps) -> None:

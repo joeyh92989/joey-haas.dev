@@ -1,6 +1,6 @@
 """Committing a sitting: its entries become items or garments (spec D8).
 
-Shelf entries go through `items.commit_items`, the create path `/bulk` uses,
+Shelf entries go through `shelf.commit.commit_items`, the create path `/bulk` uses,
 so a sitting writes the same rows the photo importer did (AC 6): the write
 rules (`formats.py`, `comics/domain.py`), duplicates skipped, playthroughs seeded,
 new items private. Every row is checked first, so a refusal maps back to
@@ -83,7 +83,6 @@ from intake.volume_plan import (
     unshared_series,
     write_volume,
 )
-from items import ItemIn, RowRefused, commit_items
 from models import (
     ComicIssue,
     ComicShelfFormat,
@@ -105,6 +104,8 @@ from models import (
     ItemStatus,
     ItemType,
 )
+from shelf.commit import RowRefused, commit_items
+from shelf.schemas import ItemIn
 
 S = IntakeEntryState
 WRITTEN = frozenset({S.EXACT, S.READY, S.TYPED})
@@ -846,7 +847,7 @@ async def commit_one(
     entry_id: uuid.UUID | None = None,
 ) -> SingleAdd:
     """Adds one thing from the add bar through the sitting's own row
-    builders and `items.commit_items`, so a single add writes the row a
+    builders and `shelf.commit.commit_items`, so a single add writes the row a
     sitting would (AC 6): a chosen match, or a row kept as typed (no
     `chosen`). A comic series already on the shelf gains the typed issues
     by Got it's rule, as in a sitting (`issues_added`, and `series_grew`

@@ -13,8 +13,9 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
-import items
 from models import Item, ItemStatus, ItemType
+from shelf import enrich as shelf_enrich
+from shelf import items_routes
 from sources.base import SourceDetail, SourceError
 from tests.transaction_guard_support import check_no_open_transaction
 
@@ -68,7 +69,7 @@ def _detail(external_id: str, platform_ids: list[int], released: str | None):
 async def client_for(factory, registry, signed_in: bool = True):
     app = FastAPI()
     app.state.session_factory = factory
-    items.install(app, items.ItemsDeps(registry=registry))
+    items_routes.install(app, items_routes.ItemsDeps(registry=registry))
 
     if signed_in:
 
@@ -179,7 +180,7 @@ async def test_owner_fields_are_never_touched(sessionmaker_for_test):
 async def test_a_failed_batch_is_counted_and_the_rest_still_update(
     sessionmaker_for_test, monkeypatch
 ):
-    monkeypatch.setattr(items, "REFRESH_BATCH", 2)
+    monkeypatch.setattr(shelf_enrich, "REFRESH_BATCH", 2)
     await _seed(
         sessionmaker_for_test,
         *[_linked(f"Game {n}", str(n)) for n in range(1, 6)],

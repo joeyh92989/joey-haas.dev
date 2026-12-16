@@ -13,8 +13,8 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
-import items
 from models import CatalogueGame, Item, ItemStatus, ItemType, PhysicalEdition
+from shelf import items_routes
 
 pytestmark = pytest.mark.asyncio
 
@@ -23,7 +23,7 @@ pytestmark = pytest.mark.asyncio
 async def client_for(factory, signed_in: bool = True):
     app = FastAPI()
     app.state.session_factory = factory
-    items.install(app, items.ItemsDeps())
+    items_routes.install(app, items_routes.ItemsDeps())
 
     if signed_in:
 

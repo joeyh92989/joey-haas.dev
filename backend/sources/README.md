@@ -9,7 +9,7 @@ a title, then fetch the details of one. The catalogues themselves have almost
 nothing in common — JSON and XML, four different authentication schemes, wildly
 different throttles, and one that is not open at all. Everything specific to a
 source stays behind `SourceAdapter`, so the metadata picker
-(`items.py`), the photo importer (`importer.py`), and the bulk enrichment step
+(`shelf/items_routes.py`), the photo importer (`importer.py`), and the bulk enrichment step
 never learn which API they are talking to.
 
 That boundary is what makes the rest testable. Resolution is a pure function of

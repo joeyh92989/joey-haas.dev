@@ -12,7 +12,9 @@ import pytest
 
 BACKEND = Path(__file__).resolve().parent.parent
 CLOCK_FILES = [
-    "items.py",
+    "shelf/items_routes.py",
+    "shelf/commit.py",
+    "shelf/enrich.py",
     "intake/routes.py",
     "comics/routes.py",
     "closet_routes.py",

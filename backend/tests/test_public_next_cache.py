@@ -19,7 +19,6 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.sessions import SessionMiddleware
 
-import items
 import public
 from models import (
     CatalogueRun,
@@ -39,6 +38,7 @@ from physical_sources.stores import STORES
 from public_next_cache import PublicNextCache, next_fingerprint
 from public_outputs import load_public_next
 from recommendations_routes import create_recommendations_router
+from shelf import items_routes
 
 pytestmark = pytest.mark.asyncio
 
@@ -96,7 +96,7 @@ async def site_for(factory):
     app = FastAPI()
     app.include_router(public.create_public_router(factory))
     app.state.session_factory = factory
-    items.install(app, items.ItemsDeps())
+    items_routes.install(app, items_routes.ItemsDeps())
     app.include_router(
         create_recommendations_router(factory, {}, asyncio.Lock()),
     )

@@ -98,7 +98,6 @@ from intake.seed_import import (
     keep_server_keys,
 )
 from intake.volume_plan import add_entry_id
-from items import _enrich
 from llm import LLMError, LLMProvider
 from models import (
     Garment,
@@ -113,6 +112,7 @@ from models import (
     Item,
     photo_blobs_deferred,
 )
+from shelf.enrich import _enrich
 
 PHOTO_LIMIT = 200
 PHOTO_LIMIT_DETAIL = (

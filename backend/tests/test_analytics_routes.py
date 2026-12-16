@@ -12,7 +12,6 @@ from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 
-import items
 from analytics import MAX_BODY_BYTES
 from analytics_routes import (
     AnalyticsDeps,
@@ -24,6 +23,7 @@ from analytics_routes import install as install_analytics
 from core.middleware.origin_check import add_origin_check
 from models import DailyStat, Item, ItemStatus, ItemType, PageView
 from request_body import read_capped
+from shelf import items_routes
 
 pytestmark = pytest.mark.asyncio
 
@@ -55,7 +55,7 @@ async def client_for(factory, clock=None, signed_in=False, cache=None):
     app.include_router(track_router)
     app.include_router(site_stats_router)
     app.state.session_factory = factory
-    items.install(app, items.ItemsDeps(on_visibility_change=cache.clear))
+    items_routes.install(app, items_routes.ItemsDeps(on_visibility_change=cache.clear))
     if signed_in:
 
         @app.middleware("http")

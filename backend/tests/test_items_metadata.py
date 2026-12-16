@@ -13,8 +13,8 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
-import items
 from models import Item, ItemStatus, ItemType
+from shelf import items_routes
 from sources.base import SourceDetail, SourceError, SourceNotConfigured, SourceResult
 from tests.transaction_guard_support import check_no_open_transaction
 
@@ -64,7 +64,7 @@ class StubSource:
 async def client_for(factory, registry, signed_in: bool = True):
     app = FastAPI()
     app.state.session_factory = factory
-    items.install(app, items.ItemsDeps(registry=registry))
+    items_routes.install(app, items_routes.ItemsDeps(registry=registry))
 
     if signed_in:
 

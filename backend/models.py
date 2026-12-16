@@ -53,7 +53,7 @@ from core.model_types import _now_column as _now_column
 from core.model_types import _updated_column as _updated_column
 
 if TYPE_CHECKING:
-    from items import PlaythroughOut
+    from shelf.schemas import PlaythroughOut
 
 
 class ItemType(str, enum.Enum):
@@ -299,7 +299,7 @@ class Item(Base):
     )
 
     if TYPE_CHECKING:
-        # Not columns: items.py sets these on the loaded row for ItemOut to
+        # Not columns: shelf/items_routes.py sets these on the loaded row for ItemOut to
         # read (from_attributes). Declared for the type checker only.
         comic_run: dict | None
         play_next_excluded: bool

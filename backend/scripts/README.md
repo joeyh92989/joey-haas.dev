@@ -868,8 +868,8 @@ pyright `strict` list. Fix those by hand. A `patch("comics.json")` string is
 rewritten, since that is a real patch target form. The codemod does not move names between modules: only
 whole files.
 
-After a move, `tests/test_item_slugs.py` has `ALLOWED_BULK_INSERT = "items.py"`
-(a POSIX path from `backend/`): if `items.py` moves, update that constant by hand.
+After a move, `tests/test_item_slugs.py` has `ALLOWED_BULK_INSERT = "shelf/commit.py"`
+(a POSIX path from `backend/`): if `shelf/commit.py` moves, update that constant by hand.
 
 **Tests:** `tests/test_move_module.py` runs it on a throw-away tree in a temp
 directory, never on this repo.
