@@ -5,6 +5,7 @@ issue: 1106
 epic: 988
 kind: refactor
 mode: auto
+pr: 1176
 ---
 
 # Backend arch: comics package move (#1106)
