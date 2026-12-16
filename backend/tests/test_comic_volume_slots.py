@@ -13,7 +13,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from intake.volume_plan import _next_slot
+from comics.store import next_slot
 from models import ComicVolume
 from tests.test_comic_issues_sync import PagingComicVine
 from tests.test_comic_volume_admin import BASE, create
@@ -51,7 +51,7 @@ async def created(factory, item_id) -> tuple[str, int]:
 
 async def slot(factory, item_id) -> tuple[str, int]:
     async with factory() as session:
-        return await _next_slot(session, item_id)
+        return await next_slot(session, item_id)
 
 
 # (seeded (slug, position) pairs, expected (slug, position)); the route

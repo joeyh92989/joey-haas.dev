@@ -277,3 +277,29 @@ async def run_for_items(
         )
         for item in items
     }
+
+
+async def free_slug(session: AsyncSession, item_id: uuid.UUID) -> str:
+    """The smallest unused `vol-<n>` (from n=1) among the title's volume slugs."""
+    taken = set(
+        await session.scalars(
+            select(ComicVolume.slug).where(ComicVolume.item_id == item_id)
+        )
+    )
+    n = 1
+    while f"vol-{n}" in taken:
+        n += 1
+    return f"vol-{n}"
+
+
+async def next_position(session: AsyncSession, item_id: uuid.UUID) -> int:
+    """The title's highest volume position plus one; 0 when it has none."""
+    top = await session.scalar(
+        select(func.max(ComicVolume.position)).where(ComicVolume.item_id == item_id)
+    )
+    return 0 if top is None else top + 1
+
+
+async def next_slot(session: AsyncSession, item_id: uuid.UUID) -> tuple[str, int]:
+    """The slug and position the title's next volume takes."""
+    return await free_slug(session, item_id), await next_position(session, item_id)

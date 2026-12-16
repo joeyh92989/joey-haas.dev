@@ -32,12 +32,13 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from comics import contents as comic_contents
 from comics.domain import MAX_ISSUE, shares_title, volume_kind_from_edition
+from comics.store import next_slot
 from intake.comic_books import EDITION_KINDS
 from models import ComicVolume, ComicVolumeCollect, Item, ItemType
 
@@ -418,22 +419,6 @@ async def existing_volumes(
     return {v.intake_entry_id: v for v in found if v.intake_entry_id is not None}
 
 
-async def _next_slot(session: AsyncSession, item_id: uuid.UUID) -> tuple[str, int]:
-    """The smallest unused `vol-<n>` on the title and the next position."""
-    taken = set(
-        await session.scalars(
-            select(ComicVolume.slug).where(ComicVolume.item_id == item_id)
-        )
-    )
-    n = 1
-    while f"vol-{n}" in taken:
-        n += 1
-    top = await session.scalar(
-        select(func.max(ComicVolume.position)).where(ComicVolume.item_id == item_id)
-    )
-    return f"vol-{n}", 0 if top is None else top + 1
-
-
 async def write_volume(
     session: AsyncSession,
     title: Item,
@@ -448,7 +433,7 @@ async def write_volume(
     volume and False."""
     await session.flush()  # the title has its id
     for attempt in (1, 2):
-        slug, position = await _next_slot(session, title.id)
+        slug, position = await next_slot(session, title.id)
         volume = ComicVolume(
             id=uuid.uuid4(),
             item_id=title.id,

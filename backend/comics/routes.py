@@ -78,7 +78,14 @@ from comics.schemas import (
     VolumeStateOut,
     WallOut,
 )
-from comics.store import load_holds, load_holds_many, run_for_items, sync_marks
+from comics.store import (
+    free_slug,
+    load_holds,
+    load_holds_many,
+    next_position,
+    run_for_items,
+    sync_marks,
+)
 from core.auth import require_admin
 from core.deps import make_get_session, require_lock
 from core.item_helpers import _apply_detail, _copy_fields, _http_error_for
@@ -1295,23 +1302,6 @@ def create_comics_router(
         await session.commit()
         return [str(each) for each in sorted(items, key=str)]
 
-    async def _free_slug(session: AsyncSession, item_id: uuid.UUID) -> str:
-        taken = set(
-            await session.scalars(
-                select(ComicVolume.slug).where(ComicVolume.item_id == item_id)
-            )
-        )
-        n = 1
-        while f"vol-{n}" in taken:
-            n += 1
-        return f"vol-{n}"
-
-    async def _next_position(session: AsyncSession, item_id: uuid.UUID) -> int:
-        top = await session.scalar(
-            select(func.max(ComicVolume.position)).where(ComicVolume.item_id == item_id)
-        )
-        return 0 if top is None else top + 1
-
     async def _view(session: AsyncSession, volume: ComicVolume) -> dict:
         title = await session.get(Item, volume.item_id)
         if title is None:
@@ -1745,8 +1735,8 @@ def create_comics_router(
         volume = ComicVolume(
             id=uuid.uuid4(),
             item_id=item_id,
-            slug=await _free_slug(session, item_id),
-            position=await _next_position(session, item_id),
+            slug=await free_slug(session, item_id),
+            position=await next_position(session, item_id),
             edited=True,
             **body.model_dump(),
         )
@@ -1895,9 +1885,9 @@ def create_comics_router(
         slug = (
             previous
             if previous not in taken
-            else await _free_slug(session, body.item_id)
+            else await free_slug(session, body.item_id)
         )
-        volume.position = await _next_position(session, body.item_id)
+        volume.position = await next_position(session, body.item_id)
         volume.slug = slug
         volume.item_id = body.item_id
         volume.edited = True
