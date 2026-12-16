@@ -715,7 +715,7 @@ async def test_any_unexpected_error_is_a_kept_link(monkeypatch):
 
 
 def test_nat64_and_mapped_addresses_are_not_public():
-    from intake.seed_image import _public
+    from core.safe_http import is_public_address as _public
 
     assert not _public("64:ff9b::7f00:1")  # NAT64 for 127.0.0.1
     assert not _public("64:ff9b::808:808")
@@ -898,7 +898,7 @@ async def test_a_transport_failure_sentence_names_no_exception_class(caplog):
     ["224.0.0.1", "ff02::1", "0.0.0.0", "::", "240.0.0.1", "::ffff:224.0.0.1"],
 )
 def test_multicast_reserved_and_unspecified_are_not_public(address):
-    from intake.seed_image import _public
+    from core.safe_http import is_public_address as _public
 
     assert not _public(address)
 

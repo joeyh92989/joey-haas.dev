@@ -16,11 +16,13 @@ This is not in `physical_sources/` because it feeds drafts, not the catalogue,
 but it reuses that package's courtesy: `HostThrottle` (2 requests a second a
 host) and `Robots` (RFC 9309, an unreachable robots.txt is a disallow).
 
-Every fetch is guarded like `intake/seed_image.py`: https on 443 only, every
-address the host resolves to public, redirects followed by hand (a product
-redirect may only stay on the store's own site), a byte cap, a total deadline
-and no compression. The residual DNS-rebinding risk noted there applies here
-too; the caller is an admin-only route fed by the owner's own paste.
+Every fetch is guarded by `core/safe_http.py`, as `intake/seed_image.py` is:
+https on 443 only, every address the host resolves to public, redirects followed
+by hand (a product redirect may only stay on the store's own site), a byte cap,
+a total deadline and no compression. The residual DNS-rebinding risk noted there
+applies here too; the caller is an admin-only route fed by the owner's own
+paste. This module keeps its own policy: the `LinkError` codes and sentences,
+robots, the same-site redirect rule and the status handling.
 
 The parsers (`parse_shopify_json`, `parse_jsonld`, `page_title`) are pure.
 """
@@ -30,11 +32,9 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import html
-import ipaddress
 import json
 import logging
 import re
-import socket
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -52,7 +52,8 @@ from urllib.parse import (
 
 import httpx2
 
-from intake.seed_image import _public, parse_https_url, plain_https
+from core import safe_http
+from core.safe_http import SafeHttpError
 from physical_sources.base import HostThrottle
 from physical_sources.courtesy import Robots, allowed, robots_for
 from physical_sources.limits import MAX_PRICE, USER_AGENT
@@ -578,12 +579,74 @@ def name_from_link(url: str) -> str:
 
 async def resolve_host(host: str) -> list[str]:
     """Every address `host` resolves to."""
-    loop = asyncio.get_running_loop()
     try:
-        infos = await loop.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-    except (OSError, UnicodeError):  # UnicodeError: a host IDNA cannot encode
+        return await safe_http.resolve_addresses(host)
+    except SafeHttpError:
         raise LinkError("unreachable", f"{host} does not resolve") from None
-    return sorted({str(info[4][0]) for info in infos})
+
+
+def _precheck(url: str) -> None:
+    """The link's own wording for the refusals the shared guard would also make,
+    in this module's order; it only adds refusals (the guard runs after it)."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        raise SafeHttpError("invalid_url") from None
+    if not parts.scheme or not parts.hostname:
+        raise SafeHttpError("invalid_url")
+    decoded = unquote(url)
+    if any(c.isspace() or c == "\\" or not c.isprintable() for c in decoded):
+        raise SafeHttpError("characters")
+    if parts.scheme != "https":
+        raise SafeHttpError("scheme")
+    if (
+        parts.username is not None
+        or parts.password is not None
+        or port not in (None, 443)
+    ):
+        raise SafeHttpError("not_plain")
+
+
+def _link_error(error: SafeHttpError) -> LinkError:
+    """The owner's sentence and code for a refusal of the shared guard."""
+    kind = error.kind
+    if kind == "invalid_url":
+        return LinkError("not_a_link", "That is not a valid link")
+    if kind == "characters":
+        return LinkError("not_a_link", "That link has characters a link cannot hold")
+    if kind == "scheme":
+        return LinkError(
+            "not_https", "Only https links are read; the link is kept as typed"
+        )
+    if kind in ("not_https", "not_plain"):
+        return LinkError("not_https", "Only plain https links are read")
+    if kind == "not_public":
+        return LinkError("private_address", "That link is not on the public internet")
+    if kind == "unresolved":
+        return LinkError("unreachable", f"{error.host} does not resolve")
+    if kind == "no_location":
+        return LinkError("unreadable", "The link redirects nowhere")
+    if kind == "bad_redirect":
+        return LinkError(
+            "unreadable", "The link redirects somewhere that is not a link"
+        )
+    if kind == "redirect_refused":
+        return LinkError(
+            "redirected", f"The link redirects to {error.host}, which is not read"
+        )
+    if kind == "too_many_redirects":
+        return LinkError("unreadable", "The link redirects too often")
+    if kind == "compressed":
+        return LinkError("unreadable", "The page came compressed")
+    if kind == "too_large":
+        return LinkError("too_large", "That page is too large to read")
+    # unreachable: a transport error, or the client refusing the address.
+    # The class name is for the log, never the owner's sentence.
+    logger.warning(
+        "closet_resolver fetch failed for %s: %s", error.shown_host, error.cause
+    )
+    return LinkError("unreachable", "The store could not be reached; the link is kept")
 
 
 async def check_url(url: str, resolver: Resolver = resolve_host) -> httpx2.URL:
@@ -591,39 +654,9 @@ async def check_url(url: str, resolver: Resolver = resolve_host) -> httpx2.URL:
     public internet, else LinkError. The host checked is the one the HTTP
     client connects to (it parses the URL the same way)."""
     try:
-        parts = urlsplit(url)
-        port = parts.port
-    except ValueError:
-        raise LinkError("not_a_link", "That is not a valid link") from None
-    if not parts.scheme or not parts.hostname:
-        raise LinkError("not_a_link", "That is not a valid link")
-    decoded = unquote(url)
-    if any(c.isspace() or c == "\\" or not c.isprintable() for c in decoded):
-        raise LinkError("not_a_link", "That link has characters a link cannot hold")
-    if parts.scheme != "https":
-        raise LinkError(
-            "not_https", "Only https links are read; the link is kept as typed"
-        )
-    if (
-        parts.username is not None
-        or parts.password is not None
-        or port not in (None, 443)
-    ):
-        raise LinkError("not_https", "Only plain https links are read")
-    try:
-        parsed = parse_https_url(url)
-    except ValueError:
-        raise LinkError("not_a_link", "That is not a valid link") from None
-    if plain_https(url, parsed):
-        raise LinkError("not_https", "Only plain https links are read")
-    host = parsed.raw_host.decode("ascii")
-    try:
-        addresses = [str(ipaddress.ip_address(host))]
-    except ValueError:
-        addresses = await resolver(host)
-    if not addresses or not all(_public(address) for address in addresses):
-        raise LinkError("private_address", "That link is not on the public internet")
-    return parsed
+        return await safe_http.check_https_url(url, resolver, precheck=_precheck)
+    except SafeHttpError as error:
+        raise _link_error(error) from None
 
 
 @dataclass
@@ -634,7 +667,6 @@ class Answer:
     headers: Any
     content: bytes
     url: str
-    location: str | None = None
     encoding: str = "utf-8"
 
     @property
@@ -647,6 +679,18 @@ class Answer:
 
 def _same_site(host: str, other: str | None) -> bool:
     return (other or "").removeprefix("www.") == host.removeprefix("www.")
+
+
+async def _answer(response: httpx2.Response, url: str) -> Answer:
+    """The response as an Answer, its body read under the cap."""
+    data = await safe_http.read_capped(response, MAX_BYTES)
+    return Answer(
+        response.status_code,
+        response.headers,
+        data,
+        url,
+        encoding=response.charset_encoding or "utf-8",
+    )
 
 
 @dataclass
@@ -680,90 +724,57 @@ class Fetcher:
             await self.client.aclose()
             self.client = None
 
-    async def _once(self, target: httpx2.URL, accept: str, url: str) -> Answer:
-        assert self.client is not None
-        try:
-            async with self.client.stream(
-                "GET", target, headers={"Accept": accept}
-            ) as response:
-                if response.is_redirect:
-                    return Answer(
-                        response.status_code,
-                        response.headers,
-                        b"",
-                        url,
-                        location=response.headers.get("location") or "",
-                    )
-                encoding = (
-                    response.headers.get("content-encoding", "identity").strip().lower()
-                )
-                if encoding not in ("", "identity"):
-                    raise LinkError("unreadable", "The page came compressed")
-                declared = response.headers.get("content-length")
-                if declared and declared.isdigit() and int(declared) > MAX_BYTES:
-                    raise LinkError("too_large", "That page is too large to read")
-                data = bytearray()
-                async for chunk in response.aiter_bytes():
-                    data.extend(chunk)
-                    if len(data) > MAX_BYTES:
-                        raise LinkError("too_large", "That page is too large to read")
-                return Answer(
-                    response.status_code,
-                    response.headers,
-                    bytes(data),
-                    url,
-                    encoding=response.charset_encoding or "utf-8",
-                )
-        except (httpx2.HTTPError, httpx2.InvalidURL) as error:
-            # The class name is for the log, never the owner's sentence.
-            logger.warning(
-                "closet_resolver fetch failed for %s: %s",
-                target.host,
-                type(error).__name__,
-            )
-            raise LinkError(
-                "unreachable", "The store could not be reached; the link is kept"
-            ) from None
-
     async def get(self, url: str, accept: str, *, own_site: bool = True) -> Answer:
         """One GET with the guard, the throttle and (unless this is
         robots.txt itself) robots. A redirect off the store's own site is
         refused when `own_site`, since that host's robots were never read.
         Any status comes back as an Answer; only a refusal to ask raises."""
         home = _split(url).hostname or ""
-        for _ in range(MAX_REDIRECTS + 1):
-            parsed = await check_url(url, self.resolver)
-            host = parsed.raw_host.decode("ascii")
+
+        async def robots_first(current: str, host: str) -> None:
             if (
                 own_site
-                and _split(url).path != "/robots.txt"
-                and not allowed(await self._robots_of(host), url)
+                and _split(current).path != "/robots.txt"
+                and not allowed(await self._robots_of(host), current)
             ):
                 raise LinkError(
                     "robots",
                     f"{host} asks programs not to read that page "
                     "(robots.txt); the link is kept as typed",
                 )
-            if self.throttle is not None:
-                await self.throttle.wait(host)
-            answer = await self._once(parsed, accept, url)
-            if answer.location is None:
-                return answer
-            if not answer.location:
-                raise LinkError("unreadable", "The link redirects nowhere")
+
+        def same_site_only(_current: str, following: str) -> None:
             try:
-                url = urljoin(url, answer.location)
-                landed = urlsplit(url).hostname
+                landed = urlsplit(following).hostname
             except ValueError:
-                raise LinkError(
-                    "unreadable", "The link redirects somewhere that is not a link"
-                ) from None
+                raise SafeHttpError("bad_redirect") from None
             if own_site and not _same_site(home, landed):
-                raise LinkError(
-                    "redirected",
-                    f"The link redirects to {landed}, which is not read",
-                )
-        raise LinkError("unreadable", "The link redirects too often")
+                raise SafeHttpError("redirect_refused", host=landed)
+
+        assert self.client is not None
+        try:
+            return await safe_http.fetch(
+                url,
+                self.client,
+                on_response=_answer,
+                resolver=self.resolver,
+                throttle=self.throttle,
+                max_redirects=MAX_REDIRECTS,
+                headers={"Accept": accept},
+                join_from="typed",
+                precheck=_precheck,
+                before_request=robots_first,
+                redirect_policy=same_site_only,
+            )
+        except SafeHttpError as error:
+            if (
+                error.kind == "bad_request"
+                and error.original is not None
+                and not isinstance(error.original, httpx2.InvalidURL)
+            ):
+                # A ValueError from the client is not this module's to word.
+                raise error.original from None
+            raise _link_error(error) from None
 
     async def _robots_of(self, host: str) -> Robots:
         if host not in self._robots:

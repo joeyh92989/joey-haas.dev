@@ -167,6 +167,7 @@
 | 2026-12-15 | [Backend arch: core/ model base and shared column types (#1102)](2026-12-15-core-model-base-design.md) | design | done | #1102 | #961 |
 | 2026-12-15 | [Backend arch: wire the #645 guard into the source and client fakes (#1164)](2026-12-15-guard-fakes-plan.md) | plan | done | #1164 | #961 |
 | 2026-12-15 | [Backend arch: move-module codemod and guard hardening (#1099)](2026-12-15-move-module-codemod-design.md) | design | done | #1099 | #961 |
+| 2026-12-15 | [Backend arch: one audited safe_http.py (#1104)](2026-12-15-safe-http-design.md) | design | done | #1104 | #961 |
 | 2026-12-15 | [Backend arch: global #645 transaction guard in conftest.py (#1100)](2026-12-15-transaction-guard-design.md) | design | done | #1100 | #961 |
 | 2026-12-14 | [Spike card: backend domain packaging, FastAPI DI and migration order (#985)](2026-12-14-backend-packaging-spike-card.md) | spike-card | done | #985 | #961 |
 | 2026-12-14 | [Spike findings: backend domain packaging, FastAPI DI and migration order (#985)](2026-12-14-backend-packaging-spike-findings.md) | spike-findings | done | #985 | #961 |

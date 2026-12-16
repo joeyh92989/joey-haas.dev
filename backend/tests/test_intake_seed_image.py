@@ -5,6 +5,7 @@ from __future__ import annotations
 import httpx2
 import pytest
 
+from core.safe_http import is_public_address
 from intake import seed_image
 from intake.seed_image import (
     MAX_BYTES,
@@ -364,7 +365,7 @@ async def test_an_explicit_443_is_allowed():
     ["224.0.0.1", "ff02::1", "0.0.0.0", "::", "240.0.0.1", "::ffff:224.0.0.1"],
 )
 def test_multicast_reserved_and_unspecified_addresses_are_not_public(address):
-    assert not seed_image._public(address)
+    assert not is_public_address(address)
 
 
 @pytest.mark.asyncio
