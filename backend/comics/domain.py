@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
-from comic_contents import normalize_name
+from comics.contents import normalize_name
 
 MAX_ISSUE = 9999
 MAX_BOOKS = 50

@@ -12,7 +12,7 @@ from datetime import date
 import pytest
 from sqlalchemy import event, select
 
-import comic_contents
+from comics import contents as comic_contents
 from intake.commit import commit_one
 from models import (
     ComicIssue,

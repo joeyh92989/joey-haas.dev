@@ -27,10 +27,10 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import comic_contents
 import comic_metron
 import tags as tag_words
 from comic_issues import load_issues, sync_series
+from comics import contents as comic_contents
 from comics.domain import (
     MARK_STATES,
     MAX_ISSUE,

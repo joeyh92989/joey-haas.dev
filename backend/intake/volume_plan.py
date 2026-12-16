@@ -36,7 +36,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import comic_contents
+from comics import contents as comic_contents
 from comics.domain import MAX_ISSUE, shares_title, volume_kind_from_edition
 from intake.comic_books import EDITION_KINDS
 from models import ComicVolume, ComicVolumeCollect, Item, ItemType

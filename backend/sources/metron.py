@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 import httpx2
 
 import http_pool
-from comic_contents import MAX_ISSUE_TEXT, MAX_SERIES, Entry
+from comics.contents import MAX_ISSUE_TEXT, MAX_SERIES, Entry
 from sources.base import (
     SourceError,
     SourceNotConfigured,

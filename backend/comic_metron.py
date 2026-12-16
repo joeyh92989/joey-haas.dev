@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 
-from comic_contents import Entry, normalize_name
+from comics.contents import Entry, normalize_name
 from sources.base import (
     SourceError,
     SourceNotConfigured,

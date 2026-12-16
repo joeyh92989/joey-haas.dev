@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from comic_contents import Entry
+from comics.contents import Entry
 from sources.base import SourceError, SourceNotConfigured, SourceUnavailable, Throttle
 from sources.metron import (
     USER_AGENT,

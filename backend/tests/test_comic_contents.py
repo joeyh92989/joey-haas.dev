@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-import comic_contents as cc
-from comic_contents import Entry
+import comics.contents as cc
+from comics.contents import Entry
 
 
 def pairs(text):
