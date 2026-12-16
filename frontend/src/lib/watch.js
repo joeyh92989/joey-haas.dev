@@ -54,8 +54,9 @@ export function saveBlocker(form) {
 /**
  * The POST body for a picked film and the form: only the fields the mode
  * takes (watched: a date; stopped: minutes, no date; seen before: rating
- * alone). `is_public` goes only when the choice differs from how the form
- * opened, so a log never flips a title the user left alone.
+ * alone). `is_public` goes when the choice differs from how the form opened,
+ * or always when that state was unknown (no `initialPublic`), so a log never
+ * flips a title the user left alone, and an unknown one is set as shown.
  *
  * @param {{tmdb_id: number, title: string, year: number | null, poster_url: string | null}} film
  * @param {{mode: string, date?: string, where?: string, minutes?: string, rating?: number | null, note?: string, isPublic?: boolean, initialPublic?: boolean}} form
@@ -68,7 +69,10 @@ export function buildLogBody(film, form) {
     poster_url: film.poster_url,
     mode: form.mode,
   }
-  if (form.isPublic !== undefined && form.isPublic !== form.initialPublic)
+  if (
+    form.isPublic !== undefined &&
+    (form.initialPublic === undefined || form.isPublic !== form.initialPublic)
+  )
     body.is_public = form.isPublic
   if (form.mode === 'seen_before') return { ...body, rating: form.rating }
   body.where = form.where

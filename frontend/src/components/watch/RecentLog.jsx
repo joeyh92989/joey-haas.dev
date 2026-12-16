@@ -46,7 +46,7 @@ function Row({ entry, tinted, onDelete, onTogglePublic, pending }) {
   const [box, setBox] = useState(null)
   const film = entry.title
   const stopped = entry.minutes_in != null
-  const isPublic = film.is_public !== false
+  const isPublic = film.is_public === true
   const hidden = film.hidden_by_item === true
   return (
     <li className={`${WATCH_DIARY_ROW}${tinted ? ` ${DIARY_NEW}` : ''}`}>
@@ -65,10 +65,7 @@ function Row({ entry, tinted, onDelete, onTogglePublic, pending }) {
           <span>
             {isPublic && !hidden ? 'Public' : 'Private'}
             {isPublic && hidden && (
-              <span className="sr-only">
-                {' '}
-                (hidden because its disc is private)
-              </span>
+              <span className={REASON_PLAIN}> Hidden: its disc is private</span>
             )}
           </span>
         </p>

@@ -1016,7 +1016,9 @@ def _keep_a_private_items_title_private(mapper, connection, target) -> None:
     and an unlinked public title shows on /api/public/watched (#1153). So a
     private item makes its title private in the same transaction, before the
     DELETE. Every ORM delete of an item runs this; a Core delete would not
-    (tests/test_item_slugs.py fails on one)."""
+    (tests/test_item_slugs.py fails on one). The UPDATE is Core, so a
+    WatchTitle already loaded in this session keeps its stale `is_public`
+    until it is refreshed or expired (the commit expires it)."""
     if not target.is_public:
         connection.execute(
             update(WatchTitle.__table__)

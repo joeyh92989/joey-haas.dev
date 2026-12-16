@@ -308,6 +308,7 @@ describe('WatchLog', () => {
     expect(calls.find((c) => c.method === 'POST').body).toEqual({
       ...DUNE,
       mode: 'seen_before',
+      is_public: false,
       rating: 9,
     })
   })
@@ -498,11 +499,17 @@ describe('WatchLog', () => {
       return calls.find((c) => c.method === 'POST').body
     }
 
-    it('omits is_public when the choice is left as it opened', async () => {
-      expect(await saveWith([], null)).not.toHaveProperty('is_public')
+    it('omits is_public when a logged film is left as it opened', async () => {
       expect(await saveWith([pub(1, false)], null)).not.toHaveProperty(
         'is_public',
       )
+      expect(await saveWith([pub(1, true)], null)).not.toHaveProperty(
+        'is_public',
+      )
+    })
+
+    it('sends is_public false for a film with no loaded log row, saved as shown', async () => {
+      expect((await saveWith([], null)).is_public).toBe(false)
     })
 
     it('opens a new film as Private, since the server creates it private', async () => {
@@ -618,7 +625,10 @@ describe('WatchLog', () => {
       const row = (await screen.findAllByRole('listitem'))[0]
       expect(within(row).getByText('Private')).toBeInTheDocument()
       expect(within(row).queryByText('Public')).not.toBeInTheDocument()
-      expect(within(row).getByText(/its disc is private/)).toBeInTheDocument()
+      expect(within(row).getByText(/its disc is private/)).toBeVisible()
+      expect(within(row).getByText(/its disc is private/)).not.toHaveClass(
+        'sr-only',
+      )
       await user.click(
         within(row).getByRole('button', { name: /Make private/ }),
       )

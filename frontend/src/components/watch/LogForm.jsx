@@ -65,8 +65,9 @@ function Chip({
  *
  * @param {object} props
  * @param {boolean} props.saving
- * @param {boolean} [props.initialPublic]  The film's state if it is logged
- *   already; a new film starts private, as the server creates it.
+ * @param {boolean} [props.initialPublic]  The film's state when it is known
+ *   (a loaded log row). Left out, the form shows Private and always sends
+ *   the choice, since the film may be older and public.
  * @param {string | null} props.error  A refused save, in words.
  * @param {() => void} props.onCancel
  * @param {(form: object) => void} props.onSave
@@ -76,7 +77,7 @@ export default function LogForm({
   error,
   onCancel,
   onSave,
-  initialPublic = false,
+  initialPublic,
 }) {
   const uid = useId()
   const formRef = useRef(null)
@@ -88,7 +89,7 @@ export default function LogForm({
     minutes: '',
     rating: null,
     note: '',
-    isPublic: initialPublic,
+    isPublic: initialPublic ?? false,
     initialPublic,
   })
   // The form opens with focus on the chosen outcome, so the keyboard carries

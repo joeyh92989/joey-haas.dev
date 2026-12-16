@@ -327,7 +327,11 @@ export default function WatchLog() {
               error={saveError}
               onCancel={back}
               onSave={save}
-              initialPublic={lastLog(picked)?.title.is_public === true}
+              initialPublic={
+                lastLog(picked)
+                  ? lastLog(picked).title.is_public === true
+                  : undefined
+              }
             />
           </Panel>
         ) : (

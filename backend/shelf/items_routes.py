@@ -396,7 +396,10 @@ async def bulk_delete(
     """Deletes many items in one transaction. An unknown id is a 404
     naming it and nothing is deleted. Children go by cascade."""
     wanted = set(payload.ids)
-    result = await session.execute(select(Item).where(Item.id.in_(wanted)))
+    # Locked, so the delete hook sees a committed is_public (#1153).
+    result = await session.execute(
+        select(Item).where(Item.id.in_(wanted)).with_for_update()
+    )
     rows = list(result.scalars())
     missing = wanted - {row.id for row in rows}
     if missing:
@@ -677,7 +680,13 @@ async def update_item(
     # colliding re-link must reach _write_or_conflict as a 409, not a 500.
     if changes.get("type", item.type) != item.type and item.type == ItemType.MOVIE:
         # A film retyped away leaves the watch log; its watches stay.
-        await watch_log.unlink_item(session, item)
+        # Private before or after this same patch: its title must not turn
+        # public when the link breaks (#1153).
+        await watch_log.unlink_item(
+            session,
+            item,
+            private=not (item.is_public and changes.get("is_public", item.is_public)),
+        )
     watch_title = (
         await watch_log.title_for_item(session, item) if "rating" in changes else None
     )
@@ -981,7 +990,8 @@ async def delete_item(
     deps: ItemsDeps = Depends(get_deps),
 ) -> Response:
     """Removes one item, or 404 if it never existed."""
-    item = await _load(session, item_id)
+    # Locked, so the delete hook sees a committed is_public (#1153).
+    item = await _load(session, item_id, lock=True)
     await session.delete(item)
     await session.commit()
     _visibility_changed(deps)

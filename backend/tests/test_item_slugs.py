@@ -438,6 +438,13 @@ def test_a_game_called_watched_does_not_take_the_diary_route():
     assert slug == f"watched-{item.hex[:6]}"
 
 
+CORE_ITEM_DELETE = re.compile(
+    r"\bdelete\(\s*(?:[\w.]*\.)?Item\b"
+    r"|Item\.__table__\.delete"
+    r"|(?i:DELETE\s+FROM\s+items\b)"
+)
+
+
 def core_item_deletes(root: Path) -> list[str]:
     """POSIX paths (from `root`) of app files that delete Items through Core.
 
@@ -452,9 +459,8 @@ def core_item_deletes(root: Path) -> list[str]:
             if not name.endswith(".py"):
                 continue
             path = Path(here) / name
-            if re.search(r"delete\(\s*Item\b", path.read_text()) or (
-                "Item.__table__.delete" in path.read_text()
-            ):
+            text = path.read_text()
+            if CORE_ITEM_DELETE.search(text):
                 found.append(path.relative_to(root).as_posix())
     return found
 
@@ -470,6 +476,23 @@ def test_the_delete_scan_finds_a_stray_core_delete(tmp_path):
     (tmp_path / "pkg" / "a.py").write_text("await s.execute(delete(Item))\n")
     (tmp_path / "pkg" / "b.py").write_text("Item.__table__.delete()\n")
     (tmp_path / "pkg" / "c.py").write_text("await s.delete(item)\n")
+    (tmp_path / "pkg" / "d.py").write_text("delete(models.Item)\n")
+    (tmp_path / "pkg" / "e.py").write_text("delete(shelf.models.Item)\n")
+    (tmp_path / "pkg" / "f.py").write_text('text("delete  from Items where x")\n')
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "t.py").write_text("delete(Item)\n")
-    assert core_item_deletes(tmp_path) == ["pkg/a.py", "pkg/b.py"]
+    assert core_item_deletes(tmp_path) == [
+        "pkg/a.py",
+        "pkg/b.py",
+        "pkg/d.py",
+        "pkg/e.py",
+        "pkg/f.py",
+    ]
+
+
+def test_the_item_before_delete_hook_is_attached():
+    from sqlalchemy import event
+
+    from models import _keep_a_private_items_title_private
+
+    assert event.contains(Item, "before_delete", _keep_a_private_items_title_private)

@@ -532,16 +532,22 @@ async def item_edit_dates(
     await session.flush()
 
 
-async def unlink_item(session: AsyncSession, item: Item) -> None:
+async def unlink_item(
+    session: AsyncSession, item: Item, *, private: bool | None = None
+) -> None:
     """Clears the title linked to `item`, whatever the item's type now: an
     item retyped away from film leaves the log (its watches stay, unlinked).
-    Does not commit."""
+    `private` says the item is (or is about to be) private; it defaults to
+    `not item.is_public`, so a caller that has pending changes to
+    `is_public` passes the outcome (#1153). Does not commit."""
+    if private is None:
+        private = not item.is_public
     title = await session.scalar(
         select(WatchTitle).where(WatchTitle.item_id == item.id)
     )
     if title is not None:
         title.item_id = None
-        if not item.is_public:
+        if private:
             # The film was private: its watches must not turn public with the
             # link gone (#1153).
             title.is_public = False

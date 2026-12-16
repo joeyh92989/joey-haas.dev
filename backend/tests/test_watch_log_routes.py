@@ -349,3 +349,20 @@ async def test_retyping_a_public_disc_leaves_a_public_title_public(
     title, _ = await _state(sessionmaker_for_test, title_id)
     assert title.is_public is True
     assert await _public_titles(sessionmaker_for_test) == ["Dune"]
+
+
+async def test_retyping_and_hiding_a_public_disc_in_one_patch_hides_its_title(
+    sessionmaker_for_test,
+):
+    item_id, title_id = await _film(sessionmaker_for_test, item_public=True)
+    async with client_for(sessionmaker_for_test) as client:
+        await _finish(client, item_id)
+        assert await _public_titles(sessionmaker_for_test) == ["Dune"]
+        response = await client.patch(
+            f"/api/items/{item_id}", json={"type": "game", "is_public": False}
+        )
+    assert response.status_code == 200, response.text
+    title, _ = await _state(sessionmaker_for_test, title_id)
+    assert title.item_id is None
+    assert title.is_public is False
+    assert await _public_titles(sessionmaker_for_test) == []
