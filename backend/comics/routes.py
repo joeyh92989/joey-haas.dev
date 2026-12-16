@@ -53,7 +53,7 @@ from comics.domain import (
     volume_counts,
     volume_reads,
 )
-from comics_schemas import (
+from comics.schemas import (
     ComicsStatusOut,
     ComicStateOut,
     ContentsParseIn,
