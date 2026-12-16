@@ -72,7 +72,7 @@ export default function WatchLog() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   const [saved, setSaved] = useState(null)
-  const [pendingTitle, setPendingTitle] = useState(null)
+  const [pendingTitles, setPendingTitles] = useState(() => new Set())
   const [changed, setChanged] = useState(null)
   const [actionError, setActionError] = useState(null)
   const [entries, setEntries] = useState(null)
@@ -207,26 +207,39 @@ export default function WatchLog() {
   /** Makes a title public or private; every row of it follows the answer. */
   async function togglePublic(film, isPublic) {
     setActionError(null)
-    setPendingTitle(film.id)
+    setPendingTitles((old) => new Set(old).add(film.id))
     try {
       const answer = await setTitlePublic(film.id, isPublic)
       setEntries((old) =>
         old?.map((row) =>
           row.title.id === film.id
-            ? { ...row, title: { ...row.title, is_public: answer.is_public } }
+            ? {
+                ...row,
+                title: {
+                  ...row.title,
+                  is_public: answer.is_public,
+                  hidden_by_item: answer.hidden_by_item === true,
+                },
+              }
             : row,
         ),
       )
       setSaved(null)
       setChanged(
-        answer.is_public
-          ? `${film.title} is now public. It can take a few minutes to show on the Watched page.`
-          : `${film.title} is now private. It can take a few minutes to leave the Watched page.`,
+        answer.is_public && answer.hidden_by_item
+          ? `${film.title} is now public, but it stays hidden while its disc is private.`
+          : answer.is_public
+            ? `${film.title} is now public. It can take a few minutes to show on the Watched page.`
+            : `${film.title} is now private. It can take a few minutes to leave the Watched page.`,
       )
     } catch (error) {
       setActionError(error.message || ACTION_ERROR)
     } finally {
-      setPendingTitle((p) => (p === film.id ? null : p))
+      setPendingTitles((old) => {
+        const next = new Set(old)
+        next.delete(film.id)
+        return next
+      })
     }
   }
 
@@ -314,7 +327,7 @@ export default function WatchLog() {
               error={saveError}
               onCancel={back}
               onSave={save}
-              initialPublic={lastLog(picked)?.title.is_public !== false}
+              initialPublic={lastLog(picked)?.title.is_public === true}
             />
           </Panel>
         ) : (
@@ -340,7 +353,7 @@ export default function WatchLog() {
         searchOff={off}
         onDelete={remove}
         onTogglePublic={togglePublic}
-        pendingTitle={pendingTitle}
+        pendingTitles={pendingTitles}
         headingRef={recentRef}
       />
       <TmdbCredit className={CREDIT} />

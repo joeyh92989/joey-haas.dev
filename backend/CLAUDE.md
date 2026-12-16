@@ -58,6 +58,8 @@ link to an item carry `item_slug` (`slug`, `series_slug`, `title_slug` on the it
 issue pages). `analytics.py` counts slug paths and `public_path_filter` keeps a slug page
 only while its item is public. Admin routes stay keyed by id.
 
+**Item deletes go through the ORM (#1153).** `models.py`'s `Item` `before_delete` hook makes the linked watch title private when the item is private, before the DB's `ON DELETE SET NULL` unlinks it; a Core `delete(Item)` would skip it, so `test_item_slugs.py` fails on one. New watch titles are private (`WatchTitle.is_public` mapper default false; the column's server default stays true).
+
 **Flush order:** SQLAlchemy flushes unrelated mappers (no `relationship()`) in `module.Class` order, so `shelf.models.Item` sorts after `models.PickEvent`, `Playthrough`, `PlaySession` and the like. Code that adds an Item and a row with an FK to it must `await session.flush()` after the Item (tests: flush items first).
 
 ## ISBN lookup, test login

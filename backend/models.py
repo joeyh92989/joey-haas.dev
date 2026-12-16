@@ -29,6 +29,7 @@ from sqlalchemy import (
     event,
     func,
     text,
+    update,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import (
@@ -953,8 +954,11 @@ class WatchTitle(Base):
     `rating` is the one rating: for a linked film `watch_log.set_rating`
     writes it and the item's together. `seen_before` marks a title rated
     with no dated watch. `state` is a show's (watching, finished, dropped).
-    `is_public` gates the public diary; a title linked to a private item is
-    hidden whatever it says.
+    `is_public` gates the public diary and is false for a new title (#1153); a
+    title linked to a private item is hidden whatever it says. A link to a
+    private item, an unlink of one and the delete of one (the `Item`
+    `before_delete` hook below) all leave the title private, so a film that
+    was private never turns public when its link breaks.
     """
 
     __tablename__ = "watch_titles"
@@ -997,13 +1001,28 @@ class WatchTitle(Base):
     )
     state: Mapped[str | None] = mapped_column(String(10), nullable=True)
     is_public: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default=text("true")
+        Boolean, nullable=False, default=False, server_default=text("true")
     )
     snapshot_fetched_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = _now_column()
     updated_at: Mapped[datetime] = _updated_column()
+
+
+@event.listens_for(Item, "before_delete")
+def _keep_a_private_items_title_private(mapper, connection, target) -> None:
+    """The DB's ON DELETE SET NULL unlinks a title without the ORM seeing it,
+    and an unlinked public title shows on /api/public/watched (#1153). So a
+    private item makes its title private in the same transaction, before the
+    DELETE. Every ORM delete of an item runs this; a Core delete would not
+    (tests/test_item_slugs.py fails on one)."""
+    if not target.is_public:
+        connection.execute(
+            update(WatchTitle.__table__)
+            .where(WatchTitle.__table__.c.item_id == target.id)
+            .values(is_public=False)
+        )
 
 
 class Watch(Base):

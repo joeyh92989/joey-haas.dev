@@ -363,6 +363,7 @@ async def test_the_log_lists_newest_first_with_each_title(sessionmaker_for_test)
     assert set(first["title"]) == {
         "id", "tmdb_id", "title", "year", "poster_url", "rating", "seen_before",
         "is_public",
+        "hidden_by_item",
     }  # fmt: skip
     assert first["title"]["rating"] == 8
     assert len(limited.json()["entries"]) == 1
@@ -560,7 +561,9 @@ async def _public_titles(factory):
 
 async def test_patch_flips_a_title_private_and_back(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
-        made = await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+        made = await client.post(
+            "/api/watch/log", json={**DUNE, "mode": "watched", "is_public": True}
+        )
         title_id = made.json()["title"]["id"]
         assert made.json()["title"]["is_public"] is True
         assert await _public_titles(sessionmaker_for_test) == ["Dune"]
@@ -568,7 +571,12 @@ async def test_patch_flips_a_title_private_and_back(sessionmaker_for_test):
             f"/api/watch/titles/{title_id}", json={"is_public": False}
         )
         assert hidden.status_code == 200
-        assert hidden.json() == {"id": title_id, "title": "Dune", "is_public": False}
+        assert hidden.json() == {
+            "id": title_id,
+            "title": "Dune",
+            "is_public": False,
+            "hidden_by_item": False,
+        }
         assert await _public_titles(sessionmaker_for_test) == []
         shown = await client.patch(
             f"/api/watch/titles/{title_id}", json={"is_public": True}
@@ -581,7 +589,9 @@ async def test_patch_flips_a_title_private_and_back(sessionmaker_for_test):
 
 async def test_patch_shows_private_in_the_log_list(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
-        made = await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+        made = await client.post(
+            "/api/watch/log", json={**DUNE, "mode": "watched", "is_public": True}
+        )
         title_id = made.json()["title"]["id"]
         await client.patch(f"/api/watch/titles/{title_id}", json={"is_public": False})
         listed = (await client.get("/api/watch/log")).json()["entries"]
@@ -667,3 +677,115 @@ async def test_log_with_is_public_changes_an_existing_title(sessionmaker_for_tes
         )  # fmt: skip
     assert hidden.json()["title"]["is_public"] is False
     assert await _public_titles(sessionmaker_for_test) == []
+
+
+# --- #1153: new titles are private; hidden_by_item. ---------------------------
+
+
+async def test_a_new_title_logged_without_is_public_is_private(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        made = await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+    assert made.json()["title"]["is_public"] is False
+    assert await _public_titles(sessionmaker_for_test) == []
+
+
+async def test_a_new_title_logged_public_is_on_the_diary(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        made = await client.post(
+            "/api/watch/log", json={**DUNE, "mode": "watched", "is_public": True}
+        )
+    assert made.json()["title"]["is_public"] is True
+    assert await _public_titles(sessionmaker_for_test) == ["Dune"]
+
+
+async def _linked(factory, *, tmdb_id, item_public, title_public=True):
+    async with factory() as session:
+        item = Item(
+            type=ItemType.MOVIE,
+            title=f"Film {tmdb_id}",
+            status=ItemStatus.BACKLOG,
+            is_public=item_public,
+        )
+        session.add(item)
+        await session.flush()
+        title = WatchTitle(
+            media_type="movie",
+            tmdb_id=tmdb_id,
+            title=f"Film {tmdb_id}",
+            item_id=item.id,
+            is_public=title_public,
+        )
+        session.add(title)
+        await session.flush()
+        session.add(Watch(title_id=title.id, watched_on=TODAY))
+        await session.commit()
+        return title.id
+
+
+async def test_hidden_by_item_is_true_only_for_a_title_on_a_private_item(
+    sessionmaker_for_test,
+):
+    private = await _linked(sessionmaker_for_test, tmdb_id=1, item_public=False)
+    public = await _linked(sessionmaker_for_test, tmdb_id=2, item_public=True)
+    async with sessionmaker_for_test() as session:
+        session.add_all(
+            [
+                WatchTitle(
+                    media_type="movie", tmdb_id=3, title="Loose", is_public=True
+                ),
+            ]
+        )
+        await session.flush()
+        loose = await session.scalar(
+            select(WatchTitle.id).where(WatchTitle.tmdb_id == 3)
+        )
+        session.add(Watch(title_id=loose, watched_on=TODAY))
+        await session.commit()
+    async with client_for(sessionmaker_for_test) as client:
+        listed = (await client.get("/api/watch/log")).json()["entries"]
+        patched = await client.patch(
+            f"/api/watch/titles/{private}", json={"is_public": True}
+        )
+        patched_public = await client.patch(
+            f"/api/watch/titles/{public}", json={"is_public": True}
+        )
+    flags = {e["title"]["tmdb_id"]: e["title"]["hidden_by_item"] for e in listed}
+    assert flags == {1: True, 2: False, 3: False}
+    assert patched.json()["hidden_by_item"] is True
+    assert patched.json()["is_public"] is True
+    assert patched_public.json()["hidden_by_item"] is False
+    assert await _public_titles(sessionmaker_for_test) == ["Film 2", "Loose"]
+
+
+async def test_the_log_response_carries_hidden_by_item(sessionmaker_for_test):
+    await _linked(sessionmaker_for_test, tmdb_id=DUNE["tmdb_id"], item_public=False)
+    async with client_for(sessionmaker_for_test) as client:
+        made = await client.post("/api/watch/log", json={**DUNE, "mode": "watched"})
+    assert made.status_code == 200, made.text
+    assert made.json()["title"]["hidden_by_item"] is True
+    assert made.json()["entry"]["title"]["hidden_by_item"] is True
+
+
+async def test_the_log_list_reads_hidden_by_item_without_a_query_per_title(
+    sessionmaker_for_test, engine
+):
+    from sqlalchemy import event
+
+    for number in range(1, 5):
+        await _linked(
+            sessionmaker_for_test, tmdb_id=number, item_public=bool(number % 2)
+        )
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, *rest):
+        seen.append(statement)
+
+    async with client_for(sessionmaker_for_test) as client:
+        event.listen(engine.sync_engine, "before_cursor_execute", record)
+        try:
+            response = await client.get("/api/watch/log")
+        finally:
+            event.remove(engine.sync_engine, "before_cursor_execute", record)
+    assert len(response.json()["entries"]) == 4
+    assert len([s for s in seen if "FROM items" in s and "watch_titles" not in s]) == 0
+    assert len(seen) <= 2

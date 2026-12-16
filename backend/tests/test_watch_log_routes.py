@@ -44,10 +44,20 @@ async def client_for(factory):
         yield client
 
 
-async def _film(factory, *, linked=True, item_type=ItemType.MOVIE):
+async def _film(
+    factory,
+    *,
+    linked=True,
+    item_type=ItemType.MOVIE,
+    item_public=False,
+    title_public=True,
+):
     async with factory() as session:
         item = Item(
-            type=item_type, title="Dune", status=ItemStatus.BACKLOG, is_public=False
+            type=item_type,
+            title="Dune",
+            status=ItemStatus.BACKLOG,
+            is_public=item_public,
         )
         session.add(item)
         await session.flush()
@@ -56,6 +66,7 @@ async def _film(factory, *, linked=True, item_type=ItemType.MOVIE):
             tmdb_id=438631,
             title="Dune",
             item_id=item.id if linked else None,
+            is_public=title_public,
         )
         session.add(title)
         await session.commit()
@@ -230,3 +241,111 @@ async def test_a_rating_with_a_colliding_relink_is_still_a_409(sessionmaker_for_
             json={"rating": 7, "external_source": "tmdb", "external_id": "329865"},
         )
     assert response.status_code == 409, response.text
+
+
+# --- #1153: a private film stays private when its item goes. ----------------
+
+
+async def _public_titles(factory) -> list[str]:
+    from public import create_public_router
+
+    app = FastAPI()
+    app.include_router(create_public_router(factory))
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        body = (await client.get("/api/public/watched")).json()
+    return [e["title"] for e in body["entries"]]
+
+
+async def _finish(client, item_id):
+    await client.post(
+        f"/api/items/{item_id}/status",
+        json={"status": "finished", "today": TODAY.isoformat()},
+    )
+
+
+async def test_deleting_a_private_disc_leaves_its_title_private(
+    sessionmaker_for_test,
+):
+    item_id, title_id = await _film(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        await _finish(client, item_id)
+        assert await _public_titles(sessionmaker_for_test) == []
+        response = await client.delete(f"/api/items/{item_id}")
+    assert response.status_code == 204, response.text
+    title, [_watch] = await _state(sessionmaker_for_test, title_id)
+    assert title.item_id is None
+    assert title.is_public is False
+    assert await _public_titles(sessionmaker_for_test) == []
+
+
+async def test_bulk_deleting_a_private_disc_leaves_its_title_private(
+    sessionmaker_for_test,
+):
+    item_id, title_id = await _film(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        await _finish(client, item_id)
+        response = await client.post(
+            "/api/items/bulk-delete", json={"ids": [str(item_id)]}
+        )
+    assert response.status_code == 200, response.text
+    title, _ = await _state(sessionmaker_for_test, title_id)
+    assert title.item_id is None
+    assert title.is_public is False
+    assert await _public_titles(sessionmaker_for_test) == []
+
+
+async def test_redo_of_a_private_disc_leaves_its_title_private(
+    sessionmaker_for_test,
+):
+    item_id, title_id = await _film(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        await _finish(client, item_id)
+        response = await client.post(f"/api/items/{item_id}/redo")
+    assert response.status_code == 200, response.text
+    title, _ = await _state(sessionmaker_for_test, title_id)
+    assert title.item_id is None
+    assert title.is_public is False
+    assert await _public_titles(sessionmaker_for_test) == []
+
+
+async def test_deleting_a_public_disc_leaves_a_public_title_public(
+    sessionmaker_for_test,
+):
+    item_id, title_id = await _film(sessionmaker_for_test, item_public=True)
+    async with client_for(sessionmaker_for_test) as client:
+        await _finish(client, item_id)
+        assert await _public_titles(sessionmaker_for_test) == ["Dune"]
+        response = await client.delete(f"/api/items/{item_id}")
+    assert response.status_code == 204, response.text
+    title, _ = await _state(sessionmaker_for_test, title_id)
+    assert title.is_public is True
+    assert await _public_titles(sessionmaker_for_test) == ["Dune"]
+
+
+async def test_retyping_a_private_disc_leaves_its_title_private(
+    sessionmaker_for_test,
+):
+    item_id, title_id = await _film(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        await _finish(client, item_id)
+        response = await client.patch(f"/api/items/{item_id}", json={"type": "game"})
+    assert response.status_code == 200, response.text
+    title, _ = await _state(sessionmaker_for_test, title_id)
+    assert title.item_id is None
+    assert title.is_public is False
+    assert await _public_titles(sessionmaker_for_test) == []
+
+
+async def test_retyping_a_public_disc_leaves_a_public_title_public(
+    sessionmaker_for_test,
+):
+    item_id, title_id = await _film(sessionmaker_for_test, item_public=True)
+    async with client_for(sessionmaker_for_test) as client:
+        await _finish(client, item_id)
+        response = await client.patch(f"/api/items/{item_id}", json={"type": "game"})
+    assert response.status_code == 200, response.text
+    title, _ = await _state(sessionmaker_for_test, title_id)
+    assert title.is_public is True
+    assert await _public_titles(sessionmaker_for_test) == ["Dune"]

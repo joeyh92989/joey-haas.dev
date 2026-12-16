@@ -47,6 +47,7 @@ function Row({ entry, tinted, onDelete, onTogglePublic, pending }) {
   const film = entry.title
   const stopped = entry.minutes_in != null
   const isPublic = film.is_public !== false
+  const hidden = film.hidden_by_item === true
   return (
     <li className={`${WATCH_DIARY_ROW}${tinted ? ` ${DIARY_NEW}` : ''}`}>
       <FilmPoster film={film} size="md" />
@@ -61,7 +62,15 @@ function Row({ entry, tinted, onDelete, onTogglePublic, pending }) {
           </span>
           <span>{entryWhen(entry)}</span>
           {entry.where && <span>{whereLabel(entry.where)}</span>}
-          <span>{isPublic ? 'Public' : 'Private'}</span>
+          <span>
+            {isPublic && !hidden ? 'Public' : 'Private'}
+            {isPublic && hidden && (
+              <span className="sr-only">
+                {' '}
+                (hidden because its disc is private)
+              </span>
+            )}
+          </span>
         </p>
         {entry.note && <p className={NOTE}>{entry.note}</p>}
       </div>
@@ -122,8 +131,8 @@ function Row({ entry, tinted, onDelete, onTogglePublic, pending }) {
  *   its pointer to the search.
  * @param {(entry: any) => Promise<void>} props.onDelete
  * @param {(film: any, isPublic: boolean) => Promise<void>} props.onTogglePublic
- * @param {number | string | null} [props.pendingTitle]  The title whose change
- *   is in flight; its rows' buttons are off.
+ * @param {Set<number | string>} [props.pendingTitles]  The titles whose change
+ *   is in flight; their rows' buttons are off.
  * @param {import('react').Ref<HTMLHeadingElement>} [props.headingRef]  The
  *   heading, where focus lands after a delete when no search box is open.
  */
@@ -135,7 +144,7 @@ export default function RecentLog({
   searchOff,
   onDelete,
   onTogglePublic,
-  pendingTitle = null,
+  pendingTitles = new Set(),
   headingRef,
 }) {
   return (
@@ -160,7 +169,7 @@ export default function RecentLog({
                 tinted={entry.id === savedId}
                 onDelete={onDelete}
                 onTogglePublic={onTogglePublic}
-                pending={pendingTitle === entry.title.id}
+                pending={pendingTitles.has(entry.title.id)}
               />
             ))}
           </ul>

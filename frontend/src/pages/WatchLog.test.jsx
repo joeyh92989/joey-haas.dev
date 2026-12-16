@@ -505,8 +505,19 @@ describe('WatchLog', () => {
       )
     })
 
-    it('sends is_public false when a new film is made Private', async () => {
-      expect((await saveWith([], 'Private')).is_public).toBe(false)
+    it('opens a new film as Private, since the server creates it private', async () => {
+      api({
+        'GET /api/watch/search': found(),
+        'GET /api/watch/log': { entries: [] },
+      })
+      const user = userEvent.setup()
+      renderPage()
+      await searchAndPick(user)
+      expect(screen.getByRole('radio', { name: 'Private' })).toBeChecked()
+    })
+
+    it('sends is_public true when a new film is made Public', async () => {
+      expect((await saveWith([], 'Public')).is_public).toBe(true)
     })
 
     it('sends is_public true when a Private film is made Public', async () => {
@@ -581,6 +592,77 @@ describe('WatchLog', () => {
       )
     })
 
+    it('shows Private for a public title hidden by its private disc, and follows the answer', async () => {
+      api({
+        'GET /api/watch/log': {
+          entries: [
+            entry(1, {
+              title: {
+                ...entry(1).title,
+                is_public: true,
+                hidden_by_item: true,
+              },
+            }),
+          ],
+        },
+        'PATCH /api/watch/titles/101': () =>
+          json({
+            id: 101,
+            title: 'Film 1',
+            is_public: true,
+            hidden_by_item: true,
+          }),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      const row = (await screen.findAllByRole('listitem'))[0]
+      expect(within(row).getByText('Private')).toBeInTheDocument()
+      expect(within(row).queryByText('Public')).not.toBeInTheDocument()
+      expect(within(row).getByText(/its disc is private/)).toBeInTheDocument()
+      await user.click(
+        within(row).getByRole('button', { name: /Make private/ }),
+      )
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent(/hidden/),
+      )
+      expect(screen.getByRole('status')).not.toHaveTextContent(
+        'show on the Watched page',
+      )
+      expect(within(row).getByText('Private')).toBeInTheDocument()
+    })
+
+    it('takes hidden_by_item from the answer when a toggle lands', async () => {
+      api({
+        'GET /api/watch/log': {
+          entries: [
+            entry(1, {
+              title: {
+                ...entry(1).title,
+                is_public: false,
+                hidden_by_item: false,
+              },
+            }),
+          ],
+        },
+        'PATCH /api/watch/titles/101': () =>
+          json({
+            id: 101,
+            title: 'Film 1',
+            is_public: true,
+            hidden_by_item: true,
+          }),
+      })
+      const user = userEvent.setup()
+      renderPage()
+      const row = (await screen.findAllByRole('listitem'))[0]
+      await user.click(within(row).getByRole('button', { name: /Make public/ }))
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent(/hidden/),
+      )
+      expect(within(row).getByText('Private')).toBeInTheDocument()
+      expect(within(row).getByText(/its disc is private/)).toBeInTheDocument()
+    })
+
     it('disables a toggle while its request is in flight, and only that film until it lands', async () => {
       const pending = {}
       api({
@@ -606,6 +688,7 @@ describe('WatchLog', () => {
       expect(btn(0)).toBeDisabled()
       await user.click(btn(1))
       expect(btn(1)).toBeDisabled()
+      expect(btn(0)).toBeDisabled()
       pending['101'](false)
       await waitFor(() =>
         expect(

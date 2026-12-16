@@ -149,9 +149,9 @@ export async function deleteWatch(id) {
  * Makes a film public or private. It is the title's flag, so every watch of
  * the film follows.
  *
- * @param {number | string} titleId
+ * @param {string} titleId  The title's UUID.
  * @param {boolean} isPublic
- * @returns {Promise<{id: number, title: string, is_public: boolean}>}
+ * @returns {Promise<{id: string, title: string, is_public: boolean, hidden_by_item: boolean}>}
  */
 export async function setTitlePublic(titleId, isPublic) {
   const response = await apiFetch(`/api/watch/titles/${titleId}`, {

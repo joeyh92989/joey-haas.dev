@@ -400,6 +400,9 @@ async def link(
         raise WatchLogError("This title is already linked to a disc.")
     if await title_for_item(session, item) is not None:
         raise WatchLogError("That disc is already linked to another title.")
+    # Never widens: a private item makes the title private; a public item
+    # leaves the title's own choice alone (#1153).
+    title.is_public = title.is_public and item.is_public
     if title.rating is not None:
         item.rating = title.rating
     elif item.rating is not None:
@@ -538,6 +541,10 @@ async def unlink_item(session: AsyncSession, item: Item) -> None:
     )
     if title is not None:
         title.item_id = None
+        if not item.is_public:
+            # The film was private: its watches must not turn public with the
+            # link gone (#1153).
+            title.is_public = False
         # The runs belong to the item; a later link must see these watches as
         # unlinked (`link` takes only those with no run).
         await session.execute(

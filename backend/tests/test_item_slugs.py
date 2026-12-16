@@ -436,3 +436,40 @@ def test_a_game_called_watched_does_not_take_the_diary_route():
     item = uuid.uuid4()
     slug = item_slugs.unique_slug("Watched", "game", item, lambda c: False)
     assert slug == f"watched-{item.hex[:6]}"
+
+
+def core_item_deletes(root: Path) -> list[str]:
+    """POSIX paths (from `root`) of app files that delete Items through Core.
+
+    `models.py`'s `before_delete` hook (#1153) makes a private film's title
+    private before the row goes; a Core delete would skip it."""
+    found = []
+    for here, dirs, files in os.walk(root):
+        dirs[:] = sorted(
+            d for d in dirs if d not in NOT_APP_CODE and d != "__pycache__"
+        )
+        for name in sorted(files):
+            if not name.endswith(".py"):
+                continue
+            path = Path(here) / name
+            if re.search(r"delete\(\s*Item\b", path.read_text()) or (
+                "Item.__table__.delete" in path.read_text()
+            ):
+                found.append(path.relative_to(root).as_posix())
+    return found
+
+
+def test_no_module_deletes_items_through_core():
+    """#1153: an ORM delete of an Item runs the `before_delete` hook that
+    keeps a linked watch title private; a Core delete would not."""
+    assert core_item_deletes(BACKEND) == []
+
+
+def test_the_delete_scan_finds_a_stray_core_delete(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "a.py").write_text("await s.execute(delete(Item))\n")
+    (tmp_path / "pkg" / "b.py").write_text("Item.__table__.delete()\n")
+    (tmp_path / "pkg" / "c.py").write_text("await s.delete(item)\n")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "t.py").write_text("delete(Item)\n")
+    assert core_item_deletes(tmp_path) == ["pkg/a.py", "pkg/b.py"]
