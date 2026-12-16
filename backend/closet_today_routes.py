@@ -152,6 +152,7 @@ from closet_images import (
     read_capped,
     resize_webp,
 )
+from closet_looks_routes import liked_looks
 from closet_routes import (
     DEFAULT_WEEK,
     OCCASIONS,
@@ -1210,11 +1211,16 @@ def create_closet_today_router(
             # opens ends at this commit: with it off (the default) nothing would
             # end it before the model call.
             images_on = use_model and await rank_images_on(session)
+            liked = (
+                await liked_looks(session, occasion, request.excluded - {lock_id})
+                if use_model
+                else []
+            )
             # Done reading: no connection is held through the model call.
             await session.commit()
         else:
             # Only the model reads these, and a snapshot plan never calls it.
-            reasons, images_on = not_this or [], False
+            reasons, images_on, liked = not_this or [], False, []
 
         found = closet.candidates(pieces, request, read)
         funnel = closet.funnel_out(closet.funnel(pieces, request, read, held=reserved))
@@ -1247,12 +1253,12 @@ def create_closet_today_router(
                     sent, window = len(images), len(closet_rank.image_window(found))
                     with_images = (
                         closet_rank.build_prompt(
-                            *args, images=picks, turned_down=turned_down
+                            *args, images=picks, turned_down=turned_down, looks=liked
                         ),
                         images,
                     )
             payload, note = await rank(
-                closet_rank.build_prompt(*args, turned_down=turned_down),
+                closet_rank.build_prompt(*args, turned_down=turned_down, looks=liked),
                 budget,
                 with_images,
                 photos_used,

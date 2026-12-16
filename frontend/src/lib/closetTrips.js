@@ -67,18 +67,40 @@ async function write(path, method, payload, { signal } = {}) {
   }
   if (response.ok) {
     if (body) out.trip = body
-  } else if (typeof body?.detail === 'string') {
-    out.detail = body.detail
+  } else {
+    const detail = detailOf(body?.detail)
+    if (detail) out.detail = detail
   }
   return out
 }
+
+/**
+ * The server's refusal as one line: a string as sent, or the first item of a
+ * validation list ("field: message"). Undefined when there is nothing to read.
+ *
+ * @param {unknown} detail
+ * @returns {string|undefined}
+ */
+function detailOf(detail) {
+  if (typeof detail === 'string') return detail
+  if (!Array.isArray(detail)) return undefined
+  const item = detail.find((entry) => typeof entry?.msg === 'string')
+  if (!item) return undefined
+  const field = Array.isArray(item.loc)
+    ? item.loc.filter((part) => part !== 'body').join('.')
+    : ''
+  return field ? `${field}: ${item.msg}` : item.msg
+}
+
+/** The path of one trip, its id URI-encoded. */
+const one = (/** @type {string} */ id) => `${BASE}/${encodeURIComponent(id)}`
 
 /** `GET /api/closet/trips`: every trip, as summaries. */
 export const list = (/** @type {Options} */ options) => read(BASE, options)
 
 /** `GET /api/closet/trips/{id}`: one trip with its packing list and day plans. */
 export const get = (/** @type {string} */ id, /** @type {Options} */ options) =>
-  read(`${BASE}/${id}`, options)
+  read(one(id), options)
 
 /**
  * `GET /api/closet/trips/{id}/pool`: the pieces a swap may choose for a day
@@ -91,7 +113,7 @@ export const pool = (
   /** @type {Options} */ options,
 ) =>
   read(
-    `${BASE}/${id}/pool?day=${encodeURIComponent(day)}&slot=${encodeURIComponent(slot)}`,
+    `${one(id)}/pool?day=${encodeURIComponent(day)}&slot=${encodeURIComponent(slot)}`,
     options,
   )
 
@@ -106,19 +128,19 @@ export const update = (
   /** @type {string} */ id,
   /** @type {object} */ fields,
   /** @type {Options} */ options,
-) => write(`${BASE}/${id}`, 'PATCH', fields, options)
+) => write(one(id), 'PATCH', fields, options)
 
 /** `DELETE /api/closet/trips/{id}`. */
 export const remove = (
   /** @type {string} */ id,
   /** @type {Options} */ options,
-) => write(`${BASE}/${id}`, 'DELETE', undefined, options)
+) => write(one(id), 'DELETE', undefined, options)
 
 /** `POST /api/closet/trips/{id}/plan`: plan or re-plan. */
 export const plan = (
   /** @type {string} */ id,
   /** @type {Options} */ options,
-) => write(`${BASE}/${id}/plan`, 'POST', undefined, options)
+) => write(`${one(id)}/plan`, 'POST', undefined, options)
 
 /** `PUT /api/closet/trips/{id}/swaps`: a null `garmentId` clears the swap. */
 export const setSwap = (
@@ -129,7 +151,7 @@ export const setSwap = (
   /** @type {Options} */ options,
 ) =>
   write(
-    `${BASE}/${id}/swaps`,
+    `${one(id)}/swaps`,
     'PUT',
     { day, slot, garment_id: garmentId },
     options,
@@ -143,7 +165,7 @@ export const setChecked = (
   /** @type {Options} */ options,
 ) =>
   write(
-    `${BASE}/${id}/checked`,
+    `${one(id)}/checked`,
     'PUT',
     { garment_id: garmentId, checked },
     options,

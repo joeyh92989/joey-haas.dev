@@ -17,6 +17,7 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
+from collections.abc import Set as AbstractSet
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -24,6 +25,7 @@ from sqlalchemy import delete, exists, nulls_last, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+import closet_rank
 from closet import CORE_SLOTS, OCCASIONS, SLOT_ORDER
 from closet_looks_schemas import LookGarmentIn, LookIn, LookOut, LookPatch
 from closet_routes import _image_url, derived_dirty
@@ -199,6 +201,60 @@ async def read_looks(
             }
         )
     return out
+
+
+async def liked_looks(
+    session: AsyncSession,
+    occasion: str,
+    excluded: AbstractSet[str] = frozenset(),
+    cap: int = closet_rank.LOOKS_CAP,
+) -> list[list[str]]:
+    """The saved looks for the ranking prompt (#837, design D4): the garment
+    names of at most `cap` looks tagged with `occasion`, last applied first
+    (never-applied after, then newest saved). A look is left out whole, and does
+    not use up the cap, when a piece is not active, left its slot's category, or
+    is in `excluded` (ids turned down for the day, and the tops reserved for later
+    pinned days; the caller drops a locked piece), or when it has no pieces.
+    Names are in slot order. Two statements; no model call."""
+    looks = list(
+        await session.scalars(
+            select(Look)
+            .where(Look.occasion == occasion)
+            .order_by(
+                nulls_last(Look.last_applied_on.desc()),
+                Look.created_at.desc(),
+                Look.id,
+            )
+        )
+    )
+    if not looks:
+        return []
+    rows = (
+        await session.execute(
+            select(LookGarment.look_id, LookGarment.slot, Garment)
+            .join(Garment, Garment.id == LookGarment.garment_id)
+            .where(LookGarment.look_id.in_([look.id for look in looks]))
+        )
+    ).all()
+    by_look: dict[uuid.UUID, list[tuple[GarmentCategory, str]]] = defaultdict(list)
+    usable: dict[uuid.UUID, bool] = defaultdict(lambda: True)
+    for look_id, slot, garment in rows:
+        if (
+            garment.status != GarmentStatus.ACTIVE
+            or garment.category != slot
+            or str(garment.id) in excluded
+        ):
+            usable[look_id] = False
+        by_look[look_id].append((slot, garment.name or f"unnamed {slot.value}"))
+    order = {slot: index for index, slot in enumerate(SLOT_ORDER)}
+    liked: list[list[str]] = []
+    for look in looks:
+        if len(liked) == cap:
+            break
+        if by_look[look.id] and usable[look.id]:
+            pieces = sorted(by_look[look.id], key=lambda s: order[s[0].value])
+            liked.append([name for _, name in pieces])
+    return liked
 
 
 # --- router ------------------------------------------------------------------------

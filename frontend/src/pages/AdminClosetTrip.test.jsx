@@ -427,16 +427,61 @@ describe('AdminClosetTrip', () => {
       expect(screen.getByText('0 of 3 checked')).toBeInTheDocument()
     })
 
-    it('a late tick response does not undo a swap saved meanwhile', async () => {
+    it('a plan waits for the tick in flight, and its trip wins', async () => {
       const pending = []
-      const swapped = trip()
-      swapped.day_plans[0].outfit[0] = {
-        ...swapped.day_plans[0].outfit[0],
-        id: 'p1',
-        name: 'Pool one',
-        swapped: true,
-      }
+      const calls = stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`PUT /trips/${ID}/checked`]: () =>
+          new Promise((resolve) => pending.push(resolve)),
+        [`POST /trips/${ID}/plan`]: () => json(trip({ name: 'Replanned' })),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('checkbox', { name: /Piece 1/ }),
+      )
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await userEvent.click(
+        screen.getByRole('button', { name: copy.replanAction }),
+      )
+      // Overlap: the plan is not sent while the tick has no answer.
+      await act(async () => {})
+      expect(calls.filter((c) => c.url.includes('/plan'))).toHaveLength(0)
+      await act(async () => pending[0](json(trip({ checked_count: 1 }))))
+      await waitFor(() =>
+        expect(calls.filter((c) => c.url.includes('/plan'))).toHaveLength(1),
+      )
+      expect(
+        await screen.findByRole('heading', { name: 'Replanned' }),
+      ).toBeInTheDocument()
+    })
+
+    it('a plan answered before a later tick fails still shows', async () => {
+      let resolvePlan
       stub({
+        [`GET /trips/${ID}`]: () => json(trip()),
+        [`POST /trips/${ID}/plan`]: () =>
+          new Promise((resolve) => {
+            resolvePlan = resolve
+          }),
+        [`PUT /trips/${ID}/checked`]: () => json({}, 500),
+      })
+      renderAt()
+      await userEvent.click(
+        await screen.findByRole('button', { name: copy.replanAction }),
+      )
+      await waitFor(() => expect(resolvePlan).toBeDefined())
+      await userEvent.click(screen.getByRole('checkbox', { name: /Piece 1/ }))
+      await act(async () => resolvePlan(json(trip({ name: 'Replanned' }))))
+      expect(await screen.findByText(copy.tickFailed)).toBeInTheDocument()
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Replanned' }),
+      ).toBeInTheDocument()
+    })
+
+    it('a swap waits for the tick in flight, and its trip wins', async () => {
+      const pending = []
+      const swapped = trip({ name: 'Swapped' })
+      const calls = stub({
         [`GET /trips/${ID}/pool`]: () =>
           json([
             {
@@ -449,8 +494,8 @@ describe('AdminClosetTrip', () => {
           ]),
         [`GET /trips/${ID}`]: () => json(trip()),
         [`PUT /trips/${ID}/swaps`]: () => json(swapped),
-        [`PUT /trips/${ID}/checked`]: (call) =>
-          new Promise((resolve) => pending.push({ call, resolve })),
+        [`PUT /trips/${ID}/checked`]: () =>
+          new Promise((resolve) => pending.push(resolve)),
       })
       renderAt()
       await userEvent.click(
@@ -466,13 +511,14 @@ describe('AdminClosetTrip', () => {
       await userEvent.click(
         await within(dialog).findByRole('button', { name: /Pool one/ }),
       )
+      await act(async () => {})
+      expect(calls.filter((c) => c.url.includes('/swaps'))).toHaveLength(0)
+      await act(async () => pending[0](json(trip({ checked_count: 1 }))))
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-      expect(screen.getByText('Pool one')).toBeInTheDocument()
-      // The tick answers late, with a trip from before the swap.
-      await act(async () =>
-        pending[0].resolve(json(trip({ checked_count: 1 }))),
-      )
-      expect(screen.getByText('Pool one')).toBeInTheDocument()
+      expect(calls.filter((c) => c.url.includes('/swaps'))).toHaveLength(1)
+      expect(
+        screen.getByRole('heading', { name: 'Swapped' }),
+      ).toBeInTheDocument()
     })
 
     it('a 401 on a tick ends the page', async () => {

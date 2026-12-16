@@ -160,6 +160,21 @@ def turned_down_line(entries: Iterable[tuple[str, str, str | None]]) -> str | No
     return "; ".join(parts) + "." if parts else None
 
 
+LOOKS_CAP = 3  # saved looks in the prompt (#837, design D4)
+
+
+def looks_line(looks: Iterable[Sequence[str]]) -> str | None:
+    """The prompt's line for saved looks the owner liked (#837): each look is
+    its garments' names (not shortlist numbers: a look may use pieces outside
+    the shortlist), already filtered and ordered by the caller
+    (`closet_looks_routes.liked_looks`). At most `LOOKS_CAP`; a look with no
+    names is not a look. None when nothing is left."""
+    shown = [
+        " + ".join(" ".join(name.split()) for name in names) for names in looks if names
+    ][:LOOKS_CAP]
+    return "Outfits the owner liked: " + "; ".join(shown) + "." if shown else None
+
+
 def _describe(piece: Piece, day: date) -> str:
     colour = piece.color_name or piece.primary_color
     look = ", ".join(part for part in (colour, piece.pattern, piece.material) if part)
@@ -230,10 +245,13 @@ def build_prompt(
     not_this: Sequence[str | None] = (),
     images: Sequence[int] = (),
     turned_down: Sequence[tuple[str, str, str | None]] = (),
+    looks: Sequence[Sequence[str]] = (),
 ) -> str:
     """The one prompt for one plan.
 
     `turned_down` is the per-piece feedback in force (`turned_down_line`).
+    `looks` are saved looks to steer toward, each as its garment names
+    (`looks_line`).
 
     `images` are the garment numbers whose photos are sent, in the order
     they are sent: the garment's line ends "[image k]" and a closing line
@@ -274,6 +292,9 @@ def build_prompt(
     feedback = turned_down_line(turned_down)
     if feedback:
         lines.append(feedback)
+    liked = looks_line(looks)
+    if liked:
+        lines.append(liked)
     open_slots = [s for s in found.slots if s != (found.fixed and found.fixed.category)]
     lines.append("Slots to fill: " + ", ".join(open_slots) + ".")
     position = {index: k for k, index in enumerate(images, start=1)}

@@ -7,6 +7,7 @@ where a change has a page. A shipped feature adds its entry (repo CLAUDE.md).
 ## 2026-12-15
 
 - Closet: a Trips page plans a packing list for a trip.
+- Closet trips: a refused save now says what the server did not like, and the signed-out notice sits next to the Save button.
 
 ## 2026-12-14
 
