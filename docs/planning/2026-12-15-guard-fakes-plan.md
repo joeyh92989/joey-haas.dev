@@ -21,7 +21,7 @@ in `backend/CLAUDE.md`.
 
 ## Scope
 
-Test-only. No production code, no change to `tests/transaction_guard_support.py` unless a fake cannot call it.
+Test-only. No production code; `tests/transaction_guard_support.py` gets a docstring update only.
 
 | Group | Sites | Production lines |
 |---|---|---|
