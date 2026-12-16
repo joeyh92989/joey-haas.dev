@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1115
 epic: 988
 kind: refactor
 mode: auto
+pr: 1185
 ---
 
 # Backend arch: lift and split `items.py` into `shelf/` (#1115)
@@ -29,7 +30,12 @@ The spike's "three-PR pattern" (lift, split, move) lands as three commits on one
 
 ## Proof (behaviour identical)
 
-Harness from the #1102-#1110 stories, run on the final head: `/openapi.json`, the fingerprint and the DDL dump compared byte for byte with `origin/main` (86065bef); `compare_metadata` is `[]`, else stop. `tests/test_job_token.py`, `test_item_slugs.py`, `test_models_facade.py`, `test_migrations.py`, ruff and pyright pass. Targeted tests locally; the full suite is CI's.
+Harness from the #1102-#1110 stories, run on the final head: `/openapi.json`, the fingerprint and the DDL dump compared with `origin/main` (43b06621); DDL and fingerprint byte for byte, OpenAPI JSON-equal with path order identical apart from the two renamed component keys below; `compare_metadata` is `[]`, else stop. `tests/test_job_token.py`, `test_item_slugs.py`, `test_models_facade.py`, `test_migrations.py`, ruff and pyright pass. Targeted tests locally; the full suite is CI's.
+
+## Findings during the work
+
+- **Two OpenAPI component keys change.** FastAPI names a schema `<module>__<Class>` only when two schemas share a class name. `items.VisibilityIn` (vs `watch_routes.VisibilityIn`) becomes `shelf__schemas__VisibilityIn`, and `shelf_lists.EntryOut` becomes `shelf__lists__EntryOut`. Paths, path order, operationIds and every other byte are the same (JSON-equal after mapping the two keys back). Nothing in the repo reads these keys. A fake `__module__` to pin them was rejected as a hack.
+- **Flush order.** SQLAlchemy flushes unrelated mappers (no `relationship()`) in `module.Class` order, so `shelf.models.Item` now sorts after `models.PickEvent`, `Playthrough` and the rest. Two tests that added an Item and a PickEvent in one flush failed and now flush the Item first. Production never builds an `Item` with the ORM alongside dependants (bulk import is Core; `create_item` flushes before seeding), so no production change. Documented in `backend/CLAUDE.md` and `shelf/README.md`.
 
 ## Out of scope
 
@@ -37,7 +43,7 @@ Closet files, `public*.py`, `intake/`, `continuing.py` and the other Backend arc
 
 ## Review
 
-Pending: Opus whole-branch review.
+Opus whole-branch review (HEAD 329b5f6b): no Critical, no Important. Minor, fixed in a docs commit: two stale paths, a wrong logger row, a README claim about `core`, and `shelf/schemas.py` added to the clock guard. Left as is: an empty `if TYPE_CHECKING: pass` in `models.py` (production code, so removing it would need a second review for no gain). Noted for later: flush order, below.
 
 ## Second opinion
 
