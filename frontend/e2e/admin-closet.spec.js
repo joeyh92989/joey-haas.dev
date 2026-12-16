@@ -665,9 +665,16 @@ for (const size of [WIDTHS[1], WIDTHS[2]]) {
     await open(page, '/admin/closet/looks', size)
     const apply = page.getByRole('button', { name: 'Apply Dinner out' })
     await expect(apply).toHaveAttribute('aria-disabled', 'true')
-    await expect(page.getByText(/Wool overcoat \(packed\)/)).toBeVisible()
+    // The piece is named twice: in the piece list and in the reason line.
+    // Check the piece list through the first match, and the reason line by
+    // its paragraph, so neither assertion is ambiguous.
     await expect(
-      page.getByText(/Wool overcoat \(packed\), Olive boots \(gone\)/),
+      page.getByText(/Wool overcoat \(packed\)/).first(),
+    ).toBeVisible()
+    await expect(
+      page.locator('p').filter({
+        hasText: /Wool overcoat \(packed\), Olive boots \(gone\)/,
+      }),
     ).toBeVisible()
   })
 
