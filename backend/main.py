@@ -24,7 +24,8 @@ from closet.fitcheck_routes import create_closet_fitcheck_router
 from closet.looks_routes import create_closet_looks_router
 from closet.review_routes import ReviewDeps
 from closet.review_routes import install as install_closet_review
-from closet.routes import create_closet_router
+from closet.routes import ClosetDeps
+from closet.routes import install as install_closet_wardrobe
 from closet.today.deps import TodayDeps
 from closet.today.routes import install as install_closet_today
 from closet.trips_routes import create_closet_trips_router
@@ -216,12 +217,12 @@ app.include_router(
 )
 # The Closet: garments, photos, profile and the tag queue. Its own lock: the
 # tag job writes only garment rows. The model is built per run.
-app.include_router(
-    create_closet_router(
-        session_factory,
+install_closet_wardrobe(
+    app,
+    ClosetDeps(
         provider_factory=lambda: build_provider(config, recorder),
         lock=asyncio.Lock(),
-    )
+    ),
 )
 # Today: the day's outfit plan, Wore this and the nightly plan. Its own lock
 # for the plan job; one model call per plan, built per call.

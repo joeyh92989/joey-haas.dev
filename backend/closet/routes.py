@@ -71,7 +71,9 @@ import asyncio
 import logging
 import re
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
@@ -79,16 +81,18 @@ from typing import Any, Literal
 from fastapi import (
     APIRouter,
     Depends,
+    FastAPI,
     File,
     Header,
     HTTPException,
+    Request,
     Response,
     UploadFile,
 )
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import product as closet_product
 from closet import resolver as closet_resolver
@@ -115,7 +119,7 @@ from closet.schemas import (
 )
 from core.auth import require_admin
 from core.clocks import owner_today as owner_today
-from core.deps import make_get_session, put_setting, require_lock
+from core.deps import get_session_factory, put_setting, require_lock, state_of
 from db import release_transaction, rowcount, scalar_count
 from importer import ACCEPTED_MEDIA_TYPES
 from llm import Image, LLMError, LLMProvider
@@ -747,162 +751,460 @@ async def load_profile(session: AsyncSession) -> ClosetProfile | None:
 
 # --- the router ------------------------------------------------------------
 
+router = APIRouter(
+    prefix="/api/closet",
+    tags=["closet"],
+    dependencies=[Depends(require_admin)],
+)
 
-def create_closet_router(
-    factory: async_sessionmaker[AsyncSession],
-    provider_factory: Callable[[], LLMProvider] | None = None,
-    lock: asyncio.Lock | None = None,
-) -> APIRouter:
-    """`provider_factory` builds the model per tag run, so a missing key
-    fails the tagging, never the boot."""
-    run_lock = lock or asyncio.Lock()
-    router = APIRouter(
-        prefix="/api/closet",
-        tags=["closet"],
-        dependencies=[Depends(require_admin)],
+
+@dataclass
+class ClosetDeps:
+    """What the Closet routes need beyond the session: `provider_factory` builds
+    the model per tag run, so a missing key fails the tagging, never the boot;
+    `lock` is the tag job's own, shared with nothing."""
+
+    provider_factory: Callable[[], LLMProvider] | None = None
+    lock: asyncio.Lock = dataclass_field(default_factory=asyncio.Lock)
+
+
+def get_deps(request: Request) -> ClosetDeps:
+    """The app's `ClosetDeps`, set by `install`."""
+    return state_of(request, "closet_wardrobe", "closet.routes.install(app, ...)")
+
+
+async def get_session(
+    request: Request, deps: ClosetDeps = Depends(get_deps)
+) -> AsyncIterator[AsyncSession]:
+    """One session per request, closed when the response is done."""
+    async with get_session_factory(request)() as session:
+        yield session
+
+
+async def _found(session: AsyncSession, garment_id: uuid.UUID) -> Garment:
+    row = await session.get(Garment, garment_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="No such garment")
+    return row
+
+
+async def _conflict(session: AsyncSession, garment_id: uuid.UUID) -> HTTPException:
+    """What a failed write means: the garment is gone (404) or another
+    write got there first (409)."""
+    if await session.get(Garment, garment_id) is None:
+        return HTTPException(status_code=404, detail="No such garment")
+    return HTTPException(
+        status_code=409, detail="That garment changed meanwhile; try again"
     )
 
-    get_session = make_get_session(factory)
 
-    async def _found(session: AsyncSession, garment_id: uuid.UUID) -> Garment:
-        row = await session.get(Garment, garment_id)
-        if row is None:
-            raise HTTPException(status_code=404, detail="No such garment")
-        return row
+async def _has_image(session: AsyncSession, garment_id: uuid.UUID) -> bool:
+    found = await session.scalar(
+        select(GarmentImage.garment_id).where(GarmentImage.garment_id == garment_id)
+    )
+    return found is not None
 
-    async def _conflict(session: AsyncSession, garment_id: uuid.UUID) -> HTTPException:
-        """What a failed write means: the garment is gone (404) or another
-        write got there first (409)."""
-        if await session.get(Garment, garment_id) is None:
-            return HTTPException(status_code=404, detail="No such garment")
-        return HTTPException(
-            status_code=409, detail="That garment changed meanwhile; try again"
-        )
 
-    async def _has_image(session: AsyncSession, garment_id: uuid.UUID) -> bool:
-        found = await session.scalar(
-            select(GarmentImage.garment_id).where(GarmentImage.garment_id == garment_id)
+async def _one_out(session: AsyncSession, row: Garment) -> GarmentOut:
+    since = owner_today() - timedelta(days=365)
+    count = await session.scalar(
+        select(func.count(Wear.id)).where(
+            Wear.garment_id == row.id, Wear.worn_on > since
         )
-        return found is not None
+    )
+    last = await session.scalar(
+        select(func.max(Wear.worn_on)).where(Wear.garment_id == row.id)
+    )
+    state = await wash_state(session, [row])
+    return garment_out(
+        row,
+        product_price=(await product_prices(session, [row.id])).get(row.id),
+        has_image=await _has_image(session, row.id),
+        wears_12mo=scalar_count(count),
+        last_worn=last,
+        dirty=row.id in dirty_from(state),
+        wears_since_wash=state[row.id][0] if row.id in state else None,
+    )
 
-    async def _one_out(session: AsyncSession, row: Garment) -> GarmentOut:
-        since = owner_today() - timedelta(days=365)
-        count = await session.scalar(
-            select(func.count(Wear.id)).where(
-                Wear.garment_id == row.id, Wear.worn_on > since
-            )
-        )
-        last = await session.scalar(
-            select(func.max(Wear.worn_on)).where(Wear.garment_id == row.id)
-        )
-        state = await wash_state(session, [row])
-        return garment_out(
-            row,
-            product_price=(await product_prices(session, [row.id])).get(row.id),
-            has_image=await _has_image(session, row.id),
-            wears_12mo=scalar_count(count),
-            last_worn=last,
-            dirty=row.id in dirty_from(state),
-            wears_since_wash=state[row.id][0] if row.id in state else None,
-        )
 
-    @router.get("/garments", response_model=GarmentListOut)
-    async def list_garments(
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        """Every garment, newest first, with its wears over twelve months and
-        the counts the header and the area badge read."""
-        since = owner_today() - timedelta(days=365)
-        rows = (
-            await session.scalars(
-                select(Garment).order_by(Garment.created_at.desc(), Garment.id)
-            )
-        ).all()
-        with_image = set((await session.scalars(select(GarmentImage.garment_id))).all())
-        prices = await product_prices(session, [row.id for row in rows])
-        recent = dict(
-            (
-                await session.execute(
-                    select(Wear.garment_id, func.count(Wear.id))
-                    .where(Wear.worn_on > since)
-                    .group_by(Wear.garment_id)
-                )
-            ).all()
+@router.get("/garments", response_model=GarmentListOut)
+async def list_garments(
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Every garment, newest first, with its wears over twelve months and
+    the counts the header and the area badge read."""
+    since = owner_today() - timedelta(days=365)
+    rows = (
+        await session.scalars(
+            select(Garment).order_by(Garment.created_at.desc(), Garment.id)
         )
-        last = dict(
-            (
-                await session.execute(
-                    select(Wear.garment_id, func.max(Wear.worn_on)).group_by(
-                        Wear.garment_id
-                    )
-                )
-            ).all()
-        )
-        counts = {status.value: 0 for status in GarmentStatus}
-        for row in rows:
-            counts[row.status.value] += 1
-        state = await wash_state(session, rows)
-        dirty = dirty_from(state)
-        in_hamper = sum(
-            1
-            for row in rows
-            if (row.in_hamper_since is not None or row.id in dirty)
-            and row.status in LAUNDRY_STATUSES
-        )
-        owner_day = owner_today()
-        flagged = (
+    ).all()
+    with_image = set((await session.scalars(select(GarmentImage.garment_id))).all())
+    prices = await product_prices(session, [row.id for row in rows])
+    recent = dict(
+        (
             await session.execute(
-                select(
-                    GarmentFeedback.garment_id,
-                    func.count(GarmentFeedback.id).filter(
-                        GarmentFeedback.kind == GarmentFeedbackKind.TOO_COLD
-                    ),
-                    func.count(GarmentFeedback.id).filter(
-                        GarmentFeedback.kind == GarmentFeedbackKind.TOO_WARM
-                    ),
-                    func.max(GarmentFeedback.day),
-                )
-                .join(Garment, Garment.id == GarmentFeedback.garment_id)
-                .where(
-                    Garment.status == GarmentStatus.ACTIVE,
-                    GarmentFeedback.kind.in_(
-                        [GarmentFeedbackKind.TOO_COLD, GarmentFeedbackKind.TOO_WARM]
-                    ),
-                    GarmentFeedback.day > owner_day - timedelta(days=60),
-                    GarmentFeedback.day <= owner_day,
-                )
-                .group_by(GarmentFeedback.garment_id)
-                .order_by(func.max(GarmentFeedback.day).desc())
+                select(Wear.garment_id, func.count(Wear.id))
+                .where(Wear.worn_on > since)
+                .group_by(Wear.garment_id)
             )
         ).all()
-        return {
-            "garments": [
-                garment_out(
-                    row,
-                    has_image=row.id in with_image,
-                    wears_12mo=recent.get(row.id, 0),
-                    last_worn=last.get(row.id),
-                    product_price=prices.get(row.id),
-                    dirty=row.id in dirty,
-                    wears_since_wash=state[row.id][0] if row.id in state else None,
+    )
+    last = dict(
+        (
+            await session.execute(
+                select(Wear.garment_id, func.max(Wear.worn_on)).group_by(
+                    Wear.garment_id
                 )
-                for row in rows
-            ],
-            "counts": {"total": len(rows), **counts, "in_hamper": in_hamper},
-            "temperature_flags": [
-                {
-                    "garment_id": garment_id,
-                    "too_cold": cold,
-                    "too_warm": warm,
-                    "last_day": last_day,
-                }
-                for garment_id, cold, warm, last_day in flagged
-            ],
+            )
+        ).all()
+    )
+    counts = {status.value: 0 for status in GarmentStatus}
+    for row in rows:
+        counts[row.status.value] += 1
+    state = await wash_state(session, rows)
+    dirty = dirty_from(state)
+    in_hamper = sum(
+        1
+        for row in rows
+        if (row.in_hamper_since is not None or row.id in dirty)
+        and row.status in LAUNDRY_STATUSES
+    )
+    owner_day = owner_today()
+    flagged = (
+        await session.execute(
+            select(
+                GarmentFeedback.garment_id,
+                func.count(GarmentFeedback.id).filter(
+                    GarmentFeedback.kind == GarmentFeedbackKind.TOO_COLD
+                ),
+                func.count(GarmentFeedback.id).filter(
+                    GarmentFeedback.kind == GarmentFeedbackKind.TOO_WARM
+                ),
+                func.max(GarmentFeedback.day),
+            )
+            .join(Garment, Garment.id == GarmentFeedback.garment_id)
+            .where(
+                Garment.status == GarmentStatus.ACTIVE,
+                GarmentFeedback.kind.in_(
+                    [GarmentFeedbackKind.TOO_COLD, GarmentFeedbackKind.TOO_WARM]
+                ),
+                GarmentFeedback.day > owner_day - timedelta(days=60),
+                GarmentFeedback.day <= owner_day,
+            )
+            .group_by(GarmentFeedback.garment_id)
+            .order_by(func.max(GarmentFeedback.day).desc())
+        )
+    ).all()
+    return {
+        "garments": [
+            garment_out(
+                row,
+                has_image=row.id in with_image,
+                wears_12mo=recent.get(row.id, 0),
+                last_worn=last.get(row.id),
+                product_price=prices.get(row.id),
+                dirty=row.id in dirty,
+                wears_since_wash=state[row.id][0] if row.id in state else None,
+            )
+            for row in rows
+        ],
+        "counts": {"total": len(rows), **counts, "in_hamper": in_hamper},
+        "temperature_flags": [
+            {
+                "garment_id": garment_id,
+                "too_cold": cold,
+                "too_warm": warm,
+                "last_day": last_day,
+            }
+            for garment_id, cold, warm, last_day in flagged
+        ],
+    }
+
+
+# --- laundry (#830) -----------------------------------------------------
+
+
+async def _locked_garment(session: AsyncSession, garment_id: uuid.UUID) -> Garment:
+    row = await session.scalar(
+        select(Garment)
+        .where(Garment.id == garment_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="No such garment")
+    return row
+
+
+@router.post("/garments/{garment_id}/hamper", response_model=GarmentOut)
+async def put_in_hamper(
+    garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> GarmentOut:
+    """Put the piece in the hamper; one already there keeps its time."""
+    row = await _locked_garment(session, garment_id)
+    if row.status not in LAUNDRY_STATUSES:
+        raise HTTPException(
+            status_code=409, detail="Only a piece in the closet has laundry"
+        )
+    if row.in_hamper_since is None:
+        row.in_hamper_since = datetime.now(UTC)
+    await session.commit()
+    await session.refresh(row)
+    return await _one_out(session, row)
+
+
+@router.delete("/garments/{garment_id}/hamper", response_model=GarmentOut)
+async def take_out_of_hamper(
+    garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> GarmentOut:
+    """Take the piece out of the hamper (clean already is fine). A piece
+    that reads dirty from its wears (#832) is washed too: `last_washed_on`
+    becomes today, or it would read dirty again at once."""
+    row = await _locked_garment(session, garment_id)
+    if row.id in await derived_dirty(session, [row]):
+        row.last_washed_on = owner_today()
+    row.in_hamper_since = None
+    await session.commit()
+    await session.refresh(row)
+    return await _one_out(session, row)
+
+
+@router.post("/laundry", response_model=LaundryOut)
+async def do_laundry(
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Wash everything in the hamper: clear it, stamp today, and store what
+    it was so `POST /laundry/undo` can put it back."""
+    await session.execute(select(func.pg_advisory_xact_lock(LAUNDRY_LOCK)))
+    # Pieces that read dirty from their wears (#832) are found first, then
+    # every piece to wash is locked by id and the test is run again on the
+    # locked rows, so a concurrent DELETE /hamper cannot be washed twice.
+    candidates = (
+        await session.scalars(
+            select(Garment).where(Garment.status.in_(LAUNDRY_STATUSES))
+        )
+    ).all()
+    found = await derived_dirty(session, candidates)
+    wanted = [
+        row.id
+        for row in candidates
+        if row.in_hamper_since is not None or row.id in found
+    ]
+    rows = (
+        (
+            await session.scalars(
+                select(Garment)
+                .where(
+                    Garment.id.in_(wanted),
+                    Garment.status.in_(LAUNDRY_STATUSES),
+                )
+                .order_by(Garment.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+        if wanted
+        else []
+    )
+    still = await derived_dirty(session, rows)
+    rows = [r for r in rows if r.in_hamper_since is not None or r.id in still]
+    day = owner_today()
+    token = uuid.uuid4().hex
+    if rows:
+        pieces = {
+            str(row.id): {
+                # null for a piece that read dirty from its wears
+                "in_hamper_since": (
+                    row.in_hamper_since.isoformat() if row.in_hamper_since else None
+                ),
+                "last_washed_on": (
+                    row.last_washed_on.isoformat() if row.last_washed_on else None
+                ),
+            }
+            for row in rows
         }
+        value = {"token": token, "washed_on": day.isoformat(), "pieces": pieces}
+        await put_setting(session, ClosetSetting, LAUNDRY_UNDO_KEY, value)
+        for row in rows:
+            row.in_hamper_since = None
+            row.last_washed_on = day
+    # An empty run stores nothing and offers no Undo: handing back the
+    # earlier run's token would let its Undo be spent from here.
+    await session.commit()
+    return {
+        "ids": [row.id for row in rows],
+        "washed_on": day,
+        "token": token if rows else None,
+    }
 
-    # --- laundry (#830) -----------------------------------------------------
 
-    async def _locked_garment(session: AsyncSession, garment_id: uuid.UUID) -> Garment:
+@router.post("/laundry/undo", response_model=LaundryUndoOut)
+async def undo_laundry(
+    body: LaundryUndoIn, session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    """Put back the pieces of the last laundry run named in `ids`, except
+    those put in the hamper or washed again since."""
+    await session.execute(select(func.pg_advisory_xact_lock(LAUNDRY_LOCK)))
+    saved_row = await session.scalar(
+        select(ClosetSetting)
+        .where(ClosetSetting.key == LAUNDRY_UNDO_KEY)
+        .execution_options(populate_existing=True)
+    )
+    if saved_row is None or saved_row.value.get("token") != body.token:
+        raise HTTPException(status_code=409, detail=NOTHING_TO_UNDO)
+    washed_on = date.fromisoformat(saved_row.value["washed_on"])
+    pieces: dict[str, dict[str, Any]] = saved_row.value["pieces"]
+    wanted = [i for i in dict.fromkeys(body.ids) if str(i) in pieces]
+    rows = (
+        (
+            await session.scalars(
+                select(Garment)
+                .where(Garment.id.in_(wanted))
+                .order_by(Garment.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+        if wanted
+        else []
+    )
+    restored: list[uuid.UUID] = []
+    skipped = len(wanted) - len(rows)  # a piece deleted since
+    for row in rows:
+        if row.in_hamper_since is not None or row.last_washed_on != washed_on:
+            skipped += 1
+            continue
+        before = pieces[str(row.id)]
+        row.in_hamper_since = (
+            datetime.fromisoformat(before["in_hamper_since"])
+            if before["in_hamper_since"]
+            else None
+        )
+        row.last_washed_on = (
+            date.fromisoformat(before["last_washed_on"])
+            if before["last_washed_on"]
+            else None
+        )
+        restored.append(row.id)
+    await session.delete(saved_row)
+    await session.commit()
+    return {"restored": restored, "skipped": skipped}
+
+
+@router.get("/garments/{garment_id}", response_model=GarmentOut)
+async def get_garment(
+    garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> GarmentOut:
+    return await _one_out(session, await _found(session, garment_id))
+
+
+@router.post("/garments", status_code=201, response_model=GarmentOut)
+async def create_garment(
+    fields: GarmentFields, session: AsyncSession = Depends(get_session)
+) -> GarmentOut:
+    """A garment added by hand, without a photo: manual from the start."""
+    row = Garment(
+        status=GarmentStatus.UNTAGGED,
+        seasons=[],
+        tag_attempts=0,
+        tag_source=GarmentTagSource.MANUAL,
+    )
+    apply_garment_fields(row, fields)
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return garment_out(row, has_image=False)
+
+
+@router.patch("/garments/{garment_id}", response_model=GarmentOut)
+async def patch_garment(
+    garment_id: uuid.UUID,
+    fields: GarmentFields,
+    session: AsyncSession = Depends(get_session),
+) -> GarmentOut:
+    """A hand save: the fields given, and the garment is manual from now
+    on, so the tag queue never takes it again."""
+    row = await _found(session, garment_id)
+    apply_garment_fields(row, fields)
+    row.tag_source = GarmentTagSource.MANUAL
+    await session.commit()
+    await session.refresh(row)
+    return await _one_out(session, row)
+
+
+# 204: no body, so no model.
+@router.delete("/garments/{garment_id}", status_code=204, response_model=None)
+async def delete_garment(
+    garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> Response:
+    """Deletes the garment, its photo and its wears (the foreign keys
+    cascade)."""
+    row = await _found(session, garment_id)
+    await session.delete(row)
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.post("/garments/photos", status_code=201, response_model=UploadOut)
+async def upload_photos(
+    photos: list[UploadFile] = File(),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """One untagged garment per photo, its thumbnail stored at once.
+
+    Every photo is checked and thumbnailed before anything is written,
+    so a photo that cannot be read refuses the upload whole (and names
+    itself) rather than leaving half a rack behind."""
+    if not photos:
+        raise _unprocessable("No photos were uploaded")
+    if len(photos) > MAX_UPLOAD_PHOTOS:
+        raise _unprocessable(f"Upload at most {MAX_UPLOAD_PHOTOS} photos at a time")
+    for upload in photos:
+        check_media_type(upload)
+
+    # One photo at a time, off the event loop.
+    thumbnails = [
+        (await convert_upload(upload, make_garment_image))[0] for upload in photos
+    ]
+
+    # Ascending created_at in upload order, so the queue tags a rack in
+    # the order it was shot.
+    start = datetime.now(UTC)
+    rows = [
+        await add_garment_photo(
+            session, thumbnail, start + timedelta(microseconds=offset)
+        )
+        for offset, thumbnail in enumerate(thumbnails)
+    ]
+    await session.commit()
+    for row in rows:
+        await session.refresh(row)
+    logger.info("closet: %d photos added", len(rows))
+    return {
+        "added": len(rows),
+        "garments": [garment_out(row, has_image=True) for row in rows],
+    }
+
+
+@router.post("/garments/{garment_id}/photo", response_model=GarmentOut)
+async def set_garment_photo(
+    garment_id: uuid.UUID,
+    photo: UploadFile = File(),
+    session: AsyncSession = Depends(get_session),
+) -> GarmentOut:
+    """Adds a photo to a garment, or replaces its photo. Only the photo
+    and `updated_at` (the image URL's version) change: no retag, and no
+    field, status or source moves."""
+    await _found(session, garment_id)
+    check_media_type(photo)
+    # No transaction across the multi-second decode (#942); the garment
+    # is locked and read again below.
+    await release_transaction(session)
+    [image] = await convert_upload(photo, make_garment_image)
+    try:
+        # Locked and read again: the garment may have gone, or another
+        # photo landed, while the upload was being decoded.
         row = await session.scalar(
             select(Garment)
             .where(Garment.id == garment_id)
@@ -911,932 +1213,694 @@ def create_closet_router(
         )
         if row is None:
             raise HTTPException(status_code=404, detail="No such garment")
-        return row
-
-    @router.post("/garments/{garment_id}/hamper", response_model=GarmentOut)
-    async def put_in_hamper(
-        garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> GarmentOut:
-        """Put the piece in the hamper; one already there keeps its time."""
-        row = await _locked_garment(session, garment_id)
-        if row.status not in LAUNDRY_STATUSES:
-            raise HTTPException(
-                status_code=409, detail="Only a piece in the closet has laundry"
-            )
-        if row.in_hamper_since is None:
-            row.in_hamper_since = datetime.now(UTC)
+        await closet_product.store_photo(session, row, image)
         await session.commit()
-        await session.refresh(row)
-        return await _one_out(session, row)
+    except IntegrityError:
+        await session.rollback()
+        raise await _conflict(session, garment_id) from None
+    await session.refresh(row)
+    return await _one_out(session, row)
 
-    @router.delete("/garments/{garment_id}/hamper", response_model=GarmentOut)
-    async def take_out_of_hamper(
-        garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> GarmentOut:
-        """Take the piece out of the hamper (clean already is fine). A piece
-        that reads dirty from its wears (#832) is washed too: `last_washed_on`
-        becomes today, or it would read dirty again at once."""
-        row = await _locked_garment(session, garment_id)
-        if row.id in await derived_dirty(session, [row]):
-            row.last_washed_on = owner_today()
-        row.in_hamper_since = None
+
+@router.post("/garments/{garment_id}/product", response_model=ProductPreviewOut)
+async def preview_product(
+    garment_id: uuid.UUID,
+    link: ProductLink,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Reads a product link and answers its colours, sizes, price and
+    brand. Writes nothing. A link the store will not give up is a 200
+    with `state` refused and the reason, never an error."""
+    row = await _found(session, garment_id)
+    return await closet_product.preview(
+        session, row, link.url, has_photo=await _has_image(session, row.id)
+    )
+
+
+# The old file name in this docstring is kept on purpose: it is OpenAPI text.
+@router.patch("/garments/{garment_id}/product", response_model=ProductAttachOut)
+async def attach_product(
+    garment_id: uuid.UUID,
+    choice: ProductChoice,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Attaches the chosen colour (see `closet_product.py`). PATCH, not
+    PUT: the attach is a partial write by convention (CORS allows PUT
+    since #638), and the POST above is the read-only preview."""
+    try:
+        row, photo, product, kept = await closet_product.attach(
+            session,
+            garment_id,
+            url=choice.url,
+            external_id=choice.external_id,
+            size=choice.size,
+            replace_brand=choice.replace_brand,
+            replace_color=choice.replace_color,
+            replace_size=choice.replace_size,
+            replace_product=choice.replace_product,
+        )
         await session.commit()
-        await session.refresh(row)
-        return await _one_out(session, row)
+    except closet_product.AttachRefused as refused:
+        await session.rollback()
+        raise HTTPException(
+            status_code=refused.status, detail=refused.message
+        ) from None
+    except IntegrityError:
+        await session.rollback()
+        raise await _conflict(session, garment_id) from None
+    await session.refresh(row)
+    return {
+        "garment": await _one_out(session, row),
+        "photo": photo.state,
+        "photo_error": photo.error,
+        "kept": kept,
+        "product": closet_product.attached(product),
+    }
 
-    @router.post("/laundry", response_model=LaundryOut)
-    async def do_laundry(
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        """Wash everything in the hamper: clear it, stamp today, and store what
-        it was so `POST /laundry/undo` can put it back."""
-        await session.execute(select(func.pg_advisory_xact_lock(LAUNDRY_LOCK)))
-        # Pieces that read dirty from their wears (#832) are found first, then
-        # every piece to wash is locked by id and the test is run again on the
-        # locked rows, so a concurrent DELETE /hamper cannot be washed twice.
-        candidates = (
-            await session.scalars(
-                select(Garment).where(Garment.status.in_(LAUNDRY_STATUSES))
-            )
-        ).all()
-        found = await derived_dirty(session, candidates)
-        wanted = [
-            row.id
-            for row in candidates
-            if row.in_hamper_since is not None or row.id in found
-        ]
-        rows = (
-            (
-                await session.scalars(
-                    select(Garment)
-                    .where(
-                        Garment.id.in_(wanted),
-                        Garment.status.in_(LAUNDRY_STATUSES),
-                    )
-                    .order_by(Garment.id)
-                    .with_for_update()
-                    .execution_options(populate_existing=True)
-                )
-            ).all()
-            if wanted
-            else []
-        )
-        still = await derived_dirty(session, rows)
-        rows = [r for r in rows if r.in_hamper_since is not None or r.id in still]
-        day = owner_today()
-        token = uuid.uuid4().hex
-        if rows:
-            pieces = {
-                str(row.id): {
-                    # null for a piece that read dirty from its wears
-                    "in_hamper_since": (
-                        row.in_hamper_since.isoformat() if row.in_hamper_since else None
-                    ),
-                    "last_washed_on": (
-                        row.last_washed_on.isoformat() if row.last_washed_on else None
-                    ),
-                }
-                for row in rows
-            }
-            value = {"token": token, "washed_on": day.isoformat(), "pieces": pieces}
-            await put_setting(session, ClosetSetting, LAUNDRY_UNDO_KEY, value)
-            for row in rows:
-                row.in_hamper_since = None
-                row.last_washed_on = day
-        # An empty run stores nothing and offers no Undo: handing back the
-        # earlier run's token would let its Undo be spent from here.
-        await session.commit()
-        return {
-            "ids": [row.id for row in rows],
-            "washed_on": day,
-            "token": token if rows else None,
-        }
 
-    @router.post("/laundry/undo", response_model=LaundryUndoOut)
-    async def undo_laundry(
-        body: LaundryUndoIn, session: AsyncSession = Depends(get_session)
-    ) -> dict[str, Any]:
-        """Put back the pieces of the last laundry run named in `ids`, except
-        those put in the hamper or washed again since."""
-        await session.execute(select(func.pg_advisory_xact_lock(LAUNDRY_LOCK)))
-        saved_row = await session.scalar(
-            select(ClosetSetting)
-            .where(ClosetSetting.key == LAUNDRY_UNDO_KEY)
-            .execution_options(populate_existing=True)
-        )
-        if saved_row is None or saved_row.value.get("token") != body.token:
-            raise HTTPException(status_code=409, detail=NOTHING_TO_UNDO)
-        washed_on = date.fromisoformat(saved_row.value["washed_on"])
-        pieces: dict[str, dict[str, Any]] = saved_row.value["pieces"]
-        wanted = [i for i in dict.fromkeys(body.ids) if str(i) in pieces]
-        rows = (
-            (
-                await session.scalars(
-                    select(Garment)
-                    .where(Garment.id.in_(wanted))
-                    .order_by(Garment.id)
-                    .with_for_update()
-                    .execution_options(populate_existing=True)
-                )
-            ).all()
-            if wanted
-            else []
-        )
-        restored: list[uuid.UUID] = []
-        skipped = len(wanted) - len(rows)  # a piece deleted since
-        for row in rows:
-            if row.in_hamper_since is not None or row.last_washed_on != washed_on:
-                skipped += 1
-                continue
-            before = pieces[str(row.id)]
-            row.in_hamper_since = (
-                datetime.fromisoformat(before["in_hamper_since"])
-                if before["in_hamper_since"]
-                else None
-            )
-            row.last_washed_on = (
-                date.fromisoformat(before["last_washed_on"])
-                if before["last_washed_on"]
-                else None
-            )
-            restored.append(row.id)
-        await session.delete(saved_row)
-        await session.commit()
-        return {"restored": restored, "skipped": skipped}
+# The photo as WebP bytes (or a 304), not JSON.
+@router.get("/garments/{garment_id}/image", response_model=None)
+async def garment_image(
+    garment_id: uuid.UUID,
+    size: Literal["thumb"] | None = None,
+    if_none_match: str | None = Header(default=None),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """The photo as WebP. Private (it is behind the session) and cached a
+    day; the ETag follows the garment's updated_at, with a `-thumb`
+    suffix for `?size=thumb`, the 400px grid rendition made on read."""
+    row = await _found(session, garment_id)
+    etag = _etag(row)
+    if size == "thumb":
+        etag = etag[:-1] + '-thumb"'
+    headers = {"Cache-Control": "private, max-age=86400", "ETag": etag}
+    if if_none_match is not None and etag in {
+        tag.strip() for tag in if_none_match.split(",")
+    }:
+        return Response(status_code=304, headers=headers)
+    image = await session.get(GarmentImage, garment_id)
+    if image is None:
+        raise HTTPException(status_code=404, detail="That garment has no photo")
+    body = (
+        image.webp if size is None else await asyncio.to_thread(resize_webp, image.webp)
+    )
+    return Response(content=body, media_type="image/webp", headers=headers)
 
-    @router.get("/garments/{garment_id}", response_model=GarmentOut)
-    async def get_garment(
-        garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> GarmentOut:
-        return await _one_out(session, await _found(session, garment_id))
 
-    @router.post("/garments", status_code=201, response_model=GarmentOut)
-    async def create_garment(
-        fields: GarmentFields, session: AsyncSession = Depends(get_session)
-    ) -> GarmentOut:
-        """A garment added by hand, without a photo: manual from the start."""
-        row = Garment(
-            status=GarmentStatus.UNTAGGED,
-            seasons=[],
-            tag_attempts=0,
-            tag_source=GarmentTagSource.MANUAL,
-        )
-        apply_garment_fields(row, fields)
+@router.get("/profile", response_model=ProfileOut)
+async def get_profile(
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    return profile_page(
+        await load_profile(session),
+        rank_images=rank_images_enabled(
+            await session.get(ClosetSetting, RANK_IMAGES_KEY)
+        ),
+    )
+
+
+@router.patch("/profile", response_model=ProfileOut)
+async def patch_profile(
+    fields: ProfileFields, session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    """Saves the fields given; the row is created on the first save."""
+    row = await load_profile(session)
+    if row is None:
+        row = ClosetProfile(id=1)
         session.add(row)
-        await session.commit()
-        await session.refresh(row)
-        return garment_out(row, has_image=False)
+    apply_profile_fields(row, fields)
+    if "rank_images" in fields.model_fields_set:
+        if not isinstance(fields.rank_images, bool):
+            raise _unprocessable("Photo ranking is on or off")
+        value = {"enabled": fields.rank_images}
+        await put_setting(session, ClosetSetting, RANK_IMAGES_KEY, value)
+    await session.commit()
+    await session.refresh(row)
+    return profile_page(
+        row,
+        rank_images=rank_images_enabled(
+            await session.get(ClosetSetting, RANK_IMAGES_KEY)
+        ),
+    )
 
-    @router.patch("/garments/{garment_id}", response_model=GarmentOut)
-    async def patch_garment(
-        garment_id: uuid.UUID,
-        fields: GarmentFields,
-        session: AsyncSession = Depends(get_session),
-    ) -> GarmentOut:
-        """A hand save: the fields given, and the garment is manual from now
-        on, so the tag queue never takes it again."""
-        row = await _found(session, garment_id)
-        apply_garment_fields(row, fields)
-        row.tag_source = GarmentTagSource.MANUAL
-        await session.commit()
-        await session.refresh(row)
-        return await _one_out(session, row)
 
-    # 204: no body, so no model.
-    @router.delete("/garments/{garment_id}", status_code=204, response_model=None)
-    async def delete_garment(
-        garment_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> Response:
-        """Deletes the garment, its photo and its wears (the foreign keys
-        cascade)."""
-        row = await _found(session, garment_id)
-        await session.delete(row)
-        await session.commit()
-        return Response(status_code=204)
+@router.get("/status", response_model=JobStatusOut)
+async def job_status(
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """The jobs' last run summaries, null for a job that has not run."""
+    rows = await session.scalars(
+        select(ClosetSetting).where(ClosetSetting.key.in_(STATUS_KEYS))
+    )
+    found = {row.key: row.value for row in rows}
+    return {key: found.get(key) for key in STATUS_KEYS}
 
-    @router.post("/garments/photos", status_code=201, response_model=UploadOut)
-    async def upload_photos(
-        photos: list[UploadFile] = File(),
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        """One untagged garment per photo, its thumbnail stored at once.
 
-        Every photo is checked and thumbnailed before anything is written,
-        so a photo that cannot be read refuses the upload whole (and names
-        itself) rather than leaving half a rack behind."""
-        if not photos:
-            raise _unprocessable("No photos were uploaded")
-        if len(photos) > MAX_UPLOAD_PHOTOS:
-            raise _unprocessable(f"Upload at most {MAX_UPLOAD_PHOTOS} photos at a time")
-        for upload in photos:
-            check_media_type(upload)
+# --- tagging ------------------------------------------------------------
 
-        # One photo at a time, off the event loop.
-        thumbnails = [
-            (await convert_upload(upload, make_garment_image))[0] for upload in photos
-        ]
 
-        # Ascending created_at in upload order, so the queue tags a rack in
-        # the order it was shot.
-        start = datetime.now(UTC)
-        rows = [
-            await add_garment_photo(
-                session, thumbnail, start + timedelta(microseconds=offset)
-            )
-            for offset, thumbnail in enumerate(thumbnails)
-        ]
-        await session.commit()
-        for row in rows:
-            await session.refresh(row)
-        logger.info("closet: %d photos added", len(rows))
-        return {
-            "added": len(rows),
-            "garments": [garment_out(row, has_image=True) for row in rows],
-        }
-
-    @router.post("/garments/{garment_id}/photo", response_model=GarmentOut)
-    async def set_garment_photo(
-        garment_id: uuid.UUID,
-        photo: UploadFile = File(),
-        session: AsyncSession = Depends(get_session),
-    ) -> GarmentOut:
-        """Adds a photo to a garment, or replaces its photo. Only the photo
-        and `updated_at` (the image URL's version) change: no retag, and no
-        field, status or source moves."""
-        await _found(session, garment_id)
-        check_media_type(photo)
-        # No transaction across the multi-second decode (#942); the garment
-        # is locked and read again below.
-        await release_transaction(session)
-        [image] = await convert_upload(photo, make_garment_image)
-        try:
-            # Locked and read again: the garment may have gone, or another
-            # photo landed, while the upload was being decoded.
-            row = await session.scalar(
-                select(Garment)
-                .where(Garment.id == garment_id)
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            )
-            if row is None:
-                raise HTTPException(status_code=404, detail="No such garment")
-            await closet_product.store_photo(session, row, image)
-            await session.commit()
-        except IntegrityError:
-            await session.rollback()
-            raise await _conflict(session, garment_id) from None
-        await session.refresh(row)
-        return await _one_out(session, row)
-
-    @router.post("/garments/{garment_id}/product", response_model=ProductPreviewOut)
-    async def preview_product(
-        garment_id: uuid.UUID,
-        link: ProductLink,
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        """Reads a product link and answers its colours, sizes, price and
-        brand. Writes nothing. A link the store will not give up is a 200
-        with `state` refused and the reason, never an error."""
-        row = await _found(session, garment_id)
-        return await closet_product.preview(
-            session, row, link.url, has_photo=await _has_image(session, row.id)
+def _queued():
+    return (
+        select(Garment.id)
+        .join(GarmentImage, GarmentImage.garment_id == Garment.id)
+        .where(
+            Garment.status == GarmentStatus.UNTAGGED,
+            Garment.tag_source.is_(None),
+            Garment.tag_attempts < closet_tag.MAX_ATTEMPTS,
         )
+    )
 
-    # The old file name in this docstring is kept on purpose: it is OpenAPI text.
-    @router.patch("/garments/{garment_id}/product", response_model=ProductAttachOut)
-    async def attach_product(
-        garment_id: uuid.UUID,
-        choice: ProductChoice,
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        """Attaches the chosen colour (see `closet_product.py`). PATCH, not
-        PUT: the attach is a partial write by convention (CORS allows PUT
-        since #638), and the POST above is the read-only preview."""
-        try:
-            row, photo, product, kept = await closet_product.attach(
-                session,
-                garment_id,
-                url=choice.url,
-                external_id=choice.external_id,
-                size=choice.size,
-                replace_brand=choice.replace_brand,
-                replace_color=choice.replace_color,
-                replace_size=choice.replace_size,
-                replace_product=choice.replace_product,
-            )
-            await session.commit()
-        except closet_product.AttachRefused as refused:
-            await session.rollback()
-            raise HTTPException(
-                status_code=refused.status, detail=refused.message
-            ) from None
-        except IntegrityError:
-            await session.rollback()
-            raise await _conflict(session, garment_id) from None
-        await session.refresh(row)
-        return {
-            "garment": await _one_out(session, row),
-            "photo": photo.state,
-            "photo_error": photo.error,
-            "kept": kept,
-            "product": closet_product.attached(product),
-        }
 
-    # The photo as WebP bytes (or a 304), not JSON.
-    @router.get("/garments/{garment_id}/image", response_model=None)
-    async def garment_image(
-        garment_id: uuid.UUID,
-        size: Literal["thumb"] | None = None,
-        if_none_match: str | None = Header(default=None),
-        session: AsyncSession = Depends(get_session),
-    ) -> Response:
-        """The photo as WebP. Private (it is behind the session) and cached a
-        day; the ETag follows the garment's updated_at, with a `-thumb`
-        suffix for `?size=thumb`, the 400px grid rendition made on read."""
-        row = await _found(session, garment_id)
-        etag = _etag(row)
-        if size == "thumb":
-            etag = etag[:-1] + '-thumb"'
-        headers = {"Cache-Control": "private, max-age=86400", "ETag": etag}
-        if if_none_match is not None and etag in {
-            tag.strip() for tag in if_none_match.split(",")
-        }:
-            return Response(status_code=304, headers=headers)
-        image = await session.get(GarmentImage, garment_id)
-        if image is None:
-            raise HTTPException(status_code=404, detail="That garment has no photo")
-        body = (
-            image.webp
-            if size is None
-            else await asyncio.to_thread(resize_webp, image.webp)
+def _requeued():
+    """Model-tagged pieces on an older formality scale (#548)."""
+    return (
+        select(Garment.id)
+        .join(GarmentImage, GarmentImage.garment_id == Garment.id)
+        .where(
+            Garment.tag_source == GarmentTagSource.MODEL,
+            Garment.tag_scale < closet_tag.SCALE_VERSION,
+            Garment.status.in_((GarmentStatus.ACTIVE, GarmentStatus.PACKED)),
+            Garment.tag_attempts < closet_tag.MAX_ATTEMPTS,
         )
-        return Response(content=body, media_type="image/webp", headers=headers)
+    )
 
-    @router.get("/profile", response_model=ProfileOut)
-    async def get_profile(
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        return profile_page(
-            await load_profile(session),
-            rank_images=rank_images_enabled(
-                await session.get(ClosetSetting, RANK_IMAGES_KEY)
-            ),
+
+def _blank():
+    """A field a fill can still give: warmth, formality, or a top's graphic."""
+    return or_(
+        Garment.warmth.is_(None),
+        Garment.formality.is_(None),
+        and_(Garment.category == GarmentCategory.TOP, Garment.graphic.is_(None)),
+    )
+
+
+def _to_fill():
+    """Hand-saved pieces still missing warmth or formality (#549), or a
+    top whose graphic flag is not known (#550)."""
+    return (
+        select(Garment.id)
+        .join(GarmentImage, GarmentImage.garment_id == Garment.id)
+        .where(
+            Garment.tag_source == GarmentTagSource.MANUAL,
+            _blank(),
+            Garment.status.in_((GarmentStatus.ACTIVE, GarmentStatus.PACKED)),
+            Garment.tag_attempts < closet_tag.MAX_ATTEMPTS,
         )
+    )
 
-    @router.patch("/profile", response_model=ProfileOut)
-    async def patch_profile(
-        fields: ProfileFields, session: AsyncSession = Depends(get_session)
-    ) -> dict[str, Any]:
-        """Saves the fields given; the row is created on the first save."""
-        row = await load_profile(session)
-        if row is None:
-            row = ClosetProfile(id=1)
-            session.add(row)
-        apply_profile_fields(row, fields)
-        if "rank_images" in fields.model_fields_set:
-            if not isinstance(fields.rank_images, bool):
-                raise _unprocessable("Photo ranking is on or off")
-            value = {"enabled": fields.rank_images}
-            await put_setting(session, ClosetSetting, RANK_IMAGES_KEY, value)
-        await session.commit()
-        await session.refresh(row)
-        return profile_page(
-            row,
-            rank_images=rank_images_enabled(
-                await session.get(ClosetSetting, RANK_IMAGES_KEY)
-            ),
-        )
 
-    @router.get("/status", response_model=JobStatusOut)
-    async def job_status(
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        """The jobs' last run summaries, null for a job that has not run."""
-        rows = await session.scalars(
-            select(ClosetSetting).where(ClosetSetting.key.in_(STATUS_KEYS))
-        )
-        found = {row.key: row.value for row in rows}
-        return {key: found.get(key) for key in STATUS_KEYS}
+def _queue_for(mode: str):
+    return {"new": _queued, "fill": _to_fill, "retag": _requeued}[mode]()
 
-    # --- tagging ------------------------------------------------------------
 
-    def _queued():
-        return (
-            select(Garment.id)
-            .join(GarmentImage, GarmentImage.garment_id == Garment.id)
-            .where(
-                Garment.status == GarmentStatus.UNTAGGED,
-                Garment.tag_source.is_(None),
-                Garment.tag_attempts < closet_tag.MAX_ATTEMPTS,
-            )
-        )
+async def _count(session: AsyncSession, queue) -> int:
+    count = await session.scalar(select(func.count()).select_from(queue.subquery()))
+    return scalar_count(count)
 
-    def _requeued():
-        """Model-tagged pieces on an older formality scale (#548)."""
-        return (
-            select(Garment.id)
-            .join(GarmentImage, GarmentImage.garment_id == Garment.id)
-            .where(
-                Garment.tag_source == GarmentTagSource.MODEL,
-                Garment.tag_scale < closet_tag.SCALE_VERSION,
-                Garment.status.in_((GarmentStatus.ACTIVE, GarmentStatus.PACKED)),
-                Garment.tag_attempts < closet_tag.MAX_ATTEMPTS,
-            )
-        )
 
-    def _blank():
-        """A field a fill can still give: warmth, formality, or a top's graphic."""
-        return or_(
-            Garment.warmth.is_(None),
-            Garment.formality.is_(None),
-            and_(Garment.category == GarmentCategory.TOP, Garment.graphic.is_(None)),
-        )
+async def _remaining(session: AsyncSession) -> int:
+    return await _count(session, _queued())
 
-    def _to_fill():
-        """Hand-saved pieces still missing warmth or formality (#549), or a
-        top whose graphic flag is not known (#550)."""
-        return (
-            select(Garment.id)
-            .join(GarmentImage, GarmentImage.garment_id == Garment.id)
-            .where(
-                Garment.tag_source == GarmentTagSource.MANUAL,
-                _blank(),
-                Garment.status.in_((GarmentStatus.ACTIVE, GarmentStatus.PACKED)),
-                Garment.tag_attempts < closet_tag.MAX_ATTEMPTS,
-            )
-        )
 
-    def _queue_for(mode: str):
-        return {"new": _queued, "fill": _to_fill, "retag": _requeued}[mode]()
+async def _retag_remaining(session: AsyncSession) -> int:
+    return await _count(session, _requeued())
 
-    async def _count(session: AsyncSession, queue) -> int:
-        count = await session.scalar(select(func.count()).select_from(queue.subquery()))
-        return scalar_count(count)
 
-    async def _remaining(session: AsyncSession) -> int:
-        return await _count(session, _queued())
+async def _fill_remaining(session: AsyncSession) -> int:
+    return await _count(session, _to_fill())
 
-    async def _retag_remaining(session: AsyncSession) -> int:
-        return await _count(session, _requeued())
 
-    async def _fill_remaining(session: AsyncSession) -> int:
-        return await _count(session, _to_fill())
+async def _strike(
+    session: AsyncSession, ids: list[uuid.UUID], mode: closet_tag.Mode = "new"
+) -> None:
+    if mode not in closet_tag.MODES:
+        raise ValueError(f"unknown tag mode {mode!r}")
+    owner = {
+        "new": Garment.tag_source.is_(None),
+        "fill": Garment.tag_source == GarmentTagSource.MANUAL,
+        "retag": Garment.tag_source == GarmentTagSource.MODEL,
+    }[mode]
+    await session.execute(
+        update(Garment)
+        .where(Garment.id.in_(ids), owner)
+        # `updated_at` is the photo's cache version: the column's onupdate
+        # would move it, so it is set to itself.
+        .values(tag_attempts=Garment.tag_attempts + 1, updated_at=Garment.updated_at)
+    )
+    await session.commit()
 
-    async def _strike(
-        session: AsyncSession, ids: list[uuid.UUID], mode: closet_tag.Mode = "new"
-    ) -> None:
-        if mode not in closet_tag.MODES:
-            raise ValueError(f"unknown tag mode {mode!r}")
-        owner = {
-            "new": Garment.tag_source.is_(None),
-            "fill": Garment.tag_source == GarmentTagSource.MANUAL,
-            "retag": Garment.tag_source == GarmentTagSource.MODEL,
-        }[mode]
+
+async def tag_batch(
+    session: AsyncSession,
+    provider_factory: Callable[[], LLMProvider] | None,
+    only: list[uuid.UUID] | None = None,
+    mode: closet_tag.Mode = "new",
+    sent: set[uuid.UUID] | None = None,
+) -> dict[str, Any]:
+    """One model call over the oldest queued garments (or over `only`,
+    the ones still queued), or none when there is nothing to tag. Never
+    raises: the answer says what happened. `mode` picks the queue:
+    `"new"` (first-time, `_queued`), `"fill"` (warmth, formality and, on
+    a top, graphic blanks on hand-saved pieces, `_to_fill`) or `"retag"`
+    (formality and, on a top, graphic, `_requeued`). The graphic flag is
+    written for tops only. A top whose graphic comes back unusable stays
+    queued: a first-time tag leaves `tag_scale` one below current, and a
+    re-tag keeps `tag_scale` and strikes it (gone after MAX_ATTEMPTS).
+    `sent` is the run's set of ids already asked: fill and re-tag batches
+    leave them out, so a piece still blank after its call is not asked
+    again tonight (one strike a night at most), and every id this call
+    sends is added to it. `only` ignores it: a rejected
+    batch's single retry is allowed once. `"new"` is left as it was.
+
+    `called` is whether a model call was spent, `stop` whether the run
+    should go no further (no model, or a model error), and `retry` the
+    ids of a rejected batch of more than one, to be tried one at a time.
+
+    **Strikes apply only to a single-photo call.** When a batch of
+    several is rejected (an answer that does not match the photos, an
+    unreadable one, or the model's unexplained error) nobody knows which
+    photo is at fault, so none is struck: the ids come back in `retry`
+    and the run (`_run`) sends each alone, one call apiece against the
+    same budget. A single photo that fails the same way takes a strike.
+    A quota or overload error never strikes, since it says nothing about
+    the photos."""
+    if mode not in closet_tag.MODES:
+        raise ValueError(f"unknown tag mode {mode!r}")
+    query = (
+        select(Garment.id, GarmentImage.webp)
+        .join(GarmentImage, GarmentImage.garment_id == Garment.id)
+        .where(Garment.id.in_(_queue_for(mode)))
+    )
+    if only is not None:
+        query = query.where(Garment.id.in_(only))
+    elif sent and mode != "new":
+        query = query.where(Garment.id.not_in(sent))
+    rows = (
         await session.execute(
-            update(Garment)
-            .where(Garment.id.in_(ids), owner)
-            # `updated_at` is the photo's cache version: the column's onupdate
-            # would move it, so it is set to itself.
-            .values(
-                tag_attempts=Garment.tag_attempts + 1, updated_at=Garment.updated_at
-            )
+            query.order_by(Garment.created_at, Garment.id).limit(closet_tag.BATCH_SIZE)
         )
-        await session.commit()
+    ).all()
+    # Done reading: no connection is held through the model call.
+    await session.commit()
+    idle = {"tagged": 0, "called": False, "stop": False, "note": None, "retry": []}
+    if not rows:
+        return idle
+    if provider_factory is None:
+        return {**idle, "stop": True, "note": "No model is configured"}
+    # Built before any call, apart from the call's own errors: a missing
+    # key is the service's configuration, never the photos' fault.
+    try:
+        provider = provider_factory()
+    except LLMError as error:
+        logger.warning("closet tag has no model: %s", error)
+        return {**idle, "stop": True, "note": f"No model is configured: {error}"}
 
-    async def tag_batch(
-        session: AsyncSession,
-        only: list[uuid.UUID] | None = None,
-        mode: closet_tag.Mode = "new",
-        sent: set[uuid.UUID] | None = None,
-    ) -> dict[str, Any]:
-        """One model call over the oldest queued garments (or over `only`,
-        the ones still queued), or none when there is nothing to tag. Never
-        raises: the answer says what happened. `mode` picks the queue:
-        `"new"` (first-time, `_queued`), `"fill"` (warmth, formality and, on
-        a top, graphic blanks on hand-saved pieces, `_to_fill`) or `"retag"`
-        (formality and, on a top, graphic, `_requeued`). The graphic flag is
-        written for tops only. A top whose graphic comes back unusable stays
-        queued: a first-time tag leaves `tag_scale` one below current, and a
-        re-tag keeps `tag_scale` and strikes it (gone after MAX_ATTEMPTS).
-        `sent` is the run's set of ids already asked: fill and re-tag batches
-        leave them out, so a piece still blank after its call is not asked
-        again tonight (one strike a night at most), and every id this call
-        sends is added to it. `only` ignores it: a rejected
-        batch's single retry is allowed once. `"new"` is left as it was.
+    ids = [row.id for row in rows]
+    if sent is not None:
+        sent.update(ids)
+    images = [Image("image/webp", row.webp) for row in rows]
+    del rows
+    single = len(ids) == 1
 
-        `called` is whether a model call was spent, `stop` whether the run
-        should go no further (no model, or a model error), and `retry` the
-        ids of a rejected batch of more than one, to be tried one at a time.
+    async def rejected(note: str, stop: bool = False) -> dict[str, Any]:
+        if single:
+            await _strike(session, ids, mode)
+            return {**idle, "called": True, "stop": stop, "note": note}
+        return {
+            **idle,
+            "called": True,
+            "note": f"{note}; trying them one at a time",
+            "retry": ids,
+        }
 
-        **Strikes apply only to a single-photo call.** When a batch of
-        several is rejected (an answer that does not match the photos, an
-        unreadable one, or the model's unexplained error) nobody knows which
-        photo is at fault, so none is struck: the ids come back in `retry`
-        and the run (`_run`) sends each alone, one call apiece against the
-        same budget. A single photo that fails the same way takes a strike.
-        A quota or overload error never strikes, since it says nothing about
-        the photos."""
-        if mode not in closet_tag.MODES:
-            raise ValueError(f"unknown tag mode {mode!r}")
-        query = (
-            select(Garment.id, GarmentImage.webp)
-            .join(GarmentImage, GarmentImage.garment_id == Garment.id)
-            .where(Garment.id.in_(_queue_for(mode)))
+    try:
+        payload = await provider.complete_json(
+            closet_tag.build_prompt(len(ids)),
+            closet_tag.TAG_SCHEMA,
+            images=images,
         )
-        if only is not None:
-            query = query.where(Garment.id.in_(only))
-        elif sent and mode != "new":
-            query = query.where(Garment.id.not_in(sent))
-        rows = (
-            await session.execute(
-                query.order_by(Garment.created_at, Garment.id).limit(
-                    closet_tag.BATCH_SIZE
-                )
-            )
-        ).all()
-        # Done reading: no connection is held through the model call.
-        await session.commit()
-        idle = {"tagged": 0, "called": False, "stop": False, "note": None, "retry": []}
-        if not rows:
-            return idle
-        if provider_factory is None:
-            return {**idle, "stop": True, "note": "No model is configured"}
-        # Built before any call, apart from the call's own errors: a missing
-        # key is the service's configuration, never the photos' fault.
-        try:
-            provider = provider_factory()
-        except LLMError as error:
-            logger.warning("closet tag has no model: %s", error)
-            return {**idle, "stop": True, "note": f"No model is configured: {error}"}
+        tagged = closet_tag.validate(payload, len(ids), mode=mode)
+    except LLMError as error:
+        logger.warning("closet tag model call failed: %s", error)
+        note = _failure_note(str(error))
+        # A quota or overload says nothing about the photos; only the
+        # catch-all might be a photo the model refuses.
+        if note == GENERIC_FAILURE:
+            return await rejected(note, stop=True)
+        return {**idle, "called": True, "stop": True, "note": note}
+    except closet_tag.TagBatchError as error:
+        logger.warning("closet tag answer rejected: %s", error)
+        return await rejected(
+            "The model’s answer didn’t match the photos; they stay queued"
+        )
+    except Exception as error:  # an unreadable answer must not stop the run
+        logger.exception("closet tag model call failed unexpectedly")
+        return await rejected(
+            f"The model’s answer couldn’t be read ({type(error).__name__})"
+        )
 
-        ids = [row.id for row in rows]
-        if sent is not None:
-            sent.update(ids)
-        images = [Image("image/webp", row.webp) for row in rows]
-        del rows
-        single = len(ids) == 1
-
-        async def rejected(note: str, stop: bool = False) -> dict[str, Any]:
-            if single:
-                await _strike(session, ids, mode)
-                return {**idle, "called": True, "stop": stop, "note": note}
-            return {
-                **idle,
-                "called": True,
-                "note": f"{note}; trying them one at a time",
-                "retry": ids,
-            }
-
-        try:
-            payload = await provider.complete_json(
-                closet_tag.build_prompt(len(ids)),
-                closet_tag.TAG_SCHEMA,
-                images=images,
+    written = 0
+    if mode == "fill":
+        blank_before = {
+            row.id: row
+            for row in await session.execute(
+                select(
+                    Garment.id,
+                    Garment.category,
+                    Garment.warmth,
+                    Garment.formality,
+                    Garment.graphic,
+                ).where(Garment.id.in_(ids))
             )
-            tagged = closet_tag.validate(payload, len(ids), mode=mode)
-        except LLMError as error:
-            logger.warning("closet tag model call failed: %s", error)
-            note = _failure_note(str(error))
-            # A quota or overload says nothing about the photos; only the
-            # catch-all might be a photo the model refuses.
-            if note == GENERIC_FAILURE:
-                return await rejected(note, stop=True)
-            return {**idle, "called": True, "stop": True, "note": note}
-        except closet_tag.TagBatchError as error:
-            logger.warning("closet tag answer rejected: %s", error)
-            return await rejected(
-                "The model’s answer didn’t match the photos; they stay queued"
+        }
+        unusable: list[uuid.UUID] = []
+        for garment_id, entry in zip(ids, tagged, strict=True):
+            # Only the blanks, and a field set by hand during the call
+            # wins (COALESCE in SQL). `tag_source`, colours and the
+            # photo's cache version `updated_at` never move. The scale is
+            # current only when this fill wrote the formality.
+            values: dict[str, Any] = {}
+            warmth = entry.attributes["warmth"]
+            formality = entry.attributes["formality"]
+            was = blank_before.get(garment_id)
+            # Only a top carries the flag.
+            graphic = (
+                entry.attributes["graphic"]
+                if was is not None and was.category == GarmentCategory.TOP
+                else None
             )
-        except Exception as error:  # an unreadable answer must not stop the run
-            logger.exception("closet tag model call failed unexpectedly")
-            return await rejected(
-                f"The model’s answer couldn’t be read ({type(error).__name__})"
+            progress = was is not None and (
+                (was.warmth is None and warmth is not None)
+                or (was.formality is None and formality is not None)
+                or (
+                    was.category == GarmentCategory.TOP
+                    and was.graphic is None
+                    and graphic is not None
+                )
             )
-
-        written = 0
-        if mode == "fill":
-            blank_before = {
-                row.id: row
-                for row in await session.execute(
-                    select(
-                        Garment.id,
-                        Garment.category,
-                        Garment.warmth,
-                        Garment.formality,
-                        Garment.graphic,
-                    ).where(Garment.id.in_(ids))
+            if not progress:
+                unusable.append(garment_id)
+            if warmth is not None:
+                values["warmth"] = func.coalesce(Garment.warmth, warmth)
+            if formality is not None:
+                values["formality"] = func.coalesce(Garment.formality, formality)
+                values["tag_scale"] = case(
+                    (Garment.formality.is_(None), closet_tag.SCALE_VERSION),
+                    else_=Garment.tag_scale,
                 )
-            }
-            unusable: list[uuid.UUID] = []
-            for garment_id, entry in zip(ids, tagged, strict=True):
-                # Only the blanks, and a field set by hand during the call
-                # wins (COALESCE in SQL). `tag_source`, colours and the
-                # photo's cache version `updated_at` never move. The scale is
-                # current only when this fill wrote the formality.
-                values: dict[str, Any] = {}
-                warmth = entry.attributes["warmth"]
-                formality = entry.attributes["formality"]
-                was = blank_before.get(garment_id)
-                # Only a top carries the flag.
-                graphic = (
-                    entry.attributes["graphic"]
-                    if was is not None and was.category == GarmentCategory.TOP
-                    else None
-                )
-                progress = was is not None and (
-                    (was.warmth is None and warmth is not None)
-                    or (was.formality is None and formality is not None)
-                    or (
-                        was.category == GarmentCategory.TOP
-                        and was.graphic is None
-                        and graphic is not None
-                    )
-                )
-                if not progress:
-                    unusable.append(garment_id)
-                if warmth is not None:
-                    values["warmth"] = func.coalesce(Garment.warmth, warmth)
-                if formality is not None:
-                    values["formality"] = func.coalesce(Garment.formality, formality)
-                    values["tag_scale"] = case(
-                        (Garment.formality.is_(None), closet_tag.SCALE_VERSION),
-                        else_=Garment.tag_scale,
-                    )
-                if graphic is not None:
-                    values["graphic"] = func.coalesce(Garment.graphic, graphic)
-                if values:
-                    result = await session.execute(
-                        update(Garment)
-                        .where(
-                            Garment.id == garment_id,
-                            Garment.tag_source == GarmentTagSource.MANUAL,
-                            Garment.status.in_(
-                                (GarmentStatus.ACTIVE, GarmentStatus.PACKED)
-                            ),
-                            _blank(),
-                        )
-                        .values(**values, updated_at=Garment.updated_at)
-                        .returning(
-                            Garment.category,
-                            Garment.warmth,
-                            Garment.formality,
-                            Garment.graphic,
-                        )
-                    )
-                    # Filled means no longer blank, not merely written to.
-                    after = result.first()
-                    written += int(
-                        after is not None
-                        and None not in (after.warmth, after.formality)
-                        and not (
-                            after.category == GarmentCategory.TOP
-                            and after.graphic is None
-                        )
-                    )
-            # A piece the call gave nothing usable for takes a strike. One
-            # that gained a field is not struck: it is asked again for the
-            # rest. This still ends: once it is blank on one field only, a
-            # call that leaves that field unusable gains nothing, so it is
-            # struck on every later night and leaves after MAX_ATTEMPTS.
-            if unusable:
-                await session.execute(
-                    update(Garment)
-                    .where(
-                        Garment.id.in_(unusable),
-                        Garment.tag_source == GarmentTagSource.MANUAL,
-                        _blank(),
-                    )
-                    .values(
-                        tag_attempts=Garment.tag_attempts + 1,
-                        updated_at=Garment.updated_at,
-                    )
-                )
-            await session.commit()
-            return {**idle, "tagged": written, "called": True}
-        if mode == "retag":
-            categories = dict(
-                (
-                    await session.execute(
-                        select(Garment.id, Garment.category).where(Garment.id.in_(ids))
-                    )
-                ).all()
-            )
-            for garment_id, entry in zip(ids, tagged, strict=True):
-                # Formality, the graphic flag (tops only) and the scale they
-                # were read on, nothing else. An unusable formality keeps the
-                # old one but still marks the piece done, or it would be asked
-                # for every night. A top whose graphic is unusable is not
-                # done: it keeps its scale and takes a strike, so it is asked
-                # again on a later night and leaves after MAX_ATTEMPTS. No
-                # `updated_at` is the photo's cache version: the column's
-                # onupdate would move it, so it is set to itself.
-                is_top = categories.get(garment_id) == GarmentCategory.TOP
-                graphic = entry.attributes["graphic"]
-                values: dict[str, Any] = {}
-                if entry.attributes["formality"] is not None:
-                    values["formality"] = entry.attributes["formality"]
-                if is_top and isinstance(graphic, bool):
-                    values["graphic"] = graphic
-                if is_top and not isinstance(graphic, bool):
-                    values["tag_attempts"] = Garment.tag_attempts + 1
-                else:
-                    values["tag_scale"] = closet_tag.SCALE_VERSION
+            if graphic is not None:
+                values["graphic"] = func.coalesce(Garment.graphic, graphic)
+            if values:
                 result = await session.execute(
                     update(Garment)
                     .where(
                         Garment.id == garment_id,
-                        Garment.tag_source == GarmentTagSource.MODEL,
-                        Garment.tag_scale < closet_tag.SCALE_VERSION,
+                        Garment.tag_source == GarmentTagSource.MANUAL,
+                        Garment.status.in_(
+                            (GarmentStatus.ACTIVE, GarmentStatus.PACKED)
+                        ),
+                        _blank(),
                     )
                     .values(**values, updated_at=Garment.updated_at)
+                    .returning(
+                        Garment.category,
+                        Garment.warmth,
+                        Garment.formality,
+                        Garment.graphic,
+                    )
                 )
-                written += rowcount(result) or 0
-            await session.commit()
-            return {**idle, "tagged": written, "called": True}
+                # Filled means no longer blank, not merely written to.
+                after = result.first()
+                written += int(
+                    after is not None
+                    and None not in (after.warmth, after.formality)
+                    and not (
+                        after.category == GarmentCategory.TOP and after.graphic is None
+                    )
+                )
+        # A piece the call gave nothing usable for takes a strike. One
+        # that gained a field is not struck: it is asked again for the
+        # rest. This still ends: once it is blank on one field only, a
+        # call that leaves that field unusable gains nothing, so it is
+        # struck on every later night and leaves after MAX_ATTEMPTS.
+        if unusable:
+            await session.execute(
+                update(Garment)
+                .where(
+                    Garment.id.in_(unusable),
+                    Garment.tag_source == GarmentTagSource.MANUAL,
+                    _blank(),
+                )
+                .values(
+                    tag_attempts=Garment.tag_attempts + 1,
+                    updated_at=Garment.updated_at,
+                )
+            )
+        await session.commit()
+        return {**idle, "tagged": written, "called": True}
+    if mode == "retag":
+        categories = dict(
+            (
+                await session.execute(
+                    select(Garment.id, Garment.category).where(Garment.id.in_(ids))
+                )
+            ).all()
+        )
         for garment_id, entry in zip(ids, tagged, strict=True):
-            values = dict(entry.attributes)
-            values["category"] = GarmentCategory(values["category"])
-            # A colour from a store or a hand edit is kept, and so is a
-            # brand already set; decided in SQL so a save that lands during
-            # the model call is respected too.
-            fixed = Garment.color_source.in_(
-                (GarmentColorSource.VENDOR, GarmentColorSource.MANUAL)
-            )
-            for field in closet_tag.COLOUR_FIELDS:
-                values[field] = case(
-                    (fixed, getattr(Garment, field)), else_=values[field]
-                )
-            values["brand"] = case(
-                (fixed & Garment.brand.is_not(None), Garment.brand),
-                else_=values["brand"],
-            )
-            # A store's own title is kept too (vendor only; manual keeps
-            # just the colour).
-            values["name"] = case(
-                (
-                    (Garment.color_source == GarmentColorSource.VENDOR)
-                    & Garment.name.is_not(None)
-                    & (Garment.name != ""),
-                    Garment.name,
-                ),
-                else_=values["name"],
-            )
+            # Formality, the graphic flag (tops only) and the scale they
+            # were read on, nothing else. An unusable formality keeps the
+            # old one but still marks the piece done, or it would be asked
+            # for every night. A top whose graphic is unusable is not
+            # done: it keeps its scale and takes a strike, so it is asked
+            # again on a later night and leaves after MAX_ATTEMPTS. No
+            # `updated_at` is the photo's cache version: the column's
+            # onupdate would move it, so it is set to itself.
+            is_top = categories.get(garment_id) == GarmentCategory.TOP
+            graphic = entry.attributes["graphic"]
+            values: dict[str, Any] = {}
+            if entry.attributes["formality"] is not None:
+                values["formality"] = entry.attributes["formality"]
+            if is_top and isinstance(graphic, bool):
+                values["graphic"] = graphic
+            if is_top and not isinstance(graphic, bool):
+                values["tag_attempts"] = Garment.tag_attempts + 1
+            else:
+                values["tag_scale"] = closet_tag.SCALE_VERSION
             result = await session.execute(
                 update(Garment)
                 .where(
                     Garment.id == garment_id,
-                    Garment.tag_source.is_(None),
-                    Garment.status == GarmentStatus.UNTAGGED,
+                    Garment.tag_source == GarmentTagSource.MODEL,
+                    Garment.tag_scale < closet_tag.SCALE_VERSION,
                 )
-                .values(
-                    **values,
-                    color_source=case(
-                        (Garment.color_source.is_(None), GarmentColorSource.MODEL),
-                        else_=Garment.color_source,
-                    ),
-                    tag_source=GarmentTagSource.MODEL,
-                    # A top the model gave no usable graphic for is asked
-                    # again by the re-tag.
-                    tag_scale=(
-                        closet_tag.SCALE_VERSION
-                        if values["category"] != GarmentCategory.TOP
-                        or values["graphic"] is not None
-                        else closet_tag.SCALE_VERSION - 1
-                    ),
-                    status=GarmentStatus.ACTIVE,
-                    updated_at=func.now(),
-                )
+                .values(**values, updated_at=Garment.updated_at)
             )
             written += rowcount(result) or 0
         await session.commit()
         return {**idle, "tagged": written, "called": True}
+    for garment_id, entry in zip(ids, tagged, strict=True):
+        values = dict(entry.attributes)
+        values["category"] = GarmentCategory(values["category"])
+        # A colour from a store or a hand edit is kept, and so is a
+        # brand already set; decided in SQL so a save that lands during
+        # the model call is respected too.
+        fixed = Garment.color_source.in_(
+            (GarmentColorSource.VENDOR, GarmentColorSource.MANUAL)
+        )
+        for field in closet_tag.COLOUR_FIELDS:
+            values[field] = case((fixed, getattr(Garment, field)), else_=values[field])
+        values["brand"] = case(
+            (fixed & Garment.brand.is_not(None), Garment.brand),
+            else_=values["brand"],
+        )
+        # A store's own title is kept too (vendor only; manual keeps
+        # just the colour).
+        values["name"] = case(
+            (
+                (Garment.color_source == GarmentColorSource.VENDOR)
+                & Garment.name.is_not(None)
+                & (Garment.name != ""),
+                Garment.name,
+            ),
+            else_=values["name"],
+        )
+        result = await session.execute(
+            update(Garment)
+            .where(
+                Garment.id == garment_id,
+                Garment.tag_source.is_(None),
+                Garment.status == GarmentStatus.UNTAGGED,
+            )
+            .values(
+                **values,
+                color_source=case(
+                    (Garment.color_source.is_(None), GarmentColorSource.MODEL),
+                    else_=Garment.color_source,
+                ),
+                tag_source=GarmentTagSource.MODEL,
+                # A top the model gave no usable graphic for is asked
+                # again by the re-tag.
+                tag_scale=(
+                    closet_tag.SCALE_VERSION
+                    if values["category"] != GarmentCategory.TOP
+                    or values["graphic"] is not None
+                    else closet_tag.SCALE_VERSION - 1
+                ),
+                status=GarmentStatus.ACTIVE,
+                updated_at=func.now(),
+            )
+        )
+        written += rowcount(result) or 0
+    await session.commit()
+    return {**idle, "tagged": written, "called": True}
 
-    async def _run(
-        session: AsyncSession,
-        budget: int,
-        batches: int | None = None,
-        allow_retag: bool = True,
-    ) -> dict[str, Any]:
-        """Batches until `budget` calls are spent, a model error stops it,
-        the queues are empty, or `batches` queue batches have been taken.
-        The queues go in order: first-time, then fill (#549), then re-tag;
-        a batch is all one mode. A rejected batch's singles are tried before
-        the next batch, each one a call against the same budget. `allow_retag`
-        False (Tag now) keeps to the first-time queue. `state` is the job's
-        word for it."""
-        done = {"new": 0, "fill": 0, "retag": 0}
-        calls = taken = 0
-        retrying = "new"  # the mode `pending` holds
-        note = None
-        state = "off" if budget == 0 else "ok"
-        pending: list[uuid.UUID] = []
-        sent: set[uuid.UUID] = set()  # ids asked this run (fill, re-tag skip them)
-        while calls < budget:
-            mode = "new"
-            if pending:
-                mode = retrying
+
+async def _run(
+    session: AsyncSession,
+    provider_factory: Callable[[], LLMProvider] | None,
+    budget: int,
+    batches: int | None = None,
+    allow_retag: bool = True,
+) -> dict[str, Any]:
+    """Batches until `budget` calls are spent, a model error stops it,
+    the queues are empty, or `batches` queue batches have been taken.
+    The queues go in order: first-time, then fill (#549), then re-tag;
+    a batch is all one mode. A rejected batch's singles are tried before
+    the next batch, each one a call against the same budget. `allow_retag`
+    False (Tag now) keeps to the first-time queue. `state` is the job's
+    word for it."""
+    done = {"new": 0, "fill": 0, "retag": 0}
+    calls = taken = 0
+    retrying = "new"  # the mode `pending` holds
+    note = None
+    state = "off" if budget == 0 else "ok"
+    pending: list[uuid.UUID] = []
+    sent: set[uuid.UUID] = set()  # ids asked this run (fill, re-tag skip them)
+    while calls < budget:
+        mode = "new"
+        if pending:
+            mode = retrying
+            result = await tag_batch(
+                session, provider_factory, only=[pending.pop(0)], mode=mode, sent=sent
+            )
+        elif batches is not None and taken >= batches:
+            break
+        else:
+            result = await tag_batch(session, provider_factory, sent=sent)
+            taken += 1
+            for later in ("fill", "retag") if allow_retag else ():
+                if result["called"] or result["stop"] or result["retry"]:
+                    break
+                # Nothing in the earlier queues: the next one takes the call.
+                mode = later
                 result = await tag_batch(
-                    session, only=[pending.pop(0)], mode=mode, sent=sent
+                    session, provider_factory, mode=mode, sent=sent
                 )
-            elif batches is not None and taken >= batches:
-                break
-            else:
-                result = await tag_batch(session, sent=sent)
-                taken += 1
-                for later in ("fill", "retag") if allow_retag else ():
-                    if result["called"] or result["stop"] or result["retry"]:
-                        break
-                    # Nothing in the earlier queues: the next one takes the call.
-                    mode = later
-                    result = await tag_batch(session, mode=mode, sent=sent)
-            done[mode] += result["tagged"]
-            calls += int(result["called"])
-            note = result["note"] or note
-            if result["retry"]:
-                retrying = mode
-            pending.extend(result["retry"])
-            if result["stop"]:
-                # No model at all is a failed night; a quota or overload
-                # after a call is a run cut short, worded by its note.
-                state = "stopped" if result["called"] else "failed"
-                break
-            if not result["called"] and not pending:
-                break
-        if state == "ok" and calls == 0:
-            state = "empty"
+        done[mode] += result["tagged"]
+        calls += int(result["called"])
+        note = result["note"] or note
+        if result["retry"]:
+            retrying = mode
+        pending.extend(result["retry"])
+        if result["stop"]:
+            # No model at all is a failed night; a quota or overload
+            # after a call is a run cut short, worded by its note.
+            state = "stopped" if result["called"] else "failed"
+            break
+        if not result["called"] and not pending:
+            break
+    if state == "ok" and calls == 0:
+        state = "empty"
+    return {
+        "state": state,
+        "tagged": done["new"],
+        "filled": done["fill"],
+        "retagged": done["retag"],
+        "calls": calls,
+        "note": note,
+    }
+
+
+async def _write_tag_status(session: AsyncSession, summary: dict[str, Any]) -> None:
+    await put_setting(session, ClosetSetting, TAG_STATUS_KEY, summary)
+    await session.commit()
+
+
+@router.post("/tag", response_model=TagNowOut)
+async def tag_now(
+    session: AsyncSession = Depends(get_session),
+    deps: ClosetDeps = Depends(get_deps),
+) -> dict[str, Any]:
+    """The page's Tag now: one batch, whatever the nightly budget says."""
+    require_lock(deps.lock, detail="Tagging is already running")
+    async with deps.lock:
+        # One batch, and its photos one at a time if it is rejected.
+        result = await _run(
+            session,
+            deps.provider_factory,
+            1 + closet_tag.BATCH_SIZE,
+            batches=1,
+            allow_retag=False,
+        )
         return {
-            "state": state,
-            "tagged": done["new"],
-            "filled": done["fill"],
-            "retagged": done["retag"],
-            "calls": calls,
-            "note": note,
+            "tagged": result["tagged"],
+            "calls": result["calls"],
+            "note": result["note"],
+            "remaining": await _remaining(session),
+            "retag_remaining": await _retag_remaining(session),
         }
 
-    async def _write_tag_status(session: AsyncSession, summary: dict[str, Any]) -> None:
-        await put_setting(session, ClosetSetting, TAG_STATUS_KEY, summary)
-        await session.commit()
 
-    @router.post("/tag", response_model=TagNowOut)
-    async def tag_now(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-        """The page's Tag now: one batch, whatever the nightly budget says."""
-        require_lock(run_lock, detail="Tagging is already running")
-        async with run_lock:
-            # One batch, and its photos one at a time if it is rejected.
-            result = await _run(
-                session, 1 + closet_tag.BATCH_SIZE, batches=1, allow_retag=False
-            )
-            return {
-                "tagged": result["tagged"],
-                "calls": result["calls"],
-                "note": result["note"],
-                "remaining": await _remaining(session),
-                "retag_remaining": await _retag_remaining(session),
-            }
+@router.post("/jobs/tag", response_model=TagJobOut)
+async def tag_job(
+    session: AsyncSession = Depends(get_session),
+    deps: ClosetDeps = Depends(get_deps),
+) -> dict[str, Any]:
+    """The nightly step: batches until the profile's budget of calls is
+    spent, a model error stops it, or the queue is empty. Writes its
+    summary to `tag.last_run` whatever happened."""
+    require_lock(deps.lock, detail="Tagging is already running")
+    async with deps.lock:
+        profile = await load_profile(session)
+        budget = profile.tag_budget if profile is not None else DEFAULT_TAG_BUDGET
+        at = datetime.now(UTC).isoformat()
+        result = await _run(session, deps.provider_factory, budget)
+        remaining = await _remaining(session)
+        retag_remaining = await _retag_remaining(session)
+        fill_remaining = await _fill_remaining(session)
+        filled = result["filled"]
+        retagged = result["retagged"]
+        note = result["note"]
+        if not note and result["calls"]:
+            parts = []
+            if filled or fill_remaining:
+                parts.append(f"Blanks filled: {filled}, {fill_remaining} left")
+            if retagged or retag_remaining:
+                parts.append(
+                    f"Formality re-tag: {retagged} done tonight, {retag_remaining} left"
+                )
+            note = " · ".join(parts) or None
+        state = result["state"]
+        summary = {
+            "at": at,
+            "state": state,
+            "ok": state not in ("failed", "stopped"),
+            "tagged": result["tagged"],
+            "calls": result["calls"],
+            "remaining": remaining,
+            "filled": filled,
+            "fill_remaining": fill_remaining,
+            "retagged": retagged,
+            "retag_remaining": retag_remaining,
+            "note": note,
+        }
+        await _write_tag_status(session, summary)
+        logger.info("closet tag: %s", summary)
+        return summary
 
-    @router.post("/jobs/tag", response_model=TagJobOut)
-    async def tag_job(session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
-        """The nightly step: batches until the profile's budget of calls is
-        spent, a model error stops it, or the queue is empty. Writes its
-        summary to `tag.last_run` whatever happened."""
-        require_lock(run_lock, detail="Tagging is already running")
-        async with run_lock:
-            profile = await load_profile(session)
-            budget = profile.tag_budget if profile is not None else DEFAULT_TAG_BUDGET
-            at = datetime.now(UTC).isoformat()
-            result = await _run(session, budget)
-            remaining = await _remaining(session)
-            retag_remaining = await _retag_remaining(session)
-            fill_remaining = await _fill_remaining(session)
-            filled = result["filled"]
-            retagged = result["retagged"]
-            note = result["note"]
-            if not note and result["calls"]:
-                parts = []
-                if filled or fill_remaining:
-                    parts.append(f"Blanks filled: {filled}, {fill_remaining} left")
-                if retagged or retag_remaining:
-                    parts.append(
-                        f"Formality re-tag: {retagged} done tonight, "
-                        f"{retag_remaining} left"
-                    )
-                note = " · ".join(parts) or None
-            state = result["state"]
-            summary = {
-                "at": at,
-                "state": state,
-                "ok": state not in ("failed", "stopped"),
-                "tagged": result["tagged"],
-                "calls": result["calls"],
-                "remaining": remaining,
-                "filled": filled,
-                "fill_remaining": fill_remaining,
-                "retagged": retagged,
-                "retag_remaining": retag_remaining,
-                "note": note,
-            }
-            await _write_tag_status(session, summary)
-            logger.info("closet tag: %s", summary)
-            return summary
 
-    return router
+def install(app: FastAPI, deps: ClosetDeps) -> None:
+    """Hand the router its deps and include it. Call once per app, after
+    `app.state.session_factory` is set."""
+    app.state.closet_wardrobe = deps
+    app.include_router(router)
