@@ -15,7 +15,6 @@ from sqlalchemy import delete, event, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import resolver as closet_resolver
-from closet import routes as closet_routes
 from closet import snapshot as closet_snapshot
 from closet.today import facts as today_facts
 from closet.today import feedback as today_feedback
@@ -25,6 +24,8 @@ from closet.today import plans as today_plans
 from closet.today import reading as today_reading
 from closet.today import today as today_today
 from closet.today import wore as today_wore
+from closet.wardrobe import photos as wardrobe_photos
+from closet.wardrobe import uploads as wardrobe_uploads
 from llm import LLMError
 from models import (
     ClosetDayOverride,
@@ -87,7 +88,7 @@ def _record_threads(monkeypatch, module, name):
 async def test_the_thumb_rendition_is_made_off_the_event_loop(
     sessionmaker_for_test, monkeypatch
 ):
-    on_loop = _record_threads(monkeypatch, closet_routes, "resize_webp")
+    on_loop = _record_threads(monkeypatch, wardrobe_photos, "resize_webp")
     async with closet_client_for(sessionmaker_for_test) as client:
         made = (
             await client.post("/api/closet/garments/photos", files=photos(1))
@@ -101,7 +102,7 @@ async def test_the_thumb_rendition_is_made_off_the_event_loop(
 async def test_a_batch_upload_reads_its_file_off_the_event_loop(
     sessionmaker_for_test, monkeypatch
 ):
-    on_loop = _record_threads(monkeypatch, closet_routes, "read_capped")
+    on_loop = _record_threads(monkeypatch, wardrobe_uploads, "read_capped")
     async with closet_client_for(sessionmaker_for_test) as client:
         made = await client.post("/api/closet/garments/photos", files=photos(1))
     assert made.status_code in (200, 201)

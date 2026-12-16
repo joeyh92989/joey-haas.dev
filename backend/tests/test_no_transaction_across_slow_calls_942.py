@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import select, text
 
 import intake.routes as intake_routes
-from closet import routes as closet_routes
+from closet.wardrobe import photos as wardrobe_photos
 from intake import seed_import
 from models import IntakeSitting, Item, ItemStatus, ItemType
 from sources.base import SourceDetail, SourceError
@@ -359,13 +359,13 @@ async def test_a_garment_photo_holds_no_transaction_through_the_decode(
 ):
     row = await _garment(sessionmaker_for_test)
     rec = Recorder(sessionmaker_for_test)
-    real = closet_routes.make_garment_image
+    real = wardrobe_photos.make_garment_image
 
     def probed(data):
         rec.check()
         return real(data)
 
-    monkeypatch.setattr(closet_routes, "make_garment_image", probed)
+    monkeypatch.setattr(wardrobe_photos, "make_garment_image", probed)
     async with closet_client(rec) as client:
         response = await _photo(client, row.id)
     assert response.status_code == 200, response.text

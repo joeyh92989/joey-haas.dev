@@ -9,9 +9,9 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from closet.routes import owner_today
 from closet.today import routes as today_routes
 from closet.today.deps import TodayDeps
+from core.clocks import owner_today
 from llm import LLMProvider
 
 
