@@ -2,7 +2,7 @@
 type: design
 status: done
 issue: 1104
-pr: PRNUM
+pr: 1174
 epic: 961
 kind: refactor
 mode: auto
