@@ -28,3 +28,23 @@ between two domains.
 another backend module, so a model that moves out of `models.py` can import them without a cycle.
 
 Add to `core/` only what several domains need and no domain owns.
+
+## middleware/ (#1105)
+
+Three pure ASGI middlewares, moved from the backend root (`errors.py`, `public_cache.py`, `origin_check.py`) with no shim at the old paths. They replace `@app.middleware("http")` (Starlette's `BaseHTTPMiddleware`): each is a class with `__init__(self, app)` and `async def __call__(self, scope, receive, send)`, so no hidden task or memory stream sits in front of a response.
+
+| Module | Public names |
+|---|---|
+| `middleware/errors.py` | `add_json_errors(app)`, `JsonErrorsMiddleware`. `add_json_errors` also registers the two exception handlers (`StarletteHTTPException`, `RequestValidationError`) that give every error body the `{"detail": ...}` shape. Logger name is `core.middleware.errors`. |
+| `middleware/public_cache.py` | `add_public_cache(app)`, `PublicCacheMiddleware`, `PREFIX`, `CACHE_CONTROL`. Cache-Control and a weak ETag on `GET /api/public/*`. |
+| `middleware/origin_check.py` | `add_origin_check(app, origins)`, `OriginCheckMiddleware`, `origin_allowed`, `UNSAFE_METHODS`. The CSRF origin gate for POST, PUT, PATCH and DELETE. |
+
+**Ordering.** Each `add_*` ends in `app.add_middleware(...)`, and the last middleware added is outermost. `main.py` calls them in this order, and the order does not change: Session, errors, public_cache, origin_check, then CORS, so CORS stays outermost and its headers land on a 500, a 304 and a 403.
+
+**Rules for a pure ASGI middleware here:**
+
+- A scope whose `type` is not `http` (websocket, lifespan) goes straight to the inner app, untouched, whatever its headers.
+- Never send a second `http.response.start`. `errors` answers its JSON 500 only when no response has started; after that it logs and re-raises.
+- `public_cache` buffers a 200 only (to hash the body); a non-200 is streamed message by message. Any message other than `http.response.start` and `http.response.body` (pathsend, trailers) flushes what is held and stops buffering.
+- Header names are compared lowercased, and duplicate headers (two `Set-Cookie`) are kept in order.
+- The loggers are now `core.middleware.errors` and `core.middleware.origin_check` (they were `errors` and `origin_check`).

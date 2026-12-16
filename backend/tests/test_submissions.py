@@ -15,8 +15,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 
 from analytics_routes import create_site_stats_router
+from core.middleware.origin_check import add_origin_check
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
-from origin_check import add_origin_check
 from public import create_public_router
 from submissions import TOKEN_SALT, TOKEN_VALUE, create_submissions_router
 

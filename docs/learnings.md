@@ -29,7 +29,7 @@ PR #932 · docs/planning/2026-12-13-shelf-a11y-cls-fixes-design.md
 PR #903 · PR #736 · PR #240 · PR #241 · PR #372
 
 ### 2026-12-11 · lesson · A re-raised DB error logs the visitor's text
-The submissions route logged only the error type and re-raised, but `errors.py` `json_errors` then logged the traceback, and SQLAlchemy's `DBAPIError` message carries the bound parameters. On a route that stores visitor text, answer 503 and do not re-raise; a test with a failing session asserts a marker title is absent from `caplog`.
+The submissions route logged only the error type and re-raised, but `core/middleware/errors.py` `JsonErrorsMiddleware` then logged the traceback, and SQLAlchemy's `DBAPIError` message carries the bound parameters. On a route that stores visitor text, answer 503 and do not re-raise; a test with a failing session asserts a marker title is absent from `caplog`.
 PR #902 · docs/planning/2026-12-11-recommend-a-game-design.md
 
 ### 2026-12-11 · lesson · A guard or negative test must be seen failing

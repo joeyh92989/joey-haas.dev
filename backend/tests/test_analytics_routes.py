@@ -19,9 +19,9 @@ from analytics_routes import (
     create_site_stats_router,
     create_track_router,
 )
+from core.middleware.origin_check import add_origin_check
 from items import create_items_router
 from models import DailyStat, Item, ItemStatus, ItemType, PageView
-from origin_check import add_origin_check
 from request_body import read_capped
 
 pytestmark = pytest.mark.asyncio

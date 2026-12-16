@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from httpx2 import ASGITransport, AsyncClient
 
-from errors import add_json_errors
+from core.middleware.errors import add_json_errors
 
 ORIGIN = "https://joey-haas.dev"
 
