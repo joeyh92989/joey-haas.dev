@@ -17,7 +17,7 @@ Four routers need nothing from their closure but the session factory: `journal_r
 
 ## Scope
 
-In: the four routers become a module-level `router` plus an `install(app)`-free shape (see below), their test call sites and `main.py` wiring lines move; docs.
+In: the four routers become a module-level `router` with no `install` (see below), their test call sites and `main.py` wiring lines move; docs.
 
 Out: every other router. The files owned by lane #1116 (`items.py`, `physical_routes.py`, `intake/routes.py`) are untouched; none of the four is among them.
 
