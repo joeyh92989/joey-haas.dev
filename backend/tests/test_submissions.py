@@ -14,11 +14,13 @@ from itsdangerous import TimestampSigner
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 
-from analytics_routes import create_site_stats_router
+from analytics_routes import AnalyticsDeps, site_stats_router
+from analytics_routes import install as install_analytics
 from core.middleware.origin_check import add_origin_check
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
 from public import create_public_router
-from submissions import TOKEN_SALT, TOKEN_VALUE, create_submissions_router
+from submissions import TOKEN_SALT, TOKEN_VALUE, SubmissionsDeps
+from submissions import install as install_submissions
 
 pytestmark = pytest.mark.asyncio
 
@@ -44,9 +46,11 @@ class Clock:
 @asynccontextmanager
 async def client_for(factory, clock):
     app = FastAPI()
-    app.include_router(create_submissions_router(factory, SECRET, now=clock))
+    app.state.session_factory = factory
+    install_submissions(app, SubmissionsDeps(SECRET, now=clock))
     app.include_router(create_public_router(factory))
-    app.include_router(create_site_stats_router(factory, now=clock))
+    install_analytics(app, AnalyticsDeps(SECRET, now=clock))
+    app.include_router(site_stats_router)
     add_origin_check(app, [SITE])
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
@@ -679,3 +683,58 @@ async def test_a_recursion_error_while_parsing_is_422(
         response = await send(client, None, raw="[]")
     assert response.status_code == 422
     assert await count(sessionmaker_for_test) == 0
+
+
+# --- The public write path, wired per app. --------------------------------
+
+
+async def test_a_foreign_origin_is_403_and_stores_nothing(sessionmaker_for_test):
+    clock = Clock()
+    async with client_for(sessionmaker_for_test, clock) as client:
+        token = await fresh_token(client, clock)
+        response = await client.post(
+            URL,
+            content=json.dumps(payload(token)),
+            headers={
+                "content-type": "application/json",
+                "origin": "https://evil.example",
+                "cf-connecting-ip": IP,
+                "user-agent": UA,
+            },
+        )
+    assert response.status_code == 403
+    assert await count(sessionmaker_for_test) == 0
+
+
+async def test_caps_are_per_app_instance(sessionmaker_for_test):
+    clock = Clock()
+    async with (
+        client_for(sessionmaker_for_test, clock) as one,
+        client_for(sessionmaker_for_test, clock) as two,
+    ):
+        token = await fresh_token(one, clock)
+        for _ in range(5):
+            assert (await send(one, payload(token))).status_code == 202
+        assert (await send(one, payload(token))).status_code == 429
+        # A second app has its own SubmissionsDeps, so its own allowance.
+        token = await fresh_token(two, clock)
+        assert (await send(two, payload(token))).status_code == 202
+    assert await count(sessionmaker_for_test) == 6
+
+
+async def test_a_deps_repr_does_not_show_the_secret():
+    assert "s3cr3t-value" not in repr(SubmissionsDeps(secret="s3cr3t-value"))
+    assert "s3cr3t-value" not in repr(AnalyticsDeps(secret="s3cr3t-value"))
+
+
+async def test_an_app_without_a_session_factory_raises_rather_than_503():
+    clock = Clock()
+    app = FastAPI()
+    install_submissions(app, SubmissionsDeps(SECRET, now=clock))
+    add_origin_check(app, [SITE])
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        token = await fresh_token(client, clock)
+        with pytest.raises(RuntimeError):
+            await send(client, payload(token))

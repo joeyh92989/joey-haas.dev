@@ -14,11 +14,12 @@ from starlette.requests import Request
 
 from analytics import MAX_BODY_BYTES
 from analytics_routes import (
+    AnalyticsDeps,
     SummaryCache,
-    create_analytics_router,
-    create_site_stats_router,
-    create_track_router,
+    site_stats_router,
+    track_router,
 )
+from analytics_routes import install as install_analytics
 from core.middleware.origin_check import add_origin_check
 from items import create_items_router
 from models import DailyStat, Item, ItemStatus, ItemType, PageView
@@ -49,9 +50,10 @@ async def client_for(factory, clock=None, signed_in=False, cache=None):
     # One cache for both reads, as main.py wires them.
     cache = cache or SummaryCache()
     app = FastAPI()
-    app.include_router(create_track_router(factory, SECRET, now=clock))
-    app.include_router(create_analytics_router(factory, now=clock, cache=cache))
-    app.include_router(create_site_stats_router(factory, now=clock, cache=cache))
+    app.state.session_factory = factory
+    install_analytics(app, AnalyticsDeps(SECRET, now=clock, cache=cache))
+    app.include_router(track_router)
+    app.include_router(site_stats_router)
     app.include_router(create_items_router(factory, on_visibility_change=cache.clear))
     if signed_in:
 
@@ -701,3 +703,10 @@ async def test_site_stats_reads_daily_stats_once(sessionmaker_for_test):
     assert sum("from daily_stats" in s for s in seen) == 1
     body = response.json()
     assert body["thirty"]["views"] == body["all"]["views"] == 1
+
+
+async def test_each_deps_instance_has_its_own_state():
+    one, two = AnalyticsDeps(SECRET), AnalyticsDeps(SECRET)
+    assert one.cache is not two.cache
+    assert one.track_cap is not two.track_cap
+    assert one.rollup_lock is not two.rollup_lock

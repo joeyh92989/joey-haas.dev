@@ -27,17 +27,18 @@ import unicodedata
 import uuid
 from collections import OrderedDict
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from itsdangerous import BadSignature, TimestampSigner
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from analytics import cap_key, client_ip, daily_salt, is_automated
+from core.deps import get_session_factory, state_of
 from daily_cap import DailyCap
 from db import rowcount
 from models import PublicSubmission, SubmissionKind
@@ -125,127 +126,150 @@ def _invalid(detail: str = "invalid") -> JSONResponse:
     return JSONResponse({"detail": detail}, status_code=422)
 
 
-def create_submissions_router(
-    factory: async_sessionmaker[AsyncSession],
-    secret: str,
-    now: Clock = _utc_now,
-) -> APIRouter:
-    """The token route and the guarded write. Unauthenticated: the gate is
-    the guards above."""
-    router = APIRouter(prefix="/api/public/submissions", tags=["public"])
-    cap = DailyCap(limit=DAILY_PER_IP, total=DAILY_TOTAL)
-    signer = _Signer(secret, now)
+@dataclass
+class SubmissionsDeps:
+    """What the submissions router needs beyond the session factory: the
+    session secret (the token signer and the daily salt), the clock, and the
+    per-app state: the daily cap, the signer and the recent request ids."""
+
+    secret: str = field(repr=False)
+    now: Clock = _utc_now
+    cap: DailyCap = field(
+        default_factory=lambda: DailyCap(limit=DAILY_PER_IP, total=DAILY_TOTAL)
+    )
     # Request ids already stored, so a retry answers 202 with no query even
     # once its address is capped. Bounded; the table's unique index stays the
     # truth after a restart or an eviction.
-    recent: OrderedDict[uuid.UUID, None] = OrderedDict()
+    recent: OrderedDict[uuid.UUID, None] = field(default_factory=OrderedDict)
+    signer: _Signer = field(init=False, repr=False)
 
-    def remember(request_id: uuid.UUID) -> None:
-        recent[request_id] = None
-        recent.move_to_end(request_id)
-        while len(recent) > RECENT_IDS:
-            recent.popitem(last=False)
+    def __post_init__(self) -> None:
+        self.signer = _Signer(self.secret, self.now)
 
-    @router.get("/token", response_model=TokenOut)
-    async def token(response: Response) -> TokenOut:
-        response.headers["Cache-Control"] = "no-store"
-        return TokenOut(token=signer.sign(TOKEN_VALUE).decode())
+    def remember(self, request_id: uuid.UUID) -> None:
+        self.recent[request_id] = None
+        self.recent.move_to_end(request_id)
+        while len(self.recent) > RECENT_IDS:
+            self.recent.popitem(last=False)
 
-    @router.post("", status_code=202, response_model=None)
-    async def submit(request: Request) -> Response:
-        accepted = JSONResponse({"ok": True}, status_code=202)
-        user_agent = request.headers.get("user-agent", "")
-        if is_automated(user_agent):
-            return accepted
-        raw = await read_capped(request, MAX_BODY_BYTES)
-        if raw is None:
-            return JSONResponse({"detail": "too large"}, status_code=413)
-        try:
-            data = json.loads(raw)
-        except (ValueError, UnicodeDecodeError, RecursionError):
-            return _invalid()
-        if not isinstance(data, dict) or not FIELDS.issuperset(data):
-            return _invalid()
-        if data.get("kind") != SubmissionKind.GAME.value:
-            return _invalid()
-        title = _text(data.get("title"), MAX_TITLE, required=True)
-        by_name = _text(data.get("by_name"), MAX_BY_NAME, required=False)
-        message = _text(
-            data.get("message"), MAX_MESSAGE, required=False, multiline=True
-        )
-        website = data.get("website")
-        if title is False or by_name is False or message is False:
-            return _invalid()
-        if website is not None and not isinstance(website, str):
-            return _invalid()
-        try:
-            request_id = uuid.UUID(str(data["request_id"]))
-        except (KeyError, ValueError):
-            return _invalid()
-        token_value = data.get("token")
-        if not isinstance(token_value, str):
-            return _invalid()
-        try:
-            value, issued = signer.unsign(token_value, return_timestamp=True)
-        except BadSignature:
-            return _invalid()
-        if value != TOKEN_VALUE.encode():
-            return _invalid()
-        current = now()
-        age = current - issued
-        if age < timedelta(0) or age > MAX_AGE:
-            return _invalid("stale")
-        if website or age < MIN_AGE:
-            return accepted
 
-        day = current.astimezone(UTC).date()
-        salt = daily_salt(secret, day)
-        ip = client_ip(request.headers, request.client.host if request.client else None)
-        ip_hash = cap_key(salt, ip)
-        if request_id in recent:
-            return accepted
-        # Turned away in memory: a flood past the cap costs no connection.
-        if cap.exhausted(ip_hash, day):
-            return JSONResponse({"detail": "limit"}, status_code=429)
-        taken = False
-        try:
-            async with factory() as session:
-                known = await session.scalar(
-                    select(PublicSubmission.id).where(
-                        PublicSubmission.request_id == request_id
-                    )
-                )
-                if known is not None:
-                    remember(request_id)
-                    return accepted
-                if not cap.allow(ip_hash, day):
-                    return JSONResponse({"detail": "limit"}, status_code=429)
-                taken = True
-                # DO NOTHING covers the race the SELECT cannot: two concurrent
-                # POSTs with one request_id both pass it, and one insert loses.
-                stored = await session.execute(
-                    insert(PublicSubmission)
-                    .values(
-                        kind=SubmissionKind.GAME,
-                        title=title,
-                        by_name=by_name,
-                        message=message,
-                        ip_hash=ip_hash,
-                        request_id=request_id,
-                    )
-                    .on_conflict_do_nothing(index_elements=["request_id"])
-                )
-                await session.commit()
-                if rowcount(stored) == 0:
-                    # The duplicate lost the race: the winner holds the slot.
-                    cap.refund(ip_hash, day)
-                remember(request_id)
-        except Exception as error:
-            # The type only: the row's text and the IP stay out of the log.
-            logger.warning("submission not stored: %s", type(error).__name__)
-            if taken:
-                cap.refund(ip_hash, day)  # a database outage is not the caller's
-            return JSONResponse({"detail": "unavailable"}, status_code=503)
+router = APIRouter(prefix="/api/public/submissions", tags=["public"])
+
+
+def get_deps(request: Request) -> SubmissionsDeps:
+    return state_of(request, "submissions", "submissions.install(app, ...)")
+
+
+def install(app: FastAPI, deps: SubmissionsDeps) -> None:
+    """Hand the router its deps and include it. Call once per app, after
+    `app.state.session_factory` is set. Unauthenticated: the gate is the
+    guards in the module doc."""
+    app.state.submissions = deps
+    app.include_router(router)
+
+
+@router.get("/token", response_model=TokenOut)
+async def token(
+    response: Response, deps: SubmissionsDeps = Depends(get_deps)
+) -> TokenOut:
+    response.headers["Cache-Control"] = "no-store"
+    return TokenOut(token=deps.signer.sign(TOKEN_VALUE).decode())
+
+
+@router.post("", status_code=202, response_model=None)
+async def submit(
+    request: Request, deps: SubmissionsDeps = Depends(get_deps)
+) -> Response:
+    accepted = JSONResponse({"ok": True}, status_code=202)
+    user_agent = request.headers.get("user-agent", "")
+    if is_automated(user_agent):
+        return accepted
+    raw = await read_capped(request, MAX_BODY_BYTES)
+    if raw is None:
+        return JSONResponse({"detail": "too large"}, status_code=413)
+    try:
+        data = json.loads(raw)
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        return _invalid()
+    if not isinstance(data, dict) or not FIELDS.issuperset(data):
+        return _invalid()
+    if data.get("kind") != SubmissionKind.GAME.value:
+        return _invalid()
+    title = _text(data.get("title"), MAX_TITLE, required=True)
+    by_name = _text(data.get("by_name"), MAX_BY_NAME, required=False)
+    message = _text(data.get("message"), MAX_MESSAGE, required=False, multiline=True)
+    website = data.get("website")
+    if title is False or by_name is False or message is False:
+        return _invalid()
+    if website is not None and not isinstance(website, str):
+        return _invalid()
+    try:
+        request_id = uuid.UUID(str(data["request_id"]))
+    except (KeyError, ValueError):
+        return _invalid()
+    token_value = data.get("token")
+    if not isinstance(token_value, str):
+        return _invalid()
+    try:
+        value, issued = deps.signer.unsign(token_value, return_timestamp=True)
+    except BadSignature:
+        return _invalid()
+    if value != TOKEN_VALUE.encode():
+        return _invalid()
+    current = deps.now()
+    age = current - issued
+    if age < timedelta(0) or age > MAX_AGE:
+        return _invalid("stale")
+    if website or age < MIN_AGE:
         return accepted
 
-    return router
+    day = current.astimezone(UTC).date()
+    salt = daily_salt(deps.secret, day)
+    ip = client_ip(request.headers, request.client.host if request.client else None)
+    ip_hash = cap_key(salt, ip)
+    if request_id in deps.recent:
+        return accepted
+    # Turned away in memory: a flood past the cap costs no connection.
+    if deps.cap.exhausted(ip_hash, day):
+        return JSONResponse({"detail": "limit"}, status_code=429)
+    factory = get_session_factory(request)
+    taken = False
+    try:
+        async with factory() as session:
+            known = await session.scalar(
+                select(PublicSubmission.id).where(
+                    PublicSubmission.request_id == request_id
+                )
+            )
+            if known is not None:
+                deps.remember(request_id)
+                return accepted
+            if not deps.cap.allow(ip_hash, day):
+                return JSONResponse({"detail": "limit"}, status_code=429)
+            taken = True
+            # DO NOTHING covers the race the SELECT cannot: two concurrent
+            # POSTs with one request_id both pass it, and one insert loses.
+            stored = await session.execute(
+                insert(PublicSubmission)
+                .values(
+                    kind=SubmissionKind.GAME,
+                    title=title,
+                    by_name=by_name,
+                    message=message,
+                    ip_hash=ip_hash,
+                    request_id=request_id,
+                )
+                .on_conflict_do_nothing(index_elements=["request_id"])
+            )
+            await session.commit()
+            if rowcount(stored) == 0:
+                # The duplicate lost the race: the winner holds the slot.
+                deps.cap.refund(ip_hash, day)
+            deps.remember(request_id)
+    except Exception as error:
+        # The type only: the row's text and the IP stay out of the log.
+        logger.warning("submission not stored: %s", type(error).__name__)
+        if taken:
+            deps.cap.refund(ip_hash, day)  # a database outage is not the caller's
+        return JSONResponse({"detail": "unavailable"}, status_code=503)
+    return accepted
