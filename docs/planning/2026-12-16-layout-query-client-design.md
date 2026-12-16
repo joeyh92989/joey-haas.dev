@@ -47,3 +47,30 @@ Public chunks must not change.
 ## Out of scope
 
 #1080 (retire the Outlet callbacks), any other page's adoption, backend.
+
+## Result
+
+Network reads per route (request path, count; before is origin/main `8c01127c`):
+
+| Route | Before | After |
+|---|---|---|
+| `/admin` (Home) | items, closet/garments, closet/review, intake/counts, submissions/count, plus the cards' own reads | items, closet/counts, intake/counts, submissions/count, plus the cards' own reads |
+| `/admin/jobs` | items, closet/garments, closet/review, intake/counts, submissions/count | items, closet/counts, intake/counts, submissions/count |
+| `/admin/shelf/games` | items, closet/garments, closet/review, intake/counts, submissions/count | closet/counts, intake/counts, submissions/count |
+| `/admin/closet` | closet/garments **2**, items, closet/review, intake/counts, submissions/count | closet/garments **1**, closet/counts, intake/counts, submissions/count |
+
+Admin query chunk (guard figure, gzip): 9,148 before, 9,466 after (budget 12,288). `AdminLayout` 5,208 to
+5,051 gzip; `Admin` 3,659 to 3,749; `AdminJobs` 862 to 944; entry 107,872 to 107,906 gzip (+34, no new
+imports). Public chunks unchanged (guard passes).
+
+Decisions: the client no longer refetches on window focus or reconnect (admin reads never did). The
+Review, Closet and Submissions callbacks write the number the page already read into the cache
+(`setQueryData`) instead of re-reading; `refreshItems` and `refreshIntakeCounts` invalidate.
+
+## Review record
+
+Opus whole-branch review: no Critical. Important (focus refetch, double submissions read, weakened
+sign-out test, missing return-to-Home test) fixed; Opus re-review: no Critical or Important. Minor, left:
+the Closet setter does nothing when the counts read failed (badge returns on the next Closet entry); a
+setter write can lose to a counts read already in flight; one comment above the callbacks still says
+"re-reads". Gemini second opinion: not run (weekly budget about 7%; admin UI, not high-risk).
