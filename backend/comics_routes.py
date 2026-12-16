@@ -31,7 +31,7 @@ import comic_contents
 import comic_metron
 import tags as tag_words
 from comic_issues import load_issues, sync_series
-from comics import (
+from comics.domain import (
     MARK_STATES,
     MAX_ISSUE,
     MarkRefused,

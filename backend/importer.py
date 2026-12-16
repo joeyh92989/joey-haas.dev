@@ -26,7 +26,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from comics import MAX_ISSUE, RangeError, parse_ranges
+from comics.domain import MAX_ISSUE, RangeError, parse_ranges
 from matching import Confidence, best_match
 from models import ItemType
 from sources.base import Searchable, SourceError, SourceResult

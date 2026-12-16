@@ -28,7 +28,7 @@ from datetime import date
 import httpx2
 
 import http_pool
-from comics import issue_number
+from comics.domain import issue_number
 from config import Config
 from models import ItemType
 from sources.base import (

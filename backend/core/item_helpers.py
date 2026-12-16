@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from comics import (
+from comics.domain import (
     HELD_FIELDS,
     ISSUE_SNAPSHOT_KEYS,
     RangeError,

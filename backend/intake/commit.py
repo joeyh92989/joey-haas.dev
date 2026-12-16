@@ -48,7 +48,7 @@ from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet_routes import GarmentFields, apply_garment_fields
-from comics import (
+from comics.domain import (
     RangeError,
     edition_issues,
     expand,

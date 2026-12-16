@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from comics import owned_line_numbers, sort_series, title_kind
+from comics.domain import owned_line_numbers, sort_series, title_kind
 from models import (
     ComicShelfFormat,
     ComicVolume,

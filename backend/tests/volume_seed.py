@@ -10,7 +10,7 @@ Not a test module (no `test_` prefix), so pytest does not collect it.
 import uuid
 import weakref
 
-from comics import volume_kind_from_edition
+from comics.domain import volume_kind_from_edition
 from models import ComicVolume, ComicVolumeCollect, Item, ItemType
 
 # The `editions` each `make_item` row kept aside, until `seed_row_volumes`.

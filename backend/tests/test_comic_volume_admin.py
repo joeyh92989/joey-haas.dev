@@ -13,7 +13,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from comics import sync_marks
+from comics.domain import sync_marks
 from comics_routes import create_comics_router
 from models import (
     ComicVolume,

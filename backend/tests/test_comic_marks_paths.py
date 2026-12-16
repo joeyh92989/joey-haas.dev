@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 from sqlalchemy import select
 
-from comics import sync_marks
+from comics.domain import sync_marks
 from models import ComicIssue, Item, ItemType, OwnedFormat
 from sources.comicvine import CvIssue
 from tests.test_comics_routes import FakeComicVine

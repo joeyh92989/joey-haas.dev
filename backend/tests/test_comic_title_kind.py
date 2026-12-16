@@ -2,7 +2,7 @@
 
 import pytest
 
-from comics import title_kind, volume_kind_from_edition
+from comics.domain import title_kind, volume_kind_from_edition
 
 
 @pytest.mark.parametrize(

@@ -24,7 +24,7 @@ from pydantic import (
     model_validator,
 )
 
-from comics import MAX_ISSUE
+from comics.domain import MAX_ISSUE
 from public_comics import PublicComicDetail
 from public_issues import PublicWall
 

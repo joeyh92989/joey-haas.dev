@@ -23,7 +23,7 @@ from sqlalchemy.sql.expression import any_, literal
 import item_slugs
 import playthroughs
 import watch_log
-from comics import (
+from comics.domain import (
     ISSUE_SNAPSHOT_KEYS,
     RangeError,
     held_ranges,
