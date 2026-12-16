@@ -50,3 +50,23 @@ responses already carry no cache-control from this middleware.
    messages before the start are forwarded. Add the no-Set-Cookie rule.
 
 ## Status log
+- Implemented in three commits; mutation check done (guard removed: 3 signed-in/route-cookie tests failed, restored).
+- Opus whole-branch review: no Critical or Important; 4 Minor accepted (mixed-case test, comment, README wording, plan note).
+
+## Second opinion
+
+Final review (B-tier: touches session/auth surface), model `gemini-4-neon-high`, conversation id
+`3f3e03ac-8ae4-4ad1-b49a-d19a6165c077`. No `denied_actions`. Verdict: no Critical; claims checked against the code.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| Vary: Cookie interplay: a future public route that reads (not writes) the session gets `Vary: Cookie` plus `Cache-Control: public` | Important (Gemini) | Noted, out of scope: no public route reads the session today, a Cloudflare cache is not on, and the issue is about Set-Cookie. A guard against session reads under /api/public/ would be a separate issue |
+| Set-Cookie still rides on flushed-unrewritten 200s and 200s with trailers (route's own `public` Cache-Control exists on /status, /site-stats) | Important | Accepted: `_without_cookies` applied in `flush_held()` and the trailers path; 3 tests fail before the fix |
+| Same for non-200, route-made 304, non-GET | Important | Rejected: the middleware adds no Cache-Control there and no route sets a cookie on them; documented as untouched |
+| Anonymous test passes without the fix; no sign-in round trip; middleware order unpinned | Important | Accepted: anonymous test now runs under SessionMiddleware, round-trip test added, order test added in test_cors.py |
+| Plan cites test_auth/test_e2e_login as session-flow evidence but they do not mount public_cache | Important | Accepted in part: the round-trip test through the real stack ordering is the evidence; those two tests show login still sets the cookie |
+| README overstated scope (GET only, trailers, 304 by route) | Minor | Accepted: reworded |
+| Docstring claimed other routes refresh the cookie (not true on Starlette 1.10) | Minor | Accepted: fixed |
+| testserver comment, /test-login docstring, `session_admin` caller list (`/api/auth/me`) | Minor | Accepted |
+
+Opus re-review of the post-review production fix (6015824a): no Critical or Important; dead helper removed.

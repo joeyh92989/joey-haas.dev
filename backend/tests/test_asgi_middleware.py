@@ -576,10 +576,6 @@ COOKIE_HEADERS = [
 ]
 
 
-def _cookie_names(message) -> list[bytes]:
-    return [k.lower() for k, _ in message["headers"]]
-
-
 @pytest.mark.asyncio
 async def test_a_held_200_flushed_by_another_message_loses_set_cookie():
     async def app(scope, receive, send):
