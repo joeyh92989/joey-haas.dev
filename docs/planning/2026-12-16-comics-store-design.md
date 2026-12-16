@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1108
 epic: 988
 kind: refactor
 mode: auto
+pr: 1178
 ---
 
 # Backend arch: comics store split and volume-slot allocator (#1108)
