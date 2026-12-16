@@ -79,3 +79,14 @@ Ship notes: no migration.
 - Commits: lift (reindent only, in `.git-blame-ignore-revs`), move, split.
 - Test retargets (paths only): `public` -> `public_routes` first, then `patch_public(monkeypatch, name, value)` in `tests/public_support.py`, which patches every public module holding the name: `datetime` (test_public_outputs, test_public_next_cache, test_public_issues, test_public_comics; lands on `collection`, `feeds`), `load_public_next` and `load_pick_for_me` (`feeds`), `_resolve_key` and the loaders (test_route_clock_1037; `comic_pages`, `item_detail`, `shaping`, `feeds`), `_run_dates` and `_last_played` (test_shelf_lists; `collection`, `item_detail`, `list_routes`, `shaping`). `import public_next_cache` became `from public import next_cache as public_next_cache`. `UTC_DAY_FILES` in the clock guard lists the new route modules. `closet/review_routes.py` takes `OWNER_TZ` from `core.clocks`.
 - The privacy tests (`test_public_watched.py`, `public/watched.py`) change only how the app is installed (`install_public`); `public/watched.py` is a 100% rename.
+
+- OpenAPI text: two handler docstrings name their module (`public_watched.py` -> `public/watched.py`, `public_pick_for_me.py` -> `public/pick_for_me.py`), so those two operation `description` strings differ after the stale-path fix; paths, schemas and component keys are identical (nothing consumes it: prod OpenAPI is disabled). Every other artifact above is byte-identical on the final head.
+- Review: Opus whole-branch review (focused on public-data behaviour) found no Critical or Important findings and no change in what a public route returns. Four Minor findings: stale path mentions in docstrings and docs and a stray blank line (accepted, fixed in a docs-only commit); `get_session` repeating `core.deps.get_session` (noted: kept as the package's own dependency, same as `closet/wardrobe/deps.py`).
+
+## Second opinion
+
+Gate: final review (high-risk B-tier: data a public route returns). Model `gemini-4-neon-high`. Not run: exit 5, `QUOTA_EXHAUSTED window=weekly pct=1 resets=2026-12-21T14:32:43Z`. Owed: Gemini final on this PR (recorded in `~/.claude/docs/planning/gemini-owed.md`).
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| none (review did not run) | - | - |
