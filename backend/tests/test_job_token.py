@@ -19,8 +19,8 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
-from analytics_routes import AnalyticsDeps
-from analytics_routes import install as install_analytics
+from analytics.routes import AnalyticsDeps
+from analytics.routes import install as install_analytics
 from closet.review_routes import ReviewDeps, install
 from closet.routes import install as install_closet
 from closet.wardrobe.deps import ClosetDeps

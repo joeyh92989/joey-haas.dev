@@ -1,4 +1,4 @@
-"""The analytics core (analytics.py): pure, so no database and no app."""
+"""The analytics core (analytics/domain.py): pure, so no database and no app."""
 
 import ast
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from analytics import (
+from analytics.domain import (
     ANALYTICS_LIVE_SINCE,
     MAX_BODY_BYTES,
     Event,
@@ -36,7 +36,9 @@ def body(**fields) -> bytes:
 
 
 def test_the_module_imports_no_framework():
-    tree = ast.parse((Path(__file__).parent.parent / "analytics.py").read_text())
+    tree = ast.parse(
+        (Path(__file__).parent.parent / "analytics" / "domain.py").read_text()
+    )
     imported = {
         (node.module or "").split(".")[0]
         for node in ast.walk(tree)
@@ -508,7 +510,7 @@ def test_a_recursion_error_while_parsing_is_dropped(monkeypatch):
     def too_deep(raw):
         raise RecursionError
 
-    monkeypatch.setattr("analytics.json.loads", too_deep)
+    monkeypatch.setattr("analytics.domain.json.loads", too_deep)
     assert normalise(b"[]") is None
 
 

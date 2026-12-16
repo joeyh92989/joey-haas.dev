@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, 
 from sqlalchemy import delete, distinct, func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from analytics import (
+from analytics.domain import (
     ITEM_PATH,
     MAX_BODY_BYTES,
     RANGES,

@@ -164,6 +164,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-16 | [Backend arch: analytics package (#1118)](2026-12-16-analytics-package-design.md) | design | done | #1118 | #961 |
 | 2026-12-16 | [Backend arch: pure ASGI middleware (#1105)](2026-12-16-asgi-middleware-design.md) | design | done | #1105 | #961 |
 | 2026-12-16 | [Backend arch: lift, move and split closet/routes.py (#1114)](2026-12-16-closet-routes-split-design.md) | design | done | #1114 | #961 |
 | 2026-12-16 | [Backend arch: lift closet_today_routes.py behind a bridge (#1111)](2026-12-16-closet-today-bridge-design.md) | design | done | #1111 | #961 |

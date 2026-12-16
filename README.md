@@ -1046,12 +1046,12 @@ here first. The details:
   referrer counts leave out), and desktop, phone or tablet. It waits for the session check
   and sends nothing while signed in, on `/admin*`, or under Global Privacy
   Control or Do Not Track.
-- **`POST /api/track`** (`backend/analytics_routes.py`) is unauthenticated
+- **`POST /api/track`** (`backend/analytics/routes.py`) is unauthenticated
   and answers 204 to anything `origin_check` lets through (a foreign
   `Origin` is refused with 403 first). It drops anything that is not a
   public route, a hostname and a known device, a body over 1 KB, a
   signed-in admin, `Sec-GPC` or `DNT`, and a user agent that is empty or
-  names itself automated (`analytics.AUTOMATED_AGENTS`: crawlers, link
+  names itself automated (`analytics.domain.AUTOMATED_AGENTS`: crawlers, link
   unfurlers, headless and driven browsers, monitors, HTTP libraries; #126),
   which is checked before the cap. Caps, in memory and reset at UTC
   midnight: one IP (an IPv6 address counts as its /64) stores at most 100
@@ -1112,7 +1112,7 @@ detail and next models' field sets.
 | `GET /api/public/next` | What's next: `generated_at`, `tonight`, `wanted`, `buy_now`, `preorders`, `later`, `not_on_cartridge`, `comics_this_week` (see below) |
 | `GET /api/public/pick-for-me` | Pick for me on What's next: every size and mood combination's top four, precomputed (see below) |
 | `GET /api/public/comics` | `/shelf/comics`: public series with their runs, the shelf's figures, and `this_week` (the weeks ahead and the undated series under Later); never `issues_skipped`, a price or a store |
-| `GET /api/public/site-stats` | `/stats`: the analytics summary (`backend/analytics_routes.py`) for the last thirty days (`thirty`) and since launch (`all`), reduced for the public: a referrer host is named only when it is on `analytics.PUBLIC_REFERRER_DOMAINS` and has five visitors, every other host folds into `referrers_other`; a private item's page is never listed; no best-day referrer, lists capped at ten; cached for an hour on the cache the admin read shares, `Cache-Control: max-age=300` |
+| `GET /api/public/site-stats` | `/stats`: the analytics summary (`backend/analytics/routes.py`) for the last thirty days (`thirty`) and since launch (`all`), reduced for the public: a referrer host is named only when it is on `analytics.domain.PUBLIC_REFERRER_DOMAINS` and has five visitors, every other host folds into `referrers_other`; a private item's page is never listed; no best-day referrer, lists capped at ten; cached for an hour on the cache the admin read shares, `Cache-Control: max-age=300` |
 | `GET /api/public/submissions/token` | The suggest-a-game form's signed token (`backend/submissions.py`); `Cache-Control: no-store`. Its age is checked on submit, never stored |
 | `POST /api/public/submissions` | A visitor suggests a game: `kind`, `title`, optional `by_name` and `message`, `website` (honeypot), `token`, `request_id`. 202 stored or silently dropped, 422 invalid, 413 over 2 KB, 429 over 5 a day per IP or 50 a day site-wide, 503 on a database error. The IP is stored only as a daily-salted HMAC; nothing submitted is shown publicly |
 

@@ -11,8 +11,8 @@ from httpx2 import ASGITransport, AsyncClient
 from public_support import install_public
 from pydantic import BaseModel
 
-from analytics_routes import AnalyticsDeps, site_stats_router
-from analytics_routes import install as install_analytics
+from analytics.routes import AnalyticsDeps, site_stats_router
+from analytics.routes import install as install_analytics
 from continuing import ContinuingCard
 from core.clocks import OWNER_TZ
 from models import (
@@ -55,7 +55,7 @@ pytestmark = pytest.mark.asyncio
 async def client_for(factory):
     app = FastAPI()
     install_public(app, factory)
-    # The site-stats read is public too, mounted from analytics_routes.
+    # The site-stats read is public too, mounted from analytics.routes.
     app.state.session_factory = factory
     install_analytics(app, AnalyticsDeps(secret="test"))
     app.include_router(site_stats_router)

@@ -15,8 +15,8 @@ from public_support import install_public
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 
-from analytics_routes import AnalyticsDeps, site_stats_router
-from analytics_routes import install as install_analytics
+from analytics.routes import AnalyticsDeps, site_stats_router
+from analytics.routes import install as install_analytics
 from core.middleware.origin_check import add_origin_check
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
 from submissions import TOKEN_SALT, TOKEN_VALUE, SubmissionsDeps
@@ -482,7 +482,7 @@ async def test_empty_optional_fields_are_stored_as_null(sessionmaker_for_test):
 async def test_the_ip_hash_is_the_daily_salted_cap_key_and_ipv6_shares_a_64(
     sessionmaker_for_test,
 ):
-    from analytics import cap_key, daily_salt
+    from analytics.domain import cap_key, daily_salt
 
     clock = Clock()
     async with client_for(sessionmaker_for_test, clock) as client:

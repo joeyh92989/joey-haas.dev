@@ -56,6 +56,6 @@ Three pure ASGI middlewares, moved from the backend root (`errors.py`, `public_c
 
 Session-only routers (`shelf/journal_routes`, `shelf/lists`, `submissions_admin`, `closet.insights_routes`) use `get_session` directly on a module-level `router`; they have no `Deps` and no `install`, and `main.py` includes the router as is.
 
-`submissions.install(app, SubmissionsDeps(secret))` and `analytics_routes.install(app, AnalyticsDeps(secret))` (#1110) follow the same pattern, with `get_deps` reading `app.state.submissions` and `app.state.analytics`. Their handlers open sessions with `get_session` or `get_session_factory(request)`. The analytics `install` includes only the admin router; `site_stats_router` and `track_router` are included by `main.py` where they were.
+`submissions.install(app, SubmissionsDeps(secret))` and `analytics.routes.install(app, AnalyticsDeps(secret))` (#1110) follow the same pattern, with `get_deps` reading `app.state.submissions` and `app.state.analytics`. Their handlers open sessions with `get_session` or `get_session_factory(request)`. The analytics `install` includes only the admin router; `site_stats_router` and `track_router` are included by `main.py` where they were.
 
 `closet.today.routes.install(app, TodayDeps(...))` (#1111, #1113) follows the same pattern: `closet/today/deps.py` holds `get_session` and `get_deps` (which reads `app.state.closet_today` through `state_of`), and every Today route module's router uses them.

@@ -16,8 +16,8 @@ from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
 import submissions_admin
-from analytics_routes import AnalyticsDeps, site_stats_router, track_router
-from analytics_routes import install as install_analytics
+from analytics.routes import AnalyticsDeps, site_stats_router, track_router
+from analytics.routes import install as install_analytics
 from auth import admin_identity, create_auth_router
 from closet import insights_routes as closet_insights_routes
 from closet.fitcheck_routes import create_closet_fitcheck_router

@@ -1,0 +1,28 @@
+# analytics/
+
+First-party page analytics (#1118): the beacon that records a page view, the
+public site-stats read, and the owner's admin read and rollup. No third party,
+no IP or user agent stored; a visitor is a daily-salted hash.
+
+## Modules
+
+| Module | Owns |
+|---|---|
+| `domain.py` | The pure core, no FastAPI or SQLAlchemy: `normalise` (the beacon body), path rules (`_EXACT_PATHS`, `_PATTERNS`, `ITEM_PATH`), automated-agent and referrer allowlists, `daily_salt`, `visitor_hash`, `cap_key`, `client_ip`, `Stat`, `summarise`, `rollup_day`, `range_start` |
+| `routes.py` | `AnalyticsDeps`, `SummaryCache`, `get_deps`, `install`; `POST /api/track` (`track_router`), `GET /api/public/site-stats` (`site_stats_router`), `GET /api/analytics` and `POST /api/analytics/rollup` (admin `router`); the loaders (`load_stats`, `load_summary`, `public_path_filter`) |
+
+`submissions.py` imports the hashing and cap helpers from `domain.py`.
+
+## Rules
+
+- `domain.py` stays pure: no FastAPI, no SQLAlchemy, no I/O. `tests/test_analytics.py` fails if it imports either.
+- `main.py` mounts the beacon (`track_router`) and site-stats (`site_stats_router`) at their original lines in its public block, so the `/openapi.json` path order does not change. `install()` includes the admin router only.
+- The beacon and site-stats routes are unauthenticated and stay so; the admin router keeps `require_admin`. Never add or drop a route dependency in a move.
+- A new public route needs a path in `_EXACT_PATHS` or `_PATTERNS` in `domain.py` (and a reserved slug).
+- No module over 800 lines.
+
+## Tests
+
+`tests/test_analytics.py` (the pure core), `tests/test_analytics_routes.py`
+(the beacon, the admin read, the rollup, site-stats). A test that patches a name
+in the core uses the full path, for example `analytics.domain.json.loads`.

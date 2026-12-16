@@ -225,7 +225,7 @@ class PlaySession(Base):
 
 # --- Analytics (migration 0008) ----------------------------------------------
 #
-# First-party page views from the public beacon (analytics_routes.py). No row
+# First-party page views from the public beacon (analytics/routes.py). No row
 # holds an IP address or a user agent: a visitor is a hash salted per UTC day,
 # so the same person cannot be followed from one day to the next.
 
