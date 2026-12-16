@@ -92,3 +92,18 @@ def test_the_public_revision_listeners_are_registered_on_the_shared_base():
 def test_an_empty_metadata_has_no_public_revision_listeners():
     assert ddl_statements(MetaData(), "after_create") == []
     assert ddl_statements(MetaData(), "after_drop") == []
+
+
+def test_the_moved_names_are_the_same_objects_from_models_and_core():
+    from core import db_base, model_types
+
+    assert models.Base is db_base.Base
+    for name in (
+        "PhysicalFormat",
+        "FormatSource",
+        "ComicShelfFormat",
+        "_enum_column",
+        "_now_column",
+        "_updated_column",
+    ):
+        assert getattr(models, name) is getattr(model_types, name), name
