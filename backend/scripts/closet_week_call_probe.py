@@ -51,7 +51,7 @@ sys.path.insert(0, str(BACKEND / "scripts"))
 import llm  # noqa: E402
 from closet import domain as closet  # noqa: E402
 from closet import rank as closet_rank  # noqa: E402
-from closet.today_routes import JOB_DEADLINE_S  # noqa: E402
+from closet.today.base import JOB_DEADLINE_S  # noqa: E402
 from closet.week import (  # noqa: E402, F401
     WEEK_DAYS,
     WEEK_INSTRUCTIONS,
@@ -77,7 +77,7 @@ TIMEOUT_SECONDS = llm.TIMEOUT
 # off in a chain of three or more.
 FIRST_SHARE_SECONDS = CHAIN_BUDGET_SECONDS / llm.SHARE_SPREAD
 # The nightly plan step's run deadline: every call in it shares this many
-# seconds (closet_today_routes.JOB_DEADLINE_S), a call is skipped with under
+# seconds (closet.today.base.JOB_DEADLINE_S), a call is skipped with under
 # MIN_CALL_SECONDS left, and each call is given only what is left.
 JOB_DEADLINE_SECONDS = float(JOB_DEADLINE_S)
 THINKING_CHOICES = ("MINIMAL", "LOW", "MEDIUM", "HIGH")
@@ -320,8 +320,8 @@ async def build_week(session, start: date, count: int = WEEK_DAYS) -> list[Day]:
     (the week engine's projection). Nothing is stored and no model is called."""
     import weather
     from closet.routes import load_profile, profile_out
-    from closet.today_routes import (
-        WEARS_WINDOW_DAYS,
+    from closet.today.base import WEARS_WINDOW_DAYS
+    from closet.today.reading import (
         declined_today,
         effective,
         feedback_in_force,

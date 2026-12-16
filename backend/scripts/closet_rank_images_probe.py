@@ -101,7 +101,7 @@ async def measure(session, providers: dict, day: date, occasion: str, bike: bool
     from closet import domain as closet
     from closet import rank as closet_rank
     from closet.routes import load_profile, profile_out
-    from closet.today_routes import load_pieces, shortlist_images
+    from closet.today.reading import load_pieces, shortlist_images
 
     profile = profile_out(await load_profile(session))
     pieces, _rows, _photos = await load_pieces(session, day)

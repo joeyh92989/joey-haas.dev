@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from closet.domain import OCCASIONS, SLOT_ORDER, Piece
 from closet.routes import _image_url
-from closet.today_routes import load_pieces
+from closet.today.reading import load_pieces
 from closet.trip import TripDay, TripPlan, day_pool, plan_trip
 from closet.trips_schemas import (
     CheckIn,

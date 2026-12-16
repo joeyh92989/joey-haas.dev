@@ -27,7 +27,8 @@ from closet.looks_routes import create_closet_looks_router
 from closet.review_routes import ReviewDeps
 from closet.review_routes import install as install_closet_review
 from closet.routes import create_closet_router
-from closet.today_routes import create_closet_today_router
+from closet.today.deps import TodayDeps
+from closet.today.routes import install as install_closet_today
 from closet.trips_routes import create_closet_trips_router
 from comics.routes import create_comics_router
 from config import allowed_origins, configure_logging, load_config
@@ -227,13 +228,13 @@ app.include_router(
 )
 # Today: the day's outfit plan, Wore this and the nightly plan. Its own lock
 # for the plan job; one model call per plan, built per call.
-app.include_router(
-    create_closet_today_router(
-        session_factory,
+install_closet_today(
+    app,
+    TodayDeps(
         provider_factory=lambda: build_provider(config, recorder),
         lock=asyncio.Lock(),
         judgement_factory=lambda: build_judgement_provider(config, recorder),
-    )
+    ),
 )
 # Review: the cull's deck, its outcomes, the season turn and the Sunday
 # opinion job. Its own lock for the job; one model call per run.

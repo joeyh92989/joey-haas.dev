@@ -43,7 +43,8 @@ from closet.images import ClosetImageError, make_thumbnail
 from closet.insights_routes import band_for, read_gaps
 from closet.resolver import Colour, Product, resolve
 from closet.routes import _image_url, load_profile, owner_today, profile_out
-from closet.today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
+from closet.today.base import TRANSIENT_ID
+from closet.today.reading import _outfit_out, _transient, load_pieces
 from core.auth import require_admin
 from core.deps import make_get_session
 from db import release_transaction

@@ -71,8 +71,8 @@ from closet.schemas import (
     ReviewOut,
     UndoOut,
 )
-from closet.today_routes import owner_today
 from core.auth import require_admin
+from core.clocks import owner_today
 from core.deps import (
     get_session,
     get_session_factory,
