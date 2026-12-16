@@ -39,7 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from core.auth import require_admin
 from core.deps import make_get_session, require_lock
-from db import release_transaction, scalar_count
+from db import scalar_count
 from models import (
     CatalogueGame,
     CatalogueMatch,
@@ -425,55 +425,67 @@ def create_physical_router(
         async with lock:
             yield
 
-    async def guarded(session, source: str, work):
+    async def guarded(source: str, work):
         """One source's run: committed at the start, finished by `work`, and
         recorded as a failure if `work` raises anything at all.
 
-        Returns (RunOut, run id, work's result or None after a failure). The
-        RunOut is a snapshot taken while the row is fresh: a later source's
-        rollback expires every ORM object in the session, and reading an
-        expired attribute on an async session fails.
+        `work` takes the run's id and opens its own short sessions per phase
+        (no session is open while a store, sheet or IGDB answers). Returns
+        (RunOut, run id, work's result or None after a failure). The RunOut
+        is a snapshot read in a fresh session once the run is finished.
         """
-        run = await start_run(session, source)
-        run_id = run.id
-        await session.commit()
+        async with factory() as session:
+            run = await start_run(session, source)
+            run_id = run.id
+            await session.commit()
         try:
-            result = await work(run)
-            return run_out(run), run_id, result
+            result = await work(run_id)
         except Exception as error:
             logger.exception("%s run failed", source)
-            await session.rollback()
-            run = await session.get(CatalogueRun, run_id)
+            async with factory() as session:
+                run = await session.get_one(CatalogueRun, run_id)
+                await finish_run(
+                    session,
+                    run,
+                    ok=False,
+                    errors=[{"code": "internal", "detail": type(error).__name__}],
+                )
+                await session.commit()
+                return run_out(run), run_id, None
+        async with factory() as session:
+            snapshot = run_out(await session.get_one(CatalogueRun, run_id))
+        return snapshot, run_id, result
+
+    async def finish(run_id, **fields) -> None:
+        """A run finished in its own short write session."""
+        async with factory() as session:
+            run = await session.get_one(CatalogueRun, run_id)
+            await finish_run(session, run, **fields)
+            await session.commit()
+
+    async def record_store(run_id, key: str, products, errors) -> None:
+        """One store walk's rows and errors written as its run, wherever the
+        walk ran: archiving only after a clean run (module docstring)."""
+        async with factory() as session:
+            previous = await previous_rows_seen(session, key)
+            seen = len(products)
+            short = is_short(seen, previous)
+            ok = seen > 0
+            changed, archived = await upsert_listings(
+                session, products, key, archive=ok and not short and not errors
+            )
+            run = await session.get_one(CatalogueRun, run_id)
             await finish_run(
                 session,
                 run,
-                ok=False,
-                errors=[{"code": "internal", "detail": type(error).__name__}],
+                ok=ok,
+                rows_seen=seen,
+                rows_changed=changed,
+                rows_retired=archived,
+                short_run=short,
+                errors=[error.as_entry() for error in errors],
             )
             await session.commit()
-            return run_out(run), run_id, None
-
-    async def record_store(session, run, key: str, products, errors) -> None:
-        """One store walk's rows and errors written as its run, wherever the
-        walk ran: archiving only after a clean run (module docstring)."""
-        previous = await previous_rows_seen(session, key)
-        seen = len(products)
-        short = is_short(seen, previous)
-        ok = seen > 0
-        changed, archived = await upsert_listings(
-            session, products, key, archive=ok and not short and not errors
-        )
-        await finish_run(
-            session,
-            run,
-            ok=ok,
-            rows_seen=seen,
-            rows_changed=changed,
-            rows_retired=archived,
-            short_run=short,
-            errors=[error.as_entry() for error in errors],
-        )
-        await session.commit()
 
     async def release_listed(session) -> None:
         # A Switch 1 title the registry's matcher hid and a store now sells
@@ -487,15 +499,15 @@ def create_physical_router(
             logger.warning("releasing listed Switch 1 ignores failed", exc_info=True)
             await session.rollback()
 
-    async def refresh_store(session, client, throttle, key: str):
+    async def refresh_store(client, throttle, key: str):
         config = STORES[key]
 
-        async def work(run):
+        async def work(run_id):
             robots = await robots_for(config.domain, client, throttle)
             if config.adapter == "shopify":
-                skip = await recently_checked_handles(session, key)
-                # No transaction across the store walk (#942).
-                await release_transaction(session)
+                # The read gets its own session, closed before the walk.
+                async with factory() as session:
+                    skip = await recently_checked_handles(session, key)
                 products, errors = await shopify.list_products(
                     config, client, robots, throttle, html_skip=skip
                 )
@@ -503,63 +515,63 @@ def create_physical_router(
                 products, errors = await woocommerce.list_products(
                     config, client, robots, throttle
                 )
-            await record_store(session, run, key, products, errors)
+            await record_store(run_id, key, products, errors)
 
-        snapshot, _, _ = await guarded(session, key, work)
+        snapshot, _, _ = await guarded(key, work)
         return snapshot
 
-    async def refresh_editions(session, source: str, load) -> tuple:
-        async def work(run):
-            previous = await previous_rows_seen(session, source)
-            # No transaction across the sheet or tracker request (#942).
-            await release_transaction(session)
+    async def refresh_editions(source: str, load) -> tuple:
+        async def work(run_id):
+            async with factory() as session:
+                previous = await previous_rows_seen(session, source)
             try:
                 rows, warnings = await load()
             except PhysicalSourceError as error:
-                await finish_run(session, run, ok=False, errors=[error.as_entry()])
-                await session.commit()
+                await finish(run_id, ok=False, errors=[error.as_entry()])
                 return False
             short = is_short(len(rows), previous)
             ok = len(rows) > 0
-            changed, retired = await upsert_editions(
-                session, rows, source, retire=ok and not short
-            )
-            await finish_run(
-                session,
-                run,
-                ok=ok,
-                rows_seen=len(rows),
-                rows_changed=changed,
-                rows_retired=retired,
-                short_run=short,
-                errors=[_warning_entry(w) for w in warnings]
-                or ([] if ok else [{"code": "empty", "detail": "no rows"}]),
-            )
-            await session.commit()
+            async with factory() as session:
+                changed, retired = await upsert_editions(
+                    session, rows, source, retire=ok and not short
+                )
+                run = await session.get_one(CatalogueRun, run_id)
+                await finish_run(
+                    session,
+                    run,
+                    ok=ok,
+                    rows_seen=len(rows),
+                    rows_changed=changed,
+                    rows_retired=retired,
+                    short_run=short,
+                    errors=[_warning_entry(w) for w in warnings]
+                    or ([] if ok else [{"code": "empty", "detail": "no rows"}]),
+                )
+                await session.commit()
             return ok
 
-        snapshot, run_id, ok = await guarded(session, source, work)
+        snapshot, run_id, ok = await guarded(source, work)
         return snapshot, run_id, bool(ok)
 
-    async def resolve_run(session, limit: int = RESOLVE_LIMIT) -> ResolveResult:
-        async def work(run):
-            outcome = await resolve_batch(session, igdb(), limit)
-            await finish_run(
-                session,
-                run,
+    async def resolve_run(limit: int = RESOLVE_LIMIT) -> ResolveResult:
+        async def work(run_id):
+            outcome = await resolve_batch(factory, igdb(), limit)
+            await finish(
+                run_id,
                 ok=not outcome.errors,
                 rows_seen=outcome.resolved + outcome.pending,
                 rows_changed=outcome.resolved,
                 unresolved_remaining=outcome.unresolved_remaining,
                 errors=outcome.errors,
             )
-            await session.commit()
             return outcome
 
-        snapshot, _, outcome = await guarded(session, "resolve", work)
+        snapshot, _, outcome = await guarded("resolve", work)
         if outcome is None:
+            async with factory() as session:
+                remaining = await count_pending(session)
             outcome = ResolveResult(
-                unresolved_remaining=await count_pending(session),
+                unresolved_remaining=remaining,
                 errors=list(snapshot.errors),
             )
         return outcome
@@ -568,7 +580,6 @@ def create_physical_router(
     async def refresh(
         body: RefreshIn | None = None,
         _lock=Depends(exclusive),
-        session: AsyncSession = Depends(get_session),
     ) -> RefreshOut:
         """Walks the named stores (default all, or all on `adapter`), then one
         resolve batch."""
@@ -586,10 +597,11 @@ def create_physical_router(
         runs = []
         async with http_client_factory() as client:
             for key in keys:
-                runs.append(await refresh_store(session, client, throttle, key))
-        await archive_retired_stores(session, tuple(STORES))
-        await release_listed(session)
-        outcome = await resolve_run(session)
+                runs.append(await refresh_store(client, throttle, key))
+        async with factory() as session:
+            await archive_retired_stores(session, tuple(STORES))
+            await release_listed(session)
+        outcome = await resolve_run()
         return RefreshOut(
             runs=runs,
             unresolved_remaining=outcome.unresolved_remaining,
@@ -614,7 +626,9 @@ def create_physical_router(
         key: str,
         body: IngestIn,
         _lock=Depends(exclusive),
-        session: AsyncSession = Depends(get_session),
+        # Unused, kept: dependencies resolve before the body is validated, so
+        # a database failure still answers 500 ahead of a 422 (test_job_token).
+        _session: AsyncSession = Depends(get_session),
     ) -> RunOut:
         """One Shopify store's walk, read on the nightly runner, recorded as
         that store's run exactly as a walk here would be (record_store).
@@ -627,27 +641,28 @@ def create_physical_router(
         except HTTPException as refused:
             if key not in STORES or STORES[key].adapter != "shopify":
                 raise
-            run = await start_run(session, key)
-            await finish_run(
-                session,
-                run,
-                ok=False,
-                errors=[{"code": "ingest_refused", "detail": refused.detail[:500]}],
-            )
-            await session.commit()
+            async with factory() as session:
+                run = await start_run(session, key)
+                await finish_run(
+                    session,
+                    run,
+                    ok=False,
+                    errors=[{"code": "ingest_refused", "detail": refused.detail[:500]}],
+                )
+                await session.commit()
             raise
 
-        async def work(run):
-            await record_store(session, run, key, products, errors)
+        async def work(run_id):
+            await record_store(run_id, key, products, errors)
 
-        snapshot, _, _ = await guarded(session, key, work)
-        await release_listed(session)
+        snapshot, _, _ = await guarded(key, work)
+        async with factory() as session:
+            await release_listed(session)
         return snapshot
 
     @router.post("/refresh-registry", response_model=RefreshOut)
     async def refresh_registry(
         _lock=Depends(exclusive),
-        session: AsyncSession = Depends(get_session),
     ) -> RefreshOut:
         """The sheet, then the tracker; one resolve batch; then the sync."""
         throttle = HostThrottle()
@@ -667,33 +682,32 @@ def create_physical_router(
                 ), []
 
             sheet_out, sheet_id, sheet_ok = await refresh_editions(
-                session, "nscollectors", load_sheet
+                "nscollectors", load_sheet
             )
-            tracker_out, _, _ = await refresh_editions(
-                session, "switch2tracker", load_tracker
-            )
-        outcome = await resolve_run(session)
+            tracker_out, _, _ = await refresh_editions("switch2tracker", load_tracker)
+        outcome = await resolve_run()
         if sheet_ok:
-            # Re-read by id: an earlier rollback may have expired the row.
-            try:
-                synced = await sync_items(session)
-                sheet_run = await session.get(CatalogueRun, sheet_id)
-                if sheet_run is None:
-                    raise RuntimeError("the sheet's catalogue run is gone")
-                sheet_run.items_synced = synced
-                await session.commit()
-            except Exception as error:
-                logger.exception("registry sync failed")
-                await session.rollback()
-                sheet_run = await session.get(CatalogueRun, sheet_id)
-                if sheet_run is None:
-                    raise
-                sheet_run.errors = [
-                    *(sheet_run.errors or []),
-                    {"code": "sync_failed", "detail": type(error).__name__},
-                ]
-                await session.commit()
-            sheet_out = run_out(sheet_run)
+            # One session for the sync; re-read by id after a rollback.
+            async with factory() as session:
+                try:
+                    synced = await sync_items(session)
+                    sheet_run = await session.get(CatalogueRun, sheet_id)
+                    if sheet_run is None:
+                        raise RuntimeError("the sheet's catalogue run is gone")
+                    sheet_run.items_synced = synced
+                    await session.commit()
+                except Exception as error:
+                    logger.exception("registry sync failed")
+                    await session.rollback()
+                    sheet_run = await session.get(CatalogueRun, sheet_id)
+                    if sheet_run is None:
+                        raise
+                    sheet_run.errors = [
+                        *(sheet_run.errors or []),
+                        {"code": "sync_failed", "detail": type(error).__name__},
+                    ]
+                    await session.commit()
+                sheet_out = run_out(sheet_run)
         return RefreshOut(
             runs=[sheet_out, tracker_out],
             unresolved_remaining=outcome.unresolved_remaining,
@@ -703,7 +717,6 @@ def create_physical_router(
     async def refresh_platform(
         platform_id: int = Query(...),
         _lock=Depends(exclusive),
-        session: AsyncSession = Depends(get_session),
     ) -> RunOut:
         """The N64 ingest; Switch 1 and everything else are 422."""
         if platform_id not in INGESTED_PLATFORMS:
@@ -711,58 +724,61 @@ def create_physical_router(
                 status_code=422,
                 detail="Only the Nintendo 64 (platform 4) is ingested from IGDB",
             )
-        previous = await previous_rows_seen(session, "igdb_platform")
+        async with factory() as session:
+            previous = await previous_rows_seen(session, "igdb_platform")
 
-        async def work(run):
-            outcome = await ingest_platform(
-                session, igdb(), platform_id, previous=previous
-            )
-            errors = list(outcome.errors)
-            if previous is None and outcome.rows:
-                errors.append(
-                    {
-                        "code": "info",
-                        "detail": f"{outcome.with_cover} of {outcome.rows} "
-                        "with a cover",
-                    }
+        async def work(run_id):
+            # ingest_platform keeps its body: one session for the whole job.
+            async with factory() as session:
+                outcome = await ingest_platform(
+                    session, igdb(), platform_id, previous=previous
                 )
-            await finish_run(
-                session,
-                run,
-                ok=outcome.rows > 0 and not outcome.errors,
-                rows_seen=outcome.rows,
-                rows_changed=outcome.changed,
-                rows_retired=outcome.retired,
-                short_run=outcome.short,
-                errors=errors,
-            )
-            await session.commit()
+                errors = list(outcome.errors)
+                if previous is None and outcome.rows:
+                    errors.append(
+                        {
+                            "code": "info",
+                            "detail": f"{outcome.with_cover} of {outcome.rows} "
+                            "with a cover",
+                        }
+                    )
+                run = await session.get_one(CatalogueRun, run_id)
+                await finish_run(
+                    session,
+                    run,
+                    ok=outcome.rows > 0 and not outcome.errors,
+                    rows_seen=outcome.rows,
+                    rows_changed=outcome.changed,
+                    rows_retired=outcome.retired,
+                    short_run=outcome.short,
+                    errors=errors,
+                )
+                await session.commit()
 
-        snapshot, _, _ = await guarded(session, "igdb_platform", work)
+        snapshot, _, _ = await guarded("igdb_platform", work)
         return snapshot
 
     @router.post("/refresh-switch1", response_model=RunOut)
     async def refresh_switch1(
         _lock=Depends(exclusive),
-        session: AsyncSession = Depends(get_session),
     ) -> RunOut:
         """The Switch 1 registry: the sheet, bulk-matched to IGDB's Switch
         list by name, then snapshots for what matched. IGDB is still never a
         physical source for Switch 1: refresh-platform refuses 130."""
-        previous = await previous_rows_seen(session, switch1_sheet.SOURCE)
+        async with factory() as session:
+            previous = await previous_rows_seen(session, switch1_sheet.SOURCE)
         throttle = HostThrottle()
         async with http_client_factory() as client:
 
-            async def work(run):
+            async def work(run_id):
                 try:
                     rows, warnings = await switch1_sheet.list_editions(
                         client, sheets_key, throttle
                     )
                 except PhysicalSourceError as error:
-                    await finish_run(session, run, ok=False, errors=[error.as_entry()])
-                    await session.commit()
+                    await finish(run_id, ok=False, errors=[error.as_entry()])
                     return
-                outcome = await ingest_switch1(session, igdb(), rows, previous=previous)
+                outcome = await ingest_switch1(factory, igdb(), rows, previous=previous)
                 errors = [_warning_entry(w) for w in warnings] + outcome.errors
                 if not outcome.fatal:
                     errors.append(
@@ -775,20 +791,22 @@ def create_physical_router(
                         if outcome.rows
                         else {"code": "empty", "detail": "no rows"}
                     )
-                await finish_run(
-                    session,
-                    run,
-                    ok=outcome.rows > 0 and not outcome.fatal,
-                    rows_seen=outcome.rows,
-                    rows_changed=outcome.changed,
-                    rows_retired=outcome.retired,
-                    unresolved_remaining=await count_pending(session),
-                    short_run=outcome.short,
-                    errors=errors,
-                )
-                await session.commit()
+                async with factory() as session:
+                    run = await session.get_one(CatalogueRun, run_id)
+                    await finish_run(
+                        session,
+                        run,
+                        ok=outcome.rows > 0 and not outcome.fatal,
+                        rows_seen=outcome.rows,
+                        rows_changed=outcome.changed,
+                        rows_retired=outcome.retired,
+                        unresolved_remaining=await count_pending(session),
+                        short_run=outcome.short,
+                        errors=errors,
+                    )
+                    await session.commit()
 
-            snapshot, _, _ = await guarded(session, switch1_sheet.SOURCE, work)
+            snapshot, _, _ = await guarded(switch1_sheet.SOURCE, work)
         return snapshot
 
     @router.post("/resolve", response_model=ResolveOut)
@@ -796,10 +814,9 @@ def create_physical_router(
         # Capped: each key is one or two IGDB queries inside this request.
         limit: int = Query(RESOLVE_LIMIT, ge=1, le=200),
         _lock=Depends(exclusive),
-        session: AsyncSession = Depends(get_session),
     ) -> ResolveOut:
         """One resolve batch; the page loops this until nothing remains."""
-        outcome = await resolve_run(session, limit)
+        outcome = await resolve_run(limit)
         return ResolveOut(
             resolved=outcome.resolved,
             pending=outcome.pending,

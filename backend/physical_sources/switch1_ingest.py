@@ -22,7 +22,9 @@ decision onto them, as it does for the Switch 2 registry. That is why
 propagate protects igdb_platform rows (ids straight from IGDB) and not
 these.
 
-Nothing commits; the route owns the transaction.
+ingest_switch1 takes the session factory and commits its own short sessions
+(a write phase for the editions and decisions, then one for the game fill and
+link): no session is open while IGDB answers (#1116).
 """
 
 from __future__ import annotations
@@ -227,7 +229,7 @@ def _title_list_error(error: SourceError) -> dict:
 
 
 async def ingest_switch1(
-    session, igdb, rows: list[EditionRow], *, previous: int | None = None
+    factory, igdb, rows: list[EditionRow], *, previous: int | None = None
 ) -> Switch1Result:
     """The sheet's editions, matched and linked.
 
@@ -251,27 +253,30 @@ async def ingest_switch1(
 
     result.rows = len(rows)
     result.short = is_short(len(rows), previous)
-    result.changed, result.retired = await upsert_editions(
-        session, rows, SOURCE, retire=bool(rows) and not result.short
-    )
-    matched, result.unmatched, result.left_to_resolve = await record_matches(
-        session, rows, title_rows
-    )
+    async with factory() as session:
+        result.changed, result.retired = await upsert_editions(
+            session, rows, SOURCE, retire=bool(rows) and not result.short
+        )
+        matched, result.unmatched, result.left_to_resolve = await record_matches(
+            session, rows, title_rows
+        )
+        await session.commit()
     result.matched = len(matched)
     # The write phase is committed before the IGDB game fetches, so no
-    # transaction waits on them (#942); fill_games commits again per batch.
-    await session.commit()
-    try:
-        result.games_fetched = await fill_games(session, igdb, sorted(set(matched)))
-    except SourceRateLimited:
-        result.errors.append(
-            {
-                "code": "igdb_rate_limited",
-                "detail": "IGDB rate limit filling games; Resolve fills the rest",
-            }
-        )
-    except SourceError as error:
-        result.errors.append(_http_error("IGDB game fetch", error))
-    # Links every decided key whose game row exists, these among them.
-    await propagate(session)
+    # transaction waits on them; fill_games commits again per batch.
+    async with factory() as session:
+        try:
+            result.games_fetched = await fill_games(session, igdb, sorted(set(matched)))
+        except SourceRateLimited:
+            result.errors.append(
+                {
+                    "code": "igdb_rate_limited",
+                    "detail": "IGDB rate limit filling games; Resolve fills the rest",
+                }
+            )
+        except SourceError as error:
+            result.errors.append(_http_error("IGDB game fetch", error))
+        # Links every decided key whose game row exists, these among them.
+        await propagate(session)
+        await session.commit()
     return result

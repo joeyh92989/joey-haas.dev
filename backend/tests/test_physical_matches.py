@@ -38,8 +38,8 @@ async def _seed_pending(factory):
             archive=True,
         )
         found = [SourceResult(str(i), f"Star Fox {i}", 2026) for i in (1, 2, 3, 4)]
-        await resolve_batch(session, FakeIgdb({"Star Fox": found}))
         await session.commit()
+    await resolve_batch(factory, FakeIgdb({"Star Fox": found}))
 
 
 async def test_needs_match_lists_pending_and_platformless_keys(sessionmaker_for_test):
@@ -99,7 +99,8 @@ async def test_a_pending_key_carried_only_by_an_archived_listing_is_not_listed(
             session, [listing("star fox", "7")], "super_rare", archive=True
         )
         found = [SourceResult(str(i), f"Star Fox {i}", 2026) for i in (1, 2, 3, 4)]
-        await resolve_batch(session, FakeIgdb({"star fox": found}))
+        await session.commit()
+        await resolve_batch(sessionmaker_for_test, FakeIgdb({"star fox": found}))
         await upsert_listings(session, [], "super_rare", archive=True)
         await session.commit()
         (match,) = await session.scalars(select(CatalogueMatch))
