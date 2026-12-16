@@ -33,7 +33,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import (
-    DeclarativeBase,
     Mapped,
     Session,
     defer,
@@ -42,13 +41,16 @@ from sqlalchemy.orm import (
 )
 
 import item_slugs
+from core.db_base import Base as Base
+from core.model_types import ComicShelfFormat as ComicShelfFormat
+from core.model_types import FormatSource as FormatSource
+from core.model_types import PhysicalFormat as PhysicalFormat
+from core.model_types import _enum_column as _enum_column
+from core.model_types import _now_column as _now_column
+from core.model_types import _updated_column as _updated_column
 
 if TYPE_CHECKING:
     from items import PlaythroughOut
-
-
-class Base(DeclarativeBase):
-    """Declarative base for all models."""
 
 
 class ItemType(str, enum.Enum):
@@ -93,37 +95,6 @@ class OwnedFormat(str, enum.Enum):
     NONE = "none"
 
 
-class PhysicalFormat(str, enum.Enum):
-    """What a physical copy actually is.
-
-    GAME_CARD is every full-game cartridge (Switch, Switch 2, N64). A Game-Key
-    Card is a cartridge holding only a download key, and a code in a box is a
-    printed code: neither holds the game, which is the whole reason this is
-    recorded. NULL means unknown or not physical and is never defaulted.
-    """
-
-    GAME_CARD = "game_card"
-    GAME_KEY_CARD = "game_key_card"
-    CODE_IN_BOX = "code_in_box"
-    DISC = "disc"
-
-
-class FormatSource(str, enum.Enum):
-    """How physical_format was decided; derived server-side, never accepted.
-
-    The full set ships with migration 0003 so the physical catalogue (E7c)
-    does not have to alter the type. E7b writes only CART_ID and MANUAL.
-    """
-
-    CART_ID = "cart_id"
-    PHOTO = "photo"
-    REGISTRY = "registry"
-    STORE_TEXT = "store_text"
-    STORE_POLICY = "store_policy"
-    PLATFORM_POLICY = "platform_policy"
-    MANUAL = "manual"
-
-
 class Completeness(str, enum.Enum):
     """How complete a cartridge-era copy is: collector vocabulary, not price."""
 
@@ -131,27 +102,6 @@ class Completeness(str, enum.Enum):
     BOXED = "boxed"
     CIB = "cib"
     SEALED = "sealed"
-
-
-class ComicShelfFormat(str, enum.Enum):
-    """How a comic run sits on the shelf (migration 0010)."""
-
-    SINGLES = "singles"
-    TRADES = "trades"
-    OMNIBUS = "omnibus"
-
-
-def _enum_column(
-    enum_class: type[enum.Enum],
-    name: str,
-    nullable: bool = True,
-    primary_key: bool = False,
-):
-    return mapped_column(
-        Enum(enum_class, name=name, values_callable=lambda e: [m.value for m in e]),
-        nullable=nullable,
-        primary_key=primary_key,
-    )
 
 
 class MovieDiscFormat(str, enum.Enum):
@@ -588,12 +538,6 @@ class MatchDecision(str, enum.Enum):
     PENDING = "pending"
 
 
-def _now_column():
-    return mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
-
-
 class CatalogueGame(Base):
     """One IGDB game the catalogue knows: the only place its IGDB data lives.
 
@@ -1024,15 +968,6 @@ def _garment_fk(**kwargs):
         ForeignKey("garments.id", ondelete="CASCADE"),
         nullable=False,
         **kwargs,
-    )
-
-
-def _updated_column():
-    return mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        server_default=func.now(),
-        onupdate=func.now(),
     )
 
 

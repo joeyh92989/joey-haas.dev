@@ -74,7 +74,8 @@ flowchart LR
   dependencies as arguments, so tests build small apps around one router.
 - Domain logic lives in plain modules the routes call (`comics.py`, `closet.py`,
   `picker.py`, `formats.py`, `taste.py`, ...). Most are pure functions.
-- `models.py` holds every SQLAlchemy model; `migrations/` is Alembic.
+- `models.py` holds every SQLAlchemy model; `migrations/` is Alembic. `Base` and the shared column
+  helpers and enums live in `core/db_base.py` and `core/model_types.py`; `models.py` re-exports them.
 - Subpackage READMEs: [core/](core/README.md), [intake/](intake/README.md),
   [sources/](sources/README.md), [physical_sources/](physical_sources/README.md),
   [migrations/](migrations/README.md), [scripts/](scripts/README.md).
