@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: 0
 issue: 1116
 epic: 961
 kind: refactor
@@ -60,7 +61,7 @@ unchanged body in one `async with factory()` inside `work`, so their behaviour i
 Where a split changes what shares a transaction, and why it is safe:
 
 1. `fetch_pending` commits itself (the route used to); `entries_json` reads in a later short session. Same writes, and the old pending read was already a separate transaction from the write.
-2. `resolve_batch`: each key's decision commits at once. The last one used to ride the first commit of `fill_games`; no reader depends on the difference.
+2. `resolve_batch`: each key's decision commits at once. The last decision used to ride `fill_games`' first commit when there were games to fetch, otherwise the route's `finish_run` commit together with `propagate`; no reader depends on the difference.
 3. `propagate` commits before `finish_run` (resolve and Switch 1). `propagate` is idempotent and re-covers every decided match, so a failure between them only means the run is marked failed and the next run repeats it.
 4. A raise inside a phase rolls back that phase's session; the old shared-session rollback undid the same uncommitted work, and everything earlier was already committed.
 5. `fill_games` writes and `propagate` share one session and one commit; before, the last `fill_games` batch waited for the later commit.
@@ -96,6 +97,13 @@ guard message.
   job, the guard test fails; restore; never committed).
 - `/openapi.json` bytes and the 211-route fingerprint identical before and after; `compare_metadata` `[]`.
 - Backend suite, `test_migrations.py`, ruff and pyright in CI.
+
+## Review
+
+Opus whole-branch review: no Critical or Important findings. Minor findings fixed (the success snapshot in `guarded`
+moved out of the failure handler; the atomicity note 2 and the `catalogue.py` docstring reworded); Opus re-review of the
+`guarded` change: OK. Known gap, out of scope: `refresh_platform` keeps `ingest_platform` in one session across IGDB
+calls, as before; a follow-up story.
 
 ## Second opinion
 

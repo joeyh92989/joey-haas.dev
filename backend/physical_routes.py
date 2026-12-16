@@ -440,12 +440,6 @@ def create_physical_router(
             await session.commit()
         try:
             result = await work(run_id)
-            async with factory() as session:
-                return (
-                    run_out(await session.get_one(CatalogueRun, run_id)),
-                    run_id,
-                    result,
-                )
         except Exception as error:
             logger.exception("%s run failed", source)
             async with factory() as session:
@@ -458,6 +452,9 @@ def create_physical_router(
                 )
                 await session.commit()
                 return run_out(run), run_id, None
+        async with factory() as session:
+            snapshot = run_out(await session.get_one(CatalogueRun, run_id))
+        return snapshot, run_id, result
 
     async def finish(run_id, **fields) -> None:
         """A run finished in its own short write session."""

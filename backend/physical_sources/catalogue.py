@@ -1,7 +1,7 @@
 """The catalogue's persistence: runs, editions and listings (migration 0005).
 
 The database layer; nothing here parses a source. Nothing commits either:
-the route owns the transaction, so one refresh either lands or does not.
+callers own the transaction (the jobs commit per phase, so a refresh may land in steps).
 
 Rows are never deleted. An edition absent from a successful, non-short run
 of its source is retired, and a listing unseen by one is archived; either
