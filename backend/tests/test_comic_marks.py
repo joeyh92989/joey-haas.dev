@@ -1,12 +1,13 @@
-"""comics.sync_marks: the one writer of the marks on comic_issues."""
+"""comics.store.sync_marks: the one writer of the marks on comic_issues."""
 
 from datetime import date
 
 import pytest
 from sqlalchemy import select
 
-from comics.domain import mark_plan, sync_marks
+from comics.domain import mark_plan
 from comics.issues import upsert_issues
+from comics.store import sync_marks
 from models import ComicIssue, Item, ItemStatus, ItemType, OwnedFormat
 from sources.comicvine import CvIssue
 

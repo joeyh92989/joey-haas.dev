@@ -656,7 +656,7 @@ async def test_stub_rows_draw_held_books_as_blanks_and_nothing_else(
     not synced. A held stub is a numbered blank on the wall (5c); a skipped
     stub, and every other page, changes nothing; no body carries `skipped`."""
 
-    from comics.domain import sync_marks
+    from comics.store import sync_marks
 
     item_id = await _seed(sessionmaker_for_test, numbers=(1, 2, 3), mirror=True)
     wall = f"/api/public/items/{item_id}/issues"

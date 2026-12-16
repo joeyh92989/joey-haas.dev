@@ -39,16 +39,12 @@ from comics.domain import (
     expand,
     format_ranges,
     held_ranges,
-    load_holds,
-    load_holds_many,
     owned_set,
     parse_ranges,
     plan_mark_range,
     pull_weeks,
     read_to_of,
-    run_for_items,
     series_from_row,
-    sync_marks,
     volume_counts,
     volume_reads,
 )
@@ -82,6 +78,7 @@ from comics.schemas import (
     VolumeStateOut,
     WallOut,
 )
+from comics.store import load_holds, load_holds_many, run_for_items, sync_marks
 from core.auth import require_admin
 from core.deps import make_get_session, require_lock
 from core.item_helpers import _apply_detail, _copy_fields, _http_error_for

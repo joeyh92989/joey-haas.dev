@@ -4,7 +4,8 @@ The comics domain, moved out of the flat `backend/` layout (#1106, epic #988). A
 
 | Module | Role |
 |---|---|
-| `domain.py` | Pure rules: the range parser, marks, pull weeks, title kinds. Held to the purity guard and pyright strict. |
+| `domain.py` | Pure rules: the range parser, marks, pull weeks, title kinds. Truly pure: no SQLAlchemy and no models import. Held to the purity guard and pyright strict. |
+| `store.py` | The async queries and writes: `load_holds`, `load_holds_many`, `sync_marks`, `issues_read_many`, `read_numbers_many`, `run_for_items`. Imports the rules from `domain.py`; not under the purity guard. |
 | `contents.py` | Pure parser for a volume's contents text. Held to the purity guard. |
 | `models.py` | `ComicIssue`, `ComicVolume`, `ComicVolumeCollect`. `models.py` re-exports them, so Alembic and old imports still work. |
 | `issues.py` | Comic Vine issue sync for followed series. |
