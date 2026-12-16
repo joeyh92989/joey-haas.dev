@@ -73,6 +73,31 @@ describe('reads', () => {
   })
 })
 
+describe('trip ids', () => {
+  const ODD = 'a/b?c#d'
+  const ENC = 'a%2Fb%3Fc%23d'
+
+  it('are URI-encoded in every path', async () => {
+    const calls = stub(reply(200, {}))
+    await get(ODD)
+    await pool(ODD, '2026-12-20', 'top')
+    await update(ODD, {})
+    await remove(ODD)
+    await plan(ODD)
+    await setSwap(ODD, '2026-12-20', 'top', null)
+    await setChecked(ODD, 'g', true)
+    expect(calls.map((c) => c.url)).toEqual([
+      `/api/closet/trips/${ENC}`,
+      `/api/closet/trips/${ENC}/pool?day=2026-12-20&slot=top`,
+      `/api/closet/trips/${ENC}`,
+      `/api/closet/trips/${ENC}`,
+      `/api/closet/trips/${ENC}/plan`,
+      `/api/closet/trips/${ENC}/swaps`,
+      `/api/closet/trips/${ENC}/checked`,
+    ])
+  })
+})
+
 describe('writes', () => {
   it('create POSTs the fields and returns the trip', async () => {
     const calls = stub(reply(201, { id: ID, name: 'Trip' }))
@@ -105,8 +130,34 @@ describe('writes', () => {
     })
   })
 
-  it('leaves out a detail that is not a string', async () => {
+  it('turns a validation list into a readable detail', async () => {
+    stub(
+      reply(422, {
+        detail: [
+          {
+            loc: ['body', 'name'],
+            msg: 'String should have at least 1 character',
+          },
+          { loc: ['body', 'days'], msg: 'Field required' },
+        ],
+      }),
+    )
+    expect(await create({})).toEqual({
+      ok: false,
+      status: 422,
+      detail: 'name: String should have at least 1 character',
+    })
+  })
+
+  it('uses the message alone when the item has no field', async () => {
+    stub(reply(422, { detail: [{ msg: 'Bad body' }] }))
+    expect((await create({})).detail).toBe('Bad body')
+  })
+
+  it('leaves out a detail it cannot read', async () => {
     stub(reply(422, { detail: [{ loc: ['body'] }] }))
+    expect(await create({})).toEqual({ ok: false, status: 422 })
+    stub(reply(422, { detail: { nope: 1 } }))
     expect(await create({})).toEqual({ ok: false, status: 422 })
   })
 

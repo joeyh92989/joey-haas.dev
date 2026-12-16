@@ -197,6 +197,19 @@ describe('AdminClosetTripForm (new)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/session ended/i)
   })
 
+  it('puts the session-ended line beside the form actions', async () => {
+    const user = userEvent.setup()
+    stub({ POST: () => json({}, 401) })
+    renderAt('/admin/closet/trips/new')
+    await user.type(screen.getByLabelText(copy.name), 'Test trip')
+    await user.click(screen.getByRole('button', { name: copy.create }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.closest('form')).not.toBeNull()
+    expect(alert.nextElementSibling).toBe(
+      screen.getByTestId('trip-form-actions'),
+    )
+  })
+
   it('has no Delete button', () => {
     stub({})
     renderAt('/admin/closet/trips/new')

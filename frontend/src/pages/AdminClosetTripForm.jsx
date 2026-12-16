@@ -315,7 +315,6 @@ export default function AdminClosetTripForm() {
   return (
     <section className="grid gap-4">
       <AdminPageHeader title={title} />
-      <LoadState ended={ended} />
       <form
         className={`grid max-w-[45rem] gap-4 ${closetCard} p-4`}
         onSubmit={save}
@@ -392,7 +391,11 @@ export default function AdminClosetTripForm() {
             {message}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-2">
+        <LoadState ended={ended} />
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-testid="trip-form-actions"
+        >
           <button type="submit" className={btn('primary')} disabled={saving}>
             {saving ? copy.saving : editing ? copy.save : copy.create}
           </button>
