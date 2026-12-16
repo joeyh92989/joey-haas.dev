@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithAdminClient } from '../../testing/renderWithAdminClient.jsx'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
@@ -50,7 +51,7 @@ function sitting(entries, kind = 'comic') {
 function step(entries, props = {}) {
   const onNext = vi.fn()
   const onEntry = vi.fn()
-  render(
+  renderWithAdminClient(
     <MemoryRouter>
       <CheckStep
         sitting={sitting(entries, props.kind)}

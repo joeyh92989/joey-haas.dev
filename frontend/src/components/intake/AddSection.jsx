@@ -8,6 +8,7 @@ import { linkIntake } from '../../content/linkIntake.js'
 import { seedIntake } from '../../content/seedIntake.js'
 import { discardAsk } from '../../content/shelfDelete.js'
 import { apiFetch, errorMessage } from '../../lib/api.js'
+import { refreshGarments } from '../../lib/closetLaundry.js'
 import {
   addPath,
   fieldPayload,
@@ -230,6 +231,8 @@ export default function AddSection({ area, onAdded, children }) {
     }
     setSittings((old) => old.filter((s) => s.id !== sitting.id))
     void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
+    // A closet sitting's untagged pieces go with it.
+    if (area === 'closet') await refreshGarments(queryClient)
     return true
   }
 
@@ -508,6 +511,7 @@ export default function AddSection({ area, onAdded, children }) {
       onAdded?.()
       if (body.added)
         await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
+      if (body.added && area === 'closet') await refreshGarments(queryClient)
       // The Closet types one piece after another, so a finished add leaves
       // its bar empty and focused, but only when it added: a duplicate keeps
       // the text so it can be corrected. The Collection keeps the results for

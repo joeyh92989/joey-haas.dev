@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import HistoryEditorSheet from '../components/HistoryEditorSheet.jsx'
@@ -30,6 +31,7 @@ import {
   longDate,
 } from '../lib/closet.js'
 import { DAY, WEEKDAY_SHORT, ownerDay } from '../lib/formatDate.js'
+import { ADMIN_KEYS, readQuery } from '../lib/adminQueries.js'
 import { useLiveRead } from '../lib/useLiveRead.js'
 
 const copy = adminCopy.closetHistory
@@ -71,7 +73,7 @@ export default function AdminClosetHistory() {
     () => loadHistory({ limit: HISTORY_PAGE }),
     [HISTORY_PAGE],
   )
-  const closetRead = useLiveRead('/api/closet/garments')
+  const closetRead = useQuery(readQuery(ADMIN_KEYS.closetGarments))
   const [more, setMore] = useState({ days: [], loading: false, failed: false })
   const [editor, setEditor] = useState({
     open: false,

@@ -1,9 +1,12 @@
 import '@testing-library/jest-dom'
-import { render, screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import AdminCloset from './AdminCloset.jsx'
 import AdminGarment from './AdminGarment.jsx'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
 
 const GARMENT = {
   id: 'g1',
@@ -38,7 +41,27 @@ function json(body, status = 200) {
   return { ok: status < 300, status, json: async () => body }
 }
 
-function stubApi(handlers) {
+/**
+ * The page reads its piece out of the shared closet list, so a test that
+ * serves `GET /api/closet/garments/g1` (the piece) is answered by the list
+ * `{garments: [piece]}` at the list's path.
+ */
+function listed(handlers) {
+  const out = { ...handlers }
+  for (const [key, handler] of Object.entries(handlers)) {
+    if (key === 'GET /api/closet/garments/g1')
+      out['GET /api/closet/garments'] = async (options) => {
+        const response = await handler(options)
+        return response.ok
+          ? json({ garments: [await response.json()] })
+          : response
+      }
+  }
+  return out
+}
+
+function stubApi(rawHandlers) {
+  const handlers = listed(rawHandlers)
   const calls = []
   vi.stubGlobal(
     'fetch',
@@ -61,7 +84,7 @@ function stubApi(handlers) {
 }
 
 function renderAt(path) {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/admin/closet/:id" element={<AdminGarment />} />
@@ -175,7 +198,7 @@ describe('AdminGarment', () => {
   })
 
   it('says so for an unknown id', async () => {
-    stubApi({})
+    stubApi({ 'GET /api/closet/garments': () => json({ garments: [] }) })
     renderAt('/admin/closet/nope')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No garment has this id.',
@@ -589,6 +612,109 @@ describe('AdminGarment', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Only a piece in the closet has laundry',
       )
+    })
+  })
+  describe('the shared garments read (#1081)', () => {
+    const LISTED = { ...GARMENT, name: 'Navy oxford', status: 'active' }
+
+    it('reads the closet list once, never the single piece, and reads it again after a save', async () => {
+      const calls = stubApi({
+        'GET /api/closet/garments/g1': () => json(LISTED),
+        'PATCH /api/closet/garments/g1': (options) =>
+          json({ ...LISTED, ...JSON.parse(options.body) }),
+      })
+      const { client } = renderAt('/admin/closet/g1')
+      await userEvent.type(await screen.findByLabelText('Name'), ' two')
+      client.setQueryData(ADMIN_KEYS.closetCounts, { flagged: 0, untagged: 0 })
+      const reads = () =>
+        calls.filter((c) => c.method === 'GET' && c.path.endsWith('/garments'))
+      expect(reads()).toHaveLength(1)
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await screen.findByText(/^Saved ·/)
+      // Awaited: the list was read again before the page was done saving.
+      expect(reads()).toHaveLength(2)
+      expect(client.getQueryState(ADMIN_KEYS.closetCounts).isInvalidated).toBe(
+        true,
+      )
+      expect(
+        calls.some(
+          (c) => c.method === 'GET' && c.path === '/api/closet/garments/g1',
+        ),
+      ).toBe(false)
+    })
+
+    it('says the load failed on a 500, not that the id is unknown', async () => {
+      stubApi({ 'GET /api/closet/garments': () => json({}, 500) })
+      renderAt('/admin/closet/g1')
+      const alert = await screen.findByRole('alert')
+      expect(alert).not.toHaveTextContent('No garment has this id')
+    })
+
+    it('a delete is gone from the Closet on return', async () => {
+      let rows = [LISTED, { ...LISTED, id: 'g2', name: 'Grey chinos' }]
+      const calls = stubApi({
+        'GET /api/closet/garments': () =>
+          json({
+            garments: rows,
+            counts: {
+              total: rows.length,
+              in_hamper: 0,
+              untagged: 0,
+              active: rows.length,
+              packed: 0,
+              listed: 0,
+              gone: 0,
+            },
+            temperature_flags: [],
+          }),
+        'DELETE /api/closet/garments/g1': () => {
+          rows = rows.filter((g) => g.id !== 'g1')
+          return { ok: true, status: 204 }
+        },
+      })
+      renderWithAdminClient(
+        <MemoryRouter initialEntries={['/admin/closet']}>
+          <Routes>
+            <Route path="/admin/closet/:id" element={<AdminGarment />} />
+            <Route path="/admin/closet" element={<AdminCloset />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      await userEvent.click(
+        await screen.findByRole('link', { name: /Navy oxford/ }),
+      )
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Delete' }),
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Delete for good' }),
+      )
+      expect(
+        await screen.findByRole('link', { name: /Grey chinos/ }),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Navy oxford')).not.toBeInTheDocument()
+      expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1)
+    })
+
+    it('keeps the toggle working: it flips at once and the list is read again', async () => {
+      const calls = stubApi({
+        'GET /api/closet/garments/g1': () => json(LISTED),
+        'POST /api/closet/garments/g1/hamper': () =>
+          json({
+            ...LISTED,
+            in_hamper_since: '2026-12-09T15:00:00Z',
+            in_hamper: true,
+          }),
+      })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Needs wash' })
+      await userEvent.click(toggle)
+      await waitFor(() =>
+        expect(toggle).toHaveAttribute('aria-pressed', 'true'),
+      )
+      expect(
+        calls.filter((c) => c.method === 'GET' && c.path.endsWith('/garments')),
+      ).toHaveLength(2)
     })
   })
 })

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { apiFetch, errorMessage } from '../../lib/api.js'
 import { entryCover, entryTitle, WRITTEN_STATES } from '../../lib/intake.js'
 import { bookRows, parseBookRows } from '../../lib/comics.js'
@@ -115,6 +116,7 @@ export default function DetailsStep({
   target,
   headingRef,
 }) {
+  const queryClient = useQueryClient()
   const [drafts, setDrafts] = useState({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -197,7 +199,12 @@ export default function DetailsStep({
   }
 
   /** Take a title out of the sitting: it is not written, nor listed again. */
-  const remove = (entry) => removeEntry(entry, { onEntry, onError: setError })
+  const remove = (entry) =>
+    removeEntry(entry, {
+      onEntry,
+      onError: setError,
+      client: queryClient,
+    })
 
   function saveField(entry, key) {
     const value = drafts[entry.id]?.[key]

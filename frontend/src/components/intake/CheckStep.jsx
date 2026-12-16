@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { apiFetch, errorMessage } from '../../lib/api.js'
 import { comicIntake } from '../../content/comicIntake.js'
 import { useSeedImages } from '../../lib/useSeedImages.js'
@@ -120,6 +121,7 @@ export default function CheckStep({
   refusals = {},
   onEntryEdited = () => {},
 }) {
+  const queryClient = useQueryClient()
   const [skipped, setSkipped] = useState(() => new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -265,7 +267,11 @@ export default function CheckStep({
   /** Take a title out of the sitting: it is never shown again nor written. */
   async function remove(entry) {
     setBusy(true)
-    await removeEntry(entry, { onEntry, onError: setError })
+    await removeEntry(entry, {
+      onEntry,
+      onError: setError,
+      client: queryClient,
+    })
     setBusy(false)
   }
 

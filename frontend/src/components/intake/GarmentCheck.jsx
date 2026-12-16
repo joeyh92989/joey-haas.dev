@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import ConfirmDelete from '../ConfirmDelete.jsx'
 import LoadState from '../LoadState.jsx'
 import {
   removeGarmentRequest,
   removePhotoRequest,
 } from '../../lib/intakeRemove.js'
+import { ADMIN_KEYS, readQuery } from '../../lib/adminQueries.js'
 import { apiFetch, errorMessage } from '../../lib/api.js'
+import { refreshGarments } from '../../lib/closetLaundry.js'
 import { imageUrl, tagResult } from '../../lib/closet.js'
 import {
   fieldPayload,
@@ -24,6 +27,9 @@ import {
   INTAKE_GARMENT_OTHERS,
   INTAKE_GARMENT_PHOTO,
 } from '../intakeClasses.js'
+
+/** The list's pieces by id (a stable function, so `select` keeps its result). */
+const byId = (body) => Object.fromEntries(body.garments.map((g) => [g.id, g]))
 
 const NO_ANSWER = 'The server did not answer; try again.'
 
@@ -51,9 +57,18 @@ function formValues(fields, garment) {
  * @param {(entryId: string) => void} props.onRemoved An entry's garment was deleted.
  */
 export default function GarmentCheck({ sitting, kind, onRemoved }) {
-  const [garments, setGarments] = useState(null)
-  const [failed, setFailed] = useState(false)
-  const [tries, setTries] = useState(0)
+  const queryClient = useQueryClient()
+  const read = useQuery({
+    ...readQuery(ADMIN_KEYS.closetGarments),
+    select: byId,
+  })
+  // What a write here answered with, over the list's copy of the piece.
+  const [replaced, setReplaced] = useState({})
+  const garments = useMemo(
+    () => (read.data ? { ...read.data, ...replaced } : null),
+    [read.data, replaced],
+  )
+  const failed = read.isError
   const [skipped, setSkipped] = useState(() => new Set())
   // Removed here at once, whether or not the page has caught up yet.
   const [removed, setRemoved] = useState(() => new Set())
@@ -62,28 +77,7 @@ export default function GarmentCheck({ sitting, kind, onRemoved }) {
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
 
-  useEffect(() => {
-    let live = true
-    apiFetch('/api/closet/garments')
-      .then(async (response) => {
-        if (!response.ok) throw new Error('load')
-        const body = await response.json()
-        if (live) {
-          setGarments(Object.fromEntries(body.garments.map((g) => [g.id, g])))
-        }
-      })
-      .catch(() => {
-        if (live) setFailed(true)
-      })
-    return () => {
-      live = false
-    }
-  }, [tries])
-
-  function retry() {
-    setFailed(false)
-    setTries((count) => count + 1)
-  }
+  const retry = () => read.refetch()
 
   const pieces = useMemo(
     () =>
@@ -115,7 +109,7 @@ export default function GarmentCheck({ sitting, kind, onRemoved }) {
     : {}
 
   function replace(garment) {
-    setGarments((old) => ({ ...old, [garment.id]: garment }))
+    setReplaced((old) => ({ ...old, [garment.id]: garment }))
   }
 
   async function run(work) {
@@ -123,6 +117,7 @@ export default function GarmentCheck({ sitting, kind, onRemoved }) {
     setError(null)
     try {
       await work()
+      await refreshGarments(queryClient)
     } catch {
       setError(NO_ANSWER)
     } finally {

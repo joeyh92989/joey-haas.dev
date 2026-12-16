@@ -1,4 +1,5 @@
 import { apiFetch, errorMessage } from './api.js'
+import { refreshGarments } from './closetLaundry.js'
 
 /**
  * Whether an entry was removed from its sitting: `ignored` with no
@@ -68,9 +69,11 @@ const removing = new Set()
  * @param {(entry: object) => void} handlers.onEntry The entry, now removed.
  * @param {(message: string|null) => void} handlers.onError Called with null
  *   when a removal starts, then with the words if it fails.
+ * @param {import('@tanstack/react-query').QueryClient} [handlers.client]
+ *   The admin query client: a deleted garment leaves the cached closet list.
  * @returns {Promise<void>}
  */
-export async function removeEntry(entry, { onEntry, onError }) {
+export async function removeEntry(entry, { onEntry, onError, client }) {
   if (removing.has(entry.id)) return
   removing.add(entry.id)
   onError(null)
@@ -83,6 +86,7 @@ export async function removeEntry(entry, { onEntry, onError }) {
       onError(await errorMessage(response, { ownConflicts: true }))
       return
     }
+    if (garmentOnly && client) await refreshGarments(client)
     onEntry(
       garmentOnly
         ? { ...entry, state: 'ignored', payload: withoutNotes(entry.payload) }

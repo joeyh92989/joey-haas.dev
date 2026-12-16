@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { apiFetch, errorMessage } from '../../lib/api.js'
+import { refreshGarments } from '../../lib/closetLaundry.js'
 import { PHOTO_ACCEPT } from '../../lib/closet.js'
 import { takeFiles } from '../../lib/intakeHandoff.js'
 import {
@@ -111,6 +113,7 @@ export default function ShootStep({
   onPhotoRemoved = () => {},
   headingRef,
 }) {
+  const queryClient = useQueryClient()
   const closet = sitting.area === 'closet'
   const [uploads, setUploads] = useState([])
   const [searching, setSearching] = useState(false)
@@ -230,12 +233,20 @@ export default function ShootStep({
   const removePhoto = (photo) =>
     removal(
       () => removePhotoRequest(sitting.id, photo.id),
-      () => onPhotoRemoved(photo.id),
+      async () => {
+        // A closet photo takes its untagged piece along: the list moves.
+        await refreshGarments(queryClient)
+        onPhotoRemoved(photo.id)
+      },
     )
 
   async function removeTitle(entry) {
     setRemoving(true)
-    await removeEntry(entry, { onEntry, onError: setError })
+    await removeEntry(entry, {
+      onEntry,
+      onError: setError,
+      client: queryClient,
+    })
     if (alive.current) setRemoving(false)
   }
 
