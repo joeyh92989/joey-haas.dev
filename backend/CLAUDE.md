@@ -37,6 +37,8 @@ A router that needs nothing but the session (`journal_routes.py`, `shelf_lists.p
 
 `submissions.py` (`SubmissionsDeps`, #1110) and `analytics_routes.py` (`AnalyticsDeps`) follow the `Deps` pattern. Their per-app state (the daily caps, the token signer, the recent request ids, the shared `SummaryCache`, the rollup lock) lives on the `Deps` instance, so two apps in one process do not share it. `submissions.install(app, deps)` includes the public router. `analytics_routes.install(app, deps)` includes the admin router only; `site_stats_router` and `track_router` read the same deps and `main.py` includes them in its public block, which keeps the `/openapi.json` path order. `main.py` keeps `summary_cache = analytics_deps.cache` for `items.py`'s `on_visibility_change`.
 
+`closet_today_routes.py` (`TodayDeps`, #1111) is lifted to module level: `TodayDeps` holds `provider_factory`, `judgement_factory`, the job `lock`, `today`, and `wore_locks` / `wore_users` per instance (plus a bridge-only `factory`), with a module `router`, `get_deps`, `install` and `get_session`; `make_plan` is a module function that takes deps. `create_closet_today_router` stays as a bridge: it builds a `TodayDeps`, binds it to `request.state` through a wrapper router, and exposes `make_plan`, `make_week`, `follow_on`, `plan_reserved`, `body_day`, `names_inactive`, `read_row`, `week_facts` and `facts_from`, so tests need no edits. Story 15 deletes it and moves the tests to `install`. Review lift PRs with `git diff -w`.
+
 ## Item slugs (readable URLs, #479)
 
 `items.slug` (migration `0029`, nullable, partial unique index `ux_items_slug`) is the
