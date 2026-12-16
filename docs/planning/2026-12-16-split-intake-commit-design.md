@@ -44,6 +44,14 @@ Before the split, `tests/test_intake_commit_order.py` pins the statement sequenc
 
 Harness from the #1102-#1110 stories, run on the final head against `origin/main` (47781847): `/openapi.json`, the fingerprint and the DDL dump byte for byte; `compare_metadata` `[]`, else stop. The transaction guard (`tests/transaction_guard_support.py`) covers intake's `release_transaction` sites in `routes.py`, `isbn_route.py` and `link_import.py`, none of which move; `test_transaction_guard.py` and the `test_no_transaction_across_slow_calls*` suites stay green. Targeted tests locally; the full suite is CI's.
 
+## Layout as built
+
+`types.py` 179, `rows.py` 260, `comics.py` 370, `single.py` 214, `sitting.py` 580, `__init__.py` 81 lines; all under 800. Proof on head c792ba4a: `/openapi.json`, the 211-route fingerprint and the DDL byte-identical to `origin/main` (47781847); `compare_metadata` `[]`.
+
+## Review
+
+Opus whole-branch review (HEAD c792ba4a): no Critical, no Important. Three Minor, left as is: a stale `intake/commit.py` in the commit route's docstring (it feeds OpenAPI, so changing it would change `/openapi.json`), a doc table repeated in two READMEs, and a comprehension variable named like a parameter (moved unchanged).
+
 ## Out of scope
 
 The other Backend arch stories; closet files.
