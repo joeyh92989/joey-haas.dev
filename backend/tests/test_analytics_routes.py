@@ -1,4 +1,4 @@
-"""The beacon, the admin read and the rollup (analytics_routes.py)."""
+"""The beacon, the admin read and the rollup (analytics/routes.py)."""
 
 import asyncio
 import json
@@ -12,14 +12,14 @@ from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 
-from analytics import MAX_BODY_BYTES
-from analytics_routes import (
+from analytics.domain import MAX_BODY_BYTES
+from analytics.routes import (
     AnalyticsDeps,
     SummaryCache,
     site_stats_router,
     track_router,
 )
-from analytics_routes import install as install_analytics
+from analytics.routes import install as install_analytics
 from core.middleware.origin_check import add_origin_check
 from models import DailyStat, Item, ItemStatus, ItemType, PageView
 from request_body import read_capped

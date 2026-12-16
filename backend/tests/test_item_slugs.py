@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 import item_slugs
-from analytics_routes import public_path_filter
+from analytics.routes import public_path_filter
 from models import Item, ItemStatus, ItemType
 from tests.test_items_bulk import _item
 from tests.test_items_bulk import client_for as items_client

@@ -37,7 +37,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from analytics import cap_key, client_ip, daily_salt, is_automated
+from analytics.domain import cap_key, client_ip, daily_salt, is_automated
 from core.deps import get_session_factory, state_of
 from daily_cap import DailyCap
 from db import rowcount
