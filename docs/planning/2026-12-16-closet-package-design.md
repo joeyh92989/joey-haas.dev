@@ -42,7 +42,7 @@ Harness from the #1102-#1106 stories: `/openapi.json`, the 211-route unauthentic
 
 ## Review
 
-Opus whole-branch review: pending.
+Opus whole-branch review: no Critical. One Important (the D4 test walker no longer caught `from closet.review_routes import X`) fixed in a test-only commit; three Minor addressed (stale docstring, README wording, logger-name change noted in the PR). OpenAPI: the component keys of three same-named classes (`SwapIn` x2, `DecisionIn`) follow the module path (`closet_today_routes__SwapIn` -> `closet__today_routes__SwapIn`, likewise the review and trips ones); the document is otherwise identical and nothing references the keys.
 
 ## Second opinion
 
