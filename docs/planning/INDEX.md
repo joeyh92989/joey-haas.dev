@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-16 | [Backend arch: lift closet_today_routes.py behind a bridge (#1111)](2026-12-16-closet-today-bridge-design.md) | design | active | #1111 | #961 |
 | 2026-12-14 | [Closet: backfill and undo a past wear (#833, epic #808)](2026-12-14-closet-wore-backfill-plan.md) | plan | active | #833 | #808 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
@@ -165,6 +164,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-16 | [Backend arch: pure ASGI middleware (#1105)](2026-12-16-asgi-middleware-design.md) | design | done | #1105 | #961 |
+| 2026-12-16 | [Backend arch: lift closet_today_routes.py behind a bridge (#1111)](2026-12-16-closet-today-bridge-design.md) | design | done | #1111 | #961 |
 | 2026-12-16 | [Backend arch: DI for submissions and analytics (#1110)](2026-12-16-di-submissions-analytics-design.md) | design | done | #1110 | #961 |
 | 2026-12-16 | [Backend arch: long jobs take a session factory (#1116)](2026-12-16-jobs-session-factory-design.md) | design | done | #1116 | #961 |
 | 2026-12-16 | [Public cache: no Set-Cookie on public responses (#1175)](2026-12-16-public-cache-cookie-design.md) | design | done | #1175 | #961 |

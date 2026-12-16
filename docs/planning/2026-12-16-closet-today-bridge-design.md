@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1111
 epic: 961
 kind: refactor
 mode: auto
+pr: 1184
 ---
 
 # Backend arch: lift closet_today_routes.py behind a bridge (#1111)
