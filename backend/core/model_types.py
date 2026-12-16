@@ -1,4 +1,4 @@
-"""Column helpers and enums that more than one model uses.
+"""Column helpers and enums that more than one module uses.
 
 A leaf module: SQLAlchemy and the standard library only, so a model that
 moves out of `models.py` can import it without a cycle.

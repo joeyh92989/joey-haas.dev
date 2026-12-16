@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: 1169
 issue: 1102
 epic: 961
 kind: refactor
@@ -54,3 +55,17 @@ by the story; they stay in `models.py`).
 2. `core/README.md` (two more rows, and the leaf rule); `backend/README.md` and `backend/CLAUDE.md` mentions of
    `models.Base` / `_enum_column` where they describe where things live.
 3. Run the proofs above.
+
+## Verification
+
+Full backend suite 5481 passed, 13 skipped; ruff and pyright clean. Before and after byte-identical: `/openapi.json`
+(docs enabled, migrated scratch database, 348,366 bytes), the unauthenticated status of all 211 method/path pairs
+(187 x 401; the one 500 is `/auth/callback` reaching Google, blocked by the harness, same before and after), and
+the compiled DDL and enum types (42 tables, 32 enums). `compare_metadata` against a migrated scratch database
+returned `[]`: no migration. `test_migrations.py` green.
+
+## Review
+
+Opus whole-branch review: no Critical, no Important. Minor: "enums two tables share" wording (accepted, reworded),
+long README line (left). Second opinion: not run (Gemini weekly budget 9%; the story touches no auth, secrets,
+migrations, public data or infra).
