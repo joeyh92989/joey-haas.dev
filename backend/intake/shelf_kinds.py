@@ -1,7 +1,7 @@
 """The shelf's built-in kinds: game, movie, comic and board game.
 
 Each writes an ordinary `items` row through the same path as `/bulk`
-(intake/commit.py): the chosen match's metadata, the entry's own fields,
+(intake/commit/): the chosen match's metadata, the entry's own fields,
 the item type, and a physical copy.
 """
 

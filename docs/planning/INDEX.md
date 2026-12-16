@@ -208,6 +208,7 @@
 | 2026-12-16 | [Backend arch: comics package move (#1106)](2026-12-16-comics-package-design.md) | design | done | #1106 | #988 |
 | 2026-12-16 | [Backend arch: comics store split and volume-slot allocator (#1108)](2026-12-16-comics-store-design.md) | design | done | #1108 | #988 |
 | 2026-12-16 | [Backend arch: lift and split `items.py` into `shelf/` (#1115)](2026-12-16-shelf-package-design.md) | design | done | #1115 | #988 |
+| 2026-12-16 | [Backend arch: split `intake/commit.py` (#1119)](2026-12-16-split-intake-commit-design.md) | design | done | #1119 | #988 |
 
 ### No epic
 

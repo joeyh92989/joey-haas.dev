@@ -3,7 +3,7 @@
 A sitting is a server-side draft: every photo, entry and step lives in
 Postgres, so the phone that shot the shelf and the laptop that checks it
 see the same thing (AC 3). Nothing here reaches the collection; committing
-does (`intake/commit.py`).
+does (`intake/commit/`).
 """
 
 from __future__ import annotations

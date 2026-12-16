@@ -226,7 +226,7 @@ and the entries read from them or typed in.
   of zero or less returns `waiting` and changes nothing; a model error
   marks only that photo `failed` (Retry requeues it). A photo removed while it was being read is dropped with its read (`idle`, no error). Closet sittings read
   nothing here: their garments are tagged by the Closet's tag queue.
-- `commit.py` — `commit_sitting()`, behind `POST /api/intake/sittings/{id}/commit`
+- `commit/` — the package (#1119; modules in `commit/README.md`, the names re-exported from `intake.commit`): `commit_sitting()`, behind `POST /api/intake/sittings/{id}/commit`
   (spec D8). Shelf entries become items through `shelf.commit.commit_items`, the
   same create path as `/bulk`, so the rows are the photo importer's: write
   rules, duplicates skipped, playthroughs seeded, private, in INSERTs of at
@@ -315,6 +315,15 @@ and the entries read from them or typed in.
   read-next, add entry, PATCH entry) carries it as `on_shelf: {item_id,
   title, cover_url, owned, owned_text, released, ongoing}`, else null, so
   Check can say what an entry adds before it is written.
+
+| `commit/` module | Holds |
+|---|---|
+| `types.py` | state sets (`S`, `WRITTEN`, `KEPT`, `WAITING_PHOTOS`), the messages, `SittingGone`, `NothingToAdd`, `PhotosStillWaiting`, `Refusal`, `SeriesGrew`, `SittingCommit` |
+| `rows.py` | `shelf_row`, the validation refusals, `_shelf_item`, `_typed_garment`, seed garments (`is_seed`, `SeedGarment`) |
+| `comics.py` | the comic series and loose-book planners, `_write_volumes`, `series_on_shelf_for`, `comic_adds_for` |
+| `single.py` | `SingleAdd`, `commit_one` (the add bar) |
+| `sitting.py` | `commit_sitting` as a driver over phase functions (load and count, classify, plan series, write, clean up) |
+| `__init__.py` | the commit spec (module docstring) and the re-exports |
 
 - `search.py` — `search_area()`, behind `GET /api/intake/search?area=&query=`
   (spec D5), the add bar's search. One query goes to the source of every
