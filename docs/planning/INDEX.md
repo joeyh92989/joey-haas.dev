@@ -33,6 +33,7 @@
 | 0009 | [A read-only page gets its own GET; a redo re-queues in place](../adr/0009-a-read-only-page-gets-its-own-get-a-redo-re-queues-in-place.md) | accepted |
 | 0010 | [A what-if is the picker with a given weather read and no store](../adr/0010-a-what-if-is-the-picker-with-a-given-weather-read-and-no.md) | accepted |
 | 0011 | [Public route chunks are checked for admin class modules after every build](../adr/0011-public-route-chunks-are-checked-for-admin-class-modules.md) | accepted |
+| 0012 | [DI convention: session_factory on app.state, a Deps dataclass only for extras, install(app, deps)](../adr/0012-di-convention-session-factory-on-app-state-deps-only-for.md) | accepted |
 
 ## By epic
 

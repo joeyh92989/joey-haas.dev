@@ -1,5 +1,8 @@
 # Learnings
 
+### 2026-12-16 · decision · DI convention: session_factory on app.state, a Deps dataclass only for extras, install(app, deps)
+→ docs/adr/0012-di-convention-session-factory-on-app-state-deps-only-for.md
+
 ### 2026-12-14 · lesson · Many agents at once share one GitHub GraphQL limit and one CI queue
 Seven agents polling `gh pr checks` and one `gh project item-list` per status change hit the 5,000-point GraphQL limit within an hour, and a rate-limited `gh issue view` returned an empty body that an edit then wrote back over the issue. Poll with `gh pr checks <pr> --watch --interval 180`, cache Project item ids instead of listing the Project per change, and never edit an issue from a read that came back empty. Nineteen CI runs in flight at once queued every job; dispatch the next lane when CI and `uptime` both have room, not just the machine.
 docs/planning/2026-12-13-nonfeature-sweep-design.md

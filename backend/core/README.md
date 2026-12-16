@@ -48,3 +48,7 @@ Three pure ASGI middlewares, moved from the backend root (`errors.py`, `public_c
 - `public_cache` buffers a 200 only (to hash the body); a non-200 is streamed message by message. Any message other than `http.response.start` and `http.response.body` (pathsend, trailers) flushes what is held and stops buffering.
 - Header names are compared lowercased, and duplicate headers (two `Set-Cookie`) are kept in order.
 - The loggers are now `core.middleware.errors` and `core.middleware.origin_check` (they were `errors` and `origin_check`).
+
+## deps.py state_of (#1107)
+
+`state_of(request, name, installer)` is the one helper that reads `request.app.state`. It returns the named attribute, and when it is missing it raises a `RuntimeError` that names the `installer` call to make. `get_session_factory` uses it for `session_factory`, and `closet_review_routes.install(app, deps)` sets the `closet_review` attribute that its `get_deps` reads the same way.
