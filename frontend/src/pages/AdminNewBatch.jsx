@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useOutletContext,
-  useParams,
-} from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import LoadState from '../components/LoadState.jsx'
 import { FILE_PICK } from '../components/closetClasses.js'
@@ -41,7 +37,7 @@ export default function AdminNewBatch() {
   const { kind: segment } = useParams()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const context = useOutletContext() ?? {}
+  const queryClient = useQueryClient()
   const area = areaOfPath(pathname)
   const [kinds, setKinds] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -101,7 +97,7 @@ export default function AdminNewBatch() {
       }
       const created = await response.json()
       stashFiles(created.id, accepted)
-      context.refreshIntakeCounts?.()
+      void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
       navigate(`${addPath(area)}/${created.id}`, { replace: true })
     } catch {
       setError('The server did not answer; try again.')

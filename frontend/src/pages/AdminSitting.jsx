@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  useLocation,
-  useNavigate,
-  useOutletContext,
-  useParams,
-} from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import CheckStep from '../components/intake/CheckStep.jsx'
 import DetailsStep from '../components/intake/DetailsStep.jsx'
@@ -55,7 +52,7 @@ function AdminSitting() {
   const { sittingId } = useParams()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const context = useOutletContext() ?? {}
+  const queryClient = useQueryClient()
   const area = areaOfPath(pathname)
   const [sitting, setSitting] = useState(null)
   const [kinds, setKinds] = useState(null)
@@ -142,7 +139,7 @@ function AdminSitting() {
       ...old,
       entries: old.entries.map((e) => (e.id === entry.id ? entry : e)),
     }))
-    context.refreshIntakeCounts?.()
+    void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
   }
 
   /** Clothes · Check removed a piece: its entry, and its photo with it. */
@@ -164,7 +161,7 @@ function AdminSitting() {
       photos: old.photos.filter((photo) => photo.id !== photoId),
       entries: old.entries.filter((entry) => entry.photo_id !== photoId),
     }))
-    context.refreshIntakeCounts?.()
+    void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
   }
 
   async function commit() {
@@ -204,7 +201,7 @@ function AdminSitting() {
         return
       }
       setAnswer(await response.json())
-      context.refreshIntakeCounts?.()
+      void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
       goTo('done')
     } catch {
       setCommitError('The server did not answer; try again.')

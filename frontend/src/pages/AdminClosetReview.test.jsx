@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { CountsProbe, serveCounts } from '../testing/countsProbe.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { LOAD_ERROR } from '../content/status.js'
 import { deckStat } from '../components/ReviewDeck.jsx'
 import { btn } from '../components/closetClasses.js'
@@ -116,17 +119,14 @@ function reads(...bodies) {
   return () => bodies[Math.min(index++, bodies.length - 1)]
 }
 
-function renderPage(setClosetReview = vi.fn()) {
-  render(
+function renderPage() {
+  renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/closet/review']}>
       <Routes>
-        <Route element={<Outlet context={{ setClosetReview }} />}>
-          <Route path="/admin/closet/review" element={<AdminClosetReview />} />
-        </Route>
+        <Route path="/admin/closet/review" element={<AdminClosetReview />} />
       </Routes>
     </MemoryRouter>,
   )
-  return setClosetReview
 }
 
 const deck = () => screen.getByRole('region', { name: 'Flagged pieces' })
@@ -161,7 +161,7 @@ describe('AdminClosetReview', () => {
 
   it('shows the banner, the tiles and the first card of the deck', async () => {
     stub({ 'GET /api/closet/review': review() })
-    const setClosetReview = renderPage()
+    renderPage()
     expect(
       await screen.findByRole('heading', { name: 'never worn' }),
     ).toBeInTheDocument()
@@ -181,7 +181,6 @@ describe('AdminClosetReview', () => {
     expect(
       within(deck()).getByText('Worn 0× in 12 months · added Jun 1 · size M'),
     ).toBeInTheDocument()
-    expect(setClosetReview).toHaveBeenCalledWith(3)
   })
 
   it('lists every flag as a sentence, the opinion last with its word', async () => {
@@ -260,6 +259,45 @@ describe('AdminClosetReview', () => {
       ).toHaveFocus(),
     )
     expect(within(deck()).getByText('2 of 3 flagged')).toBeInTheDocument()
+  })
+
+  it('has the Closet badge follow a decision the page reads back (#1080)', async () => {
+    const user = userEvent.setup()
+    let flagged = 3
+    stub({
+      'GET /api/closet/review': () =>
+        review({ tiles: { ...review().tiles, flagged } }),
+      'POST /api/closet/garments/g1/decision': () => {
+        flagged = 2
+        return { undo: 'u1', id: 'g1', status: 'active' }
+      },
+    })
+    serveCounts({ '/api/closet/counts': () => ({ flagged, untagged: 0 }) })
+    renderWithAdminClient(
+      <MemoryRouter initialEntries={['/admin/closet/review']}>
+        <Routes>
+          <Route
+            element={
+              <CountsProbe
+                queryKey={ADMIN_KEYS.closetCounts}
+                pick={(body) => body.flagged}
+                label="Review badge"
+              />
+            }
+          >
+            <Route
+              path="/admin/closet/review"
+              element={<AdminClosetReview />}
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    const badge = await screen.findByLabelText('Review badge')
+    await waitFor(() => expect(badge).toHaveTextContent('3'))
+    await screen.findByRole('heading', { name: 'never worn' })
+    await user.click(outcome('Keep'))
+    await waitFor(() => expect(badge).toHaveTextContent('2'))
   })
 
   it('packs away with the month prefilled from the season window', async () => {

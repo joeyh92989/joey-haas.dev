@@ -172,7 +172,7 @@ only while its item is public. Admin routes stay keyed by id.
 - **The Closet badge is the review count** (`tiles.flagged`), loaded by
   `AdminLayout` on sign-in and again on the way into `/admin/closet*`
   (a nightly opinion or a season turn changes it), and kept current by the
-  Review page through `setClosetReview`; Home's Closet card shows To review
+  Review page invalidating the matching query key; Home's Closet card shows To review
   and Untagged.
 - **A garment can be a real product (epic #392).** `garments.color_name` is
   the store's own wording, verbatim; `primary_color` stays the plain colour

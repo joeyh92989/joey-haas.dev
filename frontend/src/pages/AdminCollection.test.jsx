@@ -1,21 +1,17 @@
 import '@testing-library/jest-dom'
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   MemoryRouter,
-  Outlet,
   Route,
   Routes,
   useLocation,
   useNavigate,
 } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { CountsProbe } from '../testing/countsProbe.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 import { spine } from '../content/spine.js'
 import { localToday } from '../lib/statusMoves.js'
@@ -68,7 +64,8 @@ function stubApi({ items = ITEMS, onWrite } = {}) {
   const mock = vi.fn(async (url, options = {}) => {
     const method = options.method ?? 'GET'
     if (method === 'GET' && String(url).endsWith('/api/items')) {
-      return { ok: true, status: 200, json: async () => items }
+      // A copy, so a cache that compares by value sees a grown list as new.
+      return { ok: true, status: 200, json: async () => [...items] }
     }
     if (String(url).endsWith('/api/items/delete-preview')) {
       const { ids } = JSON.parse(options.body)
@@ -94,7 +91,7 @@ function stubApi({ items = ITEMS, onWrite } = {}) {
 }
 
 function renderPage() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter>
       <AdminCollection />
     </MemoryRouter>,
@@ -136,7 +133,7 @@ describe('AdminCollection arriving from the pull list', () => {
 
   it('prefills the form once and drops the prefill from history', async () => {
     stubApi()
-    render(
+    renderWithAdminClient(
       <MemoryRouter
         initialEntries={[
           {
@@ -162,7 +159,7 @@ describe('AdminCollection arriving from the pull list', () => {
 
   it('links a saved comic to the Comics page, where it shows', async () => {
     stubApi()
-    render(
+    renderWithAdminClient(
       <MemoryRouter
         initialEntries={[
           {
@@ -193,7 +190,7 @@ describe('AdminCollection arriving from the pull list', () => {
 
   it('has no collected-book rows on a comic: books are volumes', async () => {
     stubApi()
-    render(
+    renderWithAdminClient(
       <MemoryRouter
         initialEntries={[
           {
@@ -227,7 +224,7 @@ describe('AdminCollection arriving from the pull list', () => {
         </button>
       )
     }
-    render(
+    renderWithAdminClient(
       <MemoryRouter initialEntries={['/admin/collection']}>
         <AdminCollection />
         <Go />
@@ -1400,7 +1397,7 @@ describe('AdminCollection delete, bulk delete and redo', () => {
   }
 
   function renderWithLocation() {
-    return render(
+    return renderWithAdminClient(
       <MemoryRouter>
         <AdminCollection />
         <Where />
@@ -1738,18 +1735,9 @@ describe('AdminCollection add form feedback (#489)', () => {
     expect(writeCalls(mock)).toHaveLength(0)
   })
 
-  it('confirms an add with a link to the new item, clears the form, and refreshes the sidebar count', async () => {
+  it('confirms an add with a link to the new item and clears the form', async () => {
     stubApi({ onWrite: created('new-1') })
-    const refreshItems = vi.fn()
-    render(
-      <MemoryRouter initialEntries={['/admin/shelf/games']}>
-        <Routes>
-          <Route element={<Outlet context={{ refreshItems }} />}>
-            <Route path="/admin/shelf/games" element={<AdminCollection />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>,
-    )
+    renderPage()
     await openForm()
     await userEvent.type(screen.getByLabelText('Title'), 'Metroid')
     await userEvent.selectOptions(
@@ -1765,7 +1753,54 @@ describe('AdminCollection add form feedback (#489)', () => {
     ).toHaveAttribute('href', '/admin/collection/new-1')
     expect(screen.getByLabelText('Title')).toHaveValue('')
     expect(screen.getByLabelText('Owned format')).toHaveValue('')
-    await waitFor(() => expect(refreshItems).toHaveBeenCalled())
+  })
+
+  it('has the rows a layout shows follow an add (#1080)', async () => {
+    const rows = [...ITEMS]
+    stubApi({
+      items: rows,
+      onWrite: (url, options) => {
+        if (!String(url).endsWith('/api/items') || options.method !== 'POST')
+          return null
+        rows.push({ ...ITEMS[0], id: 'new-1', title: 'Metroid' })
+        return { ok: true, status: 201, json: async () => ({ id: 'new-1' }) }
+      },
+    })
+    renderWithAdminClient(
+      <MemoryRouter initialEntries={['/admin/shelf/games']}>
+        <Routes>
+          <Route
+            element={
+              <CountsProbe
+                queryKey={ADMIN_KEYS.items}
+                pick={(body) => body.length}
+                label="Rows"
+              />
+            }
+          >
+            <Route path="/admin/shelf/games" element={<AdminCollection />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() =>
+      expect(screen.getByLabelText('Rows')).toHaveTextContent(
+        String(ITEMS.length),
+      ),
+    )
+    await openForm()
+    await userEvent.type(screen.getByLabelText('Title'), 'Metroid')
+    await userEvent.selectOptions(
+      screen.getByLabelText('Owned format'),
+      'physical',
+    )
+    await userEvent.click(screen.getByRole('button', { name: /^add$/i }))
+    await screen.findByText(/Saved “Metroid”/)
+    await waitFor(() =>
+      expect(screen.getByLabelText('Rows')).toHaveTextContent(
+        String(ITEMS.length + 1),
+      ),
+    )
   })
 })
 

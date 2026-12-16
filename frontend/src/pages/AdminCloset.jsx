@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useOutletContext } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { useLocation } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import FilterChips from '../components/FilterChips.jsx'
@@ -106,9 +108,8 @@ function queued(garment) {
  * The grid/list choice is kept per browser under `shelf.admin.closet.view`.
  */
 export default function AdminCloset() {
-  const context = useOutletContext() ?? {}
   const location = useLocation()
-  const setClosetUntagged = context.setClosetUntagged
+  const queryClient = useQueryClient()
   const [closet, setCloset] = useState(null)
   const [error, setError] = useState(null)
   const [slow, setSlow] = useState(false)
@@ -159,10 +160,17 @@ export default function AdminCloset() {
     }
   }, [])
 
-  // Hand the layout the untagged figure this page read; its cached counts take it.
+  // The garments just read may disagree with the badge's cached counts (a
+  // tagged batch, a laundry run): then have the counts read again. Equal or
+  // not cached yet (the layout's own read is on its way) asks for nothing, so
+  // a plain visit costs no second request. This page reads no counts key
+  // through a query, so the invalidation cannot retrigger it.
   useEffect(() => {
-    if (closet && setClosetUntagged) setClosetUntagged(closet.counts.untagged)
-  }, [closet, setClosetUntagged])
+    if (!closet) return
+    const cached = queryClient.getQueryData(ADMIN_KEYS.closetCounts)
+    if (cached && cached.untagged !== closet.counts.untagged)
+      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.closetCounts })
+  }, [closet, queryClient])
 
   const garments = useMemo(() => closet?.garments ?? [], [closet])
   const counts = useMemo(() => chipCounts(garments), [garments])

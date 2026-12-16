@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { CountsProbe, serveCounts } from '../testing/countsProbe.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { axeViolations } from '../lib/axe.test-util.js'
 import { entry, fakeIntakeApi, KINDS, photo } from '../lib/intake.test-util.js'
 import AdminAdd from './AdminAdd.jsx'
@@ -17,7 +20,7 @@ function NewBatch() {
 }
 
 function renderAt(path = '/admin/collection/add') {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/admin/collection/add" element={<AdminAdd />} />
@@ -114,6 +117,41 @@ describe('AdminAdd', () => {
     await waitFor(() =>
       expect(screen.getByText('Nothing unfinished')).toBeInTheDocument(),
     )
+    expect(api.calls('DELETE', /\/sittings\/s1$/)).toHaveLength(1)
+  })
+
+  it('has the Add badge follow a discard (#1080)', async () => {
+    const api = fakeIntakeApi({ sittings: [LONGBOX] })
+    let unfinished = 1
+    serveCounts({
+      '/api/intake/counts': () => ({ shelf: unfinished, closet: 0 }),
+    })
+    renderWithAdminClient(
+      <MemoryRouter initialEntries={['/admin/collection/add']}>
+        <Routes>
+          <Route
+            element={
+              <CountsProbe
+                queryKey={ADMIN_KEYS.intakeCounts}
+                pick={(body) => body.shelf}
+                label="Add badge"
+              />
+            }
+          >
+            <Route path="/admin/collection/add" element={<AdminAdd />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    const badge = await screen.findByLabelText('Add badge')
+    await waitFor(() => expect(badge).toHaveTextContent('1'))
+    const row = await screen.findByRole('listitem')
+    await userEvent.click(
+      within(row).getByRole('button', { name: 'Discard Longbox 1' }),
+    )
+    unfinished = 0
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, discard' }))
+    await waitFor(() => expect(badge).toHaveTextContent('0'))
     expect(api.calls('DELETE', /\/sittings\/s1$/)).toHaveLength(1)
   })
 

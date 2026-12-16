@@ -3,14 +3,16 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { CountsProbe, serveCounts } from '../testing/countsProbe.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import AdminCloset from './AdminCloset.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 
@@ -99,7 +101,7 @@ function stubApi(handlers = {}) {
 }
 
 function renderCloset() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter>
       <AdminCloset />
     </MemoryRouter>,
@@ -363,6 +365,51 @@ describe('AdminCloset', () => {
     expect(calls.filter((c) => c.path === '/api/closet/tag')).toHaveLength(1)
   })
 
+  it('has the Closet badge follow the garments the page reads (#1080)', async () => {
+    const queued = [
+      garment('e', null, { status: 'untagged', tag_source: null }),
+      garment('f', null, { status: 'untagged', tag_source: null }),
+    ]
+    let after = [...queued, ...GARMENTS]
+    stubApi({
+      'GET /api/closet/garments': () => json(closet(after)),
+      'POST /api/closet/tag': () => {
+        after = GARMENTS
+        return json({ tagged: 2, calls: 1, note: null, remaining: 0 })
+      },
+    })
+    // The server's own figure, read from whatever the garments are now.
+    serveCounts({
+      '/api/closet/counts': () => ({
+        flagged: 0,
+        untagged: closet(after).counts.untagged,
+      }),
+    })
+    renderWithAdminClient(
+      <MemoryRouter initialEntries={['/admin/closet']}>
+        <Routes>
+          <Route
+            element={
+              <CountsProbe
+                queryKey={ADMIN_KEYS.closetCounts}
+                pick={(body) => body.untagged}
+                label="Untagged badge"
+              />
+            }
+          >
+            <Route path="/admin/closet" element={<AdminCloset />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    const badge = await screen.findByLabelText('Untagged badge')
+    await waitFor(() => expect(badge).toHaveTextContent('3'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: adminCopy.closet.tagNow }),
+    )
+    await waitFor(() => expect(badge).toHaveTextContent('1'))
+  })
+
   describe('a slow Tag now', () => {
     beforeEach(() => vi.useFakeTimers())
     afterEach(() => vi.useRealTimers())
@@ -515,7 +562,7 @@ describe('AdminCloset', () => {
 
   it('opens on the untagged pieces when a sitting sends them here', async () => {
     stubApi()
-    render(
+    renderWithAdminClient(
       <MemoryRouter
         initialEntries={[
           { pathname: '/admin/closet', state: { closetStatus: 'untagged' } },
@@ -528,7 +575,7 @@ describe('AdminCloset', () => {
     expect(tiles()).toEqual(['/admin/closet/d'])
   })
 
-  it('reports the badge count to the layout and a signed-out read', async () => {
+  it('says the session ended on a signed-out read', async () => {
     stubApi({
       'GET /api/closet/garments': () => json({ detail: 'no' }, 401),
     })

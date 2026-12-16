@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useOutletContext } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS } from '../../lib/adminQueries.js'
+import { Link, useNavigate } from 'react-router'
 import { adminCopy } from '../../content/adminCopy.js'
 import { isbnIntake } from '../../content/isbnIntake.js'
 import { linkIntake } from '../../content/linkIntake.js'
@@ -175,7 +177,7 @@ export default function AddSection({ area, onAdded, children }) {
   const [refusals, setRefusals] = useState({})
   const [linksOpen, setLinksOpen] = useState(false)
   const [linksText, setLinksText] = useState('')
-  const context = useOutletContext() ?? {}
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     let live = true
@@ -227,7 +229,7 @@ export default function AddSection({ area, onAdded, children }) {
       return false
     }
     setSittings((old) => old.filter((s) => s.id !== sitting.id))
-    context.refreshIntakeCounts?.()
+    void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
     return true
   }
 
@@ -384,7 +386,7 @@ export default function AddSection({ area, onAdded, children }) {
         })
         return
       }
-      context.refreshIntakeCounts?.()
+      void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
       navigate(`${addPath(area)}/${sittingId}`)
     } catch {
       setError(NO_ANSWER)
@@ -433,7 +435,7 @@ export default function AddSection({ area, onAdded, children }) {
       }
       setLinksOpen(false)
       setLinksText('')
-      context.refreshIntakeCounts?.()
+      void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
       navigate(`${addPath(area)}/${sittingId}`)
     } catch {
       setError(NO_ANSWER)
@@ -504,7 +506,8 @@ export default function AddSection({ area, onAdded, children }) {
             : `${name} is already on the shelf`,
       )
       onAdded?.()
-      if (body.added) context.refreshItems?.()
+      if (body.added)
+        await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
       // The Closet types one piece after another, so a finished add leaves
       // its bar empty and focused, but only when it added: a duplicate keeps
       // the text so it can be corrected. The Collection keeps the results for
