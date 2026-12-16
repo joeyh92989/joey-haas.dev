@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1110
 epic: 961
 kind: refactor
 mode: auto
+pr: 1183
 ---
 
 # Backend arch: DI for submissions and analytics (#1110)
@@ -65,3 +66,16 @@ After deploy: `GET /api/public/submissions/token` returns a token with `no-store
 - docs/planning/2026-12-14-backend-packaging-spike-findings.md (Recommendation 5, story 12)
 - docs/planning/2026-12-16-review-router-di-design.md, docs/planning/2026-12-16-session-only-di-design.md, docs/adr/0012-di-convention-session-factory-on-app-state-deps-only-for.md
 - `backend/core/README.md` (`deps.py`)
+
+## Second opinion
+
+Gate: final review (high-risk B-tier: public write route). Model: gemini-4-neon-high. Conversation id: fb4c33d4-83ac-42b8-b262-61bcdfbe89c0. Verdict: fix first. Branch diff scanned for secrets first: none. Opus whole-branch review (and a re-review of the fix commit): no Critical or Important; its Minor items overlap rows 1 and 6.
+
+| # | Finding | Severity | Disposition |
+|---|---|---|---|
+| 1 | `get_session_factory` inside the `try` turns a missing `app.state.session_factory` into a 503 (submit) or silent 204 (track) | Important (verified; only on a misconfigured app) | accepted: resolved before the `try` in both handlers; test added that submit raises |
+| 2 | `secret` printed by `repr(deps)` | Important (verified) | accepted: `repr=False` on `secret` and `signer`; repr test added |
+| 3 | `analytics.install` couples state with mounting the admin router | Important | rejected: it is what keeps the `/openapi.json` path order identical (proved); documented in the docstring, CLAUDE.md and core/README; test apps already mounted the admin router |
+| 4 | Per-app analytics isolation only checked structurally; no miswiring tests for every route | Important | noted: the submissions per-app cap test is behavioural, the analytics state is `default_factory` per instance (Opus read the handlers); the submit miswiring test was added |
+| 5 | Deps dataclasses are mutable | Minor | noted: tests rely on constructing and reading them; no code reassigns |
+| 6 | `PublicSummaryOut` docstring names the removed factory | Minor | noted: it is an OpenAPI description, so fixing it changes `/openapi.json`; left for a PR that expects that diff |
