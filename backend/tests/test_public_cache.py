@@ -38,8 +38,7 @@ def _app() -> FastAPI:
 
 
 def _client(app):
-    # httpx's cookie jar drops cookies for a dotless host like "t",
-    # so the session cookie needs "testserver".
+    # the cookie jar kept the session cookie only with host testserver.
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver")
 
 
@@ -107,8 +106,9 @@ async def test_errors_other_paths_and_writes_are_left_alone():
 def _session_app() -> FastAPI:
     """Stack as in main.py: SessionMiddleware inner, public_cache outside it.
 
-    Every route but /test-login writes to the session, so SessionMiddleware
-    re-sends the cookie on it whatever the Starlette version (newer ones send
+    /test-login writes session["user"], and every other route here except
+    /api/public/anon and /api/me writes session["seen"], so SessionMiddleware
+    sends the cookie on them whatever the Starlette version (newer ones send
     only a modified session; older ones sent any non-empty one)."""
     from starlette.middleware.sessions import SessionMiddleware
 
@@ -136,6 +136,14 @@ def _session_app() -> FastAPI:
         request.session["seen"] = 1
         return {"private": True}
 
+    @app.get("/api/public/anon")
+    async def anon():
+        return {"a": 1}
+
+    @app.get("/api/me")
+    async def me(request: Request):
+        return {"user": request.session.get("user")}
+
     @app.get("/test-login")
     async def login(request: Request):
         request.session["user"] = "admin"
@@ -153,11 +161,21 @@ async def _login(c: AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def test_an_anonymous_public_read_sets_no_cookie():
-    async with _client(_app()) as c:
-        r = await c.get("/api/public/thing")
+    async with _client(_session_app()) as c:
+        r = await c.get("/api/public/anon")
     assert "set-cookie" not in r.headers
     assert r.headers["cache-control"] == CACHE_CONTROL
     assert "etag" in r.headers
+
+
+@pytest.mark.asyncio
+async def test_the_login_cookie_survives_a_public_read():
+    async with _client(_session_app()) as c:
+        await _login(c)
+        public = await c.get("/api/public/anon")
+        me = await c.get("/api/me")
+    assert public.headers.get_list("set-cookie") == []
+    assert me.json() == {"user": "admin"}
 
 
 @pytest.mark.asyncio

@@ -31,7 +31,7 @@ The strip is still the right hardening: it makes the invariant structural instea
 
 ## Decision: A
 
-Session writes happen only at login, logout and the allowlist-mismatch pop in `session_admin` (`auth.py`, `e2e_login.py`), none on a public GET (`session_admin` is called only by `require_admin` and `POST /api/track`); a future public route that cleared the session would now lose its deletion cookie, harmless since the session is re-checked every request. They are not under `/api/public/`, so the login cookie is
+Session writes happen only at login, logout and the allowlist-mismatch pop in `session_admin` (`auth.py`, `e2e_login.py`), none on a public GET (`session_admin` is called only by `require_admin`, `GET /api/auth/me` and `POST /api/track`); a future public route that cleared the session would now lose its deletion cookie, harmless since the session is re-checked every request. They are not under `/api/public/`, so the login cookie is
 never touched, and on this Starlette no route refreshes it anyway. On an older Starlette that re-sent it every
 response, an admin using other routes would still get it refreshed; one who only browses public pages would lose the
 sliding extension, harmless because the cookie stays valid until its original 30 days end. CSRF is the origin check, not a cookie round trip, so it is
