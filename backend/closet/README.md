@@ -8,7 +8,7 @@ The closet domain, moved out of the flat `backend/` layout (#1112, epic #961). A
 | (in `models.py`) | `models.py` | The ORM classes (`Garment`, `Outfit`, `Look`, `ClosetTrip`, `Wear`, `OutfitPlan`, `ClosetProfile`, `ClosetSetting`, ...). `models.py` re-exports them, so Alembic and old imports still work. |
 | `closet_routes.py` | `routes.py` | Admin routes: garments, photos, tag job, laundry, thresholds, product links. |
 | `closet_today_routes.py` | `today/` (package, #1113) | Today, the week planner, plans, swaps, feedback, follow-ons. See `today/README.md`. |
-| `closet_today_routes.py` | `today_routes.py` | Today, the week planner, plans, swaps, feedback, follow-ons. |
+| `closet_review_routes.py` | `review_routes.py` | Review deck, counts, the Sunday opinion, undo. |
 | `closet_fitcheck_routes.py` | `fitcheck_routes.py` | Fit check: does this link go with what I own. |
 | `closet_insights_routes.py` | `insights_routes.py` | Read-only insights. |
 | `closet_looks_routes.py` | `looks_routes.py` | Saved looks. |
