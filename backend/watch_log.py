@@ -393,6 +393,14 @@ async def link(
     its run's id.
     """
     today = today or playthroughs.server_today()
+    # Item lock first, then the title's (item -> title, as everywhere), and
+    # reload the item so is_public below is committed state (#1153). The
+    # refresh updates this same object in place.
+    refreshed = await session.get(
+        Item, item.id, with_for_update=True, populate_existing=True
+    )
+    if refreshed is not None:
+        item = refreshed
     if title.media_type != "movie" or item.type != ItemType.MOVIE:
         raise WatchLogError("Only a film links to a film on the shelf.")
     title = await lock_title_row(session, title)
@@ -400,6 +408,9 @@ async def link(
         raise WatchLogError("This title is already linked to a disc.")
     if await title_for_item(session, item) is not None:
         raise WatchLogError("That disc is already linked to another title.")
+    # Never widens: a private item makes the title private; a public item
+    # leaves the title's own choice alone (#1153).
+    title.is_public = title.is_public and item.is_public
     if title.rating is not None:
         item.rating = title.rating
     elif item.rating is not None:
@@ -529,15 +540,25 @@ async def item_edit_dates(
     await session.flush()
 
 
-async def unlink_item(session: AsyncSession, item: Item) -> None:
+async def unlink_item(
+    session: AsyncSession, item: Item, *, private: bool | None = None
+) -> None:
     """Clears the title linked to `item`, whatever the item's type now: an
     item retyped away from film leaves the log (its watches stay, unlinked).
-    Does not commit."""
+    `private` says the item is (or is about to be) private; it defaults to
+    `not item.is_public`, so a caller that has pending changes to
+    `is_public` passes the outcome (#1153). Does not commit."""
+    if private is None:
+        private = not item.is_public
     title = await session.scalar(
         select(WatchTitle).where(WatchTitle.item_id == item.id)
     )
     if title is not None:
         title.item_id = None
+        if private:
+            # The film was private: its watches must not turn public with the
+            # link gone (#1153).
+            title.is_public = False
         # The runs belong to the item; a later link must see these watches as
         # unlinked (`link` takes only those with no run).
         await session.execute(

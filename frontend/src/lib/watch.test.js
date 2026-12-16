@@ -89,6 +89,24 @@ describe('buildLogBody', () => {
       }),
     ).toEqual({ ...FILM, mode: 'seen_before', rating: 9 })
   })
+  it('sends is_public when the film state it opened with is unknown', () => {
+    const form = { ...base, mode: 'seen_before', rating: 9 }
+    expect(buildLogBody(FILM, { ...form, isPublic: false })).toMatchObject({
+      is_public: false,
+    })
+    expect(buildLogBody(FILM, { ...form, isPublic: true })).toMatchObject({
+      is_public: true,
+    })
+  })
+  it('sends is_public only when a known state changed', () => {
+    const form = { ...base, mode: 'seen_before', rating: 9 }
+    expect(
+      buildLogBody(FILM, { ...form, isPublic: true, initialPublic: true }),
+    ).not.toHaveProperty('is_public')
+    expect(
+      buildLogBody(FILM, { ...form, isPublic: false, initialPublic: true }),
+    ).toMatchObject({ is_public: false })
+  })
 })
 
 describe('words', () => {

@@ -512,3 +512,63 @@ async def test_a_watch_with_no_run_is_deleted_and_one_with_a_run_is_refused(
         with pytest.raises(wl.WatchLogError, match="run"):
             await wl.delete_watch(session, run_watch)
         assert len(await _watches(session, linked_title)) == 1
+
+
+# --- #1153: privacy follows the link. -----------------------------------------
+
+
+async def _linkable(session, *, title_public, item_public):
+    title = await _title(session)
+    title.is_public = title_public
+    item = Item(
+        type=ItemType.MOVIE,
+        title="Dune",
+        status=ItemStatus.BACKLOG,
+        is_public=item_public,
+    )
+    session.add(item)
+    await session.flush()
+    return title, item
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("title_public", "item_public", "expected"),
+    [
+        (True, False, False),
+        (True, True, True),
+        (False, True, False),
+        (False, False, False),
+    ],
+)
+async def test_linking_never_widens_a_titles_visibility(
+    sessionmaker_for_test, title_public, item_public, expected
+):
+    async with sessionmaker_for_test() as session:
+        title, item = await _linkable(
+            session, title_public=title_public, item_public=item_public
+        )
+        await wl.link(session, title, item, today=TODAY)
+        assert title.is_public is expected
+
+
+@pytest.mark.asyncio
+async def test_a_new_title_is_private_by_default(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title = await _title(session)
+        assert title.is_public is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("item_public", "expected"), [(False, False), (True, True)])
+async def test_unlinking_a_private_item_makes_its_title_private(
+    sessionmaker_for_test, item_public, expected
+):
+    async with sessionmaker_for_test() as session:
+        title, item = await _linkable(
+            session, title_public=True, item_public=item_public
+        )
+        await wl.link(session, title, item, today=TODAY)
+        await wl.unlink_item(session, item)
+        assert title.item_id is None
+        assert title.is_public is expected
