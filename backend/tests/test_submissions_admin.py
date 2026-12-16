@@ -10,8 +10,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
+import submissions_admin
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
-from submissions_admin import create_submissions_admin_router
 
 pytestmark = pytest.mark.asyncio
 
@@ -31,7 +31,8 @@ FIELDS = {
 @asynccontextmanager
 async def client_for(factory, *, signed_in=True):
     app = FastAPI()
-    app.include_router(create_submissions_admin_router(factory))
+    app.state.session_factory = factory
+    app.include_router(submissions_admin.router)
     if signed_in:
 
         @app.middleware("http")

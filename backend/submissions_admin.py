@@ -18,10 +18,10 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel
 from sqlalchemy import case, func, select, update
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth import require_admin
-from core.deps import make_get_session
+from core.deps import get_session
 from db import scalar_count
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
 
@@ -55,75 +55,69 @@ class DecisionIn(BaseModel):
     status: SubmissionStatus
 
 
-def create_submissions_admin_router(
-    factory: async_sessionmaker[AsyncSession],
-) -> APIRouter:
-    router = APIRouter(
-        prefix="/api/submissions",
-        tags=["submissions"],
-        dependencies=[Depends(require_admin)],
+router = APIRouter(
+    prefix="/api/submissions",
+    tags=["submissions"],
+    dependencies=[Depends(require_admin)],
+)
+
+
+@router.get("", response_model=SubmissionsOut)
+async def list_submissions(session: AsyncSession = Depends(get_session)) -> dict:
+    pending_first = case(
+        (PublicSubmission.status == SubmissionStatus.PENDING, 0), else_=1
     )
-
-    get_session = make_get_session(factory)
-
-    @router.get("", response_model=SubmissionsOut)
-    async def list_submissions(session: AsyncSession = Depends(get_session)) -> dict:
-        pending_first = case(
-            (PublicSubmission.status == SubmissionStatus.PENDING, 0), else_=1
+    rows = await session.scalars(
+        select(PublicSubmission)
+        .order_by(
+            pending_first,
+            PublicSubmission.created_at.desc(),
+            PublicSubmission.id.desc(),
         )
-        rows = await session.scalars(
-            select(PublicSubmission)
-            .order_by(
-                pending_first,
-                PublicSubmission.created_at.desc(),
-                PublicSubmission.id.desc(),
+        .limit(LIST_LIMIT)
+    )
+    return {"items": list(rows)}
+
+
+# Declared before the id route so "count" is never read as an id.
+@router.get("/count", response_model=PendingOut)
+async def count_pending(session: AsyncSession = Depends(get_session)) -> dict:
+    pending = await session.scalar(
+        select(func.count())
+        .select_from(PublicSubmission)
+        .where(PublicSubmission.status == SubmissionStatus.PENDING)
+    )
+    return {"pending": scalar_count(pending)}
+
+
+@router.post("/{submission_id}/decide", response_model=SubmissionOut)
+async def decide(
+    body: DecisionIn,
+    submission_id: int = Path(ge=1, le=MAX_ID),
+    session: AsyncSession = Depends(get_session),
+) -> PublicSubmission:
+    # One statement: no read-then-write window for a row deleted between.
+    decided_at = None if body.status == SubmissionStatus.PENDING else datetime.now(UTC)
+    row = (
+        await session.execute(
+            update(PublicSubmission)
+            .where(
+                PublicSubmission.id == submission_id,
+                PublicSubmission.status != body.status,
             )
-            .limit(LIST_LIMIT)
+            .values(status=body.status, decided_at=decided_at)
+            .returning(PublicSubmission)
         )
-        return {"items": list(rows)}
-
-    # Declared before the id route so "count" is never read as an id.
-    @router.get("/count", response_model=PendingOut)
-    async def count_pending(session: AsyncSession = Depends(get_session)) -> dict:
-        pending = await session.scalar(
-            select(func.count())
-            .select_from(PublicSubmission)
-            .where(PublicSubmission.status == SubmissionStatus.PENDING)
-        )
-        return {"pending": scalar_count(pending)}
-
-    @router.post("/{submission_id}/decide", response_model=SubmissionOut)
-    async def decide(
-        body: DecisionIn,
-        submission_id: int = Path(ge=1, le=MAX_ID),
-        session: AsyncSession = Depends(get_session),
-    ) -> PublicSubmission:
-        # One statement: no read-then-write window for a row deleted between.
-        decided_at = (
-            None if body.status == SubmissionStatus.PENDING else datetime.now(UTC)
-        )
+    ).scalar_one_or_none()
+    if row is None:
+        # Nothing changed: the status already matches, or the id is gone.
+        # An unchanged row keeps its decided_at.
         row = (
             await session.execute(
-                update(PublicSubmission)
-                .where(
-                    PublicSubmission.id == submission_id,
-                    PublicSubmission.status != body.status,
-                )
-                .values(status=body.status, decided_at=decided_at)
-                .returning(PublicSubmission)
+                select(PublicSubmission).where(PublicSubmission.id == submission_id)
             )
         ).scalar_one_or_none()
-        if row is None:
-            # Nothing changed: the status already matches, or the id is gone.
-            # An unchanged row keeps its decided_at.
-            row = (
-                await session.execute(
-                    select(PublicSubmission).where(PublicSubmission.id == submission_id)
-                )
-            ).scalar_one_or_none()
-        if row is None:
-            raise HTTPException(status_code=404, detail="No such submission")
-        await session.commit()
-        return row
-
-    return router
+    if row is None:
+        raise HTTPException(status_code=404, detail="No such submission")
+    await session.commit()
+    return row

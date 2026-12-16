@@ -12,10 +12,10 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
+import shelf_lists
 from items import create_items_router
 from models import Item, ItemType, ShelfList, ShelfListEntry
 from public import create_public_router
-from shelf_lists import create_shelf_lists_router
 
 pytestmark = pytest.mark.asyncio
 
@@ -25,7 +25,8 @@ SMOKE = Path(__file__).resolve().parents[2] / "scripts" / "smoke.sh"
 @asynccontextmanager
 async def client_for(factory, signed_in=True):
     app = FastAPI()
-    app.include_router(create_shelf_lists_router(factory))
+    app.state.session_factory = factory
+    app.include_router(shelf_lists.router)
     app.include_router(create_public_router(factory))
     app.include_router(create_items_router(factory))
     if signed_in:

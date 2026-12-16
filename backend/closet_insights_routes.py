@@ -28,7 +28,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import String, exists, func, select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import closet
 import closet_routes
@@ -36,7 +36,7 @@ from closet_insights_schemas import InsightsOut
 from closet_routes import load_profile, profile_out
 from closet_today_routes import effective
 from core.auth import require_admin
-from core.deps import make_get_session
+from core.deps import get_session
 from models import (
     ClosetDayOverride,
     Garment,
@@ -405,32 +405,26 @@ async def read_gaps(
 # --- router --------------------------------------------------------------------
 
 
-def create_closet_insights_router(
-    factory: async_sessionmaker[AsyncSession],
-) -> APIRouter:
-    router = APIRouter(
-        prefix="/api/closet",
-        tags=["closet"],
-        dependencies=[Depends(require_admin)],
-    )
+router = APIRouter(
+    prefix="/api/closet",
+    tags=["closet"],
+    dependencies=[Depends(require_admin)],
+)
 
-    get_session = make_get_session(factory)
 
-    @router.get("/insights", response_model=InsightsOut)
-    async def insights(
-        window: Window = Window.MONTH,
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        today = closet_routes.owner_today()
-        return {
-            "window": int(window),
-            "as_of": today,
-            "cost_per_wear": await cost_per_wear(session),
-            "rotation": await rotation(session, today, int(window)),
-            "distribution": await distribution(session),
-            "worn": await worn_lists(session, today),
-            "unworn": await unworn_value(session, today),
-            "gaps": await read_gaps(session, today),
-        }
-
-    return router
+@router.get("/insights", response_model=InsightsOut)
+async def insights(
+    window: Window = Window.MONTH,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    today = closet_routes.owner_today()
+    return {
+        "window": int(window),
+        "as_of": today,
+        "cost_per_wear": await cost_per_wear(session),
+        "rotation": await rotation(session, today, int(window)),
+        "distribution": await distribution(session),
+        "worn": await worn_lists(session, today),
+        "unworn": await unworn_value(session, today),
+        "gaps": await read_gaps(session, today),
+    }
