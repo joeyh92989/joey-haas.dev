@@ -2,6 +2,7 @@
 type: design
 status: done
 issue: 1118
+pr: 1199
 epic: 961
 kind: refactor
 mode: auto
