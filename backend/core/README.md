@@ -49,3 +49,7 @@ Three pure ASGI middlewares, moved from the backend root (`errors.py`, `public_c
 - `public_cache` acts on `GET /api/public/*` only. A 200 there never carries `Set-Cookie`, whether it is rewritten, flushed unrewritten, or sent with trailers (#1175); the 304 `public_cache` builds likewise. `SessionMiddleware` sits inside it, and a `Cache-Control: public` response carrying a session cookie could be stored by a shared cache and replayed to others. Non-200 responses are forwarded untouched. A rewritten 200 also loses `content-length` and `content-encoding` (length is recomputed).
 - Header names are compared lowercased, and duplicate headers (two `X-Odd`) are kept in order; `public_cache` drops only `Set-Cookie`, `content-length` and `content-encoding`, as above.
 - The loggers are now `core.middleware.errors` and `core.middleware.origin_check` (they were `errors` and `origin_check`).
+
+## deps.py state_of (#1107)
+
+`state_of(request, name, installer)` is the one helper that reads `request.app.state`. It returns the named attribute, and when it is missing it raises a `RuntimeError` that names the `installer` call to make. `get_session_factory` uses it for `session_factory`, and `closet_review_routes.install(app, deps)` sets the `closet_review` attribute that its `get_deps` reads the same way.

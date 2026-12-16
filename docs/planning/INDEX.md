@@ -32,6 +32,7 @@
 | 0009 | [A read-only page gets its own GET; a redo re-queues in place](../adr/0009-a-read-only-page-gets-its-own-get-a-redo-re-queues-in-place.md) | accepted |
 | 0010 | [A what-if is the picker with a given weather read and no store](../adr/0010-a-what-if-is-the-picker-with-a-given-weather-read-and-no.md) | accepted |
 | 0011 | [Public route chunks are checked for admin class modules after every build](../adr/0011-public-route-chunks-are-checked-for-admin-class-modules.md) | accepted |
+| 0012 | [DI convention: session_factory on app.state, a Deps dataclass only for extras, install(app, deps)](../adr/0012-di-convention-session-factory-on-app-state-deps-only-for.md) | accepted |
 
 ## By epic
 
@@ -164,6 +165,7 @@
 |---|---|---|---|---|---|
 | 2026-12-16 | [Backend arch: pure ASGI middleware (#1105)](2026-12-16-asgi-middleware-design.md) | design | done | #1105 | #961 |
 | 2026-12-16 | [Public cache: no Set-Cookie on public responses (#1175)](2026-12-16-public-cache-cookie-design.md) | design | done | #1175 | #961 |
+| 2026-12-16 | [Backend arch: DI convention on the closet review router (#1107)](2026-12-16-review-router-di-design.md) | design | done | #1107 | #961 |
 | 2026-12-15 | [Backend arch: core/auth.py and the shared item helpers (#1101)](2026-12-15-core-auth-design.md) | design | done | #1101 | #961 |
 | 2026-12-15 | [Backend arch: shared session, lock, settings and clock primitives (#1103)](2026-12-15-core-deps-design.md) | design | done | #1103 | #961 |
 | 2026-12-15 | [Backend arch: core/ model base and shared column types (#1102)](2026-12-15-core-model-base-design.md) | design | done | #1102 | #961 |

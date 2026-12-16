@@ -5,7 +5,7 @@ import inspect
 from datetime import date, datetime
 
 import pytest
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
@@ -16,6 +16,7 @@ from core.deps import (
     make_get_session,
     put_setting,
     require_lock,
+    state_of,
 )
 from models import ClosetSetting, IntakeSetting
 
@@ -129,3 +130,25 @@ async def test_each_router_keeps_its_409_text(path, text_):
     assert f'detail="{text_}"' in source
     assert "require_lock(" in source
     assert ".locked():" not in source
+
+
+async def test_state_of_reads_app_state_and_names_the_installer_when_missing():
+    app = FastAPI()
+    seen: dict[str, object] = {}
+
+    @app.get("/probe")
+    async def probe(request: Request) -> dict:
+        try:
+            seen["value"] = state_of(request, "thing", "thing.install(app, ...)")
+        except RuntimeError as error:
+            seen["error"] = str(error)
+        return {}
+
+    client = TestClient(app)
+    client.get("/probe")
+    assert seen["error"] == (
+        "app.state.thing is not set: thing.install(app, ...) was not called"
+    )
+    app.state.thing = 7
+    client.get("/probe")
+    assert seen["value"] == 7
