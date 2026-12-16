@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1119
 epic: 988
 kind: refactor
 mode: auto
+pr: 1188
 ---
 
 # Backend arch: split `intake/commit.py` (#1119)
