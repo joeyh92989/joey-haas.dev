@@ -1021,8 +1021,8 @@ def _keep_a_private_items_title_private(mapper, connection, target) -> None:
     until it is refreshed or expired (the commit expires it)."""
     if not target.is_public:
         connection.execute(
-            update(WatchTitle.__table__)
-            .where(WatchTitle.__table__.c.item_id == target.id)
+            update(WatchTitle)
+            .where(WatchTitle.item_id == target.id)
             .values(is_public=False)
         )
 
