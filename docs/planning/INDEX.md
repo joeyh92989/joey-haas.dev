@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-16 | [Backend arch: public package (#1117)](2026-12-16-public-package-design.md) | design | active | #1117 | #961 |
 | 2026-12-14 | [Closet: backfill and undo a past wear (#833, epic #808)](2026-12-14-closet-wore-backfill-plan.md) | plan | active | #833 | #808 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
@@ -171,6 +170,7 @@
 | 2026-12-16 | [Backend arch: DI for submissions and analytics (#1110)](2026-12-16-di-submissions-analytics-design.md) | design | done | #1110 | #961 |
 | 2026-12-16 | [Backend arch: long jobs take a session factory (#1116)](2026-12-16-jobs-session-factory-design.md) | design | done | #1116 | #961 |
 | 2026-12-16 | [Public cache: no Set-Cookie on public responses (#1175)](2026-12-16-public-cache-cookie-design.md) | design | done | #1175 | #961 |
+| 2026-12-16 | [Backend arch: public package (#1117)](2026-12-16-public-package-design.md) | design | done | #1117 | #961 |
 | 2026-12-16 | [Backend arch: DI convention on the closet review router (#1107)](2026-12-16-review-router-di-design.md) | design | done | #1107 | #961 |
 | 2026-12-16 | [Backend arch: DI for the session-only routers (#1109)](2026-12-16-session-only-di-design.md) | design | done | #1109 | #961 |
 | 2026-12-16 | [Backend arch: split Closet Today into route modules (#1113)](2026-12-16-split-closet-today-design.md) | design | done | #1113 | #961 |
