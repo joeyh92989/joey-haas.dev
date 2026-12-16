@@ -650,6 +650,20 @@ describe('AdminGarment', () => {
       expect(alert).not.toHaveTextContent('No garment has this id')
     })
 
+    it('says the session ended on a 401 and does not read again', async () => {
+      const calls = stubApi({
+        'GET /api/closet/garments': () => json({ detail: 'no' }, 401),
+      })
+      renderAt('/admin/closet/g1')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Your session ended',
+      )
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      expect(
+        calls.filter((c) => c.path === '/api/closet/garments'),
+      ).toHaveLength(1)
+    })
+
     it('a delete is gone from the Closet on return', async () => {
       let rows = [LISTED, { ...LISTED, id: 'g2', name: 'Grey chinos' }]
       const calls = stubApi({

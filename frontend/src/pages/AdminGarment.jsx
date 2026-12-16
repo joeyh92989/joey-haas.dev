@@ -6,7 +6,7 @@ import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import GarmentForm from '../components/GarmentForm.jsx'
 import GarmentProductPanel from '../components/GarmentProductPanel.jsx'
 import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
-import { ADMIN_KEYS, readQuery } from '../lib/adminQueries.js'
+import { ADMIN_KEYS, onSessionEnded, readQuery } from '../lib/adminQueries.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import { garmentTitle, statLine, washThreshold } from '../lib/closet.js'
 import { btn, chipBtn } from '../components/closetClasses.js'
@@ -30,8 +30,15 @@ export default function AdminGarment() {
   const queryClient = useQueryClient()
   // The piece, out of the shared closet list: it carries every field this
   // page uses (the detail route answers with the same model).
+  // A lost session purges the cache; the page must not read again into it.
+  const [ended, setEnded] = useState(false)
+  useEffect(
+    () => onSessionEnded(queryClient, () => setEnded(true)),
+    [queryClient],
+  )
   const listed = useQuery({
     ...readQuery(ADMIN_KEYS.closetGarments),
+    enabled: !ended,
     select: useCallback(
       (body) => body.garments.find((g) => g.id === id) ?? null,
       [id],
@@ -70,14 +77,16 @@ export default function AdminGarment() {
   }, [])
 
   useEffect(() => {
-    if (!listed.isPending) return undefined
+    if (!listed.isPending || ended) return undefined
     const timer = setTimeout(() => setSlow(true), 3000)
     return () => clearTimeout(timer)
-  }, [listed.isPending])
+  }, [listed.isPending, ended])
 
   // A failed read, or a list without this id, in the page's words.
   let loadError = null
-  if (listed.isError) {
+  if (ended) {
+    loadError = SESSION_ENDED
+  } else if (listed.isError) {
     const status = listed.error?.status
     loadError = status === 401 || status === 403 ? SESSION_ENDED : LOAD_ERROR
   } else if (listed.data === null && !override) {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import ConfirmDelete from '../ConfirmDelete.jsx'
 import LoadState from '../LoadState.jsx'
@@ -6,7 +6,11 @@ import {
   removeGarmentRequest,
   removePhotoRequest,
 } from '../../lib/intakeRemove.js'
-import { ADMIN_KEYS, readQuery } from '../../lib/adminQueries.js'
+import {
+  ADMIN_KEYS,
+  onSessionEnded,
+  readQuery,
+} from '../../lib/adminQueries.js'
 import { apiFetch, errorMessage } from '../../lib/api.js'
 import { refreshGarments } from '../../lib/closetLaundry.js'
 import { imageUrl, tagResult } from '../../lib/closet.js'
@@ -58,8 +62,15 @@ function formValues(fields, garment) {
  */
 export default function GarmentCheck({ sitting, kind, onRemoved }) {
   const queryClient = useQueryClient()
+  // A lost session purges the cache; the check must not read again into it.
+  const [ended, setEnded] = useState(false)
+  useEffect(
+    () => onSessionEnded(queryClient, () => setEnded(true)),
+    [queryClient],
+  )
   const read = useQuery({
     ...readQuery(ADMIN_KEYS.closetGarments),
+    enabled: !ended,
     select: byId,
   })
   // What a write here answered with, over the list's copy of the piece.
@@ -68,7 +79,7 @@ export default function GarmentCheck({ sitting, kind, onRemoved }) {
     () => (read.data ? { ...read.data, ...replaced } : null),
     [read.data, replaced],
   )
-  const failed = read.isError
+  const failed = read.isError || ended
   const [skipped, setSkipped] = useState(() => new Set())
   // Removed here at once, whether or not the page has caught up yet.
   const [removed, setRemoved] = useState(() => new Set())
