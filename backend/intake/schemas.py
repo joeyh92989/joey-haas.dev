@@ -75,7 +75,7 @@ class EntryOut(TypedDict):
     garment_id: str | None
     on_shelf: dict[str, Any] | None
     number_check: NotRequired[NumberCheckOut]
-    # A comic's alone (`intake.commit.comic_adds_for`): what the entry adds
+    # A comic's alone (`intake.commit.comics.comic_adds_for`): what the entry adds
     # (a volume or an issue), and for a collected book its contents.
     adds: NotRequired[dict[str, Any]]
     contents_preview: NotRequired[list[dict[str, Any]]]

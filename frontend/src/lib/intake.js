@@ -41,7 +41,7 @@ export function optionLabel(fieldKey, value, kindKey) {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-/** Entry states written by a commit (intake/commit.py). */
+/** Entry states written by a commit (intake/commit/). */
 export const WRITTEN_STATES = ['exact', 'ready', 'typed']
 
 /** Entry states asked one at a time in Check (a probable match is asked too). */

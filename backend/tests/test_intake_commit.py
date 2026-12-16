@@ -887,7 +887,7 @@ async def test_a_typed_book_written_by_a_racing_commit_is_not_written_twice(
                 async def blind(session, ids):
                     return {}
 
-                monkeypatch.setattr("intake.commit.existing_volumes", blind)
+                monkeypatch.setattr("intake.commit.single.existing_volumes", blind)
             await commit_one(
                 session,
                 "comic",
