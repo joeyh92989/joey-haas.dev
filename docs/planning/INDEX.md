@@ -101,6 +101,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-15 | [Closet looks: saved looks in the ranking prompt (#837, epic #808)](2026-12-15-closet-looks-prompt-plan.md) | plan | done | #837 | #808 |
+| 2026-12-15 | [Closet looks: save and apply looks in the admin (#836, epic #808)](2026-12-15-closet-looks-ui-plan.md) | plan | done | #836 | #808 |
 | 2026-12-14 | [Closet looks: History page and the Closet More sheet (#834, epic #808)](2026-12-14-closet-history-design.md) | plan | done | #834 | #808 |
 | 2026-12-14 | [Closet saved looks: tables and routes (#835, epic #808)](2026-12-14-closet-looks-tables-plan.md) | plan | done | #835 | #808 |
 

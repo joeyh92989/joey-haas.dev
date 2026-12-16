@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import ClosetFitCheck from '../components/ClosetFitCheck.jsx'
@@ -9,6 +10,7 @@ import OutfitRows from '../components/OutfitRows.jsx'
 import { Swatch } from '../components/OutfitSwatches.jsx'
 import FunnelPanel from '../components/FunnelTable.jsx'
 import NeverRules from '../components/NeverRules.jsx'
+import SaveLookSheet from '../components/SaveLookSheet.jsx'
 import Sheet from '../components/Sheet.jsx'
 import SwapSheet from '../components/SwapSheet.jsx'
 import {
@@ -21,6 +23,7 @@ import {
 } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import { laundryRefusal } from '../lib/closetLaundry.js'
+import { knownTiles } from '../lib/closetLooks.js'
 import { movedSuffix } from '../lib/closetWeekEdit.js'
 import { useElapsed } from '../lib/useElapsed.js'
 import {
@@ -332,6 +335,9 @@ function OutfitCard({
   onLock,
   onSave,
   onWore,
+  onSaveLook,
+  lookSaved,
+  lookStatus,
   onChange,
   onSwap,
   onSwapSlot,
@@ -423,6 +429,19 @@ function OutfitCard({
             <button type="button" className="link-button" onClick={onChange}>
               {adminCopy.closetToday.change}
             </button>
+            <span aria-hidden="true"> · </span>
+            {lookSaved ? (
+              <span>{adminCopy.closetLooks.savedTo}</span>
+            ) : (
+              <button
+                type="button"
+                className="link-button"
+                disabled={busy}
+                onClick={onSaveLook}
+              >
+                {adminCopy.closetLooks.save}
+              </button>
+            )}
           </p>
         ) : (
           <div className={`today-acts ${TODAY_ACTS}`}>
@@ -459,8 +478,19 @@ function OutfitCard({
             >
               {adminCopy.closetToday.notThis}
             </button>
+            <button
+              type="button"
+              className={btn('ghost')}
+              disabled={busy || transient || lookSaved}
+              onClick={onSaveLook}
+            >
+              {lookSaved
+                ? adminCopy.closetLooks.savedTo
+                : adminCopy.closetLooks.save}
+            </button>
           </div>
         )}
+
         {asking && !wornState && (
           <div
             className="flex flex-wrap gap-2"
@@ -484,6 +514,22 @@ function OutfitCard({
           </div>
         )}
       </section>
+      {/* Always mounted, so the result is heard. */}
+      <p
+        className={lookStatus ? `m-0 ${ROW_STATUS_LINE}` : 'sr-only'}
+        role="status"
+        tabIndex={-1}
+        data-look-status
+      >
+        {lookStatus && (
+          <>
+            <span>{lookStatus}</span>{' '}
+            <Link to="/admin/closet/looks" className="underline">
+              {adminCopy.closetLooks.seeLooks}
+            </Link>
+          </>
+        )}
+      </p>
     </>
   )
 }
@@ -539,6 +585,9 @@ export default function AdminClosetToday() {
   const [retryable, setRetryable] = useState(false)
   const elapsed = useElapsed(!answer && !error)
   const [swapOpen, setSwapOpen] = useState(false)
+  // Save this look (#836): the sheet, and the outfit it last saved.
+  const [lookOpen, setLookOpen] = useState(false)
+  const [lookSaved, setLookSaved] = useState(null)
   // The slot a piece's own Swap opened the sheet on; undefined for Swap a piece.
   const [swapSlot, setSwapSlot] = useState(undefined)
   const [matchOpen, setMatchOpen] = useState(false)
@@ -1024,6 +1073,19 @@ export default function AdminClosetToday() {
   let wornState = null
   if (worn && !changing && lead)
     wornState = sameOutfit(worn, lead) ? 'this' : 'other'
+  // The outfit Save this look keeps: what was worn when that is another
+  // outfit (its pieces come from what the page holds), else the lead.
+  const lookTiles =
+    wornState === 'other'
+      ? knownTiles(worn.garments, [
+          lead.garments,
+          ...alternatives.map((outfit) => outfit.garments),
+        ])
+      : (lead?.garments ?? [])
+  const lookKey = lookTiles
+    .map((g) => `${g.slot}:${g.id}`)
+    .sort()
+    .join('|')
   const words = plan ? plannedWords(plan, answer.planned_just_now) : null
   const description = plan
     ? [longDate(plan.day), words].filter(Boolean).join(' · ')
@@ -1114,6 +1176,13 @@ export default function AdminClosetToday() {
               onLock={lock}
               onSave={saveOwned}
               onWore={wore}
+              onSaveLook={() => setLookOpen(true)}
+              lookSaved={lookSaved?.key === lookKey}
+              lookStatus={
+                lookSaved?.key === lookKey
+                  ? adminCopy.closetLooks.saved(lookSaved.name)
+                  : null
+              }
               onChange={() => setChanging(true)}
               onSwap={() => {
                 setSwapSlot(undefined)
@@ -1201,6 +1270,28 @@ export default function AdminClosetToday() {
             onClose={() => setSwapOpen(false)}
             onChoose={swapped}
           />
+          {lead && (
+            <SaveLookSheet
+              open={lookOpen}
+              tiles={lookTiles}
+              entry={
+                wornState === 'other'
+                  ? { occasion: worn.occasion, bike: worn.bike }
+                  : choice
+              }
+              onClose={() => setLookOpen(false)}
+              onSaved={(look) => {
+                setLookOpen(false)
+                setLookSaved({ key: lookKey, name: look.name })
+                // The opener is disabled or replaced now, so the status line
+                // takes the focus and says what happened.
+                setTimeout(
+                  () => document.querySelector('[data-look-status]')?.focus(),
+                  0,
+                )
+              }}
+            />
+          )}
           <MatchSheet
             open={matchOpen}
             onClose={() => setMatchOpen(false)}

@@ -534,6 +534,25 @@ async function weekRoute(server, route, pathname, search, json, fail) {
       moved: server.followOn(e.day),
     })
   }
+  if (/\/plans\/[\d-]+\/look$/.test(pathname) && method === 'POST') {
+    const e = server.entry(dayOf())
+    if (e.state === 'worn') return fail(409, 'That outfit was worn')
+    if (!e.plan) return fail(404, 'No plan for that day')
+    const { look_id: id } = request.postDataJSON()
+    const look = LOOKS.find((l) => l.id === id)
+    if (!look || !look.available)
+      return fail(422, 'A piece of that look is not available')
+    e.plan.lead.garments = look.garments.map((g) => clone(TILES.get(g.id) ?? g))
+    e.state = 'pinned'
+    return json({
+      day: e.day,
+      occasion: e.occasion,
+      bike: e.bike,
+      state: 'pinned',
+      plan: clone(e.plan),
+      moved: server.followOn(e.day),
+    })
+  }
   if (pathname === '/api/closet/candidates' && search.has('day')) {
     const slot = search.get('slot')
     return json({
@@ -699,6 +718,78 @@ const TRIP_POOL = [
   },
 ]
 
+// Saved looks (#836): one that can be applied and one with a packed piece and
+// a gone piece. Names are synthetic. Pieces are slot, id, name and the
+// availability the route reports.
+const lookPiece = (slot, name, extra = {}) => ({
+  slot,
+  id: `look-${slot}`,
+  name,
+  status: 'active',
+  image: null,
+  primary_hex: '#334455',
+  available: true,
+  in_wash: false,
+  ...extra,
+})
+const LOOKS = [
+  {
+    id: 'look-1',
+    name: 'Office, navy and grey',
+    occasion: 'office',
+    bike: false,
+    note: null,
+    created_at: '2026-11-24T10:00:00Z',
+    last_applied_on: '2026-12-08',
+    available: true,
+    garments: [
+      lookPiece('top', 'Navy oxford'),
+      lookPiece('bottom', 'Grey chinos'),
+      lookPiece('shoes', 'Brown boots'),
+    ],
+  },
+  {
+    id: 'look-2',
+    name: 'Dinner out',
+    occasion: null,
+    bike: false,
+    note: null,
+    created_at: '2026-11-20T10:00:00Z',
+    last_applied_on: null,
+    available: false,
+    garments: [
+      lookPiece('outer', 'Wool overcoat', {
+        id: 'look-outer',
+        status: 'packed',
+        available: false,
+      }),
+      lookPiece('top', 'Navy oxford', { id: 'look-top-2' }),
+      lookPiece('bottom', 'Grey chinos', { id: 'look-bottom-2' }),
+      lookPiece('shoes', 'Olive boots', {
+        id: 'look-shoes-2',
+        status: 'gone',
+        available: false,
+      }),
+    ],
+  },
+]
+
+/** The routes under `/api/closet/looks`; null when the path is not one. */
+function looksRoute(route, pathname, json) {
+  if (!pathname.startsWith('/api/closet/looks')) return null
+  const method = route.request().method()
+  const rest = pathname.slice('/api/closet/looks'.length)
+  if (method === 'DELETE') return route.fulfill({ status: 204 })
+  if (method === 'POST')
+    return route.fulfill({
+      status: 201,
+      json: { ...clone(LOOKS[0]), ...route.request().postDataJSON() },
+    })
+  if (method === 'PATCH')
+    return json({ ...clone(LOOKS[0]), ...route.request().postDataJSON() })
+  return rest === '' ? json(clone(LOOKS)) : json(clone(LOOKS[0]))
+}
+
 /** The routes under `/api/closet/trips`; null when the path is not one. */
 function tripsRoute(route, pathname, json) {
   if (!pathname.startsWith('/api/closet/trips')) return null
@@ -744,6 +835,8 @@ export async function mockCloset(page, { today = WEEK_READ.today } = {}) {
     const fail = (status, detail) => route.fulfill({ status, json: { detail } })
     const trips = tripsRoute(route, pathname, json)
     if (trips !== null) return trips
+    const looks = looksRoute(route, pathname, json)
+    if (looks !== null) return looks
     const edited = await weekRoute(
       server,
       route,

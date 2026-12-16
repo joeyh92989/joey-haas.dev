@@ -190,6 +190,7 @@ const TITLES = [
   ['/admin/closet/insights', 'Closet insights · Admin · Joey Haas'],
   ['/admin/closet/profile', 'Profile · Admin · Joey Haas'],
   ['/admin/closet/history', 'History · Admin · Joey Haas'],
+  ['/admin/closet/looks', 'Looks · Admin · Joey Haas'],
   ['/admin/closet/trips', 'Trips · Admin · Joey Haas'],
   ['/admin/closet/trips/new', 'Plan a trip · Admin · Joey Haas'],
   ['/admin/closet/trips/5', 'Trip · Admin · Joey Haas'],

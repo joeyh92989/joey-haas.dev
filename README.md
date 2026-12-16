@@ -76,7 +76,7 @@ snapshot files and never call the API.
 | `/admin/collection/add/:id`, `/admin/closet/add/:id` | Sitting | One sitting: Shoot, Check, Details (shelf kinds) and Done |
 | `/admin/import` | Redirect | Import photos became Add: redirects client-side to `/admin/collection/add` |
 | `/admin/jobs` | Jobs | One row per nightly step and its last run |
-| `/admin/closet`, `/admin/closet/profile`, `/admin/closet/today`, `/admin/closet/week`, `/admin/closet/review`, `/admin/closet/history` | Closet | The outfit planner: pieces, profile, today's plan, the weekly review and History (worn days, with Edit, undo and Add a missed day) |
+| `/admin/closet`, `/admin/closet/profile`, `/admin/closet/today`, `/admin/closet/week`, `/admin/closet/review`, `/admin/closet/history`, `/admin/closet/looks` | Closet | The outfit planner: pieces, profile, today's plan, the weekly review, History (worn days, with Edit, undo and Add a missed day) and Looks (saved outfits: rename, delete, apply to a day) |
 | `/admin/play-next` | Play Next | Three picks from the owned backlog |
 | `/admin/catalogue` | Sources | What exists physically: registries (Switch 2 and Switch 1), stores, N64 |
 | `/admin/radar` | Radar | Upcoming physical releases and open pre-orders, ranked by taste, plus IGDB's upcoming games with no physical edition yet; Want adds the game as a public want, listed on What's next |
