@@ -19,6 +19,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RootLayout from './RootLayout.jsx'
 import AdminLayout from './AdminLayout.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 
 function renderAt(path = '/') {
   return render(
@@ -173,7 +174,7 @@ describe('RootLayout outlet context', () => {
       }),
     )
     try {
-      render(
+      renderWithAdminClient(
         <MemoryRouter initialEntries={['/admin']}>
           <Routes>
             <Route element={<RootLayout />}>
@@ -221,7 +222,7 @@ describe('RootLayout outlet context', () => {
       }),
     )
     try {
-      render(
+      renderWithAdminClient(
         <MemoryRouter initialEntries={['/admin']}>
           <Routes>
             <Route element={<RootLayout />}>
@@ -277,7 +278,7 @@ describe('RootLayout outlet context', () => {
 
     it('sends one /api/auth/me, AdminLayout asking and RootLayout leaving it', async () => {
       const spy = stub()
-      render(
+      renderWithAdminClient(
         <MemoryRouter initialEntries={['/admin']}>
           <Routes>
             <Route element={<RootLayout />}>

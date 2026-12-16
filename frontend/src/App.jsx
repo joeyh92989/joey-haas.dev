@@ -34,6 +34,8 @@ const YearInReview = lazy(() => import('./pages/YearInReview.jsx'))
 const CurrentYear = lazy(() =>
   import('./pages/YearInReview.jsx').then((m) => ({ default: m.CurrentYear })),
 )
+// The query client lives in its own lazy chunk: only /admin pays for it (#1076).
+const AdminQueryRoot = lazy(() => import('./layouts/AdminQueryRoot.jsx'))
 const AdminLayout = lazy(() => import('./layouts/AdminLayout.jsx'))
 const Admin = lazy(() => import('./pages/Admin.jsx'))
 const AdminAnalytics = lazy(() => import('./pages/AdminAnalytics.jsx'))
@@ -72,6 +74,18 @@ const AdminClosetInsights = lazy(
 )
 const AdminGarment = lazy(() => import('./pages/AdminGarment.jsx'))
 const PlayNext = lazy(() => import('./pages/PlayNext.jsx'))
+
+/**
+ * Every /admin route: the query client's provider as AdminLayout's parent, so
+ * the layout's own hooks find it (#1076).
+ */
+function AdminRoot() {
+  return (
+    <AdminQueryRoot>
+      <AdminLayout />
+    </AdminQueryRoot>
+  )
+}
 
 /**
  * A pre-rename URL with a param. `Navigate` does not interpolate route
@@ -240,7 +254,7 @@ export default function App() {
           path="collection/:id"
           element={<ParamRedirect to={({ id }) => itemPath(id)} />}
         />
-        <Route path="admin" element={<AdminLayout />}>
+        <Route path="admin" element={<AdminRoot />}>
           <Route index element={<Admin />} />
           <Route path="analytics" element={<AdminAnalytics />} />
           <Route path="jobs" element={<AdminJobs />} />

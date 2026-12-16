@@ -1,10 +1,11 @@
 import '@testing-library/jest-dom'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminLayout from '../layouts/AdminLayout.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import AdminSubmissions from './AdminSubmissions.jsx'
 
 vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
@@ -68,7 +69,7 @@ function stubApi({ items = [PENDING, PLAIN, DONE], decide } = {}) {
 }
 
 function renderPage() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/site/submissions']}>
       <Routes>
         <Route path="/admin" element={<AdminLayout />}>
