@@ -328,7 +328,7 @@ describe('HowItWorks', () => {
     mockData({ items: ready(ITEMS), next: ready(NEXT) })
     renderAt()
     expect(
-      within(stop(3)).getByRole('link', { name: /backend\/picker\.py/ }),
+      within(stop(3)).getByRole('link', { name: /backend\/shelf\/picker\.py/ }),
     ).toHaveAttribute(
       'href',
       'https://github.com/joeyh92989/joey-haas.dev/blob/main/backend/shelf/picker.py',
