@@ -1,7 +1,8 @@
 ---
 type: plan
-status: active
+status: done
 issue: 1080
+pr: 1196
 epic: 962
 kind: refactor
 mode: auto
@@ -60,3 +61,13 @@ Admin query chunk gzip (the `check-entry-chunk` guard) before and after. Before:
 ## Out of scope
 
 The other Frontend arch stories (#1081 and later), backend.
+
+## Result
+
+Admin query chunk (guard figure, gzip): 9,466 before, 9,494 after (budget 12,288). Eight callers invalidate
+`ADMIN_KEYS` directly; one test per caller shows the badge or figure following its write.
+
+## Review record
+
+Opus whole-branch review: no Critical. Important (two stale doc mentions, navigation waiting on a badge
+read) fixed; Opus re-review: none. Gemini second opinion: not run (weekly budget about 7%; admin UI).
