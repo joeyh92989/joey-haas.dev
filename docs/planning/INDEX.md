@@ -188,6 +188,7 @@
 |---|---|---|---|---|---|
 | 2026-12-16 | [Admin query client (#1076, epic #962)](2026-12-16-admin-query-client-design.md) | plan | done | #1076 | #962 |
 | 2026-12-16 | [`GET /api/closet/counts` (#1078, epic #962)](2026-12-16-closet-counts-design.md) | design | done | #1078 | #962 |
+| 2026-12-16 | [AdminLayout and Home on the query client (#1079, epic #962)](2026-12-16-layout-query-client-design.md) | plan | done | #1079 | #962 |
 | 2026-12-16 | [Session-ended redirect on 401/403 (#1191, epic #962)](2026-12-16-session-ended-redirect-design.md) | design | done | #1191 | #962 |
 | 2026-12-14 | [One 409 wording through `errorMessage` (#1077)](2026-12-14-conflict-wording-plan.md) | plan | done | #1077 | #962 |
 | 2026-12-14 | [Bare `errorMessage` calls that can show the lock wording for another 409 (#1137)](2026-12-14-errormessage-409-design.md) | design | done | #1137 | #962 |
