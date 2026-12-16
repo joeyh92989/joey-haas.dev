@@ -14,13 +14,13 @@ from sqlalchemy import event, select, update
 import weather
 from closet import domain as closet
 from closet import snapshot as closet_snapshot
-from closet.routes import derived_dirty
 from closet.snapshot import ClosetSnapshot, load_snapshot, window_of
 from closet.today import base as today_base
 from closet.today import facts as today_facts
 from closet.today import plan as today_plan
 from closet.today import reading as today_reading
 from closet.today import week as today_week
+from closet.wardrobe.wash import derived_dirty
 from models import (
     ClosetDayOverride,
     ClosetProfile,

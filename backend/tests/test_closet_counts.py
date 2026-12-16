@@ -10,7 +10,8 @@ from sqlalchemy import event
 from starlette.middleware.sessions import SessionMiddleware
 
 from closet.review_routes import ReviewDeps, install, untagged_count
-from closet.routes import create_closet_router
+from closet.routes import install as install_closet
+from closet.wardrobe.deps import ClosetDeps
 from models import Garment, GarmentCategory, GarmentStatus
 
 pytestmark = pytest.mark.asyncio
@@ -32,7 +33,7 @@ CLOSET = [
 async def client_for(factory, signed_in=True):
     app = FastAPI()
     app.state.session_factory = factory
-    app.include_router(create_closet_router(factory, provider_factory=None))
+    install_closet(app, ClosetDeps(provider_factory=None))
     install(app, ReviewDeps(provider_factory=None, today=lambda: DAY))
     if signed_in:
 

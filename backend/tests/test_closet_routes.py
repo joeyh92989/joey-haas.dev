@@ -12,7 +12,9 @@ from PIL import Image
 from sqlalchemy import func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet.routes import STATUS_KEYS, create_closet_router
+from closet.routes import install
+from closet.wardrobe.base import STATUS_KEYS
+from closet.wardrobe.deps import ClosetDeps
 from models import (
     ClosetProfile,
     ClosetSetting,
@@ -43,10 +45,10 @@ class CountingProvider:
 @asynccontextmanager
 async def client_for(factory, *, provider=None, signed_in=True):
     app = FastAPI()
-    app.include_router(
-        create_closet_router(
-            factory, provider_factory=(lambda: provider) if provider else None
-        )
+    app.state.session_factory = factory
+    install(
+        app,
+        ClosetDeps(provider_factory=(lambda: provider) if provider else None),
     )
     if signed_in:
 

@@ -6,9 +6,10 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
-from closet import routes as closet_routes
+from closet import insights_routes
 from closet.today.base import LAUNDRY_UNPINNED_NOTE
 from closet.today.reading import load_pieces
+from closet.wardrobe import garment_out, laundry, listing
 from models import (
     ClosetProfile,
     ClosetSetting,
@@ -38,7 +39,8 @@ DAY = date(2026, 12, 11)
 
 @pytest.fixture(autouse=True)
 def frozen_day(monkeypatch):
-    monkeypatch.setattr(closet_routes, "owner_today", lambda: DAY)
+    for module in (garment_out, laundry, listing, insights_routes):
+        monkeypatch.setattr(module, "owner_today", lambda: DAY)
 
 
 async def thresholds(factory, **by_category):
@@ -455,7 +457,7 @@ async def test_a_piece_cleared_after_the_candidate_read_is_not_washed(
     await thresholds(sessionmaker_for_test, top=2)
     row = await piece(sessionmaker_for_test)
     await wear(sessionmaker_for_test, row.id, 5, 4)
-    real = closet_routes.derived_dirty
+    real = laundry.derived_dirty
     calls = []
 
     async def raced(session, rows):
@@ -469,7 +471,7 @@ async def test_a_piece_cleared_after_the_candidate_read_is_not_washed(
                 await other.commit()
         return found
 
-    monkeypatch.setattr(closet_routes, "derived_dirty", raced)
+    monkeypatch.setattr(laundry, "derived_dirty", raced)
     async with client_for(sessionmaker_for_test) as client:
         done = (await client.post("/api/closet/laundry")).json()
     assert calls[0] == {row.id}
