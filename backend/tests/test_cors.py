@@ -83,3 +83,14 @@ async def test_every_mounted_method_passes_preflight(main_app):
         response = await preflight(main_app, method)
         assert response.status_code == 200, method
         assert method in response.headers["access-control-allow-methods"], method
+
+
+async def test_session_middleware_is_inner_to_public_cache(main_app):
+    """user_middleware lists outermost first; public_cache must wrap Session so
+    it can strip the cookie Session adds (#1175)."""
+    from starlette.middleware.sessions import SessionMiddleware
+
+    from core.middleware.public_cache import PublicCacheMiddleware
+
+    order = [m.cls for m in main_app.user_middleware]
+    assert order.index(PublicCacheMiddleware) < order.index(SessionMiddleware)

@@ -264,12 +264,14 @@ async def test_mixed_case_names_are_honoured_and_stripped_or_kept():
             (b"Cache-Control", b"public, max-age=300"),
             (b"Content-Length", b"77"),
             (b"Content-Encoding", b"gzip"),
+            (b"Set-Cookie", b"s=1"),
         ],
         chunks=(b"abc",),
     )
     send = await run_cache(app)
     headers = header_list(send.messages[0])
     names = [k for k, _ in headers]
+    assert b"set-cookie" not in names
     assert names.count(b"cache-control") == 1
     assert (b"cache-control", b"public, max-age=300") in headers
     assert b"content-encoding" not in names
@@ -279,13 +281,19 @@ async def test_mixed_case_names_are_honoured_and_stripped_or_kept():
 
 
 @pytest.mark.asyncio
-async def test_duplicate_set_cookie_headers_survive_in_order():
+async def test_duplicate_headers_survive_in_order_but_set_cookie_is_dropped():
     app = responder(
-        headers=[(b"set-cookie", b"a=1"), (b"set-cookie", b"b=2")],
+        headers=[
+            (b"x-odd", b"1"),
+            (b"set-cookie", b"a=1"),
+            (b"x-odd", b"2"),
+            (b"set-cookie", b"b=2"),
+        ],
     )
     send = await run_cache(app)
-    cookies = [v for k, v in header_list(send.messages[0]) if k == b"set-cookie"]
-    assert cookies == [b"a=1", b"b=2"]
+    headers = header_list(send.messages[0])
+    assert [v for k, v in headers if k == b"x-odd"] == [b"1", b"2"]
+    assert not [v for k, v in headers if k == b"set-cookie"]
 
 
 @pytest.mark.asyncio
@@ -557,3 +565,67 @@ async def test_a_routes_own_etag_is_replaced_by_the_computed_one(name):
     send = await run_cache(responder(headers=[(name, b'"mine"')]))
     etags = [v for k, v in send.messages[0]["headers"] if k.lower() == b"etag"]
     assert etags == [etag_of(b"{}")]
+
+
+# ---- Set-Cookie never leaves a 200 under /api/public/ (#1175) --------------
+
+COOKIE_HEADERS = [
+    (b"x-keep", b"1"),
+    (b"Set-Cookie", b"a=1"),
+    (b"set-cookie", b"b=2"),
+]
+
+
+@pytest.mark.asyncio
+async def test_a_held_200_flushed_by_another_message_loses_set_cookie():
+    async def app(scope, receive, send):
+        await send(
+            {"type": "http.response.start", "status": 200, "headers": COOKIE_HEADERS}
+        )
+        await send({"type": "http.response.pathsend", "path": "/f"})
+
+    send = await run_cache(app)
+    assert send.messages[0]["headers"] == [(b"x-keep", b"1")]
+    assert send.messages[1]["type"] == "http.response.pathsend"
+
+
+@pytest.mark.asyncio
+async def test_a_held_200_with_no_final_body_loses_set_cookie():
+    async def app(scope, receive, send):
+        await send(
+            {"type": "http.response.start", "status": 200, "headers": COOKIE_HEADERS}
+        )
+        await send({"type": "http.response.body", "body": b"a", "more_body": True})
+
+    send = await run_cache(app)
+    assert send.messages[0]["headers"] == [(b"x-keep", b"1")]
+    assert send.messages[-1] == {
+        "type": "http.response.body",
+        "body": b"",
+        "more_body": False,
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_200_with_trailers_loses_set_cookie():
+    async def app(scope, receive, send):
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": COOKIE_HEADERS,
+                "trailers": True,
+            }
+        )
+        await send({"type": "http.response.body", "body": b"{}"})
+        await send({"type": "http.response.trailers", "headers": []})
+
+    send = await run_cache(app)
+    assert send.messages[0]["headers"] == [(b"x-keep", b"1")]
+    assert send.messages[0]["trailers"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_404_keeps_its_set_cookie():
+    send = await run_cache(responder(status=404, headers=COOKIE_HEADERS))
+    assert send.messages[0]["headers"] == COOKIE_HEADERS
