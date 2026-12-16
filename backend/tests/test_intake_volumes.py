@@ -402,7 +402,7 @@ async def test_a_second_writer_winning_the_unique_index_is_not_an_error(
     async def blind(session, entry_ids):
         return {}
 
-    monkeypatch.setattr("intake.commit.existing_volumes", blind)
+    monkeypatch.setattr("intake.commit.sitting.existing_volumes", blind)
     again = await _recommit(sessionmaker_for_test, [entry_id], payload, _run())
     assert again.status_code == 200, again.text
     assert again.json()["volumes_new"] == []

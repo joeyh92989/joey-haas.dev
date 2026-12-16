@@ -27,6 +27,8 @@ function title(id, name, year, rating) {
     poster_url: null,
     rating,
     seen_before: false,
+    is_public: false,
+    hidden_by_item: false,
   }
 }
 

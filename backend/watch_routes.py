@@ -46,6 +46,8 @@ class SearchResultOut(BaseModel):
     title: str
     year: int | None
     poster_url: str | None
+    # The existing title's is_public; null when the film has no title row.
+    is_public: bool | None = None
 
 
 class SearchOut(BaseModel):
@@ -63,12 +65,16 @@ class TitleOut(BaseModel):
     rating: int | None
     seen_before: bool
     is_public: bool
+    # Linked to a disc that is private: hidden on the public diary whatever
+    # `is_public` says.
+    hidden_by_item: bool
 
 
 class TitleVisibilityOut(BaseModel):
     id: uuid.UUID
     title: str
     is_public: bool
+    hidden_by_item: bool
 
 
 class EntryOut(BaseModel):
@@ -117,7 +123,7 @@ class LogIn(BaseModel):
     minutes_in: int | None = Field(default=None, le=100_000)
     rating: int | None = None
     note: str | None = None
-    # None leaves the title's flag as it is (a new title starts public).
+    # None leaves the title's flag as it is (a new title starts private).
     is_public: bool | None = None
 
     @field_validator("note")
@@ -133,7 +139,17 @@ class LogIn(BaseModel):
         return note or None
 
 
-def _title_out(title: WatchTitle) -> TitleOut:
+async def _hidden_by_item(session: AsyncSession, title: WatchTitle) -> bool:
+    """True when the title links to a disc that is not public."""
+    if title.item_id is None:
+        return False
+    public = await session.scalar(
+        select(Item.is_public).where(Item.id == title.item_id)
+    )
+    return public is False
+
+
+def _title_out(title: WatchTitle, hidden_by_item: bool) -> TitleOut:
     return TitleOut(
         id=title.id,
         tmdb_id=title.tmdb_id,
@@ -143,10 +159,11 @@ def _title_out(title: WatchTitle) -> TitleOut:
         rating=title.rating,
         seen_before=title.seen_before,
         is_public=title.is_public,
+        hidden_by_item=hidden_by_item,
     )
 
 
-def _entry_out(watch: Watch, title: WatchTitle) -> EntryOut:
+def _entry_out(watch: Watch, title: WatchTitle, hidden_by_item: bool) -> EntryOut:
     return EntryOut(
         id=watch.id,
         watched_on=watch.watched_on,
@@ -154,7 +171,7 @@ def _entry_out(watch: Watch, title: WatchTitle) -> EntryOut:
         minutes_in=watch.minutes_in,
         note=watch.note,
         run_linked=watch.playthrough_id is not None,
-        title=_title_out(title),
+        title=_title_out(title, hidden_by_item),
     )
 
 
@@ -224,6 +241,17 @@ def create_watch_router(
         except SourceError as error:
             logger.warning("watch search failed: %s", error)
             return SearchOut(state="failed", reason=FAILED_REASON, results=[])
+        ids = [int(row.external_id) for row in found]
+        flags: dict[int, bool] = {}
+        if ids:
+            async with factory() as session:
+                rows = await session.execute(
+                    select(WatchTitle.tmdb_id, WatchTitle.is_public).where(
+                        WatchTitle.media_type == "movie",
+                        WatchTitle.tmdb_id.in_(ids),
+                    )
+                )
+                flags = dict(rows.tuples().all())
         return SearchOut(
             state="ok",
             reason=None,
@@ -233,6 +261,7 @@ def create_watch_router(
                     title=row.title,
                     year=row.year,
                     poster_url=row.thumbnail_url,
+                    is_public=flags.get(int(row.external_id)),
                 )
                 for row in found
             ],
@@ -245,12 +274,18 @@ def create_watch_router(
     ) -> LogOut:
         """The latest watches, newest first, each with its title."""
         rows = await session.execute(
-            select(Watch, WatchTitle)
+            select(Watch, WatchTitle, Item.is_public)
             .join(WatchTitle, WatchTitle.id == Watch.title_id)
+            .outerjoin(Item, Item.id == WatchTitle.item_id)
             .order_by(Watch.watched_on.desc(), Watch.created_at.desc())
             .limit(limit)
         )
-        return LogOut(entries=[_entry_out(w, t) for w, t in rows.all()])
+        return LogOut(
+            entries=[
+                _entry_out(w, t, item_public is False)
+                for w, t, item_public in rows.all()
+            ]
+        )
 
     @router.post("/log", response_model=LoggedOut)
     async def log(body: LogIn, session: AsyncSession = Depends(get_session)):
@@ -301,9 +336,10 @@ def create_watch_router(
                     await watch_log.set_rating(session, title, body.rating)
         except (watch_log.WatchLogError, playthroughs.PlaythroughError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
+        hidden = await _hidden_by_item(session, title)
         out = LoggedOut(
-            entry=_entry_out(watch, title) if watch is not None else None,
-            title=_title_out(title),
+            entry=_entry_out(watch, title, hidden) if watch is not None else None,
+            title=_title_out(title, hidden),
             created=created,
         )
         await session.commit()
@@ -359,7 +395,10 @@ def create_watch_router(
             raise HTTPException(status_code=404, detail="Not found") from error
         title.is_public = body.is_public
         out = TitleVisibilityOut(
-            id=title.id, title=title.title, is_public=title.is_public
+            id=title.id,
+            title=title.title,
+            is_public=title.is_public,
+            hidden_by_item=await _hidden_by_item(session, title),
         )
         await session.commit()
         return out

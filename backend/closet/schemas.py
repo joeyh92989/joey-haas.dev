@@ -469,6 +469,13 @@ class CardOut(BaseModel):
     size: str | None
 
 
+class ClosetCountsOut(BaseModel):
+    """`GET /counts`."""
+
+    flagged: int
+    untagged: int
+
+
 class ReviewOut(BaseModel):
     """`GET /review`."""
 

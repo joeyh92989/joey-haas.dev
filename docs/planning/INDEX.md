@@ -146,6 +146,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-16 | [Watching: a private film stays private when its item goes](2026-12-16-watched-privacy-fix-design.md) | design | done | #1153 | #933 |
 | 2026-12-14 | [Watching: log a film by search, the admin log page, and the source credit](2026-12-14-watch-log-page-design.md) | plan | done | #1062 | #933 |
 | 2026-12-14 | [Watching: the watch log tables and writer](2026-12-14-watch-log-tables-plan.md) | plan | done | #1061 | #933 |
 | 2026-12-14 | [Watching: the public Watched diary](2026-12-14-watched-diary-design.md) | plan | done | #1063 | #933 |
@@ -185,6 +186,8 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-16 | [Admin query client (#1076, epic #962)](2026-12-16-admin-query-client-design.md) | plan | done | #1076 | #962 |
+| 2026-12-16 | [`GET /api/closet/counts` (#1078, epic #962)](2026-12-16-closet-counts-design.md) | design | done | #1078 | #962 |
 | 2026-12-14 | [One 409 wording through `errorMessage` (#1077)](2026-12-14-conflict-wording-plan.md) | plan | done | #1077 | #962 |
 | 2026-12-14 | [Bare `errorMessage` calls that can show the lock wording for another 409 (#1137)](2026-12-14-errormessage-409-design.md) | design | done | #1137 | #962 |
 | 2026-12-14 | [Guards that see `src/features/` (#1075)](2026-12-14-features-guards-plan.md) | plan | done | #1075 | #962 |
@@ -209,6 +212,7 @@
 | 2026-12-16 | [Backend arch: comics package move (#1106)](2026-12-16-comics-package-design.md) | design | done | #1106 | #988 |
 | 2026-12-16 | [Backend arch: comics store split and volume-slot allocator (#1108)](2026-12-16-comics-store-design.md) | design | done | #1108 | #988 |
 | 2026-12-16 | [Backend arch: lift and split `items.py` into `shelf/` (#1115)](2026-12-16-shelf-package-design.md) | design | done | #1115 | #988 |
+| 2026-12-16 | [Backend arch: split `intake/commit.py` (#1119)](2026-12-16-split-intake-commit-design.md) | design | done | #1119 | #988 |
 
 ### No epic
 

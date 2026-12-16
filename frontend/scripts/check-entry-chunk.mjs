@@ -10,8 +10,14 @@
 //    directly or through another chunk (#727): a visitor would download it.
 // 4. Neither may carry the query client, directly or through another chunk
 //    (#1075): server-state caching is for the admin pages only.
+// 5. The chunks that do carry it (the lazy admin query chunk, found by
+//    QUERY_MARKERS) must exist, and together gzip to at most
+//    ADMIN_QUERY_GZIP_BUDGET (about 9.2 KB gzip measured, 8,925 + 249 bytes;
+//    budget 12 KB, 12,288 bytes; 5.108.7, #1076).
+//    No chunk carrying the markers fails too: the guard would be blind.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { isEntryPoint } from './entry-point.mjs'
 
 /** Property names of the `cn` engine's tables; they survive minification. */
@@ -52,6 +58,13 @@ export const ENTRY_FORBIDDEN_SOURCES = [
  * carries the query client.
  */
 export const QUERY_MARKERS = ['No QueryClient set', 'offlineFirst']
+
+/**
+ * What the admin query chunk(s) may weigh together, gzip level 9 (#1076):
+ * Joey's budget for @tanstack/react-query on the admin pages (spike measured
+ * 11.9 KB; the built chunk is smaller). The public pages get none of it.
+ */
+export const ADMIN_QUERY_GZIP_BUDGET = 12 * 1024
 
 /** The entry script's path in a built index.html, or null. */
 export function entryChunkPath(html) {
@@ -208,6 +221,61 @@ export function markerLeaks(file, read, markers = QUERY_MARKERS) {
   return leaks
 }
 
+/**
+ * The chunks that carry a query marker, with their sizes (#1076). `files`
+ * are the built chunk names, `read(file)` a chunk's text (null when absent).
+ * Returns `[{ file, raw, gzip }]` in `files` order; `raw` is bytes, `gzip` is
+ * level 9.
+ */
+export function queryChunkSizes(files, read, markers = QUERY_MARKERS) {
+  const sizes = []
+  for (const file of files) {
+    const text = read(file)
+    if (text == null || !markers.some((marker) => text.includes(marker)))
+      continue
+    sizes.push({
+      file,
+      raw: Buffer.byteLength(text),
+      gzip: gzipSync(text, { level: 9 }).length,
+    })
+  }
+  return sizes
+}
+
+/**
+ * The problems with the query chunks' sizes: none found (a blind guard), or
+ * a total gzip over the budget. Empty when all is well.
+ */
+export function queryBudgetProblems(sizes, budget = ADMIN_QUERY_GZIP_BUDGET) {
+  if (sizes.length === 0)
+    return [
+      `no chunk carries the query client markers (${QUERY_MARKERS.join(', ')}): the size guard is blind. Check QUERY_MARKERS against the built library, or that the admin pages still load it (#1076)`,
+    ]
+  const total = sizes.reduce((sum, { gzip }) => sum + gzip, 0)
+  if (total > budget)
+    return [
+      `the admin query chunk(s) gzip to ${total} bytes, over the ${budget} budget (#1076): ${sizes.map((s) => `${s.file} ${s.raw} raw / ${s.gzip} gzip`).join(', ')}`,
+    ]
+  return []
+}
+
+function checkQueryBudget(dist) {
+  const assets = join(dist, 'assets')
+  const files = readdirSync(assets).filter((f) => f.endsWith('.js'))
+  const sizes = queryChunkSizes(files, (f) =>
+    readFileSync(join(assets, f), 'utf8'),
+  )
+  const problems = queryBudgetProblems(sizes)
+  if (problems.length > 0) {
+    console.error(problems.join('\n'))
+    process.exit(1)
+  }
+  const gzip = sizes.reduce((sum, s) => sum + s.gzip, 0)
+  console.log(
+    `admin query chunk: ${sizes.map((s) => `${s.file} ${s.raw} raw / ${s.gzip} gzip`).join(', ')} (budget ${ADMIN_QUERY_GZIP_BUDGET} gzip, ${ADMIN_QUERY_GZIP_BUDGET - gzip} to spare)`,
+  )
+}
+
 function checkPublicChunks(dist, entryPath) {
   const assets = join(dist, 'assets')
   const files = readdirSync(assets).filter((f) => f.endsWith('.js'))
@@ -281,6 +349,7 @@ function main(dist) {
     `${path}: no tailwind-merge, no three.js, no changelog, no full spine copy`,
   )
   checkPublicChunks(dist, path)
+  checkQueryBudget(dist)
 }
 
 if (isEntryPoint(import.meta.url)) {

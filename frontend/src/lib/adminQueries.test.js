@@ -1,0 +1,164 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  ADMIN_KEYS,
+  HttpError,
+  createAdminQueryClient,
+  readCached,
+  readJson,
+} from './adminQueries.js'
+
+/** A fetch stub that answers each call from `answers`, the last one repeating. */
+function stubFetch(...answers) {
+  let n = 0
+  const fetch = vi.fn(async () => answers[Math.min(n++, answers.length - 1)])
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
+const ok = (body) => ({ ok: true, status: 200, json: async () => body })
+const fail = (status) => ({ ok: false, status, json: async () => ({}) })
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('readJson', () => {
+  it('returns the parsed body of an OK answer', async () => {
+    const fetch = stubFetch(ok([{ id: 1 }]))
+    await expect(readJson('/api/items')).resolves.toEqual([{ id: 1 }])
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/items'),
+      expect.objectContaining({ credentials: 'include' }),
+    )
+  })
+
+  it('throws an HttpError carrying the status on a non-OK answer', async () => {
+    stubFetch(fail(403))
+    const error = await readJson('/api/items').catch((e) => e)
+    expect(error).toBeInstanceOf(HttpError)
+    expect(error.status).toBe(403)
+  })
+
+  it('gives up at the read deadline and aborts the request', async () => {
+    vi.useFakeTimers()
+    let signal
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url, options) => {
+        signal = options.signal
+        return new Promise(() => {})
+      }),
+    )
+    const result = readJson('/api/items').catch((e) => e)
+    await vi.advanceTimersByTimeAsync(90_000)
+    expect((await result).name).toBe('WaitTimeout')
+    expect(signal.aborted).toBe(true)
+  })
+})
+
+describe('readJson with a caller signal', () => {
+  it('aborts the request when the caller aborts, as an AbortError', async () => {
+    let signal
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url, options) => {
+        signal = options.signal
+        return new Promise(() => {})
+      }),
+    )
+    const controller = new AbortController()
+    const result = readJson('/api/items', controller.signal).catch((e) => e)
+    controller.abort()
+    expect((await result).name).toBe('AbortError')
+    expect(signal.aborted).toBe(true)
+  })
+})
+
+describe('readCached', () => {
+  it('reads the key path and serves the second call from the cache', async () => {
+    const fetch = stubFetch(ok({ counts: { untagged: 2 } }))
+    const client = createAdminQueryClient({ staleTime: 60_000 })
+    const first = await readCached(client, ADMIN_KEYS.closetGarments)
+    const second = await readCached(client, ADMIN_KEYS.closetGarments)
+    expect(first).toEqual({ counts: { untagged: 2 } })
+    expect(second).toEqual(first)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('refetches at the default staleTime of 0', async () => {
+    const fetch = stubFetch(ok([]))
+    const client = createAdminQueryClient()
+    await readCached(client, ADMIN_KEYS.items)
+    await readCached(client, ADMIN_KEYS.items)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('the admin query client', () => {
+  /** Runs a failing query on a client holding another cached key. */
+  async function failWith(status, defaults) {
+    const fetch = stubFetch(fail(status))
+    const client = createAdminQueryClient(defaults)
+    client.setQueryData(ADMIN_KEYS.closetReview, { tiles: { flagged: 1 } })
+    await client
+      .fetchQuery({
+        queryKey: ADMIN_KEYS.items,
+        queryFn: () => readJson('/api/items'),
+        retry: client.getDefaultOptions().queries.retry,
+        retryDelay: 0,
+      })
+      .catch(() => {})
+    return { client, fetch }
+  }
+
+  it.each([401, 403])('purges the whole cache on a %i', async (status) => {
+    const { client } = await failWith(status)
+    expect(client.getQueryCache().getAll()).toHaveLength(0)
+  })
+
+  it.each([404, 500])('keeps the cache on a %i', async (status) => {
+    const { client } = await failWith(status)
+    expect(client.getQueryData(ADMIN_KEYS.closetReview)).toEqual({
+      tiles: { flagged: 1 },
+    })
+  })
+
+  it.each([401, 403])('does not retry a %i', async (status) => {
+    const { fetch } = await failWith(status)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not retry a read that hit its deadline', async () => {
+    vi.useFakeTimers()
+    const fetch = vi.fn(() => new Promise(() => {}))
+    vi.stubGlobal('fetch', fetch)
+    const client = createAdminQueryClient({ retryDelay: 0 })
+    const result = client
+      .fetchQuery({
+        queryKey: ['/api/items'],
+        queryFn: ({ signal }) => readJson('/api/items', signal),
+        retry: client.getDefaultOptions().queries.retry,
+        retryDelay: 0,
+      })
+      .catch((e) => e)
+    await vi.advanceTimersByTimeAsync(200_000)
+    expect((await result).name).toBe('WaitTimeout')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries a 500 twice, three requests in all', async () => {
+    const { fetch } = await failWith(500)
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('uses a staleTime of 0 and lets a caller override defaults', () => {
+    expect(createAdminQueryClient().getDefaultOptions().queries.staleTime).toBe(
+      0,
+    )
+    expect(
+      createAdminQueryClient({ retry: false }).getDefaultOptions().queries
+        .retry,
+    ).toBe(false)
+  })
+})

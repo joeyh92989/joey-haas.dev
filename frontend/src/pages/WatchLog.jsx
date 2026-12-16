@@ -50,7 +50,25 @@ function savedSentence(body, title, entry, undoable) {
     undoable && body.rating
       ? ` Undo removes the entry. Rating ${body.rating}/10 stays on the film.`
       : ''
-  return `Saved. ${body.title}${year}, ${parts.join(', ')}.${stays}`
+  const hidden =
+    title?.is_public === true && title?.hidden_by_item === true
+      ? ' It is public, but it stays hidden while its disc is private.'
+      : ''
+  return `Saved. ${body.title}${year}, ${parts.join(', ')}.${stays}${hidden}`
+}
+
+/**
+ * Whether the picked film is public, as far as the page knows: a loaded log
+ * row wins; else the search result's `is_public` (true or false is the
+ * title's state; null is a film with no title yet, which the server creates
+ * private, so Private). Undefined when nothing says (an older API answer):
+ * the form then opens Private and always sends its choice.
+ */
+function knownPublic(row, film) {
+  if (row) return row.title.is_public === true
+  if (film.is_public === true || film.is_public === false) return film.is_public
+  if (film.is_public === null) return false
+  return undefined
 }
 
 /**
@@ -72,7 +90,7 @@ export default function WatchLog() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   const [saved, setSaved] = useState(null)
-  const [pendingTitle, setPendingTitle] = useState(null)
+  const [pendingTitles, setPendingTitles] = useState(() => new Set())
   const [changed, setChanged] = useState(null)
   const [actionError, setActionError] = useState(null)
   const [entries, setEntries] = useState(null)
@@ -207,26 +225,39 @@ export default function WatchLog() {
   /** Makes a title public or private; every row of it follows the answer. */
   async function togglePublic(film, isPublic) {
     setActionError(null)
-    setPendingTitle(film.id)
+    setPendingTitles((old) => new Set(old).add(film.id))
     try {
       const answer = await setTitlePublic(film.id, isPublic)
       setEntries((old) =>
         old?.map((row) =>
           row.title.id === film.id
-            ? { ...row, title: { ...row.title, is_public: answer.is_public } }
+            ? {
+                ...row,
+                title: {
+                  ...row.title,
+                  is_public: answer.is_public,
+                  hidden_by_item: answer.hidden_by_item === true,
+                },
+              }
             : row,
         ),
       )
       setSaved(null)
       setChanged(
-        answer.is_public
-          ? `${film.title} is now public. It can take a few minutes to show on the Watched page.`
-          : `${film.title} is now private. It can take a few minutes to leave the Watched page.`,
+        answer.is_public && answer.hidden_by_item
+          ? `${film.title} is now public, but it stays hidden while its disc is private.`
+          : answer.is_public
+            ? `${film.title} is now public. It can take a few minutes to show on the Watched page.`
+            : `${film.title} is now private. It can take a few minutes to leave the Watched page.`,
       )
     } catch (error) {
       setActionError(error.message || ACTION_ERROR)
     } finally {
-      setPendingTitle((p) => (p === film.id ? null : p))
+      setPendingTitles((old) => {
+        const next = new Set(old)
+        next.delete(film.id)
+        return next
+      })
     }
   }
 
@@ -314,7 +345,11 @@ export default function WatchLog() {
               error={saveError}
               onCancel={back}
               onSave={save}
-              initialPublic={lastLog(picked)?.title.is_public !== false}
+              initialPublic={knownPublic(lastLog(picked), picked)}
+              hiddenByDisc={
+                lastLog(picked)?.title.is_public === true &&
+                lastLog(picked)?.title.hidden_by_item === true
+              }
             />
           </Panel>
         ) : (
@@ -340,7 +375,7 @@ export default function WatchLog() {
         searchOff={off}
         onDelete={remove}
         onTogglePublic={togglePublic}
-        pendingTitle={pendingTitle}
+        pendingTitles={pendingTitles}
         headingRef={recentRef}
       />
       <TmdbCredit className={CREDIT} />

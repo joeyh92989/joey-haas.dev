@@ -85,7 +85,8 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # + plan and re-plan (#846): POST /trips/{id}/plan.
     # + swap and check (#846): PUT /trips/{id}/swaps and /trips/{id}/checked.
     # + swap pool (#847): GET /trips/{id}/pool.
-    assert seen == 64
+    # + counts (#1078): GET /counts.
+    assert seen == 65
     assert unpinned == []
 
 
