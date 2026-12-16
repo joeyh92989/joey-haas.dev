@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1109
 epic: 961
 kind: refactor
 mode: auto
+pr: 1181
 ---
 
 # Backend arch: DI for the session-only routers (#1109)
