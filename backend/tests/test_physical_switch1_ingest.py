@@ -94,10 +94,7 @@ async def _seed(factory, *rows):
 
 async def _ingest(factory, rows, titles=(), igdb=None):
     igdb = igdb or FakeIgdb(switch_titles=list(titles))
-    async with factory() as session:
-        result = await ingest_switch1(session, igdb, rows, previous=None)
-        await session.commit()
-    return result
+    return await ingest_switch1(factory, igdb, rows, previous=None)
 
 
 async def _decision(factory, key):
@@ -238,11 +235,10 @@ async def test_a_rate_limit_filling_games_keeps_the_decisions(sessionmaker_for_t
 
 async def test_a_short_run_retires_nothing(sessionmaker_for_test):
     await _ingest(sessionmaker_for_test, [ns1("A"), ns1("B"), ns1("C")])
+    result = await ingest_switch1(
+        sessionmaker_for_test, FakeIgdb(switch_titles=[]), [ns1("A")], previous=3
+    )
     async with sessionmaker_for_test() as session:
-        result = await ingest_switch1(
-            session, FakeIgdb(switch_titles=[]), [ns1("A")], previous=3
-        )
-        await session.commit()
         live = await session.scalar(
             select(func.count())
             .select_from(PhysicalEdition)

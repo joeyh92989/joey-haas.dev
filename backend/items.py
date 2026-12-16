@@ -1178,7 +1178,6 @@ def create_items_router(
     @router.post("/refresh-metadata/bulk", response_model=RefreshBulkOut)
     async def refresh_metadata_bulk(
         type: ItemType = Query(),
-        session: AsyncSession = Depends(get_session),
     ) -> RefreshBulkOut:
         """Re-fetches every linked game, comic or movie.
 
@@ -1200,31 +1199,33 @@ def create_items_router(
         except SourceError as error:
             raise _http_error_for(error) from error
 
-        result = await session.execute(
-            select(Item)
-            .where(Item.type == type, Item.external_source == source_name)
-            .where(Item.external_id.is_not(None))
-            .order_by(Item.created_at)
-        )
-        targets = [
-            (row.id, Link(row.type, row.external_source, row.external_id))
-            for row in result.scalars()
-            if row.external_id is not None
-        ]
-        # No transaction across the source requests (#942).
-        await release_transaction(session)
+        # Read phase: its own short session, closed before any source request.
+        async with factory() as read_session:
+            result = await read_session.execute(
+                select(Item)
+                .where(Item.type == type, Item.external_source == source_name)
+                .where(Item.external_id.is_not(None))
+                .order_by(Item.created_at)
+            )
+            targets = [
+                (row.id, Link(row.type, row.external_source, row.external_id))
+                for row in result.scalars()
+                if row.external_id is not None
+            ]
 
         if type is ItemType.GAME:
             fetched, skipped, failed = await _fetch_in_batches(adapter, targets)
         else:
             fetched, skipped, failed = await _fetch_one_by_one(adapter, targets)
-        updated = await _write_fetched(
-            session, fetched, backfill_platform=type is ItemType.GAME
-        )
+        # Write phase: a fresh session, opened after the last request.
+        async with factory() as session:
+            updated = await _write_fetched(
+                session, fetched, backfill_platform=type is ItemType.GAME
+            )
+            await session.commit()
         # A row relinked or deleted meanwhile was fetched but not written.
         skipped += len(fetched) - updated
 
-        await session.commit()
         logger.info(
             "bulk refresh: %s updated, %s skipped, %s failed", updated, skipped, failed
         )

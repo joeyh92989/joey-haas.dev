@@ -11,6 +11,7 @@ import pytest
 import pytest_asyncio
 from physical_support import FakeIgdb, edition, listing, result
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from models import CatalogueGame, CatalogueMatch, PhysicalEdition, StoreListing
 from physical_sources.base import EditionRow
@@ -37,6 +38,16 @@ async def session(sessionmaker_for_test):
         yield session
 
 
+async def _resolve(session, igdb):
+    """resolve_batch takes the session factory and opens its own sessions, so
+    the test's pending writes are committed first and its cache dropped after."""
+    await session.commit()
+    factory = async_sessionmaker(session.bind, expire_on_commit=False)
+    outcome = await resolve_batch(factory, igdb)
+    session.expire_all()
+    return outcome
+
+
 async def _all(session, model):
     return list(await session.scalars(select(model)))
 
@@ -51,7 +62,7 @@ async def test_an_exact_match_links_the_edition_and_the_listing(session):
     )
     igdb = FakeIgdb({"The Midnight Walk": [result(11, "The Midnight Walk")]})
 
-    outcome = await resolve_batch(session, igdb)
+    outcome = await _resolve(session, igdb)
 
     assert (outcome.resolved, outcome.pending, outcome.unresolved_remaining) == (
         1,
@@ -76,7 +87,7 @@ async def test_an_uncertain_match_waits_with_three_candidates(session):
             ("Star Fox 64", "Star Fox Zero", "Star Fox Adventures", "Star Fox 2"), 1
         )
     ]
-    outcome = await resolve_batch(session, FakeIgdb({"Star Fox": found}))
+    outcome = await _resolve(session, FakeIgdb({"Star Fox": found}))
     assert (outcome.resolved, outcome.pending) == (0, 1)
     (match,) = await _all(session, CatalogueMatch)
     assert match.decided_by.value == "pending" and match.igdb_id is None
@@ -102,7 +113,7 @@ async def test_platformless_and_other_platform_keys_are_never_searched(session):
         archive=True,
     )
     igdb = FakeIgdb()
-    outcome = await resolve_batch(session, igdb)
+    outcome = await _resolve(session, igdb)
     assert igdb.searches == []
     assert outcome.unresolved_remaining == 0
     assert await pending_keys(session, 100) == []
@@ -112,21 +123,21 @@ async def test_platformless_and_other_platform_keys_are_never_searched(session):
 async def test_games_are_fetched_once_and_refreshed_when_stale(session):
     await upsert_editions(session, [edition("A Game")], "nscollectors", retire=True)
     igdb = FakeIgdb({"A Game": [result(5, "A Game")]})
-    await resolve_batch(session, igdb)
+    await _resolve(session, igdb)
     assert igdb.fetched == [["5"]]
-    await resolve_batch(session, igdb)
+    await _resolve(session, igdb)
     assert igdb.fetched == [["5"]]
     game = await session.get(CatalogueGame, 5)
     game.fetched_at = datetime.now(UTC) - timedelta(days=31)
     await session.flush()
-    await resolve_batch(session, igdb)
+    await _resolve(session, igdb)
     assert igdb.fetched == [["5"], ["5"]]
 
 
 @pytest.mark.asyncio
 async def test_without_igdb_nothing_is_written(session):
     await upsert_editions(session, [edition("A Game")], "nscollectors", retire=True)
-    outcome = await resolve_batch(session, FakeIgdb(configured=False))
+    outcome = await _resolve(session, FakeIgdb(configured=False))
     assert [e["code"] for e in outcome.errors] == ["igdb_not_configured"]
     assert await _all(session, CatalogueMatch) == []
     assert outcome.unresolved_remaining == 1
@@ -140,12 +151,12 @@ async def test_without_igdb_a_decided_key_still_links_its_rows(session):
         session, [edition("The Midnight Walk")], "nscollectors", retire=True
     )
     igdb = FakeIgdb({"The Midnight Walk": [result(11, "The Midnight Walk")]})
-    await resolve_batch(session, igdb)
+    await _resolve(session, igdb)
     await upsert_listings(
         session, [listing("the midnight walk")], "super_rare", archive=True
     )
 
-    await resolve_batch(session, FakeIgdb(configured=False))
+    await _resolve(session, FakeIgdb(configured=False))
 
     assert [x.igdb_id for x in await _all(session, StoreListing)] == [11]
 
@@ -157,7 +168,7 @@ async def test_a_rate_limit_keeps_what_was_decided(session):
         session, [edition(t) for t in titles], "nscollectors", retire=True
     )
     igdb = FakeIgdb({t: [result(i, t)] for i, t in enumerate(titles, 1)}, limit_after=2)
-    outcome = await resolve_batch(session, igdb)
+    outcome = await _resolve(session, igdb)
     assert [e["code"] for e in outcome.errors] == ["igdb_rate_limited"]
     assert outcome.resolved == 2
     assert len(await _all(session, CatalogueMatch)) == 2
@@ -169,12 +180,12 @@ async def test_a_game_fetch_cut_short_links_on_the_next_press(session):
     await upsert_editions(session, [edition("A Game")], "nscollectors", retire=True)
     igdb = FakeIgdb({"A Game": [result(5, "A Game")]})
     igdb.fetch_limited = True
-    outcome = await resolve_batch(session, igdb)
+    outcome = await _resolve(session, igdb)
     assert [e["code"] for e in outcome.errors] == ["igdb_rate_limited"]
     assert [e.igdb_id for e in await _all(session, PhysicalEdition)] == [None]
     assert outcome.unresolved_remaining == 0  # decided, just not linked yet
     igdb.fetch_limited = False
-    await resolve_batch(session, igdb)
+    await _resolve(session, igdb)
     assert [e.igdb_id for e in await _all(session, PhysicalEdition)] == [5]
 
 
@@ -183,7 +194,7 @@ async def test_a_quarter_date_does_not_narrow_the_search_year(session):
     row = edition("Soon", release_date=date(2027, 1, 1), release_precision="quarter")
     await upsert_editions(session, [row], "nscollectors", retire=True)
     igdb = FakeIgdb()
-    await resolve_batch(session, igdb)
+    await _resolve(session, igdb)
     assert igdb.searches == [("Soon", None, "Nintendo Switch 2")]
 
 
@@ -193,7 +204,7 @@ async def test_a_registry_spelling_is_searched_as_the_base_game(session):
     await upsert_editions(session, [row], "nscollectors", retire=True)
     igdb = FakeIgdb({"The Duskbloods": [result(7, "The Duskbloods")]})
 
-    outcome = await resolve_batch(session, igdb)
+    outcome = await _resolve(session, igdb)
 
     assert igdb.searches == [("The Duskbloods", 2026, "Nintendo Switch 2")]
     assert outcome.resolved == 1
@@ -213,7 +224,7 @@ async def test_a_switch_2_edition_is_searched_as_the_switch_1_game(session):
     await upsert_listings(session, [sold], "super_rare", archive=True)
     igdb = FakeIgdb()
 
-    await resolve_batch(session, igdb)
+    await _resolve(session, igdb)
 
     assert igdb.searches == [
         ("citizen sleeper 2", None, "Nintendo Switch"),
@@ -228,7 +239,7 @@ async def test_a_named_edition_is_retried_without_it_when_nothing_is_found(sessi
     )
     igdb = FakeIgdb({"gex trilogy": [result(5, "Gex Trilogy")]})
 
-    outcome = await resolve_batch(session, igdb)
+    outcome = await _resolve(session, igdb)
 
     assert [query for query, *_ in igdb.searches] == [
         "GEX Trilogy Classic Edition",
@@ -250,7 +261,7 @@ async def test_a_shortened_sequel_is_never_linked_to_the_first_game(session):
     # The shortened query finds only the first game, which scores close.
     igdb = FakeIgdb({"hades ii": [result(1, "Hades")]})
 
-    outcome = await resolve_batch(session, igdb)
+    outcome = await _resolve(session, igdb)
 
     (match,) = await _all(session, CatalogueMatch)
     assert (outcome.resolved, match.decided_by.value, match.igdb_id) == (
@@ -269,7 +280,7 @@ async def test_a_named_edition_found_in_full_is_searched_once(session):
         {"Elden Ring Tarnished Edition": [result(8, "Elden Ring: Tarnished Edition")]}
     )
 
-    await resolve_batch(session, igdb)
+    await _resolve(session, igdb)
 
     assert [query for query, *_ in igdb.searches] == ["Elden Ring Tarnished Edition"]
 
@@ -307,7 +318,7 @@ async def test_ingest_decides_matches_so_n64_listings_link(session):
         archive=True,
     )
     igdb = FakeIgdb()
-    await resolve_batch(session, igdb)
+    await _resolve(session, igdb)
     assert igdb.searches == []
     (row,) = await _all(session, StoreListing)
     assert row.igdb_id == 154
@@ -344,7 +355,7 @@ async def test_two_n64_games_with_one_title_keep_their_own_ids(session):
     titles = {"3451": "Bomberman 64", "80368": "Bomberman 64"}
     igdb = FakeIgdb(titles=titles)
     await ingest_platform(session, igdb, 4)
-    await resolve_batch(session, igdb)
+    await _resolve(session, igdb)
     ids = {
         e.source_ref: e.igdb_id
         for e in await _all(session, PhysicalEdition)
@@ -406,7 +417,7 @@ async def test_n64_ingest_failures_write_nothing(session, igdb, code):
 async def test_a_failed_search_parks_the_key_for_a_human(session):
     await upsert_editions(session, [edition("A Game")], "nscollectors", retire=True)
     igdb = FakeIgdb(search_error=SourceError("igdb", "HTTP 400 from IGDB"))
-    outcome = await resolve_batch(session, igdb)
+    outcome = await _resolve(session, igdb)
     (match,) = await _all(session, CatalogueMatch)
     assert (match.decided_by.value, match.candidates, outcome.pending) == (
         "pending",
@@ -422,7 +433,7 @@ async def test_an_igdb_outage_stops_the_batch_and_parks_nothing(session):
         session, [edition("A Game"), edition("B Game")], "nscollectors", retire=True
     )
     igdb = FakeIgdb(search_error=SourceUnavailable("igdb", "HTTP 503 from IGDB"))
-    outcome = await resolve_batch(session, igdb)
+    outcome = await _resolve(session, igdb)
     assert [e["code"] for e in outcome.errors] == ["igdb_unavailable"]
     assert igdb.fetched == []  # no second wait on the same outage
     assert await _all(session, CatalogueMatch) == []
@@ -435,7 +446,7 @@ async def test_a_failed_game_fetch_is_an_http_error(session):
     igdb = FakeIgdb(
         {"A Game": [result(5, "A Game")]}, fetch_error=SourceError("igdb", "HTTP 500")
     )
-    outcome = await resolve_batch(session, igdb)
+    outcome = await _resolve(session, igdb)
     assert [e["code"] for e in outcome.errors] == ["http_error"]
     assert [e.igdb_id for e in await _all(session, PhysicalEdition)] == [None]
 

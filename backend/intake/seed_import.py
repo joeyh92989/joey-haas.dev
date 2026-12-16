@@ -30,12 +30,11 @@ from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import delete, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from closet_images import ClosetImageError, make_garment_image
 from closet_routes import GarmentFields
 from core.deps import put_setting
-from db import release_transaction
 from intake.kinds import REGISTRY
 from intake.seed_file import (
     ParsedSeed,
@@ -308,52 +307,58 @@ async def _fetch_one(url: str) -> tuple[Any, str | None]:
 
 
 async def fetch_pending(
-    session: AsyncSession, sitting_id: uuid.UUID, limit: int = IMAGE_BATCH
+    session_factory: async_sessionmaker[AsyncSession],
+    sitting_id: uuid.UUID,
+    limit: int = IMAGE_BATCH,
 ) -> tuple[list[IntakeEntry], int]:
     """Fetches the photos of up to `limit` entries whose photo is pending,
     each once: the photo is held on the sitting (an `intake_photos` row the
     entry points at) until the commit moves it to the garment, and a failure
     is recorded on the entry (`image` failed, `image_error`), never retried.
-    Returns the entries changed and how many are still pending. Does not
-    commit; the network waits are before any write, so a page edit made
-    meanwhile is kept (only the server's own keys are written)."""
-    batch = (await pending_entries(session, sitting_id))[:limit]
-    urls = [(entry.payload["seed"]["image_url"]) for entry in batch]
-    # No transaction across the downloads and decodes (#942).
-    await release_transaction(session)
-    answers = await asyncio.gather(*(_fetch_one(url) for url in urls))
-    changed = []
-    for entry, url, (photo, error) in zip(batch, urls, answers, strict=True):
-        fresh = await session.scalar(
-            select(IntakeEntry)
-            .where(IntakeEntry.id == entry.id)
-            .with_for_update()
-            # The page may have changed the entry while the photo was coming:
-            # read the row, not the copy this session loaded before.
-            .execution_options(populate_existing=True)
-        )
-        if fresh is None or not _pending(fresh):
-            continue  # removed or answered meanwhile
-        if fresh.payload["seed"]["image_url"] != url:
-            continue  # another photo was chosen meanwhile; it is fetched next
-        payload = dict(fresh.payload)
-        if photo is None:
-            payload["image"] = "failed"
-            payload["image_error"] = error
-        else:
-            row = IntakePhoto(
-                sitting_id=sitting_id,
-                state=IntakePhotoState.READ,
-                filename="seed",
-                thumb_webp=photo.webp,
-                width=photo.width,
-                height=photo.height,
+    Returns the entries changed (detached, fully loaded: the factory keeps
+    `expire_on_commit=False`) and how many are still pending. Three phases, each in its
+    own session: read the pending entries, download and decode with no session
+    open (#942, #1116), then write and commit. The network waits are before any
+    write, so a page edit made meanwhile is kept (only the server's own keys
+    are written)."""
+    async with session_factory() as read_session:
+        batch = (await pending_entries(read_session, sitting_id))[:limit]
+        targets = [(entry.id, entry.payload["seed"]["image_url"]) for entry in batch]
+    answers = await asyncio.gather(*(_fetch_one(url) for _, url in targets))
+    async with session_factory() as session:
+        changed = []
+        for (entry_id, url), (photo, error) in zip(targets, answers, strict=True):
+            fresh = await session.scalar(
+                select(IntakeEntry)
+                .where(IntakeEntry.id == entry_id)
+                .with_for_update()
+                # The page may have changed the entry while the photo was coming:
+                # read the row, not a copy loaded before.
+                .execution_options(populate_existing=True)
             )
-            session.add(row)
-            await session.flush()
-            fresh.photo_id = row.id
-            payload["image"] = "held"
-        fresh.payload = payload
-        changed.append(fresh)
-    left = len(await pending_entries(session, sitting_id))
+            if fresh is None or not _pending(fresh):
+                continue  # removed or answered meanwhile
+            if fresh.payload["seed"]["image_url"] != url:
+                continue  # another photo was chosen meanwhile; it is fetched next
+            payload = dict(fresh.payload)
+            if photo is None:
+                payload["image"] = "failed"
+                payload["image_error"] = error
+            else:
+                row = IntakePhoto(
+                    sitting_id=sitting_id,
+                    state=IntakePhotoState.READ,
+                    filename="seed",
+                    thumb_webp=photo.webp,
+                    width=photo.width,
+                    height=photo.height,
+                )
+                session.add(row)
+                await session.flush()
+                fresh.photo_id = row.id
+                payload["image"] = "held"
+            fresh.payload = payload
+            changed.append(fresh)
+        left = len(await pending_entries(session, sitting_id))
+        await session.commit()
     return changed, left
