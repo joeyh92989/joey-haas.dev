@@ -1,6 +1,6 @@
 ---
 type: design
-status: active
+status: done
 issue: 1118
 epic: 961
 kind: refactor
@@ -29,7 +29,7 @@ Out: any logic, route, query or docstring change; `submissions.py` and `daily_ca
 | `analytics_routes.py` | `analytics/routes.py` |
 | (new) | `analytics/__init__.py` (docstring only), `analytics/README.md` |
 
-`main.py` keeps its include order and mounts beacon and site-stats at their original lines, so `/openapi.json` path order is unchanged. No shim at an old path (a package and a module cannot share the name `analytics`). The moves are done with `scripts/move_module.py` where it can, else by hand; either way each file is a 100% rename. `public/outputs.py` and any handler or model docstring that reaches `/openapi.json` stays byte for byte, even where it names the old path, so the OpenAPI document does not change.
+`main.py` keeps its include order and mounts beacon and site-stats at their original lines, so `/openapi.json` path order is unchanged. No shim at an old path (a package and a module cannot share the name `analytics`). The moves are done with `scripts/move_module.py` where it can, else by hand; either way `domain.py` is a 100% rename; `routes.py` changes only its `from analytics.domain import` line. `public/outputs.py` and any handler or model docstring that reaches `/openapi.json` stays byte for byte, even where it names the old path, so the OpenAPI document does not change.
 
 ## Decisions and tradeoffs
 
@@ -52,8 +52,16 @@ Ship notes: no migration.
 
 ## Result
 
-(filled at the end)
+`analytics/` holds `domain` (457 lines), `routes` (406), `__init__` and a README. No file split, no behaviour change.
+
+- Proofs on the final head: `/openapi.json`, the 212-route fingerprint and the DDL dump are byte-identical, `compare_metadata` is `[]`. A scratch-DB harness of 5,271 requests (site-stats empty and seeded with its 304, 29 beacon shapes, foreign Origin 403 with nothing stored, per-IP cap 100 of 105 stored, site-wide cap 5000 of 5001, unauthenticated admin 401, stored `page_views` rows) is byte-identical before and after. OpenAPI component keys: none renamed.
+- Test retargets (imports, patch strings and paths only): `test_analytics.py` (`analytics.domain`, patch string `analytics.domain.json.loads`, purity guard reads `analytics/domain.py`), `test_analytics_routes.py`, `test_job_token.py`, `test_item_slugs.py`, `test_public.py`, `test_submissions.py`. No guard glob needed a change.
+- Review: Opus whole-branch review found no Critical or Important findings. Minor, left as is on purpose: stale `analytics_routes` wording in two moved docstrings, one runtime error string and `public/outputs.py` (kept so the renames stay 100% and the OpenAPI bytes do not move); the logger name is now `analytics.routes`; `frontend/CLAUDE.md:375` still says `backend/analytics.py` (frontend is another lane's).
 
 ## Second opinion
 
-(filled at the end)
+Gate: final review (high-risk B-tier: public beacon). Second opinion: skipped (quota weekly, resets 2026-12-21). Owed: Gemini final on this PR (recorded in `~/.claude/docs/planning/gemini-owed.md`).
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| none (review did not run) | - | - |
