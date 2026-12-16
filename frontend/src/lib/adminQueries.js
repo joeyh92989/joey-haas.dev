@@ -47,9 +47,53 @@ function shouldRetry(failureCount, error) {
 }
 
 /**
+ * Per-client session-end state: who listens, and whether they were told.
+ * @type {WeakMap<QueryClient, {handlers: Set<() => void>, notified: boolean}>}
+ */
+const sessionEnds = new WeakMap()
+
+/** @param {QueryClient} client */
+function sessionEndOf(client) {
+  let state = sessionEnds.get(client)
+  if (!state) {
+    state = { handlers: new Set(), notified: false }
+    sessionEnds.set(client, state)
+  }
+  return state
+}
+
+/**
+ * Subscribes to the end of the session: the first 401/403 from any query on
+ * `client` calls `handler` once, however many queries fail together, until
+ * `rearmSessionEnded` is called.
+ *
+ * @param {QueryClient} client
+ * @param {() => void} handler
+ * @returns {() => void} unsubscribe
+ */
+export function onSessionEnded(client, handler) {
+  const { handlers } = sessionEndOf(client)
+  handlers.add(handler)
+  return () => {
+    handlers.delete(handler)
+  }
+}
+
+/**
+ * Lets the next 401/403 notify again. Call it when the session is known to
+ * be good (the layout is back to signed in).
+ *
+ * @param {QueryClient} client
+ */
+export function rearmSessionEnded(client) {
+  sessionEndOf(client).notified = false
+}
+
+/**
  * Makes the admin query client. `staleTime` is 0 until every writer of a key
- * invalidates it. A 401 or 403 from any query purges the whole cache: the
- * session is gone, so nothing cached may outlive it.
+ * invalidates it. A 401 or 403 from any query purges the whole cache (the
+ * session is gone, so nothing cached may outlive it) and tells the
+ * `onSessionEnded` subscribers, once.
  *
  * @param {NonNullable<import('@tanstack/react-query').DefaultOptions['queries']>} [overrides]
  *   query defaults to replace (tests pass `retry: false`, `gcTime: Infinity`)
@@ -60,7 +104,12 @@ export function createAdminQueryClient(overrides = {}) {
   const client = new QueryClient({
     queryCache: new QueryCache({
       onError: (error) => {
-        if (isSessionGone(error)) client.clear()
+        if (!isSessionGone(error)) return
+        client.clear()
+        const state = sessionEndOf(client)
+        if (state.notified) return
+        state.notified = true
+        for (const handler of [...state.handlers]) handler()
       },
     }),
     defaultOptions: {

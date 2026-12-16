@@ -3,6 +3,8 @@ import {
   ADMIN_KEYS,
   HttpError,
   createAdminQueryClient,
+  onSessionEnded,
+  rearmSessionEnded,
   readCached,
   readJson,
 } from './adminQueries.js'
@@ -160,5 +162,73 @@ describe('the admin query client', () => {
       createAdminQueryClient({ retry: false }).getDefaultOptions().queries
         .retry,
     ).toBe(false)
+  })
+})
+
+describe('session-ended notice (#1191)', () => {
+  /** Fails every key in `statuses` at once on a client with one cached key. */
+  async function failTogether(statuses) {
+    const client = createAdminQueryClient({ retry: false })
+    const handler = vi.fn()
+    onSessionEnded(client, handler)
+    client.setQueryData(['/api/kept'], { a: 1 })
+    stubFetch(...statuses.map(fail))
+    await Promise.all(
+      statuses.map((_, i) =>
+        client
+          .fetchQuery({
+            queryKey: [`/api/q${i}`],
+            queryFn: () => readJson(`/api/q${i}`),
+          })
+          .catch(() => {}),
+      ),
+    )
+    return { client, handler }
+  }
+
+  it('calls the handler once when several queries get a 401', async () => {
+    const { client, handler } = await failTogether([401, 401, 401])
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(client.getQueryCache().getAll()).toHaveLength(0)
+  })
+
+  it('calls the handler once for a mix of 401 and 403', async () => {
+    const { client, handler } = await failTogether([401, 403, 401])
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(client.getQueryCache().getAll()).toHaveLength(0)
+  })
+
+  it.each([404, 500])('does not call the handler on a %i', async (status) => {
+    const { client, handler } = await failTogether([status, status])
+    expect(handler).not.toHaveBeenCalled()
+    expect(client.getQueryData(['/api/kept'])).toEqual({ a: 1 })
+  })
+
+  it('stops calling a handler once it unsubscribes', async () => {
+    const client = createAdminQueryClient({ retry: false })
+    const handler = vi.fn()
+    onSessionEnded(client, handler)()
+    stubFetch(fail(401))
+    await client
+      .fetchQuery({ queryKey: ['/api/x'], queryFn: () => readJson('/api/x') })
+      .catch(() => {})
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('catches a later session end once the notice is rearmed', async () => {
+    const client = createAdminQueryClient({ retry: false })
+    const handler = vi.fn()
+    onSessionEnded(client, handler)
+    stubFetch(fail(401))
+    const run = (key) =>
+      client
+        .fetchQuery({ queryKey: [key], queryFn: () => readJson(key) })
+        .catch(() => {})
+    await run('/api/a')
+    await run('/api/b')
+    expect(handler).toHaveBeenCalledTimes(1)
+    rearmSessionEnded(client)
+    await run('/api/c')
+    expect(handler).toHaveBeenCalledTimes(2)
   })
 })
