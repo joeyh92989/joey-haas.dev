@@ -11,7 +11,8 @@ from httpx2 import ASGITransport, AsyncClient
 from pydantic import BaseModel
 
 import playthroughs
-from analytics_routes import create_site_stats_router
+from analytics_routes import AnalyticsDeps, site_stats_router
+from analytics_routes import install as install_analytics
 from continuing import ContinuingCard
 from models import (
     CatalogueGame,
@@ -56,7 +57,9 @@ async def client_for(factory):
     app = FastAPI()
     app.include_router(create_public_router(factory))
     # The site-stats read is public too, mounted from analytics_routes.
-    app.include_router(create_site_stats_router(factory))
+    app.state.session_factory = factory
+    install_analytics(app, AnalyticsDeps(secret="test"))
+    app.include_router(site_stats_router)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
     ) as client:

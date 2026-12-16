@@ -19,12 +19,8 @@ import closet_insights_routes
 import journal_routes
 import shelf_lists
 import submissions_admin
-from analytics_routes import (
-    SummaryCache,
-    create_analytics_router,
-    create_site_stats_router,
-    create_track_router,
-)
+from analytics_routes import AnalyticsDeps, site_stats_router, track_router
+from analytics_routes import install as install_analytics
 from auth import admin_identity, create_auth_router
 from closet_fitcheck_routes import create_closet_fitcheck_router
 from closet_looks_routes import create_closet_looks_router
@@ -53,7 +49,8 @@ from recommendations_routes import create_recommendations_router
 from schema_check import verify_schema_is_current
 from sources.metron import MetronClient
 from sources.registry import build_registry, configured_sources
-from submissions import create_submissions_router
+from submissions import SubmissionsDeps
+from submissions import install as install_submissions
 from version_route import create_version_router
 from watch_routes import create_watch_router
 from weather_routes import create_weather_router
@@ -151,7 +148,8 @@ mount_e2e_login(app, config)
 # One cache for the admin read and the public site-stats read, so the
 # nightly rollup's clear refreshes both, and so does hiding or deleting an
 # item (the public read names item pages while their item is public).
-summary_cache = SummaryCache()
+analytics_deps = AnalyticsDeps(secret=config.session_secret)
+summary_cache = analytics_deps.cache
 app.include_router(
     create_items_router(
         session_factory, registry, on_visibility_change=summary_cache.clear
@@ -169,7 +167,7 @@ app.include_router(create_watch_router(session_factory, registry))
 app.include_router(create_picker_router(session_factory))
 app.include_router(journal_routes.router)
 app.include_router(shelf_lists.router)
-app.include_router(create_analytics_router(session_factory, cache=summary_cache))
+install_analytics(app, analytics_deps)
 
 
 def physical_http_client() -> httpx2.AsyncClient:
@@ -269,11 +267,11 @@ app.include_router(submissions_admin.router)
 # daily-salted visitor hash, capped per IP per day, answering 204 whatever it
 # does.
 app.include_router(create_public_router(session_factory))
-app.include_router(create_site_stats_router(session_factory, cache=summary_cache))
-app.include_router(create_track_router(session_factory, config.session_secret))
+app.include_router(site_stats_router)
+app.include_router(track_router)
 # A visitor's game suggestion: guarded write, held for moderation, never
 # served back publicly.
-app.include_router(create_submissions_router(session_factory, config.session_secret))
+install_submissions(app, SubmissionsDeps(secret=config.session_secret))
 
 
 app.include_router(create_version_router())

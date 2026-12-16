@@ -23,11 +23,12 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from sqlalchemy import delete, distinct, func, literal_column, select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from analytics import (
     ITEM_PATH,
@@ -47,7 +48,7 @@ from analytics import (
 )
 from auth import session_admin
 from core.auth import require_admin
-from core.deps import make_get_session
+from core.deps import get_session, get_session_factory, state_of
 from daily_cap import DailyCap
 from db import rowcount
 from misc_schemas import AdminSummaryOut, RollupOut
@@ -77,53 +78,6 @@ def _opted_out(request: Request) -> bool:
     """Global Privacy Control or Do Not Track. The beacon checks both before
     sending; this catches a browser that sends the header only."""
     return request.headers.get("sec-gpc") == "1" or request.headers.get("dnt") == "1"
-
-
-def create_track_router(
-    factory: async_sessionmaker[AsyncSession],
-    secret: str,
-    now: Clock = _utc_now,
-) -> APIRouter:
-    """The beacon's route. Unauthenticated: the gate is the validation."""
-    router = APIRouter(tags=["analytics"])
-    cap = DailyCap()
-
-    # response_model=None: a bare 204 with no body.
-    @router.post("/api/track", status_code=204, response_model=None)
-    async def track(request: Request) -> Response:
-        done = Response(status_code=204)
-        if _opted_out(request) or session_admin(request) is not None:
-            return done
-        user_agent = request.headers.get("user-agent", "")
-        # Before the cap, so a crawler spends none of an address's views.
-        if is_automated(user_agent):
-            return done
-        raw = await read_capped(request, MAX_BODY_BYTES)
-        event = normalise(raw) if raw is not None else None
-        if event is None:
-            return done
-        day = now().astimezone(UTC).date()
-        salt = daily_salt(secret, day)
-        ip = client_ip(request.headers, request.client.host if request.client else None)
-        if not cap.allow(cap_key(salt, ip), day):
-            return done
-        row = PageView(
-            day=day,
-            path=event.path,
-            referrer_host=event.ref,
-            device=event.device,
-            visitor_hash=visitor_hash(salt, ip, user_agent),
-        )
-        try:
-            async with factory() as session:
-                session.add(row)
-                await session.commit()
-        except Exception as error:
-            # The type only: the row's fields are not worth a log line.
-            logger.warning("page view not stored: %s", type(error).__name__)
-        return done
-
-    return router
 
 
 class SummaryCache:
@@ -160,6 +114,47 @@ class SummaryCache:
     def clear(self) -> None:
         self._generation += 1
         self._entries.clear()
+
+
+@dataclass
+class AnalyticsDeps:
+    """What the analytics routers need beyond the session factory: the session
+    secret (the visitor salt), the clock, and the per-app state: the cache the
+    admin and public reads share, the beacon's daily cap and the rollup's
+    lock."""
+
+    secret: str
+    now: Clock = _utc_now
+    cache: SummaryCache = field(default_factory=SummaryCache)
+    track_cap: DailyCap = field(default_factory=DailyCap)
+    # Two overlapping rollups (a manual run during the nightly one) would
+    # each delete a day's stats and then both insert them.
+    rollup_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+def get_deps(request: Request) -> AnalyticsDeps:
+    return state_of(request, "analytics", "analytics_routes.install(app, ...)")
+
+
+track_router = APIRouter(tags=["analytics"])
+site_stats_router = APIRouter(prefix="/api/public", tags=["public"])
+router = APIRouter(
+    prefix="/api/analytics",
+    tags=["analytics"],
+    dependencies=[Depends(require_admin)],
+)
+
+
+def install(app: FastAPI, deps: AnalyticsDeps) -> None:
+    """Hand the routers their deps and include the admin one (the read and the
+    rollup). Call once per app, after `app.state.session_factory` is set.
+
+    `site_stats_router` and `track_router` read the same deps but are not
+    included here: main.py includes them in its public block, so the
+    `/openapi.json` path order stays as it was. Anything that mounts them
+    includes them after this call."""
+    app.state.analytics = deps
+    app.include_router(router)
 
 
 async def _raw_stats(
@@ -289,116 +284,122 @@ async def public_path_filter(session: AsyncSession) -> Callable[[str], bool]:
     return keep
 
 
-def create_site_stats_router(
-    factory: async_sessionmaker[AsyncSession],
-    now: Clock = _utc_now,
-    cache: SummaryCache | None = None,
-) -> APIRouter:
-    """The public read, `GET /api/public/site-stats`. Pass the admin
-    router's `cache` so a rollup refreshes this read too."""
-    router = APIRouter(prefix="/api/public", tags=["public"])
-    cache = cache or SummaryCache()
-
-    get_session = make_get_session(factory)
-
-    @router.get("/site-stats", response_model=PublicSiteStatsOut)
-    async def site_stats(
-        response: Response,
-        session: AsyncSession = Depends(get_session),
-    ) -> dict:
-        """The /stats page: the last thirty days and everything since the
-        beacon went live, reduced for the public (see the module doc). The
-        response model drops the best day's referrer."""
-        today = now().astimezone(UTC).date()
-
-        async def build() -> dict:
-            reductions = {
-                "fold_referrers_below": PUBLIC_REFERRER_MIN,
-                "keep_referrer": is_public_referrer,
-                "keep_path": await public_path_filter(session),
-            }
-            summaries = await load_summaries(
-                session, ["30d", "all"], today, **reductions
-            )
-            return {"thirty": summaries["30d"], "all": summaries["all"]}
-
-        response.headers["Cache-Control"] = "public, max-age=300"
-        return await cache.get(
-            f"{SITE_STATS_KEY}:{today.isoformat()}", build, ttl=PUBLIC_STATS_TTL
-        )
-
-    return router
-
-
-def create_analytics_router(
-    factory: async_sessionmaker[AsyncSession],
-    now: Clock = _utc_now,
-    cache: SummaryCache | None = None,
-) -> APIRouter:
-    """The admin read and the rollup. `cache` is shared with
-    create_site_stats_router in main.py and injected by tests."""
-    router = APIRouter(
-        prefix="/api/analytics",
-        tags=["analytics"],
-        dependencies=[Depends(require_admin)],
+# response_model=None: a bare 204 with no body.
+@track_router.post("/api/track", status_code=204, response_model=None)
+async def track(request: Request, deps: AnalyticsDeps = Depends(get_deps)) -> Response:
+    done = Response(status_code=204)
+    if _opted_out(request) or session_admin(request) is not None:
+        return done
+    user_agent = request.headers.get("user-agent", "")
+    # Before the cap, so a crawler spends none of an address's views.
+    if is_automated(user_agent):
+        return done
+    raw = await read_capped(request, MAX_BODY_BYTES)
+    event = normalise(raw) if raw is not None else None
+    if event is None:
+        return done
+    day = deps.now().astimezone(UTC).date()
+    salt = daily_salt(deps.secret, day)
+    ip = client_ip(request.headers, request.client.host if request.client else None)
+    if not deps.track_cap.allow(cap_key(salt, ip), day):
+        return done
+    row = PageView(
+        day=day,
+        path=event.path,
+        referrer_host=event.ref,
+        device=event.device,
+        visitor_hash=visitor_hash(salt, ip, user_agent),
     )
-    cache = cache or SummaryCache()
-    # Two overlapping rollups (a manual run during the nightly one) would
-    # each delete a day's stats and then both insert them.
-    rollup_lock = asyncio.Lock()
+    try:
+        async with get_session_factory(request)() as session:
+            session.add(row)
+            await session.commit()
+    except Exception as error:
+        # The type only: the row's fields are not worth a log line.
+        logger.warning("page view not stored: %s", type(error).__name__)
+    return done
 
-    get_session = make_get_session(factory)
 
-    @router.get("", response_model=AdminSummaryOut)
-    async def read(
-        span: str = Query("30d", alias="range"),
-        session: AsyncSession = Depends(get_session),
-    ) -> dict:
-        """Tiles, the day series and the three lists over a range ending
-        today (load_summary), unreduced: this is the owner's view."""
-        if span not in RANGES:
-            raise HTTPException(status_code=422, detail="Unknown range")
-        today = now().astimezone(UTC).date()
+@site_stats_router.get("/site-stats", response_model=PublicSiteStatsOut)
+async def site_stats(
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+    deps: AnalyticsDeps = Depends(get_deps),
+) -> dict:
+    """The /stats page: the last thirty days and everything since the
+    beacon went live, reduced for the public (see the module doc). The
+    response model drops the best day's referrer."""
+    today = deps.now().astimezone(UTC).date()
 
-        async def build() -> dict:
-            return await load_summary(session, span, today)
+    async def build() -> dict:
+        reductions = {
+            "fold_referrers_below": PUBLIC_REFERRER_MIN,
+            "keep_referrer": is_public_referrer,
+            "keep_path": await public_path_filter(session),
+        }
+        summaries = await load_summaries(session, ["30d", "all"], today, **reductions)
+        return {"thirty": summaries["30d"], "all": summaries["all"]}
 
-        return {"range": span, **await cache.get(span, build)}
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return await deps.cache.get(
+        f"{SITE_STATS_KEY}:{today.isoformat()}", build, ttl=PUBLIC_STATS_TTL
+    )
 
-    @router.post("/rollup", response_model=RollupOut)
-    async def rollup(session: AsyncSession = Depends(get_session)) -> dict:
-        """Recomputes daily_stats for every finished day that still has raw
-        rows, then deletes raw rows older than RETENTION_DAYS. Idempotent, so
-        a missed night is caught up by the next run."""
-        async with rollup_lock:
-            return await _rollup(session)
 
-    async def _rollup(session: AsyncSession) -> dict:
-        today = now().astimezone(UTC).date()
-        days = list(
-            (
-                await session.scalars(
-                    select(PageView.day).distinct().where(PageView.day < today)
-                )
-            ).all()
-        )
-        stats = await _raw_stats(session, days) if days else []
-        if days:
-            await session.execute(delete(DailyStat).where(DailyStat.day.in_(days)))
-        session.add_all(
-            DailyStat(
-                day=stat.day,
-                dimension=stat.dimension,
-                value=stat.value,
-                views=stat.views,
-                visitors=stat.visitors,
+@router.get("", response_model=AdminSummaryOut)
+async def read(
+    span: str = Query("30d", alias="range"),
+    session: AsyncSession = Depends(get_session),
+    deps: AnalyticsDeps = Depends(get_deps),
+) -> dict:
+    """Tiles, the day series and the three lists over a range ending
+    today (load_summary), unreduced: this is the owner's view."""
+    if span not in RANGES:
+        raise HTTPException(status_code=422, detail="Unknown range")
+    today = deps.now().astimezone(UTC).date()
+
+    async def build() -> dict:
+        return await load_summary(session, span, today)
+
+    return {"range": span, **await deps.cache.get(span, build)}
+
+
+@router.post("/rollup", response_model=RollupOut)
+async def rollup(
+    session: AsyncSession = Depends(get_session),
+    deps: AnalyticsDeps = Depends(get_deps),
+) -> dict:
+    """Recomputes daily_stats for every finished day that still has raw
+    rows, then deletes raw rows older than RETENTION_DAYS. Idempotent, so
+    a missed night is caught up by the next run."""
+    async with deps.rollup_lock:
+        return await _rollup(session, deps)
+
+
+async def _rollup(session: AsyncSession, deps: AnalyticsDeps) -> dict:
+    today = deps.now().astimezone(UTC).date()
+    days = list(
+        (
+            await session.scalars(
+                select(PageView.day).distinct().where(PageView.day < today)
             )
-            for stat in stats
+        ).all()
+    )
+    stats = await _raw_stats(session, days) if days else []
+    if days:
+        await session.execute(delete(DailyStat).where(DailyStat.day.in_(days)))
+    session.add_all(
+        DailyStat(
+            day=stat.day,
+            dimension=stat.dimension,
+            value=stat.value,
+            views=stat.views,
+            visitors=stat.visitors,
         )
-        cutoff = today - timedelta(days=RETENTION_DAYS)
-        deleted = await session.execute(delete(PageView).where(PageView.day < cutoff))
-        await session.commit()
-        cache.clear()
-        return {"days": len(days), "deleted": rowcount(deleted)}
-
-    return router
+        for stat in stats
+    )
+    cutoff = today - timedelta(days=RETENTION_DAYS)
+    deleted = await session.execute(delete(PageView).where(PageView.day < cutoff))
+    await session.commit()
+    deps.cache.clear()
+    return {"days": len(days), "deleted": rowcount(deleted)}

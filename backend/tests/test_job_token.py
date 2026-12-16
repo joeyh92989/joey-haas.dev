@@ -19,7 +19,8 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
-from analytics_routes import create_analytics_router
+from analytics_routes import AnalyticsDeps
+from analytics_routes import install as install_analytics
 from closet_review_routes import ReviewDeps, install
 from closet_routes import create_closet_router
 from closet_today_routes import create_closet_today_router
@@ -110,13 +111,13 @@ def _real_app() -> FastAPI:
         create_physical_router(NO_DATABASE, {}, lambda: None, None, lock=lock)
     )
     app.include_router(create_recommendations_router(NO_DATABASE, {}, lock))
-    app.include_router(create_analytics_router(NO_DATABASE))
     app.include_router(create_comics_router(NO_DATABASE, {}, lock))
     app.include_router(create_weather_router(NO_DATABASE, lock=lock))
     app.include_router(create_closet_router(NO_DATABASE, lock=lock))
     app.include_router(create_closet_today_router(NO_DATABASE, lock=lock))
     app.state.session_factory = NO_DATABASE
     install(app, ReviewDeps(lock=lock))
+    install_analytics(app, AnalyticsDeps(secret="test"))
     app.include_router(create_intake_router(NO_DATABASE, {}, config=_config()))
     app.add_middleware(SessionMiddleware, secret_key="test", https_only=False)
     return app
@@ -146,13 +147,13 @@ async def test_every_whitelisted_route_exists_on_the_real_routers():
         create_physical_router(NO_DATABASE, {}, lambda: None, None, lock=lock)
     )
     app.include_router(create_recommendations_router(NO_DATABASE, {}, lock))
-    app.include_router(create_analytics_router(NO_DATABASE))
     app.include_router(create_comics_router(NO_DATABASE, {}, lock))
     app.include_router(create_weather_router(NO_DATABASE, lock=lock))
     app.include_router(create_closet_router(NO_DATABASE, lock=lock))
     app.include_router(create_closet_today_router(NO_DATABASE, lock=lock))
     app.state.session_factory = NO_DATABASE
     install(app, ReviewDeps(lock=lock))
+    install_analytics(app, AnalyticsDeps(secret="test"))
     app.include_router(create_intake_router(NO_DATABASE, {}, config=_config()))
     # FastAPI 0.141 includes routers lazily, so app.routes holds one opaque
     # entry per router; the OpenAPI schema lists the flattened templates.

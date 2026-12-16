@@ -35,6 +35,8 @@ day's lock is dropped only when nobody holds or waits for it.
 
 A router that needs nothing but the session (`journal_routes.py`, `shelf_lists.py`, `submissions_admin.py`, `closet_insights_routes.py`, #1109) has no `Deps` and no `install`: a module-level `router` whose handlers take `Depends(core.deps.get_session)`, wired in `main.py` with `app.include_router(<module>.router)`. A test app sets `app.state.session_factory = factory` and includes the module's `router`.
 
+`submissions.py` (`SubmissionsDeps`, #1110) and `analytics_routes.py` (`AnalyticsDeps`) follow the `Deps` pattern. Their per-app state (the daily caps, the token signer, the recent request ids, the shared `SummaryCache`, the rollup lock) lives on the `Deps` instance, so two apps in one process do not share it. `submissions.install(app, deps)` includes the public router. `analytics_routes.install(app, deps)` includes the admin router only; `site_stats_router` and `track_router` read the same deps and `main.py` includes them in its public block, which keeps the `/openapi.json` path order. `main.py` keeps `summary_cache = analytics_deps.cache` for `items.py`'s `on_visibility_change`.
+
 ## Item slugs (readable URLs, #479)
 
 `items.slug` (migration `0029`, nullable, partial unique index `ux_items_slug`) is the
