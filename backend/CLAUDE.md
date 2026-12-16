@@ -505,13 +505,17 @@ only while its item is public. Admin routes stay keyed by id.
   asks twice. The server-only payload keys (`seed`, `link`, `image`,
   `image_error`) are never taken from a client (`keep_server_keys`).
 - **Every server-side fetch of an address applies one address rule**,
-  `intake/seed_image._public` (every resolved address globally routable: private, loopback,
+  `core/safe_http.is_public_address` (every resolved address globally routable: private, loopback,
   link-local, multicast, reserved and unspecified refused, also inside an IPv4-mapped
-  address; NAT64 refused), reached two ways: `seed_image.fetch_image` for photos (https on
+  address; NAT64 refused), and the whole guard (URL rules, the per-hop redirect loop, the
+  capped uncompressed body read) lives once in `core/safe_http.py` (#1104; tests
+  `tests/test_safe_http.py`, one per protection). It is reached two ways, each keeping only
+  its policy: `seed_image.fetch_image` for photos (https on
   443, no userinfo, redirects followed by hand and re-checked, total deadline, no
-  compression, byte cap) and `closet_resolver`'s own `check_url` / `Fetcher` for product
-  pages (`LinkError` instead of `ImageFetchError`). Both parse once with
-  `seed_image.parse_https_url` (`httpx2.URL`; backslash and control characters refused),
+  compression, byte cap; `ImageFetchError`) and `closet_resolver`'s own `check_url` /
+  `Fetcher` for product pages (`LinkError` instead of `ImageFetchError`; same site only,
+  robots per hop). Both parse once with
+  `core.safe_http.parse_https_url` (`httpx2.URL`; backslash and control characters refused),
   resolve that parse's `raw_host` and hand the same parsed URL to the transport, so the
   address checked is the address fetched. A malformed address or redirect target is an
   error of the module's own class, never a 500. Guard messages are generic (no status,

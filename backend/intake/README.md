@@ -151,7 +151,7 @@ and the entries read from them or typed in.
      name, brand, `color`, `size`, image, `offers.price`, sku, url.
   3. Otherwise the link is **kept as typed** (name from `og:title`/`<title>`
      or the handle) with the link saved.
-  Every fetch is guarded as `seed_image.py` (https on 443 only, every
+  Every fetch is guarded as `seed_image.py` is, by `core/safe_http.py` (https on 443 only, every
   address public, redirects by hand, 3 MB cap, 20 s in all, no
   compression), a redirect may only stay on the store's own site, requests
   to a host are spaced two a second (`HostThrottle`) and `robots.txt` is
@@ -195,7 +195,7 @@ and the entries read from them or typed in.
     (`unreadable`), never a 500. A link with control characters or
     whitespace after decoding is not requested. Addresses in
     `64:ff9b::/96` (NAT64) and IPv4-mapped IPv6 are checked or refused with
-    the other non-public ones, in `seed_image._public` for both fetchers.
+    the other non-public ones, in `core.safe_http.is_public_address` for both fetchers.
   - **Photos** are the seed file's: `POST /sittings/{id}/seed-images` fetches
     each once through `seed_image.fetch_image` into a held 800 px
     `intake_photos` row. A photo is written only if its address is still the
