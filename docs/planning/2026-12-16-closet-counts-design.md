@@ -2,6 +2,7 @@
 type: design
 status: done
 issue: 1078
+pr: 1192
 epic: 962
 kind: feature
 mode: auto
