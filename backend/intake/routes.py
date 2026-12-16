@@ -758,17 +758,19 @@ def create_intake_router(
         return shown
 
     @router.post("/sittings/{sitting_id}/seed-images", response_model=SeedImagesOut)
-    async def fetch_seed_images(
-        sitting_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> dict[str, Any]:
+    async def fetch_seed_images(sitting_id: uuid.UUID) -> dict[str, Any]:
         """Fetch the photos of the next few file pieces (once each; the page
         asks again until `pending` is 0). A photo that cannot be fetched is
         recorded on its entry (`image` failed, with `image_error`) and the
         piece goes on without one."""
-        await _sitting_or_404(session, sitting_id)
-        changed, pending = await fetch_pending(session, sitting_id)
-        await session.commit()
-        return {"entries": await entries_json(session, changed), "pending": pending}
+        async with session_factory() as check:
+            await _sitting_or_404(check, sitting_id)
+        changed, pending = await fetch_pending(session_factory, sitting_id)
+        async with session_factory() as session:
+            return {
+                "entries": await entries_json(session, changed),
+                "pending": pending,
+            }
 
     @router.post(
         "/sittings/{sitting_id}/entries", status_code=201, response_model=EntryOut

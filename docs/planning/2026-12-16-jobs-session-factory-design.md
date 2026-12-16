@@ -57,7 +57,14 @@ unchanged body in one `async with factory()` inside `work`, so their behaviour i
 
 ## Atomicity notes
 
-Filled in from the implementation (see "Atomicity results").
+Where a split changes what shares a transaction, and why it is safe:
+
+1. `fetch_pending` commits itself (the route used to); `entries_json` reads in a later short session. Same writes, and the old pending read was already a separate transaction from the write.
+2. `resolve_batch`: each key's decision commits at once. The last one used to ride the first commit of `fill_games`; no reader depends on the difference.
+3. `propagate` commits before `finish_run` (resolve and Switch 1). `propagate` is idempotent and re-covers every decided match, so a failure between them only means the run is marked failed and the next run repeats it.
+4. A raise inside a phase rolls back that phase's session; the old shared-session rollback undid the same uncommitted work, and everything earlier was already committed.
+5. `fill_games` writes and `propagate` share one session and one commit; before, the last `fill_games` batch waited for the later commit.
+6. `guarded` snapshots the `RunOut` in a fresh session, so the "expired after a rollback" hazard in its docstring cannot occur.
 
 ## Tasks
 
@@ -78,6 +85,12 @@ Each task: tests updated to pass the factory, not rewritten; guard green with th
 - No new helper in `core/deps.py`; each job uses `async with factory() as s`.
 
 ## Verification
+
+Results: targeted suites 823 passed; ruff, format and pyright clean; `/openapi.json` (348366 bytes) and the 211-route
+fingerprint byte-identical to `origin/main`; `compare_metadata` `[]`. Mutation (a session kept open across the call,
+restored, never committed): `refresh_metadata_bulk` fails the global guard; `fetch_pending` and `refresh_store` (via
+`resolve.py`) fail their per-route recorder probes in `test_no_transaction_across_slow_calls_942.py`, not the global
+guard message.
 
 - Guard: targeted tests green with the calls removed; mutation (re-add a model or HTTP call inside an open session in one
   job, the guard test fails; restore; never committed).

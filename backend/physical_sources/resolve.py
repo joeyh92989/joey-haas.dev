@@ -14,7 +14,9 @@ short by a rate limit therefore leaves its rows unlinked without error, and
 the next resolve links them, because the copy runs over every decided match,
 not only this batch's.
 
-Nothing commits; the route owns the transaction.
+Nothing commits except resolve_batch, which takes the session factory and
+commits its own short sessions; every other function here leaves the
+transaction to its caller.
 """
 
 from __future__ import annotations
@@ -380,24 +382,56 @@ async def propagate(session) -> None:
     await session.flush()
 
 
-async def resolve_batch(session, igdb, limit: int = RESOLVE_LIMIT) -> ResolveResult:
-    """One press of Resolve: search up to `limit` keys, fill games, link rows."""
+async def _record_decision(factory, title_normalized, platform_id, **fields) -> None:
+    """One key's decision in its own short write session, committed before
+    the next IGDB search so a press that dies keeps the decisions so far."""
+    async with factory() as session:
+        await _decide(session, title_normalized, platform_id, new=True, **fields)
+        await session.commit()
+
+
+async def _link_and_count(factory, igdb=None, result: ResolveResult | None = None):
+    """Fills games (when `igdb` is given), links the decided keys and counts
+    what is left, in one short session that holds nothing across a request:
+    fill_games commits before each IGDB call."""
+    async with factory() as session:
+        if igdb is not None and result is not None:
+            try:
+                result.games_fetched = await fill_games(session, igdb)
+            except SourceRateLimited:
+                result.errors.append(
+                    {
+                        "code": "igdb_rate_limited",
+                        "detail": "IGDB rate limit filling games",
+                    }
+                )
+            except SourceError as error:
+                result.errors.append({"code": "http_error", "detail": str(error)})
+        await propagate(session)
+        remaining = await count_pending(session)
+        await session.commit()
+    return remaining
+
+
+async def resolve_batch(factory, igdb, limit: int = RESOLVE_LIMIT) -> ResolveResult:
+    """One press of Resolve: search up to `limit` keys, fill games, link rows.
+
+    Takes the session factory: the search runs with no session open, each
+    decision is its own short write session, and the reads before the loop
+    and the fill and link after it each get one too (#1116)."""
     result = ResolveResult()
     if not igdb.configured():
         result.errors.append(
             {"code": "igdb_not_configured", "detail": "IGDB credentials are not set"}
         )
         # Linking a row to an already decided key needs no search.
-        await propagate(session)
-        result.unresolved_remaining = await count_pending(session)
+        result.unresolved_remaining = await _link_and_count(factory)
         return result
 
-    keys = await pending_keys(session, limit)
-    upgrades = await _switch_2_editions(session, keys)
+    async with factory() as session:
+        keys = await pending_keys(session, limit)
+        upgrades = await _switch_2_editions(session, keys)
     for title_normalized, platform_id, year, title in keys:
-        # No transaction across the IGDB search (#942): the decisions so far
-        # are committed, one key at a time, so a press that dies keeps them.
-        await session.commit()
         platform = PLATFORM_NAMES[platform_id]
         if (title_normalized, platform_id) in upgrades:
             # IGDB tags the base game Switch 1 only and dates it years before
@@ -444,11 +478,10 @@ async def resolve_batch(session, igdb, limit: int = RESOLVE_LIMIT) -> ResolveRes
             # A refusal that is not an outage: queued for a human rather than
             # retried forever by the loop.
             logger.warning("resolve %r on %s failed: %s", title, platform_id, error)
-            await _decide(
-                session,
+            await _record_decision(
+                factory,
                 title_normalized,
                 platform_id,
-                new=True,
                 igdb_id=None,
                 match_confidence=None,
                 decided_by=MatchDecision.PENDING,
@@ -466,11 +499,10 @@ async def resolve_batch(session, igdb, limit: int = RESOLVE_LIMIT) -> ResolveRes
                 Confidence.PROBABLE,
             )
         ):
-            await _decide(
-                session,
+            await _record_decision(
+                factory,
                 title_normalized,
                 platform_id,
-                new=True,
                 igdb_id=int(match.result.external_id),
                 match_confidence=MatchConfidence(match.confidence.value),
                 decided_by=MatchDecision.AUTO,
@@ -478,34 +510,22 @@ async def resolve_batch(session, igdb, limit: int = RESOLVE_LIMIT) -> ResolveRes
             )
             result.resolved += 1
         else:
-            await _decide(
-                session,
+            await _record_decision(
+                factory,
                 title_normalized,
                 platform_id,
-                new=True,
                 igdb_id=None,
                 match_confidence=MatchConfidence.UNCERTAIN,
                 decided_by=MatchDecision.PENDING,
                 candidates=_candidates(found),
             )
             result.pending += 1
-    await session.flush()
 
     if any(error["code"] == "igdb_unavailable" for error in result.errors):
         # Filling games would only wait on the same outage again.
-        await propagate(session)
-        result.unresolved_remaining = await count_pending(session)
+        result.unresolved_remaining = await _link_and_count(factory)
         return result
-    try:
-        result.games_fetched = await fill_games(session, igdb)
-    except SourceRateLimited:
-        result.errors.append(
-            {"code": "igdb_rate_limited", "detail": "IGDB rate limit filling games"}
-        )
-    except SourceError as error:
-        result.errors.append({"code": "http_error", "detail": str(error)})
-    await propagate(session)
-    result.unresolved_remaining = await count_pending(session)
+    result.unresolved_remaining = await _link_and_count(factory, igdb, result)
     return result
 
 
