@@ -25,7 +25,7 @@ import base64
 import dataclasses
 import logging
 from collections import Counter
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from datetime import date
 from typing import Any, NamedTuple
 from urllib.parse import urlsplit
@@ -45,6 +45,7 @@ from closet_resolver import Colour, Product, resolve
 from closet_routes import _image_url, load_profile, owner_today, profile_out
 from closet_today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
 from core.auth import require_admin
+from core.deps import make_get_session
 from db import release_transaction
 from intake.seed_image import ImageFetchError, fetch_image
 from llm import Image, LLMError, LLMProvider
@@ -381,9 +382,7 @@ def create_closet_fitcheck_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     async def tag(provider: LLMProvider, image_url: str) -> Tagged:
         """The photo's attributes, or why there are none (the owner's words),

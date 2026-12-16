@@ -16,7 +16,6 @@ import asyncio
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator
 from collections.abc import Set as AbstractSet
 from dataclasses import asdict
 from datetime import UTC, date, datetime
@@ -84,6 +83,7 @@ from comics_schemas import (
     WallOut,
 )
 from core.auth import require_admin
+from core.deps import make_get_session, require_lock
 from core.item_helpers import _apply_detail, _copy_fields, _http_error_for
 from db import release_transaction, scalar_count
 from intake.budget import pacific_day, remaining
@@ -317,13 +317,10 @@ def create_comics_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     async def exclusive():
-        if lock.locked():
-            raise HTTPException(status_code=409, detail="A refresh is already running")
+        require_lock(lock, detail="A refresh is already running")
         async with lock:
             yield
 

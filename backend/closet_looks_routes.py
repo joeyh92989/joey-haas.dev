@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from collections.abc import AsyncIterator, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -28,6 +28,7 @@ from closet import CORE_SLOTS, OCCASIONS, SLOT_ORDER
 from closet_looks_schemas import LookGarmentIn, LookIn, LookOut, LookPatch
 from closet_routes import _image_url, derived_dirty
 from core.auth import require_admin
+from core.deps import make_get_session
 from models import (
     Garment,
     GarmentCategory,
@@ -212,9 +213,7 @@ def create_closet_looks_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     async def locked(session: AsyncSession, look_id: uuid.UUID) -> Look:
         look = await session.scalar(

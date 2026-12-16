@@ -14,7 +14,7 @@ publish it with no code change, no review signal, and no failing test.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 from datetime import UTC, date, datetime
@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 import item_slugs
 import playthroughs
 from comics import VolumeHold, held_ranges, load_holds
+from core.deps import make_get_session
 from db import scalar_count
 from formats import KEY_CARD_PLATFORMS
 from models import (
@@ -661,9 +662,7 @@ def create_public_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter
     next_cache: PublicNextCache[PublicNextOut] = PublicNextCache()
     pick_cache: PublicNextCache[PublicPickForMeOut] = PublicNextCache()
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     @router.get("/items", response_model=list[PublicItemOut])
     async def list_public_items(

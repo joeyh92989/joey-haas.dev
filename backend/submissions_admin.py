@@ -13,7 +13,6 @@ signed-out caller sees 401 whether the id exists or the body is well formed.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Path
@@ -22,6 +21,7 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from core.auth import require_admin
+from core.deps import make_get_session
 from db import scalar_count
 from models import PublicSubmission, SubmissionKind, SubmissionStatus
 
@@ -64,9 +64,7 @@ def create_submissions_admin_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     @router.get("", response_model=SubmissionsOut)
     async def list_submissions(session: AsyncSession = Depends(get_session)) -> dict:

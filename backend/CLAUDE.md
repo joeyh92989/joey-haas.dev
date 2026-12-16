@@ -338,7 +338,7 @@ only while its item is public. Admin routes stay keyed by id.
   the rule earlier in `closet.RULES`). A bike plan is banded by `low - BIKE_CHILL`, the
   morning the picker used. A body that is not shaped as `funnel_out` writes it (`parse_plan`)
   counts in `plans_skipped`, never a 500. Least worn ties go to the piece owned longest.
-  Tests freeze `closet_routes.owner_today`, which the route reads at call time.
+  Tests freeze `closet_routes.owner_today` (defined in `core/clocks.py`, re-exported there), which the route reads at call time.
 - **Funnel** (#553): `closet.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
   from `funnel_out`, per slot: `total`, `stages` in order with their counts and numbers,

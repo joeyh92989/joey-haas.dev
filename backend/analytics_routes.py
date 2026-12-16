@@ -22,7 +22,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -47,6 +47,7 @@ from analytics import (
 )
 from auth import session_admin
 from core.auth import require_admin
+from core.deps import make_get_session
 from daily_cap import DailyCap
 from db import rowcount
 from misc_schemas import AdminSummaryOut, RollupOut
@@ -298,9 +299,7 @@ def create_site_stats_router(
     router = APIRouter(prefix="/api/public", tags=["public"])
     cache = cache or SummaryCache()
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     @router.get("/site-stats", response_model=PublicSiteStatsOut)
     async def site_stats(
@@ -348,9 +347,7 @@ def create_analytics_router(
     # each delete a day's stats and then both insert them.
     rollup_lock = asyncio.Lock()
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     @router.get("", response_model=AdminSummaryOut)
     async def read(

@@ -21,7 +21,6 @@ call time so a test can freeze it.
 from __future__ import annotations
 
 import itertools
-from collections.abc import AsyncIterator
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from enum import IntEnum
@@ -37,6 +36,7 @@ from closet_insights_schemas import InsightsOut
 from closet_routes import load_profile, profile_out
 from closet_today_routes import effective
 from core.auth import require_admin
+from core.deps import make_get_session
 from models import (
     ClosetDayOverride,
     Garment,
@@ -414,9 +414,7 @@ def create_closet_insights_router(
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     @router.get("/insights", response_model=InsightsOut)
     async def insights(

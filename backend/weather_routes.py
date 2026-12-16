@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import weather
 from core.auth import require_admin
+from core.deps import make_get_session, put_setting, require_lock
 from models import ClosetSetting, WeatherHour
 
 logger = logging.getLogger(__name__)
@@ -60,19 +61,10 @@ def create_weather_router(
     run_lock = lock or asyncio.Lock()
     client_factory = http_client or httpx2.AsyncClient
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     async def _put(session: AsyncSession, value: Any) -> None:
-        await session.execute(
-            insert(ClosetSetting)
-            .values(key=STATUS_KEY, value=value)
-            .on_conflict_do_update(
-                index_elements=[ClosetSetting.key],
-                set_={"value": value, "updated_at": func.now()},
-            )
-        )
+        await put_setting(session, ClosetSetting, STATUS_KEY, value)
 
     async def run(session: AsyncSession) -> dict[str, Any]:
         now = datetime.now(UTC)
@@ -131,8 +123,7 @@ def create_weather_router(
         session: AsyncSession = Depends(get_session),
     ) -> dict[str, Any]:
         """The nightly job. A second call while one runs is a 409."""
-        if run_lock.locked():
-            raise HTTPException(status_code=409, detail="A refresh is already running")
+        require_lock(run_lock, detail="A refresh is already running")
         async with run_lock:
             return await run(session)
 

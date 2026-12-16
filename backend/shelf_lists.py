@@ -9,7 +9,6 @@ public_lists.py; the entry note is published there as `entry_note`.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -20,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import item_slugs
 from core.auth import require_admin
+from core.deps import make_get_session
 from models import Item, ItemStatus, ItemType, OwnedFormat, ShelfList, ShelfListEntry
 
 MAX_NOTE = 200
@@ -123,9 +123,7 @@ def create_shelf_lists_router(factory: async_sessionmaker[AsyncSession]) -> APIR
         dependencies=[Depends(require_admin)],
     )
 
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
+    get_session = make_get_session(factory)
 
     async def _row(session: AsyncSession, list_id: uuid.UUID) -> ShelfList:
         row = await session.get(ShelfList, list_id)
