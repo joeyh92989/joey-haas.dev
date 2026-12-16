@@ -1,4 +1,4 @@
-"""Garment tagging: closet/tag.py (pure) and the tag routes in closet/routes.py."""
+"""Garment tagging: closet/tag.py (pure) and the routes in wardrobe/tagging.py."""
 
 import ast
 import asyncio
@@ -16,8 +16,9 @@ from sqlalchemy import String, select
 from starlette.middleware.sessions import SessionMiddleware
 
 from closet import tag as closet_tag
-from closet.routes import create_closet_router
+from closet.routes import install
 from closet.tag import BATCH_SIZE, TAG_SCHEMA, TagBatchError, build_prompt, validate
+from closet.wardrobe.deps import ClosetDeps
 from llm import LLMError, LLMProvider, _quota_message, to_gemini_schema
 from models import (
     ClosetProfile,
@@ -236,10 +237,10 @@ async def client_for(factory, provider=None, signed_in=True, no_model=False):
         return provider
 
     app = FastAPI()
-    app.include_router(
-        create_closet_router(
-            factory, provider_factory=None if no_model else build_provider
-        )
+    app.state.session_factory = factory
+    install(
+        app,
+        ClosetDeps(provider_factory=None if no_model else build_provider),
     )
     if signed_in:
 
@@ -529,9 +530,8 @@ async def test_a_missing_model_key_fails_the_job_without_a_strike(
         raise LLMError("LLM_PROVIDER is gemini but GEMINI_API_KEY is not set")
 
     app = FastAPI()
-    app.include_router(
-        create_closet_router(sessionmaker_for_test, provider_factory=no_key)
-    )
+    app.state.session_factory = sessionmaker_for_test
+    install(app, ClosetDeps(provider_factory=no_key))
 
     @app.middleware("http")
     async def _sign_in(request, call_next):
@@ -631,7 +631,8 @@ async def test_a_hand_save_during_the_model_call_wins(sessionmaker_for_test):
 async def test_a_second_run_while_one_runs_is_a_409(sessionmaker_for_test):
     lock = asyncio.Lock()
     app = FastAPI()
-    app.include_router(create_closet_router(sessionmaker_for_test, lock=lock))
+    app.state.session_factory = sessionmaker_for_test
+    install(app, ClosetDeps(lock=lock))
 
     @app.middleware("http")
     async def _sign_in(request, call_next):

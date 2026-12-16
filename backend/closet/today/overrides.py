@@ -9,11 +9,12 @@ from fastapi import Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from closet.routes import OCCASIONS, load_profile, profile_out
 from closet.today.base import DAYS_RANGE_MAX, _unprocessable
 from closet.today.deps import TodayDeps, get_deps, get_session, new_router
 from closet.today.reading import _check_override_day, _day_out, effective, load_override
 from closet.today.schemas import DayIn, DayOut, DayPutOut
+from closet.wardrobe.base import OCCASIONS
+from closet.wardrobe.profile_rules import load_profile, profile_out
 from core.deps import require_lock
 from models import ClosetDayOverride, OutfitPlan, OutfitPlanState
 

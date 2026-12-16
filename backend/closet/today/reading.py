@@ -18,7 +18,6 @@ from closet import domain as closet
 from closet import rank as closet_rank
 from closet import snapshot as closet_snapshot
 from closet.images import resize_webp
-from closet.routes import DEFAULT_WEEK, OCCASIONS, _image_url, derived_dirty
 from closet.today.base import (
     OVERRIDE_DAYS_AHEAD,
     THUMB_EDGE,
@@ -27,6 +26,9 @@ from closet.today.base import (
     _unprocessable,
 )
 from closet.today.deps import TodayDeps
+from closet.wardrobe.base import DEFAULT_WEEK, OCCASIONS
+from closet.wardrobe.garment_out import _image_url
+from closet.wardrobe.wash import derived_dirty
 from llm import Image
 from models import (
     ClosetDayOverride,

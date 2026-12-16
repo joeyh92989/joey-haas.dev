@@ -8,8 +8,9 @@ from fastapi import FastAPI
 
 from closet.looks_routes import create_closet_looks_router
 from closet.review_routes import ReviewDeps, install
-from closet.routes import create_closet_router
+from closet.routes import install as install_closet
 from closet.trips_routes import create_closet_trips_router
+from closet.wardrobe.deps import ClosetDeps
 from tests import test_closet_review as review
 from tests import test_closet_routes as garments
 from tests import test_closet_today as today
@@ -49,12 +50,12 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     factory = sessionmaker_for_test
     app = FastAPI()
     for router in (
-        create_closet_router(factory),
         create_closet_looks_router(factory),
         create_closet_trips_router(factory),
     ):
         app.include_router(router)
     app.state.session_factory = factory
+    install_closet(app, ClosetDeps())
     install_today(app, factory)
     install(app, ReviewDeps())
     unpinned, seen = [], 0

@@ -10,8 +10,8 @@ import pytest
 from sqlalchemy import select
 
 from closet import domain as closet
-from closet.routes import load_profile, profile_out
 from closet.today import facts, feedback, plan, plans, reading, week
+from closet.wardrobe.profile_rules import load_profile, profile_out
 from models import OutfitPlan, OutfitPlanState
 from tests.closet_today_support import today_deps
 from tests.test_closet_snapshot import wear_it

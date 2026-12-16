@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import weather
 from closet import domain as closet
 from closet import rank as closet_rank
-from closet.routes import load_profile, profile_out
 from closet.schemas import TodayOut
 from closet.today.base import (
     LAUNDRY_UNPINNED_NOTE,
@@ -54,6 +53,7 @@ from closet.today.reading import (
     stored,
 )
 from closet.today.schemas import PlanIn, WeekReadOut, WhatIfOut
+from closet.wardrobe.profile_rules import load_profile, profile_out
 from models import (
     ClosetDayOverride,
     GarmentCategory,

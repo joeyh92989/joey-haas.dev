@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import weather
 from closet import domain as closet
-from closet.routes import derived_dirty, load_profile, profile_out
 from closet.schemas import CandidatesOut, QueueRunTargetOut
 from closet.today.base import (
     WEARS_WINDOW_DAYS,
@@ -54,6 +53,8 @@ from closet.today.week import (
     follow_on,
     make_week,
 )
+from closet.wardrobe.profile_rules import load_profile, profile_out
+from closet.wardrobe.wash import derived_dirty
 from core.deps import require_lock
 from models import (
     Garment,

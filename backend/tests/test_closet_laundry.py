@@ -6,7 +6,8 @@ from datetime import UTC, date, datetime
 import pytest
 from sqlalchemy import select
 
-from closet import routes as closet_routes
+from closet import insights_routes
+from closet.wardrobe import garment_out, laundry, listing
 from models import ClosetSetting, Garment, GarmentStatus
 from tests.test_closet_routes import _garment, client_for
 
@@ -20,7 +21,8 @@ EARLIER = datetime(2026, 12, 1, 8, 30, tzinfo=UTC)
 @pytest.fixture(autouse=True)
 def frozen_day(monkeypatch):
     days = {"today": DAY}
-    monkeypatch.setattr(closet_routes, "owner_today", lambda: days["today"])
+    for module in (garment_out, laundry, listing, insights_routes):
+        monkeypatch.setattr(module, "owner_today", lambda: days["today"])
     return days
 
 

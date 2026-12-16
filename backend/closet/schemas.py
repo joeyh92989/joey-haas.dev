@@ -1,4 +1,4 @@
-"""Response bodies of the closet admin routes (`closet/routes.py`,
+"""Response bodies of the closet admin routes (`closet/wardrobe/`,
 `closet/today/`, `closet/review_routes.py`).
 
 Each model describes the JSON its route already answers with, key for key.
@@ -26,7 +26,7 @@ from models import (
     GarmentTagSource,
 )
 
-# --- garments and the profile (closet.routes) -------------------------------
+# --- garments and the profile (closet.wardrobe) -------------------------------
 
 
 class GarmentOut(BaseModel):

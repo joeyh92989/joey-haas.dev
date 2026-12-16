@@ -22,7 +22,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from analytics_routes import AnalyticsDeps
 from analytics_routes import install as install_analytics
 from closet.review_routes import ReviewDeps, install
-from closet.routes import create_closet_router
+from closet.routes import install as install_closet
+from closet.wardrobe.deps import ClosetDeps
 from comics.routes import create_comics_router
 from core.auth import JOB_ROUTES, _job_token_route, require_admin
 from intake.routes import create_intake_router
@@ -114,7 +115,7 @@ def _real_app() -> FastAPI:
     app.include_router(create_recommendations_router(NO_DATABASE, {}, lock))
     app.include_router(create_comics_router(NO_DATABASE, {}, lock))
     app.include_router(create_weather_router(NO_DATABASE, lock=lock))
-    app.include_router(create_closet_router(NO_DATABASE, lock=lock))
+    install_closet(app, ClosetDeps(lock=lock))
     install_today(app, NO_DATABASE, lock=lock)
     app.state.session_factory = NO_DATABASE
     install(app, ReviewDeps(lock=lock))
@@ -151,7 +152,7 @@ async def test_every_whitelisted_route_exists_on_the_real_routers():
     app.include_router(create_recommendations_router(NO_DATABASE, {}, lock))
     app.include_router(create_comics_router(NO_DATABASE, {}, lock))
     app.include_router(create_weather_router(NO_DATABASE, lock=lock))
-    app.include_router(create_closet_router(NO_DATABASE, lock=lock))
+    install_closet(app, ClosetDeps(lock=lock))
     install_today(app, NO_DATABASE, lock=lock)
     app.state.session_factory = NO_DATABASE
     install(app, ReviewDeps(lock=lock))

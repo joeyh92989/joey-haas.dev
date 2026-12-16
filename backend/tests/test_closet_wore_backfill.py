@@ -13,9 +13,9 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet.routes import load_profile, profile_out
 from closet.today import base as today_base
 from closet.today.reading import effective, load_pieces
+from closet.wardrobe.profile_rules import load_profile, profile_out
 from models import (
     ClosetProfile,
     Garment,

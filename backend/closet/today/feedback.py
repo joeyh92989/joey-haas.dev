@@ -11,12 +11,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from closet.routes import OCCASIONS
 from closet.schemas import FeedbackListOut, FeedbackOut
 from closet.today.base import FEEDBACK_DAYS_AHEAD, _unprocessable
 from closet.today.deps import TodayDeps, get_deps, get_session, new_router
 from closet.today.reading import feedback_in_force
 from closet.today.schemas import FeedbackIn
+from closet.wardrobe.base import OCCASIONS
 from db import rowcount
 from models import Garment, GarmentFeedback, GarmentFeedbackKind, GarmentStatus
 

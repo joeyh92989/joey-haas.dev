@@ -41,6 +41,8 @@ A router that needs nothing but the session (`shelf/journal_routes.py`, `shelf/l
 
 The Today routes (`closet/today/`, #1113) are a package, split from the old `closet/today_routes.py` with no behaviour change. `routes.py` owns `install(app, deps)`, which sets `app.state.closet_today` and includes the route modules' routers in order; `deps.py` holds `TodayDeps` (`provider_factory`, `judgement_factory`, the job `lock`, `today`, and `wore_locks` / `wore_users` per instance), `get_deps` (reads `app.state.closet_today` through `state_of`), `get_session` and `new_router()`. The bridge `create_closet_today_router`, `TodayDeps.factory` and the `request.state` binding are gone: `make_plan(deps, session, ...)`, `make_week`, `follow_on` and the rest are module functions that take deps. Layers, each module opening with what it owns: `base`, `schemas`, `deps` (import nothing from the package, except `schemas` -> `base`) <- `reading` <- `plan`, `facts` <- `week`, `queue` <- the route modules (`today`, `plans`, `feedback`, `overrides`, `match`, `wore`, `jobs`); route modules never import each other, and no module is over 800 lines. Route order is the contract: `/openapi.json` path order and the route fingerprint follow registration order, so `routes.ROUTERS` keeps the original order (today, plans, feedback, overrides, match, wore, jobs), each module's routes stay contiguous, and a new route goes in the module whose run it belongs to. Every route module builds its router with `deps.new_router()` (prefix `/api/closet`, tag, `require_admin`) and `install` includes each one flat: nesting them under one parent router leaves each route's `.path` relative (`/jobs/plan`), and the job-token gate (`core/auth.py` `JOB_ROUTES`) matches the full template, so the nightly jobs would answer 401. A test installs the router with `tests/closet_today_support.py`: `today_deps(...)` builds `TodayDeps`, `install_today(app, factory, **kw)` sets `app.state.session_factory`, installs and returns the deps. A monkeypatch of a name another Today module imports (`load_pieces`, `feedback_in_force`, `require_active`, `resize_webp`) lands on each module that reads it, not the one that defines it (`patch_readers` in `tests/test_closet_backend_sweep.py`). Logger names are `closet.today.<module>`. The one OpenAPI component key that changed is `closet__today_routes__SwapIn` -> `closet__today__schemas__SwapIn` (nothing consumes it).
 
+The Closet's wardrobe routes (`closet/wardrobe/`, #1114) are a package, split from the old `closet/routes.py` (a `create_closet_router(factory, provider_factory, lock)` closure) with no behaviour change. `closet/routes.py` is `ROUTERS` and `install(app, deps)`, which sets `app.state.closet_wardrobe` and includes the routers flat, in order; `wardrobe/deps.py` holds `ClosetDeps` (`provider_factory`, the tag job `lock`), `get_deps`, `get_session` (reads `app.state.session_factory`) and `new_router()`. `tag_batch` and `run_tagging` take the provider factory as an argument. Layers: `base`, `schemas`, `deps`, `validation` <- `wash`, `uploads`, `garment_fields`, `profile_rules`, `garment_out` <- `tag_queue` <- the route modules (`listing`, `laundry`, `garments`, `photos`, `profile`, `tagging`); route modules never import each other, no module is over 800 lines, and route order is the contract (see Today above). Logger names are `closet.wardrobe.<module>`. A monkeypatch of a name another wardrobe module imports (`owner_today`, `convert_upload`, `make_garment_image`, `resize_webp`, `read_capped`, `derived_dirty`) lands on each module that reads it. No OpenAPI key changed.
+
 ## Item slugs (readable URLs, #479)
 
 `items.slug` (migration `0029`, nullable, partial unique index `ux_items_slug`) is the
@@ -215,10 +217,10 @@ only while its item is public. Admin routes stay keyed by id.
   rows also carry `name`, `slot`, `primary_color` and `primary_hex` (`FeedbackRowOut`) for the
   never-rules panel on Today. POST takes a `day` of today to 14 days ahead (`OVERRIDE_DAYS_AHEAD`). Outfit-level Not
   this (`outfits.not_this`) is unchanged.
-- **Laundry routes** (#830, `closet/routes.py`, admin-only, none a job route). `POST` / `DELETE
+- **Laundry routes** (#830, `closet/wardrobe/laundry.py`, admin-only, none a job route). `POST` / `DELETE
   /garments/{id}/hamper` set (keeps an earlier time) and clear `in_hamper_since`; 404 unknown,
   409 unless the piece is `active` or `packed`. `POST /laundry` locks the hamper rows, clears
-  them, sets `last_washed_on` to `owner_today()` (read from `closet.routes` at call time; Today and
+  them, sets `last_washed_on` to `owner_today()` (a module global of each wardrobe module that reads it, read at call time; Today and
   Review take `today` through their router factories) and answers `{ids, washed_on, token}`;
   only active and packed pieces are washed; an empty hamper changes nothing and answers `token: null` (no Undo to offer). Both routes take
   one advisory lock first, then garments by id, so they cannot deadlock.
@@ -231,7 +233,7 @@ only while its item is public. Admin routes stay keyed by id.
   **Thresholds (#832, migration `0039`):** `closet_profile.wears_before_wash` (JSONB keyed by
   category, default `{}`; `GET`/`PATCH /profile` validate known categories and whole numbers
   1..30, null drops a key, a missing key is no threshold). Dirty is **derived at read time and
-  never stored**: `closet.routes.derived_dirty(session, rows)` (one profile read, one grouped
+  never stored**: `closet.wardrobe.wash.derived_dirty(session, rows)` (one profile read, one grouped
   `wears` query) answers the active or packed pieces whose wears dated strictly after
   `last_washed_on` (all wears while it is NULL; a wear on the wash day counts as washed) have
   reached the category's threshold. A derived piece counts as in the hamper wherever the
@@ -248,7 +250,7 @@ only while its item is public. Admin routes stay keyed by id.
   of a piece is `paid`, else the linked product's price (`garment_products.price`, unchanged),
   else unpriced. `GarmentFields` takes `paid` (0 to 999999.99, two decimals, null clears;
   422 otherwise) and `GarmentOut` carries `paid` and `product_price`, both decimal strings
-  ("12.50") or null. `closet.routes.product_prices(session, ids)` loads the product prices in
+  ("12.50") or null. `closet.wardrobe.wash.product_prices(session, ids)` loads the product prices in
   one query; `GET /garments`, `_one_out` and `GET /review` use it, so the other
   `garment_out` callers (create, upload, Today) leave `product_price` null. Both fields are
   admin-only: no public serializer carries them.
@@ -361,7 +363,7 @@ only while its item is public. Admin routes stay keyed by id.
   the rule earlier in `closet.domain.RULES`). A bike plan is banded by `low - BIKE_CHILL`, the
   morning the picker used. A body that is not shaped as `funnel_out` writes it (`parse_plan`)
   counts in `plans_skipped`, never a 500. Least worn ties go to the piece owned longest.
-  Tests freeze `closet.routes.owner_today` (defined in `core/clocks.py`, re-exported there), which the route reads at call time.
+  Tests freeze `owner_today` (defined in `core/clocks.py`) on each module that reads it (`closet.wardrobe.garment_out`, `listing`, `laundry`, `closet.insights_routes`, ...), which the route reads at call time.
 - **Funnel** (#553): `closet.domain.RULES` is the one ordered table; `eligible`, `slot_pool` and
   `funnel` all read it, so the counts cannot drift from the picker. `body["funnel"]` comes
   from `funnel_out`, per slot: `total`, `stages` in order with their counts and numbers,
@@ -552,7 +554,7 @@ only while its item is public. Admin routes stay keyed by id.
 - **Ranking can send thumbnails** (`closet.rank.image_picks`, at most 4 per
   slot, under the 20 MB payload ceiling, each tied to its garment number), but
   only while `closet_settings["rank.images"]` is the JSON boolean `{"enabled": true}`
-  (`closet.routes.rank_images_enabled` reads it for the plan and the profile).
+  (`closet.wardrobe.profile_rules.rank_images_enabled` reads it for the plan and the profile).
   It is off until Joey switches it on from the Profile checkbox
   (`rank_images` on `GET`/`PATCH /profile`, #555). A plan ranked from photos
   records `photos: {sent, without}` in its body, null otherwise (and on older

@@ -11,7 +11,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from closet import domain as closet
 from closet import insights_routes as closet_insights_routes
-from closet import routes as closet_routes
+from closet.wardrobe import garment_out, listing, profile_rules
 from models import (
     ClosetDayOverride,
     Garment,
@@ -32,7 +32,8 @@ URL = "/api/closet/insights"
 
 @pytest.fixture(autouse=True)
 def frozen_day(monkeypatch):
-    monkeypatch.setattr(closet_routes, "owner_today", lambda: DAY)
+    for module in (garment_out, listing, closet_insights_routes):
+        monkeypatch.setattr(module, "owner_today", lambda: DAY)
 
 
 @asynccontextmanager
@@ -775,7 +776,7 @@ async def test_read_gaps_without_a_limit_returns_every_group(sessionmaker_for_te
     async with sessionmaker_for_test() as session:
         every = await closet_insights_routes.read_gaps(session, DAY, limit=None)
         capped = await closet_insights_routes.read_gaps(session, DAY)
-        profile = closet_routes.profile_out(None)
+        profile = profile_rules.profile_out(None)
         given = await closet_insights_routes.read_gaps(
             session, DAY, limit=3, profile=profile
         )
@@ -791,6 +792,6 @@ async def test_a_given_profile_skips_the_profile_read(
     monkeypatch.setattr(closet_insights_routes, "load_profile", load_boom)
     async with sessionmaker_for_test() as session:
         gaps = await closet_insights_routes.read_gaps(
-            session, DAY, limit=None, profile=closet_routes.profile_out(None)
+            session, DAY, limit=None, profile=profile_rules.profile_out(None)
         )
     assert gaps["rows"] == []

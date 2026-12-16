@@ -14,7 +14,7 @@ design is docs/planning/2026-12-10-closet-insights-design.md (D1-D3).
   and walks the JSONB bodies in Python. It is the same read the fit check (#812)
   wants, so `read_gaps` stands alone.
 
-Read-only, admin only, no model call. `closet.routes.owner_today` is read at
+Read-only, admin only, no model call. `owner_today` is a module global read at
 call time so a test can freeze it.
 """
 
@@ -31,11 +31,11 @@ from sqlalchemy import String, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import domain as closet
-from closet import routes as closet_routes
 from closet.insights_schemas import InsightsOut
-from closet.routes import load_profile, profile_out
 from closet.today.reading import effective
+from closet.wardrobe.profile_rules import load_profile, profile_out
 from core.auth import require_admin
+from core.clocks import owner_today
 from core.deps import get_session
 from models import (
     ClosetDayOverride,
@@ -417,7 +417,7 @@ async def insights(
     window: Window = Window.MONTH,
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    today = closet_routes.owner_today()
+    today = owner_today()
     return {
         "window": int(window),
         "as_of": today,

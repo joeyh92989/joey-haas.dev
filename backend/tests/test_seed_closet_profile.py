@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from closet.routes import DEFAULT_WEEK
+from closet.wardrobe.base import DEFAULT_WEEK
 from models import ClosetProfile
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "seed_closet_profile.py"

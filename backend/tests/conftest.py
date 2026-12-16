@@ -138,16 +138,17 @@ def _guard_photo_decodes(monkeypatch):
     transaction through (#942). No test fakes it (the real decode runs), so the
     #645 guard is wired in here: every `convert_upload` caller, closet and
     intake, checks before the decode starts."""
-    from closet import routes as closet_routes
+    from closet.wardrobe import photos as wardrobe_photos
+    from closet.wardrobe import uploads as wardrobe_uploads
     from intake import routes as intake_routes
 
-    real = closet_routes.convert_upload
+    real = wardrobe_uploads.convert_upload
 
     async def guarded(upload, *converters):
         check_no_open_transaction("convert_upload (photo decode)")
         return await real(upload, *converters)
 
-    monkeypatch.setattr(closet_routes, "convert_upload", guarded)
+    monkeypatch.setattr(wardrobe_photos, "convert_upload", guarded)
     monkeypatch.setattr(intake_routes, "convert_upload", guarded)
 
 

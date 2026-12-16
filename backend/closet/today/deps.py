@@ -14,8 +14,8 @@ from datetime import date
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from closet.routes import owner_today
 from core.auth import require_admin
+from core.clocks import owner_today
 from core.deps import get_session_factory, state_of
 from llm import LLMProvider
 

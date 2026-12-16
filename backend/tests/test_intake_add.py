@@ -14,7 +14,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet.routes import create_closet_router
+from closet import routes as closet_routes
+from closet.wardrobe.deps import ClosetDeps
 from intake import search as intake_search
 from intake.routes import create_intake_router
 from models import (
@@ -79,7 +80,8 @@ async def client_for(factory, registry=None, *, closet=False):
         create_intake_router(factory, registry or _registry(), config=_config())
     )
     if closet:
-        app.include_router(create_closet_router(factory))
+        app.state.session_factory = factory
+        closet_routes.install(app, ClosetDeps())
 
     @app.middleware("http")
     async def _sign_in(request, call_next):

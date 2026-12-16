@@ -55,13 +55,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from closet import domain as closet
 from closet import opinion as closet_opinion
-from closet.routes import (
-    derived_dirty,
-    garment_out,
-    load_profile,
-    product_prices,
-    profile_out,
-)
 from closet.schemas import (
     ClosetCountsOut,
     DecisionOut,
@@ -72,6 +65,9 @@ from closet.schemas import (
     ReviewOut,
     UndoOut,
 )
+from closet.wardrobe.garment_out import garment_out
+from closet.wardrobe.profile_rules import load_profile, profile_out
+from closet.wardrobe.wash import derived_dirty, product_prices
 from core.auth import require_admin
 from core.clocks import owner_today
 from core.deps import (

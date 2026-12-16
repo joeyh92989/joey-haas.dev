@@ -165,6 +165,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-16 | [Backend arch: pure ASGI middleware (#1105)](2026-12-16-asgi-middleware-design.md) | design | done | #1105 | #961 |
+| 2026-12-16 | [Backend arch: lift, move and split closet/routes.py (#1114)](2026-12-16-closet-routes-split-design.md) | design | done | #1114 | #961 |
 | 2026-12-16 | [Backend arch: lift closet_today_routes.py behind a bridge (#1111)](2026-12-16-closet-today-bridge-design.md) | design | done | #1111 | #961 |
 | 2026-12-16 | [Backend arch: DI for submissions and analytics (#1110)](2026-12-16-di-submissions-analytics-design.md) | design | done | #1110 | #961 |
 | 2026-12-16 | [Backend arch: long jobs take a session factory (#1116)](2026-12-16-jobs-session-factory-design.md) | design | done | #1116 | #961 |

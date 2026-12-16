@@ -30,7 +30,7 @@ A derivation asked for a day or range outside `first..last` raises
 `ValueError` rather than answering from rows that were never loaded.
 
 This is a data-access module, not a pure one, so it stays off the purity list:
-it runs SQL and imports `closet.routes`. It must not import
+it runs SQL and imports `closet.wardrobe`. It must not import
 `closet.today`, which imports it.
 """
 
@@ -46,7 +46,9 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import domain as closet
-from closet.routes import LAUNDRY_STATUSES, dirty_from, profile_out
+from closet.wardrobe.base import LAUNDRY_STATUSES
+from closet.wardrobe.profile_rules import profile_out
+from closet.wardrobe.wash import dirty_from
 from models import (
     ClosetDayOverride,
     ClosetProfile,

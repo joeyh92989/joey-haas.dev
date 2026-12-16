@@ -29,7 +29,6 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from closet.domain import OCCASIONS, SLOT_ORDER, Piece
-from closet.routes import _image_url
 from closet.today.reading import load_pieces
 from closet.trip import TripDay, TripPlan, day_pool, plan_trip
 from closet.trips_schemas import (
@@ -41,6 +40,7 @@ from closet.trips_schemas import (
     TripPatch,
     TripSummary,
 )
+from closet.wardrobe.garment_out import _image_url
 from core.auth import require_admin
 from core.deps import make_get_session
 from models import ClosetTrip, Garment, GarmentImage, GarmentStatus

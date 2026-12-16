@@ -9,7 +9,8 @@ from typing import Any, TypeGuard
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from closet.routes import GarmentFields, apply_garment_fields
+from closet.wardrobe.garment_fields import apply_garment_fields
+from closet.wardrobe.schemas import GarmentFields
 from comics.domain import (
     RangeError,
 )

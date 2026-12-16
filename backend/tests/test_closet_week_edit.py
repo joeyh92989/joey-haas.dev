@@ -20,9 +20,9 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import weather
 from closet import domain as closet
-from closet.routes import load_profile, profile_out
 from closet.today import week as today_week
 from closet.today.base import UNPINNED_NOTE
+from closet.wardrobe.profile_rules import load_profile, profile_out
 from llm import LLMError
 from models import (
     Garment,
