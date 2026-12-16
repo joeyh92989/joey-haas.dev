@@ -33,9 +33,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
-from facets import facets_of
 from models import Item
-from picker import (
+from shelf.facets import facets_of
+from shelf.picker import (
     LANE_TERMS,
     MAX_REASONS,
     SLOT_LABELS,
@@ -52,7 +52,7 @@ from picker import (
     next_diverse,
     score_pool,
 )
-from picker_items import PickerItem
+from shelf.picker_items import PickerItem
 from strategies import PUBLIC, strategy_for
 
 # How many picks each lane publishes (spec, "Tonight on /shelf/next").

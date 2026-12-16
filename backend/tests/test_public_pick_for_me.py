@@ -11,13 +11,13 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from models import ItemStatus, OwnedFormat, PickAction, PickEvent
-from picker import combo_keys
 from public_pick_for_me import (
     PublicPickCard,
     PublicPickForMeOut,
     PublicPickScore,
     load_pick_for_me,
 )
+from shelf.picker import combo_keys
 from tests.test_public_outputs import (
     FORBIDDEN,
     MIDNIGHT,

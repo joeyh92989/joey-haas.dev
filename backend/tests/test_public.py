@@ -10,7 +10,6 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from pydantic import BaseModel
 
-import playthroughs
 from analytics_routes import AnalyticsDeps, site_stats_router
 from analytics_routes import install as install_analytics
 from continuing import ContinuingCard
@@ -48,6 +47,7 @@ from public_issues import (
     PublicWall,
 )
 from public_outputs import PublicNextOut, PublicStatusOut
+from shelf import playthroughs as playthroughs
 
 pytestmark = pytest.mark.asyncio
 

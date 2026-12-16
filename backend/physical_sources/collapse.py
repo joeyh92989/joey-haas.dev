@@ -2,7 +2,7 @@
 
 Pure. E8b (Discover), E8c (Radar) and the item page's registry note call
 this rather than writing the join themselves; the route layer builds the
-plain views below from rows (the picker.py pattern).
+plain views below from rows (the shelf/picker.py pattern).
 
 The rule (spec §4, D9): the registry row and a boutique listing usually
 describe different editions of one game -- a retail Game-Key Card beside a

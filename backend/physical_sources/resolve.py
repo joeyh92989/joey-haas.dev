@@ -39,7 +39,6 @@ from sqlalchemy import (
 )
 
 from db import scalar_count
-from matching import Confidence, best_match
 from models import (
     CatalogueGame,
     CatalogueMatch,
@@ -61,6 +60,7 @@ from physical_sources.parse import (
     game_title,
     is_switch_2_edition,
 )
+from shelf.matching import Confidence, best_match
 from sources.base import (
     SourceDetail,
     SourceError,

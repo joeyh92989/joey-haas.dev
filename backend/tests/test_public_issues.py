@@ -13,7 +13,6 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import event, select
 
-import playthroughs
 import public
 from models import (
     ComicIssue,
@@ -39,6 +38,7 @@ from public_issues import (
     PublicVolumeTitle,
     PublicWall,
 )
+from shelf import playthroughs as playthroughs
 from tests.volume_seed import make_item, seed_row_volumes
 
 pytestmark = pytest.mark.asyncio

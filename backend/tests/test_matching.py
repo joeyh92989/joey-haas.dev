@@ -2,7 +2,7 @@
 
 import pytest
 
-from matching import Confidence, best_match, normalize_title
+from shelf.matching import Confidence, best_match, normalize_title
 from sources.base import SourceResult
 
 

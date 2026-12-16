@@ -24,8 +24,8 @@ pytestmark = pytest.mark.asyncio
 async def _old_public_inputs(session, now) -> PublicInputs:
     """The oracle: public_picks.load_public_inputs as it was before the shared
     loader (kept here so the new one is compared against the old reads)."""
-    from picker_routes import load_play_records, to_picker_item
     from public_comics import read_marks_by_item
+    from shelf.picker_routes import load_play_records, to_picker_item
 
     rows = list(
         (await session.execute(select(Item).where(Item.is_public.is_(True)))).scalars()

@@ -165,7 +165,7 @@ configured sources), written to `frontend/src/content/intake-demo.json`.
 **Why a recording:** the site's public pages make no API or model calls
 (intake spec, decision 9), so the demo replays a real run instead of making
 one. Confidence in the file is the matcher's (string distance,
-`matching.py`), never the model's.
+`shelf/matching.py`), never the model's.
 
 > **Pick a shelf of published titles.** Everything on the photo becomes
 > public text at `/shelf/intake`. Photograph only titles whose items are
@@ -548,7 +548,7 @@ map is tended from what the collection actually carries, not from memory.
 ```
 
 A tag carried by two or more items is a candidate for a row (the curation
-rule in `facets.py`). Copy the value exactly as printed:
+rule in `shelf/facets.py`). Copy the value exactly as printed:
 `tests/test_facets.py` fails on any mapped string no fixture or export
 carries.
 
@@ -868,8 +868,8 @@ pyright `strict` list. Fix those by hand. A `patch("comics.json")` string is
 rewritten, since that is a real patch target form. The codemod does not move names between modules: only
 whole files.
 
-After a move, `tests/test_item_slugs.py` has `ALLOWED_BULK_INSERT = "items.py"`
-(a POSIX path from `backend/`): if `items.py` moves, update that constant by hand.
+After a move, `tests/test_item_slugs.py` has `ALLOWED_BULK_INSERT = "shelf/commit.py"`
+(a POSIX path from `backend/`): if `shelf/commit.py` moves, update that constant by hand.
 
 **Tests:** `tests/test_move_module.py` runs it on a throw-away tree in a temp
 directory, never on this repo.

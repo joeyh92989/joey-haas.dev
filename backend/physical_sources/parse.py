@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterable
 from datetime import date
 
-from matching import normalize_title
+from shelf.matching import normalize_title
 
 EDITION_LABEL = re.compile(
     r"\b(Standard|Collector['’]?s|Deluxe|Special|First|Limited|Exclusive|Retro|"

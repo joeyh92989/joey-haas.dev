@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from picker import (
+from shelf.picker import (
     MOOD_BUCKETS,
     PUBLIC_PICKS,
     PUBLIC_TERMS,

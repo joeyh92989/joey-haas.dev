@@ -5,7 +5,7 @@ import { MONTH_YEAR as MONTH } from './formatDate.js'
 
 /**
  * The status control's entries for one admin row, and the call that makes
- * a move. The server decides what a move records (`backend/playthroughs.py`
+ * a move. The server decides what a move records (`backend/shelf/playthroughs.py`
  * opens, closes, pauses or deletes a playthrough); this file only names the
  * moves, so the card menu, the touch sheet and the list `<select>` agree.
  */

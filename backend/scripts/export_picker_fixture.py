@@ -82,7 +82,7 @@ def pseudonymise(key: bytes | None, source: str | None, kind: str, value: str):
     ignored one is dropped, and any other free-text tag becomes its keyed
     hash.
     """
-    from facets import FACET_MAP, is_ignored
+    from shelf.facets import FACET_MAP, is_ignored
 
     if key is None or kind not in FREE_TEXT_KEYS:
         return value
@@ -214,7 +214,7 @@ async def load(session, public_only: bool = False) -> tuple[list[dict], dict]:
     from comics.domain import held_ranges, owned_set, read_state
     from comics.store import load_holds_many
     from models import Item, OwnedFormat
-    from playthroughs import runs_with_journal
+    from shelf.playthroughs import runs_with_journal
 
     query = select(Item)
     if public_only:

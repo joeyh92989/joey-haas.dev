@@ -5,7 +5,7 @@ Shared backend plumbing that domains import. Seven modules (#1101, #1102, #1103,
 | Module | Holds |
 |---|---|
 | `auth.py` | `require_admin` (the admin session, or the nightly job token on `JOB_ROUTES` only), `JOB_ROUTES`, and the two private helpers that match a job route. Its logger is `core.auth`, so the `job token accepted` line carries that name. `auth.py` at the backend root (the Google sign-in router, `session_admin`) stays where it is; `core/auth.py` imports `session_admin` from it. |
-| `item_helpers.py` | The item write rules and source-record helpers `items.py`, `comics/routes.py`, `recommendations_routes.py`, `intake/commit.py` and `scripts/clear_store_release_dates.py` share: `_http_error_for`, `_copy_fields`, `_write_fields`, `_check_disc_format`, `_is_comic`, `_apply_detail`, `_retag_game`, `_backfill_platform`, `_release_date`, and the `RELEASE_DATE_KEYS` constant. |
+| `item_helpers.py` | The item write rules and source-record helpers `shelf/items_routes.py`, `comics/routes.py`, `recommendations_routes.py`, `intake/commit.py` and `scripts/clear_store_release_dates.py` share: `_http_error_for`, `_copy_fields`, `_write_fields`, `_check_disc_format`, `_is_comic`, `_apply_detail`, `_retag_game`, `_backfill_platform`, `_release_date`, and the `RELEASE_DATE_KEYS` constant. |
 | `db_base.py` | `Base`, the declarative base every model hangs off. `models.py` re-exports it (`from core.db_base import Base as Base`), so `from models import Base` (`migrations/env.py`, `tests/conftest.py`) is unchanged. |
 | `model_types.py` | The column helpers `_enum_column`, `_now_column`, `_updated_column` and the enums more than one module uses: `PhysicalFormat`, `FormatSource`, `ComicShelfFormat`. `models.py` re-exports each name (the `X as X` form, so `ruff check --fix` keeps it). The Postgres enum types are created from these classes, so member order and values never change here without a migration. |
 | `deps.py` | Request plumbing the routers share. `get_session_factory(request)` and `get_session(request)` read `request.app.state.session_factory` (set in `main.py`). `make_get_session(factory)` is for routers still built as closures over their factory: `get_session = make_get_session(factory)` returns a parameterless async generator, so OpenAPI is unchanged. `require_lock(lock, detail=...)` raises `HTTPException(409, detail)` while the lock is held; each caller keeps its own text ("A refresh is already running", "Planning is already running", "Tagging is already running", "Opinions are already running", "The intake nightly is already running"). `put_setting(session, model, key, value)` upserts one `ClosetSetting` or `IntakeSetting` row and stamps `updated_at`; it does not commit. |
@@ -15,7 +15,7 @@ Shared backend plumbing that domains import. Seven modules (#1101, #1102, #1103,
 ## Dependency rule
 
 One way only: domains import `core`; `core` never imports a domain route module
-(`items`, `comics/routes`, and so on). It may import shared lower-level modules (`comics`, `formats`,
+(`shelf/items_routes`, `comics/routes`, and so on). It may import shared lower-level modules (`comics`, `formats`,
 `tags`, `models`, `sources`, `auth`); the pure ones are `comics` and `tags`. This is what lets a domain move without a cycle
 between two domains.
 
@@ -23,7 +23,7 @@ between two domains.
 
 `safe_http.py` was moved from `intake/seed_image.py` (address rule, URL parser, the redirect loop, the capped read) and `closet/resolver.py` (host resolution, URL checks, the redirect loop, the capped read); both had their own copy of the loop and the read. It imports no domain: the throttle is a local `Protocol` that `physical_sources.base.HostThrottle` satisfies. `fetch` refuses (ValueError) a client that follows redirects itself. The move changed no message, code or protection; two edge cases now end differently, both from review: a host whose display form cannot be built no longer escapes as a raw error, and a non-ASCII digit in `Content-Length` no longer makes the length check raise (the streamed cap still applies).
 
-`auth.py` and `item_helpers.py` were moved from `items.py`, and `db_base.py` and `model_types.py` from
+`auth.py` and `item_helpers.py` were moved from the former `items.py`, and `db_base.py` and `model_types.py` from
 `models.py`, without any change to behaviour; the bodies are unchanged. `db_base.py` and `model_types.py` are leaf modules: they import SQLAlchemy and the standard library only, never
 another backend module, so a model that moves out of `models.py` can import them without a cycle.
 
@@ -54,7 +54,7 @@ Three pure ASGI middlewares, moved from the backend root (`errors.py`, `public_c
 
 `state_of(request, name, installer)` is the one helper that reads `request.app.state`. It returns the named attribute, and when it is missing it raises a `RuntimeError` that names the `installer` call to make. `get_session_factory` uses it for `session_factory`, and `closet.review_routes.install(app, deps)` sets the `closet_review` attribute that its `get_deps` reads the same way.
 
-Session-only routers (`journal_routes`, `shelf_lists`, `submissions_admin`, `closet.insights_routes`) use `get_session` directly on a module-level `router`; they have no `Deps` and no `install`, and `main.py` includes the router as is.
+Session-only routers (`shelf/journal_routes`, `shelf/lists`, `submissions_admin`, `closet.insights_routes`) use `get_session` directly on a module-level `router`; they have no `Deps` and no `install`, and `main.py` includes the router as is.
 
 `submissions.install(app, SubmissionsDeps(secret))` and `analytics_routes.install(app, AnalyticsDeps(secret))` (#1110) follow the same pattern, with `get_deps` reading `app.state.submissions` and `app.state.analytics`. Their handlers open sessions with `get_session` or `get_session_factory(request)`. The analytics `install` includes only the admin router; `site_stats_router` and `track_router` are included by `main.py` where they were.
 

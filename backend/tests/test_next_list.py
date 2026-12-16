@@ -19,7 +19,7 @@ from next_list import (
     public_taste,
     sections,
 )
-from picker import PickerItem
+from shelf.picker import PickerItem
 
 TODAY = date(2026, 10, 4)
 

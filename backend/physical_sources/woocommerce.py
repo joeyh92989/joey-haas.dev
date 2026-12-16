@@ -12,7 +12,6 @@ from __future__ import annotations
 import logging
 from decimal import Decimal, InvalidOperation
 
-from matching import normalize_title
 from physical_sources.base import (
     HostThrottle,
     PhysicalSourceError,
@@ -26,6 +25,7 @@ from physical_sources.format import classify, plain_text
 from physical_sources.limits import CATALOGUE_PLATFORMS, MAX_PAGES, PAGE_SIZE_WOO
 from physical_sources.parse import edition_label, parse_release, strip_title
 from physical_sources.stores import StoreConfig, admits, resolve_platform
+from shelf.matching import normalize_title
 
 logger = logging.getLogger(__name__)
 

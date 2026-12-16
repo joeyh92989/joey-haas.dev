@@ -5,8 +5,8 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from facets import facets_of
-from picker import (
+from shelf.facets import facets_of
+from shelf.picker import (
     MAX_REASONS,
     MOOD_BUCKETS,
     PICKER_WEIGHTS,
@@ -763,7 +763,7 @@ def test_a_paused_game_takes_pick_it_back_up_before_a_stalled_one():
 
 
 def test_a_paused_reason_leaves_out_hours_when_none_are_logged():
-    from picker import paused_reason
+    from shelf.picker import paused_reason
 
     assert paused_reason(item("p", paused_on=date(2025, 12, 1)), TODAY) == (
         "Paused since December 2025"

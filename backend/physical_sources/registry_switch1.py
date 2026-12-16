@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import logging
 
-from matching import normalize_title
 from physical_sources.base import EditionRow, HostThrottle
 from physical_sources.limits import SWITCH, SWITCH_1_CART_ID_PATTERN
 from physical_sources.parse import game_title, parse_loose_date, parse_ymd
@@ -39,6 +38,7 @@ from physical_sources.registry import (
     tab_titles,
     unique_by_ref,
 )
+from shelf.matching import normalize_title
 
 logger = logging.getLogger(__name__)
 

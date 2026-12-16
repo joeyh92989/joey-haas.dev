@@ -24,8 +24,8 @@ from discover import (
     validate,
 )
 from physical_sources.collapse import Candidate, StoreLine
-from picker import PickerItem, attribute_table, reference_weights
 from radar import PoolGame
+from shelf.picker import PickerItem, attribute_table, reference_weights
 
 TODAY = date(2026, 9, 27)
 

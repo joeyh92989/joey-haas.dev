@@ -12,10 +12,10 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-import shelf_lists
-from items import create_items_router
 from models import Item, ItemType, ShelfList, ShelfListEntry
 from public import create_public_router
+from shelf import items_routes
+from shelf import lists as shelf_lists
 
 pytestmark = pytest.mark.asyncio
 
@@ -28,7 +28,8 @@ async def client_for(factory, signed_in=True):
     app.state.session_factory = factory
     app.include_router(shelf_lists.router)
     app.include_router(create_public_router(factory))
-    app.include_router(create_items_router(factory))
+    app.state.session_factory = factory
+    items_routes.install(app, items_routes.ItemsDeps())
     if signed_in:
 
         @app.middleware("http")

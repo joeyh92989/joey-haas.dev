@@ -153,7 +153,7 @@ def year_from_unix(value: int | None) -> int | None:
 
     IGDB alone returns release dates as epoch seconds. Passing one to
     year_from_date would silently yield 1559 from 1559001600 -- a plausible
-    -looking year that would then filter the candidate list in matching.py and
+    -looking year that would then filter the candidate list in shelf/matching.py and
     hide the right answer.
     """
     if not isinstance(value, int):

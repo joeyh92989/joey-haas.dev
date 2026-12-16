@@ -30,7 +30,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import intake.garment_kind
 import intake.shelf_kinds  # noqa: F401  (registers the shelf's kinds)
-import playthroughs
 from closet.images import make_garment_image, make_reading_copy, make_thumbnail
 from closet.routes import add_garment_photo, check_media_type, convert_upload
 from config import Config
@@ -98,7 +97,6 @@ from intake.seed_import import (
     keep_server_keys,
 )
 from intake.volume_plan import add_entry_id
-from items import _enrich
 from llm import LLMError, LLMProvider
 from models import (
     Garment,
@@ -113,6 +111,8 @@ from models import (
     Item,
     photo_blobs_deferred,
 )
+from shelf import playthroughs as playthroughs
+from shelf.enrich import _enrich
 
 PHOTO_LIMIT = 200
 PHOTO_LIMIT_DETAIL = (

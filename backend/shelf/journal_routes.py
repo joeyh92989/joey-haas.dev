@@ -15,10 +15,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import playthroughs
 from core.auth import require_admin
 from core.deps import get_session
 from models import Item, PlaySession
+from shelf import playthroughs as playthroughs
 
 # A day has 1,440 minutes; more is a typo, not a session.
 MAX_MINUTES = 1440

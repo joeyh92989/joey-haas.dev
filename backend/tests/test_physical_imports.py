@@ -23,8 +23,8 @@ PURE_MODULES = sorted(
     if path.stem != "__init__" and path.stem not in IMPURE
 ) + sorted(
     {
-        "matching",
-        "picker",
+        "shelf.matching",
+        "shelf.picker",
         "radar",
         "discover",
         "next_list",
@@ -39,8 +39,8 @@ PURE_MODULES = sorted(
     }
 )
 TOP_LEVEL = {
-    "matching",
-    "picker",
+    "shelf.matching",
+    "shelf.picker",
     "radar",
     "discover",
     "next_list",

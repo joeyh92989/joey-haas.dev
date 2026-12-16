@@ -24,10 +24,10 @@ from pathlib import Path
 
 import pytest
 
-from facets import TAG_KINDS, facets_of
-from picker import PickRequest, build_taste, next_diverse, recommend, score_pool
-from picker_items import PickerItem, PlayRecord
 from public_picks import build_public_sets, public_pool
+from shelf.facets import TAG_KINDS, facets_of
+from shelf.picker import PickRequest, build_taste, next_diverse, recommend, score_pool
+from shelf.picker_items import PickerItem, PlayRecord
 from strategies import ADMIN, strategy_for
 
 EXPORT = Path(__file__).parent / "fixtures" / "picker_collection.json"

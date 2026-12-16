@@ -27,9 +27,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from matching import YEAR_TOLERANCE, normalize_title
 from physical_sources.base import EditionRow
 from physical_sources.parse import game_title
+from shelf.matching import YEAR_TOLERANCE, normalize_title
 
 # IGDB's largest page.
 PAGE = 500

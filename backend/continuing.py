@@ -2,7 +2,7 @@
 
 One builder for two readers. `/api/public/next` (public_outputs.py) calls it
 over the public active games, and the admin read on the picker router
-(picker_routes.py) over every owned active game, so the hours, the session
+(shelf/picker_routes.py) over every owned active game, so the hours, the session
 count, "last played" and the stale flag are computed in one place and the
 client only renders them (Tonight continue spec, Open questions).
 
@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models import Item, ItemStatus, ItemType, OwnedFormat
-from playthroughs import runs_with_journal
+from shelf.playthroughs import runs_with_journal
 
 # An active game with no journal day in this long (counted from the open
 # run's start when it has no journal at all) is stale: "last played" turns

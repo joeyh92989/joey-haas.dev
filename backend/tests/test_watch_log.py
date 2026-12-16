@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 from sqlalchemy import func, select
 
-import playthroughs as pt
+import shelf.playthroughs as pt
 import watch_log as wl
 from models import Item, ItemStatus, ItemType, Playthrough, Watch, WatchTitle
 

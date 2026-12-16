@@ -5,7 +5,6 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from physical_sources.collapse import Candidate, StoreLine, listing_label
-from picker import PickerItem
 from radar import (
     DIGITAL_CAP,
     SUGGESTED_CAP,
@@ -14,6 +13,7 @@ from radar import (
     build,
     section_for,
 )
+from shelf.picker import PickerItem
 
 TODAY = date(2026, 9, 27)
 

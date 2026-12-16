@@ -21,7 +21,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
-from picker_items import SIZE_BANDS, PickerItem
+from shelf.picker_items import SIZE_BANDS, PickerItem
 
 ADMIN = "admin"
 PUBLIC = "public"

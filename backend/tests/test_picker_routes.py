@@ -21,8 +21,8 @@ from models import (
     PickEvent,
     PlaySession,
 )
-from picker_routes import create_picker_router
-from playthroughs import apply_status
+from shelf import picker_routes as picker_routes
+from shelf.playthroughs import apply_status
 
 pytestmark = pytest.mark.asyncio
 
@@ -30,7 +30,8 @@ pytestmark = pytest.mark.asyncio
 @asynccontextmanager
 async def client_for(factory, signed_in: bool = True):
     app = FastAPI()
-    app.include_router(create_picker_router(factory))
+    app.state.session_factory = factory
+    app.include_router(picker_routes.router)
 
     if signed_in:
 
@@ -362,7 +363,7 @@ async def test_undoing_a_skip_removes_todays_and_keeps_yesterdays(
 async def test_picker_items_carry_source_tags_and_each_types_size(
     sessionmaker_for_test,
 ):
-    from picker_routes import to_picker_item
+    from shelf.picker_routes import to_picker_item
 
     game = _game(
         "Tagged",
@@ -405,7 +406,7 @@ async def test_picker_items_carry_source_tags_and_each_types_size(
 async def test_play_records_count_hours_sessions_finishes_and_a_bounce(
     sessionmaker_for_test,
 ):
-    from picker_routes import load_play_records
+    from shelf.picker_routes import load_play_records
 
     today = date(2026, 11, 9)
     async with sessionmaker_for_test() as session:
@@ -441,8 +442,8 @@ async def test_play_records_count_hours_sessions_finishes_and_a_bounce(
 
 
 async def test_a_paused_run_after_one_day_is_a_bounce_and_two_days_is_not():
-    from picker_routes import play_record
-    from playthroughs import Run
+    from shelf.picker_routes import play_record
+    from shelf.playthroughs import Run
 
     paused = Run(number=1, started_on=date(2026, 1, 1), paused_on=date(2026, 1, 3))
     assert play_record([(paused, 1, 30, None)]).bounced
@@ -454,7 +455,7 @@ async def test_a_paused_run_after_one_day_is_a_bounce_and_two_days_is_not():
 async def test_a_tmdb_score_is_read_on_the_0_to_100_scale():
     """Engine review, finding 1: TMDB's vote_average is 0-10, and a film with
     no votes has no score at all. IGDB's is already 0-100."""
-    from picker_routes import _community_score
+    from shelf.picker_routes import _community_score
 
     assert _community_score(
         "tmdb", {"community_score": 8.1, "community_votes": 900}
@@ -470,9 +471,9 @@ async def test_a_tmdb_score_is_read_on_the_0_to_100_scale():
 async def test_curated_tags_feed_facets_for_a_comic_and_an_edited_game_only():
     """An unedited game keeps IGDB as its source, so the backfill does not
     move its picks: Tactical reads as tactics, not as the curated strategy."""
-    from facets import facets_of
     from models import Item, ItemStatus, ItemType
-    from picker_routes import to_picker_item
+    from shelf.facets import facets_of
+    from shelf.picker_routes import to_picker_item
 
     strategy = [{"group": "play_style", "tag": "strategy"}]
     snapshot = {"genres": ["Tactical"]}

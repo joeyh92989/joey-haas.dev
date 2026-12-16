@@ -12,7 +12,7 @@ be re-litigated without asking.
   title, status (backlog|active|finished|abandoned), rating 1–10, notes,
   is_public, timestamps. Neon Postgres 18, Alembic migrations (manual),
   schema check at boot.
-- `backend/items.py` — admin-gated CRUD under `/api/items` (router-level
+- `backend/shelf/items_routes.py` — admin-gated CRUD under `/api/items` (router-level
   `require_admin` dependency).
 - `backend/auth.py` — Google OIDC, single-admin allowlist by email
   (optionally pinned to `sub`). Session cookie.

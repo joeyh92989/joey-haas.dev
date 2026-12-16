@@ -38,7 +38,7 @@ from models import (
     ShelfListEntry,
 )
 from physical_sources.stores import STORES
-from playthroughs import apply_status
+from shelf.playthroughs import apply_status
 from tests.test_public_outputs import (
     MIDNIGHT,
     NOW,

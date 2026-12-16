@@ -23,7 +23,7 @@ import {
  * The edit page's playthroughs: `PlaythroughTable` with a row a run's dates
  * can be corrected in, a delete for a closed run, and a form to add a past
  * finished run. The status control is the only other writer
- * (`backend/playthroughs.py`), so this never opens or closes a run.
+ * (`backend/shelf/playthroughs.py`), so this never opens or closes a run.
  *
  * Split from the table so the public item page does not download the admin
  * class modules (#727); only `AdminItem` imports this file.

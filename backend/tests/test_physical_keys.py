@@ -9,8 +9,8 @@ import re
 
 from physical_support import corpus_rows
 
-from matching import normalize_title
 from physical_sources.parse import PLATFORM_WORDS, strip_title
+from shelf.matching import normalize_title
 
 PLATFORM = re.compile(
     r"\b(?:" + "|".join(re.escape(word) for word in PLATFORM_WORDS) + r")\b"

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import playthroughs as pt
+import shelf.playthroughs as pt
 from models import Item, ItemStatus, ItemType, OwnedFormat, PlaySession
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "export_picker_fixture.py"

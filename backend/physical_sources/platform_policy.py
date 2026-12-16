@@ -17,13 +17,13 @@ from dataclasses import dataclass, field
 
 from sqlalchemy import select
 
-from matching import normalize_title
 from models import CatalogueMatch, MatchConfidence, MatchDecision
 from physical_sources.base import EditionRow
 from physical_sources.catalogue import is_short, upsert_editions
 from physical_sources.limits import N64
 from physical_sources.parse import parse_ymd
 from physical_sources.resolve import store_games
+from shelf.matching import normalize_title
 from sources.base import SourceError, SourceNotConfigured, SourceRateLimited
 from sources.igdb import BATCH
 

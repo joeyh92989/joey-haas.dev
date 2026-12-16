@@ -5,9 +5,9 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-import playthroughs as pt
+import shelf.playthroughs as pt
 from models import Item, ItemStatus, ItemType, PlaySession, Playthrough
-from playthroughs import Run
+from shelf.playthroughs import Run
 
 D1 = date(2026, 3, 1)
 D2 = date(2026, 6, 1)
@@ -520,7 +520,7 @@ async def test_deleting_the_item_deletes_its_runs(sessionmaker_for_test):
 
 @pytest.mark.asyncio
 async def test_open_run_details_read_the_open_run(sessionmaker_for_test):
-    from picker_routes import open_run_details
+    from shelf.picker_routes import open_run_details
 
     async with sessionmaker_for_test() as session:
         item = await _item(session)

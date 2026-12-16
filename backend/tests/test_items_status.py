@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-import playthroughs as pt
+import shelf.playthroughs as pt
 from models import Item, PlaySession
 from tests.test_items_pin import client_for
 

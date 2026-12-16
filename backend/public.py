@@ -25,7 +25,6 @@ from sqlalchemy import String, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import item_slugs
-import playthroughs
 from comics.domain import VolumeHold, held_ranges
 from comics.store import load_holds
 from core.clocks import OWNER_TZ as OWNER_TZ
@@ -84,6 +83,7 @@ from public_outputs import (
 )
 from public_pick_for_me import PublicPickForMeOut, load_pick_for_me
 from public_watched import PublicWatchedOut, load_public_watched
+from shelf import playthroughs as playthroughs
 
 # OWNER_TZ lives in core.clocks; the import above re-exports it.
 

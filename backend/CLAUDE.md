@@ -33,9 +33,11 @@ day's lock is dropped only when nobody holds or waits for it.
 
 `app.state.session_factory` is set once (`main.py`, and by hand in every test app); `core.deps.get_session` reads it. A router gets a `Deps` dataclass only for extras (provider factory, lock, clock, per-app caches), never for the session factory. It exposes a module-level `router`, a `get_deps` built on `core.deps.state_of(request, name, installer)` (a missing attribute raises an error naming the `install` call), and `install(app, deps)`, called once per app. `closet/review_routes.py` is the model. Its `opinion_job` takes the factory and uses three phases under the job lock: a short session to read, no session for the model call, a new session to write (no `release_transaction`).
 
-A router that needs nothing but the session (`journal_routes.py`, `shelf_lists.py`, `submissions_admin.py`, `closet/insights_routes.py`, #1109) has no `Deps` and no `install`: a module-level `router` whose handlers take `Depends(core.deps.get_session)`, wired in `main.py` with `app.include_router(<module>.router)`. A test app sets `app.state.session_factory = factory` and includes the module's `router`.
+A router that needs nothing but the session (`shelf/journal_routes.py`, `shelf/lists.py`, `submissions_admin.py`, `closet/insights_routes.py`, #1109) has no `Deps` and no `install`: a module-level `router` whose handlers take `Depends(core.deps.get_session)`, wired in `main.py` with `app.include_router(<module>.router)`. A test app sets `app.state.session_factory = factory` and includes the module's `router`.
 
-`submissions.py` (`SubmissionsDeps`, #1110) and `analytics_routes.py` (`AnalyticsDeps`) follow the `Deps` pattern. Their per-app state (the daily caps, the token signer, the recent request ids, the shared `SummaryCache`, the rollup lock) lives on the `Deps` instance, so two apps in one process do not share it. `submissions.install(app, deps)` includes the public router. `analytics_routes.install(app, deps)` includes the admin router only; `site_stats_router` and `track_router` read the same deps and `main.py` includes them in its public block, which keeps the `/openapi.json` path order. `main.py` keeps `summary_cache = analytics_deps.cache` for `items.py`'s `on_visibility_change`.
+`shelf/items_routes.py` (`ItemsDeps`: the source registry and `on_visibility_change`; `items_routes.install(app, deps)`, #1115) follows the `Deps` pattern; `shelf/picker_routes.py` is session-only (`app.include_router(picker_routes.router)`).
+
+`submissions.py` (`SubmissionsDeps`, #1110) and `analytics_routes.py` (`AnalyticsDeps`) follow the `Deps` pattern. Their per-app state (the daily caps, the token signer, the recent request ids, the shared `SummaryCache`, the rollup lock) lives on the `Deps` instance, so two apps in one process do not share it. `submissions.install(app, deps)` includes the public router. `analytics_routes.install(app, deps)` includes the admin router only; `site_stats_router` and `track_router` read the same deps and `main.py` includes them in its public block, which keeps the `/openapi.json` path order. `main.py` keeps `summary_cache = analytics_deps.cache` for `shelf/items_routes.py`'s `on_visibility_change`.
 
 The Today routes (`closet/today/`, #1113) are a package, split from the old `closet/today_routes.py` with no behaviour change. `routes.py` owns `install(app, deps)`, which sets `app.state.closet_today` and includes the route modules' routers in order; `deps.py` holds `TodayDeps` (`provider_factory`, `judgement_factory`, the job `lock`, `today`, and `wore_locks` / `wore_users` per instance), `get_deps` (reads `app.state.closet_today` through `state_of`), `get_session` and `new_router()`. The bridge `create_closet_today_router`, `TodayDeps.factory` and the `request.state` binding are gone: `make_plan(deps, session, ...)`, `make_week`, `follow_on` and the rest are module functions that take deps. Layers, each module opening with what it owns: `base`, `schemas`, `deps` (import nothing from the package, except `schemas` -> `base`) <- `reading` <- `plan`, `facts` <- `week`, `queue` <- the route modules (`today`, `plans`, `feedback`, `overrides`, `match`, `wore`, `jobs`); route modules never import each other, and no module is over 800 lines. Route order is the contract: `/openapi.json` path order and the route fingerprint follow registration order, so `routes.ROUTERS` keeps the original order (today, plans, feedback, overrides, match, wore, jobs), each module's routes stay contiguous, and a new route goes in the module whose run it belongs to. Every route module builds its router with `deps.new_router()` (prefix `/api/closet`, tag, `require_admin`) and `install` includes each one flat: nesting them under one parent router leaves each route's `.path` relative (`/jobs/plan`), and the job-token gate (`core/auth.py` `JOB_ROUTES`) matches the full template, so the nightly jobs would answer 401. A test installs the router with `tests/closet_today_support.py`: `today_deps(...)` builds `TodayDeps`, `install_today(app, factory, **kw)` sets `app.state.session_factory`, installs and returns the deps. A monkeypatch of a name another Today module imports (`load_pieces`, `feedback_in_force`, `require_active`, `resize_webp`) lands on each module that reads it, not the one that defines it (`patch_readers` in `tests/test_closet_backend_sweep.py`). Logger names are `closet.today.<module>`. The one OpenAPI component key that changed is `closet__today_routes__SwapIn` -> `closet__today__schemas__SwapIn` (nothing consumes it).
 
@@ -48,13 +50,15 @@ migration uses it. Rules: lowercase ASCII, hyphens, at most 80 characters, the i
 when the title has nothing usable, `-<first 6 hex of the id>` on a collision, a reserved
 page name (`games`, `next`, `year`...) or a UUID-shaped slug. **Set once at insert and
 never changed by a retitle** (shared links). Every ORM `Item(...)` insert gets one from the
-`before_insert` listener at the foot of `models.py`; the bulk import (`items.commit_items`,
+`before_insert` listener at the foot of `shelf/models.py` (re-exported from `models`); the bulk import (`shelf.commit.commit_items`,
 a Core `pg_insert`) calls `_new_slug` itself. `test_item_slugs.py` fails if another Core
 insert of `Item` appears. The public reads under `/api/public/items/{key}` (item, `/issues`,
 `/issues/{n}`, `/volumes/{slug}`) take a slug or a UUID (`public._resolve_key`); rows that
 link to an item carry `item_slug` (`slug`, `series_slug`, `title_slug` on the item and
 issue pages). `analytics.py` counts slug paths and `public_path_filter` keeps a slug page
 only while its item is public. Admin routes stay keyed by id.
+
+**Flush order:** SQLAlchemy flushes unrelated mappers (no `relationship()`) in `module.Class` order, so `shelf.models.Item` sorts after `models.PickEvent`, `Playthrough`, `PlaySession` and the like. Code that adds an Item and a row with an FK to it must `await session.flush()` after the Item (tests: flush items first).
 
 ## ISBN lookup, test login
 
@@ -659,7 +663,7 @@ only while its item is public. Admin routes stay keyed by id.
   This was missing at first: the public API, page and filter all shipped
   without a way to set the flag, so the showcase was unreachable.
 - **Playthroughs** (migration `0011`, `note` from `0012`) are one row per
-  run of a game, written only by `backend/playthroughs.py`. Every status
+  run of a game, written only by `backend/shelf/playthroughs.py`. Every status
   change goes through `POST /api/items/{id}/status` (`apply_status`;
   create, bulk create, the pin route and the comics Got it call it too),
   and every hand edit through the edit page's playthrough table. The
@@ -695,7 +699,7 @@ only while its item is public. Admin routes stay keyed by id.
   `backend/migrations/README.md` → Restore).
 - **Favourites are capped at four**, the size of the favourites row. The
   API refuses a fifth with a 409 on PATCH, create and bulk create
-  (`FAVORITES_LIMIT` in `items.py`); unfavouriting is never refused. Rows
+  (`FAVORITES_LIMIT` in `shelf/commit.py`); unfavouriting is never refused. Rows
   favourited before the cap are kept, not trimmed: the admin row lists them
   all with a note until they are, and the public row shows the top four.
 - **Radar** (E8c) is `backend/radar.py` (pure: sections, score, reasons,
@@ -758,8 +762,8 @@ only while its item is public. Admin routes stay keyed by id.
   out, upcoming and open pre-order are decided only in
   `physical_sources/release_rules.py` (owner-typed item dates carry no
   precision and compare by day).
-- **Play Next** scoring lives in `backend/picker.py`, pure and tested without
-  a database; `picker_routes.py` only loads rows and records events. The
+- **Play Next** scoring lives in `backend/shelf/picker.py`, pure and tested without
+  a database; `shelf/picker_routes.py` only loads rows and records events. The
   tuning points are `PICKER_WEIGHTS` and `MOOD_BUCKETS`. The buckets hold
   exact IGDB strings taken from the collection's own snapshots (genres and
   themes capitalised, keywords lower-case) — never typed from memory. Shown
@@ -782,7 +786,7 @@ only while its item is public. Admin routes stay keyed by id.
   play records, the "never" events dated before today's UTC midnight, and
   the UTC day. The profile is public rows only, so a reason can name
   nothing private; each type's pool comes from its strategy
-  (`strategies.py`, facets from `facets.py`) and is scored on
+  (`strategies.py`, facets from `shelf/facets.py`) and is scored on
   `LANE_TERMS` (no waiting, which reads the private `acquired_at`; jitter
   seeded by the day). No shown, skipped or pinned event is read, so using
   Play Next changes nothing public and finishing something does, at the
@@ -1010,7 +1014,7 @@ only while its item is public. Admin routes stay keyed by id.
   finished run of the same day (a finish counts once) and gives every other dated finished run a
   `disc` watch.
 - **The play journal** (migration `0007`, `play_sessions`) is logged on the
-  admin item page (`components/PlayJournal.jsx`, `journal_routes.py`): one
+  admin item page (`components/PlayJournal.jsx`, `shelf/journal_routes.py`): one
   row per day played, optional minutes, a private note. The public diary,
   `GET /api/public/diary?year=`, carries only public games and never the
   note (`PublicDiaryEntry`, pinned in `test_public.py`); Year in review
@@ -1040,7 +1044,7 @@ only while its item is public. Admin routes stay keyed by id.
   request (Starlette spools an upload over 1 MB to a temp file until the
   request ends). Each photo is capped at `MAX_PHOTO_BYTES` before it is read.
   Confidence is computed from string distance, never self-reported by the
-  model — see `backend/matching.py`.
+  model — see `backend/shelf/matching.py`.
 - **The importer sends one photo per request.** Three in one request took
   seven to eight minutes with no feedback. Nothing was timing out — Render
   allows 100 minutes, and IGDB resolution measured ~25s of it — so this is
@@ -1306,7 +1310,7 @@ only while its item is public. Admin routes stay keyed by id.
   edition; read = owned and at or below `read_to`; skipped = in
   `issues_skipped` and not held), inserts stubs, and clears rows no longer
   held. It runs in the same transaction as every comic write: item create,
-  bulk create and PATCH (`items.py`), Got it, Skip and the edition link
+  bulk create and PATCH (`shelf/items_routes.py`), Got it, Skip and the edition link
   (`comics/routes.py`), and intake's commit. `sync_series` never touches the
   marks and fills a stub when the issue arrives; `load_issues` hides stubs
   unless `include_stubs`, so Check and the build's index ignore them. From 5c
@@ -1472,7 +1476,7 @@ only while its item is public. Admin routes stay keyed by id.
 ## Shelf lists and the take (migration 0036)
 
 `shelf_lists` / `shelf_list_entries` (position unique per list, note <= 200) and `items.take`
-(<= 200, trimmed, empty clears). Admin: `shelf_lists.py` under `/api/lists` (CRUD; `PUT
+(<= 200, trimmed, empty clears). Admin: `shelf/lists.py` under `/api/lists` (CRUD; `PUT
 /{id}/entries` replaces the whole ordered set in one transaction). Public: `public_lists.py`,
 `GET /api/public/lists[/{slug}]`; only public lists and public items, positions renumbered 1..N
 over what is shown, and the entry note is published as `entry_note` (smoke's `PRIVATE_KEYS`
