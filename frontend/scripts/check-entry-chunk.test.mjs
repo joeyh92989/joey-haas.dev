@@ -3,8 +3,10 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { gzipSync } from 'node:zlib'
 import {
   ADMIN_CLASS_CHUNKS,
+  ADMIN_QUERY_GZIP_BUDGET,
   EAGER_PAGES,
   PUBLIC_CHUNKS,
   QUERY_MARKERS,
@@ -17,6 +19,8 @@ import {
   findMarkers,
   findThreeMarkers,
   markerLeaks,
+  queryBudgetProblems,
+  queryChunkSizes,
   staticImports,
 } from './check-entry-chunk.mjs'
 
@@ -102,6 +106,47 @@ describe('check-entry-chunk', () => {
     expect(markerLeaks('Item-aaaaaaaa.js', (f) => files[f] ?? null)).toEqual([
       { marker: QUERY_MARKERS[1], chunk: 'index', file: 'index-vendor00.js' },
     ])
+  })
+
+  it('sizes the chunks that carry a query marker, in raw and gzip bytes (#1076)', () => {
+    const lib = `x="${QUERY_MARKERS[0]}";${'abcdefgh'.repeat(500)}`
+    const files = { 'AdminQueryRoot-aaaaaaaa.js': lib, 'Item-bbbbbbbb.js': 'x' }
+    const sizes = queryChunkSizes(
+      ['AdminQueryRoot-aaaaaaaa.js', 'Item-bbbbbbbb.js', 'gone-cccccccc.js'],
+      (f) => files[f] ?? null,
+    )
+    expect(sizes).toEqual([
+      {
+        file: 'AdminQueryRoot-aaaaaaaa.js',
+        raw: Buffer.byteLength(lib),
+        gzip: gzipSync(lib, { level: 9 }).length,
+      },
+    ])
+  })
+
+  it('passes a query chunk inside the budget and fails one over it (#1076)', () => {
+    const at = (gzip) => [{ file: 'q-aaaaaaaa.js', raw: gzip * 3, gzip }]
+    expect(ADMIN_QUERY_GZIP_BUDGET).toBe(12 * 1024)
+    expect(queryBudgetProblems(at(ADMIN_QUERY_GZIP_BUDGET))).toEqual([])
+    const over = queryBudgetProblems(at(ADMIN_QUERY_GZIP_BUDGET + 1))
+    expect(over).toHaveLength(1)
+    expect(over[0]).toContain('q-aaaaaaaa.js')
+    expect(over[0]).toContain(`${ADMIN_QUERY_GZIP_BUDGET + 1} gzip`)
+  })
+
+  it('adds up several query chunks against the one budget (#1076)', () => {
+    const half = ADMIN_QUERY_GZIP_BUDGET / 2 + 1
+    const sizes = [
+      { file: 'a-aaaaaaaa.js', raw: 1, gzip: half },
+      { file: 'b-bbbbbbbb.js', raw: 1, gzip: half },
+    ]
+    expect(queryBudgetProblems(sizes)).toHaveLength(1)
+  })
+
+  it('fails when no chunk carries the markers, rather than passing blind (#1076)', () => {
+    const problems = queryBudgetProblems([])
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('blind')
   })
 
   it('flags a chunk that carries three.js', () => {

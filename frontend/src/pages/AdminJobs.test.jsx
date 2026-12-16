@@ -1,10 +1,11 @@
 import '@testing-library/jest-dom'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ownerYear } from '../lib/formatDate.js'
 import AdminLayout from '../layouts/AdminLayout.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import AdminJobs from './AdminJobs.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 
@@ -12,7 +13,7 @@ vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
 
 // Rendered under its layout, which checks the session and loads the rows.
 function renderAt(path = '/admin/jobs') {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/admin" element={<AdminLayout />}>

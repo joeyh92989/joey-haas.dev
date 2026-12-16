@@ -1,11 +1,5 @@
 import '@testing-library/jest-dom'
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import {
   Link,
   MemoryRouter,
@@ -15,6 +9,7 @@ import {
 } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminLayout from './AdminLayout.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 
 vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
 
@@ -30,7 +25,7 @@ function Page() {
 }
 
 function renderAt(path = '/admin') {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/admin" element={<AdminLayout />}>
@@ -110,7 +105,7 @@ describe('AdminLayout session states', () => {
       const { refreshItems } = useOutletContext()
       return <button onClick={refreshItems}>again</button>
     }
-    render(
+    renderWithAdminClient(
       <MemoryRouter initialEntries={['/admin/shelf/games']}>
         <Routes>
           <Route path="/admin" element={<AdminLayout />}>
@@ -185,6 +180,26 @@ describe('AdminLayout session states', () => {
     ).toBeInTheDocument()
   })
 
+  it('clears the query cache when sign-out succeeds (#1076)', async () => {
+    stubApi()
+    const { client } = renderAt()
+    client.setQueryData(['/api/items'], [{ id: 'a' }])
+    await openMenu()
+    screen.getByRole('button', { name: 'Sign out' }).click()
+    expect(await screen.findByText(/sign in with google/i)).toBeInTheDocument()
+    expect(client.getQueryCache().getAll()).toHaveLength(0)
+  })
+
+  it('keeps the query cache when sign-out fails (#1076)', async () => {
+    stubApi({ logout: { ok: false, status: 500 } })
+    const { client } = renderAt()
+    client.setQueryData(['/api/items'], [{ id: 'a' }])
+    await openMenu()
+    screen.getByRole('button', { name: 'Sign out' }).click()
+    await screen.findByRole('alert')
+    expect(client.getQueryData(['/api/items'])).toEqual([{ id: 'a' }])
+  })
+
   it('offers sign-in again after a sign-out the server confirmed', async () => {
     stubApi()
     renderAt()
@@ -248,7 +263,7 @@ describe('AdminLayout rows', () => {
 
   it('reloads the rows when Jobs opens, so Recent changes is current', async () => {
     const fetch = stubApi({ items: [{ id: 1, owned_format: 'cartridge' }] })
-    render(
+    renderWithAdminClient(
       <MemoryRouter initialEntries={['/admin/collection']}>
         <Routes>
           <Route path="/admin" element={<AdminLayout />}>
@@ -325,7 +340,7 @@ describe('AdminLayout closet badge', () => {
 
   it('reads the count again on the way into the Closet area', async () => {
     const fetch = stubReview(3, 5)
-    render(
+    renderWithAdminClient(
       <MemoryRouter initialEntries={['/admin/collection']}>
         <Routes>
           <Route path="/admin" element={<AdminLayout />}>
@@ -396,7 +411,7 @@ describe('AdminLayout intake badge', () => {
       fetch.mock.calls.filter(([url]) =>
         String(url).endsWith('/api/intake/counts'),
       ).length
-    render(
+    renderWithAdminClient(
       <MemoryRouter initialEntries={['/admin/collection/add']}>
         <Routes>
           <Route path="/admin" element={<AdminLayout />}>

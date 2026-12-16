@@ -21,7 +21,9 @@ Moved from the root CLAUDE.md. Rules for `frontend/`; shared and deploy rules st
     `@tanstack/react-query` / `query-core` may be reachable from `App.jsx`, an eager page or a
     public page (`scripts/check-entry-chunk.test.mjs`, source graph), and the built entry and public
     chunks may not carry the query client's marker strings (`QUERY_MARKERS` in
-    `check-entry-chunk.mjs`).
+    `check-entry-chunk.mjs`); the lazy admin chunk that does carry them
+    must gzip to at most 12 KB (`ADMIN_QUERY_GZIP_BUDGET`, #1076), and the guard fails if no chunk
+    carries them.
   - Admin guards: every `.jsx` under `features/*/admin/`, whatever its name, and any `Admin*.jsx`
     elsewhere in `features/`, is held to the admin
     copy scan (`adminCopyBaseline.json`, starting at zero) and the full `adminFeedback.test.js`

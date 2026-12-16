@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import {
   Link,
@@ -136,6 +137,7 @@ const RELOAD_PATHS = ['/admin', '/admin/jobs']
  */
 export default function AdminLayout() {
   const context = useOutletContext()
+  const queryClient = useQueryClient()
   const setSiteSignedIn = context?.setSignedIn
   const [status, setStatus] = useState('checking')
   const [email, setEmail] = useState(null)
@@ -314,6 +316,8 @@ export default function AdminLayout() {
       setSigningOut(false)
     }
 
+    // Nothing cached may outlive the session.
+    queryClient.clear()
     setEmail(null)
     setItems(null)
     setClosetUntagged(null)
