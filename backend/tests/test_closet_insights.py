@@ -12,7 +12,6 @@ from starlette.middleware.sessions import SessionMiddleware
 import closet
 import closet_insights_routes
 import closet_routes
-from closet_insights_routes import create_closet_insights_router
 from models import (
     ClosetDayOverride,
     Garment,
@@ -39,7 +38,8 @@ def frozen_day(monkeypatch):
 @asynccontextmanager
 async def client_for(factory, *, signed_in=True):
     app = FastAPI()
-    app.include_router(create_closet_insights_router(factory))
+    app.state.session_factory = factory
+    app.include_router(closet_insights_routes.router)
     if signed_in:
 
         @app.middleware("http")

@@ -15,11 +15,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import item_slugs
 from core.auth import require_admin
-from core.deps import make_get_session
+from core.deps import get_session
 from models import Item, ItemStatus, ItemType, OwnedFormat, ShelfList, ShelfListEntry
 
 MAX_NOTE = 200
@@ -115,200 +115,203 @@ def _check_slug(slug: str) -> str:
     return slug
 
 
-def create_shelf_lists_router(factory: async_sessionmaker[AsyncSession]) -> APIRouter:
-    """Builds the list routes; admin only."""
-    router = APIRouter(
-        prefix="/api/lists",
-        tags=["lists"],
-        dependencies=[Depends(require_admin)],
+router = APIRouter(
+    prefix="/api/lists",
+    tags=["lists"],
+    dependencies=[Depends(require_admin)],
+)
+
+
+async def _row(session: AsyncSession, list_id: uuid.UUID) -> ShelfList:
+    row = await session.get(ShelfList, list_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="List not found")
+    return row
+
+
+async def _counts(session: AsyncSession) -> dict[uuid.UUID, int]:
+    rows = await session.execute(
+        select(ShelfListEntry.list_id, func.count()).group_by(ShelfListEntry.list_id)
+    )
+    return {list_id: count for list_id, count in rows}  # noqa: C416 -- a Result has keys(); dict(rows) would read it as a mapping
+
+
+def _out(row: ShelfList, count: int) -> ListOut:
+    return ListOut(
+        id=row.id,
+        slug=row.slug,
+        title=row.title,
+        description=row.description,
+        is_public=row.is_public,
+        count=count,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
     )
 
-    get_session = make_get_session(factory)
 
-    async def _row(session: AsyncSession, list_id: uuid.UUID) -> ShelfList:
-        row = await session.get(ShelfList, list_id)
-        if row is None:
-            raise HTTPException(status_code=404, detail="List not found")
-        return row
+async def _detail(session: AsyncSession, row: ShelfList) -> ListDetailOut:
+    found = await session.execute(
+        select(ShelfListEntry, Item)
+        .join(Item, Item.id == ShelfListEntry.item_id)
+        .where(ShelfListEntry.list_id == row.id)
+        .order_by(ShelfListEntry.position)
+    )
+    entries = [
+        EntryOut(
+            position=entry.position,
+            item_id=item.id,
+            title=item.title,
+            cover_url=item.cover_url,
+            is_public=item.is_public,
+            note=entry.note,
+        )
+        for entry, item in found
+    ]
+    base = _out(row, len(entries))
+    return ListDetailOut(**base.model_dump(), entries=entries)
 
-    async def _counts(session: AsyncSession) -> dict[uuid.UUID, int]:
-        rows = await session.execute(
-            select(ShelfListEntry.list_id, func.count()).group_by(
-                ShelfListEntry.list_id
+
+async def _free_slug(
+    session: AsyncSession, base: str, own: uuid.UUID | None = None
+) -> str:
+    taken = set(
+        await session.scalars(
+            select(ShelfList.slug).where(
+                ShelfList.slug.like(f"{base}%"),
+                ShelfList.id != (own or uuid.UUID(int=0)),
             )
         )
-        return {list_id: count for list_id, count in rows}  # noqa: C416 -- a Result has keys(); dict(rows) would read it as a mapping
+    )
+    if base not in taken:
+        return base
+    number = 2
+    while f"{base}-{number}" in taken:
+        number += 1
+    return f"{base}-{number}"
 
-    def _out(row: ShelfList, count: int) -> ListOut:
-        return ListOut(
-            id=row.id,
-            slug=row.slug,
-            title=row.title,
-            description=row.description,
-            is_public=row.is_public,
-            count=count,
-            created_at=row.created_at,
-            updated_at=row.updated_at,
-        )
 
-    async def _detail(session: AsyncSession, row: ShelfList) -> ListDetailOut:
-        found = await session.execute(
-            select(ShelfListEntry, Item)
-            .join(Item, Item.id == ShelfListEntry.item_id)
-            .where(ShelfListEntry.list_id == row.id)
-            .order_by(ShelfListEntry.position)
-        )
-        entries = [
-            EntryOut(
-                position=entry.position,
-                item_id=item.id,
-                title=item.title,
-                cover_url=item.cover_url,
-                is_public=item.is_public,
-                note=entry.note,
-            )
-            for entry, item in found
-        ]
-        base = _out(row, len(entries))
-        return ListDetailOut(**base.model_dump(), entries=entries)
+@router.get("", response_model=list[ListOut])
+async def list_lists(session: AsyncSession = Depends(get_session)) -> list[ListOut]:
+    """Every list, private ones included."""
+    counts = await _counts(session)
+    rows = await session.scalars(
+        select(ShelfList).order_by(ShelfList.created_at, ShelfList.title)
+    )
+    return [_out(row, counts.get(row.id, 0)) for row in rows]
 
-    async def _free_slug(
-        session: AsyncSession, base: str, own: uuid.UUID | None = None
-    ) -> str:
-        taken = set(
-            await session.scalars(
-                select(ShelfList.slug).where(
-                    ShelfList.slug.like(f"{base}%"),
-                    ShelfList.id != (own or uuid.UUID(int=0)),
-                )
-            )
-        )
-        if base not in taken:
-            return base
-        number = 2
-        while f"{base}-{number}" in taken:
-            number += 1
-        return f"{base}-{number}"
 
-    @router.get("", response_model=list[ListOut])
-    async def list_lists(session: AsyncSession = Depends(get_session)) -> list[ListOut]:
-        """Every list, private ones included."""
-        counts = await _counts(session)
-        rows = await session.scalars(
-            select(ShelfList).order_by(ShelfList.created_at, ShelfList.title)
-        )
-        return [_out(row, counts.get(row.id, 0)) for row in rows]
-
-    @router.post("", response_model=ListDetailOut, status_code=201)
-    async def create_list(
-        payload: ListIn, session: AsyncSession = Depends(get_session)
-    ) -> ListDetailOut:
-        slug = (
-            _check_slug(payload.slug)
-            if payload.slug
-            else await _free_slug(session, item_slugs.slugify(payload.title, "list"))
-        )
-        row = ShelfList(
-            slug=slug,
-            title=payload.title,
-            description=payload.description,
-            is_public=payload.is_public,
-        )
-        session.add(row)
-        try:
-            await session.commit()
-        except IntegrityError as error:
-            await session.rollback()
-            raise HTTPException(status_code=409, detail="Slug already used") from error
-        await session.refresh(row)
-        return await _detail(session, row)
-
-    @router.get("/{list_id}", response_model=ListDetailOut)
-    async def get_list(
-        list_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> ListDetailOut:
-        return await _detail(session, await _row(session, list_id))
-
-    @router.patch("/{list_id}", response_model=ListDetailOut)
-    async def update_list(
-        list_id: uuid.UUID,
-        payload: ListPatch,
-        session: AsyncSession = Depends(get_session),
-    ) -> ListDetailOut:
-        row = await _row(session, list_id)
-        body = payload.model_dump(exclude_unset=True)
-        if body.get("title", "") is None or body.get("is_public", False) is None:
-            raise HTTPException(status_code=422, detail="Field cannot be null")
-        if body.get("slug") is not None:
-            _check_slug(body["slug"])
-        for field, value in body.items():
-            if field == "slug" and value is None:
-                continue
-            setattr(row, field, value)
-        try:
-            await session.commit()
-        except IntegrityError as error:
-            await session.rollback()
-            raise HTTPException(status_code=409, detail="Slug already used") from error
-        await session.refresh(row)
-        return await _detail(session, row)
-
-    @router.delete("/{list_id}", status_code=204, response_model=None)
-    async def delete_list(
-        list_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> None:
-        row = await _row(session, list_id)
-        await session.delete(row)
+@router.post("", response_model=ListDetailOut, status_code=201)
+async def create_list(
+    payload: ListIn, session: AsyncSession = Depends(get_session)
+) -> ListDetailOut:
+    slug = (
+        _check_slug(payload.slug)
+        if payload.slug
+        else await _free_slug(session, item_slugs.slugify(payload.title, "list"))
+    )
+    row = ShelfList(
+        slug=slug,
+        title=payload.title,
+        description=payload.description,
+        is_public=payload.is_public,
+    )
+    session.add(row)
+    try:
         await session.commit()
+    except IntegrityError as error:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Slug already used") from error
+    await session.refresh(row)
+    return await _detail(session, row)
 
-    @router.put("/{list_id}/entries", response_model=ListDetailOut)
-    async def set_entries(
-        list_id: uuid.UUID,
-        payload: EntriesIn,
-        session: AsyncSession = Depends(get_session),
-    ) -> ListDetailOut:
-        """Replaces the list's entries with this order, 1..N, in one
-        transaction. An item twice, an unknown item, a non-game or an unplayed
-        want is a 422 and leaves the order as it was."""
-        # Lock the list row so two saves of one list queue rather than
-        # interleave their delete and insert.
-        row = await session.get(ShelfList, list_id, with_for_update=True)
-        if row is None:
-            raise HTTPException(status_code=404, detail="List not found")
-        ids = [entry.item_id for entry in payload.entries]
-        if len(set(ids)) != len(ids):
-            raise HTTPException(status_code=422, detail="An item is listed twice")
-        known = set(
-            await session.scalars(
-                select(Item.id).where(
-                    Item.id.in_(ids),
-                    Item.type == ItemType.GAME,
-                    # An unplayed want belongs on the Want list, not here.
-                    or_(
-                        Item.owned_format.is_(None),
-                        Item.owned_format != OwnedFormat.NONE,
-                        Item.status != ItemStatus.BACKLOG,
-                    ),
-                )
-            )
-        )
-        if known != set(ids):
-            raise HTTPException(
-                status_code=422,
-                detail="Unknown item, or not a game that can be listed",
-            )
-        await session.execute(
-            delete(ShelfListEntry).where(ShelfListEntry.list_id == row.id)
-        )
-        session.add_all(
-            ShelfListEntry(
-                list_id=row.id, item_id=entry.item_id, position=place, note=entry.note
-            )
-            for place, entry in enumerate(payload.entries, start=1)
-        )
-        row.updated_at = func.now()
+
+@router.get("/{list_id}", response_model=ListDetailOut)
+async def get_list(
+    list_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> ListDetailOut:
+    return await _detail(session, await _row(session, list_id))
+
+
+@router.patch("/{list_id}", response_model=ListDetailOut)
+async def update_list(
+    list_id: uuid.UUID,
+    payload: ListPatch,
+    session: AsyncSession = Depends(get_session),
+) -> ListDetailOut:
+    row = await _row(session, list_id)
+    body = payload.model_dump(exclude_unset=True)
+    if body.get("title", "") is None or body.get("is_public", False) is None:
+        raise HTTPException(status_code=422, detail="Field cannot be null")
+    if body.get("slug") is not None:
+        _check_slug(body["slug"])
+    for field, value in body.items():
+        if field == "slug" and value is None:
+            continue
+        setattr(row, field, value)
+    try:
         await session.commit()
-        await session.refresh(row)
-        return await _detail(session, row)
+    except IntegrityError as error:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Slug already used") from error
+    await session.refresh(row)
+    return await _detail(session, row)
 
-    return router
+
+@router.delete("/{list_id}", status_code=204, response_model=None)
+async def delete_list(
+    list_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> None:
+    row = await _row(session, list_id)
+    await session.delete(row)
+    await session.commit()
+
+
+@router.put("/{list_id}/entries", response_model=ListDetailOut)
+async def set_entries(
+    list_id: uuid.UUID,
+    payload: EntriesIn,
+    session: AsyncSession = Depends(get_session),
+) -> ListDetailOut:
+    """Replaces the list's entries with this order, 1..N, in one
+    transaction. An item twice, an unknown item, a non-game or an unplayed
+    want is a 422 and leaves the order as it was."""
+    # Lock the list row so two saves of one list queue rather than
+    # interleave their delete and insert.
+    row = await session.get(ShelfList, list_id, with_for_update=True)
+    if row is None:
+        raise HTTPException(status_code=404, detail="List not found")
+    ids = [entry.item_id for entry in payload.entries]
+    if len(set(ids)) != len(ids):
+        raise HTTPException(status_code=422, detail="An item is listed twice")
+    known = set(
+        await session.scalars(
+            select(Item.id).where(
+                Item.id.in_(ids),
+                Item.type == ItemType.GAME,
+                # An unplayed want belongs on the Want list, not here.
+                or_(
+                    Item.owned_format.is_(None),
+                    Item.owned_format != OwnedFormat.NONE,
+                    Item.status != ItemStatus.BACKLOG,
+                ),
+            )
+        )
+    )
+    if known != set(ids):
+        raise HTTPException(
+            status_code=422,
+            detail="Unknown item, or not a game that can be listed",
+        )
+    await session.execute(
+        delete(ShelfListEntry).where(ShelfListEntry.list_id == row.id)
+    )
+    session.add_all(
+        ShelfListEntry(
+            list_id=row.id, item_id=entry.item_id, position=place, note=entry.note
+        )
+        for place, entry in enumerate(payload.entries, start=1)
+    )
+    row.updated_at = func.now()
+    await session.commit()
+    await session.refresh(row)
+    return await _detail(session, row)

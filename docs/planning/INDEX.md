@@ -166,6 +166,7 @@
 | 2026-12-16 | [Backend arch: pure ASGI middleware (#1105)](2026-12-16-asgi-middleware-design.md) | design | done | #1105 | #961 |
 | 2026-12-16 | [Public cache: no Set-Cookie on public responses (#1175)](2026-12-16-public-cache-cookie-design.md) | design | done | #1175 | #961 |
 | 2026-12-16 | [Backend arch: DI convention on the closet review router (#1107)](2026-12-16-review-router-di-design.md) | design | done | #1107 | #961 |
+| 2026-12-16 | [Backend arch: DI for the session-only routers (#1109)](2026-12-16-session-only-di-design.md) | design | done | #1109 | #961 |
 | 2026-12-15 | [Backend arch: core/auth.py and the shared item helpers (#1101)](2026-12-15-core-auth-design.md) | design | done | #1101 | #961 |
 | 2026-12-15 | [Backend arch: shared session, lock, settings and clock primitives (#1103)](2026-12-15-core-deps-design.md) | design | done | #1103 | #961 |
 | 2026-12-15 | [Backend arch: core/ model base and shared column types (#1102)](2026-12-15-core-model-base-design.md) | design | done | #1102 | #961 |

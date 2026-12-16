@@ -10,7 +10,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from journal_routes import create_journal_router
+import journal_routes
 from models import Item, ItemType, PlaySession
 
 pytestmark = pytest.mark.asyncio
@@ -19,7 +19,8 @@ pytestmark = pytest.mark.asyncio
 @asynccontextmanager
 async def client_for(factory, signed_in=True):
     app = FastAPI()
-    app.include_router(create_journal_router(factory))
+    app.state.session_factory = factory
+    app.include_router(journal_routes.router)
     if signed_in:
 
         @app.middleware("http")

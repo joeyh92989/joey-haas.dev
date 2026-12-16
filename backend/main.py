@@ -15,6 +15,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
+import closet_insights_routes
+import journal_routes
+import shelf_lists
+import submissions_admin
 from analytics_routes import (
     SummaryCache,
     create_analytics_router,
@@ -23,7 +27,6 @@ from analytics_routes import (
 )
 from auth import admin_identity, create_auth_router
 from closet_fitcheck_routes import create_closet_fitcheck_router
-from closet_insights_routes import create_closet_insights_router
 from closet_looks_routes import create_closet_looks_router
 from closet_review_routes import ReviewDeps
 from closet_review_routes import install as install_closet_review
@@ -41,7 +44,6 @@ from http_pool import pool_lifespan
 from intake.budget import UsageRecorder
 from intake.routes import create_intake_router
 from items import create_items_router
-from journal_routes import create_journal_router
 from llm import build_free_provider, build_judgement_provider, build_provider
 from physical_routes import create_physical_router
 from physical_sources.limits import REQUEST_TIMEOUT_SECONDS, USER_AGENT
@@ -49,11 +51,9 @@ from picker_routes import create_picker_router
 from public import create_public_router
 from recommendations_routes import create_recommendations_router
 from schema_check import verify_schema_is_current
-from shelf_lists import create_shelf_lists_router
 from sources.metron import MetronClient
 from sources.registry import build_registry, configured_sources
 from submissions import create_submissions_router
-from submissions_admin import create_submissions_admin_router
 from version_route import create_version_router
 from watch_routes import create_watch_router
 from weather_routes import create_weather_router
@@ -167,8 +167,8 @@ app.include_router(
 )
 app.include_router(create_watch_router(session_factory, registry))
 app.include_router(create_picker_router(session_factory))
-app.include_router(create_journal_router(session_factory))
-app.include_router(create_shelf_lists_router(session_factory))
+app.include_router(journal_routes.router)
+app.include_router(shelf_lists.router)
 app.include_router(create_analytics_router(session_factory, cache=summary_cache))
 
 
@@ -247,7 +247,7 @@ install_closet_review(
     ),
 )
 # Insights: wear, price and plan figures, read-only, no model call (#839).
-app.include_router(create_closet_insights_router(session_factory))
+app.include_router(closet_insights_routes.router)
 # Saved looks: list, save, edit and delete (#835); no model call.
 app.include_router(create_closet_looks_router(session_factory))
 # Saved trips: CRUD, plan, swap and check (#846); no model call, writes only
@@ -261,7 +261,7 @@ app.include_router(
         provider_factory=lambda: build_provider(config, recorder),
     )
 )
-app.include_router(create_submissions_admin_router(session_factory))
+app.include_router(submissions_admin.router)
 # The three unauthenticated routers. Every query in the public one filters on
 # is_public, so the gate is the data rather than the caller. The site-stats
 # read serves the analytics summary with its public reductions, cached for an
