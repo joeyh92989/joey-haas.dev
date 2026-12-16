@@ -817,7 +817,7 @@ def row_run(
     """The admin read's run summary for one stored row. `status`, `read_marks`
     (owned issues marked read) and `volumes` ((owned, read), `volume_counts`)
     are required so no caller can compute `caught_up` on other inputs; use
-    `run_for_items` unless the inputs are already in hand."""
+    `comics.store.run_for_items` unless the inputs are already in hand."""
     owned = owned_set(issues_owned, editions)
     run = run_summary(
         owned,

@@ -492,7 +492,7 @@ async def _edition_format(
     return getattr(fmt, "value", fmt)
 
 
-# The fields the marks on the issue rows derive from (comics.domain.sync_marks).
+# The fields the marks on the issue rows derive from (comics.store.sync_marks).
 MARK_FIELDS = frozenset(("issues_owned", "issues_skipped", "read_to"))
 
 

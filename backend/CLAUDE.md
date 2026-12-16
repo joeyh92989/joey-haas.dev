@@ -1085,11 +1085,11 @@ only while its item is public. Admin routes stay keyed by id.
   column) and is dropped by migration `0026` in the release after this one (the
   retire plan's PR 5b, so the old code never maps a missing column): the compat shim that mirrored it into `ed-*` volumes is gone,
   and an `ed-*` volume is an ordinary volume.
-  **Volumes are the source of the marks (#326):** `comics.domain.sync_marks` counts a
+  **Volumes are the source of the marks (#326):** `comics.store.sync_marks` counts a
   row's loose singles plus the linked ranges (`collects.item_id` = the row,
   both bounds set) of every OWNED volume, a cross-series link marking the
   other title's issues; a volume with `read` marks those issues read; text-only
-  or unlinked collects mark nothing. `comics.domain.load_holds` is the one query,
+  or unlinked collects mark nothing. `comics.store.load_holds` is the one query,
   `held_ranges` turns it into the `{from, to, label}` entries the pure
   functions always took for editions. **The public issue page body** (`GET /api/public/items/{id}/issues/{n}`, #332) has no single-edition `held_as`/`edition` fields; it carries `held_single` (the number is in `issues_owned`, so the page can say single only, volumes only or both) and `also_in`, a list (empty when none) of every OWNED volume, of any PUBLIC title (`items.is_public`), that has a LINKED collects entry (`item_id` = this title, `from_number <= n <= to_number`), as `{slug, label, kind, line_number, title_id, title, same_title}`: one query in `public_issues._also_in` (it needs the volume's kind and title, which `load_holds` does not carry), each volume once, same title first, then title name, `line_number` nulls last, position. A text-only or unlinked entry, an unowned volume and a private title's volume never appear, and the private title's id and name never leak; no skip, intake id, `edited`, `source`, position or collects text is in the body. The links go to `/shelf/<title_id>/<slug>/`. **Volume writes:** `PATCH /api/comics/volumes/{id}`
   `{owned?, read?}` is the volume's own write: it re-syncs every title the
@@ -1291,7 +1291,7 @@ only while its item is public. Admin routes stay keyed by id.
 - **Issue marks** (migration `0017`, comics-book design 5b): each
   `comic_issues` row carries `owned`, `read` and `skipped`, and a row with a
   null `cv_id` is a stub, a held or skipped book Comic Vine has not synced.
-  `comics.domain.sync_marks(session, item)` is the one writer of the marks: from the
+  `comics.store.sync_marks(session, item)` is the one writer of the marks: from the
   ranges, `editions` and `read_to` it sets every row (owned = single or in an
   edition; read = owned and at or below `read_to`; skipped = in
   `issues_skipped` and not held), inserts stubs, and clears rows no longer

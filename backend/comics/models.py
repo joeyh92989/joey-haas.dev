@@ -30,7 +30,7 @@ class ComicIssue(Base):
     """One issue of a followed series, as the public issue pages show it.
 
     The Comic Vine fields are written only by `comics.issues.upsert_issues`;
-    the marks (`owned`, `read`, `skipped`) only by `comics.domain.sync_marks`. A row
+    the marks (`owned`, `read`, `skipped`) only by `comics.store.sync_marks`. A row
     with a null `cv_id` is a stub: a book I hold or skipped that Comic Vine
     has not synced. The rows go with their series. `description` is cleaned
     paragraphs, never HTML.

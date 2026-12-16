@@ -26,7 +26,7 @@ Story 10 of 22 in [the packaging spike](2026-12-14-backend-packaging-spike-findi
 
 ## Safety
 
-- Characterization tests first (`tests/test_comic_volume_slots.py`) pin the slugs, positions and slots the current code produces: empty title, contiguous, gaps in slugs, gaps in positions, non-`vol-` slugs, another title's volumes, collisions after a delete, through both the routes and `_next_slot`. They stay green, unchanged, after the unification.
+- Characterization tests first (`tests/test_comic_volume_slots.py`) pin the slugs, positions and slots the current code produces: empty title, contiguous, gaps in slugs, gaps in positions, non-`vol-` slugs, another title's volumes, collisions after a delete, through both the routes and `_next_slot`. They stay green after the unification; only the import of `next_slot` changed (the private `_next_slot` name is gone).
 - Proof: `/openapi.json`, the 211-route unauthenticated fingerprint and compiled DDL identical before and after; `alembic compare_metadata` is `[]`. A non-empty diff stops the story.
 - Targeted tests locally; the full suite is CI's.
 

@@ -1,9 +1,9 @@
-"""Characterization (#1108): what the volume-slot allocators produce today.
+"""Characterization (#1108): what the volume-slot allocator produces.
 
-Two copies exist: the `_free_slug` / `_next_position` closures in
-`comics/routes.py` (driven here through the create and move routes) and
-`intake.volume_plan._next_slot`. A refactor that unifies them must keep every
-value below. Pinned from the current code, not from a spec.
+The single `comics.store` allocator (`next_slot`, built from `free_slug` and
+`next_position`) serves both the create and move routes and the intake volume
+plan. A refactor must keep every value below. Pinned from the code, not from
+a spec.
 """
 
 from __future__ import annotations
@@ -54,8 +54,8 @@ async def slot(factory, item_id) -> tuple[str, int]:
         return await next_slot(session, item_id)
 
 
-# (seeded (slug, position) pairs, expected (slug, position)); the route
-# closures and `_next_slot` agree on every row.
+# (seeded (slug, position) pairs, expected (slug, position)) for the
+# `comics.store` allocator.
 CASES = {
     "empty": ([], ("vol-1", 0)),
     "contiguous": ([("vol-1", 0), ("vol-2", 1), ("vol-3", 2)], ("vol-4", 3)),
