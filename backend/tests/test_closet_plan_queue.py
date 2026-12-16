@@ -12,8 +12,8 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet import today_routes as closet_today_routes
-from closet.today_routes import create_closet_today_router
+from closet.today import jobs as today_jobs
+from closet.today import plan as today_plan
 from llm import LLMError
 from models import (
     ClosetDayOverride,
@@ -22,6 +22,7 @@ from models import (
     OutfitPlanQueue,
     OutfitPlanState,
 )
+from tests.closet_today_support import install_today
 from tests.test_closet_today import (
     DAY,
     FakeProvider,
@@ -235,8 +236,8 @@ async def test_the_deadline_cutoff_is_no_strike(sessionmaker_for_test, monkeypat
     await seed_week(sessionmaker_for_test)
     await week(sessionmaker_for_test, 2, 2)
     # The run has a short deadline: the drain's call is cut off by wait_for.
-    monkeypatch.setattr(closet_today_routes, "JOB_DEADLINE_S", 1.5)
-    monkeypatch.setattr(closet_today_routes, "MIN_CALL_SECONDS", 0.05)
+    monkeypatch.setattr(today_jobs, "JOB_DEADLINE_S", 1.5)
+    monkeypatch.setattr(today_plan, "MIN_CALL_SECONDS", 0.05)
 
     class Slow(FakeProvider):
         async def complete_json(self, *args, **kwargs):
@@ -352,13 +353,12 @@ async def test_the_button_is_409_under_the_lock(sessionmaker_for_test):
     await seed_week(sessionmaker_for_test)
     lock = asyncio.Lock()
     app = FastAPI()
-    app.include_router(
-        create_closet_today_router(
-            sessionmaker_for_test,
-            provider_factory=lambda: answers(),
-            lock=lock,
-            today=lambda: DAY,
-        )
+    install_today(
+        app,
+        sessionmaker_for_test,
+        provider_factory=lambda: answers(),
+        lock=lock,
+        today=lambda: DAY,
     )
 
     @app.middleware("http")

@@ -10,10 +10,10 @@ import pytest
 from sqlalchemy import select
 
 from closet import domain as closet
-from closet import today_routes as closet_today_routes
 from closet.routes import load_profile, profile_out
-from closet.today_routes import create_closet_today_router
+from closet.today import facts, feedback, plan, plans, reading, week
 from models import OutfitPlan, OutfitPlanState
+from tests.closet_today_support import today_deps
 from tests.test_closet_snapshot import wear_it
 from tests.test_closet_today import DAY
 from tests.test_closet_week import boom
@@ -38,20 +38,18 @@ async def changed_day(factory, lead_of: int, days_back: int) -> closet.Projected
 
 
 async def walk(factory, fake, through):
-    router = create_closet_today_router(
-        factory, provider_factory=boom, today=lambda: DAY
-    )
+    deps = today_deps(provider_factory=boom, today=lambda: DAY)
     async with factory() as session:
         profile = profile_out(await load_profile(session))
-        return await router.follow_on(  # type: ignore[attr-defined]
-            session, profile, [fake], through, after=fake.day
+        return await week.follow_on(
+            deps, session, profile, [fake], through, after=fake.day
         )
 
 
 def pause_before_today(monkeypatch, name, then):
     """Run `then()` inside the module-level coroutine `name`, once, when it is
     called for today: the walk is mid-way, before today's write."""
-    real = getattr(closet_today_routes, name)
+    real = getattr(reading, name)
     fired: list[bool] = []
 
     async def hooked(session, *args, **kwargs):
@@ -61,7 +59,10 @@ def pause_before_today(monkeypatch, name, then):
             await then()
         return out
 
-    monkeypatch.setattr(closet_today_routes, name, hooked)
+    # `reading` owns the name; patch every module that reads it.
+    for module in (reading, facts, feedback, plan, plans, week):
+        if getattr(module, name, None) is real:
+            monkeypatch.setattr(module, name, hooked)
     return fired
 
 

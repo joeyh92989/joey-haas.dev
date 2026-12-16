@@ -4,6 +4,7 @@ eight statements."""
 
 from __future__ import annotations
 
+import functools
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
 
@@ -13,9 +14,13 @@ from sqlalchemy import event, select, update
 import weather
 from closet import domain as closet
 from closet import snapshot as closet_snapshot
-from closet import today_routes as closet_today_routes
 from closet.routes import derived_dirty
 from closet.snapshot import ClosetSnapshot, load_snapshot, window_of
+from closet.today import base as today_base
+from closet.today import facts as today_facts
+from closet.today import plan as today_plan
+from closet.today import reading as today_reading
+from closet.today import week as today_week
 from models import (
     ClosetDayOverride,
     ClosetProfile,
@@ -34,6 +39,7 @@ from models import (
     Wear,
     WeatherHour,
 )
+from tests.closet_today_support import today_deps
 from tests.test_closet_today import DAY, _webp
 from tests.test_closet_week import iso, seed_week, tops_of
 from tests.test_closet_week_edit import (
@@ -309,11 +315,11 @@ async def test_an_empty_closet_loads_and_answers_empty(sessionmaker_for_test):
 
 
 async def test_the_constants_match_the_routes():
-    assert closet_snapshot.WEARS_WINDOW_DAYS == closet_today_routes.WEARS_WINDOW_DAYS
-    assert closet_snapshot.WEEK_LOOKBACK_MAX == closet_today_routes.WEEK_LOOKBACK_MAX
+    assert closet_snapshot.WEARS_WINDOW_DAYS == today_base.WEARS_WINDOW_DAYS
+    assert closet_snapshot.WEEK_LOOKBACK_MAX == today_base.WEEK_LOOKBACK_MAX
     for top, weeks in [(5, 3), (3, 1), (40, 1), (1, 10), (7, 4)]:
         profile = {"repeat_top_days": top, "repeat_outfit_weeks": weeks}
-        assert window_of(profile) == closet_today_routes._window(profile)
+        assert window_of(profile) == today_base._window(profile)
 
 
 # --- parity, for every day --------------------------------------------------
@@ -327,13 +333,13 @@ async def test_pieces_and_the_hamper_match_load_pieces(sessionmaker_for_test):
         dirty = await derived_dirty(b, every)
         assert snap.dirty_ids() == dirty and len(dirty) == 4  # t1, t3, b1, b2
         for day in days():
-            pieces, rows, photos = await closet_today_routes.load_pieces(b, day)
+            pieces, rows, photos = await today_reading.load_pieces(b, day)
             stats = snap.wear_stats(day)
             mine = snap.rows()
             assert {str(i) for i in mine} == set(rows)
             assert {str(i) for i in snap.photos & set(mine)} == photos
             built = [
-                closet_today_routes._piece(
+                today_reading._piece(
                     row, *stats.get(gid, (None, 0)), dirty=gid in snap.dirty_ids()
                 )
                 for gid, row in mine.items()
@@ -349,7 +355,7 @@ async def test_feedback_and_hours_match(sessionmaker_for_test):
         snap = await load_snapshot(a, FIRST, LAST)
         for day in days():
             for occasion in (None, "office", "weekend"):
-                want = await closet_today_routes.feedback_in_force(b, day, occasion)
+                want = await today_reading.feedback_in_force(b, day, occasion)
                 got = snap.feedback_for(day, occasion)
                 assert [(r.id, r.kind, r.day, r.occasion, n) for r, n in got] == [
                     (r.id, r.kind, r.day, r.occasion, n) for r, n in want
@@ -373,17 +379,17 @@ async def test_outfits_wears_and_declined_match(sessionmaker_for_test):
             ]
         for since, until in spans:
             assert outfits_view(snap.worn_outfits(since, until)) == outfits_view(
-                await closet_today_routes.worn_outfits(b, since, until)
+                await today_reading.worn_outfits(b, since, until)
             )
             assert history_view(snap.worn_history(since, until)) == history_view(
-                await closet_today_routes.worn_history(b, since, until)
+                await today_reading.worn_history(b, since, until)
             )
         for day in [off(n) for n in range(-35, DAYS)]:
             if day < HISTORY_SINCE:
                 continue
             for occasion, bike in KEYS:
                 assert snap.declined(day, occasion, bike) == (
-                    await closet_today_routes.declined_today(b, day, occasion, bike)
+                    await today_reading.declined_today(b, day, occasion, bike)
                 )
         # The day with an empty outfit takes the loose wears; the sold piece counts.
         loose = snap.worn_history(off(-6), off(-6))
@@ -397,7 +403,7 @@ async def test_overrides_and_plans_match(sessionmaker_for_test):
     async with sessionmaker_for_test() as a, sessionmaker_for_test() as b:
         snap = await load_snapshot(a, FIRST, LAST)
         for n in range(-WINDOW, DAYS):
-            want = await closet_today_routes.load_override(b, off(n))
+            want = await today_reading.load_override(b, off(n))
             got = snap.override(off(n))
             assert (got and (got.occasion, got.bike)) == (
                 want and (want.occasion, want.bike)
@@ -413,7 +419,7 @@ async def test_pinned_plans_active_ids_and_categories_match(sessionmaker_for_tes
     async with sessionmaker_for_test() as a, sessionmaker_for_test() as b:
         snap = await load_snapshot(a, FIRST, LAST)
         for day in days():
-            # Mirrors `_later_pinned_tops`' select in closet.today_routes.
+            # Mirrors `_later_pinned_tops`' select in closet.today.queue.
             want = await b.scalars(
                 select(OutfitPlan).where(
                     OutfitPlan.state == OutfitPlanState.PINNED,
@@ -512,8 +518,8 @@ async def test_a_reload_refreshes_rows_the_session_already_holds(
 # --- the readers that take a snapshot (#982) ---------------------------------
 
 
-def router_for(factory):
-    return closet_today_routes.create_closet_today_router(factory, today=lambda: FIRST)
+def deps_for(_factory):
+    return today_deps(today=lambda: FIRST)
 
 
 def without_planned_at(body):
@@ -525,8 +531,8 @@ async def test_pieces_from_equals_load_pieces(sessionmaker_for_test):
     async with sessionmaker_for_test() as a, sessionmaker_for_test() as b:
         snap = await load_snapshot(a, FIRST, LAST)
         for day in days():
-            pieces, rows, photos = await closet_today_routes.load_pieces(b, day)
-            mine = closet_today_routes.pieces_from(snap, day)
+            pieces, rows, photos = await today_reading.load_pieces(b, day)
+            mine = today_reading.pieces_from(snap, day)
             assert sorted(mine[0], key=lambda p: p.id) == sorted(
                 pieces, key=lambda p: p.id
             )
@@ -539,16 +545,16 @@ async def test_pieces_from_equals_load_pieces(sessionmaker_for_test):
 
 async def test_pieces_from_an_empty_closet(sessionmaker_for_test):
     snap = await loaded(sessionmaker_for_test)
-    assert closet_today_routes.pieces_from(snap, FIRST) == ([], {}, set())
+    assert today_reading.pieces_from(snap, FIRST) == ([], {}, set())
 
 
 async def test_make_plan_with_a_snapshot_equals_make_plan_without(
     sessionmaker_for_test,
 ):
     ids = await seed(sessionmaker_for_test)
-    router = router_for(sessionmaker_for_test)
-    make_plan = router.make_plan  # type: ignore[attr-defined]
-    plan_reserved = router.plan_reserved  # type: ignore[attr-defined]
+    deps = deps_for(sessionmaker_for_test)
+    make_plan = functools.partial(today_plan.make_plan, deps)
+    plan_reserved = functools.partial(today_week.plan_reserved, deps)
     projected = [
         closet.ProjectedDay(
             off(n), frozenset({str(ids["t2"])}), frozenset({str(ids["t2"])})
@@ -620,7 +626,7 @@ async def test_make_plan_with_a_snapshot_equals_make_plan_without(
 
 async def test_make_plan_with_a_snapshot_refuses_the_model(sessionmaker_for_test):
     await seed(sessionmaker_for_test)
-    make_plan = router_for(sessionmaker_for_test).make_plan  # type: ignore[attr-defined]
+    make_plan = functools.partial(today_plan.make_plan, deps_for(sessionmaker_for_test))
     async with sessionmaker_for_test() as session:
         snap = await load_snapshot(session, FIRST, LAST)
         with pytest.raises(ValueError, match="rules-only"):
@@ -635,9 +641,8 @@ async def test_body_day_and_names_inactive_match_with_a_snapshot(
     sessionmaker_for_test,
 ):
     ids = await seed(sessionmaker_for_test)
-    router = router_for(sessionmaker_for_test)
-    body_day = router.body_day  # type: ignore[attr-defined]
-    names_inactive = router.names_inactive  # type: ignore[attr-defined]
+    body_day = today_week._body_day
+    names_inactive = today_facts.names_inactive
     ghost = str(uuid.uuid4())
     worn = [str(ids[k]) for k in ("t1", "b1", "tun", "t3", "tsold", "o1", "t1")] + [
         ghost
@@ -685,10 +690,9 @@ async def test_body_day_and_names_inactive_match_with_a_snapshot(
 
 async def test_facts_from_matches_week_facts(sessionmaker_for_test):
     ids = await seed(sessionmaker_for_test)
-    router = router_for(sessionmaker_for_test)
-    read_row = router.read_row  # type: ignore[attr-defined]
-    week_facts = router.week_facts  # type: ignore[attr-defined]
-    facts_from = router.facts_from  # type: ignore[attr-defined]
+    read_row = today_facts.read_row
+    week_facts = today_facts.week_facts
+    facts_from = today_facts.facts_from
     ghost = str(uuid.uuid4())
     names = ["t1", "t2", "t3", "tsold", "tun", "b1", "b2", "s1", "s2", "o1", "s3"]
     states = [
@@ -708,7 +712,7 @@ async def test_facts_from_matches_week_facts(sessionmaker_for_test):
             if (i + j) % 7 == 0:
                 garments.append(
                     {
-                        "id": closet_today_routes.TRANSIENT_ID,
+                        "id": today_base.TRANSIENT_ID,
                         "slot": "top",
                         "transient": True,
                     }
@@ -1079,11 +1083,9 @@ async def test_the_snapshot_holds_the_rows_the_run_wrote(
     await put_top(sessionmaker_for_test, 3, top)  # day 3 repeats day 0
     await edit_row(sessionmaker_for_test, 3, state=OutfitPlanState.PINNED)
     snapshots = after_load(monkeypatch, _nothing)
-    router = closet_today_routes.create_closet_today_router(
-        sessionmaker_for_test, today=lambda: DAY
-    )
+    deps = today_deps(today=lambda: DAY)
     async with sessionmaker_for_test() as session:
-        await router.make_week(session, DAY, 5, mode)  # type: ignore[attr-defined]
+        await today_week.make_week(deps, session, DAY, 5, mode)
         (snap,) = snapshots
         async with sessionmaker_for_test() as other:
             stored = (await other.scalars(select(OutfitPlan))).all()
@@ -1111,9 +1113,7 @@ async def test_a_run_with_a_week_to_follow_runs_no_expire_all(
     _, tops = await follow_setup(sessionmaker_for_test)
     await make_wednesday_change(sessionmaker_for_test, tops)
     await put_top(sessionmaker_for_test, 3, tops[1])
-    router = closet_today_routes.create_closet_today_router(
-        sessionmaker_for_test, today=lambda: DAY
-    )
+    deps = today_deps(today=lambda: DAY)
     async with sessionmaker_for_test() as session:
         calls = 0
         real = type(session).expire_all
@@ -1124,7 +1124,7 @@ async def test_a_run_with_a_week_to_follow_runs_no_expire_all(
             return real(self)
 
         monkeypatch.setattr(type(session), "expire_all", counting)
-        out = await router.make_week(session, DAY + timedelta(days=1), 1)  # type: ignore[attr-defined]
+        out = await today_week.make_week(deps, session, DAY + timedelta(days=1), 1)
     assert out["moved"] == [DAY + timedelta(days=3)]
     assert calls == 0
 
@@ -1261,7 +1261,6 @@ async def test_a_body_change_after_the_load_keeps_a_day_from_being_deleted(
 
 async def test_facts_from_refuses_a_row_outside_the_snapshot(sessionmaker_for_test):
     await seed(sessionmaker_for_test)
-    router = router_for(sessionmaker_for_test)
     async with sessionmaker_for_test() as session:
         snap = await load_snapshot(session, FIRST, LAST)
     row = OutfitPlan(
@@ -1272,4 +1271,4 @@ async def test_facts_from_refuses_a_row_outside_the_snapshot(sessionmaker_for_te
         body={},
     )
     with pytest.raises(ValueError):
-        router.facts_from(snap, [row])  # type: ignore[attr-defined]
+        today_facts.facts_from(snap, [row])

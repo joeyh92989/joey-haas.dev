@@ -13,7 +13,6 @@ from sqlalchemy import delete, select, text
 from starlette.middleware.sessions import SessionMiddleware
 
 import weather
-from closet.today_routes import create_closet_today_router
 from llm import GeminiProvider, LLMError, ModelUnavailable
 from models import (
     ClosetProfile,
@@ -25,6 +24,7 @@ from models import (
     OutfitPlanState,
     WeatherHour,
 )
+from tests.closet_today_support import install_today
 from tests.test_closet_today import FakeProvider, choose, seed
 from tests.test_closet_week import seed_week
 
@@ -88,13 +88,12 @@ async def week_client(
     factory, week=None, quick=None, today=SATURDAY, signed_in=True, judgement=True
 ):
     app = FastAPI()
-    app.include_router(
-        create_closet_today_router(
-            factory,
-            provider_factory=None if quick is None else (lambda: quick),
-            judgement_factory=(lambda: week) if judgement and week else None,
-            today=lambda: today,
-        )
+    install_today(
+        app,
+        factory,
+        provider_factory=None if quick is None else (lambda: quick),
+        judgement_factory=(lambda: week) if judgement and week else None,
+        today=lambda: today,
     )
     if signed_in:
 

@@ -16,7 +16,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet.today_routes import create_closet_today_router, week_span
+from closet.today.base import week_span
 from models import (
     ClosetDayOverride,
     ClosetProfile,
@@ -29,6 +29,7 @@ from models import (
     OutfitPlan,
     OutfitPlanState,
 )
+from tests.closet_today_support import install_today
 from tests.test_closet_today import DAY, client_for
 from tests.test_closet_week import boom, iso, plan_week, seed_week
 
@@ -46,11 +47,7 @@ TABLES = (OutfitPlan, Outfit, GarmentFeedback, ClosetDayOverride)
 async def read_client(factory, lock=None, signed_in=True, day=DAY):
     """A client whose provider factory raises, so a model call fails the test."""
     app = FastAPI()
-    app.include_router(
-        create_closet_today_router(
-            factory, provider_factory=boom, today=lambda: day, lock=lock
-        )
-    )
+    install_today(app, factory, provider_factory=boom, today=lambda: day, lock=lock)
     if signed_in:
 
         @app.middleware("http")
