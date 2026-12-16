@@ -501,7 +501,7 @@ describe('AdminCloset', () => {
         expect(status).not.toHaveTextContent(/didn’t answer/)
     })
 
-    it('shows the load error when the follow-up read fails', async () => {
+    it('keeps the list and no load error when the follow-up read fails', async () => {
       let reads = 0
       await startTagging(
         [untagged('e')],
@@ -515,8 +515,8 @@ describe('AdminCloset', () => {
       )
       await act(async () => {})
       expect(
-        screen.getByText('That didn’t load. Try again in a minute.'),
-      ).toBeInTheDocument()
+        screen.queryByText('That didn’t load. Try again in a minute.'),
+      ).not.toBeInTheDocument()
     })
 
     it('says "photo" for a single piece', async () => {
@@ -559,6 +559,29 @@ describe('AdminCloset', () => {
       })
       expect(errors).not.toHaveBeenCalled()
       errors.mockRestore()
+    })
+  })
+
+  it('still invalidates the garments key when the page unmounts during Tag now', async () => {
+    stubApi({
+      'GET /api/closet/garments': () =>
+        json(
+          closet([
+            garment('e', null, { status: 'untagged', tag_source: null }),
+            ...GARMENTS.slice(0, 2),
+          ]),
+        ),
+      'POST /api/closet/tag': () => new Promise(() => {}),
+    })
+    const { client, unmount } = renderCloset()
+    await userEvent.click(
+      await screen.findByRole('button', { name: adminCopy.closet.tagNow }),
+    )
+    const spy = vi.spyOn(client, 'invalidateQueries')
+    unmount()
+    await waitFor(() => {
+      const keys = spy.mock.calls.map(([f]) => f.queryKey[0])
+      expect(keys).toContain('/api/closet/garments')
     })
   })
 

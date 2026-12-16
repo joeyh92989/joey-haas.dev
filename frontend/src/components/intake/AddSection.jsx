@@ -509,9 +509,11 @@ export default function AddSection({ area, onAdded, children }) {
             : `${name} is already on the shelf`,
       )
       onAdded?.()
-      if (body.added)
-        await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
-      if (body.added && area === 'closet') await refreshGarments(queryClient)
+      // A closet add lands on the garments read; the rest on the items read.
+      if (body.added) {
+        if (area === 'closet') await refreshGarments(queryClient)
+        else await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
+      }
       // The Closet types one piece after another, so a finished add leaves
       // its bar empty and focused, but only when it added: a duplicate keeps
       // the text so it can be corrected. The Collection keeps the results for

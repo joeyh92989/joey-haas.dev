@@ -46,7 +46,7 @@ import {
   undoAnswer,
   weekChanges,
 } from '../lib/closetWeekEdit.js'
-import { loadHamperIds } from '../lib/closetLaundry.js'
+import { loadHamperIds, refreshGarments } from '../lib/closetLaundry.js'
 import { whatIfSearch, whatIfStartDay } from '../lib/closetWhatIf.js'
 import { WEEKDAY_DAY, WEEKDAY_LONG } from '../lib/formatDate.js'
 
@@ -491,6 +491,8 @@ function WeekLedger({ focusWhatIf = false }) {
       )
       if (signal.aborted) return undefined
       if (!saved.ok) return refuse(saved)
+      // The answer changes temperature_flags on the garments read.
+      await refreshGarments(queryClient)
       const existed = saved.status === 200
       const feedbackId = existed ? null : saved.body.id
       const wasPinned = entry.state === 'pinned'
@@ -604,6 +606,7 @@ function WeekLedger({ focusWhatIf = false }) {
         if (signal.aborted) return undefined
         // A 404 means the rule is already gone: the same end.
         if (!gone.ok && gone.status !== 404) return refuse(gone)
+        if (gone.ok) await refreshGarments(queryClient)
         const plan = await planDays(day, 1, 'replace', { signal })
         replanFailed = !plan.ok
       }

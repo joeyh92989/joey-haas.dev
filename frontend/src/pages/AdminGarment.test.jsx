@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminCloset from './AdminCloset.jsx'
 import AdminGarment from './AdminGarment.jsx'
 import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { LOAD_ERROR } from '../content/status.js'
 
 const GARMENT = {
   id: 'g1',
@@ -647,6 +648,7 @@ describe('AdminGarment', () => {
       stubApi({ 'GET /api/closet/garments': () => json({}, 500) })
       renderAt('/admin/closet/g1')
       const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(LOAD_ERROR)
       expect(alert).not.toHaveTextContent('No garment has this id')
     })
 

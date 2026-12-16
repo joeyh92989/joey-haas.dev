@@ -79,7 +79,7 @@ export default function GarmentCheck({ sitting, kind, onRemoved }) {
     () => (read.data ? { ...read.data, ...replaced } : null),
     [read.data, replaced],
   )
-  const failed = read.isError || ended
+  const failed = (read.isError && read.data === undefined) || ended
   const [skipped, setSkipped] = useState(() => new Set())
   // Removed here at once, whether or not the page has caught up yet.
   const [removed, setRemoved] = useState(() => new Set())

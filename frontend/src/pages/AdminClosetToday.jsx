@@ -152,7 +152,8 @@ function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
   const garments = read.data
     ? read.data.garments.filter((g) => g.status === 'active' && g.category)
     : null
-  const error = pickError ?? (read.error || ended ? LOAD_ERROR : null)
+  const failed = (read.isError && read.data === undefined) || ended
+  const error = pickError ?? (failed ? LOAD_ERROR : null)
 
   function switchMode(next) {
     setError(null)
@@ -847,7 +848,8 @@ export default function AdminClosetToday() {
               copy.saving,
             )
       if (!saved) return
-      if (wash && !already) await refreshGarments(queryClient)
+      // A wash changes the hamper; a feedback row changes temperature_flags.
+      if (!already) await refreshGarments(queryClient)
       const existed = !wash && statusRef.current === 200
       if (!existed && !wash) setRulesKey((n) => n + 1)
       const feedbackId = existed || wash ? null : saved.id
@@ -926,8 +928,7 @@ export default function AdminClosetToday() {
         if (statusRef.current !== 404) return
         setError(null)
       }
-      if (gone && done.hamper && !done.already)
-        await refreshGarments(queryClient)
+      if (gone && !done.already) await refreshGarments(queryClient)
       setRulesKey((n) => n + 1)
       const before = answer.plan && { ...answer.plan, lead }
       const next = await replan(done.lock ? { lock: done.lock } : {})

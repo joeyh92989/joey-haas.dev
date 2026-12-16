@@ -114,7 +114,7 @@ export default function AdminCloset() {
   const closet = garmentsRead.data ?? null
   const error = ended
     ? SESSION_ENDED
-    : garmentsRead.error
+    : garmentsRead.isError && garmentsRead.data === undefined
       ? readError(garmentsRead.error)
       : null
   const [slow, setSlow] = useState(false)
@@ -219,13 +219,20 @@ export default function AdminCloset() {
         { signal: stop },
       )
     } catch (failure) {
-      if (stop.aborted) return
+      // The page may be gone but the server may have tagged: always re-read.
+      if (stop.aborted) {
+        void reread()
+        return
+      }
       if (failure instanceof WaitTimeout) {
         result = TAGGING_TIMEOUT
         failed = true
       } else result = 'tagging did not start. Check your connection'
     }
-    if (stop.aborted) return
+    if (stop.aborted) {
+      void reread()
+      return
+    }
     setTagging({ state: 'done', result, failed })
     await reread()
   }
@@ -282,9 +289,11 @@ export default function AdminCloset() {
       await reread()
       focusNote()
     } catch {
-      if (!stop.aborted) {
+      // The reply may have been lost after the wash, or the page left mid-write:
+      // the server may have changed either way, so always read the truth.
+      if (stop.aborted) void reread()
+      else {
         setLaundryError(adminCopy.closetLaundry.failed)
-        // The reply may have been lost after the wash: read the truth.
         await reread()
       }
     } finally {
@@ -313,7 +322,8 @@ export default function AdminCloset() {
       await reread()
       focusNote()
     } catch {
-      if (!stop.aborted) {
+      if (stop.aborted) void reread()
+      else {
         setLaundryError(adminCopy.closetLaundry.failed)
         await reread()
       }

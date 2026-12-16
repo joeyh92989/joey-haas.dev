@@ -172,6 +172,7 @@ export default function ShootStep({
           // The garment and its entry are made on upload; read them back,
           // and the cached closet list with them.
           if (alive.current) await refreshGarments(queryClient)
+          else void refreshGarments(queryClient)
           const again = await apiFetch(`/api/intake/sittings/${sitting.id}`)
           if (again.ok && alive.current) {
             const fresh = await again.json()
@@ -237,7 +238,7 @@ export default function ShootStep({
       () => removePhotoRequest(sitting.id, photo.id),
       async () => {
         // A closet photo takes its untagged piece along: the list moves.
-        await refreshGarments(queryClient)
+        if (closet) void refreshGarments(queryClient)
         onPhotoRemoved(photo.id)
       },
     )

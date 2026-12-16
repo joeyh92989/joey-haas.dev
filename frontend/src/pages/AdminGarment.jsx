@@ -86,7 +86,7 @@ export default function AdminGarment() {
   let loadError = null
   if (ended) {
     loadError = SESSION_ENDED
-  } else if (listed.isError) {
+  } else if (listed.isError && listed.data === undefined) {
     const status = listed.error?.status
     loadError = status === 401 || status === 403 ? SESSION_ENDED : LOAD_ERROR
   } else if (listed.data === null && !override) {

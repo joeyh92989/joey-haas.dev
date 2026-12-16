@@ -1637,6 +1637,21 @@ describe('AdminClosetToday', () => {
       },
     )
 
+    it('reads the garments again after a feedback answer and its Undo (#1081)', async () => {
+      stub(routes())
+      const { client } = renderPage()
+      const spy = vi.spyOn(client, 'invalidateQueries')
+      await screen.findByText('navy oxford')
+      await press('Too cold, navy oxford')
+      const undo = await within(card()).findByRole('button', { name: 'Undo' })
+      expect(invalidatedKeys(spy)).toContain('/api/closet/garments')
+      spy.mockClear()
+      stub({ ...routes(), 'POST /api/closet/plan': answer() })
+      await userEvent.click(undo)
+      await within(card()).findByText(/^Undone\./)
+      expect(invalidatedKeys(spy)).toContain('/api/closet/garments')
+    })
+
     it('says the warmth hint on too cold', async () => {
       stub(routes())
       renderPage()

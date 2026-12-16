@@ -2,7 +2,7 @@ import '@testing-library/jest-dom'
 import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import GarmentCheck from '../components/intake/GarmentCheck.jsx'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { serveCounts } from '../testing/countsProbe.jsx'
@@ -26,8 +26,11 @@ const EXPECTED = {
     AdminGarment: 1,
     GarmentCheck: 1,
   },
-  // Closet -> Garment -> Closet -> Today -> Profile
+  // Closet -> Garment -> Closet -> Today (match sheet's closet picker) -> Profile
   navigation: 1,
+  // ...then a first wash threshold saved in Profile: the write invalidates
+  // the list and the wash count reads it again, the one honest re-read
+  navigationWithProfileSave: 2,
   // The same walk with a delete in Garment: the first read, then one re-read
   navigationWithDelete: 2,
 }
@@ -107,7 +110,34 @@ const PROFILE = {
 const TODAY = {
   queue_state: 'none',
   queue_note: null,
-  plan: null,
+  plan: {
+    day: '2026-11-09',
+    occasion: 'office',
+    bike: false,
+    planned_at: '2026-11-09T06:30:00Z',
+    ranked_by: 'model',
+    model_note: null,
+    weather: null,
+    lead: {
+      garments: [
+        {
+          slot: 'top',
+          id: 'g1',
+          name: 'Piece g1',
+          primary_hex: null,
+          secondary_hex: null,
+          image: null,
+          qualifier: null,
+          transient: false,
+        },
+      ],
+      reason: 'Calm.',
+      ranked_by: 'model',
+    },
+    alternatives: [],
+    footnote: { active: 1, fit: 1, skipped_recent: 0 },
+    lock: null,
+  },
   planned_just_now: false,
   worn: null,
   defaults: { occasion: 'office', bike: false },
@@ -151,6 +181,8 @@ function serve() {
       const path = String(url)
         .replace(/^https?:\/\/[^/]+/, '')
         .split('?')[0]
+      if (path === '/api/closet/profile' && options.method === 'PATCH')
+        return json({ ...PROFILE, wears_before_wash: { top: 3 } })
       if (path === '/api/closet/profile') return json(PROFILE)
       if (path === '/api/closet/today') return json(TODAY)
       if (options.method === 'DELETE') return { ok: true, status: 204 }
@@ -170,9 +202,21 @@ const settle = () =>
     await new Promise((resolve) => setTimeout(resolve, 100))
   })
 
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+  }
+})
+
 afterEach(() => {
   vi.unstubAllGlobals()
   localStorage.clear()
+  delete HTMLDialogElement.prototype.showModal
+  delete HTMLDialogElement.prototype.close
 })
 
 function Nav() {
@@ -234,14 +278,26 @@ describe('closet garments reads (probe)', () => {
       </MemoryRouter>,
     )
     await settle()
-    for (const link of ['to garment', 'to closet', 'to today', 'to profile']) {
+    for (const link of ['to garment', 'to closet', 'to today']) {
       await user.click(screen.getByRole('link', { name: link }))
       await settle()
     }
+    // Today: the match sheet's closet picker reads the shared cache.
+    await user.click(screen.getByRole('button', { name: 'Match this…' }))
+    await user.click(screen.getByRole('button', { name: 'From the closet' }))
+    await settle()
+    expect(requests[GARMENTS_PATH]).toBe(EXPECTED.navigation)
+    await user.click(screen.getByRole('link', { name: 'to profile' }))
+    await settle()
+    // Profile: the first wash threshold saves, and asks how many pieces
+    // are in the wash (a read through the shared cache).
+    await user.type(screen.getByRole('spinbutton', { name: 'Tops' }), '3')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await settle()
     console.info(
       `PROBE garments reads across navigation: ${requests[GARMENTS_PATH]}`,
     )
-    expect(requests[GARMENTS_PATH]).toBe(EXPECTED.navigation)
+    expect(requests[GARMENTS_PATH]).toBe(EXPECTED.navigationWithProfileSave)
   })
   it('a delete inside the walk forces exactly one re-read', async () => {
     const requests = serve()
