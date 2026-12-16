@@ -1,7 +1,8 @@
 ---
 type: design
-status: active
+status: done
 issue: 1104
+pr: PRNUM
 epic: 961
 kind: refactor
 mode: auto
@@ -84,3 +85,44 @@ substance. Not in scope: pinning the connection, changing any cap or timeout, ne
 4. Docs: `core/README.md`, `backend/CLAUDE.md` lines naming `seed_image._public` and the two paths, and the
    `intake/README.md` if it names them.
 5. Proofs.
+
+## Verification
+
+- `/openapi.json` byte-identical before and after (`cmp`), and the unauthenticated route status fingerprint identical
+  (scratch database, no non-localhost connection).
+- Targeted suites green after the review fixes: `test_safe_http.py`, `test_closet_robots_redirects.py` and the seven
+  SSRF files (433 tests); ruff check and format clean; pyright 0. The full backend suite is CI's.
+- Mutation check, re-run on the final `safe_http.py` (each guard broken in turn, nothing left in the code; number of
+  tests that failed): all-addresses check 9; per-hop re-check 11; userinfo rule 10 (empty `@` form alone: 4); encoding
+  refusal 7; streamed cap 1; declared-length cap 1; `redirect_policy` call 4; port rule 7. Every mutation is caught.
+- `config.configure_logging` sets `httpx2` and `httpcore` (`QUIET_LOGGERS`) to WARNING, so the client's per-request
+  lines (which carry URLs) stay out of the log; no test asserts the levels directly, but `test_logging.py` checks no
+  query secret reaches the log at INFO.
+
+## Review
+
+Opus whole-branch review: three Minors, all applied: the `join_from` test now has an IDN case that tells the two
+modes apart; `fetch` refuses a client that follows redirects; `core/README.md` credits both modules that had copies.
+Opus re-review of the fix diff: ship; no protection relaxed. Its Low notes (the `InvalidURL` branch of
+`closet_resolver` and the per-request `follow_redirects=False` keyword are not pinned by their own test) are left as
+they are: the first is the old behaviour unchanged, the second is a second layer behind a guard that is tested.
+
+## Second opinion
+
+gemini-4-neon-high, conversation 4011c339-8998-444a-8323-e78762ff5431. Each claim checked against the code.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| 1 `fetch` trusts the client not to follow redirects | Important | Confirmed (hardening): guard raises on such a client, and the request passes `follow_redirects=False`; test added |
+| 2 `parsed.host` can raise `IDNAError` inside the error handler | Important | Confirmed (reproduced): `_shown_host` falls back to the ASCII host; tests for `unreachable` and `bad_request` |
+| 3 `on_response` ValueError reported as `bad_request` | Important | Rejected as a behaviour change: the old `seed_image` wrapped its body read in the same try. Docstring corrected; the string-name unwrap in `closet_resolver` replaced by `isinstance` |
+| 4 `original` kept on `unreachable` | Important | Confirmed (Minor in effect): dropped; only `bad_request` carries it |
+| 5 robots redirect paths untested | Important | Confirmed: `test_closet_robots_redirects.py` |
+| 6 several tests do not prove their claim | Important | Mostly confirmed: `_HOST_CHARS`-only case, chunk count, IDN `join_from`, missing `Location`, malformed-redirect kinds. One sub-claim differed: `\x00` in a redirect gives `unreachable`, not `invalid_url`; the test pins the real kind |
+| 7 `isdigit` accepts Latin-1 digits | Minor | Confirmed (old behaviour): `isascii()` added |
+| 8 import of `HostThrottle` from `physical_sources` | Minor | Confirmed: local `Protocol` |
+| 9 `kind` is an unconstrained string | Minor | Rejected: callers add their own kinds through `precheck` and `redirect_policy`, and the fall-through sentences are the old ones |
+| 10 shipped-client test reads `http_pool._specs` | Minor | Confirmed: uses `client_for`, pins `MAX_REDIRECTS` |
+
+8 confirmed (finding 3 partly), 2 rejected (3 as a defect, 9).
+
