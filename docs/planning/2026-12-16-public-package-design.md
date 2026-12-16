@@ -1,0 +1,76 @@
+---
+type: design
+status: active
+issue: 1117
+epic: 961
+kind: refactor
+mode: auto
+---
+
+# Backend arch: public package (#1117)
+
+Story 19 of 22 in [the packaging spike](2026-12-14-backend-packaging-spike-findings.md), epic #961 (arch epic #988). Same shape as [the closet routes split](2026-12-16-closet-routes-split-design.md) (#1114): lift, then move and split, in one PR. ADR 0012 sets the DI form. No schema change, no route change, no migration.
+
+## Problem
+
+`public.py` is 1,047 lines: output models, shaping helpers and one `create_public_router(factory)` closure holding 15 handlers and two per-app caches (`next_cache`, `pick_cache`). Nine `public_*.py` modules sit beside it at the backend root. This is the only unauthenticated data router, so a mistake here publishes data. The spike did not measure it (finding 9); the PR checks that the ten `monkeypatch.setattr(public, ...)` sites still patch the module the routes read.
+
+## Scope
+
+In: lift the closure onto `PublicDeps` (the two caches) + `get_deps` + `get_session` (ADR 0012); move the nine `public_*.py` modules into `public/` with the names below; split `public.py` under the 800-line ceiling; `main.py` calls `install`; every importer follows; tests move to `install` and the new paths. The lift is its own commit (reindent only, listed in `.git-blame-ignore-revs`); the move and split follow.
+
+Out: any logic change, any route or query change, `analytics`, `comics`, `shelf`. `core/clocks.py` keeps `OWNER_TZ`; `closet/review_routes.py` imports it from there instead of from `public`.
+
+## Solution
+
+| Old | New |
+|---|---|
+| `public_comics.py` | `public/comics.py` |
+| `public_issues.py` | `public/issues.py` |
+| `public_lists.py` | `public/lists.py` |
+| `public_next_cache.py` | `public/next_cache.py` |
+| `public_next_inputs.py` | `public/next_inputs.py` |
+| `public_outputs.py` | `public/outputs.py` |
+| `public_pick_for_me.py` | `public/pick_for_me.py` |
+| `public_picks.py` | `public/picks.py` |
+| `public_watched.py` | `public/watched.py` |
+| `public.py` | `public/deps.py`, `schemas.py`, `shaping.py` and route modules, `routes.py` (`ROUTERS`, `install`) |
+
+Route order is the contract (`/openapi.json` path order, the fingerprint). Original registration order, in contiguous runs:
+
+| Module | Routes (original order) |
+|---|---|
+| `collection.py` | GET /items, /diary, /stats |
+| `feeds.py` | GET /next, /pick-for-me, /watched, /comics, /status |
+| `comic_pages.py` | GET /comic-issues, /items/{id}/issues, /items/{id}/issues/{number}, /items/{id}/volumes/{slug} |
+| `item_detail.py` | GET /items/{item_id} |
+| `list_routes.py` | GET /lists, /lists/{slug} |
+
+Rules: no module over 800 lines; acyclic imports (`deps`, `schemas` <- `shaping` <- route modules; route modules never import each other); each module opens with a docstring saying what it owns; no shim at an old path.
+
+## Decisions and tradeoffs
+
+- Sub-routers are included flat, in order, each built by `deps.new_router()` (prefix `/api/public`, tag `public`, no `require_admin`: the gate is the data, as before). Never drop a declared route dependency, `response_model` or `response_model_exclude_unset`.
+- `get_session` reads `app.state.session_factory`; `PublicDeps` holds only `next_cache` and `pick_cache`, built fresh per `PublicDeps()` so one per app as before. Tests install through one helper.
+- A name a test monkeypatches (`datetime`, `load_public_next`, `load_pick_for_me`, `_resolve_key`, `load_public_comics`, the loaders in `test_route_clock_1037.py`, `_run_dates`, `_last_played`) is patched on the module that reads it; the patch targets move, the test logic does not.
+- `/api/public/watched` privacy code (`public/watched.py`, `_VISIBLE`, #1189) moves byte for byte; its tests change import paths only.
+- OpenAPI component keys are named by module path on name collisions; any rename is recorded below (nothing consumes them: prod OpenAPI is disabled).
+- Code moves between files: review with `git diff --color-moved`; the lift commit with `-w`.
+
+## Behaviour that must not change
+
+212-route unauthenticated fingerprint, DDL dump, `/openapi.json` (route order; component-key renames recorded), `compare_metadata` `[]`. Because this package serves public data, the harness also captures the full body, status and the `Cache-Control`, `ETag`, `Set-Cookie` and `Content-Type` headers of every `GET /api/public/*` route (and its `If-None-Match` 304) against a seeded scratch database before and after, and diffs them. Re-run on the final head. `tests/test_public_watched.py` and the other privacy tests pass with path edits only.
+
+## Tasks
+
+1. Baseline proofs from `origin/main` into scratch (before any change).
+2. Lift commit (one Sonnet implementer): `public.py` module-level router, `PublicDeps`, `get_deps`, `get_session`, `install`; `main.py`; tests via a shared `install_public` helper; then a commit adding the lift to `.git-blame-ignore-revs`.
+3. Move and split commit (one Sonnet implementer): `public/` package, importers (`closet/review_routes.py`, `comics/*`, `analytics_routes.py`, `recommendations_routes.py`, `scripts/*`), test retargets (paths only).
+4. Docs: `backend/CLAUDE.md`, `backend/core/README.md`, `backend/scripts/README.md`, a `public/README.md`.
+5. Proofs on the head, ruff, pyright; Opus whole-branch review, focused on any public-data change; Gemini final (B-tier: data access, 5+ code files); fix Critical and Important findings.
+
+Ship notes: no migration.
+
+## Result
+
+(filled in before the PR is final)
