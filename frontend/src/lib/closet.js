@@ -12,7 +12,7 @@ export const VIEW_PREF = 'shelf.admin.closet.view'
 
 /**
  * One photo's byte cap, checked before uploading: `MAX_PHOTO_BYTES` in
- * backend/closet_images.py is the authority (a 413 past it).
+ * backend/closet/images.py is the authority (a 413 past it).
  */
 export const MAX_PHOTO_BYTES = 14 * 1024 * 1024
 
@@ -47,7 +47,7 @@ export const STATUSES = [
   { value: 'gone', label: 'Gone' },
 ]
 
-/** What a hand save may set (`HAND_STATUSES` in closet_routes). */
+/** What a hand save may set (`HAND_STATUSES` in closet/routes.py). */
 export const HAND_STATUSES = STATUSES.filter((s) => s.value !== 'untagged')
 
 /** Warm and Smart: the attribute chips, 4 or 5 on their 1–5 scale. */
@@ -58,7 +58,7 @@ export const MAX_ATTEMPTS = 3
 
 /**
  * How many photos one Tag now call tags: mirrors `BATCH_SIZE` in
- * `backend/closet_tag.py`. A longer queue takes more than one press.
+ * `backend/closet/tag.py`. A longer queue takes more than one press.
  */
 export const TAG_BATCH_SIZE = 10
 
@@ -207,7 +207,7 @@ export function filterGarments(garments, filter, flagged = new Set()) {
 
 /** An active piece missing its warmth or formality: the planner's filter
  * leaves it out while a tagged piece fits. Graphic is not a details field
- * (`closet.is_tagged` agrees). */
+ * (`closet.domain.is_tagged` agrees). */
 export function lacksDetails(garment) {
   return (
     garment.status === 'active' &&
@@ -422,7 +422,7 @@ export const WEEKDAY_NAMES = [
   'Sunday',
 ]
 
-/** Today's occasion chips, in the order `OCCASIONS` in closet.py lists them. */
+/** Today's occasion chips, in the order `OCCASIONS` in closet/domain.py lists them. */
 export const OCCASION_LABELS = {
   office: 'Office',
   wfh: 'WFH',
@@ -432,7 +432,7 @@ export const OCCASION_LABELS = {
   event: 'Event',
 }
 
-/** Not this…'s reason chips: `NOT_THIS` in closet_rank.py holds the keys. */
+/** Not this…'s reason chips: `NOT_THIS` in closet/rank.py holds the keys. */
 export const NOT_THIS_REASONS = [
   { value: 'too_warm', label: 'Too warm' },
   { value: 'too_cold', label: 'Too cold' },
@@ -733,7 +733,7 @@ export async function deleteWore(day) {
 const BOARD_ORDER = ['outer', 'mid', 'top', 'bottom', 'shoes', 'accessory']
 const labelOf = (key) => categoryLabel(key) ?? key
 
-/** The funnel's rules in the order closet.py's `RULES` runs them. */
+/** The funnel's rules in the order closet/domain.py's `RULES` runs them. */
 const FUNNEL_RULES = [
   'turned_down',
   'laundry',

@@ -20,7 +20,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from closet_colors import colour_family
+from closet.colors import colour_family
 from models import GarmentCategory, GarmentProductSource
 
 # What the file's `source` may say: the stores, never `link` or `manual`.

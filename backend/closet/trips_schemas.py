@@ -1,4 +1,4 @@
-"""Bodies of the saved-trips routes (`closet_trips_routes.py`, #846).
+"""Bodies of the saved-trips routes (`closet/trips_routes.py`, #846).
 
 The write bodies take loose types and the router checks them, so every refusal
 is a 422 with a plain message rather than a pydantic location list (`days` is

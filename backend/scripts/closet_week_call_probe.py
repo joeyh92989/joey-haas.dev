@@ -7,7 +7,7 @@ once for the whole week: the rule shortlists for seven days go in one prompt
 fall-through), several times, with and without photos, and writes one JSON
 report: wall time against the 120 s per-call limit and the chain's 150 s
 budget, request size, output size and token counts, how many of the seven days
-pass `closet_rank.validate`, and each model's picks side by side. It also
+pass `closet.rank.validate`, and each model's picks side by side. It also
 computes a quota table from the constants in `llm.py` and the nightly jobs'
 defaults, so the week call's requests can be read against what already
 spends the free daily quota.
@@ -48,11 +48,11 @@ BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
 sys.path.insert(0, str(BACKEND / "scripts"))
 
-import closet  # noqa: E402
-import closet_rank  # noqa: E402
 import llm  # noqa: E402
-from closet_today_routes import JOB_DEADLINE_S  # noqa: E402
-from closet_week import (  # noqa: E402, F401
+from closet import domain as closet  # noqa: E402
+from closet import rank as closet_rank  # noqa: E402
+from closet.today_routes import JOB_DEADLINE_S  # noqa: E402
+from closet.week import (  # noqa: E402, F401
     WEEK_DAYS,
     WEEK_INSTRUCTIONS,
     Day,
@@ -123,7 +123,7 @@ def quota_table(
     left exceed `RESERVE`, so it is `variable`: left out of `fits`, and
     `fits_intake_worst` assumes it spends this model's whole day first (its
     bound, capped at the day's requests)."""
-    from closet_routes import DEFAULT_PLAN_BUDGET, DEFAULT_TAG_BUDGET
+    from closet.routes import DEFAULT_PLAN_BUDGET, DEFAULT_TAG_BUDGET
     from comics.routes import TAG_JOB_DEFAULT
     from intake import budget as intake_budget
 
@@ -167,7 +167,7 @@ def quota_table(
             "per_night": 1,
             "first_model": text_first,
             "variable": False,
-            "source": "closet_review_routes: one call a week, counted as 1 on its day",
+            "source": "closet.review_routes: one call a week, counted as 1 on its day",
         },
     ]
     retries = llm.OVERLOAD_RETRIES
@@ -319,8 +319,8 @@ async def build_week(session, start: date, count: int = WEEK_DAYS) -> list[Day]:
     picks only), each day's template lead counted as worn by the days after it
     (the week engine's projection). Nothing is stored and no model is called."""
     import weather
-    from closet_routes import load_profile, profile_out
-    from closet_today_routes import (
+    from closet.routes import load_profile, profile_out
+    from closet.today_routes import (
         WEARS_WINDOW_DAYS,
         declined_today,
         effective,

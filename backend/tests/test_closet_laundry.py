@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 import pytest
 from sqlalchemy import select
 
-import closet_routes
+from closet import routes as closet_routes
 from models import ClosetSetting, Garment, GarmentStatus
 from tests.test_closet_routes import _garment, client_for
 

@@ -1,6 +1,6 @@
 """Product links to draft garments: the database half (issue #398, D11).
 
-`closet_resolver.py` reads a link; this module decides what each link
+`closet/resolver.py` reads a link; this module decides what each link
 becomes in a sitting and what choosing a colour does.
 
 - A link the store let us read becomes one `typed` garment entry whose
@@ -31,8 +31,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from closet_colors import colour_family
-from closet_resolver import (
+from closet.colors import colour_family
+from closet.resolver import (
     MAX_URL_CHARS,
     Fetcher,
     Product,

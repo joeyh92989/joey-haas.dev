@@ -12,8 +12,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, StringConstraints
 
-from closet_insights_schemas import TopStage
-from closet_schemas import ProductColourOut, TileOut
+from closet.insights_schemas import TopStage
+from closet.schemas import ProductColourOut, TileOut
 
 URL_MAX = 2000
 COLOUR_MAX = 200

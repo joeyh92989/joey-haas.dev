@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import delete
 
-import closet
 import weather
+from closet import domain as closet
 from models import OutfitPlanState, WeatherHour
 from tests.test_closet_week import seed_week
 from tests.test_closet_week_job import (

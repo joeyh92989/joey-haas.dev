@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, select
 
-import closet_resolver as cr
+import closet.resolver as cr
 from intake import link_import, seed_import
 from intake.seed_image import ImageFetchError
 from models import (

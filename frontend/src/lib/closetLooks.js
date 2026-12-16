@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Saved looks (#836): one function per route of `backend/closet_looks_routes.py`
+ * Saved looks (#836): one function per route of `backend/closet/looks_routes.py`
  * (and the apply route beside swap), plus the pure helpers the Looks page and
  * its sheets share. "Today" always comes from the server's week read, never
  * the browser's clock.

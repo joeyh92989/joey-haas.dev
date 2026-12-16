@@ -72,7 +72,7 @@ flowchart LR
 - Each feature is a `create_*_router(session_factory, ...)` function in a
   `*_routes.py` (or `items.py`, `auth.py`, ...) module. Routers take their
   dependencies as arguments, so tests build small apps around one router.
-- Domain logic lives in plain modules the routes call (`comics/domain.py`, `closet.py`,
+- Domain logic lives in plain modules the routes call (`comics/domain.py`, `closet/domain.py`,
   `picker.py`, `formats.py`, `taste.py`, ...). Most are pure functions.
 - `models.py` holds every SQLAlchemy model; `migrations/` is Alembic. `Base` and the shared column
   helpers and enums live in `core/db_base.py` and `core/model_types.py`; `models.py` re-exports them.
@@ -84,7 +84,7 @@ flowchart LR
 
 ## Closet week snapshot
 
-`closet_snapshot.py` (#982) loads everything the week planner reads for `first..last` in
+`closet/snapshot.py` (#982) loads everything the week planner reads for `first..last` in
 eight statements (`load_snapshot`), and `ClosetSnapshot`'s derivations answer the per-day
 questions in memory. `make_week` loads one and passes it down to `make_plan`, `follow_on` and
 the helpers, so a 7-day run costs about 22 statements instead of 122.
@@ -100,8 +100,8 @@ the helpers, so a 7-day run costs about 22 statements instead of 122.
 
 ## Closet trips
 
-`closet_trips_routes.py` (#846) saves a packing trip (`closet_trips`, migration 0046) and plans it
-with the pure `closet_trip.plan_trip`: `GET/POST /api/closet/trips`, `GET/PATCH/DELETE /{id}`,
+`closet/trips_routes.py` (#846) saves a packing trip (`closet_trips`, migration 0046) and plans it
+with the pure `closet.trip.plan_trip`: `GET/POST /api/closet/trips`, `GET/PATCH/DELETE /{id}`,
 `POST /{id}/plan`, `PUT /{id}/swaps` (a piece from that day's own pool), `GET /{id}/pool?day=&slot=` (that pool) and `PUT /{id}/checked`.
 The plan, swaps and ticks are stored as garment ids and read back with current names. Trips never
 write plans, wears or garment status (a trip is not the week planner, and nothing becomes `packed`).
@@ -148,7 +148,7 @@ backend is deployed from `requirements.txt`, not built as a package.
 it can resolve the installed packages.
 
 - Mode: `basic` over all of `backend/`, with every rule on; `strict` on the pure domain modules
-  `formats.py`, `comics/domain.py`, `closet.py` and `picker.py`. New code in those four stays strict-clean
+  `formats.py`, `comics/domain.py`, `closet/domain.py` and `picker.py`. New code in those four stays strict-clean
   (no unknown types from untyped lambdas, bare `dict`/`list` or missing type arguments).
 - Next step: add further pure modules to `strict` in `pyproject.toml` one file at a time.
 - A handful of remaining findings carry a `# pyright: ignore[rule]` on the line.

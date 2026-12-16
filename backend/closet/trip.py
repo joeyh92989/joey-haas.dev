@@ -11,8 +11,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
-import closet
-from closet import Candidates, Outfit, Piece, Request, Scored, WeatherRead
+from closet import domain as closet
+from closet.domain import Candidates, Outfit, Piece, Request, Scored, WeatherRead
 
 COVER_SLOTS = ("bottom", "shoes", "mid", "outer")  # the set-cover order
 
@@ -83,7 +83,7 @@ def _neutral(piece: Piece) -> Piece:
 
 
 def _rank_key(item: Scored) -> tuple[bool, float, str, str]:
-    """The sort `closet.candidates` applies to a slot's pool."""
+    """The sort `closet.domain.candidates` applies to a slot's pool."""
     piece = item.piece
     return (not closet.is_tagged(piece), -item.score, piece.name.lower(), piece.id)
 
@@ -91,7 +91,7 @@ def _rank_key(item: Scored) -> tuple[bool, float, str, str]:
 def rank_pool(
     pool: Sequence[Piece], target: int, occasion: str, day: date, snow: bool
 ) -> list[Scored]:
-    """A slot's pool scored and ordered exactly as `closet.candidates` does
+    """A slot's pool scored and ordered exactly as `closet.domain.candidates` does
     (before its `CANDIDATES_PER_SLOT` cut): tagged first, then score, then
     name, then id."""
     found = [Scored(p, closet.score(p, target, occasion, day, snow)) for p in pool]
@@ -168,7 +168,7 @@ def _cover_key(
     piece: Piece, scores: dict[int, float], uncovered: set[int]
 ) -> tuple[int, bool, float, str, str]:
     """A candidate's set-cover rank (lowest wins): the uncovered days it
-    covers, tagged first (as `closet.candidates` puts every tagged piece
+    covers, tagged first (as `closet.domain.candidates` puts every tagged piece
     above every untagged one), their summed score, name, id."""
     fresh = uncovered & scores.keys()
     return (
@@ -243,7 +243,7 @@ def plan_trip(
     order. Each day's pools are strict for the cover slots, relaxed one step
     at a time only when a slot's strict pool is empty, and only until it holds
     a piece (`DayPlan.relaxed`);
-    tops relax to `closet.MIN_POOL`. Bottoms, shoes, mid and outer layers are
+    tops relax to `closet.domain.MIN_POOL`. Bottoms, shoes, mid and outer layers are
     chosen by greedy set cover; tops go one per day, reused once
     `laundry_every` days have passed (None: never reused while a fresh top
     fits). A day a slot cannot fill is a named gap. Pure and deterministic:

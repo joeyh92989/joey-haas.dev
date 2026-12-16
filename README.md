@@ -463,10 +463,10 @@ directly on the service in the Render dashboard.
 
 The Closet (`/admin/closet`, admin only) is the wardrobe behind the outfit
 planner. Spec and plan: `docs/planning/2026-11-09-outfit-design.md`.
-Routes are `backend/closet_routes.py`; thumbnails `closet_images.py`;
-the tagging prompt and its checks `closet_tag.py`. Review's routes are
-`closet_review_routes.py`, its flags are the cull in `closet.py`, and the
-Sunday opinion's prompt and checks are `closet_opinion.py`.
+Routes are `backend/closet/routes.py`; thumbnails `closet/images.py`;
+the tagging prompt and its checks `closet/tag.py`. Review's routes are
+`closet/review_routes.py`, its flags are the cull in `closet/domain.py`, and the
+Sunday opinion's prompt and checks are `closet/opinion.py`.
 
 - **Photos first, details later.** `POST /api/closet/garments/photos`
   takes up to 24 photos (JPEG, PNG, WebP or HEIC, 14 MB each), makes each a
@@ -494,7 +494,7 @@ Sunday opinion's prompt and checks are `closet_opinion.py`.
   /api/closet/status` reads. **Tag now** on the Closet page
   (`POST /api/closet/tag`) tags one batch whatever the budget says. While it
   waits the page reads `Tagging N photos — one batch · N s` (N is at most
-  `TAG_BATCH_SIZE`, 10, mirroring `closet_tag.BATCH_SIZE`), adds a
+  `TAG_BATCH_SIZE`, 10, mirroring `closet.tag.BATCH_SIZE`), adds a
   still-working line after 30 s, and gives up with an alert at 195 s (a
   cold wake, the model's 150 s budget and a margin); the tags may still
   land, and the page re-reads the closet either way. Today waits the same
@@ -518,7 +518,7 @@ Sunday opinion's prompt and checks are `closet_opinion.py`.
 `/admin/closet/review` is the cull: one flagged piece at a time, decided
 with Keep, Pack away, Sell or Donate. The flags are data, never the model.
 
-- **The flags** (`closet.flags_for`, pure) are worked out on every read from
+- **The flags** (`closet.domain.flags_for`, pure) are worked out on every read from
   the garments and twelve months of wears, each with the sentence the deck
   shows: *unworn* (no wear in twelve months though in season for at least
   eight weeks of them), *condition* (a word such as "pilled" or "stain" in
@@ -527,7 +527,7 @@ with Keep, Pack away, Sell or Donate. The flags are data, never the model.
   three alike in category, colour and formality; the most worn one is never
   flagged), and *out of season* (only while a season turn is open). The
   deck orders cards by how many flags, then the strongest
-  (`FLAG_ORDER`), then name. `closet.suggest` marks one outcome: Donate for
+  (`FLAG_ORDER`), then name. `closet.domain.suggest` marks one outcome: Donate for
   condition, Sell for unworn, Donate for rare or duplicate, Pack away for
   out of season alone.
 - **The season turn** is the Profile's `spring_turn` and `autumn_turn`. From
@@ -562,7 +562,7 @@ with Keep, Pack away, Sell or Donate. The flags are data, never the model.
   step (`POST /api/closet/jobs/opinion`, Sunday evenings in the nightly
   run, in `JOB_ROUTES`) sends the flagged cards as one numbered prompt; the
   model answers with numbers, so an opinion can only attach to a piece the
-  data flagged. `closet_opinion.validate` drops a number out of range, and
+  data flagged. `closet.opinion.validate` drops a number out of range, and
   a repeated number keeps its first entry. The batch is stored under
   `opinion.batch` and shown last on the card, labelled "Opinion:", at most
   200 characters; a batch more than three weeks old is not shown. A valid
@@ -1123,7 +1123,7 @@ carries `following`, `test_public_outputs.py` forbids the key in `/next`, and
 
 **Response models and error bodies.** Everything under `/api/public/` has a
 `response_model`. Admin and job routes (`intake`, `comics/routes`,
-`closet_routes`, `recommendations_routes` and the like) return dicts by
+`closet.routes`, `recommendations_routes` and the like) return dicts by
 design: the only reader is the signed-in admin UI or a nightly job, and a
 model per route would duplicate the dict it already builds. Add a model when
 a route becomes public or a second client reads it. Every error body is

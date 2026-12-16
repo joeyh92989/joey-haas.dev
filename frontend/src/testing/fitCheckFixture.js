@@ -1,5 +1,5 @@
 // Synthetic fit-check answers in the shape the backend builds
-// (`FitCheckOut`, backend/closet_fitcheck_schemas.py): the weather low equals
+// (`FitCheckOut`, backend/closet/fitcheck_schemas.py): the weather low equals
 // its high, the price is a decimal string, `top_stage.rule` is a machine key
 // and every nullable field can be null. No real store, brand or product.
 

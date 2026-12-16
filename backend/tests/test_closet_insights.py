@@ -9,9 +9,9 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import event
 from starlette.middleware.sessions import SessionMiddleware
 
-import closet
-import closet_insights_routes
-import closet_routes
+from closet import domain as closet
+from closet import insights_routes as closet_insights_routes
+from closet import routes as closet_routes
 from models import (
     ClosetDayOverride,
     Garment,

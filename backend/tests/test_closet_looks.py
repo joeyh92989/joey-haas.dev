@@ -1,5 +1,5 @@
-"""Saved looks (#835, closet_looks_routes.py): CRUD, availability and the
-statement count. The apply route lives in closet_today_routes.py and has its own
+"""Saved looks (#835, closet/looks_routes.py): CRUD, availability and the
+statement count. The apply route lives in closet/today_routes.py and has its own
 tests."""
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import delete, event, func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet_looks_routes import create_closet_looks_router
+from closet.looks_routes import create_closet_looks_router
 from models import (
     ClosetProfile,
     Garment,

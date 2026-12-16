@@ -1,9 +1,9 @@
 """Today's outfit without a model: the weather read, the filter, the ranking.
 
 Pure: no FastAPI or database (tests/test_physical_imports.py holds it to
-that). The routes (`closet_today_routes.py`) load garments, wears and the
+that). The routes (`closet/today_routes.py`) load garments, wears and the
 profile into the dataclasses below; this module decides what fits the day
-and in what order, and `closet_rank.py` asks the model to choose among what
+and in what order, and `closet/rank.py` asks the model to choose among what
 is left. When the model cannot answer, `template()` here is the plan.
 
 - **Slots.** Top, bottom and shoes every day; an outer and a mid layer as
@@ -1002,7 +1002,7 @@ def qualifier(piece: Piece, slot: str, day: date, bike: bool) -> str:
 # --- the cull (Review) -----------------------------------------------------
 #
 # Deterministic flags first, each with the sentence the deck shows, so the
-# decision stays the owner's; the model's opinion (closet_opinion.py) is a
+# decision stays the owner's; the model's opinion (closet/opinion.py) is a
 # second pass over what is flagged here and never a flag of its own.
 
 YEAR_DAYS = 365

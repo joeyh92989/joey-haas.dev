@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-import closet
-from closet import Piece, Request
+from closet import domain as closet
+from closet.domain import Piece, Request
 
 DAY = date(2026, 11, 10)
 SLOTS = ("outer", "mid", "top", "bottom", "shoes")

@@ -34,16 +34,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-import closet
-import closet_images
-import closet_tag
-from closet_colors import colour_family
-from closet_fitcheck_schemas import FitCheckIn, FitCheckOut
-from closet_images import ClosetImageError, make_thumbnail
-from closet_insights_routes import band_for, read_gaps
-from closet_resolver import Colour, Product, resolve
-from closet_routes import _image_url, load_profile, owner_today, profile_out
-from closet_today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
+from closet import domain as closet
+from closet import images as closet_images
+from closet import tag as closet_tag
+from closet.colors import colour_family
+from closet.fitcheck_schemas import FitCheckIn, FitCheckOut
+from closet.images import ClosetImageError, make_thumbnail
+from closet.insights_routes import band_for, read_gaps
+from closet.resolver import Colour, Product, resolve
+from closet.routes import _image_url, load_profile, owner_today, profile_out
+from closet.today_routes import TRANSIENT_ID, _outfit_out, _transient, load_pieces
 from core.auth import require_admin
 from core.deps import make_get_session
 from db import release_transaction
@@ -75,7 +75,7 @@ MAX_OCCASIONS = 3
 # piece is judged in the weather it was made for.
 BAND_MIDDLE = {1: 85, 2: 74, 3: 61, 4: 47, 5: 30}
 # Owned pieces alike from which a buy is warned about (D2): lower than the
-# cull's `closet.DUPLICATE_MAX`, since this is a buying decision.
+# cull's `closet.domain.DUPLICATE_MAX`, since this is a buying decision.
 OVERLAP_WARN = 2
 # A gap row is a pattern from this many plan days: one short day is not (D2).
 GAP_RECURRING = 2
@@ -238,7 +238,8 @@ GAP_SWINGS = range(
 def _band_lows() -> dict[str, int]:
     """Each Gap Finder band, in temperature order, with its warmest low: the
     low a piece is judged at when a gap row in that band says it is missing.
-    Derived from `band_for`'s edges (`closet.LAYER_RULES`), so it follows them."""
+    Derived from `band_for`'s edges (`closet.domain.LAYER_RULES`), so it follows
+    them."""
     edges = [below for below, _ in closet.LAYER_RULES]
     lows = [edges[0] - 1, *(edge - 1 for edge in edges[1:]), edges[-1]]
     return {band_for(low): low for low in lows}
@@ -251,7 +252,7 @@ def gap_bands(slot: str, warmth: int) -> list[str]:
     """The Gap Finder morning bands in which the picker asks for `slot` at
     `warmth`: for each morning low (-20 to 110) swept over a typical Denver
     daily swing (`GAP_SWINGS`, high = low + swing), a band counts when the slot
-    is asked for (a core slot always; `outer` / `mid` when `closet.layer_slots`
+    is asked for (a core slot always; `outer` / `mid` when `closet.domain.layer_slots`
     names it) and its target warmth is `warmth`. `accessory` is never asked
     for, so a gap cannot name it: []. Sorted, so the order is stable."""
     if slot not in closet.SLOT_ORDER or slot == "accessory":
@@ -286,7 +287,7 @@ def band_read(band: str) -> closet.WeatherRead:
 def gap_for(piece: closet.Piece, gaps: dict[str, Any]) -> dict[str, Any]:
     """The recurring gap rows `piece` answers: its slot, one of its bands,
     seen on at least `GAP_RECURRING` plan days. `fills` per row is
-    `closet.fits_occasion` for that row's own occasion (an override or a
+    `closet.domain.fits_occasion` for that row's own occasion (an override or a
     fourth weekly occasion is judged on its own) and the piece not clearly out
     of season in that row's band (shorts and linen in a cold band); the top
     level is any."""

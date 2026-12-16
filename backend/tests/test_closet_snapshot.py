@@ -10,12 +10,12 @@ from datetime import UTC, date, datetime, time, timedelta
 import pytest
 from sqlalchemy import event, select, update
 
-import closet
-import closet_snapshot
-import closet_today_routes
 import weather
-from closet_routes import derived_dirty
-from closet_snapshot import ClosetSnapshot, load_snapshot, window_of
+from closet import domain as closet
+from closet import snapshot as closet_snapshot
+from closet import today_routes as closet_today_routes
+from closet.routes import derived_dirty
+from closet.snapshot import ClosetSnapshot, load_snapshot, window_of
 from models import (
     ClosetDayOverride,
     ClosetProfile,
@@ -413,7 +413,7 @@ async def test_pinned_plans_active_ids_and_categories_match(sessionmaker_for_tes
     async with sessionmaker_for_test() as a, sessionmaker_for_test() as b:
         snap = await load_snapshot(a, FIRST, LAST)
         for day in days():
-            # Mirrors `_later_pinned_tops`' select in closet_today_routes.
+            # Mirrors `_later_pinned_tops`' select in closet.today_routes.
             want = await b.scalars(
                 select(OutfitPlan).where(
                     OutfitPlan.state == OutfitPlanState.PINNED,

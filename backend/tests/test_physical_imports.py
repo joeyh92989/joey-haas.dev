@@ -30,11 +30,11 @@ PURE_MODULES = sorted(
         "next_list",
         "comics.domain",
         "weather",
-        "closet",
-        "closet_trip",
-        "closet_rank",
-        "closet_opinion",
-        "closet_colors",
+        "closet.domain",
+        "closet.trip",
+        "closet.rank",
+        "closet.opinion",
+        "closet.colors",
         "comics.contents",
     }
 )
@@ -46,11 +46,11 @@ TOP_LEVEL = {
     "next_list",
     "comics.domain",
     "weather",
-    "closet",
-    "closet_trip",
-    "closet_rank",
-    "closet_opinion",
-    "closet_colors",
+    "closet.domain",
+    "closet.trip",
+    "closet.rank",
+    "closet.opinion",
+    "closet.colors",
     "comics.contents",
 }
 

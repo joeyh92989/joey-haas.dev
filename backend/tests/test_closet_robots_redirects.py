@@ -10,7 +10,7 @@ import json
 import httpx2
 import pytest
 
-from closet_resolver import Fetcher, resolve
+from closet.resolver import Fetcher, resolve
 from tests.test_closet_resolver import ROBOTS_OK, Store, shopify
 
 

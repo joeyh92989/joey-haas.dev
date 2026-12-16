@@ -28,11 +28,11 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from closet import OCCASIONS, SLOT_ORDER, Piece
-from closet_routes import _image_url
-from closet_today_routes import load_pieces
-from closet_trip import TripDay, TripPlan, day_pool, plan_trip
-from closet_trips_schemas import (
+from closet.domain import OCCASIONS, SLOT_ORDER, Piece
+from closet.routes import _image_url
+from closet.today_routes import load_pieces
+from closet.trip import TripDay, TripPlan, day_pool, plan_trip
+from closet.trips_schemas import (
     CheckIn,
     PoolPiece,
     SwapIn,

@@ -1,4 +1,4 @@
-"""closet_images: every input the phone can send comes out a small upright WebP.
+"""closet.images: every input the phone can send comes out a small upright WebP.
 
 Every fixture is generated here with Pillow (and pillow-heif for HEIC), so
 the suite carries no binary files and each test states its input.
@@ -16,9 +16,9 @@ import pytest
 from PIL import Image
 from pillow_heif import from_pillow
 
-import closet_images
 import importer
-from closet_images import (
+from closet import images as closet_images
+from closet.images import (
     GARMENT_LONG_EDGE,
     LONG_EDGE,
     MAX_PHOTO_BYTES,
@@ -217,7 +217,7 @@ def test_the_cap_is_the_importers():
 
 
 def test_the_module_stays_pure():
-    tree = ast.parse((BACKEND / "closet_images.py").read_text())
+    tree = ast.parse((BACKEND / "closet/images.py").read_text())
     imported = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

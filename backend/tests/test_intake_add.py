@@ -14,7 +14,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet_routes import create_closet_router
+from closet.routes import create_closet_router
 from intake import search as intake_search
 from intake.routes import create_intake_router
 from models import (

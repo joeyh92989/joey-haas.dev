@@ -1,11 +1,11 @@
-"""closet_colors.colour_family: a store's colour wording to a plain family (D3)."""
+"""closet.colors.colour_family: a store's colour wording to a plain family (D3)."""
 
 import subprocess
 import sys
 
 import pytest
 
-from closet_colors import FAMILIES, colour_family
+from closet.colors import FAMILIES, colour_family
 
 
 @pytest.mark.parametrize(
@@ -86,7 +86,7 @@ def test_every_answer_is_in_the_vocabulary():
 
 def test_the_module_is_pure():
     code = (
-        "import sys, closet_colors; "
+        "import sys, closet.colors; "
         "bad = [m for m in ('fastapi', 'sqlalchemy', 'models', 'db') "
         "if m in sys.modules]; print(','.join(bad))"
     )
