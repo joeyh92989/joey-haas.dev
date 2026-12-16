@@ -22,7 +22,8 @@ from datetime import UTC, datetime, time
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from comics.domain import VolumeHold, held_ranges, load_holds_many
+from comics.domain import VolumeHold, held_ranges
+from comics.store import load_holds_many
 from models import (
     Item,
     ItemStatus,

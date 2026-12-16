@@ -26,7 +26,6 @@ from comics.domain import (
     VolumeHold,
     format_ranges,
     held_ranges,
-    load_holds_many,
     loose_issue_count,
     next_issue,
     own_editions,
@@ -40,6 +39,7 @@ from comics.domain import (
     sort_series,
     title_kind,
 )
+from comics.store import load_holds_many
 from db import scalar_count
 from models import (
     ComicIssue,

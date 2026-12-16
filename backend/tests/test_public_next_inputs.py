@@ -7,7 +7,8 @@ from datetime import UTC, datetime, time
 import pytest
 from sqlalchemy import select
 
-from comics.domain import held_ranges, load_holds_many
+from comics.domain import held_ranges
+from comics.store import load_holds_many
 from models import Item, ItemType, PickAction, PickEvent
 from next_load import catalogue_times, load_next, row_of
 from public_next_inputs import PrivateGame, load_public_next_inputs

@@ -12,15 +12,14 @@ from comics.domain import (
     VolumeHold,
     expand,
     held_ranges,
-    load_holds,
     mark_plan,
     parse_ranges,
     plan_mark,
     shown_status,
-    sync_marks,
     volume_counts,
     volume_reads,
 )
+from comics.store import load_holds, sync_marks
 from models import (
     ComicIssue,
     ComicVolume,

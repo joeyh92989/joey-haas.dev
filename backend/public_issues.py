@@ -28,14 +28,13 @@ from comics.domain import (
     ComicSeries,
     expand,
     held_ranges,
-    load_holds,
-    load_holds_many,
     next_issue,
     own_editions,
     parse_ranges,
     title_kind,
 )
 from comics.issues import load_issues
+from comics.store import load_holds, load_holds_many
 from models import (
     ComicIssue,
     ComicVolume,

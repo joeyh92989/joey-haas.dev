@@ -23,16 +23,8 @@ from sqlalchemy.sql.expression import any_, literal
 import item_slugs
 import playthroughs
 import watch_log
-from comics.domain import (
-    ISSUE_SNAPSHOT_KEYS,
-    RangeError,
-    held_ranges,
-    load_holds_many,
-    read_numbers_many,
-    run_for_items,
-    sync_marks,
-    title_shape,
-)
+from comics.domain import ISSUE_SNAPSHOT_KEYS, RangeError, held_ranges, title_shape
+from comics.store import load_holds_many, read_numbers_many, run_for_items, sync_marks
 from core.auth import require_admin
 from core.deps import make_get_session
 from core.item_helpers import (
@@ -500,7 +492,7 @@ async def _edition_format(
     return getattr(fmt, "value", fmt)
 
 
-# The fields the marks on the issue rows derive from (comics.domain.sync_marks).
+# The fields the marks on the issue rows derive from (comics.store.sync_marks).
 MARK_FIELDS = frozenset(("issues_owned", "issues_skipped", "read_to"))
 
 

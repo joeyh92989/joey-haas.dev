@@ -198,6 +198,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-16 | [Backend arch: comics package move (#1106)](2026-12-16-comics-package-design.md) | design | done | #1106 | #988 |
+| 2026-12-16 | [Backend arch: comics store split and volume-slot allocator (#1108)](2026-12-16-comics-store-design.md) | design | done | #1108 | #988 |
 
 ### No epic
 
