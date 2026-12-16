@@ -1,9 +1,10 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminClosetProfile from './AdminClosetProfile.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 
 const PROFILE = {
@@ -48,7 +49,7 @@ describe('AdminClosetProfile', () => {
       'fetch',
       vi.fn(async () => json(PROFILE)),
     )
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <AdminClosetProfile />
       </MemoryRouter>,
@@ -71,7 +72,7 @@ describe('AdminClosetProfile', () => {
         return json(method === 'PATCH' ? { ...base, ...body } : base)
       }),
     )
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <AdminClosetProfile />
       </MemoryRouter>,
@@ -97,7 +98,7 @@ describe('AdminClosetProfile', () => {
         return json(method === 'PATCH' ? { ...PROFILE, ...body } : PROFILE)
       }),
     )
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <AdminClosetProfile />
       </MemoryRouter>,
@@ -124,11 +125,12 @@ describe('AdminClosetProfile', () => {
         return json(method === 'PATCH' ? { ...PROFILE, ...body } : PROFILE)
       }),
     )
-    render(
+    const { client } = renderWithAdminClient(
       <MemoryRouter>
         <AdminClosetProfile />
       </MemoryRouter>,
     )
+    const spy = vi.spyOn(client, 'invalidateQueries')
     const group = await screen.findByRole('group', {
       name: 'Wears before a wash',
     })
@@ -147,6 +149,10 @@ describe('AdminClosetProfile', () => {
     expect(
       await screen.findByText(/4 pieces now count as in the wash\./),
     ).toBeVisible()
+    // A saved threshold moves what reads as in the wash (#1081).
+    const keys = spy.mock.calls.map(([f]) => f.queryKey[0])
+    expect(keys).toContain('/api/closet/garments')
+    expect(keys).toContain('/api/closet/counts')
     expect(screen.getByRole('link', { name: /Did laundry/ })).toHaveAttribute(
       'href',
       '/admin/closet',
@@ -165,7 +171,7 @@ describe('AdminClosetProfile', () => {
         )
       }),
     )
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <AdminClosetProfile />
       </MemoryRouter>,
@@ -190,7 +196,7 @@ describe('AdminClosetProfile', () => {
         return json(method === 'PATCH' ? { ...PROFILE, ...body } : PROFILE)
       }),
     )
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <AdminClosetProfile />
       </MemoryRouter>,
@@ -216,7 +222,7 @@ describe('AdminClosetProfile', () => {
         return json(method === 'PATCH' ? { ...base, ...body } : base)
       }),
     )
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <AdminClosetProfile />
       </MemoryRouter>,
@@ -240,7 +246,7 @@ describe('AdminClosetProfile', () => {
         return json(method === 'PATCH' ? { ...PROFILE, ...body } : PROFILE)
       }),
     )
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <AdminClosetProfile />
       </MemoryRouter>,

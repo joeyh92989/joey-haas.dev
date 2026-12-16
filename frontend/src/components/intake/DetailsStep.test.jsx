@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithAdminClient } from '../../testing/renderWithAdminClient.jsx'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { entry } from '../../lib/intake.test-util.js'
@@ -43,7 +44,7 @@ describe('DetailsStep collected books', () => {
 
   it('shows the new books when the payload changes from outside', async () => {
     const user = userEvent.setup()
-    const { rerender } = render(step({}))
+    const { rerender } = renderWithAdminClient(step({}))
     const row = screen.getByRole('group', { name: 'Saga' })
     await user.click(within(row).getByRole('button', { name: 'Add a book' }))
     await user.type(within(row).getByLabelText('Kind, book 1'), 'Omni')
@@ -55,7 +56,7 @@ describe('DetailsStep collected books', () => {
   it('saves the rows as `books`, never `editions`', async () => {
     apiFetch.mockResolvedValue({ ok: true, json: async () => ({}) })
     const user = userEvent.setup()
-    render(step({}))
+    renderWithAdminClient(step({}))
     const row = screen.getByRole('group', { name: 'Saga' })
     await user.click(within(row).getByRole('button', { name: 'Add a book' }))
     await user.type(within(row).getByLabelText('Kind, book 1'), 'Trade')
@@ -73,7 +74,7 @@ describe('DetailsStep collected books', () => {
   it('reads books typed as `editions` before, and sends them as `books`', async () => {
     apiFetch.mockResolvedValue({ ok: true, json: async () => ({}) })
     const user = userEvent.setup()
-    render(step({ editions: [VOL1] }))
+    renderWithAdminClient(step({ editions: [VOL1] }))
     const row = screen.getByRole('group', { name: 'Saga' })
     expect(within(row).getByLabelText('Label, Vol. 1')).toHaveValue('Vol. 1')
     await user.clear(within(row).getByLabelText('Label, Vol. 1'))
@@ -86,7 +87,7 @@ describe('DetailsStep collected books', () => {
   })
 
   it('is not offered on a photographed collected book: it is a volume already', () => {
-    render(step({ format: 'collected' }))
+    renderWithAdminClient(step({ format: 'collected' }))
     expect(screen.queryByText('Collected books')).toBeNull()
   })
 })
@@ -122,7 +123,7 @@ describe('DetailsStep comic fields', () => {
       chosen: { title: 'Saga' },
       payload: { issue_number: 3 },
     })
-    render(
+    renderWithAdminClient(
       <DetailsStep
         sitting={{ entries: [e] }}
         kinds={kinds}

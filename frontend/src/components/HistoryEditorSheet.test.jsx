@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HistoryEditorSheet from './HistoryEditorSheet.jsx'
@@ -88,7 +89,7 @@ const INITIAL = {
 function mount(props = {}) {
   const onClose = vi.fn()
   const onSaved = vi.fn()
-  render(
+  renderWithAdminClient(
     <HistoryEditorSheet
       open
       day={null}

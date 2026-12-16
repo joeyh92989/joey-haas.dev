@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
+import { ADMIN_KEYS, readCached } from '../lib/adminQueries.js'
+import { refreshGarments } from '../lib/closetLaundry.js'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
@@ -43,6 +46,7 @@ const COLORING = [
  * nightly job may tag. One Save sends the whole form as one PATCH.
  */
 export default function AdminClosetProfile() {
+  const queryClient = useQueryClient()
   const [form, setForm] = useState(null)
   // The form as loaded or last saved: the switch is sent only when changed.
   const [loaded, setLoaded] = useState(null)
@@ -116,6 +120,9 @@ export default function AdminClosetProfile() {
       setForm(next)
       setLoaded(next)
       setSaved(true)
+      // The thresholds move what reads as in the wash: the garments list and
+      // the badge's counts are read again.
+      await refreshGarments(queryClient)
       if (first) setWashNow(await piecesInWash())
     } catch {
       setError('The save did not reach the server. Check your connection.')
@@ -127,9 +134,8 @@ export default function AdminClosetProfile() {
   /** `counts.in_hamper` from the Closet list; a failed read says nothing. */
   async function piecesInWash() {
     try {
-      const response = await apiFetch('/api/closet/garments')
-      if (!response.ok) return null
-      const n = (await response.json()).counts?.in_hamper
+      const n = (await readCached(queryClient, ADMIN_KEYS.closetGarments))
+        .counts?.in_hamper
       return n > 0 ? n : null
     } catch {
       return null

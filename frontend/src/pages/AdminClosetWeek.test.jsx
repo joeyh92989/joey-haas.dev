@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 import process from 'node:process'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,7 @@ import { addDays, honestyLines, weekPieces } from '../lib/closetWeek.js'
 import answers from '../../../backend/tests/fixtures/whatif.json'
 import { WEEK_READ } from '../testing/weekFixture.js'
 import AdminClosetWeek from './AdminClosetWeek.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 
 const copy = adminCopy.closetWeek
 
@@ -61,7 +62,7 @@ function Where() {
 }
 
 function renderAt(path = '/admin/closet/week') {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={[path]}>
       <AdminClosetWeek />
       <Where />
@@ -803,6 +804,32 @@ describe('AdminClosetWeek editing', () => {
         .length,
     ).toBeGreaterThan(0)
     expect(sent(calls)).toContain('DELETE /feedback/fb1')
+  })
+
+  it('reads the garments again after an answer and its Undo (#1081)', async () => {
+    const state = { week: clone(BIG) }
+    editServer(state, {
+      'POST /feedback': () => reply(201, { id: 'fb1' }),
+      'POST /plans/2026-11-10/pin': () => {
+        mutate(state, '2026-11-10', { state: 'projected' })
+        return reply(200, {})
+      },
+      'POST /week/plan': () => reply(200, { days: [], moved: [], queued: [] }),
+      'DELETE /feedback/fb1': () => reply(204, null),
+    })
+    const { client } = renderAt()
+    const spy = vi.spyOn(client, 'invalidateQueries')
+    await screen.findAllByRole('heading', { level: 2 })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Not today, top 0' }),
+    )
+    await screen.findAllByText(/Tuesday was unpinned\./)
+    const keys = () => spy.mock.calls.map(([f]) => f.queryKey[0])
+    expect(keys()).toContain('/api/closet/garments')
+    spy.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await screen.findAllByText(/planned again by rules\. Pin it again/)
+    expect(keys()).toContain('/api/closet/garments')
   })
 
   it('keeps Undo when the third step fails', async () => {

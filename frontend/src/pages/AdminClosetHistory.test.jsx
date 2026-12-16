@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -66,7 +67,7 @@ function stub({ history, garments = GARMENTS } = {}) {
 }
 
 function renderPage() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter>
       <AdminClosetHistory />
     </MemoryRouter>,

@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { renderWithAdminClient } from '../../testing/renderWithAdminClient.jsx'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entry, fakeIntakeApi, KINDS } from '../../lib/intake.test-util.js'
@@ -24,7 +25,7 @@ function step(entries, options = {}) {
     garments: [],
     sittings: [{ id: 's1', area: 'closet', kind: 'garment', entries }],
   })
-  render(
+  renderWithAdminClient(
     <CheckStep
       sitting={{
         id: 's1',
@@ -150,7 +151,7 @@ describe('Check refusals on a closet sitting', () => {
     })
     const onEntry = vi.fn()
     const onEntryEdited = vi.fn()
-    render(
+    renderWithAdminClient(
       <CheckStep
         sitting={{
           id: 's1',

@@ -15,6 +15,7 @@ import {
   WAKING,
 } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshGarments } from '../lib/closetLaundry.js'
 import { garmentTitle } from '../lib/closet.js'
 import EmptyState from '../components/EmptyState.jsx'
 import { EMPTY } from '../content/emptyStates.js'
@@ -276,6 +277,8 @@ export default function AdminClosetReview() {
         return { ok: false, status: response.status }
       }
       const answer = await response.json()
+      // Pack, sell, donate, unpack and undo all change garments.
+      await refreshGarments(queryClient)
       if (!(await refresh())) setStale(true)
       return { ok: true, answer }
     } catch {

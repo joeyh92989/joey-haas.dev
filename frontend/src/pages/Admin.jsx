@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
@@ -19,6 +19,7 @@ import SwapSheet from '../components/SwapSheet.jsx'
 import WrapUpSheet from '../components/WrapUpSheet.jsx'
 import { jobsSummary, useNightly } from '../lib/adminJobs.js'
 import { ADMIN_KEYS, readQuery } from '../lib/adminQueries.js'
+import { refreshGarments } from '../lib/closetLaundry.js'
 import { counted } from '../lib/analytics.js'
 import { SESSION_ENDED } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
@@ -145,6 +146,7 @@ function outfitMeta(plan) {
  * untagged.
  */
 function ClosetCard({ review, untagged, round, onFailure }) {
+  const queryClient = useQueryClient()
   const [today, todayEnded, todayFailed] = useRead(
     '/api/closet/today?stored_only=true',
     round,
@@ -193,6 +195,7 @@ function ClosetCard({ review, untagged, round, onFailure }) {
       }
       setWorn((await response.json()).worn ?? null)
       setChanging(false)
+      await refreshGarments(queryClient)
     } catch {
       setError('Couldn’t record it.')
     } finally {

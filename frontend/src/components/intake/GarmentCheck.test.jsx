@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithAdminClient } from '../../testing/renderWithAdminClient.jsx'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entry, fakeIntakeApi, photo } from '../../lib/intake.test-util.js'
@@ -72,7 +73,7 @@ const SITTING = {
 }
 
 function renderCheck(onRemoved = vi.fn()) {
-  render(
+  renderWithAdminClient(
     <GarmentCheck
       sitting={SITTING}
       kind={GARMENT_KIND}

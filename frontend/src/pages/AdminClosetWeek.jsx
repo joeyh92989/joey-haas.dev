@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import ClosetWhatIf from '../components/ClosetWhatIf.jsx'
@@ -45,7 +46,7 @@ import {
   undoAnswer,
   weekChanges,
 } from '../lib/closetWeekEdit.js'
-import { loadHamperIds } from '../lib/closetLaundry.js'
+import { loadHamperIds, refreshGarments } from '../lib/closetLaundry.js'
 import { whatIfSearch, whatIfStartDay } from '../lib/closetWhatIf.js'
 import { WEEKDAY_DAY, WEEKDAY_LONG } from '../lib/formatDate.js'
 
@@ -83,6 +84,7 @@ export default function AdminClosetWeek() {
  * and Tomorrow opens tomorrow's row, or loads next week on a Saturday.
  */
 function WeekLedger({ focusWhatIf = false }) {
+  const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const dayParam = params.get('day')
   const [week, setWeek] = useState(null)
@@ -217,11 +219,11 @@ function WeekLedger({ focusWhatIf = false }) {
   useEffect(() => {
     if (!lockKey) return undefined
     const controller = new AbortController()
-    loadHamperIds({ signal: controller.signal }).then((ids) => {
+    loadHamperIds(queryClient).then((ids) => {
       if (!controller.signal.aborted) setHamperIds(ids)
     })
     return () => controller.abort()
-  }, [lockKey])
+  }, [lockKey, queryClient])
 
   // Back from What-if: focus its button once the ledger has drawn it.
   const focusBack = useRef(focusWhatIf)
@@ -487,6 +489,8 @@ function WeekLedger({ focusWhatIf = false }) {
         entry.occasion,
         { signal },
       )
+      // The answer changes temperature_flags on the garments read.
+      if (saved.ok) await refreshGarments(queryClient)
       if (signal.aborted) return undefined
       if (!saved.ok) return refuse(saved)
       const existed = saved.status === 200
@@ -599,6 +603,7 @@ function WeekLedger({ focusWhatIf = false }) {
         if (!done.wasPinned) await repin(false)
       } else if (done.kind === 'answer') {
         const gone = await undoAnswer(done.feedbackId, { signal })
+        if (gone.ok) await refreshGarments(queryClient)
         if (signal.aborted) return undefined
         // A 404 means the rule is already gone: the same end.
         if (!gone.ok && gone.status !== 404) return refuse(gone)

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import GarmentForm from '../components/GarmentForm.jsx'
 import GarmentProductPanel from '../components/GarmentProductPanel.jsx'
 import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
+import { ADMIN_KEYS, onSessionEnded, readQuery } from '../lib/adminQueries.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import { garmentTitle, statLine, washThreshold } from '../lib/closet.js'
 import { btn, chipBtn } from '../components/closetClasses.js'
@@ -13,6 +15,7 @@ import {
   hamperLine,
   hasLaundry,
   laundryRefusal,
+  refreshGarments,
   setHamper,
 } from '../lib/closetLaundry.js'
 
@@ -24,7 +27,32 @@ import {
 export default function AdminGarment() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const [garment, setGarment] = useState(null)
+  const queryClient = useQueryClient()
+  // The piece, out of the shared closet list: it carries every field this
+  // page uses (the detail route answers with the same model).
+  // A lost session purges the cache; the page must not read again into it.
+  const [ended, setEnded] = useState(false)
+  useEffect(
+    () => onSessionEnded(queryClient, () => setEnded(true)),
+    [queryClient],
+  )
+  const listed = useQuery({
+    ...readQuery(ADMIN_KEYS.closetGarments),
+    enabled: !ended,
+    select: useCallback(
+      (body) => body.garments.find((g) => g.id === id) ?? null,
+      [id],
+    ),
+  })
+  // What a write answered with. It shows over the list's copy, so the form
+  // keeps the piece as saved, and a delete keeps the page whole while the
+  // list is re-read without the piece.
+  const [override, setOverride] = useState(null)
+  const garment = override ?? listed.data ?? null
+  const setGarment = (next) =>
+    setOverride((was) =>
+      typeof next === 'function' ? next(was ?? listed.data ?? null) : next,
+    )
   const [error, setError] = useState(null)
   const [slow, setSlow] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -49,24 +77,22 @@ export default function AdminGarment() {
   }, [])
 
   useEffect(() => {
-    let live = true
+    if (!listed.isPending || ended) return undefined
     const timer = setTimeout(() => setSlow(true), 3000)
-    apiFetch(`/api/closet/garments/${id}`)
-      .then(async (response) => {
-        if (!live) return
-        if (response.ok) setGarment(await response.json())
-        else if (response.status === 404) setError('No garment has this id.')
-        else if (response.status === 401 || response.status === 403)
-          setError(SESSION_ENDED)
-        else setError(LOAD_ERROR)
-      })
-      .catch(() => live && setError(LOAD_ERROR))
-      .finally(() => clearTimeout(timer))
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [id])
+    return () => clearTimeout(timer)
+  }, [listed.isPending, ended])
+
+  // A failed read, or a list without this id, in the page's words.
+  let loadError = null
+  if (ended) {
+    loadError = SESSION_ENDED
+  } else if (listed.isError && listed.data === undefined) {
+    const status = listed.error?.status
+    loadError = status === 401 || status === 403 ? SESSION_ENDED : LOAD_ERROR
+  } else if (listed.data === null && !override) {
+    loadError = 'No garment has this id.'
+  }
+  const shownError = error ?? loadError
 
   async function save(body) {
     setBusy(true)
@@ -85,6 +111,7 @@ export default function AdminGarment() {
       setGarment(await response.json())
       setVersion((v) => v + 1)
       setSaved(true)
+      await refreshGarments(queryClient)
     } catch {
       setError('The save did not reach the server. Check your connection.')
     } finally {
@@ -111,6 +138,7 @@ export default function AdminGarment() {
         wears_since_wash: next.wears_since_wash,
         last_washed_on: next.last_washed_on,
       }))
+      await refreshGarments(queryClient)
     } catch {
       setError(adminCopy.closetLaundry.toggleFailed)
     } finally {
@@ -129,6 +157,9 @@ export default function AdminGarment() {
         setError(await errorMessage(response))
         return
       }
+      // Pin the page on this piece while the list is re-read without it.
+      setGarment(garment)
+      await refreshGarments(queryClient)
       navigate('/admin/closet')
     } catch {
       setError('The delete did not reach the server. Check your connection.')
@@ -147,9 +178,9 @@ export default function AdminGarment() {
           {adminCopy.closetGarment.backToCloset}
         </Link>
       </AdminPageHeader>
-      {error && (
+      {shownError && (
         <p className="admin-error" role="alert">
-          {error}
+          {shownError}
         </p>
       )}
       {saved && (
@@ -223,7 +254,7 @@ export default function AdminGarment() {
           onDelete={remove}
         />
       ) : (
-        !error && (
+        !shownError && (
           <p className="muted" role="status">
             {slow ? WAKING : 'Loading…'}
           </p>

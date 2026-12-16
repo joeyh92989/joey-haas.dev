@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS, onSessionEnded, readQuery } from '../lib/adminQueries.js'
 import { Link } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
@@ -22,7 +24,7 @@ import {
   WAKING_OR_PLANNING,
 } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
-import { laundryRefusal } from '../lib/closetLaundry.js'
+import { laundryRefusal, refreshGarments } from '../lib/closetLaundry.js'
 import { knownTiles } from '../lib/closetLooks.js'
 import { movedSuffix } from '../lib/closetWeekEdit.js'
 import { useElapsed } from '../lib/useElapsed.js'
@@ -135,28 +137,23 @@ function MatchSheet({ open, onClose, onGarment, onPhoto }) {
 
 function MatchBody({ titleId, onClose, onGarment, onPhoto }) {
   const [mode, setMode] = useState(null)
-  const [garments, setGarments] = useState(null)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    if (mode !== 'closet' || garments) return
-    let live = true
-    apiFetch('/api/closet/garments')
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`status ${response.status}`)
-        const body = await response.json()
-        if (!live) return
-        setGarments(
-          body.garments.filter((g) => g.status === 'active' && g.category),
-        )
-      })
-      .catch(() => {
-        if (live) setError(LOAD_ERROR)
-      })
-    return () => {
-      live = false
-    }
-  }, [mode, garments])
+  const [pickError, setError] = useState(null)
+  const queryClient = useQueryClient()
+  // A lost session purges the cache; the picker must not read into it again.
+  const [ended, setEnded] = useState(false)
+  useEffect(
+    () => onSessionEnded(queryClient, () => setEnded(true)),
+    [queryClient],
+  )
+  const read = useQuery({
+    ...readQuery(ADMIN_KEYS.closetGarments),
+    enabled: mode === 'closet' && !ended,
+  })
+  const garments = read.data
+    ? read.data.garments.filter((g) => g.status === 'active' && g.category)
+    : null
+  const failed = (read.isError && read.data === undefined) || ended
+  const error = pickError ?? (failed ? LOAD_ERROR : null)
 
   function switchMode(next) {
     setError(null)
@@ -568,6 +565,7 @@ function OutfitAlt({ outfit, busy, onWear }) {
  * how it was chosen (`source`).
  */
 export default function AdminClosetToday() {
+  const queryClient = useQueryClient()
   // The route's whole answer: {plan, planned_just_now, worn, defaults, occasions}.
   const [answer, setAnswer] = useState(null)
   const [lead, setLead] = useState(null)
@@ -850,6 +848,8 @@ export default function AdminClosetToday() {
               copy.saving,
             )
       if (!saved) return
+      // A wash changes the hamper; a feedback row changes temperature_flags.
+      if (!already) await refreshGarments(queryClient)
       const existed = !wash && statusRef.current === 200
       if (!existed && !wash) setRulesKey((n) => n + 1)
       const feedbackId = existed || wash ? null : saved.id
@@ -928,6 +928,7 @@ export default function AdminClosetToday() {
         if (statusRef.current !== 404) return
         setError(null)
       }
+      if (gone && !done.already) await refreshGarments(queryClient)
       setRulesKey((n) => n + 1)
       const before = answer.plan && { ...answer.plan, lead }
       const next = await replan(done.lock ? { lock: done.lock } : {})
@@ -990,6 +991,7 @@ export default function AdminClosetToday() {
       { method: 'POST', body: form },
       'Saving…',
     )
+    if (garment) await refreshGarments(queryClient)
     setSaving(false)
     if (!garment) return
     const owned = (outfit) => ({
@@ -1028,6 +1030,7 @@ export default function AdminClosetToday() {
       'Recording…',
     )
     if (!body) return
+    await refreshGarments(queryClient)
     setWorn(body.worn)
     setChanging(false)
   }

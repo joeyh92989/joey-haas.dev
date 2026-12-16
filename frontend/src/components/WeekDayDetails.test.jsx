@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -14,7 +15,7 @@ const [, WORN, PINNED, WAITING, , NONE] = WEEK_READ.days
 const TODAY_ROW = { ...PINNED, stale: null }
 
 function show(entry, props = {}) {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter>
       <WeekDayDetails entry={entry} today={TODAY} {...props} />
     </MemoryRouter>,

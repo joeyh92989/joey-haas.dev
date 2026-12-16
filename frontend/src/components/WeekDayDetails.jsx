@@ -1,8 +1,10 @@
 import { useId, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import { apiFetch } from '../lib/api.js'
 import { outfitReason, photosLine } from '../lib/closet.js'
+import { refreshGarments } from '../lib/closetLaundry.js'
 import { editable } from '../lib/closetWeekEdit.js'
 import { WEEKDAY_LONG } from '../lib/formatDate.js'
 import {
@@ -143,6 +145,7 @@ export default function WeekDayDetails({
   onWored,
   onFail,
 }) {
+  const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState('')
   const [swapSlot, setSwapSlot] = useState(null)
@@ -190,6 +193,8 @@ export default function WeekDayDetails({
         }),
       })
       ok = response.ok
+      // A wear moves the piece's counts: the cached closet is read again.
+      if (ok) await refreshGarments(queryClient)
     } catch {
       ok = false
     }
