@@ -38,7 +38,8 @@ def origin_allowed(method: str, origin: str | None, allowed: frozenset[str]) -> 
 
 class OriginCheckMiddleware:
     """Pure ASGI origin check. Only `http` scopes are judged: a websocket or
-    lifespan scope goes straight to the app, whatever Origin it carries."""
+    lifespan scope goes straight to the app, whatever Origin it carries.
+    A future websocket route therefore needs its own Origin check."""
 
     def __init__(self, app: ASGIApp, allowed: frozenset[str]) -> None:
         self.app = app

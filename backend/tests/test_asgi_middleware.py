@@ -393,6 +393,78 @@ async def test_other_message_types_flush_and_stop_buffering():
 
 
 @pytest.mark.asyncio
-async def test_json_response_bytes_match_the_old_shape():
+async def test_json_response_through_the_cache_keeps_its_shape():
     send = await run_cache(JSONResponse({"a": 1}))
-    assert (b"content-type", b"application/json") in header_list(send.messages[0])
+    body = b'{"a":1}'
+    assert send.messages[0] == {
+        "type": "http.response.start",
+        "status": 200,
+        "headers": [
+            (b"content-type", b"application/json"),
+            (b"etag", etag_of(body)),
+            (b"cache-control", CACHE_CONTROL.encode()),
+            (b"content-length", b"7"),
+        ],
+    }
+    assert send.messages[1] == {"type": "http.response.body", "body": body}
+
+
+@pytest.mark.asyncio
+async def test_a_held_200_with_no_final_body_is_flushed_and_completed():
+    async def app(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"a", "more_body": True})
+
+    send = await run_cache(app)
+    assert send.messages == [
+        {"type": "http.response.start", "status": 200, "headers": []},
+        {"type": "http.response.body", "body": b"a", "more_body": True},
+        {"type": "http.response.body", "body": b"", "more_body": False},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_an_exception_while_a_200_is_held_propagates_and_sends_nothing():
+    async def app(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"a", "more_body": True})
+        raise RuntimeError("mid-body")
+
+    send = Recorder()
+    with pytest.raises(RuntimeError, match="mid-body"):
+        await PublicCacheMiddleware(app)(http_scope("/api/public/x"), receive, send)
+    assert send.messages == []
+
+
+@pytest.mark.asyncio
+async def test_json_500_bytes_match_the_old_shape():
+    async def boom(scope, receive, send):
+        raise RuntimeError("down")
+
+    send = Recorder()
+    await JsonErrorsMiddleware(boom)(http_scope("/x"), receive, send)
+    assert send.messages[0] == {
+        "type": "http.response.start",
+        "status": 500,
+        "headers": [
+            (b"content-length", b"34"),
+            (b"content-type", b"application/json"),
+        ],
+    }
+    assert send.messages[1] == {
+        "type": "http.response.body",
+        "body": b'{"detail":"Internal Server Error"}',
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method", "origin"), [("post", EVIL), ("POST", "null"), ("post", "null")]
+)
+async def test_lowercase_method_and_null_origin_are_refused(method, origin):
+    inner = Inner()
+    send = Recorder()
+    scope = http_scope("/api/x", method, [(b"origin", origin.encode())])
+    await _make(OriginCheckMiddleware, inner)(scope, receive, send)
+    assert inner.scopes == []
+    assert send.starts[0]["status"] == 403

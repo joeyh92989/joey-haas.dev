@@ -32,8 +32,11 @@ class JsonErrorsMiddleware:
     The old `BaseHTTPMiddleware` version differed for a streaming body that
     fails midway: its `try` covered only `call_next`, so a mid-body failure
     bypassed it and reached ServerErrorMiddleware unlogged here. Now it is
-    logged here too (path only) and then re-raised, so the client still sees
-    a truncated body, never a second response."""
+    logged here too (path only) and then re-raised, never a second response.
+    On an ordinary route the client then sees a truncated body. Under
+    /api/public/ a held 200 (public_cache sits outside this middleware) is
+    never sent, and Starlette's outer ServerErrorMiddleware answers a plain
+    500."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app

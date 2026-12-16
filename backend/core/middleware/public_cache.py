@@ -106,7 +106,10 @@ class PublicCacheMiddleware:
 
         await self.app(scope, receive, rewriting_send)
         if held is not None:  # the app ended without a final body message
+            # held is only ever set before the final body, so completing the
+            # response here cannot double-complete it.
             await flush_held()
+            await send({"type": "http.response.body", "body": b"", "more_body": False})
 
     @staticmethod
     async def _send_rewritten(
