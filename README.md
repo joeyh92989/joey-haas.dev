@@ -422,14 +422,14 @@ rules (deploy order, invariants, tuning points); this is the map.
 | Items | `backend/shelf/`, `models.py`, `formats.py` | The `items` table and its admin CRUD. Copy fields (platform, physical format, cart ID, region, completeness) are decided in one place, `formats.py`, on every write path |
 | Metadata sources | `backend/sources/` | One adapter per API behind a common interface: IGDB (games), TMDB (films), Comic Vine (comics); BGG is stubbed until its API is usable again. Each keeps a snapshot on the item for the shelf and the pickers |
 | Photo import | `backend/importer.py`, `shelf/matching.py`, `llm.py` | A shelf photo goes to Gemini's model chain (Claude Haiku as the paid fallback when its key is set; see `llm.py`), the titles it reads are matched against a source, and confidence comes from string distance, never the model's say-so |
-| Public showcase | `backend/public.py`, `/shelf`, `/shelf/next` | Display fields only, for public rows only — never notes, cart IDs, raw source metadata or the catalogue. `test_public.py` pins the field lists |
+| Public showcase | `backend/public/`, `/shelf`, `/shelf/next` | Display fields only, for public rows only — never notes, cart IDs, raw source metadata or the catalogue. `test_public.py` pins the field lists |
 | Shared helpers | `backend/daily_cap.py`, `request_body.py` | `DailyCap`, the in-memory per-IP and site-wide daily cap that `/api/track` and the submissions route share; `read_capped`, which reads a request body and stops past a byte limit |
-| Play Next | `backend/shelf/picker.py`, `taste.py`, `shelf/facets.py`, `shelf/picker_items.py`, `strategies.py`, `public_picks.py`, `continuing.py`, `/admin/play-next` | Three picks from the owned backlog, scored against what was rated, loved and finished, with reasons; pinning one shows it on What's next (`/shelf/next`) as "Up next", and What's next's "Tonight" picks live from the same engine over public rows (games, plus Read next for comics and Watch next for movies), where the owner, signed in, can pin a pick, skip it, or start a comic or movie. While a game is being played, Tonight leads with it instead (a Continue card: playing since, journal hours and sessions, last played, stale after 21 quiet days) and the picks drop to a compact list; Wrap up finishes, pauses or abandons it with a rating, a line and the date |
+| Play Next | `backend/shelf/picker.py`, `taste.py`, `shelf/facets.py`, `shelf/picker_items.py`, `strategies.py`, `public/picks.py`, `continuing.py`, `/admin/play-next` | Three picks from the owned backlog, scored against what was rated, loved and finished, with reasons; pinning one shows it on What's next (`/shelf/next`) as "Up next", and What's next's "Tonight" picks live from the same engine over public rows (games, plus Read next for comics and Watch next for movies), where the owner, signed in, can pin a pick, skip it, or start a comic or movie. While a game is being played, Tonight leads with it instead (a Continue card: playing since, journal hours and sessions, last played, stale after 21 quiet days) and the picks drop to a compact list; Wrap up finishes, pauses or abandons it with a rating, a line and the date |
 | Physical catalogue | `backend/physical_sources/`, `/admin/catalogue` | What exists physically and in which format: the r/NSCollectors registry (via the Sheets API), its Switch 1 sheet (about 4,500 titles in about 10,000 editions, bulk-matched to IGDB's Switch list), `switch2-tracker`, eleven boutique stores read from their public JSON endpoints, and IGDB's N64 list; rows are resolved to IGDB and collapsed to one format per game |
 | Radar | `backend/radar.py`, `/admin/radar` | Upcoming physical releases and open pre-orders from the catalogue, ranked by taste; Want adds the game as a public want, and registry-dated cartridges appear on What's next |
 | Discover | `backend/discover.py`, `/admin/discover` | Released physical games on the owner's platforms, pre-scored by taste and re-ranked by one Gemini call with reasons; falls back to the deterministic ranking when the model cannot answer; its top picks appear on What's next, with reasons that name only public games |
 | Tags | `backend/tags.py`, `content/tags.js`, `components/TagPicker.jsx` | A curated word list per type: games get Play style, Setting and Tone from IGDB's genres, themes and keywords (no model), comics get Genre, Based on and Form from one model call per series that answers with positions in the list, so it can never invent a tag. Shown in labelled groups on the item page, filtered on Games and Comics, and editable on the edit pages (saving keeps them). Migration `0018`; `POST /api/comics/tags/generate` is a nightly job step and `POST /api/items/tags/backfill` is run once by hand |
-| Comics | `backend/comics/domain.py`, `comics/routes.py`, `public_comics.py`, `/shelf/comics`, `/admin/pull-list` | Series rows with the issues I own as range text and collected books (volumes); Comic Vine's issue list per followed series feeds the pull list and the public "Out this week". Only public series are ever shown publicly; following and skips stay private |
+| Comics | `backend/comics/domain.py`, `comics/routes.py`, `public/comics.py`, `/shelf/comics`, `/admin/pull-list` | Series rows with the issues I own as range text and collected books (volumes); Comic Vine's issue list per followed series feeds the pull list and the public "Out this week". Only public series are ever shown publicly; following and skips stay private |
 | What's next | `backend/next_list.py`, `next_load.py`, `/shelf/next`, `/admin/store-list` | One pure sectioning authority over pending Discover and Radar rows, used by the public page (registry dates only, reasons rebuilt over public games) and the admin store list (any date, stored reasons) |
 
 Migrations `0001`–`0014` build this up: items, enrichment columns, copy
@@ -1002,7 +1002,7 @@ limit is 150 minutes.
   a write credential for store listings, bounded by its validation (that
   store's own rows on its own host, real enums, store tiers only). A signed-in session is
   checked as before; the token never reaches any other admin route.
-- **Picks are live.** There is no picks step: `public_picks.py` builds
+- **Picks are live.** There is no picks step: `public/picks.py` builds
   What's next's `tonight` picks from the live rows on each request, and
   `POST /api/picker/next` is out of `JOB_ROUTES`.
 - **A failed step is a warning**, not a failure. Only a 200 or 201 is a
@@ -1097,8 +1097,8 @@ here first. The details:
 
 ## Public API
 
-All read-only, unauthenticated, and allowlisted by hand in `backend/public.py`
-and `backend/public_outputs.py`; `backend/tests/test_public*.py` pin the list,
+All read-only, unauthenticated, and allowlisted by hand in `backend/public/`
+and `backend/public/outputs.py`; `backend/tests/test_public*.py` pin the list,
 detail and next models' field sets.
 
 | Route | What |
@@ -1136,7 +1136,7 @@ a route becomes public or a second client reads it. Every error body is
 dated cartridges in its sections), and `scripts/smoke.sh` pins the 404.
 
 `/api/public/next` is cached on a data fingerprint
-(`backend/public_next_cache.py`) and rebuilt only when its inputs change;
+(`backend/public/next_cache.py`) and rebuilt only when its inputs change;
 admin routes, the store list included, are not cached.
 
 ### `GET /api/public/pick-for-me`
@@ -1167,7 +1167,7 @@ Unlike `/next` it publishes `score`: the card shows its working.
 other forbidden key, and `scripts/smoke.sh` checks the same live. The band's
 keys and the API's are held together by `frontend/src/lib/pick-for-me-keys.json`,
 which both test suites read; regenerate it when `combo_keys` changes. The
-body is cached like `/next` (`public_next_cache.py`, one `PublicNextCache`
+body is cached like `/next` (`public/next_cache.py`, one `PublicNextCache`
 per body), on the same fingerprint, and is an optional snapshot
 (`pick-for-me`), so the band paints from the build when the API is asleep.
 
@@ -1189,7 +1189,7 @@ The body has these keys:
   the section. Then `up_next` (the pinned game, when it is public and
   still waiting to be played), `picks` (three games), `read_next` (two
   comics) and `watch_next` (two movies), picked live from public rows by
-  `public_picks.py` (no shown or skipped event is read, so they change
+  `public/picks.py` (no shown or skipped event is read, so they change
   when something is finished, not when Play Next is used), each a card
   with `item_id`, `type`, `title`, `cover_url`, `platform`, `reasons`,
   `slot_label` (Best fit, Change of pace or Overdue classic, else null;

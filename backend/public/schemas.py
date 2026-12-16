@@ -159,7 +159,7 @@ class PublicItemDetailOut(PublicItemOut):
     # minutes or notes (the diary's rule). Feeds the Activity block.
     play_days: list[date] = []
     # The public lists this item sits in, positions renumbered over public
-    # items (public_lists.py).
+    # items (public/lists.py).
     lists: list[PublicItemList] = []
 
 

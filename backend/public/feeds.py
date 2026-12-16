@@ -49,7 +49,7 @@ async def public_pick_for_me(
     deps: PublicDeps = Depends(get_deps),
 ) -> PublicPickForMeOut:
     """Pick for me: every size and mood combination's top three, over
-    public games only (public_pick_for_me.py). Read-only. Served from
+    public games only (public/pick_for_me.py). Read-only. Served from
     pick_cache on the same fingerprint as /next."""
     return await deps.pick_cache.get(session, datetime.now(UTC), load_pick_for_me)
 
@@ -59,7 +59,7 @@ async def public_watched(
     session: AsyncSession = Depends(get_session),
 ) -> PublicWatchedOut:
     """The film diary: finished watches of public films, newest first
-    (public_watched.py). Read-only, no auth; no server-side cache.
+    (public/watched.py). Read-only, no auth; no server-side cache.
     The public-read Cache-Control (public_cache.py) applies, so a title
     made private can stay visible for a few minutes."""
     return await load_public_watched(session)

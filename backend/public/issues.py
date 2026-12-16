@@ -1,6 +1,6 @@
 """The public wall, issue page and volume page of a comic series.
 
-An allowlist like public_comics.py: every field is named by hand, and a row is
+An allowlist like public/comics.py: every field is named by hand, and a row is
 looked up by id (never by loading every public row) and then held to the same
 public predicate as the rest of the comics. The run state comes from
 `series_of`, where a skipped issue is a gap like any other: Skip stays private

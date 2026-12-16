@@ -16,7 +16,7 @@ events dated before today's UTC midnight, and the UTC day:
 Nothing here reads a shown, skipped or pinned event, so using Play Next
 changes nothing on the public page; finishing a game does, in the same
 refetch that changes the Just finished chip. Pick for me
-(public_pick_for_me.py) reads the same inputs, loaded once for both by
+(public/pick_for_me.py) reads the same inputs, loaded once for both by
 public_next_inputs.load_public_next_inputs.
 
 Slots on the public page (spec, "Slots on the public page"): Best fit is the

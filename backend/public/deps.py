@@ -24,7 +24,7 @@ from public.pick_for_me import PublicPickForMeOut
 class PublicDeps:
     """What the public routes need beyond the session: two caches, one per app.
     `next_cache` holds /next's body, rebuilt only when its inputs change
-    (public_next_cache.py); `pick_cache` holds /pick-for-me's, on the same
+    (public/next_cache.py); `pick_cache` holds /pick-for-me's, on the same
     fingerprint."""
 
     next_cache: PublicNextCache[PublicNextOut] = dc_field(

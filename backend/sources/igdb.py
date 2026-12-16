@@ -47,7 +47,7 @@ TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 API_ROOT = "https://api.igdb.com/v4"
 IMAGE_ROOT = "https://images.igdb.com/igdb/image/upload"
 # IGDB's own game pages. A snapshot keeps a URL only under this prefix, and
-# What's next links only to one (public_outputs.py).
+# What's next links only to one (public/outputs.py).
 IGDB_URL_PREFIX = "https://www.igdb.com/"
 COVER_SIZE = "t_cover_big"
 THUMBNAIL_SIZE = "t_cover_small"

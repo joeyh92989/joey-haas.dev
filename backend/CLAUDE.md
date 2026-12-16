@@ -786,7 +786,7 @@ only while its item is public. Admin routes stay keyed by id.
   the previous pin and records an event in one transaction.
   **The public picks are live** (recommendation engine spec,
   `docs/planning/2026-11-09-recommendation-engine-design.md`):
-  `backend/public_picks.py` builds `tonight.picks` (three games),
+  `backend/public/picks.py` builds `tonight.picks` (three games),
   `tonight.read_next` (two comics) and `tonight.watch_next` (two movies),
   `LANE_SIZES`, as a pure function of public rows of every type with their
   play records, the "never" events dated before today's UTC midnight, and
@@ -817,7 +817,7 @@ only while its item is public. Admin routes stay keyed by id.
   picker's. Reasons are first person everywhere ("which I rated 9").
 - **Pick for me** (`/shelf/next#pick-for-me`, README → `GET
   /api/public/pick-for-me`) is `picker.public_pick_table` (pure, no model)
-  served by `public_pick_for_me.py` through a second `PublicNextCache` on
+  served by `public/pick_for_me.py` through a second `PublicNextCache` on
   `/next`'s key, so anything new it reads must have a
   revision trigger (see the cache section below). All 88 size and mood combinations are precomputed; the
   band only looks one up. It publishes `score` and `terms` and nothing else
@@ -846,7 +846,7 @@ only while its item is public. Admin routes stay keyed by id.
   `/api/public/comics`, Out this week and `comics_this_week` on
   `/api/public/next` only when its row is public
   (owned and published, or a Want). Following alone is private, and so is
-  every skip: `public_comics.py` never emits `issues_skipped`, a price or a
+  every skip: `public/comics.py` never emits `issues_skipped`, a price or a
   store. **A run is drawn one way everywhere** (comic series display
   spec, `docs/planning/2026-11-11-comic-series-display-design.md`): the
   pure `lib/comicRun.js` derives per-issue state (held = a single or in an
@@ -1445,7 +1445,7 @@ only while its item is public. Admin routes stay keyed by id.
   `/shelf/next` paints `/snapshot/next.json` when present; `fetch-snapshot`
   writes it as an optional snapshot.
 - **`/api/public/next` is cached on a revision counter** (#1008,
-  `backend/public_next_cache.py`, one entry per app; Pick for me has its own
+  `backend/public/next_cache.py`, one entry per app; Pick for me has its own
   instance on the same key); admin routes are not, and the store list stays
   live. The key is `(UTC day, public_revision.rev)`, so a cache hit is one
   primary-key read. `rev` is bumped by triggers (migration 0043, and the same
@@ -1483,7 +1483,7 @@ only while its item is public. Admin routes stay keyed by id.
 
 `shelf_lists` / `shelf_list_entries` (position unique per list, note <= 200) and `items.take`
 (<= 200, trimmed, empty clears). Admin: `shelf/lists.py` under `/api/lists` (CRUD; `PUT
-/{id}/entries` replaces the whole ordered set in one transaction). Public: `public_lists.py`,
+/{id}/entries` replaces the whole ordered set in one transaction). Public: `public/lists.py`,
 `GET /api/public/lists[/{slug}]`; only public lists and public items, positions renumbered 1..N
 over what is shown, and the entry note is published as `entry_note` (smoke's `PRIVATE_KEYS`
 matches `note`). `PublicItemOut` gains `take`; the detail gains `lists`. No server cache.

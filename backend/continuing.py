@@ -1,6 +1,6 @@
 """The Continue card: the game being played, as Tonight leads with it.
 
-One builder for two readers. `/api/public/next` (public_outputs.py) calls it
+One builder for two readers. `/api/public/next` (public/outputs.py) calls it
 over the public active games, and the admin read on the picker router
 (shelf/picker_routes.py) over every owned active game, so the hours, the session
 count, "last played" and the stale flag are computed in one place and the

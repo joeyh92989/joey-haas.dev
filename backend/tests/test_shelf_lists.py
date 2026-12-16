@@ -1,5 +1,5 @@
 """Shelf lists: the admin routes (shelf_lists.py), the public reads
-(public_lists.py) and the item take (migration 0036)."""
+(public/lists.py) and the item take (migration 0036)."""
 
 import re
 import uuid
@@ -385,7 +385,6 @@ async def test_description_and_entries_are_capped(sessionmaker_for_test):
 async def test_empty_public_list_skips_the_run_and_played_queries(
     sessionmaker_for_test, monkeypatch
 ):
-
     calls = []
 
     async def _boom(*args, **kwargs):
