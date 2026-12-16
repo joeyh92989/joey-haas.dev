@@ -132,7 +132,7 @@ class SubmissionsDeps:
     session secret (the token signer and the daily salt), the clock, and the
     per-app state: the daily cap, the signer and the recent request ids."""
 
-    secret: str
+    secret: str = field(repr=False)
     now: Clock = _utc_now
     cap: DailyCap = field(
         default_factory=lambda: DailyCap(limit=DAILY_PER_IP, total=DAILY_TOTAL)
@@ -141,7 +141,7 @@ class SubmissionsDeps:
     # once its address is capped. Bounded; the table's unique index stays the
     # truth after a restart or an eviction.
     recent: OrderedDict[uuid.UUID, None] = field(default_factory=OrderedDict)
-    signer: _Signer = field(init=False)
+    signer: _Signer = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         self.signer = _Signer(self.secret, self.now)
@@ -232,9 +232,10 @@ async def submit(
     # Turned away in memory: a flood past the cap costs no connection.
     if deps.cap.exhausted(ip_hash, day):
         return JSONResponse({"detail": "limit"}, status_code=429)
+    factory = get_session_factory(request)
     taken = False
     try:
-        async with get_session_factory(request)() as session:
+        async with factory() as session:
             known = await session.scalar(
                 select(PublicSubmission.id).where(
                     PublicSubmission.request_id == request_id

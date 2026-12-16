@@ -123,7 +123,7 @@ class AnalyticsDeps:
     admin and public reads share, the beacon's daily cap and the rollup's
     lock."""
 
-    secret: str
+    secret: str = field(repr=False)
     now: Clock = _utc_now
     cache: SummaryCache = field(default_factory=SummaryCache)
     track_cap: DailyCap = field(default_factory=DailyCap)
@@ -310,8 +310,9 @@ async def track(request: Request, deps: AnalyticsDeps = Depends(get_deps)) -> Re
         device=event.device,
         visitor_hash=visitor_hash(salt, ip, user_agent),
     )
+    factory = get_session_factory(request)
     try:
-        async with get_session_factory(request)() as session:
+        async with factory() as session:
             session.add(row)
             await session.commit()
     except Exception as error:

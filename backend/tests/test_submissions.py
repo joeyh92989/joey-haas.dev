@@ -720,3 +720,21 @@ async def test_caps_are_per_app_instance(sessionmaker_for_test):
         token = await fresh_token(two, clock)
         assert (await send(two, payload(token))).status_code == 202
     assert await count(sessionmaker_for_test) == 6
+
+
+async def test_a_deps_repr_does_not_show_the_secret():
+    assert "s3cr3t-value" not in repr(SubmissionsDeps(secret="s3cr3t-value"))
+    assert "s3cr3t-value" not in repr(AnalyticsDeps(secret="s3cr3t-value"))
+
+
+async def test_an_app_without_a_session_factory_raises_rather_than_503():
+    clock = Clock()
+    app = FastAPI()
+    install_submissions(app, SubmissionsDeps(SECRET, now=clock))
+    add_origin_check(app, [SITE])
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        token = await fresh_token(client, clock)
+        with pytest.raises(RuntimeError):
+            await send(client, payload(token))
