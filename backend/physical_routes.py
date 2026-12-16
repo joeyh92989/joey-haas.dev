@@ -626,6 +626,9 @@ def create_physical_router(
         key: str,
         body: IngestIn,
         _lock=Depends(exclusive),
+        # Unused, kept: dependencies resolve before the body is validated, so
+        # a database failure still answers 500 ahead of a 422 (test_job_token).
+        _session: AsyncSession = Depends(get_session),
     ) -> RunOut:
         """One Shopify store's walk, read on the nightly runner, recorded as
         that store's run exactly as a walk here would be (record_store).

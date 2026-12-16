@@ -98,6 +98,14 @@ guard message.
 - `/openapi.json` bytes and the 211-route fingerprint identical before and after; `compare_metadata` `[]`.
 - Backend suite, `test_migrations.py`, ruff and pyright in CI.
 
+CI fix (run 49707730131): `POST /api/physical/stores/{key}/ingest` answered 422, not 500, in
+`test_the_token_passes_the_gate_on_each_real_route`. Cause: the route lost its unused `Depends(get_session)`. FastAPI
+resolves dependencies before validating the body, so with no database the old route failed 500 first; without the
+dependency the empty test body was rejected 422. The OpenAPI was never different (an unused dependency adds no
+parameters), so the first hypothesis, a leaked factory parameter, was wrong. Fix: the dependency is back as `_session`,
+with a comment. Re-proof against `origin/main`: `/openapi.json` (348366 bytes) and the 211-route fingerprint
+byte-identical; `test_job_token.py` and `test_physical*.py` 802 passed; ruff and pyright clean.
+
 ## Review
 
 Opus whole-branch review: no Critical or Important findings. Minor findings fixed (the success snapshot in `guarded`
