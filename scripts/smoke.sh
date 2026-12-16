@@ -324,7 +324,7 @@ PRIVATE_KEYS='"(notes|note|owned_format|is_public|source_metadata|similar_games|
 
 # The play journal (migration 0007): the diary is public games only and
 # never the note; the journal itself is admin only. curl sends no Origin, so
-# the POST reaches the auth check rather than origin_check.py.
+# the POST reaches the auth check rather than core/middleware/origin_check.py.
 check_equals "GET /api/public/diary?year=2026" \
   "$(http_status "$API_URL/api/public/diary?year=2026")" "200"
 check_equals "GET /api/public/diary with a nonsense year is 422" \

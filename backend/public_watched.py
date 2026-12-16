@@ -13,8 +13,8 @@ hidden whatever its own flag says. A stopped watch (`minutes_in` set) is not
 so it has nothing to sit under.
 
 No server-side cache, but the route is behind the public Cache-Control
-(public_cache.py: 60 seconds plus stale-while-revalidate 300), so a title made
-private can stay visible for a few minutes.
+(core/middleware/public_cache.py: 60 seconds plus stale-while-revalidate 300),
+so a title made private can stay visible for a few minutes.
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
 """Analytics routes: the public beacon, the admin read and the nightly rollup.
 
 `POST /api/track` is unauthenticated and answers 204 to every request that
-origin_check lets through (a foreign Origin is a 403 before it runs), so a
-visitor's browser never sees an error and a caller learns nothing from it.
+core/middleware/origin_check.py lets through (a foreign Origin is a 403 before it
+runs), so a visitor's browser never sees an error and a caller learns nothing from it.
 The body is validated by analytics.normalise; the visitor is a daily-salted
 hash, and neither the IP nor the user agent is stored or logged.
 

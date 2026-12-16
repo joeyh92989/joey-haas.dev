@@ -12,8 +12,8 @@ sign in without Google, and three independent guards keep it out of production:
    cannot slip past guard 1.
 
 The route takes no input and signs in exactly the configured admin. It goes
-through origin_check like any other POST. scripts/smoke.sh asserts it answers
-404 on the deployed API.
+through core/middleware/origin_check.py like any other POST. scripts/smoke.sh
+asserts it answers 404 on the deployed API.
 """
 
 from __future__ import annotations

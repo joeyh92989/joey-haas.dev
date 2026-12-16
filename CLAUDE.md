@@ -72,7 +72,7 @@ before pushing.
 - API routes live under `/api/`. CORS allows exactly `FRONTEND_URL`
   (`config.allowed_origins`, applied in `backend/main.py`), plus the Vite
   dev origin only when `FRONTEND_URL` is itself localhost; the same list
-  gates foreign-origin writes (`origin_check.py`).
+  gates foreign-origin writes (`backend/core/middleware/origin_check.py`).
 - `frontend/changelog.md` is the public changelog, shown on `/stats`:
   `## YYYY-MM-DD` headings, one bullet per shipped change, newest first,
   markdown links where a change has a page. **A shipped feature adds its

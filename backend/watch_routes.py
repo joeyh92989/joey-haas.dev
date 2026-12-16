@@ -345,8 +345,8 @@ def create_watch_router(
         session: AsyncSession = Depends(get_session),
     ) -> TitleVisibilityOut:
         """Shows or hides a film on the public diary. The public read sits
-        behind the public Cache-Control (public_cache.py), so a change can take
-        a few minutes to reach visitors."""
+        behind the public Cache-Control (core/middleware/public_cache.py), so a
+        change can take a few minutes to reach visitors."""
         title = await session.get(WatchTitle, title_id)
         if title is None:
             raise HTTPException(status_code=404, detail="Not found")
