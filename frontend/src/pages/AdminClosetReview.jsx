@@ -1,5 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useOutletContext } from 'react-router'
+import { Link } from 'react-router'
 import { adminCopy } from '../content/adminCopy.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import ReviewDeck from '../components/ReviewDeck.jsx'
@@ -162,8 +164,7 @@ function DeckEmpty({ skipped, nextTurn, emptyRef, onShowSkipped }) {
  * one level).
  */
 export default function AdminClosetReview() {
-  const context = useOutletContext() ?? {}
-  const setClosetReview = context.setClosetReview
+  const queryClient = useQueryClient()
   const [review, setReview] = useState(null)
   const [error, setError] = useState(null)
   // A write that landed but whose fresh read failed: the page is behind.
@@ -187,7 +188,10 @@ export default function AdminClosetReview() {
 
   function take(body) {
     setReview(body)
-    setClosetReview?.(body.tiles.flagged)
+    // Only a figure the badge does not already show is worth a re-read.
+    const cached = queryClient.getQueryData(ADMIN_KEYS.closetCounts)
+    if (cached && cached.flagged !== body.tiles.flagged)
+      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.closetCounts })
   }
 
   useEffect(() => {

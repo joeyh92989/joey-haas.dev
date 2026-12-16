@@ -1,6 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ITEM_COVER_CELL } from '../components/adminPageClasses.js'
-import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { SHELF_BAR_SEARCH } from '../components/shelfClasses.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import {
@@ -256,7 +258,7 @@ export default function AdminCollection() {
   const [savedComic, setSavedComic] = useState(null)
   // A game just saved from the form: its title and id, for the link.
   const [savedItem, setSavedItem] = useState(null)
-  const { refreshItems } = useOutletContext() ?? {}
+  const queryClient = useQueryClient()
   const [bulkBusy, setBulkBusy] = useState(false)
   const [view, setView] = useState(() => {
     const stored = readShelfPref('shelf.admin.view', 'shelf')
@@ -413,7 +415,7 @@ export default function AdminCollection() {
       else setSavedItem({ title: body.title, id: created?.id ?? null })
       // Saving stays on until the shelf has the new row.
       await load()
-      refreshItems?.()
+      await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
     } catch {
       setError(ACTION_ERROR)
     } finally {

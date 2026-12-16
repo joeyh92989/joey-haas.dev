@@ -1,12 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import {
   Link,
   Outlet,
@@ -63,16 +56,10 @@ function intakeBadges(counts) {
  * page) and the pending submissions count. A read that fails shows no badge.
  * The layout reads no rows: Home and Jobs read the shelf rows themselves.
  *
- * Routed pages get the layout's outlet context plus five callbacks that
- * update or re-read the layout's own badges (they touch only the matching key,
- * so a page calling one from an effect does not retrigger itself):
- * `setClosetUntagged` and `setClosetReview`, which the Closet and Review
- * pages call with the figure they just read (the cached counts take it),
- * `refreshIntakeCounts`, which a sitting calls
- * after it changes what is left to check, `refreshItems`, which an add calls
- * so the shelf rows are read again where something shows them, and
- * `setSubmissionsPending`, which Submissions calls after each decision with
- * the pending figure it read (the cached count takes it).
+ * Routed pages get the layout's own outlet context (the site's, unchanged).
+ * A page that changes what a badge counts invalidates the matching key
+ * itself (`ADMIN_KEYS`, through `useQueryClient`), and the badge's read
+ * follows; the layout offers no callbacks for it.
  */
 export default function AdminLayout() {
   const context = useOutletContext()
@@ -195,57 +182,6 @@ export default function AdminLayout() {
     }
   }, [inAdd, signedIn, queryClient])
 
-  // The pages' callbacks: each re-reads only the layout's matching key (or,
-  // for the rows, the shelf rows where a page shows them).
-  /**
-   * A closet page read `value` of `field` and says so: the cached counts take
-   * it, so the badge follows at once with no second request. With no cached
-   * counts the layout's own read is in flight or pending, so there is nothing
-   * to update. A non-number (a bare call) re-reads the counts.
-   * @param {'flagged'|'untagged'} field
-   */
-  const closetCountsChanged = useCallback(
-    (field) => (value) => {
-      if (typeof value !== 'number') {
-        queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.closetCounts })
-        return
-      }
-      queryClient.setQueryData(ADMIN_KEYS.closetCounts, (old) =>
-        old ? { ...old, [field]: value } : old,
-      )
-    },
-    [queryClient],
-  )
-  const setClosetUntagged = useMemo(
-    () => closetCountsChanged('untagged'),
-    [closetCountsChanged],
-  )
-  const setClosetReview = useMemo(
-    () => closetCountsChanged('flagged'),
-    [closetCountsChanged],
-  )
-  const refreshItems = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items }),
-    [queryClient],
-  )
-  const refreshIntakeCounts = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts }),
-    [queryClient],
-  )
-  // Submissions passes the pending figure it just read: take it, no re-read.
-  const refreshSubmissions = useCallback(
-    (value) => {
-      if (typeof value === 'number') {
-        queryClient.setQueryData(ADMIN_KEYS.submissionsCount, {
-          pending: value,
-        })
-        return
-      }
-      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.submissionsCount })
-    },
-    [queryClient],
-  )
-
   async function signOut() {
     // Only claim to be signed out if the server actually cleared the session.
     // Flipping the UI on a failed request would leave a valid 30-day cookie
@@ -320,11 +256,6 @@ export default function AdminLayout() {
             <Outlet
               context={{
                 ...context,
-                setClosetUntagged,
-                setClosetReview,
-                refreshIntakeCounts,
-                refreshItems,
-                setSubmissionsPending: refreshSubmissions,
               }}
             />
           </Suspense>

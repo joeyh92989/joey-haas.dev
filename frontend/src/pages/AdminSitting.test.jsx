@@ -1,15 +1,11 @@
 import '@testing-library/jest-dom'
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { CountsProbe, serveCounts } from '../testing/countsProbe.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { axeViolations } from '../lib/axe.test-util.js'
 import { REFETCH_DEADLINE_MS } from '../lib/waits.js'
 import {
@@ -21,7 +17,7 @@ import {
 import AdminSitting from './AdminSitting.jsx'
 
 function renderSitting(id = 's1', area = 'collection') {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={[`/admin/${area}/add/${id}`]}>
       <Routes>
         <Route
@@ -291,6 +287,84 @@ describe('AdminSitting', () => {
     renderSitting()
     await screen.findByRole('radiogroup', { name: 'Which one is it?' })
     expect(screen.queryByText(/exact matches are a grid/)).toBeNull()
+  })
+
+  it('has the Add badge follow a photo removed from Shoot (#1080)', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({ sittings: [longbox({ step: 'shoot' })] })
+    let toCheck = 2
+    serveCounts({ '/api/intake/counts': () => ({ shelf: toCheck, closet: 0 }) })
+    renderWithAdminClient(
+      <MemoryRouter initialEntries={['/admin/collection/add/s1']}>
+        <Routes>
+          <Route
+            element={
+              <CountsProbe
+                queryKey={ADMIN_KEYS.intakeCounts}
+                pick={(body) => body.shelf}
+                label="Add badge"
+              />
+            }
+          >
+            <Route
+              path="/admin/collection/add/:sittingId"
+              element={<AdminSitting />}
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    const badge = await screen.findByLabelText('Add badge')
+    await waitFor(() => expect(badge).toHaveTextContent('2'))
+    await screen.findByRole('heading', { name: 'Shoot' })
+    toCheck = 0
+    await user.click(screen.getByRole('button', { name: 'Remove photo 1' }))
+    await waitFor(() => expect(badge).toHaveTextContent('0'))
+  })
+
+  it('has the Add badge follow a closet sitting that is committed (#1080)', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({
+      sittings: [{ id: 'c1', area: 'closet', kind: 'garment', label: 'Rack' }],
+    })
+    let waiting = 1
+    serveCounts({ '/api/intake/counts': () => ({ shelf: 0, closet: waiting }) })
+    renderWithAdminClient(
+      <MemoryRouter initialEntries={['/admin/closet/add/c1']}>
+        <Routes>
+          <Route
+            element={
+              <CountsProbe
+                queryKey={ADMIN_KEYS.intakeCounts}
+                pick={(body) => body.closet}
+                label="Add badge"
+              />
+            }
+          >
+            <Route
+              path="/admin/closet/add/:sittingId"
+              element={<AdminSitting />}
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+    const badge = await screen.findByLabelText('Add badge')
+    await waitFor(() => expect(badge).toHaveTextContent('1'))
+    await screen.findByRole('heading', { name: 'Shoot' })
+    await user.upload(
+      screen.getByLabelText('Choose files'),
+      new File(['jpeg'], 'shirt.jpg', { type: 'image/jpeg' }),
+    )
+    await user.click(
+      await screen.findByRole('button', { name: /Start checking/ }),
+    )
+    waiting = 0
+    await user.click(
+      await screen.findByRole('button', { name: 'Add 1 to the closet' }),
+    )
+    expect(await screen.findByRole('heading', { name: 'Done' })).toBeVisible()
+    await waitFor(() => expect(badge).toHaveTextContent('0'))
   })
 
   it('walks Shoot to Done by keyboard, saving each step', async () => {

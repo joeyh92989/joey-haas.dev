@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { ADMIN_KEYS } from '../../lib/adminQueries.js'
+import { CountsProbe, serveCounts } from '../../testing/countsProbe.jsx'
+import { renderWithAdminClient } from '../../testing/renderWithAdminClient.jsx'
 import { axeViolations } from '../../lib/axe.test-util.js'
 import { entry, fakeIntakeApi } from '../../lib/intake.test-util.js'
 import AddSection from './AddSection.jsx'
@@ -18,7 +21,7 @@ function Where() {
 
 function renderAt(area = 'shelf', onAdded = vi.fn()) {
   const home = area === 'closet' ? '/admin/closet' : '/admin/collection'
-  render(
+  renderWithAdminClient(
     <MemoryRouter initialEntries={[home]}>
       <Routes>
         <Route
@@ -34,6 +37,37 @@ function renderAt(area = 'shelf', onAdded = vi.fn()) {
     </MemoryRouter>,
   )
   return onAdded
+}
+
+/** AddSection under a stand-in badge reading one admin key (#1080). */
+function renderBadged(
+  area,
+  field,
+  queryKey = ADMIN_KEYS.intakeCounts,
+  pick = (body) => body[field],
+) {
+  const home = area === 'closet' ? '/admin/closet' : '/admin/collection'
+  return renderWithAdminClient(
+    <MemoryRouter initialEntries={[home]}>
+      <Routes>
+        <Route
+          element={
+            <CountsProbe queryKey={queryKey} pick={pick} label="Add badge" />
+          }
+        >
+          <Route
+            path={home}
+            element={
+              <AddSection area={area}>
+                <p>the grid</p>
+              </AddSection>
+            }
+          />
+          <Route path="*" element={<Where />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
 }
 
 const result = (kind, id, title, extra = {}) => ({
@@ -428,6 +462,76 @@ describe('AddSection on the shelf', () => {
     )
     expect(screen.queryByText(/Discard/)).not.toBeInTheDocument()
     expect(api.calls('DELETE', /sittings\/s1$/)).toHaveLength(1)
+  })
+
+  it('has the Add badge follow a discarded sitting (#1080)', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({
+      sittings: [
+        {
+          id: 's1',
+          area: 'shelf',
+          kind: 'comic',
+          label: 'Comic · Nov 11, 7:42 PM',
+          entries: [entry('e1', 'check')],
+        },
+      ],
+    })
+    let unfinished = 1
+    serveCounts({
+      '/api/intake/counts': () => ({ shelf: unfinished, closet: 0 }),
+    })
+    renderBadged('shelf', 'shelf')
+    const badge = await screen.findByLabelText('Add badge')
+    await waitFor(() => expect(badge).toHaveTextContent('1'))
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Discard Comic · Nov 11, 7:42 PM',
+      }),
+    )
+    unfinished = 0
+    await user.click(screen.getByRole('button', { name: 'Yes, discard' }))
+    await waitFor(() => expect(badge).toHaveTextContent('0'))
+  })
+
+  it('has the Add badge follow a sitting started from a file (#1080)', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi()
+    let unfinished = 0
+    serveCounts({
+      '/api/intake/counts': () => ({ shelf: 0, closet: unfinished }),
+    })
+    renderBadged('closet', 'closet')
+    const badge = await screen.findByLabelText('Add badge')
+    await waitFor(() => expect(badge).toHaveTextContent('0'))
+    await screen.findByRole('button', { name: 'Add from a file' })
+    unfinished = 1
+    await user.upload(
+      screen.getByLabelText('Seed file'),
+      new File(['a,b'], 'closet.csv', { type: 'text/csv' }),
+    )
+    await screen.findByTestId('where')
+    await waitFor(() => expect(badge).toHaveTextContent('1'))
+  })
+
+  it('has the shelf rows follow an add (#1080)', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({ search: () => SAGA })
+    const rows = [{ id: 'a' }]
+    serveCounts({ '/api/items': () => [...rows] })
+    renderBadged('shelf', 'shelf', ADMIN_KEYS.items, (body) => body.length)
+    const badge = await screen.findByLabelText('Add badge')
+    await waitFor(() => expect(badge).toHaveTextContent('1'))
+    await search(user)
+    await user.click(await screen.findByRole('button', { name: 'Add Saga' }))
+    rows.push({ id: 'b' })
+    await user.click(
+      within(screen.getByRole('complementary', { name: 'Saga' })).getByRole(
+        'button',
+        { name: 'Add to shelf' },
+      ),
+    )
+    await waitFor(() => expect(badge).toHaveTextContent('2'))
   })
 
   it('keeps the sitting on Keep it', async () => {

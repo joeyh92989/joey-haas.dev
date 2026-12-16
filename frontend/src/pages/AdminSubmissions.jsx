@@ -1,5 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useOutletContext } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import LoadState from '../components/LoadState.jsx'
@@ -71,11 +72,10 @@ function UndoToast({ toast, busy, undoRef, onUndo, onDismiss }) {
  * from `GET /api/submissions` (pending first). Approve and Reject are one
  * POST each; the toast's Undo posts `pending`. Submitted text is a
  * stranger's: it is only ever rendered as text. The Site area's badge
- * follows each change through `setSubmissionsPending`.
+ * follows each change: the page invalidates the pending count.
  */
 export default function AdminSubmissions() {
-  const context = useOutletContext() ?? {}
-  const setSubmissionsPending = context.setSubmissionsPending
+  const queryClient = useQueryClient()
   const [rows, setRows] = useState(null)
   const [error, setError] = useState(null)
   const [ended, setEnded] = useState(false)
@@ -121,18 +121,13 @@ export default function AdminSubmissions() {
   }, [focusAsk])
 
   // The badge counts from the server, not from this page's list, which is
-  // capped at 200 (the layout reads it once at sign-in). A failed read leaves the badge as it was.
-  const refreshBadge = useCallback(async () => {
-    try {
-      const response = await apiFetch('/api/submissions/count')
-      if (!response.ok) return
-      const body = await response.json()
-      if (typeof body?.pending === 'number')
-        setSubmissionsPending?.(body.pending)
-    } catch {
-      // Keep the last count.
-    }
-  }, [setSubmissionsPending])
+  // capped at 200 (the layout reads it once at sign-in), so a change has the
+  // count read again. A failed read leaves the badge as it was.
+  const refreshBadge = useCallback(
+    () =>
+      queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.submissionsCount }),
+    [queryClient],
+  )
 
   // The layout reads the count once at sign-in; read it again with the list.
   useEffect(() => {

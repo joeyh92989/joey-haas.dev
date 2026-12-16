@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import {
   Link,
   MemoryRouter,
+  Outlet,
   Route,
   Routes,
   useOutletContext,
@@ -10,7 +11,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminLayout from './AdminLayout.jsx'
 import { useQuery } from '@tanstack/react-query'
-import { ADMIN_KEYS, readJson, readQuery } from '../lib/adminQueries.js'
+import { readJson } from '../lib/adminQueries.js'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 
 vi.mock('../lib/useMediaQuery.js', () => ({ useMediaQuery: () => false }))
@@ -98,30 +99,28 @@ describe('AdminLayout session states', () => {
     expect(await screen.findByText('You are signed out.')).toBeInTheDocument()
   })
 
-  it('re-reads the rows a page shows when a page asks (#489)', async () => {
-    const fetch = stubApi({
-      items: [{ id: 'a', type: 'game', owned_format: 'physical' }],
-    })
-    function Asker() {
-      const { refreshItems } = useOutletContext()
-      useQuery(readQuery(ADMIN_KEYS.items))
-      return <button onClick={refreshItems}>again</button>
+  it('passes pages the site context unchanged, with no badge callbacks (#1080)', async () => {
+    stubApi()
+    const seen = []
+    function Reader() {
+      seen.push(useOutletContext())
+      return <p data-testid="page">page</p>
     }
+    const site = { signedIn: true, marker: 'site' }
     renderWithAdminClient(
       <MemoryRouter initialEntries={['/admin/shelf/games']}>
         <Routes>
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route path="shelf/games" element={<Asker />} />
+          <Route element={<Outlet context={site} />}>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route path="shelf/games" element={<Reader />} />
+            </Route>
           </Route>
         </Routes>
       </MemoryRouter>,
     )
-    const itemCalls = () =>
-      fetch.mock.calls.filter(([url]) => String(url).endsWith('/api/items'))
-    await screen.findByRole('button', { name: 'again' })
-    await waitFor(() => expect(itemCalls()).toHaveLength(1))
-    screen.getByRole('button', { name: 'again' }).click()
-    await waitFor(() => expect(itemCalls()).toHaveLength(2))
+    await screen.findByTestId('page')
+    expect(Object.keys(seen.at(-1)).sort()).toEqual(['marker', 'signedIn'])
+    expect(seen.at(-1)).toMatchObject(site)
   })
 
   it('renders the page inside the shell once signed in', async () => {

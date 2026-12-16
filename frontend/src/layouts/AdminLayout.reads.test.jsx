@@ -1,18 +1,10 @@
 import '@testing-library/jest-dom'
-import { useQuery } from '@tanstack/react-query'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import {
-  MemoryRouter,
-  Route,
-  Routes,
-  useNavigate,
-  useOutletContext,
-} from 'react-router'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Admin from '../pages/Admin.jsx'
 import AdminCloset from '../pages/AdminCloset.jsx'
 import AdminJobs from '../pages/AdminJobs.jsx'
-import { ADMIN_KEYS, readQuery } from '../lib/adminQueries.js'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import AdminLayout from './AdminLayout.jsx'
 
@@ -112,126 +104,6 @@ describe('AdminLayout reads per route (#1079)', () => {
     expect(counts['/api/items']).toBe(1)
     expect(counts['/api/closet/review']).toBeUndefined()
     expect(counts['/api/closet/garments']).toBeUndefined()
-  })
-
-  it('re-reads only its own key when a page calls a callback', async () => {
-    const counts = {}
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url) => {
-        const key = String(url).replace(/^https?:\/\/[^/]+/, '')
-        counts[key] = (counts[key] ?? 0) + 1
-        return answer(key)
-      }),
-    )
-    function Page() {
-      const context = useOutletContext()
-      useQuery(readQuery(ADMIN_KEYS.items))
-      return (
-        <>
-          <button onClick={context.refreshItems}>items</button>
-          <button onClick={context.refreshIntakeCounts}>intake</button>
-          <button onClick={context.setClosetReview}>closet</button>
-          <button onClick={context.setSubmissionsPending}>submissions</button>
-        </>
-      )
-    }
-    renderWithAdminClient(
-      <MemoryRouter initialEntries={['/admin/shelf/games']}>
-        <Routes>
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route path="shelf/games" element={<Page />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>,
-    )
-    const button = async (name) =>
-      fireEvent.click(await screen.findByRole('button', { name }))
-    const settled = async (path, count) =>
-      waitFor(() => expect(counts[path]).toBe(count))
-    await settled('/api/items', 1)
-    for (const path of COUNTS) await settled(path, 1)
-
-    await button('items')
-    await settled('/api/items', 2)
-    await button('intake')
-    await settled('/api/intake/counts', 2)
-    await button('closet')
-    await settled('/api/closet/counts', 2)
-    await button('submissions')
-    await settled('/api/submissions/count', 2)
-    // Each callback read its own key only.
-    expect(counts['/api/items']).toBe(2)
-    expect(counts['/api/intake/counts']).toBe(2)
-    expect(counts['/api/closet/counts']).toBe(2)
-    expect(counts['/api/submissions/count']).toBe(2)
-  })
-  /** Renders the layout with stub pages that call the layout's callbacks. */
-  function renderCallbackPages(path, counts) {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url) => {
-        const key = String(url)
-          .replace(/^https?:\/\/[^/]+/, '')
-          .split('?')[0]
-        counts[key] = (counts[key] ?? 0) + 1
-        return answer(key)
-      }),
-    )
-    function Page() {
-      const context = useOutletContext()
-      return (
-        <>
-          <button onClick={() => context.setSubmissionsPending(5)}>
-            decide
-          </button>
-          <button onClick={() => context.setClosetReview(7)}>review</button>
-          <button onClick={() => context.setClosetUntagged(4)}>untag</button>
-        </>
-      )
-    }
-    return renderWithAdminClient(
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route path="analytics" element={<Page />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>,
-    )
-  }
-
-  it('takes the submissions figure a page passes, with no second read', async () => {
-    const counts = {}
-    renderCallbackPages('/admin/analytics', counts)
-    const pages = await screen.findByRole('navigation', {
-      name: 'Site & jobs pages',
-    })
-    await waitFor(() =>
-      within(pages).getByRole('link', { name: 'Submissions, 1 to review' }),
-    )
-    fireEvent.click(await screen.findByRole('button', { name: 'decide' }))
-    await waitFor(() =>
-      within(pages).getByRole('link', { name: 'Submissions, 5 to review' }),
-    )
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(counts['/api/submissions/count']).toBe(1)
-  })
-
-  it('has the Closet badge follow a Review decision with no extra read', async () => {
-    const counts = {}
-    renderCallbackPages('/admin/analytics', counts)
-    const areas = await screen.findByRole('navigation', { name: 'Areas' })
-    await waitFor(() =>
-      within(areas).getByRole('link', { name: 'Closet, 2 to review' }),
-    )
-    fireEvent.click(await screen.findByRole('button', { name: 'review' }))
-    await waitFor(() =>
-      within(areas).getByRole('link', { name: 'Closet, 7 to review' }),
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'untag' }))
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    expect(counts['/api/closet/counts']).toBe(1)
   })
 
   describe('returning to a page', () => {

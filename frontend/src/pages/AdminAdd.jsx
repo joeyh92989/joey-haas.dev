@@ -1,5 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate, useOutletContext } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import KindTile from '../components/intake/KindTile.jsx'
 import UnfinishedList from '../components/intake/UnfinishedList.jsx'
@@ -25,7 +27,7 @@ import { INTAKE_KINDS } from '../components/intakeClasses.js'
 export default function AdminAdd() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const context = useOutletContext() ?? {}
+  const queryClient = useQueryClient()
   const area = areaOfPath(pathname)
   const [kinds, setKinds] = useState(null)
   const [sittings, setSittings] = useState(null)
@@ -86,7 +88,7 @@ export default function AdminAdd() {
         return
       }
       setSittings((old) => old.filter((s) => s.id !== sitting.id))
-      context.refreshIntakeCounts?.()
+      await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
     } catch {
       setError('The server did not answer; try again.')
     }
