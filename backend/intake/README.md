@@ -239,7 +239,7 @@ and the entries read from them or typed in.
   `photos_waiting`. **Comics merge, never drop:** a comic is one row per
   series, so every comic entry (written or owned) resolving to one
   `(external_source, external_id)` joins its `issues_owned` through
-  `comics.union`, the one range parser; other fields follow the first
+  `comics.domain.union`, the one range parser; other fields follow the first
   written entry. A series not yet an item is one new row (`added` 1). A
   series already in `items` gains the sitting's issues through
   `comics.routes.got_issues`, Got it's own rule (union, never lowered; a
@@ -251,7 +251,7 @@ and the entries read from them or typed in.
   to) are volumes, written by the same code as a photographed book
   (`volume_plan.typed_plans`, `commit._write_volumes`): one `vol-<n>` volume
   per book (owned, unread, `edited`; kind mapped by
-  `comics.volume_kind_from_edition`, the typed text kept in `kind_raw`), with
+  `comics.domain.volume_kind_from_edition`, the typed text kept in `kind_raw`), with
   one `typed` collects row linked to the title and the range. They count only
   on a trades or omnibus row of an entry that is not itself a photographed
   book (a photographed book's one volume wins; `books` on it is ignored), so a

@@ -1,6 +1,6 @@
 ---
 type: design
-status: active
+status: done
 issue: 1106
 epic: 988
 kind: refactor
@@ -23,7 +23,11 @@ Story 8 of 22 in [the packaging spike](2026-12-14-backend-packaging-spike-findin
 | `comic_metron.py` | `comics/metron.py` |
 | `ComicIssue`, `ComicVolume`, `ComicVolumeCollect` in `models.py` | `comics/models.py`, re-exported `X as X` from `models.py` |
 
-`comics/__init__.py` holds a docstring only. Each module moves with `backend/scripts/move_module.py` (story 1's codemod), which also rewrites the purity guard (`PURE_MODULES`, `TOP_LEVEL`) and pyright's `strict` list. The three ORM classes move by hand; `models.py` stays the facade Alembic uses, so table registration order and DDL stay the same.
+`comics/__init__.py` holds a docstring only. Each module moves with `backend/scripts/move_module.py` (story 1's codemod), which also rewrites the purity guard (`PURE_MODULES`, `TOP_LEVEL`) and pyright's `strict` list. The three ORM classes move by hand; `models.py` stays the facade Alembic uses, so DDL is unchanged. Registration order in `Base.metadata.tables` shifts (the comic tables now register first); that is harmless, since `sorted_tables` is topological and Alembic ignores order. Logger names become `comics.routes`, `comics.issues`, `comics.metron`; two Pydantic docstrings in `comics/schemas.py` keep their old names on purpose, as they feed the OpenAPI text.
+
+## Review
+
+Opus whole-branch review: no Critical or Important findings; four Minor, addressed above or noted.
 
 ## Proof (behaviour identical)
 
