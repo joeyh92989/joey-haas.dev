@@ -1,7 +1,8 @@
 ---
 type: plan
-status: active
+status: done
 issue: 1081
+pr: 1
 epic: 962
 kind: refactor
 mode: auto
@@ -52,3 +53,32 @@ Admin query chunk gzip (the `check-entry-chunk` guard), before: 9,490 (budget 12
 ## Out of scope
 
 The other Frontend arch stories (#1082 and later), backend.
+
+## Result
+
+Reads of `GET /api/closet/garments` (probe `closetGarmentsReads.test.jsx`):
+
+| Case | Before | After |
+|---|---|---|
+| Closet alone | 1 | 1 |
+| Today / Profile alone (read only on match sheet / save) | 0 | 0 |
+| Garment alone | 0 (per-piece read) | 1 (shared list) |
+| GarmentCheck alone | 1 | 1 |
+| Walk Closet, Garment, Closet, Today, Profile | 2 | 1 |
+| Same walk with a Profile save | n/a | 2 (one re-read after the write) |
+| Walk with a delete in Garment | n/a | 2 (one re-read after the write) |
+
+`AdminGarment` reads its piece from the shared list (the list and `GET /garments/{id}` share `garment_out`).
+`ADMIN_KEYS.closetGarments` has `staleTime` 30 s once every writer invalidates it. The review found one
+writer the spike's inventory missed (`/api/closet/feedback`, which feeds `temperature_flags`); it is wired
+and added to the inventory.
+
+Admin query chunk (guard figure, gzip): 9,490 before, 9,555 after (budget 12,288).
+
+## Review record
+
+Opus whole-branch review: no Critical. Important (feedback writer missing, `AdminCloset` and `ShootStep`
+skipping the invalidation after unmount) fixed by Sonnet implementers; Opus re-reviews found one more
+Important (`ShootStep` early return), fixed and checked. Gemini second opinion: not run (weekly budget
+about 7%; admin UI). Not done: `AdminGarment` and `GarmentCheck` local overrides do not yield to newer
+list data (minor).
