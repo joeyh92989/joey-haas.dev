@@ -16,14 +16,37 @@
 # "Could not get lock" (seen on the first CI run of this script, exit 100). So
 # before each retry the stale apt-get is killed and waited for.
 #
+# Retrying cannot fix a bad apt source. The runner image can list
+# packages.microsoft.com, which sometimes answers 403 ("no longer signed"); that
+# fails `apt-get update`, which `--with-deps` runs, and so fails every attempt.
+# Chromium needs nothing from that mirror, so before the first attempt any apt
+# source file that mentions it is renamed with a `.disabled-by-install-chromium`
+# suffix (apt ignores unknown extensions). Nothing to do when the directory or a
+# matching file is absent (laptops, other runners); a failed rename only warns.
+#
 # Env: INSTALL_TIMEOUT (seconds per capped attempt, default 75), INSTALL_TRIES
 # (attempts in all, default 3), SUDO (default `sudo`; used to kill a stale
-# apt-get and to run `dpkg --configure -a` in case the kill landed mid-install).
+# apt-get, to run `dpkg --configure -a` in case the kill landed mid-install, and
+# to move apt sources aside), APT_SOURCES_DIR (default /etc/apt/sources.list.d;
+# overridable for tests).
 set -u
 
 TIMEOUT="${INSTALL_TIMEOUT:-75}"
 TRIES="${INSTALL_TRIES:-3}"
 SUDO="${SUDO:-sudo}"
+APT_SOURCES_DIR="${APT_SOURCES_DIR:-/etc/apt/sources.list.d}"
+
+if [ -d "$APT_SOURCES_DIR" ]; then
+  for f in "$APT_SOURCES_DIR"/*.list "$APT_SOURCES_DIR"/*.sources; do
+    [ -f "$f" ] || continue
+    grep -q 'packages\.microsoft\.com' "$f" 2>/dev/null || continue
+    if $SUDO mv "$f" "$f.disabled-by-install-chromium"; then
+      echo "Moved aside apt source $f: not needed for Chromium; the runner's Microsoft mirror can answer 403 and fail apt-get update" >&2
+    else
+      echo "Warning: could not move aside apt source $f; continuing." >&2
+    fi
+  done
+fi
 
 attempt=1
 while :; do

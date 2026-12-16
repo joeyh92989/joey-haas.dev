@@ -154,6 +154,12 @@ run's wait. The Chromium download itself is 4 s, so caching `ms-playwright` woul
 not help. The slow part happens before anything is installed, so killing it and
 retrying is safe.
 
+The runner image can also list `packages.microsoft.com` as an apt source, which
+sometimes answers 403 ("no longer signed", #1172). `apt-get update` (run by
+`--with-deps`) fails on any bad source, and a retry hits the same 403, so the
+script first renames any source file under `/etc/apt/sources.list.d` that
+mentions that host. Chromium does not need it.
+
 ### Usage
 
 ```
@@ -163,10 +169,14 @@ INSTALL_TIMEOUT=60 INSTALL_TRIES=4 ../scripts/install-chromium.sh
 
 `INSTALL_TIMEOUT` (default 75 s) caps each attempt but the last; `INSTALL_TRIES`
 (default 3) is the number of attempts; `SUDO` (default `sudo`) runs
-`pkill -x apt-get` (and waits for it) plus `dpkg --configure -a` between attempts. The kill matters: `timeout` stops Playwright but not the root `apt-get` it started, which keeps the dpkg lock and made a plain retry fail with exit 100.
+`pkill -x apt-get` (and waits for it) plus `dpkg --configure -a` between attempts (and to move the Microsoft apt sources aside once, up front; `APT_SOURCES_DIR`, default `/etc/apt/sources.list.d`, overrides the directory). The kill matters: `timeout` stops Playwright but not the root `apt-get` it started, which keeps the dpkg lock and made a plain retry fail with exit 100.
 
 ### Gotchas
 
 - Needs GNU `timeout` (on the Ubuntu runner; not on macOS, where the test uses a
   perl stand-in). It is a CI script, not for a laptop.
 - The last attempt has no cap, so a real failure shows its own output.
+- Apt sources that mention `packages.microsoft.com` (`*.list`, `*.sources`) are
+  renamed to `<name>.disabled-by-install-chromium`, with a message on stderr. It
+  is a no-op where the directory or a match is absent, and a failed rename only
+  warns. The rename persists on the runner, which is thrown away after the job.

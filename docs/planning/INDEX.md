@@ -39,6 +39,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-16 | [CI: Install Chromium survives a 403 from the Microsoft apt source](2026-12-16-ci-apt-403-design.md) | design | done | #1172 | #366 |
 | 2026-12-15 | [3D shelf phone e2e: "no case answered a tap" (#1149)](2026-12-15-3d-tap-flake-design.md) | design | done | #1149 | #366 |
 | 2026-12-15 | [Admin pages without a trailing slash are not noindex (#1163)](2026-12-15-admin-noindex-design.md) | design | done | #1163 | #366 |
 | 2026-11-23 | [Backlog batch 3: admin Jobs in one place, with purpose and run times](2026-11-23-backlog-admin-jobs-design.md) | design | done | #488, #492 | #366 |
