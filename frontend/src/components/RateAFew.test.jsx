@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import RateAFew from './RateAFew.jsx'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
+import { watchRecsInvalidation } from '../testing/watchRecsInvalidation.js'
 
 function game(id, fields = {}) {
   return {
@@ -260,6 +261,16 @@ describe('RateAFew keeps the shared items read fresh (#1082)', () => {
     stubSaves()
     const { client } = renderWithAdminClient(<RateAFew items={[game('a')]} />)
     const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a saved rating invalidates the recommendation reads too', async () => {
+    stubSaves()
+    const { client } = renderWithAdminClient(<RateAFew items={[game('a')]} />)
+    const watch = watchRecsInvalidation(client)
     await userEvent.click(
       within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
     )

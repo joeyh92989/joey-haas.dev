@@ -362,7 +362,8 @@ describe('AdminDiscover', () => {
   })
 
   it('after a rating, updates the note but never revives an answered pick', async () => {
-    let release
+    // The rating re-reads the note and invalidates the list: both are held.
+    const held = []
     let reads = 0
     stubApi({
       'GET /api/recommendations': () => {
@@ -373,10 +374,11 @@ describe('AdminDiscover', () => {
             status: 200,
             json: async () => ({ ...DISCOVER, personalised: false }),
           }
-        // The re-read after the rating: held until the answer is in.
+        // The re-reads after the rating: held until the answer is in.
         return new Promise((resolve) => {
-          release = () =>
-            resolve({ ok: true, status: 200, json: async () => DISCOVER })
+          held.push(() =>
+            resolve({ ok: true, status: 200, json: async () => DISCOVER }),
+          )
         })
       },
       'GET /api/items': () => ({
@@ -412,9 +414,9 @@ describe('AdminDiscover', () => {
         screen.getByRole('group', { name: 'Rating for Celeste' }),
       ).getByRole('radio', { name: 'Rate 9 out of 10' }),
     )
-    await waitFor(() => expect(release).toBeTypeOf('function'))
+    await waitFor(() => expect(held.length).toBeGreaterThan(0))
     await userEvent.click(screen.getByRole('button', { name: 'Want Pick a' }))
-    release()
+    held.forEach((release) => release())
     await waitFor(() =>
       expect(screen.queryByText(/Ranked by the community alone/)).toBeNull(),
     )

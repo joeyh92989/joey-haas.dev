@@ -19,7 +19,7 @@ the lists again (radar after `want`).
 | `setError`, `setMessage` | for the page's own words (inside `onResult` / `onAnswered`) |
 | `retry()` | read again after a failure |
 | `generate(body, onResult)` | POST generate; `onResult(parsedBody)` on success; reads the list again before busy clears, success or not |
-| `answer(row, action, onAnswered?)` | POST the answer; 409 is the suggestion's own answer and drops the card; other non-OK keeps it; success drops it and calls `onAnswered(row, action)`; `own`/`want` (never `dismiss`, 409 or non-OK) also invalidate the shared items read (`refreshItems`), a lost reply included, awaited before busy clears |
+| `answer(row, action, onAnswered?)` | POST the answer; 409 is the suggestion's own answer and drops the card; other non-OK keeps it; success drops it and calls `onAnswered(row, action)`; `own`/`want` (never `dismiss`, 409 or non-OK) also invalidate the shared items read (`refreshItems`), a lost reply included, awaited before busy clears. The two list reads keep a 30 s `staleTime` (`adminQueries.js`): their rows are invalidated by every writer of recommendations, while derived fields (`personalised` from items, radar `catalogue.stores_at` from catalogue source refreshes) may lag up to 30 s, except RateAFew, which invalidates. The writers outside this hook invalidate through `refreshRecs` (`lib/refreshRecs.js`): the store list's answers and `useJobRun` for a `/api/recommendations/` job; this hook re-reads its own list as before |
 | `refreshPersonalised()` | discover: re-reads only the `personalised` flag |
 
 ## Play next (#1095)

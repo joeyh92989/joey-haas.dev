@@ -166,17 +166,25 @@ export const ADMIN_KEYS = {
 }
 
 /**
- * How long a key's data counts as fresh, by key path. A key is listed only
- * once every writer of it invalidates it, so a fresh read can never be older
- * than the app's own last write; the others stay at the client's 0. Items
+ * How long a key's data counts as fresh, by key path; the others stay at the
+ * client's 0. The two recommendation list keys' rows are invalidated by every
+ * writer of recommendations; derived fields (`personalised` from items, radar
+ * `catalogue.stores_at` from catalogue source refreshes) may lag up to 30 s,
+ * except RateAFew, which invalidates. Items
  * (#1082) joined once the shelf pages, the item and comic pages and the
- * other admin writers all invalidated it.
+ * other admin writers all invalidated it. The two recommendation lists
+ * (#1207) joined once the store list's answers and the radar run
+ * invalidated them (`refreshRecs`); `recsWatching` stays 0 (`want` answers
+ * rewrite it in more places) and so does `finishedGames` (it shares the
+ * items prefix but not its key).
  *
  * @type {Record<string, number>}
  */
 const STALE_MS = {
   '/api/closet/garments': 30_000,
   '/api/items': 30_000,
+  '/api/recommendations?kind=discover': 30_000,
+  '/api/recommendations?kind=radar': 30_000,
 }
 
 /**

@@ -95,16 +95,22 @@ describe('readCached', () => {
     expect(readQuery(ADMIN_KEYS.closetReview).staleTime).toBeUndefined()
   })
 
+  it('gives the two recommendation lists a 30 s staleTime, not watching or finished games', () => {
+    expect(readQuery(ADMIN_KEYS.recsDiscover).staleTime).toBe(30_000)
+    expect(readQuery(ADMIN_KEYS.recsRadar).staleTime).toBe(30_000)
+    expect(readQuery(ADMIN_KEYS.recsWatching).staleTime).toBeUndefined()
+    expect(readQuery(ADMIN_KEYS.finishedGames).staleTime).toBeUndefined()
+  })
+
   it.each([
     ['recsDiscover', '/api/recommendations?kind=discover'],
     ['recsRadar', '/api/recommendations?kind=radar'],
     ['recsWatching', '/api/recommendations/watching'],
     ['finishedGames', '/api/items?type=game&status=finished'],
-  ])('reads the %s key at %s with staleTime 0', async (name, path) => {
+  ])('reads the %s key at %s', async (name, path) => {
     const fetch = stubFetch(ok([]))
     const client = createAdminQueryClient()
     expect(ADMIN_KEYS[name][0]).toBe(path)
-    expect(readQuery(ADMIN_KEYS[name]).staleTime).toBeUndefined()
     await readCached(client, ADMIN_KEYS[name])
     expect(String(fetch.mock.calls[0][0])).toBe(path)
   })

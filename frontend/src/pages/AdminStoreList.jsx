@@ -7,6 +7,7 @@ import {
 import { Link, useOutletContext } from 'react-router'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import { refreshItems } from '../lib/refreshItems.js'
+import { refreshRecs } from '../lib/refreshRecs.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import NextRow from '../components/NextRow.jsx'
 import { spine } from '../content/spine.js'
@@ -106,7 +107,7 @@ function focusAfter(button) {
  */
 export default function AdminStoreList() {
   // Captured while mounted: a write that ends after the page is gone still
-  // marks the shared items read stale.
+  // marks the shared items and recommendation reads stale.
   const queryClient = useQueryClient()
   const { signedIn = false } = useOutletContext() ?? {}
   const [state, setState] = useState('loading')
@@ -161,6 +162,20 @@ export default function AdminStoreList() {
     })
   }
 
+  /**
+   * Reads again what an answer that reached the server changed: always the
+   * recommendation reads (a dismissal changes the row too), and the shared
+   * items read when the answer put a game on the shelf or the list.
+   */
+  function refreshAfter(action) {
+    return Promise.all([
+      refreshRecs(queryClient),
+      // Own adds an item to the shelf and want files one as wanted; a
+      // dismissal touches no item.
+      action !== 'dismiss' ? refreshItems(queryClient) : undefined,
+    ])
+  }
+
   /** Answers a suggestion: `action` is 'own', 'want' or 'dismiss'. */
   async function answer(entry, action, button) {
     setFocusTarget(focusAfter(button))
@@ -178,6 +193,8 @@ export default function AdminStoreList() {
           conflictFallback: 'already answered',
         })
         setError(`${entry.title}: ${why}`)
+        // A 409 may mean the row was answered elsewhere; read the lists again.
+        await refreshRecs(queryClient)
         return
       }
       if (!response.ok) {
@@ -185,15 +202,13 @@ export default function AdminStoreList() {
         setError(await errorMessage(response))
         return
       }
-      // Own adds an item to the shelf and want files one as wanted; a
-      // dismissal touches no item.
-      if (action !== 'dismiss') await refreshItems(queryClient)
+      await refreshAfter(action)
       setMessage(copy.answered[action](entry.title))
     } catch {
       show(entry.id, true)
       setError(ACTION_ERROR)
       // The reply may have been lost after the write: read the truth.
-      if (action !== 'dismiss') await refreshItems(queryClient)
+      await refreshAfter(action)
     }
   }
 
