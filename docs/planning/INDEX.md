@@ -195,6 +195,7 @@
 |---|---|---|---|---|---|
 | 2026-12-17 | [Decompose AdminCatalogue (#1096, epic #962, #992)](2026-12-17-decompose-admin-catalogue-design.md) | design | done | #1096 | #962 |
 | 2026-12-17 | [Decompose AdminComic (#1094, epic #962, #992)](2026-12-17-decompose-admin-comic-design.md) | design | done | #1094 | #962 |
+| 2026-12-17 | [Decompose AdminComicVolume (#1097, epic #962, #992)](2026-12-17-decompose-admin-comic-volume-design.md) | design | done | #1097 | #962 |
 | 2026-12-17 | [Decompose AdminItem (#1089, epic #962, #992)](2026-12-17-decompose-admin-item-design.md) | design | done | #1089 | #962 |
 | 2026-12-17 | [Decompose AdminClosetToday (#1087, epic #962, #992)](2026-12-17-decompose-closet-today-design.md) | design | done | #1087 | #962 |
 | 2026-12-17 | [Decompose AdminClosetWeek (#1088, epic #962, #992)](2026-12-17-decompose-closet-week-design.md) | design | done | #1088 | #962 |
