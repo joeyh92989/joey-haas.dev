@@ -5,7 +5,7 @@ Admin-only pieces of the Closet Today page (`pages/AdminClosetToday.jsx` is the 
 | File | What it is |
 |---|---|
 | `useClosetToday.js` | The page's state, refs, effects and handlers (load, re-plan, answers, wore, swap, match, save). Returns everything the render needs. |
-| `todayLib.js` | Pure helpers: `sourceOf`, `JSON_HEADERS`, `todayPath`, `inHamperNow`, `withWash`. |
+| `todayLib.js` | Small helpers: `sourceOf`, `JSON_HEADERS`, `todayPath`, `withWash`, and `inHamperNow`, which reads one garment. |
 | `OutfitCard.jsx` | The lead outfit: board, reason and actions. |
 | `AnswerControls.jsx` | `AnswerButtons` and `AnswerStatus`, a piece's answers and their status line with Undo. |
 | `OutfitAlt.jsx` | One alternative outfit with Wear this instead. |

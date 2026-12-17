@@ -34,7 +34,7 @@ flowchart LR
   H --> L[todayLib.js<br/>sourceOf, todayPath, inHamperNow, withWash]
 ```
 
-Files under `frontend/src/features/closet/admin/`: `useClosetToday.js`, `todayLib.js` (pure helpers),
+Files under `frontend/src/features/closet/admin/`: `useClosetToday.js`, `todayLib.js` (helpers),
 `OutfitCard.jsx`, `AnswerControls.jsx`, `OutfitAlt.jsx`, `MatchSheet.jsx`, plus a README. The route's lazy import in
 `App.jsx` still points at `pages/AdminClosetToday.jsx`, so the chunk name (`AdminClosetToday-<hash>`) is unchanged.
 Code is moved verbatim; only imports change (relative paths, `../lib` stays reachable from features).
@@ -43,7 +43,7 @@ Code is moved verbatim; only imports change (relative paths, `../lib` stays reac
 
 - One hook, not several: the handlers share `busyRef`, `answeringRef`, `statusRef`, `focusAfter` and the same
   `call()`; splitting them would need those threaded through, which is a behaviour risk in a pure move.
-- `todayLib.js` holds the pure helpers so the hook stays near 500 lines.
+- `todayLib.js` holds the helpers so the hook stays near 500 lines.
 - Existing `AdminClosetToday.test.jsx` (2,361 lines) and `closetGarmentsReads.test.jsx` already pin the page's
   behaviour, including fake-timer and after-unmount cases, so no new characterization suite is written; the gate is
   that they pass with at most import-path retargets (listed in the PR).
