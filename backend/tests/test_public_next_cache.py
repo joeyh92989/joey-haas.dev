@@ -37,7 +37,8 @@ from models import (
 from physical_sources.stores import STORES
 from public.next_cache import PublicNextCache, next_fingerprint
 from public.outputs import load_public_next
-from recommendations_routes import create_recommendations_router
+from recommendations_routes import RecommendationsDeps
+from recommendations_routes import install as install_recommendations
 from shelf import items_routes
 
 pytestmark = pytest.mark.asyncio
@@ -97,9 +98,8 @@ async def site_for(factory):
     install_public(app, factory)
     app.state.session_factory = factory
     items_routes.install(app, items_routes.ItemsDeps())
-    app.include_router(
-        create_recommendations_router(factory, {}, asyncio.Lock()),
-    )
+    app.state.catalogue_lock = asyncio.Lock()
+    install_recommendations(app, RecommendationsDeps(registry={}))
 
     @app.middleware("http")
     async def _sign_in(request, call_next):

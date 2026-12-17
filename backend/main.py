@@ -44,7 +44,8 @@ from physical_routes import create_physical_router
 from physical_sources.limits import REQUEST_TIMEOUT_SECONDS, USER_AGENT
 from public.deps import PublicDeps
 from public.routes import install as install_public
-from recommendations_routes import create_recommendations_router
+from recommendations_routes import RecommendationsDeps
+from recommendations_routes import install as install_recommendations
 from schema_check import verify_schema_is_current
 from shelf import items_routes, journal_routes, picker_routes
 from shelf import lists as shelf_lists
@@ -183,23 +184,22 @@ def physical_http_client() -> httpx2.AsyncClient:
 
 # One write lock for the catalogue: a store refresh and Radar's generate
 # never run at once.
-catalogue_lock = asyncio.Lock()
+app.state.catalogue_lock = asyncio.Lock()
 app.include_router(
     create_physical_router(
         session_factory,
         registry,
         physical_http_client,
         config.google_sheets_api_key,
-        lock=catalogue_lock,
+        lock=app.state.catalogue_lock,
     )
 )
-app.include_router(
-    create_recommendations_router(
-        session_factory,
-        registry,
-        catalogue_lock,
+install_recommendations(
+    app,
+    RecommendationsDeps(
+        registry=registry,
         provider_factory=lambda: build_provider(config, recorder),
-    )
+    ),
 )
 # The comics refreshes have their own lock: they write only comic rows.
 app.include_router(
