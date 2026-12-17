@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { RADAR } from '../components/adminPageClasses.js'
 import { Link, useOutletContext } from 'react-router'
 import EmptyState from '../components/EmptyState.jsx'
@@ -8,9 +8,7 @@ import RateAFew from '../components/RateAFew.jsx'
 import RecommendationCard, {
   DISCOVER_ACTIONS,
 } from '../components/RecommendationCard.jsx'
-import { apiFetch, errorMessage } from '../lib/api.js'
-import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
-import { ACTION_ERROR, LOAD_ERROR } from '../content/status.js'
+import { useAdminRecommendations } from '../features/recs/admin/useAdminRecommendations.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { chipBtn } from '../components/closetClasses.js'
 import {
@@ -43,31 +41,6 @@ const PLATFORMS = [
   [130, 'Switch'],
   [4, 'N64'],
 ]
-
-async function fetchDiscover() {
-  try {
-    return await withDeadline(
-      async (signal) => {
-        const [discover, items] = await Promise.all([
-          apiFetch('/api/recommendations?kind=discover', { signal }),
-          apiFetch('/api/items?type=game&status=finished', { signal }),
-        ])
-        if (discover.status === 401 || items.status === 401)
-          return { state: 'unauthorized' }
-        if (!discover.ok) return { state: 'error', error: LOAD_ERROR }
-        // Rate a few is an extra: the picks still show without it.
-        return {
-          state: 'ready',
-          discover: await discover.json(),
-          items: items.ok ? await items.json() : [],
-        }
-      },
-      { ms: READ_DEADLINE_MS },
-    )
-  } catch {
-    return { state: 'error', error: LOAD_ERROR }
-  }
-}
 
 /** How the current picks were ranked, in words. */
 export function rankingWords(discover) {
@@ -119,46 +92,28 @@ function Choice({ legend, name, options, value, onChange }) {
  */
 export default function AdminDiscover() {
   const { signedIn = false } = useOutletContext() ?? {}
-  const [state, setState] = useState('loading')
-  const [discover, setDiscover] = useState(null)
-  const [items, setItems] = useState([])
-  const [busy, setBusy] = useState(false)
+  // Signing in on another tab flips signedIn: start the reads over then.
+  return <DiscoverPage key={String(signedIn)} />
+}
+
+function DiscoverPage() {
+  const recs = useAdminRecommendations('discover')
+  const {
+    status: state,
+    data: discover,
+    extra: items,
+    busy,
+    error,
+    message,
+    setMessage,
+  } = recs
   const [popularity, setPopularity] = useState('balanced')
   const [released, setReleased] = useState('any')
   const [platforms, setPlatforms] = useState([])
   const [keyCards, setKeyCards] = useState(false)
-  const [message, setMessage] = useState(null)
   // Why this session's last generate found nothing: with no rows stored,
   // the list cannot say.
   const [emptyNote, setEmptyNote] = useState(null)
-  const [error, setError] = useState(null)
-  const [attempt, setAttempt] = useState(0)
-  // Generate reads the list again after it settles; a page that has gone
-  // reads nothing.
-  const mounted = useRef(true)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
-
-  const apply = useCallback((result) => {
-    setState(result.state)
-    if (result.discover) setDiscover(result.discover)
-    if (result.items) setItems(result.items)
-    if (result.error) setError(result.error)
-  }, [])
-
-  useEffect(() => {
-    let live = true
-    fetchDiscover().then((result) => {
-      if (live) apply(result)
-    })
-    return () => {
-      live = false
-    }
-  }, [apply, signedIn, attempt])
 
   function togglePlatform(id) {
     setPlatforms((current) =>
@@ -168,98 +123,27 @@ export default function AdminDiscover() {
     )
   }
 
-  async function generate() {
-    setBusy(true)
-    let failed = false
-    setError(null)
-    setMessage(null)
-    try {
-      const response = await apiFetch('/api/recommendations/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          kind: 'discover',
-          popularity,
-          window: released,
-          platforms: platforms.length ? platforms : null,
-          include_key_cards: keyCards,
-        }),
-      })
-      if (!response.ok) {
-        setError(await errorMessage(response))
-        failed = true
-        return
-      }
-      const result = await response.json()
-      setMessage(result.count === 1 ? '1 pick' : `${result.count} picks`)
-      setEmptyNote(result.count ? null : result.model_note)
-    } catch {
-      setError(ACTION_ERROR)
-      failed = true
-    } finally {
-      // Read the list before the buttons come back, so an answer pressed
-      // now is not undone by an older list arriving after it. A reload that
-      // fails after a failed generate must not replace its error.
-      if (mounted.current) {
-        const result = await fetchDiscover()
-        if (mounted.current && !(failed && result.state === 'error'))
-          apply(result)
-      }
-      setBusy(false)
-    }
+  function generate() {
+    return recs.generate(
+      {
+        kind: 'discover',
+        popularity,
+        window: released,
+        platforms: platforms.length ? platforms : null,
+        include_key_cards: keyCards,
+      },
+      (result) => {
+        setMessage(result.count === 1 ? '1 pick' : `${result.count} picks`)
+        setEmptyNote(result.count ? null : result.model_note)
+      },
+    )
   }
 
-  // After a rating, only the personalisation note is re-read: a list that
-  // arrives after an answer pressed meanwhile must not bring its card back.
-  async function refreshPersonalised() {
-    const result = await fetchDiscover()
-    if (result.discover)
-      setDiscover(
-        (current) =>
-          current && {
-            ...current,
-            personalised: result.discover.personalised,
-          },
-      )
-  }
-
-  function drop(row) {
-    setDiscover((current) => ({
-      ...current,
-      picks: current.picks.filter((entry) => entry.id !== row.id),
-    }))
-  }
-
-  async function answer(row, action) {
-    setBusy(true)
-    setError(null)
-    setMessage(null)
-    try {
-      const response = await apiFetch(
-        `/api/recommendations/${row.id}/${action}`,
-        { method: 'POST' },
-      )
-      if (response.status === 409) {
-        // The suggestion's own answer ("Already on your shelf"), not the lock.
-        const why = await errorMessage(response, {
-          conflictFallback: 'already answered',
-        })
-        setError(`${row.title}: ${why}`)
-        drop(row)
-        return
-      }
-      if (!response.ok) {
-        setError(await errorMessage(response))
-        return
-      }
-      drop(row)
+  function answer(row, action) {
+    return recs.answer(row, action, () => {
       if (action === 'want') setMessage(`Wanted ${row.title}`)
       if (action === 'own') setMessage(`Added ${row.title} to the collection`)
-    } catch {
-      setError(ACTION_ERROR)
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   if (state === 'unauthorized') {
@@ -355,17 +239,13 @@ export default function AdminDiscover() {
         loading={state === 'loading'}
         failed={state === 'error'}
         message={error ?? undefined}
-        onRetry={() => {
-          setState('loading')
-          setError(null)
-          setAttempt((n) => n + 1)
-        }}
+        onRetry={recs.retry}
       />
 
       <RateAFew
         items={items}
         onRated={() => {
-          void refreshPersonalised()
+          void recs.refreshPersonalised()
         }}
       />
 

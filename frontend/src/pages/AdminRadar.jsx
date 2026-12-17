@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { RADAR } from '../components/adminPageClasses.js'
 import { Link, useOutletContext } from 'react-router'
 import EmptyState from '../components/EmptyState.jsx'
@@ -7,11 +7,9 @@ import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import PosterCard from '../components/PosterCard.jsx'
 import PosterGrid from '../components/PosterGrid.jsx'
 import RecommendationCard from '../components/RecommendationCard.jsx'
-import { apiFetch, errorMessage } from '../lib/api.js'
-import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
+import { useAdminRecommendations } from '../features/recs/admin/useAdminRecommendations.js'
 import { dayWords, MONTH, releaseWords, utc } from '../lib/releaseWords.js'
 import { localToday } from '../lib/statusMoves.js'
-import { ACTION_ERROR, LOAD_ERROR } from '../content/status.js'
 import { adminCopy } from '../content/adminCopy.js'
 import {
   SHELF_CHECKBOX,
@@ -94,31 +92,6 @@ export function byMonth(rows, today) {
     ])
 }
 
-async function fetchRadar() {
-  try {
-    return await withDeadline(
-      async (signal) => {
-        const [radar, watching] = await Promise.all([
-          apiFetch('/api/recommendations?kind=radar', { signal }),
-          apiFetch('/api/recommendations/watching', { signal }),
-        ])
-        if (radar.status === 401 || watching.status === 401)
-          return { state: 'unauthorized' }
-        if (!radar.ok) return { state: 'error', error: LOAD_ERROR }
-        if (!watching.ok) return { state: 'error', error: LOAD_ERROR }
-        return {
-          state: 'ready',
-          radar: await radar.json(),
-          watching: await watching.json(),
-        }
-      },
-      { ms: READ_DEADLINE_MS },
-    )
-  } catch {
-    return { state: 'error', error: LOAD_ERROR }
-  }
-}
-
 /** A wanted game's open pre-order, under its poster. */
 function WantNote({ preorder }) {
   if (!preorder) return null
@@ -155,124 +128,42 @@ function Cards({ rows, busy, onAnswer, level }) {
 
 export default function AdminRadar() {
   const { signedIn = false } = useOutletContext() ?? {}
-  const [state, setState] = useState('loading')
-  const [radar, setRadar] = useState(null)
-  const [watching, setWatching] = useState([])
-  const [busy, setBusy] = useState(false)
+  // Signing in on another tab flips signedIn: start the reads over then.
+  return <RadarPage key={String(signedIn)} />
+}
+
+function RadarPage() {
+  const recs = useAdminRecommendations('radar')
+  const {
+    status: state,
+    data: radar,
+    extra: watching,
+    busy,
+    error,
+    message,
+    setError,
+    setMessage,
+  } = recs
   const [keyCards, setKeyCards] = useState(false)
-  const [message, setMessage] = useState(null)
-  const [error, setError] = useState(null)
-  const [attempt, setAttempt] = useState(0)
-  // Generate reads the list again after it settles; a page that has gone
-  // reads nothing.
-  const mounted = useRef(true)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
 
-  const apply = useCallback((result) => {
-    setState(result.state)
-    if (result.radar) setRadar(result.radar)
-    if (result.watching) setWatching(result.watching)
-    if (result.error) setError(result.error)
-  }, [])
+  function generate() {
+    return recs.generate(
+      { kind: 'radar', include_key_cards: keyCards },
+      (result) => {
+        const { suggested, dated_later: later, digital } = result.counts
+        setMessage(
+          `${suggested} suggested, ${later} dated later, ${digital} digital so far`,
+        )
+        if (result.digital_error)
+          setError(`Digital so far is missing: ${result.digital_error}`)
+      },
+    )
+  }
 
-  useEffect(() => {
-    let live = true
-    fetchRadar().then((result) => {
-      if (live) apply(result)
+  function answer(row, action) {
+    return recs.answer(row, action, () => {
+      if (action === 'want') setMessage(`Wanted ${row.title}`)
     })
-    return () => {
-      live = false
-    }
-  }, [apply, signedIn, attempt])
-
-  async function generate() {
-    setBusy(true)
-    let failed = false
-    setError(null)
-    setMessage(null)
-    try {
-      const response = await apiFetch('/api/recommendations/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: 'radar', include_key_cards: keyCards }),
-      })
-      if (!response.ok) {
-        setError(await errorMessage(response))
-        failed = true
-        return
-      }
-      const result = await response.json()
-      const { suggested, dated_later: later, digital } = result.counts
-      setMessage(
-        `${suggested} suggested, ${later} dated later, ${digital} digital so far`,
-      )
-      if (result.digital_error)
-        setError(`Digital so far is missing: ${result.digital_error}`)
-    } catch {
-      setError(ACTION_ERROR)
-      failed = true
-    } finally {
-      // Read the list before the buttons come back, so an answer pressed
-      // now is not undone by an older list arriving after it. A reload that
-      // fails after a failed generate must not replace its error.
-      if (mounted.current) {
-        const result = await fetchRadar()
-        if (mounted.current && !(failed && result.state === 'error'))
-          apply(result)
-      }
-      setBusy(false)
-    }
-  }
-
-  function drop(row) {
-    setRadar((current) => ({
-      ...current,
-      sections: Object.fromEntries(
-        Object.entries(current.sections).map(([name, rows]) => [
-          name,
-          rows.filter((entry) => entry.id !== row.id),
-        ]),
-      ),
-    }))
-  }
-
-  async function answer(row, action) {
-    setBusy(true)
-    setError(null)
-    setMessage(null)
-    try {
-      const response = await apiFetch(
-        `/api/recommendations/${row.id}/${action}`,
-        { method: 'POST' },
-      )
-      if (response.status === 409) {
-        // The suggestion's own answer ("Already on your shelf"), not the lock.
-        const why = await errorMessage(response, {
-          conflictFallback: 'already answered',
-        })
-        setError(`${row.title}: ${why}`)
-        drop(row) // settled elsewhere: it has nothing left to answer here
-        return
-      }
-      if (!response.ok) {
-        setError(await errorMessage(response))
-        return
-      }
-      drop(row)
-      if (action === 'want') {
-        setMessage(`Wanted ${row.title}`)
-        apply(await fetchRadar())
-      }
-    } catch {
-      setError(ACTION_ERROR)
-    } finally {
-      setBusy(false)
-    }
   }
 
   if (state === 'unauthorized') {
@@ -344,11 +235,7 @@ export default function AdminRadar() {
         loading={state === 'loading'}
         failed={state === 'error'}
         message={error ?? undefined}
-        onRetry={() => {
-          setState('loading')
-          setError(null)
-          setAttempt((n) => n + 1)
-        }}
+        onRetry={recs.retry}
       />
 
       <h2>{copy.wantedStillToCome}</h2>

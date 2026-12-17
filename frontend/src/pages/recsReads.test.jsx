@@ -12,9 +12,10 @@ import AdminRadar from './AdminRadar.jsx'
  * dropped, so both kinds) each recommendation page makes alone, and across one
  * walk Discover -> Radar -> Discover in one router and one query client.
  *
- * EXPECTED is measured on the UNMODIFIED pages (the "before"): each page reads
- * on its own in an effect, so every mount is one request and the walk repeats
- * the Discover read.
+ * BEFORE (unmodified pages, each reading in its own effect): alone Discover 1,
+ * Radar 1; walk total 3 (discover 2, radar 1).
+ * AFTER (pages on useAdminRecommendations, staleTime 0 so every mount still
+ * re-reads, as planned): the same numbers. EXPECTED holds the after values.
  */
 const EXPECTED = {
   alone: { AdminDiscover: 1, AdminRadar: 1 },

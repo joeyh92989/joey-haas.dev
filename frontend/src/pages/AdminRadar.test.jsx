@@ -1,10 +1,11 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { LOAD_ERROR } from '../content/status.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminRadar, { ago, byMonth, soonestWindow } from './AdminRadar.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 
 const copy = adminCopy.radar
@@ -98,7 +99,7 @@ function stubApi(handlers = {}) {
 }
 
 function renderPage({ signedIn = true } = {}) {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/radar']}>
       <Routes>
         <Route element={<Outlet context={{ signedIn }} />}>

@@ -1,10 +1,11 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { LOAD_ERROR } from '../content/status.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminDiscover, { emptyWords, rankingWords } from './AdminDiscover.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { adminCopy } from '../content/adminCopy.js'
 
 const copy = adminCopy.discover
@@ -59,7 +60,7 @@ function stubApi(handlers = {}, discover = DISCOVER) {
 }
 
 function renderPage({ signedIn = true } = {}) {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/discover']}>
       <Routes>
         <Route element={<Outlet context={{ signedIn }} />}>
