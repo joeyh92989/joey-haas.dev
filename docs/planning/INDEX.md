@@ -4,6 +4,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-17 | [Closet cutouts: cutout storage and serving (#850)](2026-12-17-cutout-storage-design.md) | plan | active | #850 | #816 |
 | 2026-12-17 | [Closet picker: record forecast history and replay it against the re-plan threshold (#826)](2026-12-17-forecast-history-design.md) | plan | active | #826 | #539 |
 | 2026-12-17 | [Watching: link discs from intake (#1065, epic #933)](2026-12-17-link-discs-intake-design.md) | plan | active | #1065 | #933 |
 | 2026-12-17 | [Snapshot deploy race and the status privacy check (#1200, #1201, epic #366)](2026-12-17-snapshot-deploy-race-design.md) | plan | active | #1200, #1201 | #366 |
