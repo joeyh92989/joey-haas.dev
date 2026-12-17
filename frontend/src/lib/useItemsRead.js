@@ -43,18 +43,24 @@ export function useItemsRead() {
   )
   const read = useQuery({ ...readQuery(ADMIN_KEYS.items), enabled: !ended })
   const [slow, setSlow] = useState(false)
-  const waiting = read.data === undefined && !read.isError
+  // A retry from an error keeps `isError` true while it runs, so a failed
+  // read counts only once it is no longer fetching.
+  const failed = read.isError && !read.isFetching
+  const waiting = read.data === undefined && !failed
   useEffect(() => {
     if (!waiting) return undefined
     const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      setSlow(false)
+    }
   }, [waiting])
 
   /** @type {'loading'|'unauthorized'|'error'|'ready'} */
   let status = 'loading'
   if (ended || sessionGone(read.error)) status = 'unauthorized'
   else if (read.data !== undefined) status = 'ready'
-  else if (read.isError) status = 'error'
+  else if (failed) status = 'error'
   return {
     items: read.data ?? NO_ITEMS,
     status,

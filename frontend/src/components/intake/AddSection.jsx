@@ -510,7 +510,8 @@ export default function AddSection({ area, onAdded, children }) {
       )
       onAdded?.()
       // A closet add lands on the garments read; the rest on the items read.
-      if (body.added) {
+      // A comic issues-only add changes an existing series, so it reads too.
+      if (body.added || issuesAdded > 0) {
         if (area === 'closet') await refreshGarments(queryClient)
         else await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
       }

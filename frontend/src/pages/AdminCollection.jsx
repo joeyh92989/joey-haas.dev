@@ -1099,7 +1099,7 @@ export default function AdminCollection() {
         </p>
       )}
 
-      <AddSection area="shelf" onAdded={() => void reread()}>
+      <AddSection area="shelf">
         <WrapUpSheet
           subject={wrap}
           onClose={() => setWrap(null)}

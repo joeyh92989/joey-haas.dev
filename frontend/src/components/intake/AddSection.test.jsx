@@ -534,6 +534,55 @@ describe('AddSection on the shelf', () => {
     await waitFor(() => expect(badge).toHaveTextContent('2'))
   })
 
+  it('reads the items once per add, and again for an issues-only add', async () => {
+    const user = userEvent.setup()
+    let added = 1
+    let issues = 0
+    fakeIntakeApi({
+      search: () => SAGA,
+      add: () => ({
+        status: 200,
+        body: {
+          added,
+          already_owned: 0,
+          issues_added: issues,
+          created: [],
+          garment_id: null,
+        },
+      }),
+    })
+    let reads = 0
+    serveCounts({
+      '/api/items': () => {
+        reads += 1
+        return []
+      },
+    })
+    renderBadged('shelf', 'shelf', ADMIN_KEYS.items, (body) => body.length)
+    await waitFor(() => expect(reads).toBe(1))
+    const addOne = async (issuesOwned) => {
+      await search(user)
+      await user.click(await screen.findByRole('button', { name: 'Add Saga' }))
+      const drawer = screen.getByRole('complementary', { name: 'Saga' })
+      await user.type(
+        within(drawer).getByLabelText('Issues owned'),
+        issuesOwned,
+      )
+      await user.click(
+        within(drawer).getByRole('button', { name: 'Add to shelf' }),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('complementary')).toBeNull(),
+      )
+    }
+    await addOne('1-6')
+    await waitFor(() => expect(reads).toBe(2))
+    added = 0
+    issues = 2
+    await addOne('3-4')
+    await waitFor(() => expect(reads).toBe(3))
+  })
+
   it('keeps the sitting on Keep it', async () => {
     const user = userEvent.setup()
     fakeIntakeApi({
