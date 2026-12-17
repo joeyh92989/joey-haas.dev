@@ -62,7 +62,28 @@ gzip 9.65 kB; total JS gzip (`cat dist/assets/*.js | gzip -9 | wc -c`) 949,461 b
 
 ## After
 
-(filled in after the move)
+| File | Lines |
+|---|---|
+| `pages/AdminComic.jsx` (shell) | 253 |
+| `features/shelf/admin/useAdminComic.js` | 338 |
+| `features/shelf/admin/ComicSeriesForm.jsx` | 155 |
+| `features/shelf/admin/ComicIssuesPanel.jsx` | 77 |
+| `features/shelf/admin/ComicMatchPanel.jsx` | 64 |
+| `features/shelf/admin/adminComicLib.js` | 60 |
+
+Build: `AdminComic-C1a1mits.js` 16.71 kB, gzip 5.73 kB (was 5.36, +0.37); `adminQueries-Dk8ssaPV.js` 31.22 kB, gzip 9.65 kB
+(unchanged); total JS gzip 949,874 bytes (+413). Chunk name unchanged; no new chunks. The per-chunk change is under 1 KB
+(module wrappers and prop plumbing).
+
+Test edits: `AdminComic.test.jsx` unchanged (no import retargets). `adminDataStyle.test.js` `FILES` gained the three `Comic*.jsx`
+files. `adminCopyBaseline.json`, `adminPolish.test.js` and `check-entry-chunk*` needed no change.
+
+Beyond a pure move: `meta` and `linked` (`item.source_metadata ?? {}`; `item.external_source === 'comicvine' && item.external_id`)
+moved from the page shell to the top of `ComicMatchPanel`, the only user, expressions unchanged. `toPayload` is module-private
+in `adminComicLib.js`. Each of the hook and three components declares its own `const COPY = spine.comics.admin`. The three
+components are prop wrappers around the moved JSX. No handler was renamed or rewritten.
+
+Second opinion: skipped (quota weekly, resets 2026-12-21).
 
 ## Tasks
 

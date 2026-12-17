@@ -18,6 +18,10 @@ const FILES = [
   'features/shelf/admin/ItemPlaythroughs.jsx',
   'features/shelf/admin/RegistryLine.jsx',
   'pages/AdminComic.jsx',
+  // The comic series form and the Issues and Comic Vine panels moved out of the page (#1094).
+  'features/shelf/admin/ComicSeriesForm.jsx',
+  'features/shelf/admin/ComicIssuesPanel.jsx',
+  'features/shelf/admin/ComicMatchPanel.jsx',
   'pages/AdminComicVolume.jsx',
   'components/BooksPanel.jsx',
   'components/CollectsEditor.jsx',

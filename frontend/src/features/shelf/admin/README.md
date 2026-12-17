@@ -20,5 +20,10 @@ source-graph test in `scripts/check-entry-chunk.test.mjs` fails if a public page
 | `ItemForm.jsx` | The item edit form: every field, Save and Delete | `pages/AdminItem` |
 | `ItemPlaythroughs.jsx` | The status control and the runs editor | `pages/AdminItem` |
 | `RegistryLine.jsx` | What r/NSCollectors says about a Switch 2 copy's edition, with the one-press adopt | `ItemForm` |
+| `adminComicLib.js` | Pure helpers of the comic edit page (#1094): `toForm`, `changedFields`, `syncUntouched`, `detailOf`. `toPayload` is module-private | `useAdminComic` |
+| `useAdminComic.js` | `useAdminComic()` (#1094): the item and its cover wall, the form, and the page's writes (`save`, `changeStatus`, `markIssue`, `addIssue`, `refreshComic`, `relink`, `remove`), plus the loading, error, saved and one-column flags. Every write ends in `refreshItems` on the client captured while mounted. Returns what the render needs | `pages/AdminComic` |
+| `ComicSeriesForm.jsx` | The comic series form: fields, status, notes, tags and Save | `pages/AdminComic` |
+| `ComicIssuesPanel.jsx` | The Issues panel: summary line, add-issue form and hints | `pages/AdminComic` |
+| `ComicMatchPanel.jsx` | The Comic Vine match panel: linked volume, Refresh and the relink picker | `pages/AdminComic` |
 
 The pages keep their own words and what they do after a write. Tests sit beside each file.
