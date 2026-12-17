@@ -113,6 +113,7 @@ def _diff_against_models(connection) -> list:
     before_looks = version is not None and version < "0044"
     before_watch_log = version is not None and version < "0045"
     before_trips = version is not None and version < "0046"
+    before_snapshots = version is not None and version < "0047"
     return [
         entry
         for entry in diff
@@ -138,6 +139,7 @@ def _diff_against_models(connection) -> list:
         and not (before_looks and _is_looks_addition(entry))
         and not (before_watch_log and _is_watch_log_addition(entry))
         and not (before_trips and _is_trips_addition(entry))
+        and not (before_snapshots and _is_snapshots_addition(entry))
     ]
 
 
@@ -145,6 +147,13 @@ LOOK_TABLES = frozenset({"looks", "look_garments"})
 
 
 WATCH_LOG_TABLES = {"watch_titles", "watches"}
+
+
+def _is_snapshots_addition(entry) -> bool:
+    """The autogenerate entries for 0047's weather_snapshots table and index."""
+    if entry[0] == "add_table":
+        return entry[1].name == "weather_snapshots"
+    return entry[0] == "add_index" and entry[1].table.name == "weather_snapshots"
 
 
 def _is_trips_addition(entry) -> bool:
@@ -3716,6 +3725,75 @@ async def test_0046_cycle_adds_closet_trips_and_its_rules(clean_database):
     async with clean_database.connect() as connection:
         assert (
             await connection.scalar(text("SELECT to_regclass('closet_trips')")) is None
+        )
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM information_schema.columns")
+            )
+            == columns_before
+        )
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0047: forecast snapshots (#826). ---------------------------------
+
+
+@pytest.mark.asyncio
+async def test_0047_cycle_adds_weather_snapshots(clean_database):
+    assert _alembic("upgrade", "0046").returncode == 0
+    async with clean_database.connect() as connection:
+        columns_before = await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        )
+    up = _alembic("upgrade", "0047")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        columns = {
+            row.column_name: row
+            for row in await connection.execute(
+                text(
+                    "SELECT column_name, is_nullable, data_type "
+                    "FROM information_schema.columns "
+                    "WHERE table_name = 'weather_snapshots'"
+                )
+            )
+        }
+        assert set(columns) == {"id", "gridpoint", "fetched_at", "hours"}
+        assert {n for n, c in columns.items() if c.is_nullable == "YES"} == set()
+        indexes = {
+            row[0]
+            for row in await connection.execute(
+                text(
+                    "SELECT indexname FROM pg_indexes "
+                    "WHERE tablename = 'weather_snapshots'"
+                )
+            )
+        }
+        assert "ix_weather_snapshots_fetched_at" in indexes
+        # Additive: only the new table's columns were added.
+        assert await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        ) == columns_before + len(columns)
+        await connection.execute(
+            text(
+                "INSERT INTO weather_snapshots (id, gridpoint, hours) "
+                "VALUES (gen_random_uuid(), 'BOU/1,1', '[]')"
+            )
+        )
+        assert (
+            await connection.scalar(text("SELECT fetched_at FROM weather_snapshots"))
+            is not None
+        )
+        await connection.execute(text("DELETE FROM weather_snapshots"))
+    down = _alembic("downgrade", "0046")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert (
+            await connection.scalar(text("SELECT to_regclass('weather_snapshots')"))
+            is None
         )
         assert (
             await connection.scalar(

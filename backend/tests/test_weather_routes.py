@@ -14,11 +14,12 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from starlette.middleware.sessions import SessionMiddleware
 
+import weather
 import weather_routes
-from models import ClosetSetting, WeatherHour
+from models import ClosetSetting, WeatherHour, WeatherSnapshot
 from weather_routes import STATUS_KEY, WeatherDeps, install
 
 pytestmark = pytest.mark.asyncio
@@ -163,3 +164,126 @@ async def test_the_route_needs_the_admin(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test, signed_in=False) as client:
         response = await client.post("/api/weather/refresh")
     assert response.status_code == 401
+
+
+# --- the forecast history (#826) ----------------------------------------------
+
+
+async def _snapshots(factory):
+    async with factory() as session:
+        return list(
+            (
+                await session.scalars(
+                    select(WeatherSnapshot).order_by(WeatherSnapshot.fetched_at)
+                )
+            ).all()
+        )
+
+
+async def test_a_run_records_one_snapshot_with_every_hour(
+    sessionmaker_for_test, monkeypatch
+):
+    monkeypatch.setattr(weather_routes, "datetime", _FrozenDatetime)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.post("/api/weather/refresh")
+    body = response.json()
+    snapshots = await _snapshots(sessionmaker_for_test)
+    assert len(snapshots) == 1
+    snapshot = snapshots[0]
+    assert snapshot.gridpoint == body["gridpoint"]
+    assert len(snapshot.hours) == body["hours"]
+    assert set(snapshot.hours[0]) == {
+        "starts_at",
+        "temp_f",
+        "precip_pct",
+        "wind_mph",
+        "short",
+    }
+    assert datetime.fromisoformat(snapshot.hours[0]["starts_at"]).tzinfo is not None
+    assert snapshot.fetched_at is not None
+
+
+async def test_old_snapshots_are_pruned_at_21_days(sessionmaker_for_test):
+    now = datetime.now(UTC)
+    async with sessionmaker_for_test() as session:
+        session.add_all(
+            [
+                WeatherSnapshot(
+                    gridpoint="BOU/1,1", fetched_at=now - timedelta(days=22), hours=[]
+                ),
+                WeatherSnapshot(
+                    gridpoint="BOU/1,2", fetched_at=now - timedelta(days=20), hours=[]
+                ),
+            ]
+        )
+        await session.commit()
+    async with client_for(sessionmaker_for_test) as client:
+        await client.post("/api/weather/refresh")
+    kept = {s.gridpoint for s in await _snapshots(sessionmaker_for_test)}
+    assert "BOU/1,1" not in kept
+    assert "BOU/1,2" in kept
+    assert len(kept) == 2  # the 20-day-old row and this run's
+
+
+async def test_a_failing_snapshot_keeps_the_upsert_and_the_summary(
+    sessionmaker_for_test, monkeypatch
+):
+    monkeypatch.setattr(weather_routes, "datetime", _FrozenDatetime)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("snapshot broke")
+
+    monkeypatch.setattr(weather_routes, "WeatherSnapshot", boom)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.post("/api/weather/refresh")
+    assert response.status_code == 200, response.text
+    assert response.json()["state"] == "ok"
+    async with sessionmaker_for_test() as session:
+        hours = await session.scalar(select(func.count()).select_from(WeatherHour))
+    assert hours and hours > 0
+    assert await _snapshots(sessionmaker_for_test) == []
+    stored = await _setting(sessionmaker_for_test, STATUS_KEY)
+    assert stored is not None and stored["state"] == "ok"
+
+
+async def test_a_database_error_in_the_savepoint_keeps_the_fetch(
+    sessionmaker_for_test, monkeypatch
+):
+    """A real server-side error (division by zero) after the snapshot insert
+    flushes: the savepoint rolls the snapshot back, nothing else."""
+    monkeypatch.setattr(weather_routes, "datetime", _FrozenDatetime)
+    real_delete = weather_routes.delete
+
+    class _Boom:
+        def where(self, *args):
+            return text("SELECT 1/0")
+
+    def delete(table):
+        return _Boom() if table is WeatherSnapshot else real_delete(table)
+
+    monkeypatch.setattr(weather_routes, "delete", delete)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.post("/api/weather/refresh")
+    assert response.status_code == 200, response.text
+    assert response.json()["state"] == "ok"
+    async with sessionmaker_for_test() as session:
+        hours = await session.scalar(select(func.count()).select_from(WeatherHour))
+    assert hours and hours > 0
+    assert await _snapshots(sessionmaker_for_test) == []
+    stored = await _setting(sessionmaker_for_test, STATUS_KEY)
+    assert stored is not None and stored["state"] == "ok"
+
+
+async def test_an_empty_fetch_records_no_snapshot(sessionmaker_for_test, monkeypatch):
+    monkeypatch.setattr(weather, "parse_periods", lambda payload: [])
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.post("/api/weather/refresh")
+    assert response.json()["state"] == "empty"
+    assert await _snapshots(sessionmaker_for_test) == []
+
+
+async def test_a_failed_fetch_records_no_snapshot(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test, http=nws(status=503)) as client:
+        response = await client.post("/api/weather/refresh")
+    assert response.status_code == 502
+    assert await _snapshots(sessionmaker_for_test) == []
