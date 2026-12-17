@@ -1,7 +1,8 @@
 ---
 type: design
-status: active
+status: done
 issue: 1088
+pr: 1214
 epic: 962
 kind: refactor
 mode: auto
@@ -27,8 +28,7 @@ after-unmount behaviour stays exactly as written.
 ```mermaid
 flowchart LR
   P[pages/AdminClosetWeek.jsx<br/>shell: view switch, header, ledger render] --> H[useWeekLedger.js<br/>state, refs, effects, handlers]
-  H --> L[weekLib.js<br/>stateless helpers, if needed]
-  P --> W[WeekHeader.jsx<br/>header buttons, if needed]
+  H --> L[weekLib.js<br/>stateless helpers]
 ```
 
 Files go under `frontend/src/features/closet/admin/`. The route's lazy import in `App.jsx` still points at
@@ -41,7 +41,7 @@ only imports change.
   refs through, a behaviour risk in a pure move.
 - `AdminClosetWeek.test.jsx` (1,699 lines), `AdminClosetWeekLooks.test.jsx` and `closetGarmentsReads.test.jsx` already
   pin the page, so no new characterization suite; the gate is that they pass with at most import-path retargets.
-- Path-keyed lists updated per `frontend/CLAUDE.md` (Feature folders), notably `closetStyle.test.js` `FILES`.
+- Path-keyed lists checked per `frontend/CLAUDE.md` (Feature folders), notably `closetStyle.test.js` `FILES`.
 - Second opinion: skipped (quota weekly, resets 2026-12-21). Low risk: a pure move.
 
 ## Before (main at c73f0af6)
@@ -64,7 +64,7 @@ Build (`VITE_DAILY_SALT=dummy`): `AdminClosetWeek-CKwWuMrv.js` 37.32 kB, gzip 12
 Build: `AdminClosetWeek-RQakqhSG.js` 38.23 kB, gzip 13.17 kB (was 12.78, +0.39); `adminQueries-B-UQvdE0.js` 31.22 kB,
 gzip 9.65 kB (unchanged); total JS gzip 947,577 bytes (+414). Chunk name unchanged; no new chunks. Test edits: none.
 No new `.jsx`, so `closetStyle.test.js` `FILES` needed no change. One tiny change beyond a move: the alert's Reload
-button wrote `keepOpen.current` in the render, which the React Compiler lint rule rejects, so those lines became the
+button wrote `keepOpen.current` from the shell, which the React Compiler lint rule (`react-hooks/immutability`) rejects for a value returned from a hook, so those lines became the
 hook's `reloadAfterWrite` (same logic). `lockKeyOf` (the pure lock-key expression) moved to `weekLib.js`.
 
 ## Tasks
@@ -78,3 +78,5 @@ Ship notes: no migration; no backend change.
 ## Smoke check
 
 CI `e2e-admin` loads `/admin/closet/week`; locally the chunk name is the same in the build log.
+
+Opus review: verbatim move confirmed; no Critical or Important findings; doc wording fixed.
