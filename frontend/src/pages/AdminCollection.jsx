@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { useAdminShelfActions } from '../features/shelf/admin/useAdminShelfActions.js'
 import { useItemsRead } from '../lib/useItemsRead.js'
 import { ITEM_COVER_CELL } from '../components/adminPageClasses.js'
 import { Link, useLocation, useNavigate } from 'react-router'
@@ -81,13 +80,7 @@ import { publishAllDetail } from '../content/shelfPublish.js'
 import { ACTION_ERROR, WAKING } from '../content/status.js'
 import LoadState from '../components/LoadState.jsx'
 import { spine } from '../content/spine.js'
-import {
-  DELETE_FAILED,
-  DELETE_MANY_FAILED,
-  REDO_FAILED,
-  deletedLine,
-  deletedManyLine,
-} from '../content/shelfDelete.js'
+import { deletedLine, deletedManyLine } from '../content/shelfDelete.js'
 import {
   FULL_ADD_FORM,
   ITEM_TABLE,
@@ -257,8 +250,6 @@ export default function AdminCollection() {
   const [savedComic, setSavedComic] = useState(null)
   // A game just saved from the form: its title and id, for the link.
   const [savedItem, setSavedItem] = useState(null)
-  const queryClient = useQueryClient()
-  const [bulkBusy, setBulkBusy] = useState(false)
   const [view, setView] = useState(() => {
     const stored = readShelfPref('shelf.admin.view', 'shelf')
     return VIEWS.includes(stored) ? stored : 'shelf'
@@ -278,21 +269,19 @@ export default function AdminCollection() {
   const [selected, setSelected] = useState(() => new Set())
   const [bulkPlatform, setBulkPlatform] = useState('')
   const [bulkFormat, setBulkFormat] = useState('')
-  // The type being refreshed ('game', 'comic', 'movie'), or null.
-  const [refreshing, setRefreshing] = useState(null)
-  const [refreshResult, setRefreshResult] = useState(null)
   // The line after a delete: "Deleted “X”."
   const [notice, setNotice] = useState(null)
 
-  /**
-   * Reads the shelf again through the cache. Every write here ends in it, and
-   * a page clears its busy flag only after it settles. It uses the client
-   * captured while mounted, so a write that finishes after the page is gone
-   * still invalidates.
-   */
-  function reread() {
-    return queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
-  }
+  // Visibility, refresh, redo and delete (#1084). `busy` is the one flag the
+  // bulk set shares with bulk visibility; `reread` reads the shelf again.
+  const shelf = useAdminShelfActions({ setError, setNotice, navigate })
+  const {
+    busy: bulkBusy,
+    setBusy: setBulkBusy,
+    reread,
+    refreshing,
+    refreshResult,
+  } = shelf
 
   /**
    * Fills the form from a picked candidate, leaving the title editable.
@@ -541,31 +530,12 @@ export default function AdminCollection() {
    * deleting a single item, which does ask. Hiding is not gated: it only ever
    * removes things from public view.
    */
-  async function setAllVisibility(isPublic) {
-    setError(null)
-    setBulkBusy(true)
-    try {
-      const response = await apiFetch('/api/items/visibility', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        // Only this page's rows: comics have their own list and their own say.
-        body: JSON.stringify({
-          is_public: isPublic,
-          ids: items.map((item) => item.id),
-        }),
-      })
-      if (!response.ok) {
-        setError('Couldn’t change visibility.')
-        return
-      }
-      await reread()
-    } catch {
-      setError(ACTION_ERROR)
-      // The reply may have been lost after the write landed: read again.
-      await reread()
-    } finally {
-      setBulkBusy(false)
-    }
+  function setAllVisibility(isPublic) {
+    // Only this page's rows: comics have their own list and their own say.
+    return shelf.setAllVisibility(
+      items.map((item) => item.id),
+      isPublic,
+    )
   }
 
   function toggleSelected(id) {
@@ -631,119 +601,51 @@ export default function AdminCollection() {
    * longest). Synchronous on the server, so the counts come back in the
    * same response.
    */
-  async function refreshMetadata(type) {
-    setError(null)
-    setRefreshResult(null)
-    setRefreshing(type)
-    try {
-      const response = await apiFetch(
-        `/api/items/refresh-metadata/bulk?type=${type}`,
-        { method: 'POST' },
-      )
-      if (!response.ok) {
-        setError(`Couldn’t refresh ${type} metadata.`)
-        return
-      }
-      setRefreshResult(await response.json())
-      await reread()
-    } catch {
-      setError(ACTION_ERROR)
-      // The reply may have been lost after the write landed: read again.
-      await reread()
-    } finally {
-      setRefreshing(null)
-    }
-  }
+  const { refreshMetadata } = shelf
 
   /** Deletes one row (after its confirm) and says which one went. */
-  async function removeItem(item) {
-    setError(null)
-    setNotice(null)
-    try {
-      const response = await apiFetch(`/api/items/${item.id}`, {
-        method: 'DELETE',
-      })
-      if (!response.ok) {
-        setError(DELETE_FAILED)
-        return
-      }
-    } catch {
-      setError(ACTION_ERROR)
-      await reread()
-      return
-    }
-    setSelected((current) => {
-      if (!current.has(item.id)) return current
-      const next = new Set(current)
-      next.delete(item.id)
-      return next
+  function removeItem(item) {
+    return shelf.removeItem(item.id, {
+      onDeleted() {
+        setSelected((current) => {
+          if (!current.has(item.id)) return current
+          const next = new Set(current)
+          next.delete(item.id)
+          return next
+        })
+        setNotice(deletedLine(item.title))
+        // The row is gone, and so is the button that had focus: park it on
+        // the list once the new rows are drawn.
+        focusListNext.current = true
+      },
     })
-    setNotice(deletedLine(item.title))
-    // The row is gone, and so is the button that had focus: park it on the
-    // list once the new rows are drawn.
-    focusListNext.current = true
-    await reread()
   }
 
   /**
    * Deletes the rows the confirm named, in one request, all or nothing.
    * `ids` are the ones armed, never whatever is selected by now.
    */
-  async function removeSelected(ids) {
-    setError(null)
-    setNotice(null)
-    try {
-      const response = await apiFetch('/api/items/bulk-delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids }),
-      })
-      if (!response.ok) {
-        setError(`${DELETE_MANY_FAILED} ${await errorMessage(response)}`)
-        return
-      }
-      const { deleted } = await response.json()
-      setNotice(deletedManyLine(deleted))
-    } catch {
-      setError(ACTION_ERROR)
-      await reread()
-      return
-    }
-    // The selection clears on success and stays on failure, like bulk set.
-    setSelected((current) => {
-      const next = new Set(current)
-      for (const id of ids) next.delete(id)
-      return next
+  function removeSelected(ids) {
+    return shelf.removeMany(ids, {
+      onDeleted(deleted) {
+        setNotice(deletedManyLine(deleted))
+        // The selection clears on success and stays on failure, like bulk set.
+        setSelected((current) => {
+          const next = new Set(current)
+          for (const id of ids) next.delete(id)
+          return next
+        })
+        focusListNext.current = true
+      },
     })
-    focusListNext.current = true
-    await reread()
   }
 
   /**
    * Sends a row back through Add: it is removed and comes back as one entry
    * in a sitting, ready to match again. Goes to that sitting.
    */
-  async function redoItem(item) {
-    setError(null)
-    setNotice(null)
-    try {
-      const response = await apiFetch(`/api/items/${item.id}/redo`, {
-        method: 'POST',
-      })
-      if (!response.ok) {
-        setError(REDO_FAILED)
-        return
-      }
-      const { sitting_id: sittingId } = await response.json()
-      // The row left the shelf. Leaving the page first keeps the wait short;
-      // the call still settles on the client captured here.
-      const settled = reread()
-      navigate(`/admin/collection/add/${sittingId}`)
-      await settled
-    } catch {
-      setError(ACTION_ERROR)
-      await reread()
-    }
+  function redoItem(item) {
+    return shelf.redoItem(item.id)
   }
 
   const publicCount = items.filter((item) => item.is_public).length
