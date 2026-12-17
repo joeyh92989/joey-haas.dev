@@ -1,6 +1,7 @@
 # features/recs/admin
 
-Admin-only recommendations code (#1083, plan: `docs/planning/2026-12-17-recs-hook-design.md`).
+Admin-only recommendations code (#1083, plan: `docs/planning/2026-12-17-recs-hook-design.md`; Play next split out in #1095,
+plan: `docs/planning/2026-12-17-decompose-public-next-design.md`).
 
 ## `useAdminRecommendations(kind)`
 
@@ -20,6 +21,18 @@ the lists again (radar after `want`).
 | `generate(body, onResult)` | POST generate; `onResult(parsedBody)` on success; reads the list again before busy clears, success or not |
 | `answer(row, action, onAnswered?)` | POST the answer; 409 is the suggestion's own answer and drops the card; other non-OK keeps it; success drops it and calls `onAnswered(row, action)`; `own`/`want` (never `dismiss`, 409 or non-OK) also invalidate the shared items read (`refreshItems`), a lost reply included, awaited before busy clears |
 | `refreshPersonalised()` | discover: re-reads only the `personalised` flag |
+
+## Play next (#1095)
+
+Moved verbatim out of `pages/PlayNext.jsx`, which keeps the route shell (`PlayNext`, the header, the loading,
+unauthorized and error branches, the derived values and the page JSX). No behaviour change.
+
+| File | What it is | Used by |
+|---|---|---|
+| `playNextLib.js` | `SIZES`, `TYPES`, `SIZE_HINTS`, `MOODS`, `PROFILE_NUDGE_BELOW`, `GENRES_SHOWN`, `START_LABELS` and the pure `toggle(list, value)` | `pages/PlayNext`, `PlayNextParts` |
+| `PlayNextParts.jsx` | `Chip`, `ChipRow` and `PickCard` | `pages/PlayNext` |
+| `usePlayNext.js` | `usePlayNext()`: the items read, the picker state, both effects (cards and skips, picks), and the writes (play, unpin, not tonight, never, reroll, skip card, wrap up, log tonight) | `pages/PlayNext` |
+| `pages/PlayNext.jsx` | the default-exported page shell (the lazy route; the chunk stays `PlayNext`) | `App.jsx` |
 
 ## Rules
 
