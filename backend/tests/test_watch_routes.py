@@ -17,7 +17,7 @@ from models import Item, ItemStatus, ItemType, Watch, WatchTitle
 from shelf import playthroughs as playthroughs
 from sources.base import SourceError, SourceNotConfigured
 from sources.tmdb import SHORT_REASON, TmdbSource
-from watch_routes import create_watch_router
+from watch_routes import WatchDeps, install
 
 pytestmark = pytest.mark.asyncio
 
@@ -60,7 +60,8 @@ class BrokenTmdb(TmdbSource):
 @asynccontextmanager
 async def client_for(factory, registry=None, *, signed_in=True):
     app = FastAPI()
-    app.include_router(create_watch_router(factory, registry or {}))
+    app.state.session_factory = factory
+    install(app, WatchDeps(registry=registry or {}))
 
     @app.middleware("http")
     async def _sign_in(request, call_next):
@@ -482,8 +483,8 @@ async def test_a_film_log_finish_and_the_item_status_route_do_not_deadlock(
             await session.commit()
             item_id = item.id
         app = FastAPI()
-        app.include_router(create_watch_router(sessionmaker_for_test, {}))
         app.state.session_factory = sessionmaker_for_test
+        install(app, WatchDeps())
         items_routes.install(app, items_routes.ItemsDeps())
 
         @app.middleware("http")

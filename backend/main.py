@@ -57,7 +57,8 @@ from sources.registry import build_registry, configured_sources
 from submissions import SubmissionsDeps
 from submissions import install as install_submissions
 from version_route import create_version_router
-from watch_routes import create_watch_router
+from watch_routes import WatchDeps
+from watch_routes import install as install_watch
 from weather_routes import WeatherDeps
 from weather_routes import install as install_weather
 
@@ -168,7 +169,7 @@ install_intake(
         provider_factory=lambda: build_provider(config, recorder),
     ),
 )
-app.include_router(create_watch_router(session_factory, registry))
+install_watch(app, WatchDeps(registry=registry))
 app.include_router(picker_routes.router)
 app.include_router(journal_routes.router)
 app.include_router(shelf_lists.router)
