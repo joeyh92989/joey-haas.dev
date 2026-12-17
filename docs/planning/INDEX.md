@@ -203,6 +203,7 @@
 | 2026-12-17 | [Decompose the public Next page (#1091, epic #962, #992)](2026-12-17-decompose-public-next-design.md) | design | done | #1091 | #962 |
 | 2026-12-17 | [Decompose the public Shelf3D page (#1092, epic #962, #992)](2026-12-17-decompose-shelf3d-design.md) | design | done | #1092 | #962 |
 | 2026-12-17 | [One recommendations hook for Discover and Radar (#1083, epic #962)](2026-12-17-recs-hook-design.md) | plan | done | #1083 | #962 |
+| 2026-12-17 | [Recommendations read: every writer invalidates, then a 30 s staleTime (#1207, epic #962)](2026-12-17-recs-read-writers-design.md) | plan | done | #1207 | #962 |
 | 2026-12-17 | [Shared shelf actions for Collection and Comics (#1084, epic #962)](2026-12-17-shelf-actions-design.md) | plan | done | #1084 | #962 |
 | 2026-12-17 | [Shelf pages share the items read (#1082, epic #962)](2026-12-17-shelf-items-read-design.md) | plan | done | #1082 | #962 |
 | 2026-12-16 | [Admin query client (#1076, epic #962)](2026-12-16-admin-query-client-design.md) | plan | done | #1076 | #962 |

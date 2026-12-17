@@ -1,6 +1,6 @@
 ---
 type: plan
-status: in-progress
+status: done
 issue: 1207
 epic: 962
 kind: feature
@@ -61,4 +61,17 @@ Gemini plan gate skipped: weekly quota exhausted; owed.
 
 ## Result
 
-(filled at ship)
+Reads of `GET /api/recommendations` (probe `recsReads.test.jsx`):
+
+| Case | Before | After |
+|---|---|---|
+| Discover alone / Radar alone | 1 / 1 | 1 / 1 |
+| Walk Discover, Radar, Discover | 3 (discover 2, radar 1) | 2 (discover 1, radar 1) |
+
+adminQueries chunk gzip: 9,646 before (per #1083 plan), 9,653 after (budget 12,288).
+
+Review (Opus): no Critical. Important: `personalised` can lag 30 s after a rating, so RateAFew now also
+invalidates the recs reads (fixed; Discover reads its list twice after a rating, once more than the
+`refreshPersonalised` patch alone, accepted). Minors fixed: real radar job path in tests, a wrong 409
+comment. Left, documented in the STALE_MS comment: radar `catalogue.stores_at` lags up to 30 s after a
+catalogue source refresh; `refreshRecs` style differs from `refreshItems` (async).
