@@ -43,7 +43,12 @@ from closet.wardrobe.garment_out import (
     one_out,
     write_conflict,
 )
-from closet.wardrobe.schemas import ProductChoice, ProductLink
+from closet.wardrobe.schemas import (
+    CutoutStateOut,
+    CutoutSwitch,
+    ProductChoice,
+    ProductLink,
+)
 from closet.wardrobe.uploads import add_garment_photo, check_media_type, convert_upload
 from closet.wardrobe.validation import unprocessable
 from db import release_transaction
@@ -131,6 +136,50 @@ async def set_garment_photo(
         raise await write_conflict(session, garment_id) from None
     await session.refresh(row)
     return await one_out(session, row)
+
+
+@router.put("/garments/{garment_id}/cutout", response_model=CutoutStateOut)
+async def switch_cutout(
+    garment_id: uuid.UUID,
+    switch: CutoutSwitch,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, str]:
+    """Turns the garment's cutout on or off (#850). On is allowed from `off`
+    or `rejected` while a cutout is stored; off from `ready`. The state it
+    already has is a 200 and changes nothing; anything else is a 409. A real
+    change moves `updated_at`, so every image ETag moves with it."""
+    row = await session.scalar(
+        select(Garment)
+        .where(Garment.id == garment_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="No such garment")
+    image = await session.get(GarmentImage, garment_id, populate_existing=True)
+    if image is None:
+        raise HTTPException(status_code=404, detail="That garment has no photo")
+    target = "ready" if switch.enabled else "off"
+    if image.cutout_state == target:
+        return {"cutout_state": image.cutout_state}
+    allowed = (
+        image.cutout is not None and image.cutout_state in {"off", "rejected"}
+        if switch.enabled
+        else image.cutout_state == "ready"
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "That garment has no cutout to turn on"
+                if switch.enabled
+                else "That garment's cutout is not on"
+            ),
+        )
+    image.cutout_state = target
+    closet_product.touch(row)
+    await session.commit()
+    return {"cutout_state": target}
 
 
 @router.post("/garments/{garment_id}/product", response_model=ProductPreviewOut)

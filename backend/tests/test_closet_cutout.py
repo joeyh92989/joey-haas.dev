@@ -6,10 +6,12 @@ import io
 import pytest
 from PIL import Image
 
-from models import GarmentImage
+from models import Garment, GarmentImage
 from tests.test_closet_routes import (
     _garment,
+    _photo,
     client_for,
+    jpeg,
     photos,
 )
 
@@ -190,5 +192,137 @@ async def test_the_cutout_url_is_401_signed_out(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test, signed_in=False) as client:
         response = await client.get(
             url("00000000-0000-0000-0000-000000000001", variant="cutout")
+        )
+    assert response.status_code == 401
+
+
+# --- a new photo drops the cutout -----------------------------------------------
+
+
+async def test_replacing_the_photo_clears_the_cutout(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        gid = await _with_photo(sessionmaker_for_test, client)
+        await _set_cutout(sessionmaker_for_test, gid)
+        assert (await client.get(url(gid, variant="cutout"))).status_code == 200
+        replaced = await _photo(client, gid, jpeg(1200, 900))
+        assert replaced.status_code == 200, replaced.text
+        gone = await client.get(url(gid, variant="cutout"))
+    assert gone.status_code == 404
+    assert await _state(sessionmaker_for_test, gid) == (None, "none")
+
+
+async def test_a_first_photo_starts_with_no_cutout(sessionmaker_for_test):
+    row = await _garment(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        assert (await _photo(client, row.id)).status_code == 200
+    assert await _state(sessionmaker_for_test, row.id) == (None, "none")
+
+
+# --- the on/off switch ----------------------------------------------------------
+
+
+def switch_url(garment_id):
+    return f"/api/closet/garments/{garment_id}/cutout"
+
+
+async def _updated_at(factory, garment_id):
+    async with factory() as session:
+        row = await session.get(Garment, garment_id)
+        assert row is not None
+        return row.updated_at
+
+
+@pytest.mark.parametrize(
+    ("start", "enabled", "end", "moves"),
+    [
+        ("ready", False, "off", True),
+        ("off", True, "ready", True),
+        ("rejected", True, "ready", True),
+        ("ready", True, "ready", False),
+        ("off", False, "off", False),
+    ],
+)
+async def test_the_switch_changes_state_and_touches_only_on_a_real_change(
+    sessionmaker_for_test, start, enabled, end, moves
+):
+    async with client_for(sessionmaker_for_test) as client:
+        gid = await _with_photo(sessionmaker_for_test, client)
+        await _set_cutout(sessionmaker_for_test, gid, start)
+        before = await _updated_at(sessionmaker_for_test, gid)
+        response = await client.put(switch_url(gid), json={"enabled": enabled})
+        after = await _updated_at(sessionmaker_for_test, gid)
+        served = await client.get(url(gid, variant="cutout"))
+    assert response.status_code == 200, response.text
+    assert response.json() == {"cutout_state": end}
+    assert (await _state(sessionmaker_for_test, gid))[1] == end
+    assert (after > before) is moves
+    assert (after == before) is (not moves)
+    assert served.status_code == (200 if end == "ready" else 404)
+
+
+async def test_a_real_change_moves_every_etag(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        gid = await _with_photo(sessionmaker_for_test, client)
+        await _set_cutout(sessionmaker_for_test, gid)
+        first = await client.get(url(gid, variant="cutout"))
+        await client.put(switch_url(gid), json={"enabled": False})
+        await client.put(switch_url(gid), json={"enabled": True})
+        second = await client.get(url(gid, variant="cutout"))
+    assert first.headers["etag"] != second.headers["etag"]
+
+
+@pytest.mark.parametrize(
+    ("state", "enabled"),
+    [("none", True), ("none", False), ("rejected", False)],
+)
+async def test_the_switch_is_409_where_there_is_nothing_to_switch(
+    sessionmaker_for_test, state, enabled
+):
+    async with client_for(sessionmaker_for_test) as client:
+        gid = await _with_photo(sessionmaker_for_test, client)
+        await _set_cutout(sessionmaker_for_test, gid, state, state != "none")
+        before = await _updated_at(sessionmaker_for_test, gid)
+        response = await client.put(switch_url(gid), json={"enabled": enabled})
+    assert response.status_code == 409
+    assert response.json()["detail"]
+    assert (await _state(sessionmaker_for_test, gid))[1] == state
+    assert await _updated_at(sessionmaker_for_test, gid) == before
+
+
+async def test_switching_on_with_no_stored_cutout_is_409(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        gid = await _with_photo(sessionmaker_for_test, client)
+        await _set_cutout(sessionmaker_for_test, gid, "off", False)
+        response = await client.put(switch_url(gid), json={"enabled": True})
+    assert response.status_code == 409
+
+
+async def test_the_switch_is_404_for_an_unknown_garment_or_one_with_no_photo(
+    sessionmaker_for_test,
+):
+    row = await _garment(sessionmaker_for_test)
+    async with client_for(sessionmaker_for_test) as client:
+        unknown = await client.put(
+            switch_url("00000000-0000-0000-0000-000000000009"),
+            json={"enabled": True},
+        )
+        bare = await client.put(switch_url(row.id), json={"enabled": True})
+    assert unknown.status_code == 404
+    assert bare.status_code == 404
+
+
+async def test_the_switch_needs_a_boolean_body(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        gid = await _with_photo(sessionmaker_for_test, client)
+        missing = await client.put(switch_url(gid), json={})
+        wrong = await client.put(switch_url(gid), json={"enabled": "maybe"})
+    assert missing.status_code == wrong.status_code == 422
+
+
+async def test_the_switch_is_401_signed_out(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test, signed_in=False) as client:
+        response = await client.put(
+            switch_url("00000000-0000-0000-0000-000000000001"),
+            json={"enabled": True},
         )
     assert response.status_code == 401

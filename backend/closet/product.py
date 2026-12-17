@@ -71,7 +71,8 @@ def touch(row: Garment) -> None:
 
 
 async def store_photo(session: AsyncSession, row: Garment, thumbnail: Any) -> None:
-    """The garment's photo, replacing the old one. Flushed, not committed."""
+    """The garment's photo, replacing the old one and dropping its cutout.
+    Flushed, not committed."""
     stored = await session.get(GarmentImage, row.id)
     if stored is None:
         session.add(
@@ -86,6 +87,9 @@ async def store_photo(session: AsyncSession, row: Garment, thumbnail: Any) -> No
         stored.webp = thumbnail.webp
         stored.width = thumbnail.width
         stored.height = thumbnail.height
+        # A cutout belongs to the photo it was cut from (#850).
+        stored.cutout = None
+        stored.cutout_state = "none"
     touch(row)
     await session.flush()
 

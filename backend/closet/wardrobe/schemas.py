@@ -1,5 +1,5 @@
-"""Request bodies: `GarmentFields`, `ProductLink`, `ProductChoice`, `ProfileFields`.
-Imports `base` only.
+"""Request bodies: `GarmentFields`, `ProductLink`, `ProductChoice`, `CutoutSwitch`,
+`ProfileFields`. Imports `base` only.
 """
 
 from __future__ import annotations
@@ -56,6 +56,18 @@ class ProductLink(BaseModel):
     """The pasted product link (`POST /garments/{id}/product`)."""
 
     url: str = Field(min_length=1, max_length=closet_resolver.MAX_URL_CHARS)
+
+
+class CutoutSwitch(BaseModel):
+    """The owner's on/off for a garment's cutout."""
+
+    enabled: bool
+
+
+class CutoutStateOut(BaseModel):
+    """Where the garment's cutout stands after the switch."""
+
+    cutout_state: str
 
 
 class ProductChoice(ProductLink):
