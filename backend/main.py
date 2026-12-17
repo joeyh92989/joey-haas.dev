@@ -54,7 +54,8 @@ from submissions import SubmissionsDeps
 from submissions import install as install_submissions
 from version_route import create_version_router
 from watch_routes import create_watch_router
-from weather_routes import create_weather_router
+from weather_routes import WeatherDeps
+from weather_routes import install as install_weather
 
 configure_logging()
 logger = logging.getLogger(__name__)
@@ -213,9 +214,7 @@ app.include_router(
 )
 # The forecast job: NWS is read by its route alone, with the same client (NWS
 # asks for an identifying User-Agent); its own lock.
-app.include_router(
-    create_weather_router(session_factory, physical_http_client, lock=asyncio.Lock())
-)
+install_weather(app, WeatherDeps(http_client=physical_http_client, lock=asyncio.Lock()))
 # The Closet: garments, photos, profile and the tag queue. Its own lock: the
 # tag job writes only garment rows. The model is built per run.
 install_closet_wardrobe(

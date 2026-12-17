@@ -19,7 +19,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import weather_routes
 from models import ClosetSetting, WeatherHour
-from weather_routes import STATUS_KEY, create_weather_router
+from weather_routes import STATUS_KEY, WeatherDeps, install
 
 pytestmark = pytest.mark.asyncio
 
@@ -49,8 +49,10 @@ def nws(status=200, calls=None):
 @asynccontextmanager
 async def client_for(factory, *, http=None, lock=None, signed_in=True):
     app = FastAPI()
-    app.include_router(
-        create_weather_router(factory, http_client=http or nws(), lock=lock)
+    app.state.session_factory = factory
+    install(
+        app,
+        WeatherDeps(http_client=http or nws(), lock=lock or asyncio.Lock()),
     )
     if signed_in:
 
