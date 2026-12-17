@@ -290,7 +290,12 @@ async def garment_image(
         return Response(status_code=304, headers=headers)
     if variant == "cutout":
         stored = await session.scalar(
-            select(GarmentImage.cutout).where(GarmentImage.garment_id == garment_id)
+            select(GarmentImage.cutout).where(
+                GarmentImage.garment_id == garment_id,
+                # Re-check the state: it may have been switched off since the
+                # gate above, and that must be a 404, not off-state bytes.
+                GarmentImage.cutout_state == "ready",
+            )
         )
         if stored is None:
             raise HTTPException(status_code=404, detail="That garment has no cutout")
