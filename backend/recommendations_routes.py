@@ -181,7 +181,7 @@ class RecommendationsDeps:
     source registry (Radar's upcoming lane reads IGDB) and the builder of the
     model provider for Discover, called per request as the photo importer does.
     The catalogue's write lock is not here: it is `app.state.catalogue_lock`,
-    shared with `create_physical_router`."""
+    shared with the physical router."""
 
     registry: dict
     provider_factory: Callable[[], LLMProvider] | None = None

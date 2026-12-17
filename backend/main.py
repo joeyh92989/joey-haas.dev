@@ -40,7 +40,8 @@ from http_pool import pool_lifespan
 from intake.budget import UsageRecorder
 from intake.routes import create_intake_router
 from llm import build_free_provider, build_judgement_provider, build_provider
-from physical_routes import create_physical_router
+from physical_routes import PhysicalDeps
+from physical_routes import install as install_physical
 from physical_sources.limits import REQUEST_TIMEOUT_SECONDS, USER_AGENT
 from public.deps import PublicDeps
 from public.routes import install as install_public
@@ -185,14 +186,13 @@ def physical_http_client() -> httpx2.AsyncClient:
 # One write lock for the catalogue: a store refresh and Radar's generate
 # never run at once.
 app.state.catalogue_lock = asyncio.Lock()
-app.include_router(
-    create_physical_router(
-        session_factory,
-        registry,
-        physical_http_client,
-        config.google_sheets_api_key,
-        lock=app.state.catalogue_lock,
-    )
+install_physical(
+    app,
+    PhysicalDeps(
+        registry=registry,
+        http_client_factory=physical_http_client,
+        sheets_key=config.google_sheets_api_key,
+    ),
 )
 install_recommendations(
     app,

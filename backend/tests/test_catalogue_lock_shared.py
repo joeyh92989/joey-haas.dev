@@ -10,7 +10,8 @@ from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
 from models import ItemType, StoreListing
-from physical_routes import create_physical_router
+from physical_routes import PhysicalDeps
+from physical_routes import install as install_physical
 from recommendations_routes import RecommendationsDeps, install
 
 pytestmark = pytest.mark.asyncio
@@ -76,16 +77,15 @@ def _app(factory, igdb):
     app = FastAPI()
     app.state.session_factory = factory
     app.state.catalogue_lock = asyncio.Lock()
-    app.include_router(
-        create_physical_router(
-            factory,
-            {ItemType.GAME: igdb},
-            lambda: httpx2.AsyncClient(
+    install_physical(
+        app,
+        PhysicalDeps(
+            registry={ItemType.GAME: igdb},
+            http_client_factory=lambda: httpx2.AsyncClient(
                 transport=httpx2.MockTransport(lambda request: httpx2.Response(404))
             ),
-            None,
-            lock=app.state.catalogue_lock,
-        )
+            sheets_key=None,
+        ),
     )
     install(app, RecommendationsDeps(registry={ItemType.GAME: igdb}))
 
