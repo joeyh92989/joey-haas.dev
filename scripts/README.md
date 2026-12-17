@@ -6,6 +6,7 @@ header.
 | Script | Does |
 |---|---|
 | `smoke.sh` | post-deploy smoke test of the site and API |
+| `smoke.test.sh` | tests for `smoke.sh`'s status privacy check against a local stub server (`SMOKE_SH` overrides the script under test) |
 | `render-logs.sh` | recent error logs of the API service (needs `RENDER_API_KEY`) |
 | `merge-train.sh` | merge a list of ready PRs into `main` one after another, no idle gap |
 | `merge-train.test.sh` | tests for `merge-train.sh` against a fake `gh` |

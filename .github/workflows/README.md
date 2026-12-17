@@ -3,7 +3,7 @@
 | File | Runs | What it does |
 |---|---|---|
 | `ci.yml` | every PR and push to `main` | `changes` (docs-only detection, below), `backend` (an aggregate of `backend-tests` and `backend-migrations`, which run in parallel), `frontend` (an aggregate of `frontend-checks`), `scripts` (the shell helpers' tests; not required), `docs` (`scripts/docs-index.py check`, every PR including docs-only; not required), `e2e` and `e2e-admin` (aggregates of sharded jobs, below), and `neon-rehearsal` |
-| `deploy.yml` | push to `main` (after cutover), or by hand | push only: wait for that commit's `backend` and `frontend` CI jobs (`scripts/wait-for-ci.sh`); then migrate Neon, deploy the API, wait, smoke. A manual run skips the wait |
+| `deploy.yml` | push to `main` (after cutover), or by hand | push only: wait for that commit's `backend` and `frontend` CI jobs (`scripts/wait-for-ci.sh`); then migrate Neon, deploy the API, wait, rebuild the static site (its hook) and wait for its snapshot, smoke. A manual run skips the wait |
 | `update-visual-baselines.yml` | by hand (`workflow_dispatch`) | regenerate the visual baselines on ubuntu and commit them to the branch it ran on; the only workflow with `contents: write`, and it refuses `main` |
 | `pr-closed.yml` | a PR closes | delete the PR's Neon rehearsal branch |
 | `nightly.yml` | 00:17 UTC | the data refreshes and the snapshot deploy (see its header) |
@@ -123,7 +123,7 @@ live code, the old API still boots.
 | `NEON_API_KEY` | secret | same | Neon console -> Account settings -> API keys |
 | `DATABASE_URL_DIRECT` | secret | `deploy.yml` | Neon's **direct** (unpooled) URL, as in `backend/.env` |
 | `RENDER_API_DEPLOY_HOOK_URL` | secret | `deploy.yml` | the **API** service's deploy hook (Render -> `joey-haas-dev-api` -> Settings -> Deploy Hook). The URL must contain `srv-da3u2m8ae00c73983rsg`; `deploy.yml` refuses any other |
-| `RENDER_DEPLOY_HOOK_URL` | secret | `nightly.yml` | existing; the static site's snapshot deploy |
+| `RENDER_DEPLOY_HOOK_URL` | secret | `nightly.yml`, `deploy.yml` | existing; the static site's deploy hook. `nightly.yml` uses it for the snapshot deploy; `deploy.yml` fires it after the API is live (a tip deploy only) so the site's build fetches the snapshot (#1200) |
 | `API_DEPLOY_FROM_ACTIONS` | variable | `deploy.yml` | `"true"` at cutover; unset = push runs skip (manual runs still work) |
 
 ## Cutover and rollback

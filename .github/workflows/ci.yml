@@ -322,6 +322,9 @@ jobs:
       - name: install-chromium tests
         run: ./scripts/install-chromium.test.sh
 
+      - name: smoke tests
+        run: ./scripts/smoke.test.sh
+
   # Split (#598): a matrix of `e2e-shard` jobs behind one aggregate job named
   # `e2e`. Each is its own runner, so it builds the site itself. The split is
   # by FILE, not Playwright's blind --shard over the whole suite, because that
