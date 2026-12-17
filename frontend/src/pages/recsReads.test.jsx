@@ -14,12 +14,15 @@ import AdminRadar from './AdminRadar.jsx'
  *
  * BEFORE (unmodified pages, each reading in its own effect): alone Discover 1,
  * Radar 1; walk total 3 (discover 2, radar 1).
- * AFTER (pages on useAdminRecommendations, staleTime 0 so every mount still
- * re-reads, as planned): the same numbers. EXPECTED holds the after values.
+ * BETWEEN (#1083, pages on useAdminRecommendations, staleTime 0 so every
+ * mount re-read): the same numbers, 3.
+ * AFTER (#1207, every writer invalidates, the two list reads at a 30 s
+ * staleTime): walk total 2 (discover 1, radar 1), the third mount is inside
+ * the window. EXPECTED holds the after values.
  */
 const EXPECTED = {
   alone: { AdminDiscover: 1, AdminRadar: 1 },
-  walk: { total: 3, discover: 2, radar: 1 },
+  walk: { total: 2, discover: 1, radar: 1 },
 }
 
 const RECS_PATH = '/api/recommendations'
