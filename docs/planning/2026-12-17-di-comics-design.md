@@ -5,6 +5,7 @@ issue: 1120
 epic: 988
 kind: refactor
 mode: auto
+pr: 1211
 ---
 
 # Backend arch: DI for the comics router (#1120, PR f of six, closes the story)
