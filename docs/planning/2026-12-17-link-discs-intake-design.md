@@ -50,7 +50,7 @@ flowchart LR
 
 ### Known limits
 
-About 8-11 extra queries per linked movie in a large bulk; batching is deferred.
+About 12 extra statements per linked movie in a large bulk (measured, #1230); batched there in `watch_log.link_new_items` (see `2026-12-17-bulk-link-batching-design.md`): about 4 extra statements per 500 films for new titles.
 
 ### Out of scope
 

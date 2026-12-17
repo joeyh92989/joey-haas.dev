@@ -21,6 +21,11 @@ pytestmark = pytest.mark.asyncio
 
 TODAY = date(2026, 12, 14)
 SIZES = (200, 1000)
+# Measured 2026-12-17: 4 extra statements for 20 and 100 new films (lock,
+# insert, lock, one UPDATE flush); the ceiling adds slack. 7.05 per film when
+# every title exists (the full `link` path); ceiling 8.
+LINK_EXTRA_CEILING = 9
+EXISTING_PER_FILM_CEILING = 8
 
 
 def _linked_rows(count: int) -> list[ItemIn]:
@@ -97,3 +102,46 @@ async def test_bulk_commit_cost_report(sessionmaker_for_test, capsys):
         print("\n" + "\n".join(lines))
         for (size, mode), verbs in breakdowns.items():
             print(f"verbs N={size} {mode}: {verbs}")
+
+
+async def _statements(factory, rows) -> int:
+    await _clean(factory)
+    statements, _seconds, _verbs = await measure(factory, rows)
+    return statements
+
+
+async def test_new_films_cost_a_constant_over_the_baseline(sessionmaker_for_test):
+    """With no existing titles, linking adds a flat number of statements, not
+    a number per film. K is the measured extra plus slack."""
+    extras = []
+    for size in (20, 100):
+        linked = await _statements(sessionmaker_for_test, _linked_rows(size))
+        baseline = await _statements(sessionmaker_for_test, _baseline_rows(size))
+        extras.append(linked - baseline)
+    print(f"\nlink extra statements for N=20, 100: {extras}")
+    assert extras[0] == extras[1]
+    assert extras[0] <= LINK_EXTRA_CEILING
+
+
+async def test_existing_titles_cost_a_bounded_amount_per_film(sessionmaker_for_test):
+    """Titles that already exist take the full `link` per film; bound that
+    path so it does not regress."""
+    size = 20
+    await _clean(sessionmaker_for_test)
+    async with sessionmaker_for_test() as session:
+        for n in range(size):
+            session.add(
+                WatchTitle(media_type="movie", tmdb_id=100000 + n, title=f"Film {n}")
+            )
+        await session.commit()
+    statements, _seconds, _verbs = await measure(
+        sessionmaker_for_test, _linked_rows(size)
+    )
+    async with sessionmaker_for_test() as session:
+        titles = (await session.scalars(select(WatchTitle))).all()
+    assert len(titles) == size
+    assert all(t.item_id is not None for t in titles)
+    baseline = await _statements(sessionmaker_for_test, _baseline_rows(size))
+    per_film = (statements - baseline) / size
+    print(f"\nexisting-title extra statements per film: {per_film:.2f}")
+    assert per_film <= EXISTING_PER_FILM_CEILING

@@ -34,6 +34,7 @@ from datetime import date
 from typing import Literal, TypeVar
 
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -454,13 +455,9 @@ async def link(
     await session.flush()
 
 
-async def link_new_item(
-    session: AsyncSession, item: Item, *, today: date | None = None
-) -> WatchTitle | None:
-    """Links a freshly created disc to its log title; the title is found or
-    made from the item's own title, year and cover. Returns the title, or None
-    when the item is not a TMDB film with a numeric id or the title already
-    holds a disc (left alone). Makes no TMDB call. Does not commit."""
+def tmdb_movie_id(item: Item) -> int | None:
+    """The TMDB film id a freshly created disc links by, or None when the item
+    is not a TMDB film with a numeric id (such a disc is never linked)."""
     external_id = item.external_id
     if (
         item.type != ItemType.MOVIE
@@ -469,6 +466,19 @@ async def link_new_item(
         or not (external_id.isascii() and external_id.isdigit())
     ):
         return None
+    return int(external_id)
+
+
+async def link_new_item(
+    session: AsyncSession, item: Item, *, today: date | None = None
+) -> WatchTitle | None:
+    """Links a freshly created disc to its log title; the title is found or
+    made from the item's own title, year and cover. Returns the title, or None
+    when the item is not a TMDB film with a numeric id or the title already
+    holds a disc (left alone). Makes no TMDB call. Does not commit."""
+    tmdb_id = tmdb_movie_id(item)
+    if tmdb_id is None:
+        return None
     # Title lock before the item's (link locks the item next): the reverse of
     # the usual item -> title order, but safe here because the new item is
     # uncommitted and invisible to every other transaction, so nobody can
@@ -476,7 +486,7 @@ async def link_new_item(
     title = await lock_title(
         session,
         "movie",
-        int(external_id),
+        tmdb_id,
         title=item.title,
         year=item.year,
         poster_url=item.cover_url,
@@ -485,6 +495,141 @@ async def link_new_item(
         return None
     await link(session, title, item, today=today)
     return title
+
+
+class LinkRefused(Exception):
+    """`link_new_items` refused one item; `item_id` names it and `error` is
+    the rule's own words (a WatchLogError or PlaythroughError)."""
+
+    def __init__(self, item_id: uuid.UUID, error: Exception):
+        super().__init__(str(error))
+        self.item_id = item_id
+        self.error = error
+
+
+# Ids per locking SELECT and rows per title INSERT (a title row binds seven
+# parameters, a select one per id; both stay far under Postgres' 65,535).
+_TITLE_CHUNK = 500
+
+
+async def _lock_titles(
+    session: AsyncSession, tmdb_ids: Sequence[int]
+) -> dict[int, WatchTitle]:
+    """The movie titles for `tmdb_ids`, locked `FOR UPDATE` in `tmdb_id`
+    order, one statement per chunk of ascending ids (so the order holds across
+    chunks). Re-reads each row, so a racing writer's commit is seen."""
+    found: dict[int, WatchTitle] = {}
+    ordered = sorted(tmdb_ids)
+    for start in range(0, len(ordered), _TITLE_CHUNK):
+        rows = await session.scalars(
+            select(WatchTitle)
+            .where(
+                WatchTitle.media_type == "movie",
+                WatchTitle.tmdb_id.in_(ordered[start : start + _TITLE_CHUNK]),
+            )
+            .order_by(WatchTitle.tmdb_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        found.update({title.tmdb_id: title for title in rows})
+    return found
+
+
+def _has_finished_run(item: Item, today: date) -> bool:
+    """Whether `seed_rows` gave the new item a finished run. Decided from the
+    same `playthroughs.seed` rule; any sign of a completion also counts, so a
+    doubt falls to the full `link`."""
+    if item.status == ItemStatus.FINISHED or item.times_completed > 0:
+        return True
+    runs = playthroughs.seed(
+        ItemStatus(item.status).value,
+        item.started_at,
+        item.finished_at,
+        item.times_completed,
+        today,
+    )
+    return any(run.outcome == "finished" for run in runs)
+
+
+async def link_new_items(
+    session: AsyncSession, items: Sequence[Item], *, today: date
+) -> None:
+    """`link_new_item` for a batch of freshly created, seeded discs, in a
+    constant number of statements for the common case. Does not commit.
+
+    Existing titles are locked in one statement ordered by `tmdb_id`; the
+    missing ones are bulk-inserted (`ON CONFLICT DO NOTHING`), and the created
+    titles plus any a racing writer made meanwhile are read back and locked in
+    a second ordered statement. Then each item, in input order: a title that
+    already holds a disc is left alone; a title this call created, for an item
+    with no finished run, is linked in memory (a title with no watches and no
+    rating needs only `is_public`, the rating carried and `item_id`); every
+    other case calls `link` unchanged. A refusal raises `LinkRefused` naming
+    the item.
+
+    Lock order: the new items are uncommitted and invisible, so no other
+    transaction can hold their locks and wait on a title; taking title locks
+    before item locks cannot close a cycle with the usual item -> title order.
+    Every title is locked in ascending `tmdb_id` order within one statement,
+    so two concurrent batches take them in the same order and cannot deadlock
+    each other. `link` then locks the (uncontended) new item after the titles.
+    """
+    eligible: list[tuple[int, Item]] = []
+    for item in items:
+        tmdb_id = tmdb_movie_id(item)
+        if tmdb_id is not None:
+            eligible.append((tmdb_id, item))
+    if not eligible:
+        return
+    first_item: dict[int, Item] = {}
+    for tmdb_id, item in eligible:
+        first_item.setdefault(tmdb_id, item)
+
+    titles = await _lock_titles(session, list(first_item))
+    missing = sorted(set(first_item) - set(titles))
+    created_ids: set[int] = set()
+    for start in range(0, len(missing), _TITLE_CHUNK):
+        chunk = missing[start : start + _TITLE_CHUNK]
+        inserted = await session.execute(
+            pg_insert(WatchTitle)
+            .values(
+                [
+                    {
+                        "id": uuid.uuid4(),
+                        "media_type": "movie",
+                        "tmdb_id": tmdb_id,
+                        "title": first_item[tmdb_id].title,
+                        "year": first_item[tmdb_id].year,
+                        "poster_url": first_item[tmdb_id].cover_url,
+                        "snapshot": {},
+                        "seen_before": False,
+                        "is_public": False,
+                    }
+                    for tmdb_id in chunk
+                ]
+            )
+            .on_conflict_do_nothing(index_elements=["media_type", "tmdb_id"])
+            .returning(WatchTitle.tmdb_id)
+        )
+        created_ids.update(inserted.scalars())
+    # Read back what the insert made and what a racing writer made first.
+    titles.update(await _lock_titles(session, missing))
+
+    for tmdb_id, item in eligible:
+        title = titles[tmdb_id]
+        if title.item_id is not None:
+            continue
+        try:
+            if tmdb_id in created_ids and not _has_finished_run(item, today):
+                title.is_public = title.is_public and item.is_public
+                if title.rating is None:
+                    title.rating = item.rating
+                title.item_id = item.id
+            else:
+                await link(session, title, item, today=today)
+        except (playthroughs.PlaythroughError, WatchLogError) as error:
+            raise LinkRefused(item.id, error) from error
+    await session.flush()
 
 
 async def _log_run(

@@ -31,7 +31,7 @@ from models import (
 from shelf import playthroughs as playthroughs
 from shelf.schemas import ItemIn
 from tags import game_tags
-from watch_log import WatchLogError, link_new_item
+from watch_log import LinkRefused, link_new_items
 
 # The favourites row has room for four covers. A fifth favourite used to be
 # saved but never shown, so the cap is enforced here, where every way of
@@ -220,17 +220,18 @@ async def commit_items(
         )
         created.extend((await session.execute(statement)).scalars())
     if created:
-        new_items = await session.execute(select(Item).where(Item.id.in_(created)))
-        for new_item in new_items.scalars():
+        loaded = await session.execute(select(Item).where(Item.id.in_(created)))
+        new_items = sorted(loaded.scalars(), key=lambda row: index_of[row.id])
+        for new_item in new_items:
             try:
                 await playthroughs.seed_rows(session, new_item, today)
             except playthroughs.PlaythroughError as error:
                 raise RowRefused(index_of[new_item.id], error) from error
             await sync_marks(session, new_item)
-            try:
-                await link_new_item(session, new_item, today=today)
-            except (playthroughs.PlaythroughError, WatchLogError) as error:
-                raise RowRefused(index_of[new_item.id], error) from error
+        try:
+            await link_new_items(session, new_items, today=today)
+        except LinkRefused as refused:
+            raise RowRefused(index_of[refused.item_id], refused.error) from refused
     return CommitResult(
         created=created,
         duplicates=duplicates,

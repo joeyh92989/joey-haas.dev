@@ -76,7 +76,18 @@ The baseline's 1 SELECT per item (`seed_rows` / `sync_marks`). No migration, no 
 
 ## Results after the change
 
-(filled in below once measured)
+| N | mode | statements | per item | seconds |
+|---|---|---|---|---|
+| 200 | linked | 207 | 1.03 | 0.16 |
+| 200 | baseline | 203 | 1.01 | 0.10 |
+| 1000 | linked | 1011 | 1.01 | 0.66 |
+| 1000 | baseline | 1004 | 1.00 | 0.53 |
+
+Linking now adds 4 statements for any N up to 500 (constant) and 7 at N=1000 (two chunks of 500), against 13,004
+before. At the assumed 2-5 ms per round trip a 1,000-disc commit is about 2-5 s (1,011 statements), not 26-65 s.
+Titles that already exist (the `link` fallback) cost about 7 statements per film (ceiling 8).
+Ceilings in `tests/test_bulk_link_cost.py`: `LINK_EXTRA_CEILING = 9` over the baseline for new films,
+`EXISTING_PER_FILM_CEILING = 8` per film for existing titles.
 
 ## Plan
 
