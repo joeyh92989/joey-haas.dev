@@ -1,6 +1,6 @@
 ---
 type: plan
-status: active
+status: done
 pr: 1228
 issue: 1065
 epic: 933

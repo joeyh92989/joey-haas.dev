@@ -4,10 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-17 | [Batch watch-title linking in bulk import (#1230, epic #933)](2026-12-17-bulk-link-batching-design.md) | design | active | #1230 | #933 |
-| 2026-12-17 | [Closet cutouts: cutout storage and serving (#850)](2026-12-17-cutout-storage-design.md) | plan | active | #850 | #816 |
-| 2026-12-17 | [Closet picker: record forecast history and replay it against the re-plan threshold (#826)](2026-12-17-forecast-history-design.md) | plan | active | #826 | #539 |
-| 2026-12-17 | [Watching: link discs from intake (#1065, epic #933)](2026-12-17-link-discs-intake-design.md) | plan | active | #1065 | #933 |
 | 2026-12-14 | [Closet: backfill and undo a past wear (#833, epic #808)](2026-12-14-closet-wore-backfill-plan.md) | plan | active | #833 | #808 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
@@ -93,6 +89,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-17 | [Closet picker: record forecast history and replay it against the re-plan threshold (#826)](2026-12-17-forecast-history-design.md) | plan | done | #826 | #539 |
 | 2026-12-14 | [Closet plan locks: swap and day overrides lock the plan row (#1026, #1027)](2026-12-14-closet-plan-locks-design.md) | design | done | #1026, #1027 | #539 |
 | 2026-12-14 | [Closet: Today, the queue drain and the weekly job spare a concurrent Wore this (#1123)](2026-12-14-closet-wore-race-design.md) | design | done | #1123 | #539 |
 
@@ -131,6 +128,12 @@
 | 2026-12-14 | [Closet packing: capsule solver (#845, epic #814)](2026-12-14-closet-capsule-solver-plan.md) | plan | done | #845 | #814 |
 | 2026-12-14 | [Closet packing: saved trips and routes (#846, epic #814)](2026-12-14-closet-saved-trips-design.md) | plan | done | #846 | #814 |
 
+### Epic #816
+
+| Date | Title | Type | Status | Issue | Epic |
+|---|---|---|---|---|---|
+| 2026-12-17 | [Closet cutouts: cutout storage and serving (#850)](2026-12-17-cutout-storage-design.md) | plan | done | #850 | #816 |
+
 ### Epic #820
 
 | Date | Title | Type | Status | Issue | Epic |
@@ -151,6 +154,8 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-17 | [Batch watch-title linking in bulk import (#1230, epic #933)](2026-12-17-bulk-link-batching-design.md) | design | done | #1230 | #933 |
+| 2026-12-17 | [Watching: link discs from intake (#1065, epic #933)](2026-12-17-link-discs-intake-design.md) | plan | done | #1065 | #933 |
 | 2026-12-16 | [Watching: a private film stays private when its item goes](2026-12-16-watched-privacy-fix-design.md) | design | done | #1153 | #933 |
 | 2026-12-14 | [Watching: log a film by search, the admin log page, and the source credit](2026-12-14-watch-log-page-design.md) | plan | done | #1062 | #933 |
 | 2026-12-14 | [Watching: the watch log tables and writer](2026-12-14-watch-log-tables-plan.md) | plan | done | #1061 | #933 |

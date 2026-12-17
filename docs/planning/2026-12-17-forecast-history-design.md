@@ -1,7 +1,8 @@
 ---
 type: plan
-status: active
+status: done
 issue: 826
+pr: 1232
 epic: 539
 kind: feature (backend, additive migration)
 mode: auto
