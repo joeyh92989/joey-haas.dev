@@ -1,7 +1,7 @@
 # features/recs/admin
 
 Admin-only recommendations code (#1083, plan: `docs/planning/2026-12-17-recs-hook-design.md`; Play next split out in #1095,
-plan: `docs/planning/2026-12-17-decompose-public-next-design.md`).
+plan: `docs/planning/2026-12-17-decompose-playnext-design.md`).
 
 ## `useAdminRecommendations(kind)`
 
