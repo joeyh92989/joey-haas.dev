@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1120
 epic: 988
 kind: refactor
 mode: auto
+pr: 1205
 ---
 
 # Backend arch: DI for the physical router (#1120, PR d of six)
