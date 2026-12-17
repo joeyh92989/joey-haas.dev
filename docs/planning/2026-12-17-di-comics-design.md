@@ -1,6 +1,6 @@
 ---
 type: design
-status: in-progress
+status: active
 issue: 1120
 epic: 988
 kind: refactor
