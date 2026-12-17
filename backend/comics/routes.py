@@ -89,7 +89,7 @@ from comics.store import (
     sync_marks,
 )
 from core.auth import require_admin
-from core.deps import get_session_factory, require_lock, state_of
+from core.deps import get_session, get_session_factory, require_lock, state_of
 from core.item_helpers import _apply_detail, _copy_fields, _http_error_for
 from db import release_transaction, scalar_count
 from intake.budget import pacific_day, remaining
@@ -310,14 +310,12 @@ class ComicsDeps:
     """What the comics router needs beyond the session: the source registry, the
     refresh lock (one per app, so two apps in one process never share it), the model
     the tag job asks (None: no model) and the `MetronClient` for "Find contents"
-    (None: not set up). `factory` is bridge-only: `create_comics_router` sets it, the
-    target form leaves it None and the session factory comes from `app.state`."""
+    (None: not set up)."""
 
     registry: dict
     lock: asyncio.Lock = dc_field(default_factory=asyncio.Lock)
     provider_factory: Callable[[], Any] | None = None
     metron: Any = None
-    factory: async_sessionmaker[AsyncSession] | None = None
 
 
 router = APIRouter(
@@ -328,11 +326,7 @@ router = APIRouter(
 
 
 def get_deps(request: Request) -> ComicsDeps:
-    """The app's `ComicsDeps`: the bridge's request binding first, then
-    `app.state.comics`, set by `install`."""
-    bound = getattr(request.state, "comics", None)
-    if bound is not None:
-        return bound
+    """The app's `ComicsDeps`, `app.state.comics`, set by `install`."""
     return state_of(request, "comics", "comics.routes.install(app, ...)")
 
 
@@ -341,23 +335,6 @@ def install(app: FastAPI, deps: ComicsDeps) -> None:
     `app.state.session_factory` is set."""
     app.state.comics = deps
     app.include_router(router)
-
-
-def get_factory(
-    request: Request, deps: ComicsDeps = Depends(get_deps)
-) -> async_sessionmaker[AsyncSession]:
-    """The session factory: the bridge's own when set, else the app's."""
-    if deps.factory is not None:
-        return deps.factory
-    return get_session_factory(request)
-
-
-async def get_session(
-    request: Request, deps: ComicsDeps = Depends(get_deps)
-) -> AsyncIterator[AsyncSession]:
-    """One session per request, closed when the response is done."""
-    async with get_factory(request, deps)() as session:
-        yield session
 
 
 async def exclusive(deps: ComicsDeps = Depends(get_deps)) -> AsyncIterator[None]:
@@ -528,7 +505,7 @@ async def follow(
     body: VolumeIn,
     session: AsyncSession = Depends(get_session),
     deps: ComicsDeps = Depends(get_deps),
-    factory: async_sessionmaker[AsyncSession] = Depends(get_factory),
+    factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory),
 ):
     """Follows a series, creating a private followed-only row if needed."""
     item = await _by_volume(session, body.external_id)
@@ -578,7 +555,7 @@ async def want(
     body: VolumeIn,
     session: AsyncSession = Depends(get_session),
     deps: ComicsDeps = Depends(get_deps),
-    factory: async_sessionmaker[AsyncSession] = Depends(get_factory),
+    factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory),
 ):
     """A public want: no owned copy, as Radar's Want. A followed-only row
     becomes the want; a series already owned is a 409."""
@@ -900,7 +877,7 @@ async def refresh_one(
     _lock=Depends(exclusive),
     session: AsyncSession = Depends(get_session),
     deps: ComicsDeps = Depends(get_deps),
-    factory: async_sessionmaker[AsyncSession] = Depends(get_factory),
+    factory: async_sessionmaker[AsyncSession] = Depends(get_session_factory),
 ) -> dict:
     """Refresh from Comic Vine: the volume record and its latest issues."""
     # No row lock across the two Comic Vine requests (#942): read, end the
@@ -2118,31 +2095,3 @@ async def link_volume(
         "description": volume.description,
         "edited": volume.edited,
     }
-
-
-def create_comics_router(
-    factory: async_sessionmaker[AsyncSession],
-    registry: dict,
-    lock: asyncio.Lock | None = None,
-    provider_factory=None,
-    metron=None,
-) -> APIRouter:
-    """Bridge for callers that still build the router with arguments (deleted once
-    `main.py` and the tests call `install`). `lock` serialises the ComicVine
-    refreshes, which write every followed row; a second refresh meanwhile is a 409.
-    `provider_factory` builds the model the tag job asks (None: no model).
-    `metron` is the `MetronClient` for "Find contents" (None: not set up)."""
-    deps = ComicsDeps(
-        registry=registry,
-        lock=lock or asyncio.Lock(),
-        provider_factory=provider_factory,
-        metron=metron,
-        factory=factory,
-    )
-
-    def bind(request: Request) -> None:
-        request.state.comics = deps
-
-    wrapper = APIRouter(dependencies=[Depends(bind)])
-    wrapper.include_router(router)
-    return wrapper

@@ -1272,7 +1272,7 @@ only while its item is public. Admin routes stay keyed by id.
   entry back by id and replaces only the `metron` ones, so typed, photo,
   migrated and parsed rows are never touched, and an entry equal to one of
   those is dropped from the proposal (`skipped`). Metron rows are text only.
-  `create_comics_router(..., metron=)` takes the `MetronClient`; `METRON_TOKEN`
+  `ComicsDeps(metron=)` takes the `MetronClient`; `METRON_TOKEN`
   is optional config. The public volume body gains `metron_credit: true` ONLY
   when a collects row is `metron` (`response_model_exclude_unset`, so every
   other body is byte-identical); `source` stays unpublished. Accept sends the whole list, so the metron rows move to the end, after the
