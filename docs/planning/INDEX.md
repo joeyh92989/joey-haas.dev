@@ -191,6 +191,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-17 | [Decompose AdminItem (#1089, epic #962, #992)](2026-12-17-decompose-admin-item-design.md) | design | done | #1089 | #962 |
 | 2026-12-17 | [Decompose AdminClosetToday (#1087, epic #962, #992)](2026-12-17-decompose-closet-today-design.md) | design | done | #1087 | #962 |
 | 2026-12-17 | [Decompose AdminClosetWeek (#1088, epic #962, #992)](2026-12-17-decompose-closet-week-design.md) | design | done | #1088 | #962 |
 | 2026-12-17 | [Decompose AdminCollection (#1086, epic #962, #992)](2026-12-17-decompose-collection-design.md) | design | done | #1086 | #962 |
