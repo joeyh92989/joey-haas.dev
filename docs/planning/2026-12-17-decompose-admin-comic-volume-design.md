@@ -1,6 +1,6 @@
 ---
 type: design
-status: planned
+status: done
 issue: 1097
 epic: 962
 kind: refactor
@@ -72,7 +72,7 @@ effects, `useComicTitles`, and runs before the shell's early return as before; `
 `saveCollects`, `readContents`, `moveTo`, `remove`, `set` are unchanged but now defined before the early return;
 the inline `onLinked` arrow became `async function onLinked(linked)` in the hook (same body); `StatusLine` is now
 `VolumeStatusLine`; `Neighbour` is private in `VolumeNeighbours.jsx`; the facts `describe`/`errorFor`/`unplaced` and the move
-`others`/`titleWord` derivations moved into their panels; each new file declares its own `COPY` import.
+`others`/`titleWord` derivations moved into their panels; each new file declares its own `COPY` import; `KINDS` is declared in both the shell (for `kindWord`) and `VolumeFactsPanel`; the hook also returns `id` for the breadcrumb; Prettier joined the facts Save button onto one line.
 
 ## Tasks
 
@@ -85,3 +85,7 @@ Ship notes: no migration; no backend change.
 ## Smoke check
 
 CI `e2e-admin` loads the volume edit page; the chunk name is the same in the build log.
+
+Second opinion: skipped (quota weekly, resets 2026-12-21).
+
+Opus review: verbatim move confirmed line-by-line; no Critical or Important findings; three Minor notes (doc omissions, now listed above).
