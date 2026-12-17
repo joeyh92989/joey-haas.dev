@@ -55,10 +55,10 @@ the shell, so `designConsistency.test.js` `H1_ALLOWED` is unchanged.
 
 Non-verbatim spots (everything else moved verbatim; imports and `export` keywords change):
 
-1. `nextLib.js`: `copy`, `SORTS`, `SORT_KEY`, `storedSort`, `rowKey`, `withLists`, `jumpItems` and `TOP_PICKS_SHOWN` gain `export` (knip-clean named exports); `TOP_PICKS_SHOWN` moved here from beside `Rows` because the shell uses it.
+1. `nextLib.js`: `copy`, `SORTS`, `SORT_KEY`, `storedSort`, `rowKey`, `withLists`, `jumpItems` and `TOP_PICKS_SHOWN` gain `export` (knip-clean named exports); `TOP_PICKS_SHOWN` moved here from beside `Rows` because the shell uses it; the private `list()` helper moved here unexported, verbatim.
 2. `NextSections.jsx`: `Freshness`, `Section`, `Rows`, `ComicsThisWeek` gain `export`.
 3. `useTonight.js`: the `function Tonight(...) {` header becomes `export function useTonight({ tonight, signedIn, onRefresh, onLead })`; body verbatim, plus an appended `return { ... }` of the values the JSX reads.
-4. `Tonight.jsx`: `export function Tonight(...)` starts by destructuring `useTonight(...)`; the JSX is verbatim; the doc comment is shortened to one line.
+4. `Tonight.jsx`: `export function Tonight(...)` starts by destructuring `useTonight(...)`; the JSX is verbatim; a new one-line doc comment is added (the original doc comment moved unchanged to `useTonight.js`).
 
 Build (`VITE_DAILY_SALT=dummy`), main vs branch: `Next` chunk 25.56 kB / gzip 8.68 kB to 26.08 kB / 8.87 kB (+0.19 KB:
 function and hook wrappers and the returned object's names do not minify); entry `index-Bco10w8o.js` byte-identical
@@ -69,7 +69,7 @@ files, 0 differences after normalising asset hashes.
 
 ## Tasks
 
-1. Move the code (done). 2. Prerender proof, sizes, `wc -l`, Opus final review.
+1. Move the code (done). 2. Prerender proof, sizes, `wc -l`, Opus final review (no Critical or Important; three Minor doc notes fixed).
 
 Ship notes: no migration; no backend change.
 
