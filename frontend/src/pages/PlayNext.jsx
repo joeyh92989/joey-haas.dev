@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import ContinueCard from '../components/ContinueCard.jsx'
@@ -6,7 +7,9 @@ import CoverImage from '../components/CoverImage.jsx'
 import SizePill from '../components/SizePill.jsx'
 import WrapUpSheet from '../components/WrapUpSheet.jsx'
 import { spine } from '../content/spine.js'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
 import { apiFetch } from '../lib/api.js'
+import { useItemsRead } from '../lib/useItemsRead.js'
 import { localToday, pinPath } from '../lib/statusMoves.js'
 import { ACTION_ERROR, LOAD_ERROR, WAKING } from '../content/status.js'
 import LoadState from '../components/LoadState.jsx'
@@ -221,9 +224,8 @@ function PickCard({ pick, onPlay, onSkip, onNever, busy }) {
  * services, and the slow message says so rather than looking broken.
  */
 export default function PlayNext() {
-  const [status, setStatus] = useState('loading')
-  const [slow, setSlow] = useState(false)
-  const [items, setItems] = useState([])
+  const { items, status, slow, retry } = useItemsRead()
+  const queryClient = useQueryClient()
   // The games in hand (GET /api/picker/continuing), less today's skips: the
   // Continue card(s) above the controls while a game is Playing.
   const [continuing, setContinuing] = useState([])
@@ -245,38 +247,12 @@ export default function PlayNext() {
   // reshuffle the grid under the cursor and record new games as shown.
   const [cardRound, setCardRound] = useState(0)
 
-  const fetchItems = useCallback(async () => {
-    try {
-      const response = await apiFetch('/api/items')
-      if (response.status === 401) return { status: 'unauthorized', items: [] }
-      if (!response.ok) return { status: 'error', items: [] }
-      return { status: 'ready', items: await response.json() }
-    } catch {
-      return { status: 'error', items: [] }
-    }
-  }, [])
-
-  useEffect(() => {
-    const timer = setTimeout(() => setSlow(true), 3000)
-    // A read that is no longer the latest (a newer round, or the page gone)
-    // must not overwrite the list.
-    let cancelled = false
-    fetchItems()
-      .then((loaded) => {
-        if (cancelled) return
-        setItems(loaded.items)
-        setStatus(loaded.status)
-      })
-      .finally(() => clearTimeout(timer))
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [fetchItems, round])
-
-  function retryLoad() {
-    setStatus('loading')
-    setRound((current) => current + 1)
+  /**
+   * Reads the shelf again through the cache, on the client captured while
+   * mounted. Every write here ends in it, before the page is idle again.
+   */
+  function reread() {
+    return queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
   }
 
   useEffect(() => {
@@ -362,9 +338,13 @@ export default function PlayNext() {
         setError(failure)
         return false
       }
+      // Busy until the shelf has been read again.
+      await reread()
       return true
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await reread()
       return false
     } finally {
       setBusy(false)
@@ -433,10 +413,11 @@ export default function PlayNext() {
     }
   }
 
-  /** The sheet saved: reload the cards and the picks. */
-  function wrapDone({ ratingFailed }) {
+  /** The sheet saved: read the shelf, the cards and the picks again. */
+  async function wrapDone({ ratingFailed }) {
     setWrap(null)
     if (ratingFailed) setError(spine.next.tonight.sheet.ratingFailed)
+    await reread()
     // The game left the shelf's active list, so the picks are worth
     // asking for again; the card read follows with them.
     setRound((current) => current + 1)
@@ -489,7 +470,7 @@ export default function PlayNext() {
     return (
       <section>
         {header}
-        <LoadState failed onRetry={retryLoad} />
+        <LoadState failed onRetry={retry} />
       </section>
     )
   }

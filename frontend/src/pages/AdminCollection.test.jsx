@@ -60,12 +60,16 @@ const ITEMS = [
  * Routes fetch by URL and method so each call can be asserted separately.
  * `onWrite` lets a test make one of them fail.
  */
-function stubApi({ items = ITEMS, onWrite } = {}) {
+function stubApi({ items = ITEMS, onWrite, itemsStatus = 200 } = {}) {
   const mock = vi.fn(async (url, options = {}) => {
     const method = options.method ?? 'GET'
     if (method === 'GET' && String(url).endsWith('/api/items')) {
       // A copy, so a cache that compares by value sees a grown list as new.
-      return { ok: true, status: 200, json: async () => [...items] }
+      return {
+        ok: itemsStatus === 200,
+        status: itemsStatus,
+        json: async () => [...items],
+      }
     }
     if (String(url).endsWith('/api/items/delete-preview')) {
       const { ids } = JSON.parse(options.body)
@@ -2003,5 +2007,295 @@ describe('AdminCollection busy flags (#955)', () => {
     expect(hide).toBeDisabled()
     gate.release()
     await waitFor(() => expect(hide).toBeEnabled())
+  })
+})
+
+describe('AdminCollection reads the shelf through the shared cache (#1082)', () => {
+  const ok = (body = {}) => ({ ok: true, status: 200, json: async () => body })
+
+  const itemReads = (mock) =>
+    mock.mock.calls.filter(
+      ([url, options]) =>
+        (options?.method ?? 'GET') === 'GET' &&
+        String(url).endsWith('/api/items'),
+    )
+
+  /** Holds the first answer to a write until the test releases it. */
+  function holdWrite(mock, fragment) {
+    const original = mock.getMockImplementation()
+    let release
+    const held = new Promise((resolve) => {
+      release = resolve
+    })
+    mock.mockImplementation(async (url, options = {}) => {
+      if (options.method && String(url).includes(fragment)) await held
+      return original(url, options)
+    })
+    return release
+  }
+
+  const onWrite = (url) =>
+    url.endsWith('/redo')
+      ? ok({ sitting_id: 's1', entry_id: 'e1' })
+      : url.endsWith('/bulk-delete')
+        ? ok({ deleted: 2 })
+        : url.includes('refresh-metadata/bulk')
+          ? ok({ updated: 1, skipped: 0, failed: 0 })
+          : url.endsWith('/api/items')
+            ? ok({ id: 'new-1' })
+            : null
+
+  /** Renders the shelf view, runs `act`, and waits for one more items read. */
+  async function rereadsAfter(act, { list = false } = {}) {
+    if (list) localStorage.setItem('shelf.admin.view', '"list"')
+    const mock = stubApi({ onWrite })
+    if (list) {
+      renderPage()
+      await screen.findByLabelText('Select Star Fox')
+    } else await renderShelf()
+    expect(itemReads(mock)).toHaveLength(1)
+    await act()
+    await waitFor(() => expect(itemReads(mock)).toHaveLength(2))
+  }
+
+  it('re-reads items after a new game is added from the form', async () => {
+    await rereadsAfter(async () => {
+      await userEvent.click(
+        screen.getByText(adminCopy.collection.addWithFullForm),
+      )
+      await userEvent.type(screen.getByLabelText('Title'), 'Metroid')
+      await userEvent.selectOptions(
+        screen.getByLabelText('Owned format'),
+        'physical',
+      )
+      await userEvent.click(screen.getByRole('button', { name: /^add$/i }))
+    })
+  })
+
+  it('re-reads items after a rating (patchItem)', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(
+        card('Star Fox').getByRole('radio', { name: 'Rate 7 out of 10' }),
+      ),
+    )
+  })
+
+  it('re-reads items after a visibility change', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(card('Star Fox').getByLabelText('Public: Star Fox')),
+    )
+  })
+
+  it('re-reads items after a pin', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(
+        card('Star Fox').getByRole('button', { name: 'Up next' }),
+      ),
+    )
+  })
+
+  it('re-reads items after a status change', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(
+        card('Star Fox').getByRole('button', {
+          name: 'Start playing, dated today',
+        }),
+      ),
+    )
+  })
+
+  it('re-reads items after the Wrap up sheet saves', async () => {
+    await rereadsAfter(
+      async () => {
+        await userEvent.selectOptions(
+          screen.getByLabelText('Status for Star Fox'),
+          'finished',
+        )
+        const dialog = await screen.findByRole('dialog', {
+          name: 'Wrap up Star Fox',
+        })
+        await userEvent.click(
+          within(dialog).getByRole('button', { name: 'Skip extras' }),
+        )
+      },
+      { list: true },
+    )
+  })
+
+  it('re-reads items after Hide all', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(
+        screen.getByRole('button', { name: adminCopy.collection.hideAll }),
+      ),
+    )
+  })
+
+  it('re-reads items after a bulk platform set', async () => {
+    await rereadsAfter(
+      async () => {
+        await userEvent.click(screen.getByLabelText('Select Star Fox'))
+        await userEvent.selectOptions(
+          screen.getByLabelText(adminCopy.collection.setPlatform),
+          'Nintendo Switch 2',
+        )
+        await userEvent.click(
+          screen.getByRole('button', { name: adminCopy.collection.apply }),
+        )
+      },
+      { list: true },
+    )
+  })
+
+  it('re-reads items after the bulk metadata refresh', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(
+        screen.getByRole('button', { name: 'Refresh game metadata' }),
+      ),
+    )
+  })
+
+  it('re-reads items after a delete', async () => {
+    await rereadsAfter(async () => {
+      await userEvent.click(
+        card('Star Fox').getByRole('button', { name: 'Delete Star Fox' }),
+      )
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Delete Star Fox for good' }),
+      )
+    })
+  })
+
+  it('re-reads items after a bulk delete', async () => {
+    await rereadsAfter(
+      async () => {
+        await userEvent.click(
+          screen.getByLabelText(adminCopy.collection.selectAll),
+        )
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Delete 2 items' }),
+        )
+        await userEvent.click(
+          await screen.findByRole('button', {
+            name: 'Delete 2 items for good',
+          }),
+        )
+      },
+      { list: true },
+    )
+  })
+
+  it('re-reads items after a redo', async () => {
+    await rereadsAfter(
+      async () => {
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Redo Star Fox' }),
+        )
+        await userEvent.click(
+          await screen.findByRole('button', { name: 'Yes, redo, Star Fox' }),
+        )
+      },
+      { list: true },
+    )
+  })
+
+  it('keeps saving on until the shelf has been read again', async () => {
+    const mock = stubApi({ onWrite })
+    renderPage()
+    await screen.findByText(adminCopy.collection.addWithFullForm)
+    const original = mock.getMockImplementation()
+    let release
+    let hold = false
+    mock.mockImplementation(async (url, options = {}) => {
+      if (
+        hold &&
+        (options.method ?? 'GET') === 'GET' &&
+        String(url).endsWith('/api/items')
+      )
+        await new Promise((resolve) => {
+          release = resolve
+        })
+      return original(url, options)
+    })
+    await userEvent.click(
+      screen.getByText(adminCopy.collection.addWithFullForm),
+    )
+    await userEvent.type(screen.getByLabelText('Title'), 'Metroid')
+    await userEvent.selectOptions(
+      screen.getByLabelText('Owned format'),
+      'physical',
+    )
+    hold = true
+    await userEvent.click(screen.getByRole('button', { name: /^add$/i }))
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    // The POST has answered and the re-read is pending: still saving.
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    release()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^add$/i })).toBeEnabled(),
+    )
+  })
+
+  it('still invalidates the shelf when a redo ends after the page is gone', async () => {
+    localStorage.setItem('shelf.admin.view', '"list"')
+    const mock = stubApi({ onWrite })
+    const release = holdWrite(mock, '/redo')
+    const { unmount, client } = renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Redo Star Fox' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Yes, redo, Star Fox' }),
+    )
+    unmount()
+    expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(false)
+    release()
+    await waitFor(() =>
+      expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(true),
+    )
+  })
+
+  it('still invalidates the shelf when a delete ends after the page is gone', async () => {
+    const mock = stubApi({ onWrite })
+    const release = holdWrite(mock, '/api/items/a')
+    const { unmount, client } = renderPage()
+    await screen.findByText('Star Fox')
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Delete Star Fox' })[0],
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Delete Star Fox for good' }),
+    )
+    unmount()
+    expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(false)
+    release()
+    await waitFor(() =>
+      expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(true),
+    )
+  })
+
+  it('still invalidates the shelf when a bulk refresh ends after the page is gone', async () => {
+    const mock = stubApi({ onWrite })
+    const release = holdWrite(mock, 'refresh-metadata/bulk')
+    const { unmount, client } = renderPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Refresh game metadata' }),
+    )
+    unmount()
+    expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(false)
+    release()
+    await waitFor(() =>
+      expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(true),
+    )
+    expect(itemReads(mock)).toHaveLength(1)
+  })
+
+  it('says the session ended on a 401 read', async () => {
+    stubApi({ itemsStatus: 401 })
+    renderPage()
+    expect(
+      await screen.findByText(adminCopy.collection.notSignedIn, {
+        exact: false,
+      }),
+    ).toBeInTheDocument()
   })
 })

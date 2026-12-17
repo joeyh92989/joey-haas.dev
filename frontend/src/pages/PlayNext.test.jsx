@@ -1,9 +1,11 @@
 import '@testing-library/jest-dom'
 import { StrictMode } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
 import PlayNext from './PlayNext.jsx'
 
 const ITEMS = [
@@ -117,7 +119,7 @@ function calls(mock, method, fragment) {
 }
 
 function renderPage() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter>
       <PlayNext />
     </MemoryRouter>,
@@ -654,26 +656,9 @@ describe('PlayNext races (#955)', () => {
     )
   })
 
-  it('lets a newer read of the list outrank a slower, older one', async () => {
+  it('reads the list once under StrictMode, however the mount repeats', async () => {
     const mock = stubApi()
-    const original = mock.getMockImplementation()
-    let itemReads = 0
-    let release
-    mock.mockImplementation(async (url, options = {}) => {
-      const method = options.method ?? 'GET'
-      if (method === 'GET' && String(url).endsWith('/api/items')) {
-        itemReads += 1
-        if (itemReads === 1) {
-          // The older read answers last, and with a failure.
-          await new Promise((resolve) => {
-            release = resolve
-          })
-          return { ok: false, status: 500, json: async () => [] }
-        }
-      }
-      return original(url, options)
-    })
-    render(
+    renderWithAdminClient(
       <StrictMode>
         <MemoryRouter>
           <PlayNext />
@@ -681,11 +666,217 @@ describe('PlayNext races (#955)', () => {
       </StrictMode>,
     )
     await screen.findByText('Dead Cells', { selector: '.pick-card h2' })
-    release()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(
-      screen.getByText('Dead Cells', { selector: '.pick-card h2' }),
-    ).toBeInTheDocument()
+    expect(itemReads(mock)).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /try again/i })).toBeNull()
+  })
+})
+
+/** The `GET /api/items` calls the stub saw. */
+function itemReads(mock) {
+  return calls(mock, 'GET', '/api/items').filter(([url]) =>
+    String(url).endsWith('/api/items'),
+  )
+}
+
+/** Holds the first answer to a write until the test releases it. */
+function holdWrite(mock, fragment) {
+  const original = mock.getMockImplementation()
+  let release
+  const held = new Promise((resolve) => {
+    release = resolve
+  })
+  mock.mockImplementation(async (url, options = {}) => {
+    if (options.method === 'POST' && String(url).includes(fragment)) await held
+    return original(url, options)
+  })
+  return release
+}
+
+describe('PlayNext reads the shelf through the shared cache (#1082)', () => {
+  const comic = pick('k', 'Saga', 'best_fit', 'Best fit')
+  comic.item = { ...comic.item, type: 'comic', genres: [] }
+
+  /** Renders ready, runs `act`, and waits for one more items read. */
+  async function rereadsAfter(act, options = {}) {
+    const mock = stubApi(options)
+    await renderReady()
+    if (options.continuing)
+      await screen.findByRole('article', { name: 'Pinned Game' })
+    const before = itemReads(mock).length
+    await act(mock)
+    await waitFor(() => expect(itemReads(mock)).toHaveLength(before + 1))
+    return mock
+  }
+
+  it('re-reads items after Play this pins a game', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(
+        card('Dead Cells').getByRole('button', { name: 'Play this' }),
+      ),
+    )
+  })
+
+  it('re-reads items after Start reading moves a comic to Active', async () => {
+    await rereadsAfter(
+      async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Comic' }))
+        await screen.findByText('Saga', { selector: '.pick-card h2' })
+        await userEvent.click(
+          card('Saga').getByRole('button', { name: 'Start reading' }),
+        )
+      },
+      {
+        picks: (body) =>
+          body.type === 'comic' ? { ...PICKS, picks: [comic] } : PICKS,
+      },
+    )
+  })
+
+  it('re-reads items after Unpin', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(screen.getByRole('button', { name: 'Unpin' })),
+    )
+  })
+
+  it('re-reads items after Never suggest', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(
+        card('Old Puzzle').getByRole('button', { name: 'Never suggest' }),
+      ),
+    )
+  })
+
+  it('re-reads items after Not tonight', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(
+        card('Slay the Spire').getByRole('button', { name: 'Not tonight' }),
+      ),
+    )
+  })
+
+  it('re-reads items after Log tonight', async () => {
+    await rereadsAfter(
+      () =>
+        userEvent.click(
+          screen.getByRole('button', { name: 'Log tonight: Pinned Game' }),
+        ),
+      { continuing: [CARD] },
+    )
+  })
+
+  it('re-reads items after Not tonight on a card', async () => {
+    await rereadsAfter(
+      () =>
+        userEvent.click(
+          screen.getByRole('button', { name: 'Not tonight: Pinned Game' }),
+        ),
+      { continuing: [CARD] },
+    )
+  })
+
+  it('re-reads items after the Wrap up sheet saves', async () => {
+    await rereadsAfter(
+      async () => {
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Wrap up: Pinned Game' }),
+        )
+        const dialog = await screen.findByRole('dialog', {
+          name: 'Wrap up Pinned Game',
+        })
+        await userEvent.click(
+          within(dialog).getByRole('button', { name: 'Skip extras' }),
+        )
+      },
+      { continuing: [CARD] },
+    )
+  })
+
+  it.each([
+    [
+      'Play this',
+      () =>
+        userEvent.click(
+          card('Dead Cells').getByRole('button', { name: 'Play this' }),
+        ),
+    ],
+    [
+      'Never suggest',
+      () =>
+        userEvent.click(
+          card('Old Puzzle').getByRole('button', { name: 'Never suggest' }),
+        ),
+    ],
+  ])(
+    'reads items, continuing and skipped-today again after %s',
+    async (_name, act) => {
+      const mock = stubApi()
+      await renderReady()
+      const before = {
+        items: itemReads(mock).length,
+        continuing: calls(mock, 'GET', '/api/picker/continuing').length,
+        skipped: calls(mock, 'GET', '/api/picker/skipped-today').length,
+      }
+      await act()
+      await waitFor(() => {
+        expect(itemReads(mock)).toHaveLength(before.items + 1)
+        expect(calls(mock, 'GET', '/api/picker/continuing')).toHaveLength(
+          before.continuing + 1,
+        )
+        expect(calls(mock, 'GET', '/api/picker/skipped-today')).toHaveLength(
+          before.skipped + 1,
+        )
+      })
+    },
+  )
+
+  it('stays busy until the shelf has been read again', async () => {
+    const mock = stubApi()
+    await renderReady()
+    const original = mock.getMockImplementation()
+    let release
+    let held = false
+    mock.mockImplementation(async (url, options = {}) => {
+      if (
+        held &&
+        (options.method ?? 'GET') === 'GET' &&
+        String(url).endsWith('/api/items')
+      )
+        await new Promise((resolve) => {
+          release = resolve
+        })
+      return original(url, options)
+    })
+    held = true
+    await userEvent.click(
+      card('Slay the Spire').getByRole('button', { name: 'Not tonight' }),
+    )
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    expect(screen.getByRole('button', { name: 'Reroll' })).toBeDisabled()
+    release()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Reroll' })).toBeEnabled(),
+    )
+  })
+
+  it('still invalidates the shelf when a write ends after the page is gone', async () => {
+    const mock = stubApi()
+    const release = holdWrite(mock, '/api/items/a/pin')
+    const { unmount, client } = renderPage()
+    await screen.findByText('Dead Cells', { selector: '.pick-card h2' })
+    await userEvent.click(
+      card('Dead Cells').getByRole('button', { name: 'Play this' }),
+    )
+    unmount()
+    expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(false)
+    release()
+    await waitFor(() =>
+      expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(true),
+    )
+  })
+
+  it('says so when the session ended on a refused read', async () => {
+    stubApi({ itemsStatus: 403 })
+    renderPage()
+    expect(await screen.findByText(/not signed in/i)).toBeInTheDocument()
   })
 })
