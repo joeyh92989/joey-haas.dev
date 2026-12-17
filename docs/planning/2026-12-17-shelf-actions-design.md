@@ -1,7 +1,8 @@
 ---
 type: plan
-status: active
+status: done
 issue: 1084
+pr: PRNUM
 epic: 962
 kind: refactor
 mode: auto
@@ -52,6 +53,20 @@ re-read), then the same tests green after the move, plus a hook test file.
 ## Measure
 
 Admin query chunk gzip (`check-entry-chunk.mjs`): 9,560 on origin/main before; after is recorded in Result.
+
+## Result
+
+Admin query chunk (guard figure, gzip): 9,560 before (origin/main), 9,559 after (budget 12,288). Hook API:
+`setAllVisibility(ids, isPublic)`, `refreshMetadata(type)`, `redoItem(id)`, `removeItem(id, {onDeleted})`,
+`removeItemBusy(id)` (Comics, shared busy), `removeMany(ids, {onDeleted})`, plus `busy`, `write`, `reread`.
+Tests: 36 characterization tests (written before the move, green after) and 23 hook tests (request,
+success, refusal, lost reply, after unmount).
+
+## Review record
+
+Opus whole-branch review: no Critical, no Important; behaviour unchanged. Minor, left as is: no test holds
+the re-read of `refreshMetadata` or covers the lost-reply re-read inside `write`; the hook exposes `setBusy`
+and `write` so Collection's bulk set and Comics' row writes share the flag; a stale JSDoc above a destructure.
 
 ## Second opinion
 
