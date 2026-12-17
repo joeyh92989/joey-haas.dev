@@ -27,7 +27,8 @@ from closet.wardrobe.deps import ClosetDeps
 from comics.routes import create_comics_router
 from core.auth import JOB_ROUTES, _job_token_route, require_admin
 from intake.routes import create_intake_router
-from physical_routes import create_physical_router
+from physical_routes import PhysicalDeps
+from physical_routes import install as install_physical
 from recommendations_routes import RecommendationsDeps
 from recommendations_routes import install as install_recommendations
 from shelf import items_routes
@@ -112,9 +113,7 @@ def _real_app() -> FastAPI:
     app.state.session_factory = NO_DATABASE
     items_routes.install(app, items_routes.ItemsDeps(registry={}))
     app.include_router(picker_routes.router)
-    app.include_router(
-        create_physical_router(NO_DATABASE, {}, lambda: None, None, lock=lock)
-    )
+    install_physical(app, PhysicalDeps({}, lambda: None, None))
     install_recommendations(app, RecommendationsDeps(registry={}))
     app.include_router(create_comics_router(NO_DATABASE, {}, lock))
     install_weather(app, WeatherDeps(lock=lock))
@@ -150,9 +149,7 @@ async def test_every_whitelisted_route_exists_on_the_real_routers():
     app.state.session_factory = NO_DATABASE
     items_routes.install(app, items_routes.ItemsDeps(registry={}))
     app.include_router(picker_routes.router)
-    app.include_router(
-        create_physical_router(NO_DATABASE, {}, lambda: None, None, lock=lock)
-    )
+    install_physical(app, PhysicalDeps({}, lambda: None, None))
     install_recommendations(app, RecommendationsDeps(registry={}))
     app.include_router(create_comics_router(NO_DATABASE, {}, lock))
     install_weather(app, WeatherDeps(lock=lock))
