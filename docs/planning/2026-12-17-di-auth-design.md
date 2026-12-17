@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1213
 epic: 961
 kind: refactor
 mode: auto
+pr: 1221
 ---
 
 # Backend arch: DI for the auth router (#1213, PR 3: auth.py)
@@ -56,3 +57,7 @@ After deploy, `GET /api/auth/me` unauthenticated is 401 and `GET /api/auth/login
 
 - docs/planning/2026-12-14-backend-packaging-spike-findings.md
 - docs/adr/0012-di-convention-session-factory-on-app-state-deps-only-for.md; `backend/core/README.md`
+
+## Result
+
+Commits in order: plan; characterization tests (f82c98e3, green on unchanged code); conversion (05983945); one more pin for the session clear on a rejected sign-in (Opus Minor); merge of `origin/main` (frontend only). No `create_*_router` left in `auth.py`. `make_get_session` removed: no production caller, only its own test (removed with it). OAuth scope before and after: one `OAuth` per app (per `create_auth_router(config)` call before, per `AuthDeps(config)` now; `main.py` builds one). No OpenAPI renames, no monkeypatch retargets. Proofs on the final head: /openapi.json, 212-route fingerprint (302 for `/login`, `accounts.google.com` DNS line unchanged), DDL, `/login`, `/callback`, `/me`, `/logout` response diff identical; `compare_metadata` `[]`. Backend suite 5826 passed 13 skipped, ruff and pyright clean. Opus whole-branch review: no Critical or Important findings.
