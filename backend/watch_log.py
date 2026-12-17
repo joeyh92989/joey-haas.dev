@@ -454,6 +454,39 @@ async def link(
     await session.flush()
 
 
+async def link_new_item(
+    session: AsyncSession, item: Item, *, today: date | None = None
+) -> WatchTitle | None:
+    """Links a freshly created disc to its log title; the title is found or
+    made from the item's own title, year and cover. Returns the title, or None
+    when the item is not a TMDB film with a numeric id or the title already
+    holds a disc (left alone). Makes no TMDB call. Does not commit."""
+    external_id = item.external_id
+    if (
+        item.type != ItemType.MOVIE
+        or item.external_source != "tmdb"
+        or external_id is None
+        or not (external_id.isascii() and external_id.isdigit())
+    ):
+        return None
+    # Title lock before the item's (link locks the item next): the reverse of
+    # the usual item -> title order, but safe here because the new item is
+    # uncommitted and invisible to every other transaction, so nobody can
+    # hold its lock and wait on this title.
+    title = await lock_title(
+        session,
+        "movie",
+        int(external_id),
+        title=item.title,
+        year=item.year,
+        poster_url=item.cover_url,
+    )
+    if title.item_id is not None:
+        return None
+    await link(session, title, item, today=today)
+    return title
+
+
 async def _log_run(
     session: AsyncSession,
     title: WatchTitle,
