@@ -1,6 +1,7 @@
 ---
 type: design
-status: planned
+status: done
+pr: 1223
 issue: 1092
 epic: 962
 kind: refactor
@@ -81,7 +82,7 @@ Prerender with real data (`npm run snapshot`, 122 items, same snapshot on both t
 
 ## Tasks
 
-1. Move the code (done). 2. Prerender proof, sizes, `wc -l`, Opus final review.
+1. Move the code (done). 2. Prerender proof, sizes, `wc -l`, Opus final review (no Critical or Important; five Minor cosmetic notes left: duplicated JSDoc, floating file comments, import order, README wording, one `body` prop).
 
 Ship notes: no migration; no backend change.
 
