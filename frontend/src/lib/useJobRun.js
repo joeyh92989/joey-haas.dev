@@ -4,6 +4,7 @@ import { adminCopy } from '../content/adminCopy.js'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiFetch, errorMessage } from './api.js'
 import { refreshItems } from './refreshItems.js'
+import { refreshRecs } from './refreshRecs.js'
 
 /**
  * Starts one job from the Jobs list and tracks it: idle, running, then done
@@ -23,7 +24,7 @@ import { refreshItems } from './refreshItems.js'
  */
 export function useJobRun({ path, body, onSettled }) {
   // Captured while mounted, so a run that ends after the row is gone still
-  // marks the shared items read stale.
+  // marks the shared items (and recommendation) reads stale.
   const queryClient = useQueryClient()
   const [run, setRun] = useState({ state: 'idle', error: null, at: null })
   const open = useRef(false)
@@ -77,7 +78,14 @@ export function useJobRun({ path, body, onSettled }) {
     // A job (a comics sync, a refresh) can rewrite shelf rows, and one that
     // was left (aborted) or failed may have got partway: the shelf reads again
     // either way, before the row shows its result.
-    await refreshItems(queryClient)
+    // A recommendations job (the radar run) changes the recommendation reads
+    // too.
+    await Promise.all([
+      refreshItems(queryClient),
+      path.startsWith('/api/recommendations/')
+        ? refreshRecs(queryClient)
+        : undefined,
+    ])
     open.current = false
     if (abort.signal.aborted || next === null) return
     setRun(next)

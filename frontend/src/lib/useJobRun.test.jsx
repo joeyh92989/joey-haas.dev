@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAdminQueryClient } from './adminQueries.js'
 import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
+import { watchRecsInvalidation } from '../testing/watchRecsInvalidation.js'
 import { useJobRun } from './useJobRun.js'
 
 const reply = (status, body = {}) => ({
@@ -198,5 +199,103 @@ describe('useJobRun keeps the shared items read fresh (#1082)', () => {
     unmount()
     await act(async () => rejectCall(new DOMException('x', 'AbortError')))
     await waitFor(() => expect(watch.times()).toBe(1))
+  })
+})
+
+describe('useJobRun keeps the recommendation reads fresh (#1207)', () => {
+  const RADAR = '/api/recommendations/radar/run'
+
+  it('a finished radar run invalidates them, and the items read too', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(200)),
+    )
+    const { result, client } = renderRun(() => useJobRun({ path: RADAR }))
+    const recs = watchRecsInvalidation(client)
+    await act(() => result.current.start())
+    expect(result.current.state).toBe('done')
+    expect(recs.times()).toBe(1)
+    // The same spy sees the items read invalidated alongside.
+    expect(client.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['/api/items'],
+    })
+  })
+
+  it('a failed radar run invalidates too: a run can get partway', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(500, { detail: 'down' })),
+    )
+    const { result, client } = renderRun(() => useJobRun({ path: RADAR }))
+    const recs = watchRecsInvalidation(client)
+    await act(() => result.current.start())
+    expect(result.current.state).toBe('failed')
+    expect(recs.times()).toBe(1)
+  })
+
+  it('shows done only once the recommendation re-read is back', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(200)),
+    )
+    const { result, client } = renderRun(() => useJobRun({ path: RADAR }))
+    let open
+    const gate = new Promise((resolve) => {
+      open = resolve
+    })
+    const real = client.invalidateQueries.bind(client)
+    vi.spyOn(client, 'invalidateQueries').mockImplementation((filters, o) =>
+      filters?.queryKey?.[0]?.startsWith('/api/recommendations')
+        ? gate.then(() => real(filters, o))
+        : real(filters, o),
+    )
+    let started
+    act(() => {
+      started = result.current.start()
+    })
+    await waitFor(() => expect(client.invalidateQueries).toHaveBeenCalled())
+    expect(result.current.state).toBe('running')
+    await act(async () => {
+      open()
+      await started
+    })
+    expect(result.current.state).toBe('done')
+  })
+
+  it('a run left by unmounting still invalidates them', async () => {
+    let rejectCall
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise((resolve, reject) => {
+            rejectCall = reject
+          }),
+      ),
+    )
+    const { result, client, unmount } = renderRun(() =>
+      useJobRun({ path: RADAR }),
+    )
+    const recs = watchRecsInvalidation(client)
+    act(() => {
+      result.current.start()
+    })
+    unmount()
+    await act(async () => rejectCall(new DOMException('x', 'AbortError')))
+    await waitFor(() => expect(recs.times()).toBe(1))
+  })
+
+  it('a job outside /api/recommendations/ leaves them alone', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(200)),
+    )
+    const { result, client } = renderRun(() =>
+      useJobRun({ path: '/api/jobs/comics/sync' }),
+    )
+    const recs = watchRecsInvalidation(client)
+    await act(() => result.current.start())
+    expect(result.current.state).toBe('done')
+    expect(recs.times()).toBe(0)
   })
 })
