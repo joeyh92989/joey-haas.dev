@@ -18,7 +18,8 @@ from starlette.middleware.sessions import SessionMiddleware
 import submissions_admin
 from analytics.routes import AnalyticsDeps, site_stats_router, track_router
 from analytics.routes import install as install_analytics
-from auth import admin_identity, create_auth_router
+from auth import AuthDeps, admin_identity
+from auth import install as install_auth
 from closet import insights_routes as closet_insights_routes
 from closet import looks_routes, trips_routes
 from closet.fitcheck_routes import FitcheckDeps
@@ -149,7 +150,7 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-app.include_router(create_auth_router(config))
+install_auth(app, AuthDeps(config))
 # Local only: mounts nothing unless E2E_TEST_LOGIN=1 on a localhost frontend.
 mount_e2e_login(app, config)
 # One cache for the admin read and the public site-stats read, so the

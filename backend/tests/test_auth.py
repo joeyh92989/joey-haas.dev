@@ -1,11 +1,13 @@
 from unittest.mock import AsyncMock, patch
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from fastapi import Depends, FastAPI
+from authlib.integrations.starlette_client import OAuth, OAuthError
+from fastapi import Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 from starlette.middleware.sessions import SessionMiddleware
 
-from auth import admin_identity, create_auth_router, is_allowed
+from auth import AuthDeps, admin_identity, install, is_allowed
 from config import Config
 from core.auth import require_admin
 
@@ -79,7 +81,7 @@ def build_client(config=BASE):
         same_site="lax",
         https_only=True,
     )
-    app.include_router(create_auth_router(config))
+    install(app, AuthDeps(config))
     return TestClient(app, base_url="https://testserver")
 
 
@@ -181,7 +183,7 @@ def build_guarded_client(config=BASE):
     app.add_middleware(
         SessionMiddleware, secret_key=config.session_secret, https_only=True
     )
-    app.include_router(create_auth_router(config))
+    install(app, AuthDeps(config))
     app.state.admin_identity = admin_identity(config)
 
     @app.get("/api/guarded", dependencies=[Depends(require_admin)])
@@ -230,3 +232,162 @@ def test_the_production_app_holds_sessions_to_the_allowlist():
 
     source = (Path(__file__).parent.parent / "main.py").read_text()
     assert "app.state.admin_identity = admin_identity(config)" in source
+
+
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+DENIED = "https://joey-haas.dev/admin?error=access_denied"
+
+
+def with_session_probe(client):
+    """Adds a route that echoes the session's user, to read what was stored."""
+
+    @client.app.get("/probe/session")
+    async def probe(request: Request):
+        return {"user": request.session.get("user")}
+
+    return client
+
+
+def fake_metadata():
+    return patch(
+        "authlib.integrations.starlette_client.apps.StarletteOAuth2App"
+        ".load_server_metadata",
+        new=AsyncMock(
+            return_value={
+                "issuer": "https://accounts.google.com",
+                "authorization_endpoint": GOOGLE_AUTH_URL,
+                "token_endpoint": "https://oauth2.googleapis.com/token",
+                "jwks_uri": "https://www.googleapis.com/oauth2/v3/certs",
+            }
+        ),
+    )
+
+
+def test_login_redirects_to_google_and_stores_state_in_the_session():
+    client = build_client()
+    with fake_metadata():
+        response = client.get("/api/auth/login", follow_redirects=False)
+
+    assert response.status_code == 302
+    location = response.headers["location"]
+    assert location.startswith(GOOGLE_AUTH_URL + "?")
+    query = {k: v[0] for k, v in parse_qs(urlsplit(location).query).items()}
+    assert query["client_id"] == "client-id"
+    assert query["redirect_uri"] == "https://testserver/api/auth/callback"
+    assert query["response_type"] == "code"
+    assert query["scope"] == "openid profile email"
+    assert query["state"]
+    assert query["nonce"]
+    assert "session=" in response.headers.get("set-cookie", "")
+
+
+@pytest.mark.parametrize(
+    "userinfo",
+    [
+        {**VALID, "email_verified": False},
+        {"email": "admin@example.com", "sub": "123"},
+    ],
+)
+def test_callback_rejects_unverified_email(userinfo):
+    client = build_client()
+    response = sign_in(client, userinfo)
+
+    assert response.status_code == 302
+    assert response.headers["location"] == DENIED
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_callback_rejects_a_sub_that_differs_from_the_pinned_one():
+    client = build_client(Config(**{**BASE.__dict__, "admin_google_sub": "999"}))
+    response = sign_in(client)
+
+    assert response.status_code == 302
+    assert response.headers["location"] == DENIED
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_callback_rejects_a_token_without_userinfo():
+    client = build_client()
+    with patch("auth.OAuth.create_client") as create_client:
+        create_client.return_value.authorize_access_token = AsyncMock(
+            return_value={"access_token": "x"}
+        )
+        missing = client.get("/api/auth/callback", follow_redirects=False)
+    empty = sign_in(client, {})
+
+    for response in (missing, empty):
+        assert response.status_code == 302
+        assert response.headers["location"] == DENIED
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_a_failed_token_exchange_is_denied_and_clears_the_session():
+    client = with_session_probe(build_client())
+    sign_in(client)
+    assert client.get("/api/auth/me").status_code == 200
+
+    with patch("auth.OAuth.create_client") as create_client:
+        create_client.return_value.authorize_access_token = AsyncMock(
+            side_effect=OAuthError(error="mismatching_state")
+        )
+        response = client.get("/api/auth/callback", follow_redirects=False)
+
+    assert response.status_code == 302
+    assert response.headers["location"] == DENIED
+    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/probe/session").json() == {"user": None}
+
+
+def test_a_rejected_sign_in_clears_an_existing_session():
+    client = with_session_probe(build_client())
+    sign_in(client)
+    assert client.get("/api/auth/me").status_code == 200
+
+    response = sign_in(client, {**VALID, "email_verified": False})
+
+    assert response.status_code == 302
+    assert response.headers["location"] == DENIED
+    assert client.get("/probe/session").json() == {"user": None}
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_sign_in_stores_only_the_sub_and_email_in_the_session():
+    client = with_session_probe(build_client())
+    sign_in(client, extra_token_fields={"access_token": "SECRET"})
+    assert client.get("/probe/session").json() == {
+        "user": {"sub": "123", "email": "admin@example.com"}
+    }
+
+
+def test_me_without_session_says_not_authenticated():
+    response = build_client().get("/api/auth/me")
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Not authenticated"}
+
+
+def test_logout_empties_the_session_and_is_idempotent():
+    client = with_session_probe(build_client())
+    sign_in(client)
+
+    assert client.post("/api/auth/logout").status_code == 204
+    assert client.get("/probe/session").json() == {"user": None}
+    assert client.post("/api/auth/logout").status_code == 204
+
+
+def test_the_oauth_client_is_registered_once_per_app_not_per_request():
+    real_register = OAuth.register
+    with patch.object(
+        OAuth, "register", autospec=True, side_effect=real_register
+    ) as register:
+        client = build_client()
+        assert register.call_count == 1
+
+        with fake_metadata():
+            for _ in range(3):
+                client.get("/api/auth/login", follow_redirects=False)
+        sign_in(client)
+        sign_in(client)
+        assert register.call_count == 1
+
+        build_client()
+        assert register.call_count == 2
