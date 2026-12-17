@@ -29,7 +29,8 @@ from closet.today.deps import TodayDeps
 from closet.today.routes import install as install_closet_today
 from closet.trips_routes import create_closet_trips_router
 from closet.wardrobe.deps import ClosetDeps
-from comics.routes import create_comics_router
+from comics.routes import ComicsDeps
+from comics.routes import install as install_comics
 from config import allowed_origins, configure_logging, load_config
 from core.middleware.errors import add_json_errors
 from core.middleware.origin_check import add_origin_check
@@ -203,15 +204,15 @@ install_recommendations(
     ),
 )
 # The comics refreshes have their own lock: they write only comic rows.
-app.include_router(
-    create_comics_router(
-        session_factory,
-        registry,
-        asyncio.Lock(),
+install_comics(
+    app,
+    ComicsDeps(
+        registry=registry,
+        lock=asyncio.Lock(),
         # The tag job is nightly: the free chain only, never the paid link.
         provider_factory=lambda: build_free_provider(config, recorder),
         metron=MetronClient(config.metron_token),
-    )
+    ),
 )
 # The forecast job: NWS is read by its route alone, with the same client (NWS
 # asks for an identifying User-Agent); its own lock.

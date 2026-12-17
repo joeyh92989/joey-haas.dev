@@ -7,7 +7,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from comics.routes import create_comics_router
+from comics.routes import ComicsDeps, install
 from llm import LLMError
 from models import CatalogueRun
 from tests.test_comic_tags_job import StubProvider, _leave, _series
@@ -196,7 +196,8 @@ async def test_a_missing_model_is_recorded_failed(sessionmaker_for_test):
 
 async def test_no_provider_503_is_recorded_failed(sessionmaker_for_test):
     app = FastAPI()
-    app.include_router(create_comics_router(sessionmaker_for_test, {}, None, None))
+    app.state.session_factory = sessionmaker_for_test
+    install(app, ComicsDeps(registry={}, provider_factory=None))
 
     @app.middleware("http")
     async def _sign_in(request, call_next):
@@ -220,9 +221,8 @@ def _no_model_client(factory, provider_factory):
     @asynccontextmanager
     async def build():
         app = FastAPI()
-        app.include_router(
-            create_comics_router(factory, {}, None, provider_factory=provider_factory)
-        )
+        app.state.session_factory = factory
+        install(app, ComicsDeps(registry={}, provider_factory=provider_factory))
 
         @app.middleware("http")
         async def _sign_in(request, call_next):
