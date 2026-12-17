@@ -1,11 +1,11 @@
 ---
 type: design
-status: in-progress
+status: done
 issue: 1120
 epic: 988
 kind: refactor
 mode: auto
-pr: none
+pr: 1203
 ---
 
 # Backend arch: DI for the recommendations router (#1120, PR c of six)
