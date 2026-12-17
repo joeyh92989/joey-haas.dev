@@ -194,21 +194,38 @@ async def attach_product(
 async def garment_image(
     garment_id: uuid.UUID,
     size: Literal["thumb"] | None = None,
+    variant: Literal["original", "cutout"] = "original",
     if_none_match: str | None = Header(default=None),
     session: AsyncSession = Depends(get_session),
 ) -> Response:
     """The photo as WebP. Private (it is behind the session) and cached a
     day; the ETag follows the garment's updated_at, with a `-thumb`
-    suffix for `?size=thumb`, the 400px grid rendition made on read."""
+    suffix for `?size=thumb`, the 400px grid rendition made on read.
+
+    `?variant=cutout` (#850) is the background-free WebP (alpha kept), with
+    `-cutout` and `-cutout-thumb` ETag suffixes. It is served only while
+    `cutout_state` is `ready` and the bytes exist; otherwise it is a 404,
+    never the original. Its row is read before the 304 check, so a cached
+    cutout ETag gets a 404, not a 304, once the cutout is off or gone."""
     row = await found_garment(session, garment_id)
     etag = _etag(row)
-    if size == "thumb":
-        etag = etag[:-1] + '-thumb"'
+    if variant == "cutout":
+        image = await session.get(GarmentImage, garment_id)
+        if image is None or image.cutout_state != "ready" or image.cutout is None:
+            raise HTTPException(status_code=404, detail="That garment has no cutout")
+        etag = etag[:-1] + ('-cutout-thumb"' if size == "thumb" else '-cutout"')
+        stored = image.cutout
+    else:
+        if size == "thumb":
+            etag = etag[:-1] + '-thumb"'
     headers = {"Cache-Control": "private, max-age=86400", "ETag": etag}
     if if_none_match is not None and etag in {
         tag.strip() for tag in if_none_match.split(",")
     }:
         return Response(status_code=304, headers=headers)
+    if variant == "cutout":
+        body = stored if size is None else await asyncio.to_thread(resize_webp, stored)
+        return Response(content=body, media_type="image/webp", headers=headers)
     image = await session.get(GarmentImage, garment_id)
     if image is None:
         raise HTTPException(status_code=404, detail="That garment has no photo")
