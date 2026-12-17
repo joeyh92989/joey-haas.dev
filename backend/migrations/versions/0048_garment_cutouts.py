@@ -11,7 +11,11 @@ background-free WebP, NULL until one is made) and `cutout_state` (`none`,
 existing data is touched, so code before this revision boots against it:
 every existing photo reads as "no cutout".
 
-Downgrade drops the check, then both columns.
+A second check, `ck_garment_images_cutout_ready_has_bytes`, keeps `ready`
+from standing without bytes (`cutout_state <> 'ready' OR cutout IS NOT NULL`).
+
+Downgrade drops both checks, then both columns. Downgrading below 0048
+discards stored cutouts (it matters once #851 writes data).
 """
 
 from collections.abc import Sequence
@@ -44,9 +48,17 @@ def upgrade() -> None:
         "garment_images",
         "cutout_state IN ('none', 'ready', 'rejected', 'off')",
     )
+    op.create_check_constraint(
+        "ck_garment_images_cutout_ready_has_bytes",
+        "garment_images",
+        "cutout_state <> 'ready' OR cutout IS NOT NULL",
+    )
 
 
 def downgrade() -> None:
+    op.drop_constraint(
+        "ck_garment_images_cutout_ready_has_bytes", "garment_images", "check"
+    )
     op.drop_constraint("ck_garment_images_cutout_state", "garment_images", "check")
     op.drop_column("garment_images", "cutout_state")
     op.drop_column("garment_images", "cutout")

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -67,7 +67,7 @@ class CutoutSwitch(BaseModel):
 class CutoutStateOut(BaseModel):
     """Where the garment's cutout stands after the switch."""
 
-    cutout_state: str
+    cutout_state: Literal["none", "ready", "rejected", "off"]
 
 
 class ProductChoice(ProductLink):

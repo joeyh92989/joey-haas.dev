@@ -5,6 +5,8 @@ import io
 
 import pytest
 from PIL import Image
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import undefer
 
 from models import Garment, GarmentImage
 from tests.test_closet_routes import (
@@ -45,7 +47,9 @@ async def _set_cutout(factory, garment_id, state="ready", with_bytes=True):
 
 async def _state(factory, garment_id):
     async with factory() as session:
-        image = await session.get(GarmentImage, garment_id)
+        image = await session.get(
+            GarmentImage, garment_id, options=[undefer(GarmentImage.cutout)]
+        )
         assert image is not None
         return image.cutout, image.cutout_state
 
@@ -120,16 +124,17 @@ async def test_a_cutout_that_is_not_ready_is_404(sessionmaker_for_test, state):
     assert response.json()["detail"] == "That garment has no cutout"
 
 
-async def test_a_ready_state_with_no_bytes_is_404(sessionmaker_for_test):
+async def test_a_ready_state_with_no_bytes_is_refused_by_the_database(
+    sessionmaker_for_test,
+):
     async with client_for(sessionmaker_for_test) as client:
         gid = await _with_photo(sessionmaker_for_test, client)
-        async with sessionmaker_for_test() as session:
-            image = await session.get(GarmentImage, gid)
-            assert image is not None
-            image.cutout_state = "ready"
+    async with sessionmaker_for_test() as session:
+        image = await session.get(GarmentImage, gid)
+        assert image is not None
+        image.cutout_state = "ready"
+        with pytest.raises(IntegrityError):
             await session.commit()
-        response = await client.get(url(gid, variant="cutout"))
-    assert response.status_code == 404
 
 
 async def test_a_garment_with_no_photo_row_has_no_cutout(sessionmaker_for_test):
@@ -204,8 +209,10 @@ async def test_replacing_the_photo_clears_the_cutout(sessionmaker_for_test):
         gid = await _with_photo(sessionmaker_for_test, client)
         await _set_cutout(sessionmaker_for_test, gid)
         assert (await client.get(url(gid, variant="cutout"))).status_code == 200
+        before = await _updated_at(sessionmaker_for_test, gid)
         replaced = await _photo(client, gid, jpeg(1200, 900))
         assert replaced.status_code == 200, replaced.text
+        assert await _updated_at(sessionmaker_for_test, gid) > before
         gone = await client.get(url(gid, variant="cutout"))
     assert gone.status_code == 404
     assert await _state(sessionmaker_for_test, gid) == (None, "none")
@@ -261,14 +268,28 @@ async def test_the_switch_changes_state_and_touches_only_on_a_real_change(
 
 
 async def test_a_real_change_moves_every_etag(sessionmaker_for_test):
+    variants = [
+        {},
+        {"size": "thumb"},
+        {"variant": "cutout"},
+        {"variant": "cutout", "size": "thumb"},
+    ]
+
+    async def etags(client):
+        return [
+            (await client.get(url(gid, **params))).headers["etag"]
+            for params in variants
+        ]
+
     async with client_for(sessionmaker_for_test) as client:
         gid = await _with_photo(sessionmaker_for_test, client)
         await _set_cutout(sessionmaker_for_test, gid)
-        first = await client.get(url(gid, variant="cutout"))
+        first = await etags(client)
         await client.put(switch_url(gid), json={"enabled": False})
         await client.put(switch_url(gid), json={"enabled": True})
-        second = await client.get(url(gid, variant="cutout"))
-    assert first.headers["etag"] != second.headers["etag"]
+        second = await etags(client)
+    assert len(set(first)) == 4
+    assert all(a != b for a, b in zip(first, second, strict=True))
 
 
 @pytest.mark.parametrize(

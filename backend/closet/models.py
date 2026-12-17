@@ -230,13 +230,20 @@ class GarmentImage(Base):
             "cutout_state IN ('none', 'ready', 'rejected', 'off')",
             name="ck_garment_images_cutout_state",
         ),
+        CheckConstraint(
+            "cutout_state <> 'ready' OR cutout IS NOT NULL",
+            name="ck_garment_images_cutout_ready_has_bytes",
+        ),
     )
 
     garment_id: Mapped[uuid.UUID] = _garment_fk(primary_key=True)
     webp: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     width: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     height: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    cutout: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # Deferred: ordinary reads of the photo must not pull the second blob.
+    cutout: Mapped[bytes | None] = mapped_column(
+        LargeBinary, nullable=True, deferred=True
+    )
     cutout_state: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="none"
     )

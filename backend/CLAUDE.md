@@ -520,6 +520,13 @@ only while its item is public. Admin routes stay keyed by id.
   cutout the row is read before the `If-None-Match` check, so a cached cutout
   ETag gets a 404, not a 304, once the cutout is off or gone. Replacing the
   photo (`closet_product.store_photo`) sets `cutout` NULL and state `none`.
+  `cutout` is a deferred column (ordinary `GarmentImage` reads skip it) and a
+  second check, `ck_garment_images_cutout_ready_has_bytes`, keeps `ready`
+  from standing without bytes. A cutout URL must carry the same
+  `?v=<updated_at version>` as the original: Cache-Control is max-age 86400,
+  so an unversioned cached URL would never revalidate after off or replace.
+  #852 should build the cutout URL in `GarmentOut` next to `_image_url`, only
+  when the state is ready.
   `PUT /garments/{id}/cutout` `{"enabled": bool}` answers
   `{"cutout_state": ...}`: on from `off` or `rejected` while a cutout is
   stored, off from `ready`, the same state again a 200 no-op, anything else a

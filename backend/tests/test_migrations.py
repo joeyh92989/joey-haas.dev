@@ -158,7 +158,10 @@ def _is_cutouts_addition(entry) -> bool:
             "cutout",
             "cutout_state",
         }
-    return entry[0] == "add_constraint" and entry[1].table.name == "garment_images"
+    return entry[0] == "add_constraint" and entry[1].name in {
+        "ck_garment_images_cutout_state",
+        "ck_garment_images_cutout_ready_has_bytes",
+    }
 
 
 def _is_snapshots_addition(entry) -> bool:
@@ -3862,10 +3865,22 @@ async def test_0048_cycle_adds_cutout_columns(clean_database):
                 await connection.execute(
                     text("UPDATE garment_images SET cutout_state = 'bogus'")
                 )
-        for state in ("ready", "rejected", "off", "none"):
+        # And refuses `ready` with no bytes, but takes it with bytes.
+        with pytest.raises(IntegrityError):
+            async with connection.begin_nested():
+                await connection.execute(
+                    text("UPDATE garment_images SET cutout_state = 'ready'")
+                )
+        for state in ("rejected", "off", "none"):
             await connection.execute(
                 text("UPDATE garment_images SET cutout_state = :s"), {"s": state}
             )
+        await connection.execute(
+            text(
+                "UPDATE garment_images SET cutout = '\\x00'::bytea, "
+                "cutout_state = 'ready'"
+            )
+        )
         await connection.execute(text("DELETE FROM garments"))
     down = _alembic("downgrade", "0047")
     assert down.returncode == 0, down.stderr

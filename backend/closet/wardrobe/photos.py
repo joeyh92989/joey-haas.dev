@@ -21,6 +21,7 @@ from fastapi import (
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from closet import product as closet_product
 from closet.images import (
@@ -156,7 +157,12 @@ async def switch_cutout(
     )
     if row is None:
         raise HTTPException(status_code=404, detail="No such garment")
-    image = await session.get(GarmentImage, garment_id, populate_existing=True)
+    image = await session.get(
+        GarmentImage,
+        garment_id,
+        options=[undefer(GarmentImage.cutout)],
+        populate_existing=True,
+    )
     if image is None:
         raise HTTPException(status_code=404, detail="That garment has no photo")
     target = "ready" if switch.enabled else "off"
@@ -255,15 +261,25 @@ async def garment_image(
     `-cutout` and `-cutout-thumb` ETag suffixes. It is served only while
     `cutout_state` is `ready` and the bytes exist; otherwise it is a 404,
     never the original. Its row is read before the 304 check, so a cached
-    cutout ETag gets a 404, not a 304, once the cutout is off or gone."""
+    cutout ETag gets a 404, not a 304, once the cutout is off or gone. The
+    cutout bytes are loaded only after the 304 check passes.
+
+    A cutout URL must carry the same `?v=<updated_at version>` as the
+    original: Cache-Control is max-age 86400, so an unversioned cached URL
+    would never revalidate after the cutout is switched off or replaced."""
     row = await found_garment(session, garment_id)
     etag = _etag(row)
     if variant == "cutout":
-        image = await session.get(GarmentImage, garment_id)
-        if image is None or image.cutout_state != "ready" or image.cutout is None:
+        gate = (
+            await session.execute(
+                select(
+                    GarmentImage.cutout_state, GarmentImage.cutout.is_not(None)
+                ).where(GarmentImage.garment_id == garment_id)
+            )
+        ).one_or_none()
+        if gate is None or gate[0] != "ready" or not gate[1]:
             raise HTTPException(status_code=404, detail="That garment has no cutout")
         etag = etag[:-1] + ('-cutout-thumb"' if size == "thumb" else '-cutout"')
-        stored = image.cutout
     else:
         if size == "thumb":
             etag = etag[:-1] + '-thumb"'
@@ -273,6 +289,11 @@ async def garment_image(
     }:
         return Response(status_code=304, headers=headers)
     if variant == "cutout":
+        stored = await session.scalar(
+            select(GarmentImage.cutout).where(GarmentImage.garment_id == garment_id)
+        )
+        if stored is None:
+            raise HTTPException(status_code=404, detail="That garment has no cutout")
         body = stored if size is None else await asyncio.to_thread(resize_webp, stored)
         return Response(content=body, media_type="image/webp", headers=headers)
     image = await session.get(GarmentImage, garment_id)
