@@ -10,6 +10,7 @@ import {
 } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 import { CountsProbe } from '../testing/countsProbe.jsx'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { adminCopy } from '../content/adminCopy.js'
@@ -2297,5 +2298,52 @@ describe('AdminCollection reads the shelf through the shared cache (#1082)', () 
         exact: false,
       }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('AdminCollection after a lost reply (#1082)', () => {
+  const offline = () => {
+    throw new Error('offline')
+  }
+
+  it('a lost visibility reply still reads the items again', async () => {
+    stubApi({ onWrite: (url) => url.includes('/visibility') && offline() })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /hide all/i }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(1)
+  })
+
+  it('a lost bulk set reply still reads the items again', async () => {
+    localStorage.setItem('shelf.admin.view', '"list"')
+    stubApi({ onWrite: (url) => url.includes('/api/items/bulk') && offline() })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(await screen.findByLabelText('Select Star Fox'))
+    await userEvent.selectOptions(
+      screen.getByLabelText(adminCopy.collection.setPlatform),
+      'Nintendo Switch 2',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: adminCopy.collection.apply }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(1)
+  })
+
+  it('a lost metadata refresh reply still reads the items again', async () => {
+    stubApi({
+      onWrite: (url) => url.includes('refresh-metadata/bulk') && offline(),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Refresh game metadata' }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(1)
   })
 })

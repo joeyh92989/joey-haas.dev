@@ -211,6 +211,9 @@ function AdminSitting() {
       goTo('done')
     } catch {
       setCommitError('The server did not answer; try again.')
+      // The reply may have been lost after the commit landed: read again.
+      if (area === 'closet') await refreshGarments(queryClient)
+      else await refreshItems(queryClient)
     } finally {
       setCommitting(false)
     }

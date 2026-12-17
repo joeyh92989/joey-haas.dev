@@ -43,8 +43,8 @@ export function useItemsRead() {
   )
   const read = useQuery({ ...readQuery(ADMIN_KEYS.items), enabled: !ended })
   const [slow, setSlow] = useState(false)
-  // A retry from an error keeps `isError` true while it runs, so a failed
-  // read counts only once it is no longer fetching.
+  // Defensive: a failed read counts only once it is no longer fetching, so
+  // the error state can never show while a read is in flight.
   const failed = read.isError && !read.isFetching
   const waiting = read.data === undefined && !failed
   useEffect(() => {

@@ -297,6 +297,8 @@ function NeedsMatch({ onChange, noPlatform = 0 }) {
       })
       if (!response.ok) return await errorMessage(response)
     } catch {
+      // The reply may have been lost after the match landed: read again.
+      await refreshItems(queryClient)
       return ACTION_ERROR
     }
     setDecided((current) => [...current, entry])

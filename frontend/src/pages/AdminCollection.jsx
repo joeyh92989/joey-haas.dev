@@ -561,6 +561,8 @@ export default function AdminCollection() {
       await reread()
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write landed: read again.
+      await reread()
     } finally {
       setBulkBusy(false)
     }
@@ -616,6 +618,8 @@ export default function AdminCollection() {
       await reread()
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write landed: read again.
+      await reread()
     } finally {
       setBulkBusy(false)
     }
@@ -644,6 +648,8 @@ export default function AdminCollection() {
       await reread()
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write landed: read again.
+      await reread()
     } finally {
       setRefreshing(null)
     }

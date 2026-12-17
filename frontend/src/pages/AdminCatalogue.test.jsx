@@ -782,6 +782,22 @@ describe('AdminCatalogue keeps the shared items read fresh (#1082)', () => {
     expect(watch.times()).toBe(1)
   })
 
+  it('a lost match reply still invalidates', async () => {
+    stubApi({
+      'GET /api/physical/needs-match': () => json(NEEDS),
+      'POST /api/physical/matches': () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Link Star Fox Zero (2016)' }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(1)
+  })
+
   it('a decided match invalidates, and a refused one does not', async () => {
     let refuse = true
     stubApi({

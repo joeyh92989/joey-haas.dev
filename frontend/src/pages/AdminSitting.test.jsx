@@ -2135,6 +2135,27 @@ describe('AdminSitting keeps the shared items read fresh (#1082)', () => {
     expect(watch.times()).toBe(0)
   })
 
+  it('a lost commit reply still invalidates', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({
+      sittings: [longbox({ step: 'details' })],
+      commit: () => ({ status: 200, body: commitBody }),
+    })
+    const inner = globalThis.fetch
+    vi.stubGlobal('fetch', (url, init) =>
+      String(url).endsWith('/commit') && init?.method === 'POST'
+        ? Promise.reject(new Error('offline'))
+        : inner(url, init),
+    )
+    const { client } = renderSitting()
+    const watch = watchItemsInvalidation(client)
+    await user.click(
+      await screen.findByRole('button', { name: 'Add 2 to the shelf' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('did not answer')
+    expect(watch.times()).toBe(1)
+  })
+
   it('a commit that lands after the page is gone still invalidates', async () => {
     const user = userEvent.setup()
     fakeIntakeApi({

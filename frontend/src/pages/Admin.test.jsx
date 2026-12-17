@@ -754,7 +754,7 @@ describe('Admin Home keeps the shared items read fresh (#1082)', () => {
     await waitFor(() => expect(watch.times()).toBe(1))
   })
 
-  it('a lost Log tonight reply still invalidates, a refused one does not', async () => {
+  it('a lost Log tonight reply still invalidates', async () => {
     stubApi({
       '/api/items/a1/sessions': () => {
         throw new Error('offline')
