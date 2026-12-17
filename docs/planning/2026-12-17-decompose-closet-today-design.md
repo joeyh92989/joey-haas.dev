@@ -1,7 +1,8 @@
 ---
 type: design
-status: active
+status: done
 issue: 1087
+pr: 1210
 epic: 962
 kind: refactor
 mode: auto
@@ -59,6 +60,23 @@ Code is moved verbatim; only imports change (relative paths, `../lib` stays reac
 
 Build: `AdminClosetToday-CH933NK0.js` 31.69 kB, gzip 10.70 kB; `adminQueries-0vrYx9ze.js` 31.22 kB, gzip 9.65 kB
 (budget 12,288 gzip).
+
+## After
+
+| File | Lines |
+|---|---|
+| `pages/AdminClosetToday.jsx` (shell) | 307 |
+| `features/closet/admin/useClosetToday.js` | 611 |
+| `OutfitCard.jsx` | 228 |
+| `MatchSheet.jsx` | 163 |
+| `AnswerControls.jsx` | 65 |
+| `todayLib.js` | 44 |
+| `OutfitAlt.jsx` | 33 |
+
+Build: `AdminClosetToday-BUJNmPWV.js` 32.80 kB, gzip 11.18 kB (was 10.70); `adminQueries-Dzpb9MOm.js` 31.22 kB,
+gzip 9.65 kB (unchanged). Chunk name unchanged; no new chunks. Test edits: none to the Today suites;
+`closetStyle.test.js` `FILES` gained the four moved JSX files. Opus review: verbatim move confirmed, one Important
+(that `FILES` update) fixed.
 
 ## Tasks
 
