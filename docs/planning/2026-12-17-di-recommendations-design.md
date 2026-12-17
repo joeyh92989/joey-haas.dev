@@ -34,7 +34,7 @@ Out: `physical_routes.py` (PR d): not edited at all. The other routers, the fron
 
 The lock is not in `RecommendationsDeps`. It lives on `app.state.catalogue_lock`, set once by `main.py` (`app.state.catalogue_lock = asyncio.Lock()`), where the old `catalogue_lock` module global was. The recommendations `exclusive` dependency reads it with `state_of(request, "catalogue_lock", "the catalogue lock setup in main.py")`, then `require_lock(lock, detail="A refresh is already running")` and `async with lock`, exactly as today.
 
-`physical_routes.py` is untouched: it still takes `lock=` in `create_physical_router`, and `main.py` passes it `lock=app.state.catalogue_lock`: the same object. PR (d) then swaps that parameter for a read of the same `app.state` attribute. No behaviour change: one lock object serialises both routers as now. A new test proves it: with the lock held, `POST /api/recommendations/generate` is 409 `A refresh is already running`; a recommendations request holding it makes a physical refresh route 409, and the reverse, using one `app.state.catalogue_lock` and both routers in one app.
+`physical_routes.py` is untouched: it still takes `lock=` in `create_physical_router`, and `main.py` passes it `lock=app.state.catalogue_lock`: the same object. PR (d) then swaps that parameter for a read of the same `app.state` attribute. No behaviour change: one lock object serialises both routers as now. A new test proves it: with the lock held, `POST /api/recommendations/generate` is 409 `A refresh is already running`; a real Radar generate blocked in lane 3 holds the lock, so a physical `resolve` and a second generate both return 409, and the lock is free afterwards. One `app.state.catalogue_lock`, both routers in one app.
 
 ## Decisions and tradeoffs
 
