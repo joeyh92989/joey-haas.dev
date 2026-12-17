@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithAdminClient } from '../../../testing/renderWithAdminClient.jsx'
 import { ACTION_ERROR, LOAD_ERROR } from '../../../content/status.js'
 import { ADMIN_KEYS } from '../../../lib/adminQueries.js'
+import { watchItemsInvalidation } from '../../../testing/watchItemsInvalidation.js'
 import { useAdminRecommendations } from './useAdminRecommendations.js'
 
 const DISCOVER_LIST = 'GET /api/recommendations?kind=discover'
@@ -432,6 +433,102 @@ describe('useAdminRecommendations answer', () => {
     expect(client.getQueryState(ADMIN_KEYS.recsDiscover).isInvalidated).toBe(
       true,
     )
+  })
+
+  describe('the shared items read', () => {
+    const answerOnce = async (kind, action, reply) => {
+      const view = await ready(
+        kind,
+        (kind === 'discover' ? discoverTable : radarTable)({
+          [answerPath('a', action)]: reply,
+        }),
+      )
+      return { ...view, items: watchItemsInvalidation(view.client) }
+    }
+    const answerA = (action) =>
+      act(async () => {
+        await hook.answer({ id: 'a', title: 'A' }, action)
+      })
+
+    it('own invalidates items once', async () => {
+      const { items } = await answerOnce('discover', 'own', () => json({}))
+      await answerA('own')
+      expect(items.times()).toBe(1)
+    })
+
+    it('want invalidates items on radar, holding busy until the re-read lands', async () => {
+      const { items } = await answerOnce('radar', 'want', () => json({}))
+      const release = items.hold()
+      let done
+      act(() => {
+        done = hook.answer({ id: 'a', title: 'A' }, 'want')
+      })
+      await waitFor(() => expect(items.times()).toBe(1))
+      expect(text('busy')).toHaveTextContent('true')
+      await act(async () => {
+        release()
+        await done
+      })
+      expect(text('busy')).toHaveTextContent('false')
+    })
+
+    it('dismiss does not touch items', async () => {
+      const { items } = await answerOnce('discover', 'dismiss', () => json({}))
+      await answerA('dismiss')
+      expect(items.times()).toBe(0)
+    })
+
+    it('a 409 does not touch items', async () => {
+      const { items } = await answerOnce('discover', 'own', () =>
+        json({ detail: 'x' }, 409),
+      )
+      await answerA('own')
+      expect(items.times()).toBe(0)
+    })
+
+    it('another non-OK answer does not touch items', async () => {
+      const { items } = await answerOnce('radar', 'own', () => json({}, 500))
+      await answerA('own')
+      expect(items.times()).toBe(0)
+    })
+
+    const lost = () => {
+      throw new TypeError('network')
+    }
+
+    it('a lost reply on own invalidates items', async () => {
+      const { items } = await answerOnce('discover', 'own', lost)
+      await answerA('own')
+      expect(items.times()).toBe(1)
+    })
+
+    it('a lost reply on dismiss does not', async () => {
+      const { items } = await answerOnce('discover', 'dismiss', lost)
+      await answerA('dismiss')
+      expect(items.times()).toBe(0)
+    })
+
+    it('still invalidates items after unmount', async () => {
+      const held = gate()
+      const { unmount, items } = await answerOnce(
+        'discover',
+        'own',
+        async () => {
+          await held.promise
+          return json({})
+        },
+      )
+      let done
+      act(() => {
+        done = hook.answer({ id: 'a', title: 'A' }, 'own')
+      })
+      unmount()
+      await act(async () => {
+        held.resolve()
+        await done
+      })
+      expect(items.times()).toBe(1)
+    })
   })
 
   it('a list read in flight when an answer is pressed cannot revive the card', async () => {

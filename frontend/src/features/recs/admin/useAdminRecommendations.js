@@ -9,6 +9,7 @@ import {
   readJson,
   readQuery,
 } from '../../../lib/adminQueries.js'
+import { refreshItems } from '../../../lib/refreshItems.js'
 
 /**
  * What differs between the two pages: the keys, whether the second read is
@@ -190,6 +191,7 @@ export function useAdminRecommendations(kind) {
     setError(null)
     setMessage(null)
     let readAgain = false
+    let itemsMoved = false
     try {
       // A list read still in flight was asked before this answer: its reply
       // would bring the dropped card back.
@@ -211,13 +213,22 @@ export function useAdminRecommendations(kind) {
         drop(row)
         onAnswered?.(row, action)
         readAgain = config.rereadAfter.includes(action)
+        // Own adds an item to the shelf and want files one as wanted; a
+        // dismissal touches no item.
+        itemsMoved = action !== 'dismiss'
       }
     } catch {
       setError(ACTION_ERROR)
       // The reply may have been lost after the server acted.
       readAgain = true
+      itemsMoved = action !== 'dismiss'
     } finally {
-      if (readAgain) await reread()
+      // In `finally`, so no early path skips it; the client was captured
+      // while mounted, so it still runs after the page has gone.
+      await Promise.all([
+        readAgain ? reread() : undefined,
+        itemsMoved ? refreshItems(queryClient) : undefined,
+      ])
       setBusy(false)
     }
   }

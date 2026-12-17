@@ -1,10 +1,12 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminItem from './AdminItem.jsx'
 import { adminCopy } from '../content/adminCopy.js'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const ITEM = {
   id: 'abc',
@@ -76,7 +78,7 @@ function stubApi({ item = ITEM, status = 200, onWrite } = {}) {
 }
 
 function renderPage() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/collection/abc']}>
       <Routes>
         <Route path="/admin/collection/:id" element={<AdminItem />} />
@@ -877,6 +879,20 @@ describe('the registry line', () => {
     expect(JSON.parse(patch.body)).toEqual({ edition_id: 'e-1' })
   })
 
+  it('adopting the registry value invalidates the shared items read', async () => {
+    stubRegistry({
+      noteFor: (saved) =>
+        saved.format_source === 'registry' ? AGREES : DISAGREES,
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Use registry value' }),
+    )
+    await screen.findByText('Registry agrees: Game-Key Card (USA)')
+    expect(watch.times()).toBe(1)
+  })
+
   it('says a refused adopt in words', async () => {
     stubRegistry({
       noteFor: () => DISAGREES,
@@ -961,7 +977,7 @@ describe('the registry line', () => {
 describe('AdminItem for a comic', () => {
   it('sends a comic to its own page', async () => {
     stubApi({ item: { ...ITEM, type: 'comic', title: 'Saga' } })
-    render(
+    renderWithAdminClient(
       <MemoryRouter initialEntries={['/admin/collection/abc']}>
         <Routes>
           <Route path="/admin/collection/:id" element={<AdminItem />} />
@@ -1225,5 +1241,247 @@ describe('AdminItem pin and restore guards (#955)', () => {
     release()
     await screen.findByRole('button', { name: 'Unpin' })
     expect(writeCalls(mock)).toHaveLength(1)
+  })
+})
+
+describe('AdminItem keeps the shared items read fresh (#1082)', () => {
+  const PLAYED = {
+    ...ITEM,
+    status: 'finished',
+    times_completed: 1,
+    playthroughs: [
+      {
+        number: 1,
+        started_on: '2024-03-01',
+        finished_on: '2024-03-20',
+        paused_on: null,
+        outcome: 'finished',
+        journal_days: 0,
+        journal_minutes: 0,
+      },
+    ],
+  }
+
+  it('save invalidates the read and holds Saving… until it is back', async () => {
+    stubApi()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    const release = watch.hold()
+
+    await userEvent.type(await screen.findByLabelText('Rating'), '8')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    release()
+    expect(
+      await screen.findByRole('button', { name: 'Save' }),
+    ).toBeInTheDocument()
+  })
+
+  it('a lost save reply still invalidates the read', async () => {
+    stubApi({
+      onWrite: () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.type(await screen.findByLabelText('Rating'), '8')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(
+      await screen.findByRole('button', { name: 'Save' }),
+    ).toBeInTheDocument()
+  })
+
+  it('a lost delete reply still invalidates the read', async () => {
+    stubApi({
+      onWrite: (url, options) => {
+        if (options.method === 'DELETE') throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Delete Star Fox' }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete Star Fox for good' }),
+    )
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.queryByText('collection list')).not.toBeInTheDocument()
+  })
+
+  it('a refused save does not invalidate', async () => {
+    stubApi({
+      onWrite: () => ({ ok: false, status: 500, json: async () => ({}) }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.type(await screen.findByLabelText('Rating'), '8')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(0)
+  })
+
+  it('save finishing after the page is gone still invalidates', async () => {
+    const mock = stubApi()
+    const original = mock.getMockImplementation()
+    let answer
+    mock.mockImplementation(async (url, options = {}) => {
+      if (options.method === 'PATCH') {
+        await new Promise((resolve) => {
+          answer = resolve
+        })
+      }
+      return original(url, options)
+    })
+    const { client, unmount } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.type(await screen.findByLabelText('Rating'), '8')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    unmount()
+    answer()
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a status move invalidates, and after the page is gone too', async () => {
+    const mock = stubApi({ item: PLAYED })
+    const original = mock.getMockImplementation()
+    let answer
+    mock.mockImplementation(async (url, options = {}) => {
+      if (String(url).endsWith('/status')) {
+        await new Promise((resolve) => {
+          answer = resolve
+        })
+      }
+      return original(url, options)
+    })
+    const { client, unmount } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Status'),
+      screen.getByRole('option', { name: 'Replay, starts playthrough 2' }),
+    )
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    unmount()
+    answer()
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a playthrough edit invalidates', async () => {
+    stubApi({ item: PLAYED })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    const input = await screen.findByLabelText('Started, playthrough 1')
+    await userEvent.clear(input)
+    await userEvent.type(input, '2024-02-28')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Save playthrough 1' }),
+    )
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('re-link invalidates, and still does when the refresh fails', async () => {
+    const mock = stubApi({
+      onWrite: (url) =>
+        url.includes('/refresh-metadata')
+          ? { ok: false, status: 502, json: async () => ({}) }
+          : null,
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.type(await screen.findByLabelText(/look up/i), 'Star Fox')
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Star Fox/ }),
+    )
+
+    await waitFor(() => expect(writeCalls(mock)).toHaveLength(2))
+    await screen.findByText(/Linked, but the metadata/)
+    expect(watch.times()).toBe(1)
+  })
+
+  it('a refused link does not invalidate', async () => {
+    stubApi({
+      onWrite: () => ({ ok: false, status: 500, json: async () => ({}) }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.type(await screen.findByLabelText(/look up/i), 'Star Fox')
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Star Fox/ }),
+    )
+
+    await screen.findByText('Couldn’t link that record.')
+    expect(watch.times()).toBe(0)
+  })
+
+  it('pin invalidates', async () => {
+    stubApi()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Pin as Up next' }),
+    )
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('unpin invalidates', async () => {
+    stubApi({ item: { ...ITEM, pinned_at: '2026-09-23T20:00:00Z' } })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Unpin' }))
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('restoring to Play next invalidates', async () => {
+    stubApi({ item: { ...ITEM, play_next_excluded: true } })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Restore' }),
+    )
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('delete invalidates before it navigates away', async () => {
+    stubApi()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    const release = watch.hold()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Delete Star Fox' }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete Star Fox for good' }),
+    )
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.queryByText('collection list')).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByText('collection list')).toBeInTheDocument()
   })
 })

@@ -89,9 +89,10 @@ describe('readCached', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('gives the garments key a 30 s staleTime and leaves the others at 0', () => {
+  it('gives the garments and items keys a 30 s staleTime and leaves the others at 0', () => {
     expect(readQuery(ADMIN_KEYS.closetGarments).staleTime).toBe(30_000)
-    expect(readQuery(ADMIN_KEYS.items).staleTime).toBeUndefined()
+    expect(readQuery(ADMIN_KEYS.items).staleTime).toBe(30_000)
+    expect(readQuery(ADMIN_KEYS.closetReview).staleTime).toBeUndefined()
   })
 
   it.each([
@@ -111,8 +112,8 @@ describe('readCached', () => {
   it('refetches a key with no STALE_MS entry at the default of 0', async () => {
     const fetch = stubFetch(ok([]))
     const client = createAdminQueryClient()
-    await readCached(client, ADMIN_KEYS.items)
-    await readCached(client, ADMIN_KEYS.items)
+    await readCached(client, ADMIN_KEYS.closetReview)
+    await readCached(client, ADMIN_KEYS.closetReview)
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 })

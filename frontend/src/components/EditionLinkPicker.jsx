@@ -29,7 +29,8 @@ function hitName(hit) {
  * @param {string} props.volumeId - The book's id.
  * @param {string} props.name - The book's label, for the control's name.
  * @param {number|null} props.cvId - The stored link, if any.
- * @param {(linked: object) => void} props.onLinked
+ * @param {(linked: object) => void|Promise<void>} props.onLinked Awaited, so
+ *   the control stays busy until the caller's follow-up (a re-read) is done.
  * @param {string} [props.disabledReason] - Set to turn the control off.
  */
 export default function EditionLinkPicker({
@@ -107,7 +108,7 @@ export default function EditionLinkPicker({
       setOpen(false)
       setQuery('')
       setResult({ query: '', hits: [], error: null })
-      onLinked(body)
+      await onLinked(body)
     } catch {
       setError('Could not save that link. Try again.')
     } finally {

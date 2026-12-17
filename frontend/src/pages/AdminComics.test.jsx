@@ -1,11 +1,13 @@
 import { adminCopy } from '../content/adminCopy.js'
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent } from '@testing-library/react'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
 import { axeViolations } from '../lib/axe.test-util.js'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import AdminComics from './AdminComics.jsx'
 
 // A pointer device unless a test says touch: the card's controls are then in
@@ -118,7 +120,7 @@ function openFilters() {
 
 /** Renders the page with its filters open: most tests press a chip. */
 async function renderPage({ open = true } = {}) {
-  const view = render(
+  const view = renderWithAdminClient(
     <MemoryRouter>
       <AdminComics />
     </MemoryRouter>,
@@ -127,6 +129,19 @@ async function renderPage({ open = true } = {}) {
     expect(document.querySelector('.poster-grid')).not.toBeNull(),
   )
   if (open) openFilters()
+  return view
+}
+
+/** Like `renderPage`, but returns the render's query client too. */
+async function renderPageWithClient() {
+  const view = renderWithAdminClient(
+    <MemoryRouter>
+      <AdminComics />
+    </MemoryRouter>,
+  )
+  await waitFor(() =>
+    expect(document.querySelector('.poster-grid')).not.toBeNull(),
+  )
   return view
 }
 
@@ -393,7 +408,7 @@ describe('AdminComics', () => {
 
   it('says so when there are no comics, with a way to add one', async () => {
     stubApi({ items: [GAME] })
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <AdminComics />
       </MemoryRouter>,
@@ -408,7 +423,7 @@ describe('AdminComics', () => {
 
   it('says so when the read fails', async () => {
     stubApi({ itemsStatus: 500 })
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <AdminComics />
       </MemoryRouter>,
@@ -527,7 +542,7 @@ describe('AdminComics delete, redo and the touch sheet', () => {
             }
           : null),
     })
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <AdminComics />
         <Where />
@@ -903,5 +918,184 @@ describe('AdminComics twin parity and busy flags', () => {
     expect(hide).toBeDisabled()
     release()
     await waitFor(() => expect(hide).toBeEnabled())
+  })
+})
+
+describe('AdminComics reads the shelf through the shared cache (#1082)', () => {
+  const ok = (body = {}) => ({ ok: true, status: 200, json: async () => body })
+  const preview = (url) =>
+    url.endsWith('/api/items/delete-preview')
+      ? ok({
+          items: 1,
+          playthroughs: 0,
+          play_sessions: 0,
+          comic_issues: 4,
+          pick_events: 0,
+          titles: ['Saga'],
+        })
+      : null
+  const onWrite = (url) =>
+    preview(url) ??
+    (url.endsWith('/redo')
+      ? ok({ sitting_id: 's9', entry_id: 'e9' })
+      : url.includes('refresh-metadata/bulk')
+        ? ok({ updated: 1, skipped: 0, failed: 0 })
+        : null)
+
+  const itemReads = (mock) =>
+    mock.mock.calls.filter(
+      ([url, options]) =>
+        (options?.method ?? 'GET') === 'GET' &&
+        String(url).endsWith('/api/items'),
+    )
+
+  /** Holds the first answer to a write until the test releases it. */
+  function holdWrite(mock, fragment) {
+    const original = mock.getMockImplementation()
+    let release
+    const held = new Promise((resolve) => {
+      release = resolve
+    })
+    mock.mockImplementation(async (url, options = {}) => {
+      if (options.method && String(url).includes(fragment)) await held
+      return original(url, options)
+    })
+    return release
+  }
+
+  /** Renders the page, runs `act`, and waits for one more items read. */
+  async function rereadsAfter(act) {
+    const mock = stubApi({ onWrite })
+    await renderPage()
+    expect(itemReads(mock)).toHaveLength(1)
+    await act()
+    await waitFor(() => expect(itemReads(mock)).toHaveLength(2))
+  }
+
+  it('re-reads items after Public', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(screen.getByLabelText('Public: Monstress')),
+    )
+  })
+
+  it('re-reads items after Follow', async () => {
+    await rereadsAfter(() => {
+      const group = screen.getByRole('group', { name: 'Actions for Monstress' })
+      return userEvent.click(
+        within(group).getByRole('button', { name: adminCopy.comics.follow }),
+      )
+    })
+  })
+
+  it('re-reads items after Unfollow', async () => {
+    await rereadsAfter(() => {
+      const group = screen.getByRole('group', { name: 'Actions for Saga' })
+      return userEvent.click(
+        within(group).getByRole('button', { name: adminCopy.comics.follow }),
+      )
+    })
+  })
+
+  it('re-reads items after Delete', async () => {
+    await rereadsAfter(async () => {
+      const group = screen.getByRole('group', { name: 'Actions for Saga' })
+      await userEvent.click(
+        within(group).getByRole('button', { name: 'Delete Saga' }),
+      )
+      await userEvent.click(
+        await within(group).findByRole('button', {
+          name: 'Delete Saga for good',
+        }),
+      )
+    })
+  })
+
+  it('re-reads items after Redo', async () => {
+    await rereadsAfter(async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Redo Saga' }))
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Yes, redo, Saga' }),
+      )
+    })
+  })
+
+  it('re-reads items after Hide all', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(
+        screen.getByRole('button', { name: adminCopy.comics.hideAll }),
+      ),
+    )
+  })
+
+  it('re-reads items after Publish all', async () => {
+    await rereadsAfter(async () => {
+      await userEvent.click(
+        screen.getByRole('button', { name: /publish all 2/i }),
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: /yes, publish/i }),
+      )
+    })
+  })
+
+  it('re-reads items after the bulk metadata refresh', async () => {
+    await rereadsAfter(() =>
+      userEvent.click(
+        screen.getByRole('button', { name: adminCopy.comics.refreshMetadata }),
+      ),
+    )
+  })
+
+  it('still invalidates the shelf when a redo ends after the page is gone', async () => {
+    const mock = stubApi({ onWrite })
+    const release = holdWrite(mock, '/redo')
+    const { unmount, client } = renderWithAdminClient(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<AdminComics />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() =>
+      expect(document.querySelector('.poster-grid')).not.toBeNull(),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Redo Saga' }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Yes, redo, Saga' }),
+    )
+    unmount()
+    expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(false)
+    release()
+    await waitFor(() =>
+      expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(true),
+    )
+  })
+
+  it('still invalidates the shelf when a bulk refresh ends after the page is gone', async () => {
+    const mock = stubApi({ onWrite })
+    const release = holdWrite(mock, 'refresh-metadata/bulk')
+    const { unmount, client } = await renderPageWithClient()
+    await userEvent.click(
+      screen.getByRole('button', { name: adminCopy.comics.refreshMetadata }),
+    )
+    unmount()
+    expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(false)
+    release()
+    await waitFor(() =>
+      expect(client.getQueryState(ADMIN_KEYS.items).isInvalidated).toBe(true),
+    )
+    expect(itemReads(mock)).toHaveLength(1)
+  })
+
+  it('says the session ended on a 401 read', async () => {
+    stubApi({ itemsStatus: 401 })
+    renderWithAdminClient(
+      <MemoryRouter>
+        <AdminComics />
+      </MemoryRouter>,
+    )
+    expect(
+      await screen.findByText(adminCopy.comics.notSignedIn, { exact: false }),
+    ).toBeInTheDocument()
   })
 })

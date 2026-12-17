@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   ITEM_DETAIL,
   ITEM_DETAIL_COVER,
@@ -25,6 +26,7 @@ import PlayJournal from '../components/PlayJournal.jsx'
 import TagPicker from '../components/TagPicker.jsx'
 import PlaythroughEditor from '../components/PlaythroughEditor.jsx'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import {
   pinPath,
   setStatus as postStatus,
@@ -175,6 +177,7 @@ const SWITCH_2 = 508
  * never copied -- a cart ID means "printed on my copy".
  */
 function RegistryLine({ item, onAdopted }) {
+  const queryClient = useQueryClient()
   const [note, setNote] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -224,8 +227,11 @@ function RegistryLine({ item, onAdopted }) {
         return
       }
       onAdopted(await response.json())
+      await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setBusy(false)
     }
@@ -260,6 +266,9 @@ function RegistryLine({ item, onAdopted }) {
 export default function AdminItem() {
   const { id } = useParams()
   const navigate = useNavigate()
+  // Captured while mounted: a write that ends after the page is gone still
+  // marks the shared items read stale.
+  const queryClient = useQueryClient()
 
   const [item, setItem] = useState(null)
   const [form, setForm] = useState(null)
@@ -347,9 +356,12 @@ export default function AdminItem() {
         return false
       }
       setItem(await response.json())
+      await refreshItems(queryClient)
       return true
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
       return false
     } finally {
       setRunBusy(false)
@@ -397,8 +409,11 @@ export default function AdminItem() {
       setItem(updated)
       setForm(toForm(updated))
       setSavedAt(Date.now())
+      await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setSaving(false)
     }
@@ -433,6 +448,8 @@ export default function AdminItem() {
         setError('Couldn’t link that record.')
         return
       }
+      // Linked, whether or not the refresh then worked: the row changed.
+      await refreshItems(queryClient)
       if (result.step === 'refresh') {
         applyServerItem(result.linked)
         setError(
@@ -448,6 +465,8 @@ export default function AdminItem() {
       setSavedAt(Date.now())
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setRelinking(false)
     }
@@ -508,8 +527,11 @@ export default function AdminItem() {
         return
       }
       applyServerItem(await response.json())
+      await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     }
   }
 
@@ -524,6 +546,8 @@ export default function AdminItem() {
       const response = await apiFetch(`/api/picker/events/${id}/never`, {
         method: 'DELETE',
       })
+      // The write is done once the DELETE answers, whatever the re-read says.
+      if (response.ok) await refreshItems(queryClient)
       const reread = response.ok ? await apiFetch(`/api/items/${id}`) : null
       if (!reread?.ok) {
         setError('Couldn’t restore it to Play next.')
@@ -532,6 +556,8 @@ export default function AdminItem() {
       applyServerItem(await reread.json())
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     }
   }
 
@@ -547,8 +573,12 @@ export default function AdminItem() {
       }
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
       return
     }
+    // Before leaving: the list the page returns to must not show the item.
+    await refreshItems(queryClient)
     navigate(adminListPath(item?.type))
   }
 

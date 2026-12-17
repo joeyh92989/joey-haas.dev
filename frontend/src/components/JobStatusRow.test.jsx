@@ -1,9 +1,10 @@
 import '@testing-library/jest-dom'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import JobStatusRow, { StatusText } from './JobStatusRow.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 
 const job = (overrides) => ({
   key: 'radar',
@@ -18,7 +19,7 @@ const job = (overrides) => ({
 })
 
 function renderRow(props) {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter>
       <table>
         <tbody>
@@ -33,7 +34,7 @@ describe('StatusText', () => {
   it.each(['ok', 'stale', 'failed', 'unknown'])(
     'says %s in words beside a hidden dot',
     (state) => {
-      const { container } = render(<StatusText state={state} />)
+      const { container } = renderWithAdminClient(<StatusText state={state} />)
       expect(screen.getByText(state)).toBeInTheDocument()
       const dot = container.querySelector('.status-dot')
       expect(dot).toHaveClass(state)

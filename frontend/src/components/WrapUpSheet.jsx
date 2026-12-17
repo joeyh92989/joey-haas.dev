@@ -78,7 +78,7 @@ function headerLine(detail, type) {
  *   null while closed.
  * @param {() => void} props.onClose
  * @param {(result: {item: object, status: string, rating: number|null,
- *   ratingFailed: boolean}) => void} props.onDone
+ *   ratingFailed: boolean}) => void|Promise<void>} props.onDone
  */
 export default function WrapUpSheet({ subject, onClose, onDone }) {
   const open = subject != null
@@ -181,7 +181,9 @@ function WrapUpForm({ subject, onClose, onBusy, onDone }) {
           ratingFailed = true
         }
       }
-      onDone({
+      // Awaited: an owner that re-reads in `onDone` keeps the sheet busy until
+      // the read is back.
+      await onDone({
         item,
         status: outcome,
         rating: ratingFailed ? initialRating : rating,

@@ -8,6 +8,7 @@ import { CountsProbe, serveCounts } from '../../testing/countsProbe.jsx'
 import { renderWithAdminClient } from '../../testing/renderWithAdminClient.jsx'
 import { axeViolations } from '../../lib/axe.test-util.js'
 import { entry, fakeIntakeApi } from '../../lib/intake.test-util.js'
+import { watchItemsInvalidation } from '../../testing/watchItemsInvalidation.js'
 import AddSection from './AddSection.jsx'
 
 const media = { phone: false }
@@ -19,9 +20,11 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>
 }
 
+let lastClient = null
+
 function renderAt(area = 'shelf', onAdded = vi.fn()) {
   const home = area === 'closet' ? '/admin/closet' : '/admin/collection'
-  renderWithAdminClient(
+  ;({ client: lastClient } = renderWithAdminClient(
     <MemoryRouter initialEntries={[home]}>
       <Routes>
         <Route
@@ -35,7 +38,7 @@ function renderAt(area = 'shelf', onAdded = vi.fn()) {
         <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>,
-  )
+  ))
   return onAdded
 }
 
@@ -534,6 +537,55 @@ describe('AddSection on the shelf', () => {
     await waitFor(() => expect(badge).toHaveTextContent('2'))
   })
 
+  it('reads the items once per add, and again for an issues-only add', async () => {
+    const user = userEvent.setup()
+    let added = 1
+    let issues = 0
+    fakeIntakeApi({
+      search: () => SAGA,
+      add: () => ({
+        status: 200,
+        body: {
+          added,
+          already_owned: 0,
+          issues_added: issues,
+          created: [],
+          garment_id: null,
+        },
+      }),
+    })
+    let reads = 0
+    serveCounts({
+      '/api/items': () => {
+        reads += 1
+        return []
+      },
+    })
+    renderBadged('shelf', 'shelf', ADMIN_KEYS.items, (body) => body.length)
+    await waitFor(() => expect(reads).toBe(1))
+    const addOne = async (issuesOwned) => {
+      await search(user)
+      await user.click(await screen.findByRole('button', { name: 'Add Saga' }))
+      const drawer = screen.getByRole('complementary', { name: 'Saga' })
+      await user.type(
+        within(drawer).getByLabelText('Issues owned'),
+        issuesOwned,
+      )
+      await user.click(
+        within(drawer).getByRole('button', { name: 'Add to shelf' }),
+      )
+      await waitFor(() =>
+        expect(screen.queryByRole('complementary')).toBeNull(),
+      )
+    }
+    await addOne('1-6')
+    await waitFor(() => expect(reads).toBe(2))
+    added = 0
+    issues = 2
+    await addOne('3-4')
+    await waitFor(() => expect(reads).toBe(3))
+  })
+
   it('keeps the sitting on Keep it', async () => {
     const user = userEvent.setup()
     fakeIntakeApi({
@@ -860,5 +912,51 @@ describe('AddSection in the Closet', () => {
       )
       expect(api.calls('POST', /\/api\/intake\/sittings$/)).toEqual([])
     })
+  })
+})
+
+describe('AddSection after a lost reply (#1082)', () => {
+  it('a lost add reply on the shelf still reads the items again', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({ search: () => SAGA })
+    const inner = globalThis.fetch
+    vi.stubGlobal('fetch', (url, init) => {
+      if (String(url).endsWith('/api/intake/add')) {
+        return Promise.reject(new Error('offline'))
+      }
+      return inner(url, init)
+    })
+    renderAt()
+    const watch = watchItemsInvalidation(lastClient)
+    await search(user)
+    await user.click(await screen.findByRole('button', { name: 'Add Saga' }))
+    const drawer = screen.getByRole('complementary', { name: 'Saga' })
+    await user.click(
+      within(drawer).getByRole('button', { name: 'Add to shelf' }),
+    )
+    expect(await screen.findByText(/did not answer/)).toBeInTheDocument()
+    expect(watch.times()).toBe(1)
+  })
+
+  it('a lost add reply in the closet leaves the items read alone', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi()
+    const inner = globalThis.fetch
+    vi.stubGlobal('fetch', (url, init) => {
+      if (String(url).endsWith('/api/intake/add')) {
+        return Promise.reject(new Error('offline'))
+      }
+      return inner(url, init)
+    })
+    renderAt('closet')
+    const watch = watchItemsInvalidation(lastClient)
+    const field = await screen.findByRole('textbox', { name: 'Add' })
+    await user.type(field, 'Navy blazer{Enter}')
+    const drawer = screen.getByRole('complementary', { name: 'Navy blazer' })
+    await user.click(
+      within(drawer).getByRole('button', { name: 'Add to closet' }),
+    )
+    expect(await screen.findByText(/did not answer/)).toBeInTheDocument()
+    expect(watch.times()).toBe(0)
   })
 })

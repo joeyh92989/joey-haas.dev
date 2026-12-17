@@ -5,8 +5,10 @@ import {
   PLAY_JOURNAL_LIST,
 } from './adminPageClasses.js'
 import { useCallback, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { ACTION_ERROR } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import { localToday } from '../lib/statusMoves.js'
 import { DAY_YEAR as DAY } from '../lib/formatDate.js'
 import {
@@ -32,6 +34,7 @@ function shown(isoDate) {
  * @param {string} [props.type] The item's type, for the words (a comic's day is Read on).
  */
 export default function PlayJournal({ itemId, type }) {
+  const queryClient = useQueryClient()
   const [sessions, setSessions] = useState(null)
   const [playedOn, setPlayedOn] = useState(() => localToday())
   const [minutes, setMinutes] = useState('')
@@ -79,8 +82,11 @@ export default function PlayJournal({ itemId, type }) {
       setMinutes('')
       setNote('')
       setSessions(await fetchSessions())
+      await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setSaving(false)
     }
@@ -98,8 +104,11 @@ export default function PlayJournal({ itemId, type }) {
         return
       }
       setSessions((current) => current.filter((row) => row.id !== sessionId))
+      await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     }
   }
 

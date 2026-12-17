@@ -18,7 +18,7 @@ the lists again (radar after `want`).
 | `setError`, `setMessage` | for the page's own words (inside `onResult` / `onAnswered`) |
 | `retry()` | read again after a failure |
 | `generate(body, onResult)` | POST generate; `onResult(parsedBody)` on success; reads the list again before busy clears, success or not |
-| `answer(row, action, onAnswered?)` | POST the answer; 409 is the suggestion's own answer and drops the card; other non-OK keeps it; success drops it and calls `onAnswered(row, action)` |
+| `answer(row, action, onAnswered?)` | POST the answer; 409 is the suggestion's own answer and drops the card; other non-OK keeps it; success drops it and calls `onAnswered(row, action)`; `own`/`want` (never `dismiss`, 409 or non-OK) also invalidate the shared items read (`refreshItems`), a lost reply included, awaited before busy clears |
 | `refreshPersonalised()` | discover: re-reads only the `personalised` flag |
 
 ## Rules

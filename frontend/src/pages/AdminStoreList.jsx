@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   STORE_LINES,
   STORE_LIST_SECTION,
 } from '../components/adminPageClasses.js'
 import { Link, useOutletContext } from 'react-router'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import NextRow from '../components/NextRow.jsx'
 import { spine } from '../content/spine.js'
@@ -103,6 +105,9 @@ function focusAfter(button) {
  * good. The row goes at once and comes back if the server refuses.
  */
 export default function AdminStoreList() {
+  // Captured while mounted: a write that ends after the page is gone still
+  // marks the shared items read stale.
+  const queryClient = useQueryClient()
   const { signedIn = false } = useOutletContext() ?? {}
   const [state, setState] = useState('loading')
   const [sections, setSections] = useState(null)
@@ -180,10 +185,15 @@ export default function AdminStoreList() {
         setError(await errorMessage(response))
         return
       }
+      // Own adds an item to the shelf and want files one as wanted; a
+      // dismissal touches no item.
+      if (action !== 'dismiss') await refreshItems(queryClient)
       setMessage(copy.answered[action](entry.title))
     } catch {
       show(entry.id, true)
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      if (action !== 'dismiss') await refreshItems(queryClient)
     }
   }
 

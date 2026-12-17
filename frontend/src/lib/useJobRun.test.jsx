@@ -1,5 +1,8 @@
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createAdminQueryClient } from './adminQueries.js'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 import { useJobRun } from './useJobRun.js'
 
 const reply = (status, body = {}) => ({
@@ -7,6 +10,17 @@ const reply = (status, body = {}) => ({
   status,
   json: async () => body,
 })
+
+/** `renderHook` inside the admin query client the hook invalidates through. */
+function renderRun(
+  callback,
+  client = createAdminQueryClient({ retry: false }),
+) {
+  const wrapper = ({ children }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  )
+  return { ...renderHook(callback, { wrapper }), client }
+}
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -17,7 +31,7 @@ describe('useJobRun', () => {
     const fetch = vi.fn(async () => reply(200))
     vi.stubGlobal('fetch', fetch)
     const onSettled = vi.fn()
-    const { result } = renderHook(() =>
+    const { result } = renderRun(() =>
       useJobRun({ path: '/api/x', body: { kind: 'radar' }, onSettled }),
     )
     expect(result.current.state).toBe('idle')
@@ -36,7 +50,7 @@ describe('useJobRun', () => {
   it('sends no body or content type when there is none', async () => {
     const fetch = vi.fn(async () => reply(200))
     vi.stubGlobal('fetch', fetch)
-    const { result } = renderHook(() => useJobRun({ path: '/api/y?budget=10' }))
+    const { result } = renderRun(() => useJobRun({ path: '/api/y?budget=10' }))
     await act(() => result.current.start())
     const [, options] = fetch.mock.calls[0]
     expect(options.body).toBeUndefined()
@@ -49,7 +63,7 @@ describe('useJobRun', () => {
       () => new Promise((resolve) => (finish = () => resolve(reply(200)))),
     )
     vi.stubGlobal('fetch', fetch)
-    const { result } = renderHook(() => useJobRun({ path: '/api/x' }))
+    const { result } = renderRun(() => useJobRun({ path: '/api/x' }))
     act(() => {
       result.current.start()
       result.current.start()
@@ -69,9 +83,7 @@ describe('useJobRun', () => {
       vi.fn(async () => reply(409, { detail: 'locked' })),
     )
     const onSettled = vi.fn()
-    const { result } = renderHook(() =>
-      useJobRun({ path: '/api/x', onSettled }),
-    )
+    const { result } = renderRun(() => useJobRun({ path: '/api/x', onSettled }))
     await act(() => result.current.start())
     expect(result.current.state).toBe('failed')
     expect(result.current.error).toBe('Already running')
@@ -83,7 +95,7 @@ describe('useJobRun', () => {
       'fetch',
       vi.fn(async () => reply(502, { detail: 'IGDB is not configured' })),
     )
-    const { result } = renderHook(() => useJobRun({ path: '/api/x' }))
+    const { result } = renderRun(() => useJobRun({ path: '/api/x' }))
     await act(() => result.current.start())
     expect(result.current.state).toBe('failed')
     expect(result.current.error).toBe('IGDB is not configured')
@@ -95,7 +107,7 @@ describe('useJobRun', () => {
       .mockRejectedValueOnce(new TypeError('offline'))
       .mockResolvedValueOnce(reply(200))
     vi.stubGlobal('fetch', fetch)
-    const { result } = renderHook(() => useJobRun({ path: '/api/x' }))
+    const { result } = renderRun(() => useJobRun({ path: '/api/x' }))
     await act(() => result.current.start())
     expect(result.current.error).toBe(
       'Couldn’t reach the server. Try again in a minute.',
@@ -117,7 +129,7 @@ describe('useJobRun', () => {
     )
     const onSettled = vi.fn()
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { result, unmount } = renderHook(() =>
+    const { result, unmount } = renderRun(() =>
       useJobRun({ path: '/api/x', onSettled }),
     )
     act(() => {
@@ -128,5 +140,63 @@ describe('useJobRun', () => {
     await act(async () => rejectCall(new DOMException('x', 'AbortError')))
     expect(onSettled).not.toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
+  })
+})
+
+describe('useJobRun keeps the shared items read fresh (#1082)', () => {
+  it('a finished run invalidates, and shows done only once the read is back', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(200)),
+    )
+    const { result, client } = renderRun(() => useJobRun({ path: '/api/x' }))
+    const watch = watchItemsInvalidation(client)
+    const release = watch.hold()
+    let started
+    act(() => {
+      started = result.current.start()
+    })
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(result.current.state).toBe('running')
+    await act(async () => {
+      release()
+      await started
+    })
+    expect(result.current.state).toBe('done')
+  })
+
+  it('a failed run invalidates too: a job can get partway', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply(500, { detail: 'down' })),
+    )
+    const { result, client } = renderRun(() => useJobRun({ path: '/api/x' }))
+    const watch = watchItemsInvalidation(client)
+    await act(() => result.current.start())
+    expect(result.current.state).toBe('failed')
+    expect(watch.times()).toBe(1)
+  })
+
+  it('a run left by unmounting still invalidates', async () => {
+    let rejectCall
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise((resolve, reject) => {
+            rejectCall = reject
+          }),
+      ),
+    )
+    const { result, client, unmount } = renderRun(() =>
+      useJobRun({ path: '/api/x' }),
+    )
+    const watch = watchItemsInvalidation(client)
+    act(() => {
+      result.current.start()
+    })
+    unmount()
+    await act(async () => rejectCall(new DOMException('x', 'AbortError')))
+    await waitFor(() => expect(watch.times()).toBe(1))
   })
 })

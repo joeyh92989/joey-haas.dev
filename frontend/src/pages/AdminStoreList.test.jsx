@@ -1,11 +1,13 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminStoreList from './AdminStoreList.jsx'
 import { spine } from '../content/spine.js'
 import { adminCopy } from '../content/adminCopy.js'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const copy = adminCopy.storeList
 
@@ -88,7 +90,7 @@ function page(signedIn = true) {
 }
 
 function renderPage() {
-  return render(page())
+  return renderWithAdminClient(page())
 }
 
 afterEach(() => {
@@ -448,7 +450,7 @@ describe('AdminStoreList', () => {
     stubApi({
       'GET /api/recommendations/store-list': () => json({}, 401),
     })
-    const view = render(page(false))
+    const view = renderWithAdminClient(page(false))
     await screen.findByRole('link', { name: copy.signInLink })
     let answer
     const waiting = new Promise((resolve) => {
@@ -464,5 +466,77 @@ describe('AdminStoreList', () => {
     expect(
       await screen.findByRole('heading', { name: spine.next.sections.buy_now }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('AdminStoreList keeps the shared items read fresh (#1082)', () => {
+  it('Got it and Want invalidate', async () => {
+    stubApi({
+      'POST /api/recommendations/a/own': () => json({ item_id: 'x' }, 201),
+      'POST /api/recommendations/c/want': () => json({ item_id: 'y' }, 201),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Game a' }),
+    )
+    await screen.findByText('Added Game a to the collection')
+    expect(watch.times()).toBe(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Want: Game c' }))
+    await screen.findByText('Added Game c to my list')
+    expect(watch.times()).toBe(2)
+  })
+
+  it('a lost answer reply still invalidates', async () => {
+    stubApi({
+      'POST /api/recommendations/a/own': () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Game a' }),
+    )
+    await screen.findByRole('alert')
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('Not interested and a refused answer do not invalidate', async () => {
+    stubApi({
+      'POST /api/recommendations/d/dismiss': () => json({}, 200),
+      'POST /api/recommendations/a/own': () =>
+        json({ detail: 'Database unavailable' }, 500),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Not interested: Game d' }),
+    )
+    await screen.findByText('Dropped Game d')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Got it: Game a' }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(0)
+  })
+
+  it('an answer landing after the page is gone still invalidates', async () => {
+    let answer
+    stubApi({
+      'POST /api/recommendations/a/own': () =>
+        new Promise((resolve) => {
+          answer = () => resolve(json({ item_id: 'x' }, 201))
+        }),
+    })
+    const { client, unmount } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Game a' }),
+    )
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    unmount()
+    answer()
+    await waitFor(() => expect(watch.times()).toBe(1))
   })
 })
