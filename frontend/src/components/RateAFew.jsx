@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import { refreshItems } from '../lib/refreshItems.js'
+import { refreshRecs } from '../lib/refreshRecs.js'
 import { readShelfPref, writeShelfPref } from '../lib/shelf.js'
 import { BOX } from './addClasses.js'
 import { btn } from './closetClasses.js'
@@ -85,7 +86,8 @@ export default function RateAFew({ items, onRated }) {
       }
       setScores((current) => new Map(current).set(item.id, rating))
       onRated?.()
-      await refreshItems(queryClient)
+      // A rating changes `personalised`, which Radar caches for 30 s.
+      await Promise.all([refreshItems(queryClient), refreshRecs(queryClient)])
     } catch {
       setError(ACTION_ERROR)
       // The reply may have been lost after the write: read the truth.

@@ -193,7 +193,7 @@ export default function AdminStoreList() {
           conflictFallback: 'already answered',
         })
         setError(`${entry.title}: ${why}`)
-        // Nothing was added, but the suggestion's row is answered now.
+        // A 409 may mean the row was answered elsewhere; read the lists again.
         await refreshRecs(queryClient)
         return
       }

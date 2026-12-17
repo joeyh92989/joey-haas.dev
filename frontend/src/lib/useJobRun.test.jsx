@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAdminQueryClient } from './adminQueries.js'
 import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 import { watchRecsInvalidation } from '../testing/watchRecsInvalidation.js'
+import { JOB_RUNS } from './nightly.js'
 import { useJobRun } from './useJobRun.js'
 
 const reply = (status, body = {}) => ({
@@ -33,12 +34,12 @@ describe('useJobRun', () => {
     vi.stubGlobal('fetch', fetch)
     const onSettled = vi.fn()
     const { result } = renderRun(() =>
-      useJobRun({ path: '/api/x', body: { kind: 'radar' }, onSettled }),
+      useJobRun({ ...JOB_RUNS.radar, onSettled }),
     )
     expect(result.current.state).toBe('idle')
     await act(() => result.current.start())
     const [url, options] = fetch.mock.calls[0]
-    expect(url).toBe('/api/x')
+    expect(url).toBe(JOB_RUNS.radar.path)
     expect(options.method).toBe('POST')
     expect(options.credentials).toBe('include')
     expect(options.headers['Content-Type']).toBe('application/json')
