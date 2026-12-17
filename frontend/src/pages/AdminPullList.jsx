@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   CATALOGUE_PROGRESS,
   PULL_LIST_SEARCH,
@@ -10,6 +11,7 @@ import { Link } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
 import CoverImage from '../components/CoverImage.jsx'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import { shortDate } from '../lib/comics.js'
 import { ACTION_ERROR, LOAD_ERROR, WAKING } from '../content/status.js'
 import LoadState from '../components/LoadState.jsx'
@@ -65,6 +67,9 @@ function ownLink(result) {
  * against what the shelf already holds.
  */
 function SeriesSearch({ onFollowChange }) {
+  // Captured while mounted: a write that ends after the page is gone still
+  // marks the shared items read stale.
+  const queryClient = useQueryClient()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -118,6 +123,8 @@ function SeriesSearch({ onFollowChange }) {
         setError(response.status === 409 ? `${result.title}: ${why}` : why)
         return null
       }
+      // Follow, unfollow and want each add, change or remove a shelf row.
+      await refreshItems(queryClient)
       return await response.json()
     } catch {
       setError(ACTION_ERROR)
@@ -257,6 +264,9 @@ function SeriesSearch({ onFollowChange }) {
  * Got it and Skip in place, and the series with no store date yet.
  */
 export default function AdminPullList() {
+  // Captured while mounted: a write that ends after the page is gone still
+  // marks the shared items read stale.
+  const queryClient = useQueryClient()
   const [list, setList] = useState(null)
   const [state, setState] = useState('loading')
   const [tries, setTries] = useState(0)
@@ -330,6 +340,8 @@ export default function AdminPullList() {
         setError(await errorMessage(response))
         return
       }
+      // The refresh rewrites the followed series' rows before it answers.
+      await refreshItems(queryClient)
       const body = await response.json()
       const failed = body.errors.map((entry) => entry.title)
       setMessage(
@@ -366,6 +378,7 @@ export default function AdminPullList() {
         )
         return
       }
+      await refreshItems(queryClient)
       const updated = await response.json()
       setDone((current) => new Set(current).add(key))
       setList((current) => ({

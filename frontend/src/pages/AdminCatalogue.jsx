@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { NEEDS_MATCH_ROW } from '../components/adminPageClasses.js'
 import { Link, useOutletContext } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
@@ -6,6 +7,7 @@ import LoadState from '../components/LoadState.jsx'
 import MetadataPicker from '../components/MetadataPicker.jsx'
 import StatTile, { StatTiles } from '../components/StatTile.jsx'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import { ACTION_ERROR } from '../content/status.js'
 import { useLiveRead } from '../lib/useLiveRead.js'
 import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
@@ -268,6 +270,7 @@ export function showingWords(shown, total, noPlatform) {
 }
 
 function NeedsMatch({ onChange, noPlatform = 0 }) {
+  const queryClient = useQueryClient()
   const { data, failed, retry } = useLiveRead('/api/physical/needs-match')
   // Rows decided here leave the list; nothing is reloaded.
   const [decided, setDecided] = useState([])
@@ -298,6 +301,8 @@ function NeedsMatch({ onChange, noPlatform = 0 }) {
     }
     setDecided((current) => [...current, entry])
     onChange()
+    // A decided match sets the copies' physical format on the shelf.
+    await refreshItems(queryClient)
     return null
   }
 
@@ -370,6 +375,9 @@ function Disagreements() {
  * first error rather than hammering IGDB.
  */
 export default function AdminCatalogue() {
+  // Captured while mounted: a write that ends after the page is gone still
+  // marks the shared items read stale.
+  const queryClient = useQueryClient()
   const { signedIn = false } = useOutletContext() ?? {}
   const [state, setState] = useState('loading')
   const [status, setStatus] = useState(null)
@@ -416,6 +424,8 @@ export default function AdminCatalogue() {
       setError(ACTION_ERROR)
       return null
     } finally {
+      // A press may have changed any copy, so the shelf reads again.
+      await refreshItems(queryClient)
       setRunning(null)
       setRound((current) => current + 1)
       await load()
@@ -511,6 +521,8 @@ export default function AdminCatalogue() {
     } catch {
       setError(ACTION_ERROR)
     } finally {
+      // A batch may have resolved copies before it stopped.
+      await refreshItems(queryClient)
       setRunning(null)
       setRound((current) => current + 1)
       await load()
