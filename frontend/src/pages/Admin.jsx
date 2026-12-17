@@ -341,13 +341,20 @@ function ShelfCard({ items, year, round: retryRound, onFailure }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ played_on: localToday() }),
       })
-      if (!response.ok) throw new Error(`status ${response.status}`)
+      if (!response.ok) {
+        // A refusal changed nothing, so there is nothing to re-read.
+        setLogError(true)
+        setLoggingId(null)
+        return
+      }
       // Left held: the refetch brings the day back as logged.
       setRound((current) => current + 1)
       // The card's own re-read is the round above; this is the shared items.
       await refreshItems(queryClient)
     } catch {
       setLogError(true)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
       setLoggingId(null)
     }
   }

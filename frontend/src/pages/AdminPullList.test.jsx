@@ -380,6 +380,21 @@ describe('AdminPullList keeps the shared items read fresh (#1082)', () => {
     expect(watch.times()).toBe(2)
   })
 
+  it('a lost answer reply still invalidates', async () => {
+    stubApi({
+      'POST /api/comics/id-Saga/issues/73/got': () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Saga #73' }),
+    )
+    await screen.findByRole('alert')
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
   it('a refused answer does not invalidate', async () => {
     stubApi({
       'POST /api/comics/id-Saga/issues/73/got': () => ({

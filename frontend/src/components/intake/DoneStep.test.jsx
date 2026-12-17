@@ -236,4 +236,15 @@ describe('DoneStep keeps the shared items read fresh (#1082)', () => {
     await userEvent.click(publish)
     await waitFor(() => expect(watch.times()).toBe(1))
   })
+
+  it('a lost publish reply still invalidates', async () => {
+    vi.mocked(apiFetch).mockRejectedValueOnce(new Error('offline'))
+    const { client } = done({ created: ['x', 'y'] })
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      screen.getByRole('button', { name: /Publish these 2/ }),
+    )
+    await screen.findByText('The server did not answer; try again.')
+    expect(watch.times()).toBe(1)
+  })
 })

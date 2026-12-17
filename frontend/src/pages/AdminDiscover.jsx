@@ -265,6 +265,8 @@ export default function AdminDiscover() {
       if (action === 'own') setMessage(`Added ${row.title} to the collection`)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      if (action !== 'dismiss') await refreshItems(queryClient)
     } finally {
       setBusy(false)
     }

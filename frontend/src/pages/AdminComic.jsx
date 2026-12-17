@@ -286,6 +286,8 @@ export default function AdminComic() {
       await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setSaving(false)
     }
@@ -305,6 +307,8 @@ export default function AdminComic() {
       await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setRunBusy(false)
     }
@@ -329,6 +333,8 @@ export default function AdminComic() {
       await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setRefreshing(false)
     }
@@ -367,6 +373,8 @@ export default function AdminComic() {
       await reread(toForm(item))
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setRelinking(false)
     }
@@ -382,6 +390,8 @@ export default function AdminComic() {
       }
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
       return
     }
     // Before leaving: the list the page returns to must not show the series.

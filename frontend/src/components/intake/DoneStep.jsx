@@ -151,6 +151,8 @@ export default function DoneStep({
       }
     } catch {
       setError('The server did not answer; try again.')
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setPublishing(false)
     }

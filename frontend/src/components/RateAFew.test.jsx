@@ -266,6 +266,17 @@ describe('RateAFew keeps the shared items read fresh (#1082)', () => {
     await waitFor(() => expect(watch.times()).toBe(1))
   })
 
+  it('a lost rating reply still invalidates', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    const { client } = renderWithAdminClient(<RateAFew items={[game('a')]} />)
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
+    )
+    await screen.findByRole('alert')
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
   it('a refused rating does not invalidate', async () => {
     vi.stubGlobal(
       'fetch',

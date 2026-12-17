@@ -139,6 +139,9 @@ export default function BooksPanel({ itemId }) {
       navigate(adminVolumePath(itemId, created.slug))
     } catch (failure) {
       setError(failure)
+      // The reply may have been lost after the write: read the truth.
+      // A refusal (it has a status) changed nothing; a lost reply may have.
+      if (!failure?.status) await refreshItems(queryClient)
       setAdding(false)
     }
   }

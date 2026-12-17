@@ -916,6 +916,46 @@ describe('AdminComicVolume keeps the shared items read fresh (#1082)', () => {
     await waitFor(() => expect(watch.times()).toBe(2))
   })
 
+  it('a lost mark reply still invalidates', async () => {
+    stubApi()
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        if ((options.method ?? 'GET') !== 'GET') throw new Error('offline')
+        return base(url, options)
+      }),
+    )
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    await user.click(screen.getByRole('button', { name: 'Owned' }))
+    await screen.findByRole('alert')
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a lost facts reply still invalidates', async () => {
+    stubApi()
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        if ((options.method ?? 'GET') !== 'GET') throw new Error('offline')
+        return base(url, options)
+      }),
+    )
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    const label = screen.getByLabelText('Name')
+    await user.clear(label)
+    await user.type(label, 'Saga, Deluxe Two')
+    await user.click(screen.getByRole('button', { name: 'Save facts' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
   it('a refused mark does not invalidate', async () => {
     stubApi({
       fail: {

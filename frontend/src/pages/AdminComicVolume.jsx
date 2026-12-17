@@ -251,6 +251,9 @@ export default function AdminComicVolume() {
       return result
     } catch (failure) {
       setError({ area, text: failure.message || COPY.status.failed })
+      // The reply may have been lost after the write: read the truth.
+      // A refusal (it has a status) changed nothing; a lost reply may have.
+      if (!failure?.status) await refreshItems(queryClient)
       return failure
     } finally {
       setBusy(false)
@@ -294,6 +297,9 @@ export default function AdminComicVolume() {
       await refreshItems(queryClient)
     } catch (failure) {
       setFactsError(failure)
+      // The reply may have been lost after the write: read the truth.
+      // A refusal (it has a status) changed nothing; a lost reply may have.
+      if (!failure?.status) await refreshItems(queryClient)
     } finally {
       setSavingFacts(false)
     }

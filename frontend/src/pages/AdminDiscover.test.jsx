@@ -579,6 +579,21 @@ describe('AdminDiscover keeps the shared items read fresh (#1082)', () => {
     await waitFor(() => expect(watch.times()).toBe(1))
   })
 
+  it('a lost answer reply still invalidates', async () => {
+    stubApi({
+      'POST /api/recommendations/a/own': () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Already own Pick a' }),
+    )
+    await screen.findByRole('alert')
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
   it('a refused answer does not invalidate', async () => {
     stubApi({
       'POST /api/recommendations/a/own': () => ({

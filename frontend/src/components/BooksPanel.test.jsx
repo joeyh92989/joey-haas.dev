@@ -178,6 +178,26 @@ describe('BooksPanel keeps the shared items read fresh (#1082)', () => {
     expect(await screen.findByText('the new book page')).toBeVisible()
   })
 
+  it('a lost add reply still invalidates, and stays on the page', async () => {
+    stubApi()
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        if ((options.method ?? 'GET') !== 'GET') throw new Error('offline')
+        return base(url, options)
+      }),
+    )
+    const user = userEvent.setup()
+    const { client } = renderPanel()
+    const watch = watchItemsInvalidation(client)
+    await screen.findByRole('heading', { name: 'Books' })
+    await user.type(screen.getByLabelText('Name'), 'Deluxe One')
+    await user.click(screen.getByRole('button', { name: 'Add book' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.queryByText('the new book page')).toBeNull()
+  })
+
   it('a refused add does not invalidate', async () => {
     stubApi({ createStatus: 422 })
     const user = userEvent.setup()

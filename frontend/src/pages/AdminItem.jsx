@@ -230,6 +230,8 @@ function RegistryLine({ item, onAdopted }) {
       await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setBusy(false)
     }
@@ -358,6 +360,8 @@ export default function AdminItem() {
       return true
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
       return false
     } finally {
       setRunBusy(false)
@@ -408,6 +412,8 @@ export default function AdminItem() {
       await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setSaving(false)
     }
@@ -459,6 +465,8 @@ export default function AdminItem() {
       setSavedAt(Date.now())
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setRelinking(false)
     }
@@ -522,6 +530,8 @@ export default function AdminItem() {
       await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     }
   }
 
@@ -546,6 +556,8 @@ export default function AdminItem() {
       applyServerItem(await reread.json())
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     }
   }
 
@@ -561,6 +573,8 @@ export default function AdminItem() {
       }
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
       return
     }
     // Before leaving: the list the page returns to must not show the item.

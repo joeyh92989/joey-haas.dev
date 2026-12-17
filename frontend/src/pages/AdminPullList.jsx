@@ -128,6 +128,8 @@ function SeriesSearch({ onFollowChange }) {
       return await response.json()
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
       return null
     }
   }
@@ -351,6 +353,8 @@ export default function AdminPullList() {
       await reload()
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setRefreshing(false)
     }
@@ -396,6 +400,8 @@ export default function AdminPullList() {
       statusRef.current?.focus()
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       answeringRef.current = false
       setAnswering(false)

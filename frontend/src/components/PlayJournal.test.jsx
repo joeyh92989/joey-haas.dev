@@ -108,6 +108,28 @@ describe('PlayJournal keeps the shared items read fresh (#1082)', () => {
     )
   })
 
+  it('a lost log reply still invalidates', async () => {
+    stubApi([])
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        if ((options.method ?? 'GET') !== 'GET') throw new Error('offline')
+        return base(url, options)
+      }),
+    )
+    const { client } = renderWithAdminClient(<PlayJournal itemId="i1" />)
+    const watch = watchItemsInvalidation(client)
+    await screen.findByText('No sessions logged yet.')
+    await userEvent.click(screen.getByRole('button', { name: 'Log a session' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Log a session' }),
+      ).toBeEnabled(),
+    )
+  })
+
   it('logging finishing after unmount still invalidates', async () => {
     const calls = stubApi([])
     const base = globalThis.fetch

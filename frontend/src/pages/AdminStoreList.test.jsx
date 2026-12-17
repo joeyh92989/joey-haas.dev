@@ -487,6 +487,21 @@ describe('AdminStoreList keeps the shared items read fresh (#1082)', () => {
     expect(watch.times()).toBe(2)
   })
 
+  it('a lost answer reply still invalidates', async () => {
+    stubApi({
+      'POST /api/recommendations/a/own': () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Game a' }),
+    )
+    await screen.findByRole('alert')
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
   it('Not interested and a refused answer do not invalidate', async () => {
     stubApi({
       'POST /api/recommendations/d/dismiss': () => json({}, 200),

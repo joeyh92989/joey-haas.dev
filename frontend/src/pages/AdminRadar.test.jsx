@@ -527,6 +527,20 @@ describe('AdminRadar keeps the shared items read fresh (#1082)', () => {
     expect(watch.times()).toBe(1)
   })
 
+  it('a lost answer reply still invalidates', async () => {
+    stubApi({
+      'POST /api/recommendations/a/want': () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await screen.findByText('Game a')
+    await userEvent.click(screen.getByRole('button', { name: 'Want Game a' }))
+    await screen.findByRole('alert')
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
   it('a dismissal does not invalidate', async () => {
     stubApi()
     const { client } = renderPage()

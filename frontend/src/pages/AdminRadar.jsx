@@ -278,6 +278,8 @@ export default function AdminRadar() {
       }
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      if (action !== 'dismiss') await refreshItems(queryClient)
     } finally {
       setBusy(false)
     }

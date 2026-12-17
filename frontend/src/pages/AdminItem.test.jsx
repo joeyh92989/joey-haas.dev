@@ -1279,6 +1279,44 @@ describe('AdminItem keeps the shared items read fresh (#1082)', () => {
     ).toBeInTheDocument()
   })
 
+  it('a lost save reply still invalidates the read', async () => {
+    stubApi({
+      onWrite: () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.type(await screen.findByLabelText('Rating'), '8')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(
+      await screen.findByRole('button', { name: 'Save' }),
+    ).toBeInTheDocument()
+  })
+
+  it('a lost delete reply still invalidates the read', async () => {
+    stubApi({
+      onWrite: (url, options) => {
+        if (options.method === 'DELETE') throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Delete Star Fox' }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete Star Fox for good' }),
+    )
+
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.queryByText('collection list')).not.toBeInTheDocument()
+  })
+
   it('a refused save does not invalidate', async () => {
     stubApi({
       onWrite: () => ({ ok: false, status: 500, json: async () => ({}) }),

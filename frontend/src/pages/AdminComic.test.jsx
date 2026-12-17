@@ -708,6 +708,27 @@ describe('AdminComic keeps the shared items read fresh (#1082)', () => {
     ).toBeInTheDocument()
   })
 
+  it('a lost save reply still invalidates', async () => {
+    stubApi()
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        if ((options.method ?? 'GET') !== 'GET') throw new Error('offline')
+        return base(url, options)
+      }),
+    )
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.type(await screen.findByLabelText('Rating'), '8')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByRole('alert')
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(
+      await screen.findByRole('button', { name: 'Save changes' }),
+    ).toBeInTheDocument()
+  })
+
   it('a refused save does not invalidate', async () => {
     stubApi({ fail: { '/api/items/abc': { status: 500, detail: 'no' } } })
     const { client } = renderPage()

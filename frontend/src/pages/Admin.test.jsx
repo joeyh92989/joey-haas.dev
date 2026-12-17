@@ -754,6 +754,35 @@ describe('Admin Home keeps the shared items read fresh (#1082)', () => {
     await waitFor(() => expect(watch.times()).toBe(1))
   })
 
+  it('a lost Log tonight reply still invalidates, a refused one does not', async () => {
+    stubApi({
+      '/api/items/a1/sessions': () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderAt()
+    const watch = watchItemsInvalidation(client)
+    const shelf = await card('Shelf')
+    fireEvent.click(
+      await within(shelf).findByRole('button', { name: 'Log tonight' }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a refused Log tonight does not invalidate', async () => {
+    stubApi({
+      '/api/items/a1/sessions': () => json({ detail: 'down' }, false),
+    })
+    const { client } = renderAt()
+    const watch = watchItemsInvalidation(client)
+    const shelf = await card('Shelf')
+    fireEvent.click(
+      await within(shelf).findByRole('button', { name: 'Log tonight' }),
+    )
+    await screen.findByText('Couldn’t log tonight.')
+    expect(watch.times()).toBe(0)
+  })
+
   it('Wrap up reads the items again once the sheet is done', async () => {
     const fetch = stubApi({
       '/api/items/a1': () => json({ id: 'a1', rating: null, playthroughs: [] }),

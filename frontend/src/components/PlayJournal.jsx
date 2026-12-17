@@ -85,6 +85,8 @@ export default function PlayJournal({ itemId, type }) {
       await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setSaving(false)
     }
@@ -105,6 +107,8 @@ export default function PlayJournal({ itemId, type }) {
       await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     }
   }
 
