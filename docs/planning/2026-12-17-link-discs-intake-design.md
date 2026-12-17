@@ -34,7 +34,8 @@ stay two records, and the disc's rating and watches do not reconcile.
   finished unlinked watches are pushed onto the new item (rating, past runs, a finish).
 - A hand-entered movie (no TMDB id), a non-TMDB source and any other item type stay unlinked.
 - A title already linked to another disc is left alone (no error, the item is still created).
-- Privacy is unchanged: `link` never widens (`is_public`).
+- Privacy: a disc added through intake or bulk is private by default, so linking makes an
+  already-public title private. `link` never widens (`is_public`); this is deliberate, per #1153.
 - No TMDB call at runtime or in tests; the id is already on the row.
 
 ```mermaid
@@ -45,6 +46,10 @@ flowchart LR
   L -->|lock_title find or create| T[(watch_titles)]
   L -->|link: reconcile rating and watches| I
 ```
+
+### Known limits
+
+About 8-11 extra queries per linked movie in a large bulk; batching is deferred.
 
 ### Out of scope
 

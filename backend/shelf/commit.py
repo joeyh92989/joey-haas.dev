@@ -31,7 +31,7 @@ from models import (
 from shelf import playthroughs as playthroughs
 from shelf.schemas import ItemIn
 from tags import game_tags
-from watch_log import link_new_item
+from watch_log import WatchLogError, link_new_item
 
 # The favourites row has room for four covers. A fifth favourite used to be
 # saved but never shown, so the cap is enforced here, where every way of
@@ -227,7 +227,10 @@ async def commit_items(
             except playthroughs.PlaythroughError as error:
                 raise RowRefused(index_of[new_item.id], error) from error
             await sync_marks(session, new_item)
-            await link_new_item(session, new_item, today=today)
+            try:
+                await link_new_item(session, new_item, today=today)
+            except (playthroughs.PlaythroughError, WatchLogError) as error:
+                raise RowRefused(index_of[new_item.id], error) from error
     return CommitResult(
         created=created,
         duplicates=duplicates,

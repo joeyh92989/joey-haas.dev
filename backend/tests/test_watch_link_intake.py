@@ -6,7 +6,9 @@ import pytest
 from sqlalchemy import select
 
 import watch_log as wl
-from models import Item, ItemStatus, ItemType, Watch, WatchTitle
+from models import Item, ItemStatus, ItemType, OwnedFormat, Watch, WatchTitle
+from shelf.commit import RowRefused, commit_items
+from shelf.schemas import ItemIn
 from tests.test_intake_add import client_for as intake_client
 from tests.test_items_bulk import _item
 from tests.test_items_bulk import client_for as bulk_client
@@ -133,3 +135,91 @@ async def test_a_title_linked_to_another_disc_is_left_alone(sessionmaker_for_tes
     assert body["created"] == 1
     (title,) = await _titles(sessionmaker_for_test)
     assert title.item_id == other_id
+
+
+async def test_a_future_dated_watch_refuses_the_row(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title = WatchTitle(media_type="movie", tmdb_id=438631, title="Dune")
+        session.add(title)
+        await session.flush()
+        session.add(Watch(title_id=title.id, watched_on=date(2026, 12, 20)))
+        await session.commit()
+
+    row = ItemIn(
+        type=ItemType.MOVIE,
+        title="Dune",
+        status=ItemStatus.BACKLOG,
+        owned_format=OwnedFormat.PHYSICAL,
+        external_source="tmdb",
+        external_id="438631",
+    )
+    async with sessionmaker_for_test() as session:
+        with pytest.raises(RowRefused) as refused:
+            await commit_items(session, [row], today=TODAY)
+    assert refused.value.index == 0
+
+
+async def test_linking_never_widens_a_public_title(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        session.add(
+            WatchTitle(media_type="movie", tmdb_id=438631, title="Dune", is_public=True)
+        )
+        await session.commit()
+    await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="438631"),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    assert title.item_id is not None
+    assert title.is_public is False
+
+
+async def test_a_new_title_for_a_private_item_is_private(sessionmaker_for_test):
+    await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="438631"),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    assert title.is_public is False
+
+
+async def test_a_stopped_watch_is_left_open(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title = WatchTitle(media_type="movie", tmdb_id=438631, title="Dune")
+        session.add(title)
+        await session.flush()
+        session.add(Watch(title_id=title.id, watched_on=D1, minutes_in=40))
+        await session.commit()
+    await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="438631"),
+    )
+    async with sessionmaker_for_test() as session:
+        watch = (await session.scalars(select(Watch))).one()
+        (item,) = (await session.scalars(select(Item))).all()
+    assert watch.playthrough_id is None
+    assert watch.minutes_in == 40
+    assert item.times_completed == 0
+
+
+async def test_two_movies_in_one_bulk_both_link(sessionmaker_for_test):
+    body = await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="438631"),
+        _item("Arrival", external_source="tmdb", external_id="329865"),
+    )
+    titles = await _titles(sessionmaker_for_test)
+    assert {t.tmdb_id for t in titles} == {438631, 329865}
+    assert {str(t.item_id) for t in titles} == set(body["ids"])
+
+
+async def test_the_item_rating_goes_to_a_title_without_one(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        session.add(WatchTitle(media_type="movie", tmdb_id=438631, title="Dune"))
+        await session.commit()
+    await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="438631", rating=7),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    assert title.rating == 7

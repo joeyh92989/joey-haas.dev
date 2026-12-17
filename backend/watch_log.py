@@ -469,6 +469,10 @@ async def link_new_item(
         or not (external_id.isascii() and external_id.isdigit())
     ):
         return None
+    # Title lock before the item's (link locks the item next): the reverse of
+    # the usual item -> title order, but safe here because the new item is
+    # uncommitted and invisible to every other transaction, so nobody can
+    # hold its lock and wait on this title.
     title = await lock_title(
         session,
         "movie",
