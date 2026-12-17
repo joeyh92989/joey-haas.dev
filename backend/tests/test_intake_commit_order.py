@@ -126,9 +126,13 @@ async def _titles(factory) -> list[str]:
 # Observed order of (verb, table), consecutive repeats collapsed. The sitting's
 # own delete cascades to its entries in the database, so a fully cleared
 # sitting shows no entry delete.
+# The mixed sitting's TMDB movie links to a watch title: the title is created,
+# updated, and then the item is linked to it, all before the comic writes.
 EXPECTED_MIXED: list[tuple[str, str]] = [
     ("LOCK", "intake_sittings"),
     ("INSERT", "items"),
+    ("INSERT", "watch_titles"),
+    ("UPDATE", "watch_titles"),
     ("UPDATE", "items"),
     ("INSERT", "comic_issues"),
     ("DELETE", "intake_entries"),
