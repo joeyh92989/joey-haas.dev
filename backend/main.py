@@ -21,7 +21,8 @@ from analytics.routes import install as install_analytics
 from auth import admin_identity, create_auth_router
 from closet import insights_routes as closet_insights_routes
 from closet import looks_routes, trips_routes
-from closet.fitcheck_routes import create_closet_fitcheck_router
+from closet.fitcheck_routes import FitcheckDeps
+from closet.fitcheck_routes import install as install_closet_fitcheck
 from closet.review_routes import ReviewDeps
 from closet.review_routes import install as install_closet_review
 from closet.routes import install as install_closet_wardrobe
@@ -253,11 +254,8 @@ app.include_router(looks_routes.router)
 app.include_router(trips_routes.router)
 # Fit check: a product link against the closet (#842); one photo tag call per
 # check, built per call, nothing written.
-app.include_router(
-    create_closet_fitcheck_router(
-        session_factory,
-        provider_factory=lambda: build_provider(config, recorder),
-    )
+install_closet_fitcheck(
+    app, FitcheckDeps(provider_factory=lambda: build_provider(config, recorder))
 )
 app.include_router(submissions_admin.router)
 # The three unauthenticated routers. Every query in the public one filters on
