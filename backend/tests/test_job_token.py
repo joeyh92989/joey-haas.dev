@@ -26,7 +26,8 @@ from closet.routes import install as install_closet
 from closet.wardrobe.deps import ClosetDeps
 from comics.routes import create_comics_router
 from core.auth import JOB_ROUTES, _job_token_route, require_admin
-from intake.routes import create_intake_router
+from intake.routes import IntakeDeps
+from intake.routes import install as install_intake
 from physical_routes import PhysicalDeps
 from physical_routes import install as install_physical
 from recommendations_routes import RecommendationsDeps
@@ -122,7 +123,7 @@ def _real_app() -> FastAPI:
     app.state.session_factory = NO_DATABASE
     install(app, ReviewDeps(lock=lock))
     install_analytics(app, AnalyticsDeps(secret="test"))
-    app.include_router(create_intake_router(NO_DATABASE, {}, config=_config()))
+    install_intake(app, IntakeDeps(registry={}, config=_config()))
     app.add_middleware(SessionMiddleware, secret_key="test", https_only=False)
     return app
 
@@ -158,7 +159,7 @@ async def test_every_whitelisted_route_exists_on_the_real_routers():
     app.state.session_factory = NO_DATABASE
     install(app, ReviewDeps(lock=lock))
     install_analytics(app, AnalyticsDeps(secret="test"))
-    app.include_router(create_intake_router(NO_DATABASE, {}, config=_config()))
+    install_intake(app, IntakeDeps(registry={}, config=_config()))
     # FastAPI 0.141 includes routers lazily, so app.routes holds one opaque
     # entry per router; the OpenAPI schema lists the flattened templates.
     real = {

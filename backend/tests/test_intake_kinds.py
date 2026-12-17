@@ -11,7 +11,8 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from intake import kinds
 from intake.kinds import FieldSpec, Kind, kinds_for, register
-from intake.routes import create_intake_router
+from intake.routes import IntakeDeps
+from intake.routes import install as install_intake
 from models import IntakeArea, ItemType
 from sources import tmdb
 from sources.registry import build_registry
@@ -21,8 +22,9 @@ from tests.test_intake_budget import _config
 @asynccontextmanager
 async def client_for(factory, *, signed_in=True):
     app = FastAPI()
-    app.include_router(
-        create_intake_router(factory, build_registry(_config()), config=_config())
+    app.state.session_factory = factory
+    install_intake(
+        app, IntakeDeps(registry=build_registry(_config()), config=_config())
     )
     if signed_in:
 

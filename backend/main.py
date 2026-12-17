@@ -38,7 +38,8 @@ from db import create_engine_and_sessionmaker, engine_lifespan
 from e2e_login import mount_e2e_login
 from http_pool import pool_lifespan
 from intake.budget import UsageRecorder
-from intake.routes import create_intake_router
+from intake.routes import IntakeDeps
+from intake.routes import install as install_intake
 from llm import build_free_provider, build_judgement_provider, build_provider
 from physical_routes import PhysicalDeps
 from physical_routes import install as install_physical
@@ -158,13 +159,13 @@ items_routes.install(
     app,
     items_routes.ItemsDeps(registry=registry, on_visibility_change=summary_cache.clear),
 )
-app.include_router(
-    create_intake_router(
-        session_factory,
-        registry,
+install_intake(
+    app,
+    IntakeDeps(
+        registry=registry,
         config=config,
         provider_factory=lambda: build_provider(config, recorder),
-    )
+    ),
 )
 app.include_router(create_watch_router(session_factory, registry))
 app.include_router(picker_routes.router)
