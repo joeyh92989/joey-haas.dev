@@ -217,6 +217,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-17 | [Backend arch: DI for the physical router (#1120, PR d of six)](2026-12-17-di-physical-design.md) | design | done | #1120 | #988 |
 | 2026-12-17 | [Backend arch: DI for the recommendations router (#1120, PR c of six)](2026-12-17-di-recommendations-design.md) | design | done | #1120 | #988 |
 | 2026-12-17 | [Backend arch: DI for the weather router (#1120, PR a of six)](2026-12-17-di-weather-design.md) | design | done | #1120 | #988 |
 | 2026-12-16 | [Backend arch: closet package move (#1112)](2026-12-16-closet-package-design.md) | design | done | #1112 | #988 |

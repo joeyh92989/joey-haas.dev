@@ -4,6 +4,7 @@ A fake IGDB adapter, row builders, and an HTTP handler that serves the
 recorded fixtures by URL -- kept here so no test module imports another.
 """
 
+import asyncio
 import functools
 import json
 import re
@@ -20,7 +21,8 @@ from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
 from models import ItemType
-from physical_routes import create_physical_router
+from physical_routes import PhysicalDeps
+from physical_routes import install as install_physical
 from physical_sources.base import EditionRow, StoreProduct
 from physical_sources.stores import STORES
 from shelf.matching import normalize_title
@@ -285,13 +287,17 @@ async def client_for(
     handler = handler or serve_fixtures()
     registry = {ItemType.GAME: igdb or FakeIgdb()}
     app = FastAPI()
-    app.include_router(
-        create_physical_router(
-            factory,
-            registry,
-            lambda: httpx2.AsyncClient(transport=httpx2.MockTransport(handler)),
-            sheets_key,
-        )
+    app.state.session_factory = factory
+    app.state.catalogue_lock = asyncio.Lock()
+    install_physical(
+        app,
+        PhysicalDeps(
+            registry=registry,
+            http_client_factory=lambda: httpx2.AsyncClient(
+                transport=httpx2.MockTransport(handler)
+            ),
+            sheets_key=sheets_key,
+        ),
     )
     if signed_in:
 
