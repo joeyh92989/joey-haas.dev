@@ -1,0 +1,16 @@
+# features/closet/admin
+
+Admin-only pieces of the Closet Today page (`pages/AdminClosetToday.jsx` is the route shell).
+
+| File | What it is |
+|---|---|
+| `useClosetToday.js` | The page's state, refs, effects and handlers (load, re-plan, answers, wore, swap, match, save). Returns everything the render needs. |
+| `todayLib.js` | Pure helpers: `sourceOf`, `JSON_HEADERS`, `todayPath`, `inHamperNow`, `withWash`. |
+| `OutfitCard.jsx` | The lead outfit: board, reason and actions. |
+| `AnswerControls.jsx` | `AnswerButtons` and `AnswerStatus`, a piece's answers and their status line with Undo. |
+| `OutfitAlt.jsx` | One alternative outfit with Wear this instead. |
+| `MatchSheet.jsx` | The Match this sheet: a closet garment or a photo. |
+
+Rules: admin only. No public or eager page may import this folder (it carries the query client, and
+`scripts/check-entry-chunk.mjs` fails the build if it is reachable from one). Import `lib`, `components`
+and `content`, never `pages/` or `layouts/`. Admin copy lives in `content/`.
