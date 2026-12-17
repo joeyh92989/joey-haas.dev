@@ -509,6 +509,30 @@ only while its item is public. Admin routes stay keyed by id.
   Match-this photos stay 400). `GET /api/closet/garments/{id}/image?size=thumb`
   makes the 400px rendition on read, with its own ETag; older garments stay
   at 400 until re-uploaded.
+- **Garment cutouts** (#850, migration `0048`): `garment_images.cutout` is an
+  optional background-free WebP (alpha kept) and `cutout_state` is `none`
+  (default), `ready`, `rejected` or `off` (a check constraint). Nothing
+  generates one yet (#851). `GET /garments/{id}/image?variant=cutout`
+  (`original` is the default and unchanged; anything else is a 422) serves it
+  only when the state is `ready` and the bytes exist; otherwise it is a 404
+  "That garment has no cutout", never a fall back to the original. ETags add
+  `-cutout` and `-cutout-thumb` (so four distinct tags per garment). For the
+  cutout the row is read before the `If-None-Match` check, so a cached cutout
+  ETag gets a 404, not a 304, once the cutout is off or gone. Replacing the
+  photo (`closet_product.store_photo`) sets `cutout` NULL and state `none`.
+  `cutout` is a deferred column (ordinary `GarmentImage` reads skip it) and a
+  second check, `ck_garment_images_cutout_ready_has_bytes`, keeps `ready`
+  from standing without bytes. A cutout URL must carry the same
+  `?v=<updated_at version>` as the original: Cache-Control is max-age 86400,
+  so an unversioned cached URL would never revalidate after off or replace.
+  #852 should build the cutout URL in `GarmentOut` next to `_image_url`, only
+  when the state is ready.
+  `PUT /garments/{id}/cutout` `{"enabled": bool}` answers
+  `{"cutout_state": ...}`: on from `off` or `rejected` while a cutout is
+  stored, off from `ready`, the same state again a 200 no-op, anything else a
+  409, an unknown garment or one with no photo a 404. A real change locks the
+  garment row, touches `updated_at` (every ETag moves) and commits. The
+  listing's `GarmentOut` has no state field yet (#852).
 - **Ways into the closet that carry a product**, all through the intake
   sitting and Check, none making a model call: the **seed file**
   (`intake/seed_file.py`, `seed_import.py`; CSV columns in

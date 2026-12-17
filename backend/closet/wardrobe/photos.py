@@ -21,6 +21,7 @@ from fastapi import (
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from closet import product as closet_product
 from closet.images import (
@@ -43,7 +44,12 @@ from closet.wardrobe.garment_out import (
     one_out,
     write_conflict,
 )
-from closet.wardrobe.schemas import ProductChoice, ProductLink
+from closet.wardrobe.schemas import (
+    CutoutStateOut,
+    CutoutSwitch,
+    ProductChoice,
+    ProductLink,
+)
 from closet.wardrobe.uploads import add_garment_photo, check_media_type, convert_upload
 from closet.wardrobe.validation import unprocessable
 from db import release_transaction
@@ -133,6 +139,55 @@ async def set_garment_photo(
     return await one_out(session, row)
 
 
+@router.put("/garments/{garment_id}/cutout", response_model=CutoutStateOut)
+async def switch_cutout(
+    garment_id: uuid.UUID,
+    switch: CutoutSwitch,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, str]:
+    """Turns the garment's cutout on or off (#850). On is allowed from `off`
+    or `rejected` while a cutout is stored; off from `ready`. The state it
+    already has is a 200 and changes nothing; anything else is a 409. A real
+    change moves `updated_at`, so every image ETag moves with it."""
+    row = await session.scalar(
+        select(Garment)
+        .where(Garment.id == garment_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="No such garment")
+    image = await session.get(
+        GarmentImage,
+        garment_id,
+        options=[undefer(GarmentImage.cutout)],
+        populate_existing=True,
+    )
+    if image is None:
+        raise HTTPException(status_code=404, detail="That garment has no photo")
+    target = "ready" if switch.enabled else "off"
+    if image.cutout_state == target:
+        return {"cutout_state": image.cutout_state}
+    allowed = (
+        image.cutout is not None and image.cutout_state in {"off", "rejected"}
+        if switch.enabled
+        else image.cutout_state == "ready"
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "That garment has no cutout to turn on"
+                if switch.enabled
+                else "That garment's cutout is not on"
+            ),
+        )
+    image.cutout_state = target
+    closet_product.touch(row)
+    await session.commit()
+    return {"cutout_state": target}
+
+
 @router.post("/garments/{garment_id}/product", response_model=ProductPreviewOut)
 async def preview_product(
     garment_id: uuid.UUID,
@@ -194,21 +249,58 @@ async def attach_product(
 async def garment_image(
     garment_id: uuid.UUID,
     size: Literal["thumb"] | None = None,
+    variant: Literal["original", "cutout"] = "original",
     if_none_match: str | None = Header(default=None),
     session: AsyncSession = Depends(get_session),
 ) -> Response:
     """The photo as WebP. Private (it is behind the session) and cached a
     day; the ETag follows the garment's updated_at, with a `-thumb`
-    suffix for `?size=thumb`, the 400px grid rendition made on read."""
+    suffix for `?size=thumb`, the 400px grid rendition made on read.
+
+    `?variant=cutout` (#850) is the background-free WebP (alpha kept), with
+    `-cutout` and `-cutout-thumb` ETag suffixes. It is served only while
+    `cutout_state` is `ready` and the bytes exist; otherwise it is a 404,
+    never the original. Its row is read before the 304 check, so a cached
+    cutout ETag gets a 404, not a 304, once the cutout is off or gone. The
+    cutout bytes are loaded only after the 304 check passes.
+
+    A cutout URL must carry the same `?v=<updated_at version>` as the
+    original: Cache-Control is max-age 86400, so an unversioned cached URL
+    would never revalidate after the cutout is switched off or replaced."""
     row = await found_garment(session, garment_id)
     etag = _etag(row)
-    if size == "thumb":
-        etag = etag[:-1] + '-thumb"'
+    if variant == "cutout":
+        gate = (
+            await session.execute(
+                select(
+                    GarmentImage.cutout_state, GarmentImage.cutout.is_not(None)
+                ).where(GarmentImage.garment_id == garment_id)
+            )
+        ).one_or_none()
+        if gate is None or gate[0] != "ready" or not gate[1]:
+            raise HTTPException(status_code=404, detail="That garment has no cutout")
+        etag = etag[:-1] + ('-cutout-thumb"' if size == "thumb" else '-cutout"')
+    else:
+        if size == "thumb":
+            etag = etag[:-1] + '-thumb"'
     headers = {"Cache-Control": "private, max-age=86400", "ETag": etag}
     if if_none_match is not None and etag in {
         tag.strip() for tag in if_none_match.split(",")
     }:
         return Response(status_code=304, headers=headers)
+    if variant == "cutout":
+        stored = await session.scalar(
+            select(GarmentImage.cutout).where(
+                GarmentImage.garment_id == garment_id,
+                # Re-check the state: it may have been switched off since the
+                # gate above, and that must be a 404, not off-state bytes.
+                GarmentImage.cutout_state == "ready",
+            )
+        )
+        if stored is None:
+            raise HTTPException(status_code=404, detail="That garment has no cutout")
+        body = stored if size is None else await asyncio.to_thread(resize_webp, stored)
+        return Response(content=body, media_type="image/webp", headers=headers)
     image = await session.get(GarmentImage, garment_id)
     if image is None:
         raise HTTPException(status_code=404, detail="That garment has no photo")

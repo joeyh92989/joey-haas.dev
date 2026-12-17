@@ -215,15 +215,38 @@ class Garment(Base):
 
 
 class GarmentImage(Base):
-    """A garment's photo as a WebP, long edge at most 400px (migration 0014,
-    `closet/images.py`). The original is never kept."""
+    """A garment's photo as a WebP, long edge at most 800px (migration 0014,
+    `closet/images.py`). The original is never kept.
+
+    `cutout` (migration 0048, #850) is an optional background-free WebP
+    (with alpha) of the same photo, and `cutout_state` says what it is:
+    `none` (no cutout, the default), `ready` (served by `?variant=cutout`),
+    `rejected` (made but not good enough) or `off` (the owner switched it
+    off). Replacing the photo resets both."""
 
     __tablename__ = "garment_images"
+    __table_args__ = (
+        CheckConstraint(
+            "cutout_state IN ('none', 'ready', 'rejected', 'off')",
+            name="ck_garment_images_cutout_state",
+        ),
+        CheckConstraint(
+            "cutout_state <> 'ready' OR cutout IS NOT NULL",
+            name="ck_garment_images_cutout_ready_has_bytes",
+        ),
+    )
 
     garment_id: Mapped[uuid.UUID] = _garment_fk(primary_key=True)
     webp: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     width: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     height: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    # Deferred: ordinary reads of the photo must not pull the second blob.
+    cutout: Mapped[bytes | None] = mapped_column(
+        LargeBinary, nullable=True, deferred=True
+    )
+    cutout_state: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="none"
+    )
     created_at: Mapped[datetime] = _now_column()
 
 
