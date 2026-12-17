@@ -25,5 +25,10 @@ source-graph test in `scripts/check-entry-chunk.test.mjs` fails if a public page
 | `ComicSeriesForm.jsx` | The comic series form: fields, status, notes, tags and Save | `pages/AdminComic` |
 | `ComicIssuesPanel.jsx` | The Issues panel: summary line, add-issue form and hints | `pages/AdminComic` |
 | `ComicMatchPanel.jsx` | The Comic Vine match panel: linked volume, Refresh and the relink picker | `pages/AdminComic` |
+| `catalogueLib.js` | Pure helpers and constants of the physical catalogue page (#1096): `fetchStatus`, `when`, `runState`, `unmatchedWords`, `showingWords`, `candidateLabel`, `CANDIDATE`, `KIND_ORDER`, `FORMAT_WORDS`, `PLATFORM_CHOICES`, `TOTAL_LABELS` | `useAdminCatalogue`, `Catalogue*` |
+| `useAdminCatalogue.js` | `useAdminCatalogue()` (#1096): the status read, the five presses (`refreshStores`, `refreshRegistry`, `refreshN64`, `refreshSwitch1`, `resolveAll`) and the running, message, error and round state. Every press ends in `refreshItems` on the client captured while mounted. Returns what the render needs | `pages/AdminCatalogue` |
+| `CatalogueSourceRow.jsx` | One source's row: last run, state in words and the per-store Refresh | `pages/AdminCatalogue` |
+| `CatalogueNeedsMatch.jsx` | The Needs match list: keys to link, ignore or give a platform | `pages/AdminCatalogue` |
+| `CatalogueDisagreements.jsx` | Copies whose recorded format the registry contradicts | `pages/AdminCatalogue` |
 
 The pages keep their own words and what they do after a write. Tests sit beside each file.

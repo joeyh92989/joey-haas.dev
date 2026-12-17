@@ -4,11 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LOAD_ERROR } from '../content/status.js'
-import AdminCatalogue, {
+import AdminCatalogue from './AdminCatalogue.jsx'
+import {
   runState,
   showingWords,
   unmatchedWords,
-} from './AdminCatalogue.jsx'
+} from '../features/shelf/admin/catalogueLib.js'
 import { adminCopy } from '../content/adminCopy.js'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
