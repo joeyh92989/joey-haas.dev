@@ -11,6 +11,10 @@ import { RUNNING_TEXT_LINK } from './detailClasses.js'
 // pinned not to use them.
 const FILES = [
   'pages/AdminCatalogue.jsx',
+  // The source row, needs-match list and disagreements moved out of the page (#1096).
+  'features/shelf/admin/CatalogueSourceRow.jsx',
+  'features/shelf/admin/CatalogueNeedsMatch.jsx',
+  'features/shelf/admin/CatalogueDisagreements.jsx',
   'pages/AdminStoreList.jsx',
   'pages/AdminItem.jsx',
   // The edit form, runs and registry line moved out of the page (#1089).
