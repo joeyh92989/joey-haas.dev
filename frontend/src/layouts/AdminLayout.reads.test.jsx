@@ -146,8 +146,13 @@ describe('AdminLayout reads per route (#1079)', () => {
       )
       await screen.findByRole('navigation', { name: 'Areas' })
       // Navigating while the first reads are in flight cancels and repeats
-      // them, which inflates the counts (#1217). Let them settle first.
-      await waitFor(() => expect(client.isFetching()).toBe(0))
+      // them, which inflates the counts (#1217). Let them settle first. The
+      // reads start in a passive effect, so isFetching() can still be 0 before
+      // they begin: also require the items query to have succeeded.
+      await waitFor(() => {
+        expect(client.getQueryState(ADMIN_KEYS.items)?.status).toBe('success')
+        expect(client.isFetching()).toBe(0)
+      })
       return client
     }
     const go = (name) => fireEvent.click(screen.getByRole('button', { name }))
