@@ -23,6 +23,7 @@ import { refreshGarments } from '../lib/closetLaundry.js'
 import { counted } from '../lib/analytics.js'
 import { SESSION_ENDED } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import {
   OCCASION_LABELS,
   sameOutfit,
@@ -295,6 +296,9 @@ function ClosetCard({ review, untagged, round, onFailure }) {
  * game to start; what is owned, finished this year and out this week.
  */
 function ShelfCard({ items, year, round: retryRound, onFailure }) {
+  // Captured while mounted: a write that ends after the card is gone still
+  // marks the shared items read stale.
+  const queryClient = useQueryClient()
   const [round, setRound] = useState(0)
   const [wrap, setWrap] = useState(null)
   const [logError, setLogError] = useState(false)
@@ -340,6 +344,8 @@ function ShelfCard({ items, year, round: retryRound, onFailure }) {
       if (!response.ok) throw new Error(`status ${response.status}`)
       // Left held: the refetch brings the day back as logged.
       setRound((current) => current + 1)
+      // The card's own re-read is the round above; this is the shared items.
+      await refreshItems(queryClient)
     } catch {
       setLogError(true)
       setLoggingId(null)
@@ -427,9 +433,10 @@ function ShelfCard({ items, year, round: retryRound, onFailure }) {
       <WrapUpSheet
         subject={wrap}
         onClose={() => setWrap(null)}
-        onDone={() => {
+        onDone={async () => {
           setWrap(null)
           setRound((current) => current + 1)
+          await refreshItems(queryClient)
         }}
       />
     </>

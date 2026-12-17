@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { apiFetch, errorMessage } from '../../lib/api.js'
+import { refreshItems } from '../../lib/refreshItems.js'
 import { adminCopy } from '../../content/adminCopy.js'
 import { comicIntake as words } from '../../content/comicIntake.js'
 import { seedIntake } from '../../content/seedIntake.js'
@@ -71,6 +73,7 @@ export default function DoneStep({
   startingNext,
   headingRef,
 }) {
+  const queryClient = useQueryClient()
   const [published, setPublished] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState(null)
@@ -140,8 +143,12 @@ export default function DoneStep({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_public: true, ids: created }),
       })
-      if (!response.ok) setError(await errorMessage(response))
-      else setPublished(true)
+      if (!response.ok) {
+        setError(await errorMessage(response))
+      } else {
+        setPublished(true)
+        await refreshItems(queryClient)
+      }
     } catch {
       setError('The server did not answer; try again.')
     } finally {

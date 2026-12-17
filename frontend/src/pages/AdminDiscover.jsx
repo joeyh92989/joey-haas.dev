@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { RADAR } from '../components/adminPageClasses.js'
 import { Link, useOutletContext } from 'react-router'
 import EmptyState from '../components/EmptyState.jsx'
@@ -9,6 +10,7 @@ import RecommendationCard, {
   DISCOVER_ACTIONS,
 } from '../components/RecommendationCard.jsx'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import { READ_DEADLINE_MS, withDeadline } from '../lib/waits.js'
 import { ACTION_ERROR, LOAD_ERROR } from '../content/status.js'
 import { adminCopy } from '../content/adminCopy.js'
@@ -118,6 +120,9 @@ function Choice({ legend, name, options, value, onChange }) {
  * from the catalogue's best-scoring twenty.
  */
 export default function AdminDiscover() {
+  // Captured while mounted: a write that ends after the page is gone still
+  // marks the shared items read stale.
+  const queryClient = useQueryClient()
   const { signedIn = false } = useOutletContext() ?? {}
   const [state, setState] = useState('loading')
   const [discover, setDiscover] = useState(null)
@@ -253,6 +258,9 @@ export default function AdminDiscover() {
         return
       }
       drop(row)
+      // Own adds an item to the shelf and want files one as wanted; a
+      // dismissal touches no item.
+      if (action !== 'dismiss') await refreshItems(queryClient)
       if (action === 'want') setMessage(`Wanted ${row.title}`)
       if (action === 'own') setMessage(`Added ${row.title} to the collection`)
     } catch {

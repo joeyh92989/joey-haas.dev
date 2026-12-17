@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ADMIN_KEYS } from '../lib/adminQueries.js'
 import { CountsProbe, serveCounts } from '../testing/countsProbe.jsx'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 import { axeViolations } from '../lib/axe.test-util.js'
 import { REFETCH_DEADLINE_MS } from '../lib/waits.js'
 import {
@@ -2086,5 +2087,102 @@ describe('AdminSitting waits (#160)', () => {
         /Keep shooting: photos are read one at a time, oldest first\./,
       ),
     ).toBeVisible()
+  })
+})
+
+describe('AdminSitting keeps the shared items read fresh (#1082)', () => {
+  const commitBody = {
+    added: 1,
+    already_owned: 0,
+    issues_added: 0,
+    skipped_kept: 0,
+    photos_empty: 0,
+    photos_waiting: 0,
+    refused: [],
+    created: ['item-e2'],
+  }
+
+  it('a shelf commit invalidates', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({
+      sittings: [longbox({ step: 'details' })],
+      commit: () => ({ status: 200, body: commitBody }),
+    })
+    const { client } = renderSitting()
+    const watch = watchItemsInvalidation(client)
+    await user.click(
+      await screen.findByRole('button', { name: 'Add 2 to the shelf' }),
+    )
+    await screen.findByRole('heading', { name: 'Done' })
+    expect(watch.times()).toBe(1)
+  })
+
+  it('a refused commit does not invalidate', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({
+      sittings: [longbox({ step: 'details' })],
+      commit: () => ({
+        status: 422,
+        body: { detail: 'Some rows need fixing' },
+      }),
+    })
+    const { client } = renderSitting()
+    const watch = watchItemsInvalidation(client)
+    await user.click(
+      await screen.findByRole('button', { name: 'Add 2 to the shelf' }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(0)
+  })
+
+  it('a commit that lands after the page is gone still invalidates', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({
+      sittings: [longbox({ step: 'details' })],
+      commit: () => ({ status: 200, body: commitBody }),
+    })
+    const inner = globalThis.fetch
+    let release
+    const gate = new Promise((resolve) => {
+      release = resolve
+    })
+    vi.stubGlobal('fetch', (url, init) =>
+      String(url).endsWith('/commit') && init?.method === 'POST'
+        ? gate.then(() => inner(url, init))
+        : inner(url, init),
+    )
+    const { client, unmount } = renderSitting()
+    const watch = watchItemsInvalidation(client)
+    await user.click(
+      await screen.findByRole('button', { name: 'Add 2 to the shelf' }),
+    )
+    unmount()
+    await act(async () => {
+      release()
+      await gate
+    })
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a closet commit leaves the items read alone', async () => {
+    const user = userEvent.setup()
+    fakeIntakeApi({
+      sittings: [{ id: 'c1', area: 'closet', kind: 'garment', label: 'Rack' }],
+    })
+    const { client } = renderSitting('c1', 'closet')
+    const watch = watchItemsInvalidation(client)
+    await screen.findByRole('heading', { name: 'Shoot' })
+    await user.upload(
+      screen.getByLabelText('Choose files'),
+      new File(['jpeg'], 'shirt.jpg', { type: 'image/jpeg' }),
+    )
+    await user.click(
+      await screen.findByRole('button', { name: /Start checking/ }),
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'Add 1 to the closet' }),
+    )
+    await screen.findByRole('heading', { name: 'Done' })
+    expect(watch.times()).toBe(0)
   })
 })

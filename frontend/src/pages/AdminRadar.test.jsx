@@ -1,11 +1,13 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { LOAD_ERROR } from '../content/status.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminRadar, { ago, byMonth, soonestWindow } from './AdminRadar.jsx'
 import { adminCopy } from '../content/adminCopy.js'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const copy = adminCopy.radar
 
@@ -98,7 +100,7 @@ function stubApi(handlers = {}) {
 }
 
 function renderPage({ signedIn = true } = {}) {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/radar']}>
       <Routes>
         <Route element={<Outlet context={{ signedIn }} />}>
@@ -505,5 +507,54 @@ describe('generate and the reload after it (#955)', () => {
     release()
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(fetch.mock.calls.length).toBe(before)
+  })
+})
+
+describe('AdminRadar keeps the shared items read fresh (#1082)', () => {
+  it('Want invalidates', async () => {
+    stubApi({
+      'POST /api/recommendations/a/want': () => ({
+        ok: true,
+        status: 201,
+        json: async () => ({ item_id: 'i9' }),
+      }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await screen.findByText('Game a')
+    await userEvent.click(screen.getByRole('button', { name: 'Want Game a' }))
+    await screen.findByText('Wanted Game a')
+    expect(watch.times()).toBe(1)
+  })
+
+  it('a dismissal does not invalidate', async () => {
+    stubApi()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await screen.findByText('Game a')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Not interested in Game a' }),
+    )
+    await waitFor(() => expect(screen.queryByText('Game a')).toBeNull())
+    expect(watch.times()).toBe(0)
+  })
+
+  it('an answer landing after the page is gone still invalidates', async () => {
+    let answer
+    stubApi({
+      'POST /api/recommendations/a/want': () =>
+        new Promise((resolve) => {
+          answer = () =>
+            resolve({ ok: true, status: 201, json: async () => ({}) })
+        }),
+    })
+    const { client, unmount } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await screen.findByText('Game a')
+    await userEvent.click(screen.getByRole('button', { name: 'Want Game a' }))
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    unmount()
+    answer()
+    await waitFor(() => expect(watch.times()).toBe(1))
   })
 })

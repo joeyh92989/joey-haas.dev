@@ -1,11 +1,13 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { LOAD_ERROR } from '../content/status.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminDiscover, { emptyWords, rankingWords } from './AdminDiscover.jsx'
 import { adminCopy } from '../content/adminCopy.js'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const copy = adminCopy.discover
 
@@ -59,7 +61,7 @@ function stubApi(handlers = {}, discover = DISCOVER) {
 }
 
 function renderPage({ signedIn = true } = {}) {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/discover']}>
       <Routes>
         <Route element={<Outlet context={{ signedIn }} />}>
@@ -530,5 +532,67 @@ describe('generate and the reload after it (#955)', () => {
     release()
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(fetch.mock.calls.length).toBe(before)
+  })
+})
+
+describe('AdminDiscover keeps the shared items read fresh (#1082)', () => {
+  const ok = () => ({ ok: true, status: 201, json: async () => ({}) })
+
+  it('Already own invalidates', async () => {
+    stubApi({ 'POST /api/recommendations/a/own': ok })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Already own Pick a' }),
+    )
+    await screen.findByText('Added Pick a to the collection')
+    expect(watch.times()).toBe(1)
+  })
+
+  it('Want invalidates', async () => {
+    stubApi({ 'POST /api/recommendations/a/want': ok })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Want Pick a' }),
+    )
+    await screen.findByText('Wanted Pick a')
+    expect(watch.times()).toBe(1)
+  })
+
+  it('an answer landing after the page is gone still invalidates', async () => {
+    let answer
+    stubApi({
+      'POST /api/recommendations/a/own': () =>
+        new Promise((resolve) => {
+          answer = () => resolve(ok())
+        }),
+    })
+    const { client, unmount } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Already own Pick a' }),
+    )
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    unmount()
+    answer()
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a refused answer does not invalidate', async () => {
+    stubApi({
+      'POST /api/recommendations/a/own': () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({ detail: 'down' }),
+      }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Already own Pick a' }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(0)
   })
 })

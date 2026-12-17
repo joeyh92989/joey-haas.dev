@@ -183,6 +183,26 @@ describe('WrapUpSheet', () => {
     })
   })
 
+  it('stays busy until what onDone returns has settled', async () => {
+    mockApi({ 'GET /api/items/h2': { ok: true, body: DETAIL } })
+    let finish
+    const onDone = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    renderSheet({ onDone })
+    await screen.findByText(/Playthrough 2/)
+    await userEvent.click(screen.getByRole('button', { name: 'Skip extras' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(screen.getByRole('button', { name: 'Skip extras' })).toBeDisabled()
+    finish()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Skip extras' })).toBeEnabled(),
+    )
+  })
+
   it('the primary posts the date and the note, then the rating only when changed', async () => {
     mockApi({ 'GET /api/items/h2': { ok: true, body: DETAIL } })
     const { onDone } = renderSheet()

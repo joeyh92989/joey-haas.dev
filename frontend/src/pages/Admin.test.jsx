@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ownerYear } from '../lib/formatDate.js'
 import { localToday } from '../lib/statusMoves.js'
 import AdminLayout from '../layouts/AdminLayout.jsx'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 import Admin from './Admin.jsx'
 import { HOME_PRIMARY } from '../components/adminHomeClasses.js'
 import { adminCopy } from '../content/adminCopy.js'
@@ -681,6 +682,115 @@ describe('Admin Home', () => {
     await waitFor(() =>
       expect(
         screen.queryByRole('region', { name: 'Closet' }),
+      ).not.toBeInTheDocument(),
+    )
+  })
+})
+
+describe('Admin Home keeps the shared items read fresh (#1082)', () => {
+  // jsdom has no modal dialogs; the Wrap up sheet opens one.
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute('open', '')
+    }
+    HTMLDialogElement.prototype.close = function () {
+      this.removeAttribute('open')
+      this.dispatchEvent(new Event('close'))
+    }
+  })
+  afterEach(() => {
+    delete HTMLDialogElement.prototype.showModal
+    delete HTMLDialogElement.prototype.close
+  })
+
+  const itemReads = (fetch) =>
+    fetch.mock.calls.filter(([url]) => String(url) === '/api/items').length
+
+  it('Log tonight reads the items again, once', async () => {
+    const fetch = stubApi({ '/api/items/a1/sessions': () => json({}) })
+    renderAt()
+    const shelf = await card('Shelf')
+    await waitFor(() => expect(itemReads(fetch)).toBe(1))
+    fireEvent.click(
+      await within(shelf).findByRole('button', { name: 'Log tonight' }),
+    )
+    await waitFor(() => expect(itemReads(fetch)).toBe(2))
+    // Settled: no further read comes after the one the write asked for.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(itemReads(fetch)).toBe(2)
+  })
+
+  it('a refused Log tonight reads nothing again', async () => {
+    const fetch = stubApi({
+      '/api/items/a1/sessions': () => json({}, false, 500),
+    })
+    renderAt()
+    const shelf = await card('Shelf')
+    await waitFor(() => expect(itemReads(fetch)).toBe(1))
+    fireEvent.click(
+      await within(shelf).findByRole('button', { name: 'Log tonight' }),
+    )
+    await screen.findByRole('alert')
+    expect(itemReads(fetch)).toBe(1)
+  })
+
+  it('Log tonight finishing after the page is gone still invalidates', async () => {
+    let answer
+    stubApi({
+      '/api/items/a1/sessions': () =>
+        new Promise((resolve) => {
+          answer = () => resolve(json({}))
+        }),
+    })
+    const { client, unmount } = renderAt()
+    const watch = watchItemsInvalidation(client)
+    const shelf = await card('Shelf')
+    fireEvent.click(
+      await within(shelf).findByRole('button', { name: 'Log tonight' }),
+    )
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    unmount()
+    answer()
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('Wrap up reads the items again once the sheet is done', async () => {
+    const fetch = stubApi({
+      '/api/items/a1': () => json({ id: 'a1', rating: null, playthroughs: [] }),
+      '/api/items/a1/status': () => json({}),
+    })
+    renderAt()
+    const shelf = await card('Shelf')
+    await waitFor(() => expect(itemReads(fetch)).toBe(1))
+    fireEvent.click(
+      await within(shelf).findByRole('button', {
+        name: adminCopy.dashboard.wrapUp,
+      }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip extras' }))
+    await waitFor(() => expect(itemReads(fetch)).toBe(2))
+  })
+
+  it('Wrap up keeps the sheet busy until the read is back', async () => {
+    stubApi({
+      '/api/items/a1': () => json({ id: 'a1', rating: null, playthroughs: [] }),
+      '/api/items/a1/status': () => json({}),
+    })
+    const { client } = renderAt()
+    const watch = watchItemsInvalidation(client)
+    const release = watch.hold()
+    const shelf = await card('Shelf')
+    fireEvent.click(
+      await within(shelf).findByRole('button', {
+        name: adminCopy.dashboard.wrapUp,
+      }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip extras' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+    release()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Skip extras' }),
       ).not.toBeInTheDocument(),
     )
   })
