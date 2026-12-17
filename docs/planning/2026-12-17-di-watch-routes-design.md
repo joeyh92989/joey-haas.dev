@@ -17,7 +17,7 @@ Second PR of [#1213](https://github.com/joeyh92989/joey-haas.dev/issues/1213), e
 
 ## Scope
 
-In: `backend/watch_routes.py`; callers `main.py`, `tests/test_watch_routes.py`; the `backend/CLAUDE.md` pointer.
+In: `backend/watch_routes.py`; callers `main.py`, `tests/test_watch_routes.py`. The `backend/CLAUDE.md` pointer stays accurate; `make_get_session` is left for the `auth.py` PR (its last closure caller).
 
 Out: `auth.py`, the public watch/diary routes (a different module, read not changed), the frontend.
 
@@ -44,7 +44,7 @@ All five routes are admin-only (`/api/watch`, `require_admin` on the router). Th
 ## Tasks
 
 1. Baseline proofs from `origin/main`.
-2. Convert `watch_routes.py`, `main.py`, the tests, the CLAUDE.md pointer.
+2. Convert `watch_routes.py`, `main.py`, the tests.
 3. Proofs on the final head; backend suite, `test_migrations.py`, ruff, pyright; Opus final review.
 
 Acceptance: no `create_*_router` in `watch_routes.py`; backend suite, `test_migrations.py`, ruff, pyright green; proofs identical.
