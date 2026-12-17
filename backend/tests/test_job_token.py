@@ -34,7 +34,8 @@ from shelf import picker_routes as picker_routes
 from tests.closet_today_support import install_today
 from tests.no_database import NO_DATABASE
 from tests.test_intake_budget import _config
-from weather_routes import create_weather_router
+from weather_routes import WeatherDeps
+from weather_routes import install as install_weather
 
 pytestmark = pytest.mark.asyncio
 
@@ -114,7 +115,7 @@ def _real_app() -> FastAPI:
     )
     app.include_router(create_recommendations_router(NO_DATABASE, {}, lock))
     app.include_router(create_comics_router(NO_DATABASE, {}, lock))
-    app.include_router(create_weather_router(NO_DATABASE, lock=lock))
+    install_weather(app, WeatherDeps(lock=lock))
     install_closet(app, ClosetDeps(lock=lock))
     install_today(app, NO_DATABASE, lock=lock)
     app.state.session_factory = NO_DATABASE
@@ -151,7 +152,7 @@ async def test_every_whitelisted_route_exists_on_the_real_routers():
     )
     app.include_router(create_recommendations_router(NO_DATABASE, {}, lock))
     app.include_router(create_comics_router(NO_DATABASE, {}, lock))
-    app.include_router(create_weather_router(NO_DATABASE, lock=lock))
+    install_weather(app, WeatherDeps(lock=lock))
     install_closet(app, ClosetDeps(lock=lock))
     install_today(app, NO_DATABASE, lock=lock)
     app.state.session_factory = NO_DATABASE

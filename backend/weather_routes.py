@@ -16,19 +16,20 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx2
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import delete, func
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import weather
 from core.auth import require_admin
-from core.deps import make_get_session, put_setting, require_lock
+from core.deps import get_session, put_setting, require_lock, state_of
 from models import ClosetSetting, WeatherHour
 
 logger = logging.getLogger(__name__)
@@ -46,85 +47,97 @@ class WeatherRunOut(BaseModel):
     hours: int
 
 
-def create_weather_router(
-    factory: async_sessionmaker[AsyncSession],
-    http_client: Callable[[], httpx2.AsyncClient] | None = None,
-    lock: asyncio.Lock | None = None,
-) -> APIRouter:
-    """`http_client` builds the client NWS is read with (main.py passes the
-    catalogue's: NWS asks every caller for an identifying User-Agent)."""
-    router = APIRouter(
-        prefix="/api/weather",
-        tags=["weather"],
-        dependencies=[Depends(require_admin)],
-    )
-    run_lock = lock or asyncio.Lock()
-    client_factory = http_client or httpx2.AsyncClient
+@dataclass
+class WeatherDeps:
+    """What the weather router needs beyond the session factory: the builder
+    of the client NWS is read with (main.py passes the catalogue's: NWS asks
+    every caller for an identifying User-Agent) and the lock a run holds."""
 
-    get_session = make_get_session(factory)
+    http_client: Callable[[], httpx2.AsyncClient] = httpx2.AsyncClient
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
-    async def _put(session: AsyncSession, value: Any) -> None:
-        await put_setting(session, ClosetSetting, STATUS_KEY, value)
 
-    async def run(session: AsyncSession) -> dict[str, Any]:
-        now = datetime.now(UTC)
-        try:
-            async with client_factory() as client:
-                gridpoint, payload = await weather.fetch_hourly(client)
-        except weather.WeatherError as error:
-            logger.warning("weather: %s", error)
-            summary = {"at": now.isoformat(), "state": "failed", "note": str(error)}
-            await _put(session, summary)
-            await session.commit()
-            raise HTTPException(status_code=502, detail=str(error)) from error
+router = APIRouter(
+    prefix="/api/weather",
+    tags=["weather"],
+    dependencies=[Depends(require_admin)],
+)
 
-        hours = weather.parse_periods(payload)
-        if hours:
-            rows = [
-                {
-                    "gridpoint": gridpoint,
-                    "starts_at": h.starts_at,
-                    "temp_f": h.temp_f,
-                    "precip_pct": h.precip_pct,
-                    "wind_mph": h.wind_mph,
-                    "short": h.short,
-                }
-                for h in hours
-            ]
-            statement = insert(WeatherHour).values(rows)
-            await session.execute(
-                statement.on_conflict_do_update(
-                    index_elements=[WeatherHour.gridpoint, WeatherHour.starts_at],
-                    set_={
-                        "temp_f": statement.excluded.temp_f,
-                        "precip_pct": statement.excluded.precip_pct,
-                        "wind_mph": statement.excluded.wind_mph,
-                        "short": statement.excluded.short,
-                        "fetched_at": func.now(),
-                    },
-                )
-            )
-        await session.execute(
-            delete(WeatherHour).where(WeatherHour.starts_at < now - KEEP_PAST)
-        )
-        summary = {
-            "at": now.isoformat(),
-            "state": "ok" if hours else "empty",
-            "gridpoint": gridpoint,
-            "hours": len(hours),
-        }
+
+def get_deps(request: Request) -> WeatherDeps:
+    return state_of(request, "weather", "weather_routes.install(app, ...)")
+
+
+def install(app: FastAPI, deps: WeatherDeps) -> None:
+    """Hand the router its deps and include it. Call once per app, after
+    `app.state.session_factory` is set."""
+    app.state.weather = deps
+    app.include_router(router)
+
+
+async def _put(session: AsyncSession, value: Any) -> None:
+    await put_setting(session, ClosetSetting, STATUS_KEY, value)
+
+
+async def run(session: AsyncSession, deps: WeatherDeps) -> dict[str, Any]:
+    now = datetime.now(UTC)
+    try:
+        async with deps.http_client() as client:
+            gridpoint, payload = await weather.fetch_hourly(client)
+    except weather.WeatherError as error:
+        logger.warning("weather: %s", error)
+        summary = {"at": now.isoformat(), "state": "failed", "note": str(error)}
         await _put(session, summary)
         await session.commit()
-        logger.info("weather: %s", summary)
-        return summary
+        raise HTTPException(status_code=502, detail=str(error)) from error
 
-    @router.post("/refresh", response_model=WeatherRunOut)
-    async def refresh_weather(
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        """The nightly job. A second call while one runs is a 409."""
-        require_lock(run_lock, detail="A refresh is already running")
-        async with run_lock:
-            return await run(session)
+    hours = weather.parse_periods(payload)
+    if hours:
+        rows = [
+            {
+                "gridpoint": gridpoint,
+                "starts_at": h.starts_at,
+                "temp_f": h.temp_f,
+                "precip_pct": h.precip_pct,
+                "wind_mph": h.wind_mph,
+                "short": h.short,
+            }
+            for h in hours
+        ]
+        statement = insert(WeatherHour).values(rows)
+        await session.execute(
+            statement.on_conflict_do_update(
+                index_elements=[WeatherHour.gridpoint, WeatherHour.starts_at],
+                set_={
+                    "temp_f": statement.excluded.temp_f,
+                    "precip_pct": statement.excluded.precip_pct,
+                    "wind_mph": statement.excluded.wind_mph,
+                    "short": statement.excluded.short,
+                    "fetched_at": func.now(),
+                },
+            )
+        )
+    await session.execute(
+        delete(WeatherHour).where(WeatherHour.starts_at < now - KEEP_PAST)
+    )
+    summary = {
+        "at": now.isoformat(),
+        "state": "ok" if hours else "empty",
+        "gridpoint": gridpoint,
+        "hours": len(hours),
+    }
+    await _put(session, summary)
+    await session.commit()
+    logger.info("weather: %s", summary)
+    return summary
 
-    return router
+
+@router.post("/refresh", response_model=WeatherRunOut)
+async def refresh_weather(
+    session: AsyncSession = Depends(get_session),
+    deps: WeatherDeps = Depends(get_deps),
+) -> dict[str, Any]:
+    """The nightly job. A second call while one runs is a 409."""
+    require_lock(deps.lock, detail="A refresh is already running")
+    async with deps.lock:
+        return await run(session, deps)
