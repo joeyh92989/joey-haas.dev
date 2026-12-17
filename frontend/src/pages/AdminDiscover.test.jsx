@@ -5,8 +5,8 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { LOAD_ERROR } from '../content/status.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminDiscover, { emptyWords, rankingWords } from './AdminDiscover.jsx'
-import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { adminCopy } from '../content/adminCopy.js'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const copy = adminCopy.discover
@@ -60,8 +60,8 @@ function stubApi(handlers = {}, discover = DISCOVER) {
   return calls
 }
 
-function renderPage({ signedIn = true } = {}) {
-  return renderWithAdminClient(
+function tree(signedIn) {
+  return (
     <MemoryRouter initialEntries={['/admin/discover']}>
       <Routes>
         <Route element={<Outlet context={{ signedIn }} />}>
@@ -69,8 +69,13 @@ function renderPage({ signedIn = true } = {}) {
           <Route path="admin" element={<p>Admin home</p>} />
         </Route>
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+}
+
+function renderPage({ signedIn = true } = {}) {
+  const view = renderWithAdminClient(tree(signedIn))
+  return { ...view, setSignedIn: (next) => view.rerender(tree(next)) }
 }
 
 afterEach(() => {
@@ -425,6 +430,28 @@ describe('AdminDiscover', () => {
     expect(
       await screen.findByRole('link', { name: copy.signIn }),
     ).toHaveAttribute('href', '/admin')
+  })
+
+  it('reads the list again when signedIn flips to true', async () => {
+    let signedIn = false
+    const calls = stubApi({
+      'GET /api/recommendations': () =>
+        signedIn
+          ? { ok: true, status: 200, json: async () => DISCOVER }
+          : { ok: false, status: 401, json: async () => ({}) },
+    })
+    const listReads = () =>
+      calls.filter(
+        (c) =>
+          c.method === 'GET' && c.path.split('?')[0] === '/api/recommendations',
+      ).length
+    const { setSignedIn } = renderPage({ signedIn: false })
+    await screen.findByRole('link', { name: copy.signIn })
+    const before = listReads()
+    signedIn = true
+    setSignedIn(true)
+    expect(await screen.findByRole('heading', { name: 'Pick a' })).toBeVisible()
+    expect(listReads()).toBe(before + 1)
   })
 
   it('says the read failed and reads again on Try again', async () => {

@@ -249,17 +249,20 @@ describe('useAdminRecommendations generate', () => {
     const table = discoverTable({
       'POST /api/recommendations/generate': () => json({ count: 1 }),
     })
-    await ready('discover', table)
+    const server = await ready('discover', table)
     const held = gate()
     table[DISCOVER_LIST] = async () => {
       await held.promise
       return json(picks('n'))
     }
+    const { log } = server
     let done
     act(() => {
       done = hook.generate({ kind: 'discover' }, vi.fn())
     })
-    await waitFor(() => expect(table[DISCOVER_LIST]).toBeDefined())
+    await waitFor(() =>
+      expect(log).toContain('POST /api/recommendations/generate'),
+    )
     await settle()
     expect(text('busy')).toHaveTextContent('true')
     expect(text('ids')).toHaveTextContent('a,b')
@@ -555,8 +558,19 @@ describe('useAdminRecommendations answer', () => {
   })
 
   it('radar drops from every section and reads again after a want, holding busy', async () => {
-    const table = radarTable({ [answerPath('a', 'want')]: () => json({}) })
+    const table = radarTable({
+      [RADAR_LIST]: () =>
+        json({
+          sections: {
+            suggested: [{ id: 'b', title: 'B' }],
+            dated_later: [{ id: 'a', title: 'A' }],
+            digital: [{ id: 'd', title: 'D' }],
+          },
+        }),
+      [answerPath('a', 'want')]: () => json({}),
+    })
     const { count } = await ready('radar', table)
+    expect(text('ids')).toHaveTextContent('b,a,d')
     const held = gate()
     table[RADAR_LIST] = async () => {
       await held.promise
@@ -571,7 +585,7 @@ describe('useAdminRecommendations answer', () => {
     await waitFor(() => expect(onAnswered).toHaveBeenCalled())
     await settle()
     expect(text('busy')).toHaveTextContent('true')
-    expect(text('ids')).toHaveTextContent(/^b$/)
+    expect(text('ids')).toHaveTextContent(/^b,d$/)
     await act(async () => {
       held.resolve()
       await done
