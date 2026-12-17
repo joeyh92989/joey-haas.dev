@@ -300,3 +300,45 @@ async def test_a_finished_new_disc_gets_its_disc_watch(sessionmaker_for_test):
     assert watch.where_watched == "disc"
     assert watch.playthrough_id is not None
     assert titles[329865].item_id is not None
+
+
+async def test_a_title_not_created_by_this_call_never_takes_the_fast_path(
+    sessionmaker_for_test, monkeypatch
+):
+    # A title that already exists (or that a racing writer made first) is not
+    # in the insert's RETURNING, so it must go through the full `link`.
+    async with sessionmaker_for_test() as session:
+        session.add(WatchTitle(media_type="movie", tmdb_id=438631, title="Dune"))
+        await session.commit()
+    linked: list[int] = []
+    real_link = wl.link
+
+    async def spy(session, title, item, *, today=None):
+        linked.append(title.tmdb_id)
+        return await real_link(session, title, item, today=today)
+
+    monkeypatch.setattr(wl, "link", spy)
+    await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="438631"),
+        _item("Arrival", external_source="tmdb", external_id="329865"),
+    )
+    assert linked == [438631]
+    titles = {t.tmdb_id: t for t in await _titles(sessionmaker_for_test)}
+    assert titles[438631].item_id is not None
+    assert titles[329865].item_id is not None
+
+
+async def test_one_tmdb_id_under_two_external_ids_links_the_first_disc_only(
+    sessionmaker_for_test,
+):
+    body = await _bulk(
+        sessionmaker_for_test,
+        _item("Heat", external_source="tmdb", external_id="3"),
+        _item("Heat again", external_source="tmdb", external_id="03"),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    assert str(title.item_id) == body["ids"][0]
+    assert title.tmdb_id == 3
+    async with sessionmaker_for_test() as session:
+        assert len((await session.scalars(select(Item))).all()) == 2

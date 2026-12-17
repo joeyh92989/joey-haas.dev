@@ -469,34 +469,6 @@ def tmdb_movie_id(item: Item) -> int | None:
     return int(external_id)
 
 
-async def link_new_item(
-    session: AsyncSession, item: Item, *, today: date | None = None
-) -> WatchTitle | None:
-    """Links a freshly created disc to its log title; the title is found or
-    made from the item's own title, year and cover. Returns the title, or None
-    when the item is not a TMDB film with a numeric id or the title already
-    holds a disc (left alone). Makes no TMDB call. Does not commit."""
-    tmdb_id = tmdb_movie_id(item)
-    if tmdb_id is None:
-        return None
-    # Title lock before the item's (link locks the item next): the reverse of
-    # the usual item -> title order, but safe here because the new item is
-    # uncommitted and invisible to every other transaction, so nobody can
-    # hold its lock and wait on this title.
-    title = await lock_title(
-        session,
-        "movie",
-        tmdb_id,
-        title=item.title,
-        year=item.year,
-        poster_url=item.cover_url,
-    )
-    if title.item_id is not None:
-        return None
-    await link(session, title, item, today=today)
-    return title
-
-
 class LinkRefused(Exception):
     """`link_new_items` refused one item; `item_id` names it and `error` is
     the rule's own words (a WatchLogError or PlaythroughError)."""
@@ -536,9 +508,10 @@ async def _lock_titles(
 
 
 def _has_finished_run(item: Item, today: date) -> bool:
-    """Whether `seed_rows` gave the new item a finished run. Decided from the
-    same `playthroughs.seed` rule; any sign of a completion also counts, so a
-    doubt falls to the full `link`."""
+    """Whether the new item has a finished run. `times_completed` (already
+    synced by `seed_rows`) is the real signal; the status check and the
+    `playthroughs.seed` replay are a conservative backstop, so a doubt falls
+    to the full `link`."""
     if item.status == ItemStatus.FINISHED or item.times_completed > 0:
         return True
     runs = playthroughs.seed(
@@ -554,25 +527,26 @@ def _has_finished_run(item: Item, today: date) -> bool:
 async def link_new_items(
     session: AsyncSession, items: Sequence[Item], *, today: date
 ) -> None:
-    """`link_new_item` for a batch of freshly created, seeded discs, in a
-    constant number of statements for the common case. Does not commit.
+    """Links a batch of freshly created, seeded discs to their log titles
+    (found or made from each item's own title, year and cover), in a constant
+    number of statements for the common case. Makes no TMDB call. Does not
+    commit.
 
-    Existing titles are locked in one statement ordered by `tmdb_id`; the
-    missing ones are bulk-inserted (`ON CONFLICT DO NOTHING`), and the created
-    titles plus any a racing writer made meanwhile are read back and locked in
-    a second ordered statement. Then each item, in input order: a title that
-    already holds a disc is left alone; a title this call created, for an item
-    with no finished run, is linked in memory (a title with no watches and no
-    rating needs only `is_public`, the rating carried and `item_id`); every
-    other case calls `link` unchanged. A refusal raises `LinkRefused` naming
-    the item.
+    Titles for every eligible TMDB id are bulk-inserted in ascending `tmdb_id`
+    order (`ON CONFLICT DO NOTHING RETURNING tmdb_id`, which records the ones
+    this call created); then every title is locked in one ordered pass
+    (`_lock_titles`). Then each item, in input order: a title that already
+    holds a disc is left alone; a title this call created, for an item with no
+    finished run, is linked in memory (a title with no watches and no rating
+    needs only `is_public`, the rating carried and `item_id`); every other
+    case, including a title that existed already or a racing writer made,
+    calls `link` unchanged. A refusal raises `LinkRefused` naming the item.
 
-    Lock order: the new items are uncommitted and invisible, so no other
-    transaction can hold their locks and wait on a title; taking title locks
-    before item locks cannot close a cycle with the usual item -> title order.
-    Every title is locked in ascending `tmdb_id` order within one statement,
-    so two concurrent batches take them in the same order and cannot deadlock
-    each other. `link` then locks the (uncontended) new item after the titles.
+    Lock order: inserts go in `tmdb_id` order, then every title is locked in
+    one ordered pass, so two concurrent batches take title locks in the same
+    order. The new items are uncommitted and invisible to other transactions,
+    so nobody can hold an item's lock and wait on a title: no cycle with the
+    usual item -> title order. `link` then locks the (uncontended) new item.
     """
     eligible: list[tuple[int, Item]] = []
     for item in items:
@@ -585,11 +559,10 @@ async def link_new_items(
     for tmdb_id, item in eligible:
         first_item.setdefault(tmdb_id, item)
 
-    titles = await _lock_titles(session, list(first_item))
-    missing = sorted(set(first_item) - set(titles))
+    ordered = sorted(first_item)
     created_ids: set[int] = set()
-    for start in range(0, len(missing), _TITLE_CHUNK):
-        chunk = missing[start : start + _TITLE_CHUNK]
+    for start in range(0, len(ordered), _TITLE_CHUNK):
+        chunk = ordered[start : start + _TITLE_CHUNK]
         inserted = await session.execute(
             pg_insert(WatchTitle)
             .values(
@@ -612,11 +585,12 @@ async def link_new_items(
             .returning(WatchTitle.tmdb_id)
         )
         created_ids.update(inserted.scalars())
-    # Read back what the insert made and what a racing writer made first.
-    titles.update(await _lock_titles(session, missing))
+    titles = await _lock_titles(session, ordered)
 
     for tmdb_id, item in eligible:
-        title = titles[tmdb_id]
+        title = titles.get(tmdb_id)
+        if title is None:
+            raise LinkRefused(item.id, WatchLogError("That title is gone."))
         if title.item_id is not None:
             continue
         try:

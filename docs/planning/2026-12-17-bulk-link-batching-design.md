@@ -40,12 +40,11 @@ the bar at the low end; the 12k linking statements alone are 24-60 s. So batch.
 
 In `commit_items`, after the items are created and seeded:
 
-1. Collect the eligible items (the same guard as `link_new_item`, factored as `watch_log.tmdb_movie_id(item)`).
-2. One query locks every existing title for those `(movie, tmdb_id)` pairs:
-   `SELECT ... WHERE tmdb_id IN (...) ORDER BY tmdb_id FOR UPDATE`.
-3. One chunked `INSERT ... ON CONFLICT DO NOTHING RETURNING` creates the missing titles (title, year, poster from
-   the item), then one locking select reads back every title the insert did not return (a racing writer's), again
-   ordered by `tmdb_id`.
+1. Collect the eligible items (the guard the old per-item `link_new_item` used, factored as `watch_log.tmdb_movie_id(item)`).
+2. One chunked `INSERT ... ON CONFLICT DO NOTHING RETURNING tmdb_id` over all eligible ids, ascending, creates the
+   missing titles (title, year, poster from the item); RETURNING records which ids this call created.
+3. One ordered `SELECT ... ORDER BY tmdb_id FOR UPDATE` (chunked ascending) locks and reads back every title,
+   including any a racing writer made.
 4. Each item is linked. A title this commit just created has no watches and no rating, so for an item with no
    finished run and no existing title rating the link is only: `is_public = title.is_public and item.is_public`,
    rating carried both ways, `item_id = item.id`, done in memory and flushed once. Every other case (an existing
@@ -54,15 +53,16 @@ In `commit_items`, after the items are created and seeded:
 5. Two items in one batch with the same tmdb id: the second finds the title already linked and is left alone, as
    today (`commit_items` already dedupes on `(source, external_id)`, so this only matters across sources).
 
-`link_new_item` stays (single-item callers, unchanged behaviour); a new `watch_log.link_new_items(session, items, today)`
-does the batch, and `commit_items` calls it once.
+`link_new_item` is deleted (its only caller was `commit_items`); `watch_log.link_new_items(session, items, today)`
+does the batch, and `commit_items` calls it once. A title not created by this call (pre-existing, or a racing
+writer's) always goes through the unchanged `link`.
 
-### Lock order (valid as in #1228)
+### Lock order
 
-The new items are uncommitted and invisible, so no other transaction can hold their locks and wait on a title:
-taking title locks before item locks cannot form a cycle with the usual item -> title order. Titles are locked in
-one statement ordered by `tmdb_id`, so two concurrent bulk commits acquire them in the same order and cannot
-deadlock each other. The full `link` fallback locks the new item (uncontended) after the titles, as before.
+Inserts go in `tmdb_id` order, then every title is locked in one ordered pass (chunked ascending), so two concurrent
+bulk commits take title locks in the same order. The new items are uncommitted and invisible, so no other transaction
+can hold their locks and wait on a title: no cycle with the usual item -> title order. The full `link` fallback locks
+the new item (uncontended) after the titles, as before.
 
 ## Query ceiling
 
@@ -78,13 +78,13 @@ The baseline's 1 SELECT per item (`seed_rows` / `sync_marks`). No migration, no 
 
 | N | mode | statements | per item | seconds |
 |---|---|---|---|---|
-| 200 | linked | 207 | 1.03 | 0.16 |
-| 200 | baseline | 203 | 1.01 | 0.10 |
-| 1000 | linked | 1011 | 1.01 | 0.66 |
-| 1000 | baseline | 1004 | 1.00 | 0.53 |
+| 200 | linked | 206 | 1.03 | 0.13 |
+| 200 | baseline | 203 | 1.01 | 0.09 |
+| 1000 | linked | 1009 | 1.01 | 0.66 |
+| 1000 | baseline | 1004 | 1.00 | 0.54 |
 
-Linking now adds 4 statements for any N up to 500 (constant) and 7 at N=1000 (two chunks of 500), against 13,004
-before. At the assumed 2-5 ms per round trip a 1,000-disc commit is about 2-5 s (1,011 statements), not 26-65 s.
+Linking now adds 3 statements for any N up to 500 (constant) and 5 at N=1000 (two chunks of 500), against 13,004
+before. At the assumed 2-5 ms per round trip a 1,000-disc commit is about 2-5 s (1,009 statements), not 26-65 s.
 Titles that already exist (the `link` fallback) cost about 7 statements per film (ceiling 8).
 Ceilings in `tests/test_bulk_link_cost.py`: `LINK_EXTRA_CEILING = 9` over the baseline for new films,
 `EXISTING_PER_FILM_CEILING = 8` per film for existing titles.

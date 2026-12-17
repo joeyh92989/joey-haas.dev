@@ -1,7 +1,7 @@
 """Measures what linking costs commit_items on a bulk import (#1230).
 
 Counts SQL statements and wall time for N TMDB movies (each gets a watch title
-created, locked and linked) against N manual movies that link_new_item skips.
+created, locked and linked) against N manual movies that link_new_items skips.
 Run with `pytest tests/test_bulk_link_cost.py -s` to see the table.
 """
 
@@ -30,8 +30,8 @@ EXISTING_PER_FILM_CEILING = 8
 
 def _linked_rows(count: int) -> list[ItemIn]:
     return [
-        ItemIn(
-            **_item(
+        ItemIn.model_validate(
+            _item(
                 f"Linked film {n}",
                 external_source="tmdb",
                 external_id=str(100000 + n),
@@ -42,7 +42,7 @@ def _linked_rows(count: int) -> list[ItemIn]:
 
 
 def _baseline_rows(count: int) -> list[ItemIn]:
-    return [ItemIn(**_item(f"Manual film {n}")) for n in range(count)]
+    return [ItemIn.model_validate(_item(f"Manual film {n}")) for n in range(count)]
 
 
 async def measure(factory, rows) -> tuple[int, float, Counter]:
