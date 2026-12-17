@@ -75,6 +75,31 @@ Admin query chunk gzip (`check-entry-chunk`): before and after below.
 
 Second opinion: skipped (quota weekly, resets 2026-12-21). Owed line added to the gemini-owed list.
 
+## Result
+
+Reads of `GET /api/items` (probe `shelfItemsReads.test.jsx`, before measured on the unmodified pages):
+
+| Case | Before | After |
+|---|---|---|
+| AdminCollection alone | 1 | 1 |
+| AdminComics alone | 1 | 1 |
+| PlayNext alone | 1 | 1 |
+| Walk Collection, Comics, PlayNext, Collection | 4 | 1 |
+
+Admin query chunk (guard figure, gzip): 9,555 before (#1081's recorded figure), 9,559 after (budget 12,288).
+Items `staleTime` is 30 s. A 403 now counts as `unauthorized`, as in #1198. Public routes (Next, Item,
+ComicIssue, OwnerControls, ComicVolume) are not wired: `AdminQueryRoot` creates the client under the admin
+route only, so leaving `/admin` drops the cache. Shared code (`statusMoves`, `comicEdits`, `volumeEdits`,
+`WrapUpSheet`) keeps the client out; the admin callers invalidate.
+
+## Review record
+
+Opus whole-branch review: no Critical. Important: writers outside the shelf pages skipped the
+invalidation on a lost reply (fixed everywhere, then six more found by the re-review and fixed); the
+Retry-feedback finding did not hold in react-query v5 (the real issue was `slow` not re-arming, fixed).
+Minor: double read on add (fixed). Left as is: navigation after remove waits for the re-read (tests pin it);
+a few handlers can invalidate twice (harmless).
+
 ## Out of scope
 
 Other Frontend arch stories; backend.
