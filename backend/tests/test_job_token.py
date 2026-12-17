@@ -28,13 +28,15 @@ from comics.routes import create_comics_router
 from core.auth import JOB_ROUTES, _job_token_route, require_admin
 from intake.routes import create_intake_router
 from physical_routes import create_physical_router
-from recommendations_routes import create_recommendations_router
+from recommendations_routes import RecommendationsDeps
+from recommendations_routes import install as install_recommendations
 from shelf import items_routes
 from shelf import picker_routes as picker_routes
 from tests.closet_today_support import install_today
 from tests.no_database import NO_DATABASE
 from tests.test_intake_budget import _config
-from weather_routes import create_weather_router
+from weather_routes import WeatherDeps
+from weather_routes import install as install_weather
 
 pytestmark = pytest.mark.asyncio
 
@@ -106,15 +108,16 @@ def _real_app() -> FastAPI:
     app = FastAPI()
     app.state.job_token = TOKEN
     lock = asyncio.Lock()
+    app.state.catalogue_lock = lock
     app.state.session_factory = NO_DATABASE
     items_routes.install(app, items_routes.ItemsDeps(registry={}))
     app.include_router(picker_routes.router)
     app.include_router(
         create_physical_router(NO_DATABASE, {}, lambda: None, None, lock=lock)
     )
-    app.include_router(create_recommendations_router(NO_DATABASE, {}, lock))
+    install_recommendations(app, RecommendationsDeps(registry={}))
     app.include_router(create_comics_router(NO_DATABASE, {}, lock))
-    app.include_router(create_weather_router(NO_DATABASE, lock=lock))
+    install_weather(app, WeatherDeps(lock=lock))
     install_closet(app, ClosetDeps(lock=lock))
     install_today(app, NO_DATABASE, lock=lock)
     app.state.session_factory = NO_DATABASE
@@ -143,15 +146,16 @@ async def test_the_whitelist_is_exactly_the_nightly_routes():
 async def test_every_whitelisted_route_exists_on_the_real_routers():
     app = FastAPI()
     lock = asyncio.Lock()
+    app.state.catalogue_lock = lock
     app.state.session_factory = NO_DATABASE
     items_routes.install(app, items_routes.ItemsDeps(registry={}))
     app.include_router(picker_routes.router)
     app.include_router(
         create_physical_router(NO_DATABASE, {}, lambda: None, None, lock=lock)
     )
-    app.include_router(create_recommendations_router(NO_DATABASE, {}, lock))
+    install_recommendations(app, RecommendationsDeps(registry={}))
     app.include_router(create_comics_router(NO_DATABASE, {}, lock))
-    app.include_router(create_weather_router(NO_DATABASE, lock=lock))
+    install_weather(app, WeatherDeps(lock=lock))
     install_closet(app, ClosetDeps(lock=lock))
     install_today(app, NO_DATABASE, lock=lock)
     app.state.session_factory = NO_DATABASE
