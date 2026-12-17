@@ -366,10 +366,11 @@ async def test_status_is_admin_only(sessionmaker_for_test):
     from httpx2 import ASGITransport, AsyncClient
     from starlette.middleware.sessions import SessionMiddleware
 
-    from comics.routes import create_comics_router
+    from comics.routes import ComicsDeps, install
 
     app = FastAPI()
-    app.include_router(create_comics_router(sessionmaker_for_test, {}))
+    app.state.session_factory = sessionmaker_for_test
+    install(app, ComicsDeps(registry={}))
     app.add_middleware(SessionMiddleware, secret_key="test-secret", https_only=False)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"

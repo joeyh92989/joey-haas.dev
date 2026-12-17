@@ -220,6 +220,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-17 | [Backend arch: DI for the comics router (#1120, PR f of six, closes the story)](2026-12-17-di-comics-design.md) | design | done | #1120 | #988 |
 | 2026-12-17 | [Backend arch: DI for the intake router (#1120, PR e of six)](2026-12-17-di-intake-design.md) | design | done | #1120 | #988 |
 | 2026-12-17 | [Backend arch: DI for the physical router (#1120, PR d of six)](2026-12-17-di-physical-design.md) | design | done | #1120 | #988 |
 | 2026-12-17 | [Backend arch: DI for the recommendations router (#1120, PR c of six)](2026-12-17-di-recommendations-design.md) | design | done | #1120 | #988 |

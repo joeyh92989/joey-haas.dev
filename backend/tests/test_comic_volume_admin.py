@@ -14,7 +14,7 @@ from public_support import install_public
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from comics.routes import create_comics_router
+from comics.routes import ComicsDeps, install
 from comics.store import sync_marks
 from models import (
     ComicVolume,
@@ -79,7 +79,8 @@ def link(item_id, low, high) -> dict:
 @asynccontextmanager
 async def anonymous(factory):
     app = FastAPI()
-    app.include_router(create_comics_router(factory, {}))
+    app.state.session_factory = factory
+    install(app, ComicsDeps(registry={}))
     app.add_middleware(SessionMiddleware, secret_key="s", https_only=False)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"

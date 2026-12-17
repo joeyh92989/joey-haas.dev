@@ -20,7 +20,7 @@ from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
 from comics import routes as comics_routes
-from comics.routes import create_comics_router
+from comics.routes import ComicsDeps, install
 from config import Config
 from models import Item, ItemStatus, ItemType, OwnedFormat
 from shelf import items_routes
@@ -112,8 +112,11 @@ def _frozen_today(monkeypatch):
 async def client_for(factory, source: FakeComicVine, lock=None):
     app = FastAPI()
     registry: dict[ItemType, SourceAdapter] = {ItemType.COMIC: source}
-    app.include_router(create_comics_router(factory, registry, lock))
     app.state.session_factory = factory
+    install(
+        app,
+        ComicsDeps(registry=registry, **({} if lock is None else {"lock": lock})),
+    )
     items_routes.install(app, items_routes.ItemsDeps(registry=registry))
 
     @app.middleware("http")

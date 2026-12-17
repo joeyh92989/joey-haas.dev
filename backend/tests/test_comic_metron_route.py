@@ -18,7 +18,7 @@ from httpx2 import ASGITransport, AsyncClient
 from starlette.middleware.sessions import SessionMiddleware
 
 from comics import metron as comic_metron
-from comics.routes import create_comics_router
+from comics.routes import ComicsDeps, install
 from models import ComicVolume, ItemType
 from sources.base import SourceNotConfigured, SourceRateLimited
 from sources.metron import (
@@ -98,10 +98,10 @@ class StubMetron:
 @asynccontextmanager
 async def client_for(factory, metron):
     app = FastAPI()
-    app.include_router(
-        create_comics_router(
-            factory, {ItemType.COMIC: PagingComicVine()}, None, metron=metron
-        )
+    app.state.session_factory = factory
+    install(
+        app,
+        ComicsDeps(registry={ItemType.COMIC: PagingComicVine()}, metron=metron),
     )
 
     @app.middleware("http")

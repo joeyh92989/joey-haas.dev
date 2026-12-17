@@ -12,7 +12,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.middleware.sessions import SessionMiddleware
 
-from comics.routes import create_comics_router
+from comics.routes import ComicsDeps, install
 from llm import LLMError
 from models import ComicVolume, ComicVolumeCollect, Item, ItemType
 from tests.test_comic_issues_sync import PagingComicVine, _cv
@@ -30,13 +30,13 @@ DESCRIPTION = "A big story. Collects Saga #1-3 and Hellboy #4."
 async def client_for(factory, provider=None, source=None):
     app = FastAPI()
     registry = {ItemType.COMIC: source or PagingComicVine()}
-    app.include_router(
-        create_comics_router(
-            factory,
-            registry,
-            None,
+    app.state.session_factory = factory
+    install(
+        app,
+        ComicsDeps(
+            registry=registry,
             provider_factory=(lambda: provider) if provider else None,
-        )
+        ),
     )
 
     @app.middleware("http")
@@ -389,7 +389,8 @@ async def test_a_parse_failure_does_not_fail_the_link(
 
 async def test_the_route_is_admin_only(sessionmaker_for_test):
     app = FastAPI()
-    app.include_router(create_comics_router(sessionmaker_for_test, {}))
+    app.state.session_factory = sessionmaker_for_test
+    install(app, ComicsDeps(registry={}))
     app.add_middleware(SessionMiddleware, secret_key="s", https_only=False)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
