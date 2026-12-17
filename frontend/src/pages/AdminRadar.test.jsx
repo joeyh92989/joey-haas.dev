@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import AdminRadar, { ago, byMonth, soonestWindow } from './AdminRadar.jsx'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { adminCopy } from '../content/adminCopy.js'
-import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const copy = adminCopy.radar
