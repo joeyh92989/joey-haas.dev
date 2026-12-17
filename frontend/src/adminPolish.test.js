@@ -34,13 +34,14 @@ describe('admin tap targets reach 24px (#505, WCAG 2.5.8)', () => {
     expect(HEAD_LINK).toContain('inline-block')
   })
 
-  it.each(['AdminCollection', 'AdminComics'])(
-    '%s draws its "View" link with HEAD_LINK',
-    (page) => {
-      const source = readFileSync(join(here, 'pages', `${page}.jsx`), 'utf8')
-      expect(source).toContain('className={HEAD_LINK}')
-    },
-  )
+  // Collection's header moved to the feature folder (#1086).
+  it.each([
+    'features/shelf/admin/CollectionHeader.jsx',
+    'pages/AdminComics.jsx',
+  ])('%s draws its "View" link with HEAD_LINK', (file) => {
+    const source = readFileSync(join(here, file), 'utf8')
+    expect(source).toContain('className={HEAD_LINK}')
+  })
 })
 
 describe('phone chip count keeps its space (#505)', () => {
