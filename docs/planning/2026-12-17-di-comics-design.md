@@ -1,6 +1,6 @@
 ---
 type: design
-status: active
+status: done
 issue: 1120
 epic: 988
 kind: refactor
@@ -75,3 +75,7 @@ After deploy, `POST /api/comics/refresh` unauthenticated is still 401, `GET /api
 - docs/planning/2026-12-14-backend-packaging-spike-findings.md (stories 9, 11, 22)
 - docs/planning/2026-12-16-closet-today-bridge-design.md (the bridge form), 2026-12-17-di-{weather,recommendations,physical,intake}-design.md
 - docs/adr/0012-di-convention-session-factory-on-app-state-deps-only-for.md; `backend/core/README.md`
+
+## Result
+
+Three commits: lift behind the bridge (11ee84cd), move `main.py` and nine test files to `install` (4940db4e), delete the bridge (425693f5). No `create_*_router` left in `comics/routes.py`. No monkeypatch retargets. Proofs on the final head: `/openapi.json` bytes, 212-route fingerprint, DDL and the public comics routes (113 requests, status and body, seeded scratch DB) identical to `origin/main`; `compare_metadata` `[]`. Backend suite 5817 passed, ruff and pyright clean. Opus whole-branch review: no Critical or Important findings.
