@@ -1,8 +1,9 @@
 ---
 type: design
-status: active
+status: done
 issue: 1094
 epic: 962
+pr: 1222
 kind: refactor
 mode: auto
 ---
@@ -96,3 +97,5 @@ Ship notes: no migration; no backend change.
 ## Smoke check
 
 CI `e2e-admin` loads the comic edit page; locally the chunk name is the same in the build log.
+
+Opus review: verbatim move confirmed line-by-line; no Critical, Important or Minor findings.
