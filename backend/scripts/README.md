@@ -873,3 +873,20 @@ After a move, `tests/test_item_slugs.py` has `ALLOWED_BULK_INSERT = "shelf/commi
 
 **Tests:** `tests/test_move_module.py` runs it on a throw-away tree in a temp
 directory, never on this repo.
+
+## replay_forecast_history.py
+
+Replays the recorded forecast history against the closet's re-plan threshold
+(#826, story of #539). Reads `weather_snapshots` (one row per nightly weather
+fetch, the last 21 days, oldest first), treats the first as the planning night
+and prints one line per night: how many of the planned days
+`closet.weather_moved` would have re-planned, and why. A night with no snapshot
+prints as a gap; fewer than two snapshots prints a message and exits 1. Read
+only. The logic is the pure `closet/forecast_replay.py`.
+
+```
+./.venv/bin/python scripts/replay_forecast_history.py [--database-url URL] [--bike]
+```
+
+`DATABASE_URL` (or the main checkout's `.env`) is used when no URL is given.
+Tests: `tests/test_forecast_replay.py`.
