@@ -14,7 +14,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import delete, event, func, select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet.looks_routes import create_closet_looks_router
+from closet.looks_routes import router
 from models import (
     ClosetProfile,
     Garment,
@@ -35,7 +35,8 @@ SLOTS = ("outer", "mid", "top", "bottom", "shoes", "accessory")
 @asynccontextmanager
 async def client_for(factory, *, signed_in=True):
     app = FastAPI()
-    app.include_router(create_closet_looks_router(factory))
+    app.state.session_factory = factory
+    app.include_router(router)
     if signed_in:
 
         @app.middleware("http")

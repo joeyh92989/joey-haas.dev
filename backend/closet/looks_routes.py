@@ -23,7 +23,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import delete, exists, nulls_last, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import rank as closet_rank
 from closet.domain import CORE_SLOTS, OCCASIONS, SLOT_ORDER
@@ -31,7 +31,7 @@ from closet.looks_schemas import LookGarmentIn, LookIn, LookOut, LookPatch
 from closet.wardrobe.garment_out import _image_url
 from closet.wardrobe.wash import derived_dirty
 from core.auth import require_admin
-from core.deps import make_get_session
+from core.deps import get_session
 from models import (
     Garment,
     GarmentCategory,
@@ -261,111 +261,109 @@ async def liked_looks(
 # --- router ------------------------------------------------------------------------
 
 
-def create_closet_looks_router(
-    factory: async_sessionmaker[AsyncSession],
-) -> APIRouter:
-    router = APIRouter(
-        prefix="/api/closet",
-        tags=["closet"],
-        dependencies=[Depends(require_admin)],
+router = APIRouter(
+    prefix="/api/closet",
+    tags=["closet"],
+    dependencies=[Depends(require_admin)],
+)
+
+
+async def locked(session: AsyncSession, look_id: uuid.UUID) -> Look:
+    look = await session.scalar(
+        select(Look)
+        .where(Look.id == look_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
+    if look is None:
+        raise HTTPException(status_code=404, detail=NO_SUCH_LOOK)
+    return look
 
-    get_session = make_get_session(factory)
 
-    async def locked(session: AsyncSession, look_id: uuid.UUID) -> Look:
-        look = await session.scalar(
-            select(Look)
-            .where(Look.id == look_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-        if look is None:
-            raise HTTPException(status_code=404, detail=NO_SUCH_LOOK)
-        return look
+async def commit(session: AsyncSession) -> None:
+    """Commit, or a 422 when a garment went between the check and now (the
+    foreign key refused the slot)."""
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise _unprocessable(GONE) from None
 
-    async def commit(session: AsyncSession) -> None:
-        """Commit, or a 422 when a garment went between the check and now (the
-        foreign key refused the slot)."""
-        try:
-            await session.commit()
-        except IntegrityError:
-            await session.rollback()
-            raise _unprocessable(GONE) from None
 
-    @router.get("/looks", response_model=list[LookOut])
-    async def list_looks(
-        session: AsyncSession = Depends(get_session),
-    ) -> list[dict[str, Any]]:
-        return await read_looks(session)
+@router.get("/looks", response_model=list[LookOut])
+async def list_looks(
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, Any]]:
+    return await read_looks(session)
 
-    @router.get("/looks/{look_id}", response_model=LookOut)
-    async def get_look(
-        look_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> dict[str, Any]:
-        found = await read_looks(session, [look_id])
-        if not found:
-            raise HTTPException(status_code=404, detail=NO_SUCH_LOOK)
-        return found[0]
 
-    @router.post("/looks", response_model=LookOut, status_code=201)
-    async def create_look(
-        fields: LookIn, session: AsyncSession = Depends(get_session)
-    ) -> dict[str, Any]:
-        look = Look(
-            id=uuid.uuid4(),
-            name=clean_name(fields.name),
-            occasion=clean_occasion(fields.occasion),
-            bike=bool(fields.bike),
-            note=clean_note(fields.note),
-        )
+@router.get("/looks/{look_id}", response_model=LookOut)
+async def get_look(
+    look_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    found = await read_looks(session, [look_id])
+    if not found:
+        raise HTTPException(status_code=404, detail=NO_SUCH_LOOK)
+    return found[0]
+
+
+@router.post("/looks", response_model=LookOut, status_code=201)
+async def create_look(
+    fields: LookIn, session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    look = Look(
+        id=uuid.uuid4(),
+        name=clean_name(fields.name),
+        occasion=clean_occasion(fields.occasion),
+        bike=bool(fields.bike),
+        note=clean_note(fields.note),
+    )
+    slots = await check_garments(session, fields.garments)
+    session.add(look)
+    await session.flush()
+    session.add_all(
+        LookGarment(look_id=look.id, slot=slot, garment_id=garment_id)
+        for slot, garment_id in slots.items()
+    )
+    await commit(session)
+    return (await read_looks(session, [look.id]))[0]
+
+
+@router.patch("/looks/{look_id}", response_model=LookOut)
+async def patch_look(
+    look_id: uuid.UUID,
+    fields: LookPatch,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    given = fields.model_fields_set
+    for required in ("name", "bike", "garments"):
+        if required in given and getattr(fields, required) is None:
+            raise _unprocessable(f"A look's {required} cannot be cleared")
+    look = await locked(session, look_id)
+    if "name" in given:
+        look.name = clean_name(fields.name)
+    if "occasion" in given:
+        look.occasion = clean_occasion(fields.occasion)
+    if "bike" in given and fields.bike is not None:
+        look.bike = fields.bike
+    if "note" in given:
+        look.note = clean_note(fields.note)
+    if "garments" in given and fields.garments is not None:
         slots = await check_garments(session, fields.garments)
-        session.add(look)
-        await session.flush()
+        await session.execute(delete(LookGarment).where(LookGarment.look_id == look.id))
         session.add_all(
             LookGarment(look_id=look.id, slot=slot, garment_id=garment_id)
             for slot, garment_id in slots.items()
         )
-        await commit(session)
-        return (await read_looks(session, [look.id]))[0]
+    await commit(session)
+    return (await read_looks(session, [look_id]))[0]
 
-    @router.patch("/looks/{look_id}", response_model=LookOut)
-    async def patch_look(
-        look_id: uuid.UUID,
-        fields: LookPatch,
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        given = fields.model_fields_set
-        for required in ("name", "bike", "garments"):
-            if required in given and getattr(fields, required) is None:
-                raise _unprocessable(f"A look's {required} cannot be cleared")
-        look = await locked(session, look_id)
-        if "name" in given:
-            look.name = clean_name(fields.name)
-        if "occasion" in given:
-            look.occasion = clean_occasion(fields.occasion)
-        if "bike" in given and fields.bike is not None:
-            look.bike = fields.bike
-        if "note" in given:
-            look.note = clean_note(fields.note)
-        if "garments" in given and fields.garments is not None:
-            slots = await check_garments(session, fields.garments)
-            await session.execute(
-                delete(LookGarment).where(LookGarment.look_id == look.id)
-            )
-            session.add_all(
-                LookGarment(look_id=look.id, slot=slot, garment_id=garment_id)
-                for slot, garment_id in slots.items()
-            )
-        await commit(session)
-        return (await read_looks(session, [look_id]))[0]
 
-    @router.delete("/looks/{look_id}", status_code=204, response_model=None)
-    async def delete_look(
-        look_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> Response:
-        look = await locked(session, look_id)
-        await session.delete(look)
-        await session.commit()
-        return Response(status_code=204)
-
-    return router
+@router.delete("/looks/{look_id}", status_code=204, response_model=None)
+async def delete_look(
+    look_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> Response:
+    look = await locked(session, look_id)
+    await session.delete(look)
+    await session.commit()
+    return Response(status_code=204)

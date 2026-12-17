@@ -26,7 +26,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import exists, select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet.domain import OCCASIONS, SLOT_ORDER, Piece
 from closet.today.reading import load_pieces
@@ -42,7 +42,7 @@ from closet.trips_schemas import (
 )
 from closet.wardrobe.garment_out import _image_url
 from core.auth import require_admin
-from core.deps import make_get_session
+from core.deps import get_session
 from models import ClosetTrip, Garment, GarmentImage, GarmentStatus
 
 MAX_NAME = 80
@@ -399,153 +399,111 @@ def kept_swaps(
 # --- router ------------------------------------------------------------------------
 
 
-def create_closet_trips_router(
-    factory: async_sessionmaker[AsyncSession],
-) -> APIRouter:
-    router = APIRouter(
-        prefix="/api/closet",
-        tags=["closet"],
-        dependencies=[Depends(require_admin)],
+router = APIRouter(
+    prefix="/api/closet",
+    tags=["closet"],
+    dependencies=[Depends(require_admin)],
+)
+
+
+async def locked(session: AsyncSession, trip_id: uuid.UUID) -> ClosetTrip:
+    trip = await session.scalar(
+        select(ClosetTrip)
+        .where(ClosetTrip.id == trip_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
+    if trip is None:
+        raise HTTPException(status_code=404, detail=NO_SUCH_TRIP)
+    return trip
 
-    get_session = make_get_session(factory)
 
-    async def locked(session: AsyncSession, trip_id: uuid.UUID) -> ClosetTrip:
-        trip = await session.scalar(
-            select(ClosetTrip)
-            .where(ClosetTrip.id == trip_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
+@router.get("/trips", response_model=list[TripSummary])
+async def list_trips(
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, Any]]:
+    rows = await session.scalars(
+        select(ClosetTrip).order_by(
+            ClosetTrip.starts_on.desc(), ClosetTrip.created_at.desc(), ClosetTrip.id
         )
-        if trip is None:
-            raise HTTPException(status_code=404, detail=NO_SUCH_TRIP)
-        return trip
+    )
+    return [read_summary(trip) for trip in rows]
 
-    @router.get("/trips", response_model=list[TripSummary])
-    async def list_trips(
-        session: AsyncSession = Depends(get_session),
-    ) -> list[dict[str, Any]]:
-        rows = await session.scalars(
-            select(ClosetTrip).order_by(
-                ClosetTrip.starts_on.desc(), ClosetTrip.created_at.desc(), ClosetTrip.id
-            )
-        )
-        return [read_summary(trip) for trip in rows]
 
-    @router.post("/trips", response_model=TripOut, status_code=201)
-    async def create_trip(
-        fields: TripIn, session: AsyncSession = Depends(get_session)
-    ) -> dict[str, Any]:
-        values = validate(
-            fields.name,
-            fields.starts_on,
-            fields.ends_on,
-            fields.days,
-            fields.laundry_every,
-        )
-        trip = ClosetTrip(id=uuid.uuid4(), swaps={}, checked=[], **values)
-        session.add(trip)
-        await session.commit()
-        await session.refresh(trip)
-        return await read_trip(session, trip)
+@router.post("/trips", response_model=TripOut, status_code=201)
+async def create_trip(
+    fields: TripIn, session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    values = validate(
+        fields.name,
+        fields.starts_on,
+        fields.ends_on,
+        fields.days,
+        fields.laundry_every,
+    )
+    trip = ClosetTrip(id=uuid.uuid4(), swaps={}, checked=[], **values)
+    session.add(trip)
+    await session.commit()
+    await session.refresh(trip)
+    return await read_trip(session, trip)
 
-    @router.get("/trips/{trip_id}", response_model=TripOut)
-    async def get_trip(
-        trip_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> dict[str, Any]:
-        trip = await session.get(ClosetTrip, trip_id)
-        if trip is None:
-            raise HTTPException(status_code=404, detail=NO_SUCH_TRIP)
-        return await read_trip(session, trip)
 
-    @router.post("/trips/{trip_id}/plan", response_model=TripOut)
-    async def plan_route(
-        trip_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> dict[str, Any]:
-        """Plan or re-plan: pure compute, no HTTP, so the row lock is simply
-        held to the commit. Swaps and ticks that still hold are kept."""
-        trip = await locked(session, trip_id)
-        pieces, _, _ = await load_pieces(session, trip.starts_on)
-        days = [
-            TripDay(date.fromisoformat(d["day"]), d["occasion"], d["low"], d["high"])
-            for d in trip.days
-        ]
-        plan = plan_trip(pieces, days, trip.laundry_every)
-        trip.plan = plan_json(plan, trip.laundry_every)
-        trip.swaps = kept_swaps(
-            trip.swaps, {d.day.isoformat(): d for d in days}, pieces
-        )
-        packed = _packed_set(trip)
-        trip.checked = [gid for gid in trip.checked or [] if gid in packed]
-        await session.commit()
-        await session.refresh(trip)
-        return await read_trip(session, trip)
+@router.get("/trips/{trip_id}", response_model=TripOut)
+async def get_trip(
+    trip_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    trip = await session.get(ClosetTrip, trip_id)
+    if trip is None:
+        raise HTTPException(status_code=404, detail=NO_SUCH_TRIP)
+    return await read_trip(session, trip)
 
-    @router.put("/trips/{trip_id}/swaps", response_model=TripOut)
-    async def swap_route(
-        trip_id: uuid.UUID,
-        fields: SwapIn,
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        """Swap one slot of one day for another piece from that day's own
-        pool, or clear the swap with a null id. Garments are read only."""
-        trip = await locked(session, trip_id)
-        if not trip.plan:
-            raise _unprocessable(NOT_PLANNED)
-        day, slot, gid = fields.day, fields.slot, fields.garment_id
-        entry = next((e for e in trip.plan.get("days") or [] if e["day"] == day), None)
-        if not isinstance(day, str) or entry is None:
-            raise _unprocessable("That day is not in the plan")
-        if not isinstance(slot, str) or slot not in SLOT_ORDER:
-            raise _unprocessable("That is not a slot")
-        swaps = {iso: dict(slots) for iso, slots in (trip.swaps or {}).items()}
-        if gid is None:
-            swaps.get(day, {}).pop(slot, None)
-        else:
-            key = _uuid(gid) if isinstance(gid, str) else None
-            if key is None:
-                raise _unprocessable("The garment id is not valid")
-            pieces, _, _ = await load_pieces(session, trip.starts_on)
-            trip_day = TripDay(
-                date.fromisoformat(day), entry["occasion"], entry["low"], entry["high"]
-            )
-            try:
-                pool = day_pool(pieces, trip_day, slot)
-            except ValueError:
-                raise _unprocessable(f"{day} has no {slot} slot") from None
-            if not any(s.piece.id == str(key) for s in pool):
-                raise _unprocessable(
-                    "That piece is not active or does not fit that day and slot"
-                )
-            if (entry.get("outfit") or {}).get(slot) == str(key):
-                # The plan's own piece: no swap to keep.
-                swaps.get(day, {}).pop(slot, None)
-            else:
-                swaps.setdefault(day, {})[slot] = str(key)
-        trip.swaps = {iso: slots for iso, slots in swaps.items() if slots}
-        await session.commit()
-        await session.refresh(trip)
-        return await read_trip(session, trip)
 
-    @router.get("/trips/{trip_id}/pool", response_model=list[PoolPiece])
-    async def pool_route(
-        trip_id: uuid.UUID,
-        day: str,
-        slot: str,
-        session: AsyncSession = Depends(get_session),
-    ) -> list[dict[str, Any]]:
-        """The ranked pieces `PUT /swaps` accepts for one day and slot: the
-        same `day_pool` the swap validates against. Read only."""
-        trip = await session.get(ClosetTrip, trip_id)
-        if trip is None:
-            raise HTTPException(status_code=404, detail=NO_SUCH_TRIP)
-        if not trip.plan:
-            raise _unprocessable(NOT_PLANNED)
-        entry = next((e for e in trip.plan.get("days") or [] if e["day"] == day), None)
-        if entry is None:
-            raise _unprocessable("That day is not in the plan")
-        if slot not in SLOT_ORDER:
-            raise _unprocessable("That is not a slot")
+@router.post("/trips/{trip_id}/plan", response_model=TripOut)
+async def plan_route(
+    trip_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    """Plan or re-plan: pure compute, no HTTP, so the row lock is simply
+    held to the commit. Swaps and ticks that still hold are kept."""
+    trip = await locked(session, trip_id)
+    pieces, _, _ = await load_pieces(session, trip.starts_on)
+    days = [
+        TripDay(date.fromisoformat(d["day"]), d["occasion"], d["low"], d["high"])
+        for d in trip.days
+    ]
+    plan = plan_trip(pieces, days, trip.laundry_every)
+    trip.plan = plan_json(plan, trip.laundry_every)
+    trip.swaps = kept_swaps(trip.swaps, {d.day.isoformat(): d for d in days}, pieces)
+    packed = _packed_set(trip)
+    trip.checked = [gid for gid in trip.checked or [] if gid in packed]
+    await session.commit()
+    await session.refresh(trip)
+    return await read_trip(session, trip)
+
+
+@router.put("/trips/{trip_id}/swaps", response_model=TripOut)
+async def swap_route(
+    trip_id: uuid.UUID,
+    fields: SwapIn,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Swap one slot of one day for another piece from that day's own
+    pool, or clear the swap with a null id. Garments are read only."""
+    trip = await locked(session, trip_id)
+    if not trip.plan:
+        raise _unprocessable(NOT_PLANNED)
+    day, slot, gid = fields.day, fields.slot, fields.garment_id
+    entry = next((e for e in trip.plan.get("days") or [] if e["day"] == day), None)
+    if not isinstance(day, str) or entry is None:
+        raise _unprocessable("That day is not in the plan")
+    if not isinstance(slot, str) or slot not in SLOT_ORDER:
+        raise _unprocessable("That is not a slot")
+    swaps = {iso: dict(slots) for iso, slots in (trip.swaps or {}).items()}
+    if gid is None:
+        swaps.get(day, {}).pop(slot, None)
+    else:
+        key = _uuid(gid) if isinstance(gid, str) else None
+        if key is None:
+            raise _unprocessable("The garment id is not valid")
         pieces, _, _ = await load_pieces(session, trip.starts_on)
         trip_day = TripDay(
             date.fromisoformat(day), entry["occasion"], entry["low"], entry["high"]
@@ -554,75 +512,118 @@ def create_closet_trips_router(
             pool = day_pool(pieces, trip_day, slot)
         except ValueError:
             raise _unprocessable(f"{day} has no {slot} slot") from None
-        found = await _garments(session, {s.piece.id for s in pool})
-        out = []
-        for scored in pool:
-            fields = _piece_fields(scored.piece.id, found, slot)
-            out.append({k: fields[k] for k in PoolPiece.model_fields})
-        return out
+        if not any(s.piece.id == str(key) for s in pool):
+            raise _unprocessable(
+                "That piece is not active or does not fit that day and slot"
+            )
+        if (entry.get("outfit") or {}).get(slot) == str(key):
+            # The plan's own piece: no swap to keep.
+            swaps.get(day, {}).pop(slot, None)
+        else:
+            swaps.setdefault(day, {})[slot] = str(key)
+    trip.swaps = {iso: slots for iso, slots in swaps.items() if slots}
+    await session.commit()
+    await session.refresh(trip)
+    return await read_trip(session, trip)
 
-    @router.put("/trips/{trip_id}/checked", response_model=TripOut)
-    async def check_route(
-        trip_id: uuid.UUID,
-        fields: CheckIn,
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        """Tick or untick a piece on the packing list. Idempotent."""
-        trip = await locked(session, trip_id)
-        if not trip.plan:
-            raise _unprocessable(NOT_PLANNED)
-        gid, checked = fields.garment_id, fields.checked
-        key = _uuid(gid) if isinstance(gid, str) else None
-        if key is None:
-            raise _unprocessable("The garment id is not valid")
-        if not isinstance(checked, bool):
-            raise _unprocessable("Checked is true or false")
-        gid = str(key)
-        # An untick is allowed for any tick on file, even a piece a swap has
-        # taken off the list; a tick needs the list.
-        if gid not in _packed_set(trip) and (
-            checked is not False or gid not in (trip.checked or [])
-        ):
-            raise _unprocessable("That piece is not on the packing list")
-        ticks = list(trip.checked or [])
-        if checked and gid not in ticks:
-            ticks.append(gid)
-        trip.checked = [g for g in ticks if checked or g != gid]
-        await session.commit()
-        await session.refresh(trip)
-        return await read_trip(session, trip)
 
-    @router.patch("/trips/{trip_id}", response_model=TripOut)
-    async def patch_trip(
-        trip_id: uuid.UUID,
-        fields: TripPatch,
-        session: AsyncSession = Depends(get_session),
-    ) -> dict[str, Any]:
-        given = fields.model_fields_set
-        for required in ("name", "days", "starts_on", "ends_on"):
-            if required in given and getattr(fields, required) is None:
-                raise _unprocessable(f"A trip's {required} cannot be cleared")
-        trip = await locked(session, trip_id)
-        values = validate(
-            fields.name if "name" in given else trip.name,
-            fields.starts_on if "starts_on" in given else trip.starts_on.isoformat(),
-            fields.ends_on if "ends_on" in given else trip.ends_on.isoformat(),
-            fields.days if "days" in given else trip.days,
-            fields.laundry_every if "laundry_every" in given else trip.laundry_every,
-        )
-        for column, value in values.items():
-            setattr(trip, column, value)
-        await session.commit()
-        await session.refresh(trip)
-        return await read_trip(session, trip)
+@router.get("/trips/{trip_id}/pool", response_model=list[PoolPiece])
+async def pool_route(
+    trip_id: uuid.UUID,
+    day: str,
+    slot: str,
+    session: AsyncSession = Depends(get_session),
+) -> list[dict[str, Any]]:
+    """The ranked pieces `PUT /swaps` accepts for one day and slot: the
+    same `day_pool` the swap validates against. Read only."""
+    trip = await session.get(ClosetTrip, trip_id)
+    if trip is None:
+        raise HTTPException(status_code=404, detail=NO_SUCH_TRIP)
+    if not trip.plan:
+        raise _unprocessable(NOT_PLANNED)
+    entry = next((e for e in trip.plan.get("days") or [] if e["day"] == day), None)
+    if entry is None:
+        raise _unprocessable("That day is not in the plan")
+    if slot not in SLOT_ORDER:
+        raise _unprocessable("That is not a slot")
+    pieces, _, _ = await load_pieces(session, trip.starts_on)
+    trip_day = TripDay(
+        date.fromisoformat(day), entry["occasion"], entry["low"], entry["high"]
+    )
+    try:
+        pool = day_pool(pieces, trip_day, slot)
+    except ValueError:
+        raise _unprocessable(f"{day} has no {slot} slot") from None
+    found = await _garments(session, {s.piece.id for s in pool})
+    out = []
+    for scored in pool:
+        fields = _piece_fields(scored.piece.id, found, slot)
+        out.append({k: fields[k] for k in PoolPiece.model_fields})
+    return out
 
-    @router.delete("/trips/{trip_id}", status_code=204, response_model=None)
-    async def delete_trip(
-        trip_id: uuid.UUID, session: AsyncSession = Depends(get_session)
-    ) -> Response:
-        trip = await locked(session, trip_id)
-        await session.delete(trip)
-        await session.commit()
-        return Response(status_code=204)
 
-    return router
+@router.put("/trips/{trip_id}/checked", response_model=TripOut)
+async def check_route(
+    trip_id: uuid.UUID,
+    fields: CheckIn,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """Tick or untick a piece on the packing list. Idempotent."""
+    trip = await locked(session, trip_id)
+    if not trip.plan:
+        raise _unprocessable(NOT_PLANNED)
+    gid, checked = fields.garment_id, fields.checked
+    key = _uuid(gid) if isinstance(gid, str) else None
+    if key is None:
+        raise _unprocessable("The garment id is not valid")
+    if not isinstance(checked, bool):
+        raise _unprocessable("Checked is true or false")
+    gid = str(key)
+    # An untick is allowed for any tick on file, even a piece a swap has
+    # taken off the list; a tick needs the list.
+    if gid not in _packed_set(trip) and (
+        checked is not False or gid not in (trip.checked or [])
+    ):
+        raise _unprocessable("That piece is not on the packing list")
+    ticks = list(trip.checked or [])
+    if checked and gid not in ticks:
+        ticks.append(gid)
+    trip.checked = [g for g in ticks if checked or g != gid]
+    await session.commit()
+    await session.refresh(trip)
+    return await read_trip(session, trip)
+
+
+@router.patch("/trips/{trip_id}", response_model=TripOut)
+async def patch_trip(
+    trip_id: uuid.UUID,
+    fields: TripPatch,
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    given = fields.model_fields_set
+    for required in ("name", "days", "starts_on", "ends_on"):
+        if required in given and getattr(fields, required) is None:
+            raise _unprocessable(f"A trip's {required} cannot be cleared")
+    trip = await locked(session, trip_id)
+    values = validate(
+        fields.name if "name" in given else trip.name,
+        fields.starts_on if "starts_on" in given else trip.starts_on.isoformat(),
+        fields.ends_on if "ends_on" in given else trip.ends_on.isoformat(),
+        fields.days if "days" in given else trip.days,
+        fields.laundry_every if "laundry_every" in given else trip.laundry_every,
+    )
+    for column, value in values.items():
+        setattr(trip, column, value)
+    await session.commit()
+    await session.refresh(trip)
+    return await read_trip(session, trip)
+
+
+@router.delete("/trips/{trip_id}", status_code=204, response_model=None)
+async def delete_trip(
+    trip_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> Response:
+    trip = await locked(session, trip_id)
+    await session.delete(trip)
+    await session.commit()
+    return Response(status_code=204)

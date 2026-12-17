@@ -14,7 +14,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import event, select
 from starlette.middleware.sessions import SessionMiddleware
 
-from closet.trips_routes import create_closet_trips_router, is_stale
+from closet.trips_routes import is_stale, router
 from models import ClosetTrip
 
 pytestmark = pytest.mark.asyncio
@@ -25,7 +25,8 @@ URL = "/api/closet/trips"
 @asynccontextmanager
 async def client_for(factory, *, signed_in=True, email="admin@example.com"):
     app = FastAPI()
-    app.include_router(create_closet_trips_router(factory))
+    app.state.session_factory = factory
+    app.include_router(router)
     if signed_in:
 
         @app.middleware("http")

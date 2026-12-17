@@ -35,7 +35,7 @@ day's lock is dropped only when nobody holds or waits for it.
 
 A router that needs nothing but the session (`shelf/journal_routes.py`, `shelf/lists.py`, `submissions_admin.py`, `closet/insights_routes.py`, #1109) has no `Deps` and no `install`: a module-level `router` whose handlers take `Depends(core.deps.get_session)`, wired in `main.py` with `app.include_router(<module>.router)`. A test app sets `app.state.session_factory = factory` and includes the module's `router`.
 
-`shelf/items_routes.py` (`ItemsDeps`: the source registry and `on_visibility_change`; `items_routes.install(app, deps)`, #1115) follows the `Deps` pattern; `shelf/picker_routes.py` is session-only (`app.include_router(picker_routes.router)`).
+`shelf/items_routes.py` (`ItemsDeps`: the source registry and `on_visibility_change`; `items_routes.install(app, deps)`, #1115) follows the `Deps` pattern; `shelf/picker_routes.py`, `closet/looks_routes.py` and `closet/trips_routes.py` are session-only (`app.include_router(<module>.router)`). `closet/fitcheck_routes.py` (`FitcheckDeps`: the provider factory, resolver and store; the `running` counter is per install) follows the `Deps` pattern.
 
 `submissions.py` (`SubmissionsDeps`, #1110) and `analytics/routes.py` (`AnalyticsDeps`) follow the `Deps` pattern. Their per-app state (the daily caps, the token signer, the recent request ids, the shared `SummaryCache`, the rollup lock) lives on the `Deps` instance, so two apps in one process do not share it. `submissions.install(app, deps)` includes the public router. `analytics.routes.install(app, deps)` includes the admin router only; `site_stats_router` and `track_router` read the same deps and `main.py` includes them in its public block, which keeps the `/openapi.json` path order. `main.py` keeps `summary_cache = analytics_deps.cache` for `shelf/items_routes.py`'s `on_visibility_change`.
 
@@ -106,7 +106,7 @@ only while its item is public. Admin routes stay keyed by id.
   weather-checks with. Parity with the per-day loaders is pinned by
   `tests/test_closet_snapshot.py`; the module is data access, not on the purity list.
 - **Saved looks (#835).** `closet/looks_routes.py` (CRUD: `GET`/`POST /looks`, `GET`/`PATCH`/
-  `DELETE /looks/{id}`; `create_closet_looks_router(factory)`) and `closet/looks_schemas.py`
+  `DELETE /looks/{id}`; the module-level `looks_routes.router`) and `closet/looks_schemas.py`
   (loose write bodies so every refusal is a plain-message 422) over `Look` and `LookGarment`
   (migration 0044; one piece per slot, a hard garment delete cascades the slot). Reads take a
   constant number of statements. A look piece is `available` when active and still in its
@@ -258,8 +258,8 @@ only while its item is public. Admin routes stay keyed by id.
   admin-only: no public serializer carries them.
 - **Fit check** (#842, `closet/fitcheck_routes.py`, `closet/fitcheck_schemas.py`): admin-only
   `POST /api/closet/fit-check {url, colour?}`, "does this go with what I own", writes nothing
-  (no garment, product, intake entry or plan). 503 before any network call when no
-  `provider_factory` is passed or it raises `LLMError`; 422 for a bad body (`url` stripped, 1..2000
+  (no garment, product, intake entry or plan). 503 before any network call when the
+  `FitcheckDeps.provider_factory` is unset or it raises `LLMError`; 422 for a bad body (`url` stripped, 1..2000
   chars; `colour` 1..200) or a `colour` that is not an `external_id` of the product. Everything
   else is a 200 with a `state`: `read`, `refused` (the resolver gave no product; `message` is
   its sentence with the intake tail cut) or `no_photo` (no image for the colour, fetch or decode
