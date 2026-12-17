@@ -15,5 +15,10 @@ source-graph test in `scripts/check-entry-chunk.test.mjs` fails if a public page
 | `CollectionHeader.jsx` | The page header: title, View link, Add games, bulk publish, hide and refresh, and the Shelf/List switch | `pages/AdminCollection` |
 | `CollectionShelf.jsx` | The shelf view (hero tiles, Now playing, favourites, nudge, toolbar, result bar, poster grid with admin card actions) | `pages/AdminCollection` |
 | `CollectionAddSection.jsx` | The add section: the Wrap up sheet, the full add form behind its disclosure, and the list region (children) that takes focus after a delete | `pages/AdminCollection` |
+| `adminItemLib.js` | Constants and pure helpers of the item edit page (#1089): `TYPES`, `OWNED_FORMATS`, `EDITABLE`, `GAME_ONLY`, `editableFor`, `orNull`, `toForm`, `toPayload`, `changedFields`, `TAKE_MAX`, `SWITCH_2` | the hook, `ItemForm`, `ItemPlaythroughs` |
+| `useAdminItem.js` | `useAdminItem()` (#1089): the item read, the form, and the page's writes (`save`, `writeRuns` for status and playthroughs, `relink`, `setPinned`, `restoreToPlayNext`, `remove`), plus the loading, error and saved flags. Every write ends in `refreshItems` on the client captured while mounted. Returns what the render needs | `pages/AdminItem` |
+| `ItemForm.jsx` | The item edit form: every field, Save and Delete | `pages/AdminItem` |
+| `ItemPlaythroughs.jsx` | The status control and the runs editor | `pages/AdminItem` |
+| `RegistryLine.jsx` | What r/NSCollectors says about a Switch 2 copy's edition, with the one-press adopt | `ItemForm` |
 
 The pages keep their own words and what they do after a write. Tests sit beside each file.
