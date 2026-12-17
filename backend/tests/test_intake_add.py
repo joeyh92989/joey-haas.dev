@@ -17,7 +17,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from closet import routes as closet_routes
 from closet.wardrobe.deps import ClosetDeps
 from intake import search as intake_search
-from intake.routes import create_intake_router
+from intake.routes import IntakeDeps
+from intake.routes import install as install_intake
 from models import (
     Garment,
     GarmentImage,
@@ -76,11 +77,9 @@ def _registry(**overrides: Any):
 @asynccontextmanager
 async def client_for(factory, registry=None, *, closet=False):
     app = FastAPI()
-    app.include_router(
-        create_intake_router(factory, registry or _registry(), config=_config())
-    )
+    app.state.session_factory = factory
+    install_intake(app, IntakeDeps(registry=registry or _registry(), config=_config()))
     if closet:
-        app.state.session_factory = factory
         closet_routes.install(app, ClosetDeps())
 
     @app.middleware("http")

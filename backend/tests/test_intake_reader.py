@@ -17,7 +17,8 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from intake.budget import pacific_day
 from intake.reader import read_next, retry_reading
-from intake.routes import create_intake_router
+from intake.routes import IntakeDeps
+from intake.routes import install as install_intake
 from llm import GEMINI_MODELS, LLMError
 from models import (
     IntakeArea,
@@ -435,10 +436,12 @@ async def test_read_next_is_404_for_an_unknown_sitting(sessionmaker_for_test):
 @asynccontextmanager
 async def reader_client(factory, registry, provider):
     app = FastAPI()
-    app.include_router(
-        create_intake_router(
-            factory, registry, config=_config(), provider_factory=lambda: provider
-        )
+    app.state.session_factory = factory
+    install_intake(
+        app,
+        IntakeDeps(
+            registry=registry, config=_config(), provider_factory=lambda: provider
+        ),
     )
 
     @app.middleware("http")

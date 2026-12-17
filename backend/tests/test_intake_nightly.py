@@ -16,7 +16,8 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from intake.budget import RESERVE, pacific_day
 from intake.nightly import EXPIRE_AFTER, LAST_RUN_KEY, expire_sittings, run_nightly
-from intake.routes import create_intake_router
+from intake.routes import IntakeDeps
+from intake.routes import install as install_intake
 from llm import FREE_TIER_DAILY_REQUESTS, GEMINI_MODELS, LLMError
 from models import (
     IntakeArea,
@@ -164,13 +165,14 @@ async def _leave_calls(factory, left: int) -> None:
 async def job_client(factory, provider_factory, *, token=TOKEN, registry=None):
     app = FastAPI()
     app.state.job_token = token
-    app.include_router(
-        create_intake_router(
-            factory,
-            registry if registry is not None else _registry(),
+    app.state.session_factory = factory
+    install_intake(
+        app,
+        IntakeDeps(
+            registry=registry if registry is not None else _registry(),
             config=_config(),
             provider_factory=provider_factory,
-        )
+        ),
     )
     app.add_middleware(SessionMiddleware, secret_key="test-secret", https_only=False)
     async with AsyncClient(

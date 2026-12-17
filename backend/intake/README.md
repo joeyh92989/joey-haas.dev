@@ -211,7 +211,7 @@ and the entries read from them or typed in.
     piece is removed from the sitting instead.
   Tests run offline against fixtures recorded by
   `scripts/record_closet_fixtures.py` (`tests/fixtures/closet/`).
-- `routes.py` — `create_intake_router()`, admin only, under `/api/intake`.
+- `routes.py` — `IntakeDeps` / `install(app, deps)` and the module-level `router`, admin only, under `/api/intake`.
 - `reader.py` — `read_next()`, behind `POST /api/intake/sittings/{id}/read-next`.
   One call claims the sitting's oldest `uploaded` shelf photo in one
   statement (`state='reading'` on `FOR UPDATE SKIP LOCKED`, committed
