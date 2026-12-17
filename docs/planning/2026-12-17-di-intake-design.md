@@ -19,14 +19,14 @@ Issue #1120 status: (a) weather #1202, (b) picker needed no work, (c) recommenda
 
 ## Scope
 
-In: `backend/intake/routes.py`, `backend/intake/isbn_route.py`; callers `main.py`, `tests/test_intake_nightly.py`, `test_intake_reader.py`, `test_intake_add.py`, `test_intake_kinds.py`, `test_job_token.py` (its intake half), and any other test that builds the router; `backend/CLAUDE.md` / `core/README.md` pointers only if needed.
+In: `backend/intake/routes.py` (`isbn_route.py` unchanged); callers `main.py`, `tests/test_intake_nightly.py`, `test_intake_reader.py`, `test_intake_add.py`, `test_intake_kinds.py`, `test_job_token.py` (its intake half), and any other test that builds the router; `backend/CLAUDE.md` / `core/README.md` pointers only if needed.
 
 Out: the other routers, comics (PR f), the frontend, `intake/commit`, `intake/reader.py` and the other intake modules.
 
 ## Solution
 
 - `IntakeDeps(registry: dict, config: Config, provider_factory: Callable[[], LLMProvider] | None = None, nightly_lock: asyncio.Lock = field(default_factory=asyncio.Lock))`. Module-level `router = APIRouter(prefix="/api/intake", tags=["intake"], dependencies=[Depends(require_admin)])`; `get_deps` via `state_of(request, "intake", "intake.routes.install(app, ...)")`; `install(app, deps)` sets `app.state.intake` and includes the router.
-- Helpers become module functions taking `session` (and `deps` where they read the registry). Handlers take `Depends(get_session)` from `core.deps` and `deps: IntakeDeps = Depends(get_deps)` where they used `registry`, `config` or `provider_factory`. `fetch_seed_images`, which opened sessions from the factory itself, takes `Depends(get_session_factory)`.
+- Helpers become module functions taking `session`. Handlers take `Depends(get_session)` from `core.deps` and `deps: IntakeDeps = Depends(get_deps)` where they used `registry`, `config` or `provider_factory`. `fetch_seed_images`, which opened sessions from the factory itself, takes `Depends(get_session_factory)`.
 - `register_isbn_route(router, get_session)` stays a function taking the router and the shared `core.deps.get_session`, as the issue says; `routes.py` calls it on the module-level router at import, after the last handler, so `GET /isbn/{isbn}` keeps its place in OpenAPI path order.
 - Routes are declared in their original order.
 - Every route dependency stays: `require_admin` on the router and `get_session` where it was (the #1182 lesson). Intake is the upload and ingest path: auth on every route is unchanged, and the fingerprint's 401s prove it.
