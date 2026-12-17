@@ -13,6 +13,10 @@ const FILES = [
   'pages/AdminCatalogue.jsx',
   'pages/AdminStoreList.jsx',
   'pages/AdminItem.jsx',
+  // The edit form, runs and registry line moved out of the page (#1089).
+  'features/shelf/admin/ItemForm.jsx',
+  'features/shelf/admin/ItemPlaythroughs.jsx',
+  'features/shelf/admin/RegistryLine.jsx',
   'pages/AdminComic.jsx',
   'pages/AdminComicVolume.jsx',
   'components/BooksPanel.jsx',
