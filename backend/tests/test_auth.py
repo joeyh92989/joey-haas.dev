@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 from starlette.middleware.sessions import SessionMiddleware
 
-from auth import admin_identity, create_auth_router, is_allowed
+from auth import AuthDeps, admin_identity, install, is_allowed
 from config import Config
 from core.auth import require_admin
 
@@ -81,7 +81,7 @@ def build_client(config=BASE):
         same_site="lax",
         https_only=True,
     )
-    app.include_router(create_auth_router(config))
+    install(app, AuthDeps(config))
     return TestClient(app, base_url="https://testserver")
 
 
@@ -183,7 +183,7 @@ def build_guarded_client(config=BASE):
     app.add_middleware(
         SessionMiddleware, secret_key=config.session_secret, https_only=True
     )
-    app.include_router(create_auth_router(config))
+    install(app, AuthDeps(config))
     app.state.admin_identity = admin_identity(config)
 
     @app.get("/api/guarded", dependencies=[Depends(require_admin)])

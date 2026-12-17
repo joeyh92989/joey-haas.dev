@@ -1,13 +1,11 @@
 """Shared request plumbing: the DB session, the 409 job lock and the settings upsert.
 
 `get_session` and `get_session_factory` read the session factory `main.py` puts
-on `app.state`, for routers that take it from the request. A router still built
-as a closure over its factory uses `make_get_session(factory)` instead; the
-function it returns takes no parameters, so the OpenAPI document is the same.
+on `app.state`, for routers that take it from the request.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from typing import Any
 
 from fastapi import HTTPException, Request
@@ -40,18 +38,6 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
     """One session per request, closed when the response is done."""
     async with get_session_factory(request)() as session:
         yield session
-
-
-def make_get_session(
-    factory: async_sessionmaker[AsyncSession],
-) -> Callable[[], AsyncIterator[AsyncSession]]:
-    """A `get_session` dependency bound to `factory`, with no parameters."""
-
-    async def get_session() -> AsyncIterator[AsyncSession]:
-        async with factory() as session:
-            yield session
-
-    return get_session
 
 
 def require_lock(lock: asyncio.Lock, *, detail: str) -> None:

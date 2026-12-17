@@ -13,7 +13,6 @@ from core import clocks
 from core.deps import (
     get_session,
     get_session_factory,
-    make_get_session,
     put_setting,
     require_lock,
     state_of,
@@ -51,19 +50,6 @@ async def test_get_session_reads_the_factory_from_app_state():
         assert client.get("/probe").json() == {"is_fake": True}
     assert len(made) == 1 and made[0].closed
     assert "request" in inspect.signature(get_session_factory).parameters
-
-
-async def test_make_get_session_yields_then_closes():
-    made = FakeSession()
-    dependency = make_get_session(lambda: made)  # pyright: ignore[reportArgumentType]
-    assert inspect.isasyncgenfunction(dependency)
-    assert not inspect.signature(dependency).parameters
-    generator = dependency()
-    assert await generator.__anext__() is made
-    assert not made.closed
-    with pytest.raises(StopAsyncIteration):
-        await generator.__anext__()
-    assert made.closed
 
 
 async def test_require_lock_raises_409_with_the_detail_when_held():
