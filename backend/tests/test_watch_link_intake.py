@@ -223,3 +223,122 @@ async def test_the_item_rating_goes_to_a_title_without_one(sessionmaker_for_test
     )
     (title,) = await _titles(sessionmaker_for_test)
     assert title.rating == 7
+
+
+async def test_a_mixed_batch_links_and_reconciles_in_one_bulk(sessionmaker_for_test):
+    async with sessionmaker_for_test() as session:
+        title = WatchTitle(media_type="movie", tmdb_id=2, title="Arrival")
+        session.add(title)
+        await session.flush()
+        await wl.log_watch(session, title, D1, today=TODAY)
+        await wl.set_rating(session, title, 8)
+        await session.commit()
+        old_id = title.id
+
+    body = await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="3", rating=6),
+        _item("Arrival", external_source="tmdb", external_id="2"),
+        _item("Heat"),
+        _item("Alien", external_source="other", external_id="9"),
+        _item("Tenet", external_source="tmdb", external_id="1"),
+    )
+    ids = body["ids"]
+    titles = {t.tmdb_id: t for t in await _titles(sessionmaker_for_test)}
+    assert set(titles) == {1, 2, 3}
+    assert str(titles[3].item_id) == ids[0]
+    assert str(titles[2].item_id) == ids[1]
+    assert titles[2].id == old_id
+    assert str(titles[1].item_id) == ids[4]
+    assert titles[3].rating == 6
+    assert titles[1].rating is None
+    assert not any(t.is_public for t in titles.values())
+    async with sessionmaker_for_test() as session:
+        arrival = await session.get(Item, titles[2].item_id)
+        watch = (await session.scalars(select(Watch))).one()
+    assert arrival.rating == 8
+    assert arrival.times_completed == 1
+    assert watch.playthrough_id is not None
+
+
+async def test_titles_in_opposite_orders_both_link(sessionmaker_for_test):
+    first = await _bulk(
+        sessionmaker_for_test,
+        _item("B", external_source="tmdb", external_id="20"),
+        _item("A", external_source="tmdb", external_id="10"),
+    )
+    second = await _bulk(
+        sessionmaker_for_test,
+        _item("C", external_source="tmdb", external_id="30"),
+        _item("D", external_source="tmdb", external_id="40"),
+    )
+    by_tmdb = {t.tmdb_id: str(t.item_id) for t in await _titles(sessionmaker_for_test)}
+    assert by_tmdb == {
+        20: first["ids"][0],
+        10: first["ids"][1],
+        30: second["ids"][0],
+        40: second["ids"][1],
+    }
+
+
+async def test_a_finished_new_disc_gets_its_disc_watch(sessionmaker_for_test):
+    await _bulk(
+        sessionmaker_for_test,
+        _item(
+            "Dune",
+            external_source="tmdb",
+            external_id="438631",
+            status="finished",
+            finished_at="2026-11-02",
+        ),
+        _item("Arrival", external_source="tmdb", external_id="329865"),
+    )
+    titles = {t.tmdb_id: t for t in await _titles(sessionmaker_for_test)}
+    async with sessionmaker_for_test() as session:
+        watch = (await session.scalars(select(Watch))).one()
+    assert watch.title_id == titles[438631].id
+    assert watch.where_watched == "disc"
+    assert watch.playthrough_id is not None
+    assert titles[329865].item_id is not None
+
+
+async def test_a_title_not_created_by_this_call_never_takes_the_fast_path(
+    sessionmaker_for_test, monkeypatch
+):
+    # A title that already exists (or that a racing writer made first) is not
+    # in the insert's RETURNING, so it must go through the full `link`.
+    async with sessionmaker_for_test() as session:
+        session.add(WatchTitle(media_type="movie", tmdb_id=438631, title="Dune"))
+        await session.commit()
+    linked: list[int] = []
+    real_link = wl.link
+
+    async def spy(session, title, item, *, today=None):
+        linked.append(title.tmdb_id)
+        return await real_link(session, title, item, today=today)
+
+    monkeypatch.setattr(wl, "link", spy)
+    await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="438631"),
+        _item("Arrival", external_source="tmdb", external_id="329865"),
+    )
+    assert linked == [438631]
+    titles = {t.tmdb_id: t for t in await _titles(sessionmaker_for_test)}
+    assert titles[438631].item_id is not None
+    assert titles[329865].item_id is not None
+
+
+async def test_one_tmdb_id_under_two_external_ids_links_the_first_disc_only(
+    sessionmaker_for_test,
+):
+    body = await _bulk(
+        sessionmaker_for_test,
+        _item("Heat", external_source="tmdb", external_id="3"),
+        _item("Heat again", external_source="tmdb", external_id="03"),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    assert str(title.item_id) == body["ids"][0]
+    assert title.tmdb_id == 3
+    async with sessionmaker_for_test() as session:
+        assert len((await session.scalars(select(Item))).all()) == 2

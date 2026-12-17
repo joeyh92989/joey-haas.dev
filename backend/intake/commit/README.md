@@ -19,4 +19,4 @@ Imports run one way: `types` <- `rows` <- `comics` <- `single`, `sitting`. Impor
 Tests that patch `existing_volumes` target the module that reads it
 (`intake.commit.single` or `intake.commit.sitting`).
 
-A movie committed with a TMDB id links to its watch-log title (found or created) through `shelf.commit.commit_items` -> `watch_log.link_new_item`, which reconciles the title's rating and finished watches onto the new disc (#1065).
+A movie committed with a TMDB id links to its watch-log title (found or created) through `shelf.commit.commit_items` -> `watch_log.link_new_items`, which reconciles the title's rating and finished watches onto the new disc (#1065). The whole commit is linked in a batch: missing titles are bulk-inserted and every title locked in one ordered pass, so the extra statements stay constant in the number of films (#1230).

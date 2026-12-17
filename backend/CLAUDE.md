@@ -1042,7 +1042,7 @@ only while its item is public. Admin routes stay keyed by id.
   same way (`lock_title_row`). Two concurrent stops serialise: the second moves the first's one
   stopped row on (not a refusal, not a 500). `link` also matches a pending watch to an unlinked
   finished run of the same day (a finish counts once) and gives every other dated finished run a
-  `disc` watch.
+  `disc` watch. **A created TMDB film links in `commit_items` through `watch_log.link_new_items`** (#1065, batched in #1230): one ordered `FOR UPDATE` over the batch's titles, one bulk insert of the missing ones, and an in-memory link for a new title and an item with no finished run; any other case calls `link`. A 1,000-film commit is about 1,010 statements (was 13,000); `tests/test_bulk_link_cost.py` pins the extra. Title locks are taken in `tmdb_id` order before the (invisible, uncommitted) new items' locks.
 - **The play journal** (migration `0007`, `play_sessions`) is logged on the
   admin item page (`components/PlayJournal.jsx`, `shelf/journal_routes.py`): one
   row per day played, optional minutes, a private note. The public diary,

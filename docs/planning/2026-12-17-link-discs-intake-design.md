@@ -43,14 +43,14 @@ stay two records, and the disc's rating and watches do not reconcile.
 flowchart LR
   A[intake add / sitting / bulk] --> C[commit_items]
   C -->|insert + seed_rows| I[(items)]
-  C -->|movie + tmdb id| L[watch_log.link_new_item]
+  C -->|movie + tmdb id| L[watch_log.link_new_items]
   L -->|lock_title find or create| T[(watch_titles)]
   L -->|link: reconcile rating and watches| I
 ```
 
 ### Known limits
 
-About 8-11 extra queries per linked movie in a large bulk; batching is deferred.
+About 12 extra statements per linked movie in a large bulk (measured, #1230); batched there in `watch_log.link_new_items` (see `2026-12-17-bulk-link-batching-design.md`): about 3 extra statements per 500 films for new titles.
 
 ### Out of scope
 
@@ -63,7 +63,7 @@ None. No schema change; the tables exist (migration 0045).
 
 ## Plan
 
-1. `watch_log.link_new_item(session, item, *, today)`: returns the title or None. Guards: type is
+1. `watch_log.link_new_item(session, item, *, today)` (since replaced by the batch `link_new_items`, #1230): returns the title or None. Guards: type is
    movie, `external_source == 'tmdb'`, `external_id` is digits. `lock_title(...)`, skip if the title
    already has an `item_id`, else `link`. Does not commit.
 2. `shelf/commit.py`: call it in `commit_items` after `seed_rows` and `sync_marks`, for each created

@@ -4,10 +4,10 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-17 | [Batch watch-title linking in bulk import (#1230, epic #933)](2026-12-17-bulk-link-batching-design.md) | design | active | #1230 | #933 |
 | 2026-12-17 | [Closet cutouts: cutout storage and serving (#850)](2026-12-17-cutout-storage-design.md) | plan | active | #850 | #816 |
 | 2026-12-17 | [Closet picker: record forecast history and replay it against the re-plan threshold (#826)](2026-12-17-forecast-history-design.md) | plan | active | #826 | #539 |
 | 2026-12-17 | [Watching: link discs from intake (#1065, epic #933)](2026-12-17-link-discs-intake-design.md) | plan | active | #1065 | #933 |
-| 2026-12-17 | [Snapshot deploy race and the status privacy check (#1200, #1201, epic #366)](2026-12-17-snapshot-deploy-race-design.md) | plan | active | #1200, #1201 | #366 |
 | 2026-12-14 | [Closet: backfill and undo a past wear (#833, epic #808)](2026-12-14-closet-wore-backfill-plan.md) | plan | active | #833 | #808 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
@@ -44,6 +44,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-17 | [Snapshot deploy race and the status privacy check (#1200, #1201, epic #366)](2026-12-17-snapshot-deploy-race-design.md) | plan | done | #1200, #1201 | #366 |
 | 2026-12-16 | [CI: Install Chromium survives a 403 from the Microsoft apt source](2026-12-16-ci-apt-403-design.md) | design | done | #1172 | #366 |
 | 2026-12-15 | [3D shelf phone e2e: "no case answered a tap" (#1149)](2026-12-15-3d-tap-flake-design.md) | design | done | #1149 | #366 |
 | 2026-12-15 | [Admin pages without a trailing slash are not noindex (#1163)](2026-12-15-admin-noindex-design.md) | design | done | #1163 | #366 |
