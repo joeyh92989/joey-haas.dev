@@ -25,5 +25,10 @@ source-graph test in `scripts/check-entry-chunk.test.mjs` fails if a public page
 | `ComicSeriesForm.jsx` | The comic series form: fields, status, notes, tags and Save | `pages/AdminComic` |
 | `ComicIssuesPanel.jsx` | The Issues panel: summary line, add-issue form and hints | `pages/AdminComic` |
 | `ComicMatchPanel.jsx` | The Comic Vine match panel: linked volume, Refresh and the relink picker | `pages/AdminComic` |
+| `useAdminComicVolume.js` | `useAdminComicVolume()` (#1097): the book read and retry, the facts form, the comic titles for the choosers (`useComicTitles`), and the page's writes (`toggle` for Owned and Read, `saveFacts`, `saveCollects`, `readContents`, `moveTo`, `remove`, `onLinked`), plus the status line and error. Every write ends in `refreshItems` on the client captured while mounted, also after a lost reply. Returns what the render needs | `pages/AdminComicVolume` |
+| `VolumeFactsPanel.jsx` | The Facts panel: the label, kind, number, pages, ISBN and description form with its field errors and Save | `pages/AdminComicVolume` |
+| `VolumeMovePanel.jsx` | The Move panel: pick another title and move the book there | `pages/AdminComicVolume` |
+| `VolumeNeighbours.jsx` | The nav of the book before and the book after (`Neighbour` is private to it) | `pages/AdminComicVolume` |
+| `VolumeStatusLine.jsx` | The line under a change: what happened, the API's refusal, and Undo | `pages/AdminComicVolume`, `VolumeMovePanel` |
 
 The pages keep their own words and what they do after a write. Tests sit beside each file.
