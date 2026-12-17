@@ -157,6 +157,12 @@ export const ADMIN_KEYS = {
   closetCounts: /** @type {const} */ (['/api/closet/counts']),
   intakeCounts: /** @type {const} */ (['/api/intake/counts']),
   submissionsCount: /** @type {const} */ (['/api/submissions/count']),
+  recsDiscover: /** @type {const} */ (['/api/recommendations?kind=discover']),
+  recsRadar: /** @type {const} */ (['/api/recommendations?kind=radar']),
+  recsWatching: /** @type {const} */ (['/api/recommendations/watching']),
+  finishedGames: /** @type {const} */ ([
+    '/api/items?type=game&status=finished',
+  ]),
 }
 
 /**

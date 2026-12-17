@@ -95,6 +95,20 @@ describe('readCached', () => {
     expect(readQuery(ADMIN_KEYS.closetReview).staleTime).toBeUndefined()
   })
 
+  it.each([
+    ['recsDiscover', '/api/recommendations?kind=discover'],
+    ['recsRadar', '/api/recommendations?kind=radar'],
+    ['recsWatching', '/api/recommendations/watching'],
+    ['finishedGames', '/api/items?type=game&status=finished'],
+  ])('reads the %s key at %s with staleTime 0', async (name, path) => {
+    const fetch = stubFetch(ok([]))
+    const client = createAdminQueryClient()
+    expect(ADMIN_KEYS[name][0]).toBe(path)
+    expect(readQuery(ADMIN_KEYS[name]).staleTime).toBeUndefined()
+    await readCached(client, ADMIN_KEYS[name])
+    expect(String(fetch.mock.calls[0][0])).toBe(path)
+  })
+
   it('refetches a key with no STALE_MS entry at the default of 0', async () => {
     const fetch = stubFetch(ok([]))
     const client = createAdminQueryClient()
