@@ -32,7 +32,8 @@ from closet import domain as closet
 from closet import fitcheck_routes as closet_fitcheck_routes
 from closet import images as closet_images
 from closet.colors import colour_family
-from closet.fitcheck_routes import create_closet_fitcheck_router
+from closet.fitcheck_routes import FitcheckDeps
+from closet.fitcheck_routes import install as install_fitcheck
 from intake.seed_image import ImageFetchError, fetch_image
 from llm import LLMError
 from models import (
@@ -154,13 +155,14 @@ async def client_for(
     factory, provider=None, signed_in=True, provider_factory=None, today=None
 ):
     app = FastAPI()
-    app.include_router(
-        create_closet_fitcheck_router(
-            factory,
+    app.state.session_factory = factory
+    install_fitcheck(
+        app,
+        FitcheckDeps(
             provider_factory=provider_factory
             or (lambda: provider if provider is not None else FakeProvider()),
             **({"today": today} if today else {}),
-        )
+        ),
     )
     if signed_in:
 
@@ -188,7 +190,8 @@ async def test_signed_out_is_401(sessionmaker_for_test):
 
 async def test_no_model_is_503_before_any_network(sessionmaker_for_test, network):
     app = FastAPI()
-    app.include_router(create_closet_fitcheck_router(sessionmaker_for_test))
+    app.state.session_factory = sessionmaker_for_test
+    install_fitcheck(app, FitcheckDeps())
 
     @app.middleware("http")
     async def _sign_in(request, call_next):

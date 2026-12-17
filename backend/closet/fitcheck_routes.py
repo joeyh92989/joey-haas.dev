@@ -26,13 +26,14 @@ import dataclasses
 import logging
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import domain as closet
 from closet import images as closet_images
@@ -48,7 +49,7 @@ from closet.wardrobe.garment_out import _image_url
 from closet.wardrobe.profile_rules import load_profile, profile_out
 from core.auth import require_admin
 from core.clocks import owner_today
-from core.deps import make_get_session
+from core.deps import get_session, state_of
 from db import release_transaction
 from intake.seed_image import ImageFetchError, fetch_image
 from llm import Image, LLMError, LLMProvider
@@ -58,7 +59,7 @@ from recommendations_routes import _failure_note
 logger = logging.getLogger(__name__)
 
 NO_PHOTO = "Could not read the photo: "
-# Fit-checks running at once, per router: each holds a store fetch, a decode
+# Fit-checks running at once, per install (per app): each holds a store fetch, a decode
 # and a model call, so a third is told to wait rather than queued.
 MAX_IN_FLIGHT = 2
 # A store's photo above this declared canvas is refused from its header.
@@ -373,188 +374,200 @@ def fit_for(
     return {"occasion": occasion, "pairs": pairs, "outfits": outfits}
 
 
-def create_closet_fitcheck_router(
-    factory: async_sessionmaker[AsyncSession],
-    provider_factory: Callable[[], LLMProvider] | None = None,
-    today: Callable[[], date] = owner_today,
-) -> APIRouter:
+@dataclass
+class FitcheckDeps:
     """`provider_factory` builds the model per call (a missing key raises at
-    build, answered 503). `today` is the owner's day; tests pass their own."""
-    router = APIRouter(
-        prefix="/api/closet",
-        tags=["closet"],
-        dependencies=[Depends(require_admin)],
-    )
+    build, answered 503). `today` is the owner's day; tests pass their own.
+    `running` counts the fit-checks in flight, per install."""
 
-    get_session = make_get_session(factory)
+    provider_factory: Callable[[], LLMProvider] | None = None
+    today: Callable[[], date] = owner_today
+    running: int = 0
 
-    async def tag(provider: LLMProvider, image_url: str) -> Tagged:
-        """The photo's attributes, or why there are none (the owner's words),
-        with the small photo once the image has decoded."""
-        try:
-            data = await fetch_image(image_url)
-            async with _DECODE:
-                thumbnail = await asyncio.to_thread(
-                    make_thumbnail, data, REMOTE_MAX_PIXELS
-                )
-                small = await _shrink(thumbnail.webp, image_url)
-        except ImageFetchError as error:
-            # The guard's text may carry a status or content type: the owner
-            # gets a fixed sentence, the log the host and the original text.
-            logger.warning(
-                "closet fit-check photo fetch failed (%s): %s",
-                _host(image_url),
-                error,
-            )
-            return Tagged(None, FETCH_FAILED, None)
-        except ClosetImageError:
-            return Tagged(None, "the store's photo could not be read", None)
-        if small is None:
-            photo: str | None = None
-        elif len(small) <= FIT_PHOTO_MAX_BYTES:
-            photo = "data:image/webp;base64," + base64.b64encode(small).decode("ascii")
-        else:
-            photo = None
-            logger.info(
-                "closet fit-check photo not sent: %d bytes over %d (%s)",
-                len(small),
-                FIT_PHOTO_MAX_BYTES,
-                _host(image_url),
-            )
-        try:
-            payload = await provider.complete_json(
-                closet_tag.build_prompt(1),
-                closet_tag.TAG_SCHEMA,
-                images=[Image("image/webp", thumbnail.webp)],
-            )
-            attributes = closet_tag.validate(payload, 1)[0].attributes
-        except LLMError as error:
-            logger.warning("closet fit-check tag failed: %s", error)
-            return Tagged(None, _lower_first(_failure_note(str(error))), photo)
-        except closet_tag.TagBatchError:
-            return Tagged(None, "the model couldn’t tell what the photo shows", photo)
-        if attributes.get("warmth") is None or attributes.get("formality") is None:
-            return Tagged(
-                None, "the model couldn’t judge its warmth or formality", photo
-            )
-        return Tagged(attributes, None, photo)
 
-    running = 0
+router = APIRouter(
+    prefix="/api/closet",
+    tags=["closet"],
+    dependencies=[Depends(require_admin)],
+)
 
-    @router.post("/fit-check", response_model=FitCheckOut)
-    async def fit_check(
-        body: FitCheckIn, session: AsyncSession = Depends(get_session)
-    ) -> dict[str, Any]:
-        """Does this go with what I own? Reads the link, tags its photo and
-        answers the piece. Nothing is written."""
-        nonlocal running
-        if provider_factory is None:
-            raise HTTPException(status_code=503, detail="No model is configured")
-        try:
-            provider = provider_factory()
-        except LLMError as error:
-            raise HTTPException(
-                status_code=503, detail=_failure_note(str(error))
-            ) from error
-        if running >= MAX_IN_FLIGHT:
-            raise HTTPException(
-                status_code=429,
-                detail="A fit check is already running; try again in a moment",
-            )
-        running += 1
-        try:
-            return await check(body, session, provider)
-        finally:
-            running -= 1
 
-    async def check(
-        body: FitCheckIn, session: AsyncSession, provider: LLMProvider
-    ) -> dict[str, Any]:
-        # Nothing is read yet; releasing anyway keeps a later read above this
-        # line from being held through the network (#645).
-        await release_transaction(session)
-        resolution = await resolve(body.url)
-        product = resolution.product
-        answer: dict[str, Any] = {
-            "state": "refused",
-            "message": None,
-            "url": resolution.url,
-            "title": None,
-            "brand": None,
-            "currency": None,
-            "colours": [],
-            "colour": None,
-            "piece": None,
-            "weather": None,
-            "fits": [],
-            "overlap": None,
-            "gap": None,
-            "photo": None,
-        }
-        if product is None:
-            return {**answer, "message": _reason(resolution.message)}
-        chosen = pick_colour(product, body.colour)
-        if body.colour is not None and chosen is None:
-            raise HTTPException(
-                status_code=422, detail="That color is not one this link offers"
-            )
-        answer.update(
-            title=product.title,
-            brand=product.brand,
-            currency=product.currency,
-            colours=[colour.as_json() for colour in product.colours],
-            colour=chosen.external_id if chosen else None,
+def get_deps(request: Request) -> FitcheckDeps:
+    return state_of(request, "fitcheck", "fitcheck_routes.install(app, ...)")
+
+
+def install(app: FastAPI, deps: FitcheckDeps) -> None:
+    """Hand the router its deps and include it. Call once per app, after
+    `app.state.session_factory` is set."""
+    app.state.fitcheck = deps
+    app.include_router(router)
+
+
+async def tag(provider: LLMProvider, image_url: str) -> Tagged:
+    """The photo's attributes, or why there are none (the owner's words),
+    with the small photo once the image has decoded."""
+    try:
+        data = await fetch_image(image_url)
+        async with _DECODE:
+            thumbnail = await asyncio.to_thread(make_thumbnail, data, REMOTE_MAX_PIXELS)
+            small = await _shrink(thumbnail.webp, image_url)
+    except ImageFetchError as error:
+        # The guard's text may carry a status or content type: the owner
+        # gets a fixed sentence, the log the host and the original text.
+        logger.warning(
+            "closet fit-check photo fetch failed (%s): %s",
+            _host(image_url),
+            error,
         )
-        if chosen is None or not chosen.image_url:
-            why = (
-                "this link lists no color"
-                if chosen is None
-                else "this color has no picture"
-            )
-            return {**answer, "state": "no_photo", "message": f"{NO_PHOTO}{why}"}
-        attributes, why, photo = await tag(provider, chosen.image_url)
-        answer["photo"] = photo
-        if attributes is None:
-            return {**answer, "state": "no_photo", "message": f"{NO_PHOTO}{why}"}
-        piece = store_piece(attributes, product.title, chosen)
-        day = today()
-        profile = profile_out(await load_profile(session))
-        read = typed_read(piece)
-        occasions = occasions_for(profile["weekly_occasions"], piece)
-        found_pieces, rows, photos = await load_pieces(session, day)
-        never = await standing_never(session)
-        # Does it go with what I own: the hamper is today's noise, not a verdict.
-        pieces = [dataclasses.replace(p, in_hamper=False) for p in found_pieces]
-        fits = [
-            fit_for(piece, pieces, o, day, read, never.get(o, set()), rows, photos)
-            for o in occasions
-        ]
-        # The paid tag call already happened: a broken Gap Finder must not
-        # throw the rest of the answer away.
-        try:
-            gaps: dict[str, Any] | None = await read_gaps(
-                session, day, limit=None, profile=profile
-            )
-        except Exception as error:
-            logger.warning("closet fit-check gap read failed: %s", error)
-            # A failed statement aborts the transaction; nothing was written,
-            # so roll back rather than let the commit below raise.
-            await session.rollback()
-            gaps = None
-        await session.commit()
-        return {
-            **answer,
-            "state": "read",
-            "message": None if fits else NO_OCCASION,
-            "piece": piece_out(piece),
-            "weather": {
-                "low": read.low,
-                "high": read.high,
-                "sentence": closet.read_sentence(read, False),
-            },
-            "fits": fits,
-            "overlap": overlap_for(piece, found_pieces, rows, photos),
-            "gap": gap_for(piece, gaps) if gaps is not None else None,
-        }
+        return Tagged(None, FETCH_FAILED, None)
+    except ClosetImageError:
+        return Tagged(None, "the store's photo could not be read", None)
+    if small is None:
+        photo: str | None = None
+    elif len(small) <= FIT_PHOTO_MAX_BYTES:
+        photo = "data:image/webp;base64," + base64.b64encode(small).decode("ascii")
+    else:
+        photo = None
+        logger.info(
+            "closet fit-check photo not sent: %d bytes over %d (%s)",
+            len(small),
+            FIT_PHOTO_MAX_BYTES,
+            _host(image_url),
+        )
+    try:
+        payload = await provider.complete_json(
+            closet_tag.build_prompt(1),
+            closet_tag.TAG_SCHEMA,
+            images=[Image("image/webp", thumbnail.webp)],
+        )
+        attributes = closet_tag.validate(payload, 1)[0].attributes
+    except LLMError as error:
+        logger.warning("closet fit-check tag failed: %s", error)
+        return Tagged(None, _lower_first(_failure_note(str(error))), photo)
+    except closet_tag.TagBatchError:
+        return Tagged(None, "the model couldn’t tell what the photo shows", photo)
+    if attributes.get("warmth") is None or attributes.get("formality") is None:
+        return Tagged(None, "the model couldn’t judge its warmth or formality", photo)
+    return Tagged(attributes, None, photo)
 
-    return router
+
+@router.post("/fit-check", response_model=FitCheckOut)
+async def fit_check(
+    body: FitCheckIn,
+    session: AsyncSession = Depends(get_session),
+    deps: FitcheckDeps = Depends(get_deps),
+) -> dict[str, Any]:
+    """Does this go with what I own? Reads the link, tags its photo and
+    answers the piece. Nothing is written."""
+    if deps.provider_factory is None:
+        raise HTTPException(status_code=503, detail="No model is configured")
+    try:
+        provider = deps.provider_factory()
+    except LLMError as error:
+        raise HTTPException(
+            status_code=503, detail=_failure_note(str(error))
+        ) from error
+    if deps.running >= MAX_IN_FLIGHT:
+        raise HTTPException(
+            status_code=429,
+            detail="A fit check is already running; try again in a moment",
+        )
+    deps.running += 1
+    try:
+        return await check(body, session, provider, deps.today)
+    finally:
+        deps.running -= 1
+
+
+async def check(
+    body: FitCheckIn,
+    session: AsyncSession,
+    provider: LLMProvider,
+    today: Callable[[], date],
+) -> dict[str, Any]:
+    # Nothing is read yet; releasing anyway keeps a later read above this
+    # line from being held through the network (#645).
+    await release_transaction(session)
+    resolution = await resolve(body.url)
+    product = resolution.product
+    answer: dict[str, Any] = {
+        "state": "refused",
+        "message": None,
+        "url": resolution.url,
+        "title": None,
+        "brand": None,
+        "currency": None,
+        "colours": [],
+        "colour": None,
+        "piece": None,
+        "weather": None,
+        "fits": [],
+        "overlap": None,
+        "gap": None,
+        "photo": None,
+    }
+    if product is None:
+        return {**answer, "message": _reason(resolution.message)}
+    chosen = pick_colour(product, body.colour)
+    if body.colour is not None and chosen is None:
+        raise HTTPException(
+            status_code=422, detail="That color is not one this link offers"
+        )
+    answer.update(
+        title=product.title,
+        brand=product.brand,
+        currency=product.currency,
+        colours=[colour.as_json() for colour in product.colours],
+        colour=chosen.external_id if chosen else None,
+    )
+    if chosen is None or not chosen.image_url:
+        why = (
+            "this link lists no color"
+            if chosen is None
+            else "this color has no picture"
+        )
+        return {**answer, "state": "no_photo", "message": f"{NO_PHOTO}{why}"}
+    attributes, why, photo = await tag(provider, chosen.image_url)
+    answer["photo"] = photo
+    if attributes is None:
+        return {**answer, "state": "no_photo", "message": f"{NO_PHOTO}{why}"}
+    piece = store_piece(attributes, product.title, chosen)
+    day = today()
+    profile = profile_out(await load_profile(session))
+    read = typed_read(piece)
+    occasions = occasions_for(profile["weekly_occasions"], piece)
+    found_pieces, rows, photos = await load_pieces(session, day)
+    never = await standing_never(session)
+    # Does it go with what I own: the hamper is today's noise, not a verdict.
+    pieces = [dataclasses.replace(p, in_hamper=False) for p in found_pieces]
+    fits = [
+        fit_for(piece, pieces, o, day, read, never.get(o, set()), rows, photos)
+        for o in occasions
+    ]
+    # The paid tag call already happened: a broken Gap Finder must not
+    # throw the rest of the answer away.
+    try:
+        gaps: dict[str, Any] | None = await read_gaps(
+            session, day, limit=None, profile=profile
+        )
+    except Exception as error:
+        logger.warning("closet fit-check gap read failed: %s", error)
+        # A failed statement aborts the transaction; nothing was written,
+        # so roll back rather than let the commit below raise.
+        await session.rollback()
+        gaps = None
+    await session.commit()
+    return {
+        **answer,
+        "state": "read",
+        "message": None if fits else NO_OCCASION,
+        "piece": piece_out(piece),
+        "weather": {
+            "low": read.low,
+            "high": read.high,
+            "sentence": closet.read_sentence(read, False),
+        },
+        "fits": fits,
+        "overlap": overlap_for(piece, found_pieces, rows, photos),
+        "gap": gap_for(piece, gaps) if gaps is not None else None,
+    }

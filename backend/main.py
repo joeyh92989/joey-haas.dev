@@ -20,14 +20,14 @@ from analytics.routes import AnalyticsDeps, site_stats_router, track_router
 from analytics.routes import install as install_analytics
 from auth import admin_identity, create_auth_router
 from closet import insights_routes as closet_insights_routes
-from closet.fitcheck_routes import create_closet_fitcheck_router
-from closet.looks_routes import create_closet_looks_router
+from closet import looks_routes, trips_routes
+from closet.fitcheck_routes import FitcheckDeps
+from closet.fitcheck_routes import install as install_closet_fitcheck
 from closet.review_routes import ReviewDeps
 from closet.review_routes import install as install_closet_review
 from closet.routes import install as install_closet_wardrobe
 from closet.today.deps import TodayDeps
 from closet.today.routes import install as install_closet_today
-from closet.trips_routes import create_closet_trips_router
 from closet.wardrobe.deps import ClosetDeps
 from comics.routes import ComicsDeps
 from comics.routes import install as install_comics
@@ -248,17 +248,14 @@ install_closet_review(
 # Insights: wear, price and plan figures, read-only, no model call (#839).
 app.include_router(closet_insights_routes.router)
 # Saved looks: list, save, edit and delete (#835); no model call.
-app.include_router(create_closet_looks_router(session_factory))
+app.include_router(looks_routes.router)
 # Saved trips: CRUD, plan, swap and check (#846); no model call, writes only
 # closet_trips.
-app.include_router(create_closet_trips_router(session_factory))
+app.include_router(trips_routes.router)
 # Fit check: a product link against the closet (#842); one photo tag call per
 # check, built per call, nothing written.
-app.include_router(
-    create_closet_fitcheck_router(
-        session_factory,
-        provider_factory=lambda: build_provider(config, recorder),
-    )
+install_closet_fitcheck(
+    app, FitcheckDeps(provider_factory=lambda: build_provider(config, recorder))
 )
 app.include_router(submissions_admin.router)
 # The three unauthenticated routers. Every query in the public one filters on
