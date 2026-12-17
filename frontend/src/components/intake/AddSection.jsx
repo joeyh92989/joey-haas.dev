@@ -9,6 +9,7 @@ import { seedIntake } from '../../content/seedIntake.js'
 import { discardAsk } from '../../content/shelfDelete.js'
 import { apiFetch, errorMessage } from '../../lib/api.js'
 import { refreshGarments } from '../../lib/closetLaundry.js'
+import { refreshItems } from '../../lib/refreshItems.js'
 import {
   addPath,
   fieldPayload,
@@ -510,7 +511,8 @@ export default function AddSection({ area, onAdded, children }) {
       )
       onAdded?.()
       // A closet add lands on the garments read; the rest on the items read.
-      if (body.added) {
+      // A comic issues-only add changes an existing series, so it reads too.
+      if (body.added || issuesAdded > 0) {
         if (area === 'closet') await refreshGarments(queryClient)
         else await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
       }
@@ -528,6 +530,9 @@ export default function AddSection({ area, onAdded, children }) {
       }
     } catch {
       setDrawerError(NO_ANSWER)
+      // The reply may have been lost after the add landed: read again.
+      if (area === 'closet') await refreshGarments(queryClient)
+      else await refreshItems(queryClient)
     } finally {
       setAdding(false)
     }

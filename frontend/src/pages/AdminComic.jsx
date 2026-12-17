@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   ITEM_ATTRIBUTION,
   ITEM_RELINK,
@@ -33,6 +34,7 @@ import {
   TEXTAREA,
 } from '../components/adminDataClasses.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import { restoreSeries, setMark, toggleSkip } from '../lib/comicEdits.js'
 import { expandRanges } from '../lib/comics.js'
 import { itemPath } from '../lib/spinePaths.js'
@@ -127,6 +129,9 @@ async function detailOf(response) {
 export default function AdminComic() {
   const { id } = useParams()
   const navigate = useNavigate()
+  // Captured while mounted: a write that ends after the page is gone still
+  // marks the shared items read stale.
+  const queryClient = useQueryClient()
 
   const [item, setItem] = useState(null)
   const [form, setForm] = useState(null)
@@ -214,13 +219,18 @@ export default function AdminComic() {
   /** One tap on a cover: the mark route, then everything it changes. */
   const markIssue = useCallback(
     async (n, next, undo = {}) => {
-      const result = await setMark(id, n, next)
-      if (undo.skip) await toggleSkip(id, n)
-      if (undo.restore) await restoreSeries(id, undo.restore)
-      await reread()
-      return result
+      try {
+        const result = await setMark(id, n, next)
+        if (undo.skip) await toggleSkip(id, n)
+        if (undo.restore) await restoreSeries(id, undo.restore)
+        await reread()
+        return result
+      } finally {
+        // Whichever step failed, an earlier one may have written.
+        await refreshItems(queryClient)
+      }
     },
-    [id, reread],
+    [id, reread, queryClient],
   )
 
   /** Owns an issue by number: one Comic Vine does not list, or a series with no match. */
@@ -273,8 +283,11 @@ export default function AdminComic() {
       setItem(updated)
       setForm(toForm(updated))
       setSavedAt(Date.now())
+      await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setSaving(false)
     }
@@ -291,8 +304,11 @@ export default function AdminComic() {
         return
       }
       setItem(await response.json())
+      await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setRunBusy(false)
     }
@@ -314,8 +330,11 @@ export default function AdminComic() {
         return
       }
       await reread()
+      await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setRefreshing(false)
     }
@@ -342,6 +361,8 @@ export default function AdminComic() {
         setError('Couldn’t link that record.')
         return
       }
+      // Linked, whether or not the refresh then worked: the row changed.
+      await refreshItems(queryClient)
       if (result.step === 'refresh') {
         setItem(result.linked)
         setError(
@@ -352,6 +373,8 @@ export default function AdminComic() {
       await reread(toForm(item))
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setRelinking(false)
     }
@@ -367,8 +390,12 @@ export default function AdminComic() {
       }
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
       return
     }
+    // Before leaving: the list the page returns to must not show the series.
+    await refreshItems(queryClient)
     navigate(adminListPath('comic'))
   }
 

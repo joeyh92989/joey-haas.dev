@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { WALL_STATUS } from '../components/comicClasses.js'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import AdminPageHeader from '../components/AdminPageHeader.jsx'
@@ -27,6 +28,7 @@ import ShelfConfirm from '../components/ShelfConfirm.jsx'
 import { KIND_ORDER, volume as COPY } from '../content/adminVolume.js'
 import { spine } from '../content/spine.js'
 import { apiFetch } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import { adminListPath } from '../lib/shelf.js'
 import { volumePath } from '../lib/spinePaths.js'
 import {
@@ -141,6 +143,8 @@ export default function AdminComicVolume() {
   const { id, slug } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
+  // Captured while mounted, so a write that ends after unmount still counts.
+  const queryClient = useQueryClient()
   const ids = useId()
   const [load, setLoad] = useState('loading')
   const [tries, setTries] = useState(0)
@@ -241,9 +245,15 @@ export default function AdminComicVolume() {
     setBusy(true)
     setError(null)
     try {
-      return await run()
+      const result = await run()
+      // A book's marks and contents move what the shelf shows of its title.
+      await refreshItems(queryClient)
+      return result
     } catch (failure) {
       setError({ area, text: failure.message || COPY.status.failed })
+      // The reply may have been lost after the write: read the truth.
+      // A refusal (it has a status) changed nothing; a lost reply may have.
+      if (!failure?.status) await refreshItems(queryClient)
       return failure
     } finally {
       setBusy(false)
@@ -284,8 +294,12 @@ export default function AdminComicVolume() {
       setVolume(next)
       setFacts(toFacts(next))
       setFactsSaved(true)
+      await refreshItems(queryClient)
     } catch (failure) {
       setFactsError(failure)
+      // The reply may have been lost after the write: read the truth.
+      // A refusal (it has a status) changed nothing; a lost reply may have.
+      if (!failure?.status) await refreshItems(queryClient)
     } finally {
       setSavingFacts(false)
     }
@@ -423,7 +437,7 @@ export default function AdminComicVolume() {
             volumeId={volume.id}
             name={volume.label}
             cvId={volume.cv_id}
-            onLinked={(linked) => {
+            onLinked={async (linked) => {
               setVolume((current) => ({
                 ...current,
                 ...linked,
@@ -433,6 +447,7 @@ export default function AdminComicVolume() {
                 ...current,
                 description: linked.description ?? '',
               }))
+              await refreshItems(queryClient)
             }}
           />
         </div>

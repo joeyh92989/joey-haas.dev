@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,8 @@ import { axeViolations } from '../lib/axe.test-util.js'
 import { ACTION_ERROR, LOAD_ERROR } from '../content/status.js'
 import AdminPullList from './AdminPullList.jsx'
 import { adminCopy } from '../content/adminCopy.js'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const issue = (title, number, fields = {}) => ({
   item_id: `id-${title}`,
@@ -94,7 +96,7 @@ function Arrival() {
 }
 
 function renderPage() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/pull-list']}>
       <Routes>
         <Route path="admin/pull-list" element={<AdminPullList />} />
@@ -353,5 +355,118 @@ describe('AdminPullList', () => {
     await search()
     await screen.findByText('DC · 2024 · 12 issues')
     expect(await axeViolations(container)).toEqual([])
+  })
+})
+
+describe('AdminPullList keeps the shared items read fresh (#1082)', () => {
+  it('Got it and Skip invalidate', async () => {
+    stubApi({
+      'POST /api/comics/id-Saga/issues/73/got': () =>
+        ok({ item_id: 'id-Saga', issues_owned: '1–73' }),
+      'POST /api/comics/id-Saga/issues/74/skip': () =>
+        ok({ item_id: 'id-Saga', issues_owned: '1–72' }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Saga #73' }),
+    )
+    await screen.findByText('Got Saga #73.')
+    expect(watch.times()).toBe(1)
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Skip: Saga #74' }),
+    )
+    await screen.findByText('Skipped Saga #74.')
+    expect(watch.times()).toBe(2)
+  })
+
+  it('a lost answer reply still invalidates', async () => {
+    stubApi({
+      'POST /api/comics/id-Saga/issues/73/got': () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Saga #73' }),
+    )
+    await screen.findByRole('alert')
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a refused answer does not invalidate', async () => {
+    stubApi({
+      'POST /api/comics/id-Saga/issues/73/got': () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({ detail: 'down' }),
+      }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Saga #73' }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(0)
+  })
+
+  it('an answer landing after the page is gone still invalidates', async () => {
+    let answer
+    stubApi({
+      'POST /api/comics/id-Saga/issues/73/got': () =>
+        new Promise((resolve) => {
+          answer = () => resolve(ok({ item_id: 'id-Saga', issues_owned: '1' }))
+        }),
+    })
+    const { client, unmount } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Saga #73' }),
+    )
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    unmount()
+    answer()
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('Refresh invalidates', async () => {
+    stubApi({
+      'POST /api/comics/refresh': () =>
+        ok({ ok: true, refreshed: 1, errors: [] }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Refresh' }),
+    )
+    await screen.findByText('Refreshed 1 series.')
+    expect(watch.times()).toBe(1)
+  })
+
+  it('Follow and Want invalidate, and a refused Want does not', async () => {
+    stubApi({
+      'POST /api/comics/follow': () =>
+        ok({ item_id: 'id-new', following: true }),
+      'POST /api/comics/want': () => ({
+        ok: false,
+        status: 409,
+        json: async () => ({ detail: 'Already on your shelf' }),
+      }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await search()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Follow: Absolute Batman' }),
+    )
+    await screen.findByText('Following Absolute Batman.')
+    expect(watch.times()).toBe(1)
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Want: Absolute Batman' }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(1)
   })
 })

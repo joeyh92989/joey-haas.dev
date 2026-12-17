@@ -23,6 +23,7 @@ import { refreshGarments } from '../lib/closetLaundry.js'
 import { counted } from '../lib/analytics.js'
 import { SESSION_ENDED } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import {
   OCCASION_LABELS,
   sameOutfit,
@@ -295,6 +296,9 @@ function ClosetCard({ review, untagged, round, onFailure }) {
  * game to start; what is owned, finished this year and out this week.
  */
 function ShelfCard({ items, year, round: retryRound, onFailure }) {
+  // Captured while mounted: a write that ends after the card is gone still
+  // marks the shared items read stale.
+  const queryClient = useQueryClient()
   const [round, setRound] = useState(0)
   const [wrap, setWrap] = useState(null)
   const [logError, setLogError] = useState(false)
@@ -337,11 +341,20 @@ function ShelfCard({ items, year, round: retryRound, onFailure }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ played_on: localToday() }),
       })
-      if (!response.ok) throw new Error(`status ${response.status}`)
+      if (!response.ok) {
+        // A refusal changed nothing, so there is nothing to re-read.
+        setLogError(true)
+        setLoggingId(null)
+        return
+      }
       // Left held: the refetch brings the day back as logged.
       setRound((current) => current + 1)
+      // The card's own re-read is the round above; this is the shared items.
+      await refreshItems(queryClient)
     } catch {
       setLogError(true)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
       setLoggingId(null)
     }
   }
@@ -427,9 +440,10 @@ function ShelfCard({ items, year, round: retryRound, onFailure }) {
       <WrapUpSheet
         subject={wrap}
         onClose={() => setWrap(null)}
-        onDone={() => {
+        onDone={async () => {
           setWrap(null)
           setRound((current) => current + 1)
+          await refreshItems(queryClient)
         }}
       />
     </>
@@ -480,8 +494,8 @@ function SiteCard({ nightly, round, onFailure }) {
  * and the closet counts itself.
  */
 export default function Admin() {
-  // Opening Home re-reads both (the client's staleTime is 0), so the figures
-  // include what was changed on the other pages.
+  // Items are shared for 30 s and every writer invalidates them; the closet
+  // counts re-read on each open (staleTime 0), so the figures stay current.
   const { data: items } = useQuery({
     ...readQuery(ADMIN_KEYS.items),
     select: (body) => (Array.isArray(body) ? body : null),

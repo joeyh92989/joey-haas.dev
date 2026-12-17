@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { useItemsRead } from '../lib/useItemsRead.js'
 import { cx } from '../lib/cx.js'
 import {
   COMIC_ACTIONS,
@@ -261,8 +264,8 @@ function ComicActions({ row, onFollow, onPublish, onDelete, onRedo }) {
 export default function AdminComics() {
   const navigate = useNavigate()
   const [notice, setNotice] = useState(null)
-  const [items, setItems] = useState([])
-  const [status, setStatus] = useState('loading')
+  const { items, status, retry } = useItemsRead()
+  const queryClient = useQueryClient()
   const [error, setError] = useState(null)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshResult, setRefreshResult] = useState(null)
@@ -277,7 +280,6 @@ export default function AdminComics() {
   const [picked, setPicked] = useState(() => noTags('comic'))
   const [query, setQuery] = useState('')
   const searchField = useRef(null)
-  const loadSeq = useRef(0)
   // After a delete, focus moves to the grid rather than falling to the body
   // (the Games page does the same).
   const listRef = useRef(null)
@@ -290,38 +292,17 @@ export default function AdminComics() {
   const waiting = status === 'loading'
   const seconds = useElapsed(waiting)
 
-  const fetchItems = useCallback(async () => {
-    try {
-      const response = await apiFetch('/api/items')
-      if (response.status === 401) return { status: 'unauthorized', items: [] }
-      if (!response.ok) return { status: 'error', items: [] }
-      return { status: 'ready', items: await response.json() }
-    } catch {
-      return { status: 'error', items: [] }
-    }
-  }, [])
-
-  // Every write ends in a reload; only the newest may apply.
-  const load = useCallback(async () => {
-    const seq = ++loadSeq.current
-    const result = await fetchItems()
-    if (seq !== loadSeq.current) return
-    setItems(result.items)
-    setStatus(result.status)
-  }, [fetchItems])
-
-  // The first read goes through load() too, so a slow one can never overwrite
-  // a newer reload; leaving the page invalidates whatever is in flight.
-  useEffect(() => {
-    load()
-    const seq = loadSeq
-    return () => {
-      seq.current += 1
-    }
-  }, [load])
+  /**
+   * Reads the shelf again through the cache, on the client captured while
+   * mounted, so a write that finishes after the page is gone still
+   * invalidates. Every write ends in it.
+   */
+  function reread() {
+    return queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
+  }
 
   /**
-   * A write that reports its own failure in words and reloads on success.
+   * A write that reports its own failure in words and reads again on success.
    * Resolves true when it succeeded.
    */
   async function write(request, failure) {
@@ -333,11 +314,13 @@ export default function AdminComics() {
         setError(failure)
         return false
       }
-      // Busy until the reload lands, or a second click races it.
-      await load()
+      // Busy until the read lands, or a second click races it.
+      await reread()
       return true
     } catch {
+      // The reply may have been lost after the write: read the truth.
       setError(ACTION_ERROR)
+      await reread()
       return false
     } finally {
       setBusy(false)
@@ -359,7 +342,7 @@ export default function AdminComics() {
   /** Deletes one series (after its confirm) and says which one went. */
   async function removeSeries(row) {
     setNotice(null)
-    // Set first: the reload inside `write` is what the focus effect waits for.
+    // Set first: the read inside `write` is what the focus effect waits for.
     focusListNext.current = true
     const done = await write(
       () => apiFetch(`/api/items/${row.item_id}`, { method: 'DELETE' }),
@@ -382,9 +365,14 @@ export default function AdminComics() {
         return
       }
       const { sitting_id: sittingId } = await response.json()
+      // The series left the shelf. Leaving the page first keeps the wait
+      // short; the call still settles on the client captured here.
+      const settled = reread()
       navigate(`/admin/collection/add/${sittingId}`)
+      await settled
     } catch {
       setError(ACTION_ERROR)
+      await reread()
     }
   }
 
@@ -435,9 +423,10 @@ export default function AdminComics() {
         return
       }
       setRefreshResult(await response.json())
-      await load()
+      await reread()
     } catch {
       setError(ACTION_ERROR)
+      await reread()
     } finally {
       setRefreshing(false)
     }
@@ -531,13 +520,7 @@ export default function AdminComics() {
     return (
       <section>
         {header}
-        <LoadState
-          failed
-          onRetry={() => {
-            setStatus('loading')
-            load()
-          }}
-        />
+        <LoadState failed onRetry={retry} />
       </section>
     )
   }

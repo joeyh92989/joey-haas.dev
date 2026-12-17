@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,8 @@ import state from '../../e2e/fixtures/api/admin-volume-state.json'
 import moved from '../../e2e/fixtures/api/admin-volume-move.json'
 import linked from '../../e2e/fixtures/api/admin-volume-link.json'
 import AdminComicVolume from './AdminComicVolume.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const ID = view.item_id
 const VOL = view.id
@@ -250,7 +252,7 @@ describe('AdminComicVolume: Find contents from Metron', () => {
 })
 
 function renderPage(initial = PATH, props = {}) {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={[initial]}>
       <Routes>
         <Route
@@ -898,5 +900,203 @@ describe('AdminComicVolume: move and delete', () => {
     expect(await screen.findByText('the title page')).toBeVisible()
     expect(writes).toEqual([['DELETE', `/api/comics/volumes/${VOL}`, null]])
     expect(confirm).not.toHaveBeenCalled()
+  })
+})
+
+describe('AdminComicVolume keeps the shared items read fresh (#1082)', () => {
+  it('owned and read invalidate, and Undo does too', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    await user.click(screen.getByRole('button', { name: 'Read' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(watch.times()).toBe(2))
+  })
+
+  it('a lost mark reply still invalidates', async () => {
+    stubApi()
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        if ((options.method ?? 'GET') !== 'GET') throw new Error('offline')
+        return base(url, options)
+      }),
+    )
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    await user.click(screen.getByRole('button', { name: 'Owned' }))
+    await screen.findByRole('alert')
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a lost facts reply still invalidates', async () => {
+    stubApi()
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        if ((options.method ?? 'GET') !== 'GET') throw new Error('offline')
+        return base(url, options)
+      }),
+    )
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    const label = screen.getByLabelText('Name')
+    await user.clear(label)
+    await user.type(label, 'Saga, Deluxe Two')
+    await user.click(screen.getByRole('button', { name: 'Save facts' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a refused mark does not invalidate', async () => {
+    stubApi({
+      fail: {
+        'PATCH /api/comics/volumes': { status: 404, body: { detail: 'No' } },
+      },
+    })
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    await user.click(screen.getByRole('button', { name: 'Owned' }))
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(0)
+  })
+
+  it('a mark landing after the page is gone still invalidates', async () => {
+    const { fetch } = stubApi()
+    const base = fetch.getMockImplementation()
+    let answer
+    fetch.mockImplementation(async (url, init = {}) => {
+      if (init.method === 'PATCH') {
+        await new Promise((resolve) => {
+          answer = resolve
+        })
+      }
+      return base(url, init)
+    })
+    const user = userEvent.setup()
+    const { client, unmount } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    await user.click(screen.getByRole('button', { name: 'Read' }))
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    unmount()
+    answer()
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('saving the facts invalidates and holds the button until it is back', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    const release = watch.hold()
+    await ready()
+    const label = screen.getByLabelText('Name')
+    await user.clear(label)
+    await user.type(label, 'Saga, Deluxe Two')
+    await user.click(screen.getByRole('button', { name: 'Save facts' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.getByRole('button', { name: /Sav(e|ing)/ })).toBeDisabled()
+    release()
+    expect(await screen.findByText('Saved.')).toBeVisible()
+  })
+
+  it('reading the contents (a collects write) invalidates', async () => {
+    stubApi({
+      parse: {
+        entries_added: 1,
+        entries_replaced: 0,
+        used_model: false,
+        reason: null,
+        collects: [...view.collects, PARSED],
+      },
+    })
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    await user.click(
+      screen.getByRole('button', { name: 'Read from description' }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('accepting Metron contents (a whole-list save) invalidates', async () => {
+    stubApi({ metron: PROPOSAL })
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    await user.click(screen.getByRole('button', { name: 'Find contents' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Accept these' }),
+    )
+    await screen.findByText('Added 1 entry from Metron.')
+    expect(watch.times()).toBe(1)
+  })
+
+  it('linking to Comic Vine invalidates', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Link to Comic Vine, Saga, Book Two',
+      }),
+    )
+    await user.type(screen.getByLabelText('Search Comic Vine'), 'Saga 7')
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: /Saga #7 ·/ },
+        { timeout: 3000 },
+      ),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('moving the book invalidates', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await ready()
+    await user.selectOptions(await screen.findByLabelText('Move to'), OTHER)
+    await user.click(screen.getByRole('button', { name: 'Move book' }))
+    await screen.findByText(/Moved\./)
+    expect(watch.times()).toBe(1)
+  })
+
+  it('deleting invalidates before it goes back to the title', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    const release = watch.hold()
+    await ready()
+    await user.click(
+      screen.getByRole('button', { name: 'Delete Saga, Book Two' }),
+    )
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Delete Saga, Book Two for good',
+      }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.queryByText('the title page')).toBeNull()
+    release()
+    expect(await screen.findByText('the title page')).toBeVisible()
   })
 })
