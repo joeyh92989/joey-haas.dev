@@ -190,6 +190,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-17 | [Decompose AdminClosetToday (#1087, epic #962, #992)](2026-12-17-decompose-closet-today-design.md) | design | done | #1087 | #962 |
+| 2026-12-17 | [Decompose AdminClosetWeek (#1088, epic #962, #992)](2026-12-17-decompose-closet-week-design.md) | design | done | #1088 | #962 |
 | 2026-12-17 | [Decompose AdminCollection (#1086, epic #962, #992)](2026-12-17-decompose-collection-design.md) | design | done | #1086 | #962 |
 | 2026-12-17 | [One recommendations hook for Discover and Radar (#1083, epic #962)](2026-12-17-recs-hook-design.md) | plan | done | #1083 | #962 |
 | 2026-12-17 | [Shared shelf actions for Collection and Comics (#1084, epic #962)](2026-12-17-shelf-actions-design.md) | plan | done | #1084 | #962 |
