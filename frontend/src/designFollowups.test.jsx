@@ -72,7 +72,10 @@ describe('#598 follow-ups', () => {
   })
 
   it('sets code in the site mono face, not the browser default', () => {
-    for (const file of ['components/Stop.jsx', 'pages/AdminCatalogue.jsx']) {
+    for (const file of [
+      'components/Stop.jsx',
+      'features/shelf/admin/CatalogueSourceRow.jsx',
+    ]) {
       expect(src(file)).toContain('[font-family:var(--font-mono)]')
       expect(src(file)).not.toContain('[font-family:monospace]')
     }
