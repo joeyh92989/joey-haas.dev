@@ -51,8 +51,9 @@ keywords change. Exact file boundaries may flex so the shell lands at 200-350 li
   `pages/`) mean the shell keeps whatever needs `NotFound`.
 - `Item.test.jsx` (2,048 lines) and `shelfItemsReads.test.jsx` already pin the page's behaviour, so no new
   characterization suite; the gate is that they pass with at most import-path retargets (listed in the PR).
-- Path-keyed lists updated per `frontend/CLAUDE.md` (Feature folders), plus style-test file lists that read `Item.jsx`
-  by path.
+- Path-keyed lists (`frontend/CLAUDE.md`, Feature folders): none needed; nothing keys on `Item.jsx` or on public
+  `features/` files.
+- Opus final review: verbatim move confirmed, no Critical or Important; two Minor (README "Used by" cell, this bullet) fixed.
 - Prerender: `scripts/prerender*.mjs`, `src/lib/snapshot*` and `src/content/` are not touched and the prerender only
   writes the head of `index.html` (the body is the SPA shell), so the output cannot change; the proof is still a diff of
   the route list and head output built from fixture items, plus a before/after diff of `dist/**/*.html`.
