@@ -47,7 +47,8 @@ from public.outputs import (
     PublicTonight,
     PublicTonightCard,
 )
-from recommendations_routes import create_recommendations_router
+from recommendations_routes import RecommendationsDeps
+from recommendations_routes import install as install_recommendations
 from shelf import playthroughs as playthroughs
 from shelf.playthroughs import add_past, apply_status
 
@@ -704,10 +705,10 @@ class _NoUpcoming:
 
 async def _generate_radar(factory) -> None:
     app = FastAPI()
-    app.include_router(
-        create_recommendations_router(
-            factory, {ItemType.GAME: _NoUpcoming()}, asyncio.Lock()
-        )
+    app.state.session_factory = factory
+    app.state.catalogue_lock = asyncio.Lock()
+    install_recommendations(
+        app, RecommendationsDeps(registry={ItemType.GAME: _NoUpcoming()})
     )
 
     @app.middleware("http")

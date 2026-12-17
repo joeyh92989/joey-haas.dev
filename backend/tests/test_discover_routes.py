@@ -29,7 +29,8 @@ from models import (
     RecommendationStatus,
 )
 from physical_sources.catalogue import upsert_editions
-from recommendations_routes import create_recommendations_router
+from recommendations_routes import RecommendationsDeps
+from recommendations_routes import install as install_recommendations
 
 pytestmark = pytest.mark.asyncio
 TODAY = date.today()
@@ -71,15 +72,16 @@ async def discover_client(
     app = FastAPI()
     if with_public:
         install_public(app, factory)
-    app.include_router(
-        create_recommendations_router(
-            factory,
-            {ItemType.GAME: FakeIgdb()},
-            asyncio.Lock(),
+    app.state.session_factory = factory
+    app.state.catalogue_lock = asyncio.Lock()
+    install_recommendations(
+        app,
+        RecommendationsDeps(
+            registry={ItemType.GAME: FakeIgdb()},
             provider_factory=None
             if no_provider
             else (provider_factory or build_provider),
-        )
+        ),
     )
 
     @app.middleware("http")

@@ -8,7 +8,8 @@ import asyncio
 import pytest
 from fastapi import FastAPI
 
-from recommendations_routes import create_recommendations_router
+from recommendations_routes import RecommendationsDeps
+from recommendations_routes import install as install_recommendations
 from shelf import picker_routes as picker_routes
 from tests.no_database import NO_DATABASE
 from tests.test_recommendations_routes import _seed, radar_client
@@ -26,8 +27,9 @@ PREFIXES = ("/api/recommendations", "/api/picker")
 
 def _spec() -> dict:
     app = FastAPI()
-    app.include_router(create_recommendations_router(NO_DATABASE, {}, asyncio.Lock()))
     app.state.session_factory = NO_DATABASE
+    app.state.catalogue_lock = asyncio.Lock()
+    install_recommendations(app, RecommendationsDeps(registry={}))
     app.include_router(picker_routes.router)
     return app.openapi()
 
