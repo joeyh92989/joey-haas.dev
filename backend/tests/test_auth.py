@@ -338,6 +338,19 @@ def test_a_failed_token_exchange_is_denied_and_clears_the_session():
     assert client.get("/probe/session").json() == {"user": None}
 
 
+def test_a_rejected_sign_in_clears_an_existing_session():
+    client = with_session_probe(build_client())
+    sign_in(client)
+    assert client.get("/api/auth/me").status_code == 200
+
+    response = sign_in(client, {**VALID, "email_verified": False})
+
+    assert response.status_code == 302
+    assert response.headers["location"] == DENIED
+    assert client.get("/probe/session").json() == {"user": None}
+    assert client.get("/api/auth/me").status_code == 401
+
+
 def test_sign_in_stores_only_the_sub_and_email_in_the_session():
     client = with_session_probe(build_client())
     sign_in(client, extra_token_fields={"access_token": "SECRET"})
