@@ -4,7 +4,6 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
-| 2026-12-17 | [Backend arch: DI for the intake router (#1120, PR e of six)](2026-12-17-di-intake-design.md) | design | active | #1120 | #988 |
 | 2026-12-14 | [Closet: backfill and undo a past wear (#833, epic #808)](2026-12-14-closet-wore-backfill-plan.md) | plan | active | #833 | #808 |
 | 2026-12-10 | [Closet photo background cleanup (epic #816, spike #817)](2026-12-10-closet-cutouts-design.md) | design | planned | - | - |
 | 2026-12-10 | [Closet "Should I buy this?" fit check (epic #812, spike #813)](2026-12-10-closet-fit-check-design.md) | design | planned | - | - |
@@ -218,6 +217,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-17 | [Backend arch: DI for the intake router (#1120, PR e of six)](2026-12-17-di-intake-design.md) | design | done | #1120 | #988 |
 | 2026-12-17 | [Backend arch: DI for the physical router (#1120, PR d of six)](2026-12-17-di-physical-design.md) | design | done | #1120 | #988 |
 | 2026-12-17 | [Backend arch: DI for the recommendations router (#1120, PR c of six)](2026-12-17-di-recommendations-design.md) | design | done | #1120 | #988 |
 | 2026-12-17 | [Backend arch: DI for the weather router (#1120, PR a of six)](2026-12-17-di-weather-design.md) | design | done | #1120 | #988 |

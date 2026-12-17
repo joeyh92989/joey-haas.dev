@@ -1,10 +1,11 @@
 ---
 type: design
-status: active
+status: done
 issue: 1120
 epic: 988
 kind: refactor
 mode: auto
+pr: 1209
 ---
 
 # Backend arch: DI for the intake router (#1120, PR e of six)
