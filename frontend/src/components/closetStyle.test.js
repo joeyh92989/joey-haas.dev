@@ -13,6 +13,10 @@ import { PICK_CHIP_ROW } from './tonightClasses.js'
 const FILES = [
   'pages/AdminCloset.jsx',
   'pages/AdminClosetToday.jsx',
+  'features/closet/admin/OutfitCard.jsx',
+  'features/closet/admin/MatchSheet.jsx',
+  'features/closet/admin/AnswerControls.jsx',
+  'features/closet/admin/OutfitAlt.jsx',
   'pages/AdminClosetReview.jsx',
   'pages/AdminClosetWeek.jsx',
   'components/WeekDayRow.jsx',
