@@ -1,10 +1,11 @@
 ---
 type: design
-status: in-progress
+status: done
 issue: 1213
 epic: 961
 kind: refactor
 mode: auto
+pr: 1218
 ---
 
 # Backend arch: DI for the watch log routes (#1213, PR 2: watch_routes)
@@ -57,3 +58,7 @@ After deploy, `GET /api/watch/log` and `GET /api/watch/search?query=x` unauthent
 
 - docs/planning/2026-12-14-backend-packaging-spike-findings.md (stories 9, 11, 22)
 - docs/adr/0012-di-convention-session-factory-on-app-state-deps-only-for.md; `backend/core/README.md`
+
+## Result
+
+One conversion commit (da79ccd2). No `create_*_router` left in `watch_routes.py`. No OpenAPI renames, no monkeypatch retargets, no state scope change. Proofs on the final head (origin/main unchanged): /openapi.json, 212-route fingerprint and DDL identical; compare_metadata `[]`. Backend suite 5817 passed 13 skipped, ruff and pyright clean. Opus whole-branch review: no Critical or Important findings. Minor: `core.deps.make_get_session` has no production caller now; left for the `auth.py` PR.

@@ -165,6 +165,7 @@
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
 | 2026-12-17 | [Backend arch: DI for the closet routers (#1213, PR 1: fitcheck, trips, looks)](2026-12-17-di-closet-routers-design.md) | design | done | #1213 | #961 |
+| 2026-12-17 | [Backend arch: DI for the watch log routes (#1213, PR 2: watch_routes)](2026-12-17-di-watch-routes-design.md) | design | done | #1213 | #961 |
 | 2026-12-16 | [Backend arch: analytics package (#1118)](2026-12-16-analytics-package-design.md) | design | done | #1118 | #961 |
 | 2026-12-16 | [Backend arch: pure ASGI middleware (#1105)](2026-12-16-asgi-middleware-design.md) | design | done | #1105 | #961 |
 | 2026-12-16 | [Backend arch: lift, move and split closet/routes.py (#1114)](2026-12-16-closet-routes-split-design.md) | design | done | #1114 | #961 |
