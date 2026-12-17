@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { KIND_ORDER, books as COPY } from '../content/adminVolume.js'
 import { spine } from '../content/spine.js'
@@ -7,6 +8,7 @@ import {
   createVolume,
   listVolumes,
 } from '../lib/volumeEdits.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import CoverImage from './CoverImage.jsx'
 import LoadState from './LoadState.jsx'
 import Panel from './Panel.jsx'
@@ -92,6 +94,7 @@ function BookRow({ itemId, book }) {
  */
 export default function BooksPanel({ itemId }) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const ids = useId()
   const [state, setState] = useState({ status: 'loading', books: [] })
   const [label, setLabel] = useState('')
@@ -131,6 +134,8 @@ export default function BooksPanel({ itemId }) {
         kind,
         ...(number === '' ? {} : { line_number: Number(number) }),
       })
+      // Before leaving: the page a book is added from must read it again.
+      await refreshItems(queryClient)
       navigate(adminVolumePath(itemId, created.slug))
     } catch (failure) {
       setError(failure)

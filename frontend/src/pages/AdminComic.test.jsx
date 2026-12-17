@@ -1,11 +1,13 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axeViolations } from '../lib/axe.test-util.js'
 import books from '../../e2e/fixtures/api/admin-volumes.json'
 import AdminComic from './AdminComic.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const COMIC = {
   id: 'abc',
@@ -106,7 +108,7 @@ function stubApi({ item = COMIC, wall = WALL, fail = {} } = {}) {
 }
 
 function renderPage() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/shelf/comics/abc']}>
       <Routes>
         <Route path="/admin/shelf/comics/:id" element={<AdminComic />} />
@@ -609,5 +611,188 @@ describe('AdminComic', () => {
       await screen.findByText(new RegExp(`Comic · ${word} · Acclaim`)),
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Books' })).toBeInTheDocument()
+  })
+})
+
+describe('AdminComic keeps the shared items read fresh (#1082)', () => {
+  const CANDIDATE = {
+    external_source: 'comicvine',
+    external_id: '555',
+    title: 'Waterworld Reboot',
+    year: 2001,
+    thumbnail_url: null,
+  }
+
+  /** stubApi, with a Comic Vine candidate for the re-link picker. */
+  function stubWithCandidate(options) {
+    const { fetch, writes } = stubApi(options)
+    const base = fetch.getMockImplementation()
+    fetch.mockImplementation(async (url, init = {}) =>
+      String(url).includes('search-metadata')
+        ? { ok: true, status: 200, json: async () => [CANDIDATE] }
+        : base(url, init),
+    )
+    return { fetch, writes }
+  }
+
+  /** Holds the first request whose path matches, until the test lets it go. */
+  function holdWrite(fetch, part) {
+    const base = fetch.getMockImplementation()
+    const held = { answer: null }
+    fetch.mockImplementation(async (url, init = {}) => {
+      if ((init.method ?? 'GET') !== 'GET' && String(url).includes(part)) {
+        await new Promise((resolve) => {
+          held.answer = resolve
+        })
+      }
+      return base(url, init)
+    })
+    return held
+  }
+
+  it('a tap on a cover invalidates', async () => {
+    stubApi()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /#5, Missing/ }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a tap finishing after the page is gone still invalidates', async () => {
+    const { fetch } = stubApi()
+    const held = holdWrite(fetch, '/mark')
+    const { client, unmount } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /#5, Missing/ }),
+    )
+    await waitFor(() => expect(held.answer).toBeTypeOf('function'))
+    unmount()
+    held.answer()
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('adding an issue by number invalidates', async () => {
+    stubApi()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.type(await screen.findByLabelText('Add issue #'), '9')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a refused mark still reads again, since a step before it may have written', async () => {
+    stubApi({ fail: { '/mark': { status: 409, detail: 'held' } } })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /#5, Missing/ }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('save invalidates and holds Saving… until the read is back', async () => {
+    stubApi()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    const release = watch.hold()
+    await userEvent.type(await screen.findByLabelText('Rating'), '8')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    release()
+    expect(
+      await screen.findByRole('button', { name: 'Save changes' }),
+    ).toBeInTheDocument()
+  })
+
+  it('a refused save does not invalidate', async () => {
+    stubApi({ fail: { '/api/items/abc': { status: 500, detail: 'no' } } })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.type(await screen.findByLabelText('Rating'), '8')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(0)
+  })
+
+  it('a status move invalidates', async () => {
+    stubApi()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Status'),
+      'Reading',
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a status move finishing after the page is gone still invalidates', async () => {
+    const { fetch } = stubApi()
+    const held = holdWrite(fetch, '/status')
+    const { client, unmount } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Status'),
+      'Reading',
+    )
+    await waitFor(() => expect(held.answer).toBeTypeOf('function'))
+    unmount()
+    held.answer()
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('refreshing from Comic Vine invalidates', async () => {
+    stubApi()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Refresh from Comic Vine' }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('re-link invalidates', async () => {
+    stubWithCandidate()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.type(await screen.findByLabelText('Look up'), 'Waterworld')
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Waterworld Reboot/ }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('re-link invalidates even when the comics refresh then fails', async () => {
+    stubWithCandidate({ fail: { '/api/comics/abc/refresh': { status: 502 } } })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.type(await screen.findByLabelText('Look up'), 'Waterworld')
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Waterworld Reboot/ }),
+    )
+    await screen.findByText(/Linked, but the metadata/)
+    expect(watch.times()).toBe(1)
+  })
+
+  it('delete invalidates before it navigates away', async () => {
+    stubApi()
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    const release = watch.hold()
+    await userEvent.click(
+      await screen.findByRole('button', { name: `Delete ${COMIC.title}` }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: `Delete ${COMIC.title} for good`,
+      }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.queryByText('the comics list')).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByText('the comics list')).toBeInTheDocument()
   })
 })

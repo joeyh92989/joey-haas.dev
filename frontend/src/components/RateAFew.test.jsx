@@ -1,8 +1,10 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import RateAFew from './RateAFew.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 function game(id, fields = {}) {
   return {
@@ -45,7 +47,7 @@ describe('RateAFew', () => {
       game('backlog', { status: 'backlog' }),
       game('film', { type: 'film' }),
     ]
-    render(<RateAFew items={items} />)
+    renderWithAdminClient(<RateAFew items={items} />)
     expect(
       screen.getAllByRole('columnheader').map((cell) => cell.textContent),
     ).toEqual(['Game', 'Rating', 'Saved'])
@@ -60,7 +62,9 @@ describe('RateAFew', () => {
   it('keeps a rated game in its row with the score it saved', async () => {
     const fetchMock = stubSaves()
     const onRated = vi.fn()
-    render(<RateAFew items={[game('a'), game('b')]} onRated={onRated} />)
+    renderWithAdminClient(
+      <RateAFew items={[game('a'), game('b')]} onRated={onRated} />,
+    )
     await userEvent.click(
       within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
     )
@@ -87,7 +91,7 @@ describe('RateAFew', () => {
         json: async () => ({ detail: 'Already on your shelf' }),
       }),
     )
-    render(<RateAFew items={[game('a')]} />)
+    renderWithAdminClient(<RateAFew items={[game('a')]} />)
     await userEvent.click(
       within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
     )
@@ -106,7 +110,7 @@ describe('RateAFew', () => {
         json: async () => ({ detail: [{ msg: 'x' }] }),
       }),
     )
-    render(<RateAFew items={[game('a')]} />)
+    renderWithAdminClient(<RateAFew items={[game('a')]} />)
     await userEvent.click(
       within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
     )
@@ -117,7 +121,9 @@ describe('RateAFew', () => {
 
   it('keeps a rated row when the page reads the items again', async () => {
     stubSaves()
-    const { rerender } = render(<RateAFew items={[game('a'), game('b')]} />)
+    const { rerender } = renderWithAdminClient(
+      <RateAFew items={[game('a'), game('b')]} />,
+    )
     await userEvent.click(
       within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
     )
@@ -129,7 +135,7 @@ describe('RateAFew', () => {
 
   it('re-rates and clears a mis-tap', async () => {
     const fetchMock = stubSaves()
-    render(<RateAFew items={[game('a')]} />)
+    renderWithAdminClient(<RateAFew items={[game('a')]} />)
     await userEvent.click(
       within(stars('Game a')).getByRole('radio', { name: 'Rate 3 out of 10' }),
     )
@@ -150,7 +156,7 @@ describe('RateAFew', () => {
   it('offers the next few once every game shown is rated', async () => {
     stubSaves()
     const items = Array.from({ length: 7 }, (_, index) => game(`g${index}`))
-    render(<RateAFew items={items} />)
+    renderWithAdminClient(<RateAFew items={items} />)
     expect(screen.queryByRole('button', { name: 'Next few' })).toBeNull()
     for (let index = 0; index < 6; index += 1) {
       await userEvent.click(
@@ -176,7 +182,7 @@ describe('RateAFew', () => {
 
   it('offers no next few once every game is rated', async () => {
     stubSaves()
-    render(<RateAFew items={[game('a'), game('b')]} />)
+    renderWithAdminClient(<RateAFew items={[game('a'), game('b')]} />)
     for (const id of ['a', 'b']) {
       await userEvent.click(
         within(stars(`Game ${id}`)).getByRole('radio', {
@@ -198,7 +204,7 @@ describe('RateAFew', () => {
         : Promise.resolve({ ok: true, status: 200 }),
     )
     vi.stubGlobal('fetch', fetchMock)
-    render(<RateAFew items={[game('a'), game('b')]} />)
+    renderWithAdminClient(<RateAFew items={[game('a'), game('b')]} />)
     await userEvent.click(
       within(stars('Game a')).getByRole('radio', { name: 'Rate 7 out of 10' }),
     )
@@ -222,7 +228,7 @@ describe('RateAFew', () => {
         json: async () => ({ detail: 'Database unavailable' }),
       }),
     )
-    render(<RateAFew items={[game('a')]} />)
+    renderWithAdminClient(<RateAFew items={[game('a')]} />)
     await userEvent.click(
       within(stars('Game a')).getByRole('radio', { name: 'Rate 6 out of 10' }),
     )
@@ -233,18 +239,70 @@ describe('RateAFew', () => {
   })
 
   it('hides on Not now and stays hidden', async () => {
-    const { unmount } = render(<RateAFew items={[game('a')]} />)
+    const { unmount } = renderWithAdminClient(<RateAFew items={[game('a')]} />)
     await userEvent.click(screen.getByRole('button', { name: 'Not now' }))
     expect(screen.queryByRole('heading', { name: 'Rate a few' })).toBeNull()
     unmount()
-    render(<RateAFew items={[game('a')]} />)
+    renderWithAdminClient(<RateAFew items={[game('a')]} />)
     expect(screen.queryByRole('heading', { name: 'Rate a few' })).toBeNull()
   })
 
   it('renders nothing when every finished game is rated', () => {
-    const { container } = render(
+    const { container } = renderWithAdminClient(
       <RateAFew items={[game('a', { rating: 9 })]} />,
     )
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('RateAFew keeps the shared items read fresh (#1082)', () => {
+  it('a saved rating invalidates', async () => {
+    stubSaves()
+    const { client } = renderWithAdminClient(<RateAFew items={[game('a')]} />)
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a refused rating does not invalidate', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }),
+    )
+    const { client } = renderWithAdminClient(<RateAFew items={[game('a')]} />)
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(0)
+  })
+
+  it('a rating that lands after the table is gone still invalidates', async () => {
+    let answer
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        await new Promise((resolve) => {
+          answer = resolve
+        })
+        return { ok: true, status: 200 }
+      }),
+    )
+    const { client, unmount } = renderWithAdminClient(
+      <RateAFew items={[game('a')]} />,
+    )
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      within(stars('Game a')).getByRole('radio', { name: 'Rate 8 out of 10' }),
+    )
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    unmount()
+    answer()
+    await waitFor(() => expect(watch.times()).toBe(1))
   })
 })
