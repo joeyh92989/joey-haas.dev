@@ -14,7 +14,7 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from starlette.middleware.sessions import SessionMiddleware
 
 import weather
@@ -234,6 +234,34 @@ async def test_a_failing_snapshot_keeps_the_upsert_and_the_summary(
         raise RuntimeError("snapshot broke")
 
     monkeypatch.setattr(weather_routes, "WeatherSnapshot", boom)
+    async with client_for(sessionmaker_for_test) as client:
+        response = await client.post("/api/weather/refresh")
+    assert response.status_code == 200, response.text
+    assert response.json()["state"] == "ok"
+    async with sessionmaker_for_test() as session:
+        hours = await session.scalar(select(func.count()).select_from(WeatherHour))
+    assert hours and hours > 0
+    assert await _snapshots(sessionmaker_for_test) == []
+    stored = await _setting(sessionmaker_for_test, STATUS_KEY)
+    assert stored is not None and stored["state"] == "ok"
+
+
+async def test_a_database_error_in_the_savepoint_keeps_the_fetch(
+    sessionmaker_for_test, monkeypatch
+):
+    """A real server-side error (division by zero) after the snapshot insert
+    flushes: the savepoint rolls the snapshot back, nothing else."""
+    monkeypatch.setattr(weather_routes, "datetime", _FrozenDatetime)
+    real_delete = weather_routes.delete
+
+    class _Boom:
+        def where(self, *args):
+            return text("SELECT 1/0")
+
+    def delete(table):
+        return _Boom() if table is WeatherSnapshot else real_delete(table)
+
+    monkeypatch.setattr(weather_routes, "delete", delete)
     async with client_for(sessionmaker_for_test) as client:
         response = await client.post("/api/weather/refresh")
     assert response.status_code == 200, response.text

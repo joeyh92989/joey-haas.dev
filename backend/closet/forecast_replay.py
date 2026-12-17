@@ -6,6 +6,11 @@ Each later night is compared the way the nightly job does (`_weather_check`):
 every plan day from tomorrow on is read again and `closet.weather_moved`
 against the read the plan was made on; a moved day is a re-plan, and its
 baseline becomes the new read, so a day counts once per move.
+
+The count is an upper bound on what the job re-plans: it ignores pinned and
+worn days and days with no lead, which the job skips. It also reads each
+snapshot's own hours, not the merged `weather_hours` table or the latest
+gridpoint the job reads.
 """
 
 from collections.abc import Sequence
@@ -32,6 +37,7 @@ class NightReport:
     moved: list[tuple[date, str]] = field(default_factory=list)
     gap: bool = False  # no snapshot was recorded this night
     planning: bool = False  # the baseline night
+    outside_window: bool = False  # every plan day is tonight or past
 
 
 def hours_from_json(rows: Sequence[dict[str, Any]]) -> list[weather.Hour]:
@@ -49,7 +55,14 @@ def hours_from_json(rows: Sequence[dict[str, Any]]) -> list[weather.Hour]:
 
 
 def _night(snapshot: Snapshot) -> date:
+    if snapshot.fetched_at.tzinfo is None:
+        raise ValueError("Snapshot.fetched_at must be timezone-aware")
     return snapshot.fetched_at.astimezone(weather.DENVER_TZ).date()
+
+
+def from_night(snapshots: Sequence[Snapshot], since: date) -> list[Snapshot]:
+    """The snapshots taken on or after `since` (a Denver date)."""
+    return [s for s in snapshots if _night(s) >= since]
 
 
 def replay(
@@ -71,6 +84,10 @@ def replay(
             NightReport(previous + timedelta(days=n), gap=True)
             for n in range(1, (tonight - previous).days)
         )
+        if not any(day > tonight for day in days):
+            reports.append(NightReport(tonight, outside_window=True))
+            previous = max(previous, tonight)
+            continue
         moved: list[tuple[date, str]] = []
         for day in days:
             if day <= tonight:
@@ -86,7 +103,7 @@ def replay(
 
 
 def format_report(reports: Sequence[NightReport]) -> str:
-    """Plain text, one line per night."""
+    """Plain text, one line per snapshot night (a rerun adds a line)."""
     if not reports:
         return "no nights to report"
     lines = []
@@ -94,6 +111,8 @@ def format_report(reports: Sequence[NightReport]) -> str:
         head = f"{r.night.isoformat()} {r.night:%a}"
         if r.gap:
             lines.append(f"{head}  gap: no snapshot recorded")
+        elif r.outside_window:
+            lines.append(f"{head}  outside plan window, not compared")
         elif r.planning:
             lines.append(f"{head}  planning night (baseline)")
         else:

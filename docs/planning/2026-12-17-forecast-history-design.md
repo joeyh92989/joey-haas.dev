@@ -41,11 +41,11 @@ the forecast said on night N, so the threshold (`closet.weather_moved`) cannot b
   reads the table and prints the report). Input: snapshots ordered by `fetched_at`. For each night, build the
   Denver-day `WeatherRead`s from that night's hours (`closet.read_weather`), take the first night as the planning
   night (the baseline plan read for each day), and for each later night count the days from tomorrow on whose
-  read `weather_moved` (bike False and True both reported as given) against the stored baseline, with the same
+  read `weather_moved` (one `bike` flag, the script's `--bike`, default False) against the stored baseline, with the same
   "compare against the read the plan was made on, re-plan updates the baseline" rule the job uses. Output: re-plans
   per night, with the `why`. A test replays a built week through it.
-- Test seeds two weeks of fetches via the route to prove snapshots land, prune at 21 days, and that a forced
-  snapshot failure leaves the fetch OK.
+- Route tests insert snapshot rows directly and make one route call to prove a snapshot lands, rows prune at 21
+  days, and that a forced snapshot failure leaves the fetch OK.
 
 ## Plan
 

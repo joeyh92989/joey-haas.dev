@@ -5,15 +5,23 @@ nightly fetches. A week of fetches is built from the same fixture and drift as
 import json
 from datetime import datetime, time, timedelta
 
+import pytest
+
 import weather
 from closet import forecast_replay as replay_mod
-from closet.forecast_replay import Snapshot, format_report, hours_from_json, replay
+from closet.forecast_replay import (
+    Snapshot,
+    format_report,
+    from_night,
+    hours_from_json,
+    replay,
+)
 from tests.test_closet_weather_replay import FRONT_NIGHT, fetch
 from tests.test_closet_week_job import SATURDAY, START
 
 
 def week(front: bool, skip: frozenset[int] = frozenset()) -> list[Snapshot]:
-    """Seven nightly fetches at 02:00 Denver time, the first the planning
+    """Seven nightly fetches at 22:00 Denver time, the first the planning
     night; `skip` drops nights as a failed fetch would."""
     out = []
     for night_no in range(7):
@@ -61,9 +69,48 @@ def test_a_front_is_still_caught_after_a_gap():
     assert sum(r.replanned for r in reports) == 3
 
 
-def test_fewer_than_two_snapshots_replay_to_nothing():
+def test_fewer_than_two_snapshots_replay_to_nothing_or_the_planning_night():
     assert replay([], plan_days=7) == []
-    assert replay(week(front=False)[:1], plan_days=7)[0].replanned == 0
+    one = replay(week(front=False)[:1], plan_days=7)
+    assert len(one) == 1
+    assert one[0].planning
+
+
+def test_nights_past_the_plan_window_are_not_compared():
+    reports = replay(week(front=False), plan_days=3)
+    # Plan days are SATURDAY+1..+3; nights from +3 on have none left.
+    outside = [r.night for r in reports if r.outside_window]
+    assert outside == [SATURDAY + timedelta(days=n) for n in (3, 4, 5, 6)]
+    assert all(r.replanned == 0 for r in reports)
+    lines = format_report(reports).splitlines()
+    assert "outside plan window, not compared" in lines[3]
+    assert "re-planned 0" in lines[2]
+
+
+def test_since_starts_the_replay_at_a_real_planning_night():
+    snaps = week(front=False)
+    later = from_night(snaps, SATURDAY + timedelta(days=2))
+    assert len(later) == 5
+    reports = replay(later, plan_days=3)
+    assert reports[0].planning and reports[0].night == SATURDAY + timedelta(days=2)
+    assert not reports[1].outside_window
+
+
+def test_a_naive_fetched_at_is_rejected():
+    naive = Snapshot(datetime(2026, 11, 14, 22), [])  # noqa: DTZ001
+    with pytest.raises(ValueError, match="timezone-aware"):
+        replay([naive])
+
+
+def test_the_script_exits_1_with_fewer_than_two_snapshots(monkeypatch, capsys):
+    import scripts.replay_forecast_history as script
+
+    async def one(url):
+        return week(front=False)[:1]
+
+    monkeypatch.setattr(script, "load", one)
+    assert script.main(["--database-url", "postgresql://x/y"]) == 1
+    assert "needs at least 2" in capsys.readouterr().out.replace("\n", " ")
 
 
 def test_hours_round_trip_what_the_weather_job_stores():
@@ -87,7 +134,7 @@ def test_hours_round_trip_what_the_weather_job_stores():
     assert all(isinstance(h, weather.Hour) for h in back)
 
 
-def test_the_report_is_one_line_per_night():
+def test_the_report_is_one_line_per_snapshot_night():
     text = format_report(replay(week(front=True), plan_days=7))
     lines = text.splitlines()
     assert len(lines) == 7

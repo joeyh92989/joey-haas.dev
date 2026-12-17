@@ -879,13 +879,15 @@ directory, never on this repo.
 Replays the recorded forecast history against the closet's re-plan threshold
 (#826, story of #539). Reads `weather_snapshots` (one row per nightly weather
 fetch, the last 21 days, oldest first), treats the first as the planning night
-and prints one line per night: how many of the planned days
+and prints one line per snapshot night (a rerun on the same night adds a line): how many of the planned days
 `closet.weather_moved` would have re-planned, and why. A night with no snapshot
-prints as a gap; fewer than two snapshots prints a message and exits 1. Read
+prints as a gap; a night past the 7-day plan window prints as outside it, so
+`--since YYYY-MM-DD` starts the plan on the first snapshot at or after that
+Denver date; fewer than two snapshots prints a message and exits 1. Read
 only. The logic is the pure `closet/forecast_replay.py`.
 
 ```
-./.venv/bin/python scripts/replay_forecast_history.py [--database-url URL] [--bike]
+./.venv/bin/python scripts/replay_forecast_history.py [--database-url URL] [--bike] [--since YYYY-MM-DD]
 ```
 
 `DATABASE_URL` (or the main checkout's `.env`) is used when no URL is given.
