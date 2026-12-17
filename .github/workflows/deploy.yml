@@ -97,7 +97,8 @@ jobs:
     runs-on: ubuntu-latest
     # The API wait is at most 60 x (10 s curl + 15 s sleep) = 25 minutes, the
     # snapshot wait 60 x (15 s curl + 15 s sleep) = 30 at worst but normally
-    # 15 (a refused connection returns at once), and the smoke test (with its
+    # 15 (when the file is missing the CDN answers at once with the SPA
+    # index.html, text/html), and the smoke test (with its
     # retry) a few more, so each step's own error fires before this limit does.
     timeout-minutes: 60
     steps:
@@ -234,6 +235,9 @@ jobs:
       # API is still deploying, and fetch-snapshot.mjs ships no snapshot when its
       # fetch fails. The API is live now, so rebuild the site: its build then
       # fetches (#1200). Tip deploys only; a rollback leaves the site alone.
+      # An unset secret is a config error and fails the job. A failed hook call
+      # only warns: the API is healthy, so the snapshot wait and smoke test still
+      # run and the nightly rebuild covers the missing snapshot.
       - name: Rebuild the static site now the API is live
         if: steps.target.outputs.migrate == 'true'
         env:
@@ -244,7 +248,10 @@ jobs:
             exit 1
           fi
           echo "::add-mask::$RENDER_DEPLOY_HOOK_URL"
-          curl -fsS -m 30 -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+          if ! curl -fsS -m 30 -X POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null; then
+            echo "::warning::The static-site deploy hook failed; the snapshot may be missing until the nightly"
+            exit 0
+          fi
           echo "Static site rebuild requested."
 
       # Bounded: on timeout this warns and the smoke test reports the snapshot

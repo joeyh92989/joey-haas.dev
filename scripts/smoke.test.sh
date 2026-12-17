@@ -109,6 +109,20 @@ run_smoke clean
 expect clean "$snap_line" PASS
 expect clean "$api_line" PASS
 
+# 4. JSON with "id" as a key: the NEXT_FORBIDDEN suffix must catch it.
+echo 'application/json' >"$tmp/snap.type"
+echo '{"id":1,"count":2}' >"$tmp/snap.body"
+run_smoke idkey
+expect idkey "$snap_line" FAIL
+expect idkey "$api_line" PASS
+
+# 5. JSON where "id" appears only as a value: not a key, must pass.
+echo 'application/json' >"$tmp/snap.type"
+echo '{"label":"id","listings":1}' >"$tmp/snap.body"
+run_smoke idvalue
+expect idvalue "$snap_line" PASS
+expect idvalue "$api_line" PASS
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures assertion(s) failed"
   exit 1
