@@ -330,9 +330,10 @@ async def test_a_stray_editions_key_is_ignored_not_refused(sessionmaker_for_test
 
 
 async def test_the_edition_link_route_is_gone(sessionmaker_for_test):
-    from comics.routes import create_comics_router
+    from comics.routes import ComicsDeps, install
 
     app = FastAPI()
-    app.include_router(create_comics_router(sessionmaker_for_test, {}))
+    app.state.session_factory = sessionmaker_for_test
+    install(app, ComicsDeps(registry={}))
     paths = set(app.openapi()["paths"])
     assert not any("/editions/" in path for path in paths)

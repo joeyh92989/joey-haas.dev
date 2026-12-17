@@ -12,7 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import tags
 from comics import routes as comics_routes
-from comics.routes import create_comics_router
+from comics.routes import ComicsDeps, install
 from core.auth import JOB_ROUTES
 from intake.budget import DAILY_REQUESTS, RESERVE, pacific_day
 from llm import GEMINI_MODELS, LLMError
@@ -57,9 +57,8 @@ class StubProvider:
 @asynccontextmanager
 async def client_for(factory, provider, signed_in=True):
     app = FastAPI()
-    app.include_router(
-        create_comics_router(factory, {}, None, provider_factory=lambda: provider)
-    )
+    app.state.session_factory = factory
+    install(app, ComicsDeps(registry={}, provider_factory=lambda: provider))
     if signed_in:
 
         @app.middleware("http")
@@ -330,7 +329,8 @@ async def test_a_missing_model_is_a_200_that_says_so(sessionmaker_for_test):
         raise LLMError("GEMINI_API_KEY is not set")
 
     app = FastAPI()
-    app.include_router(create_comics_router(sessionmaker_for_test, {}, None, no_key))
+    app.state.session_factory = sessionmaker_for_test
+    install(app, ComicsDeps(registry={}, provider_factory=no_key))
 
     @app.middleware("http")
     async def _sign_in(request, call_next):
