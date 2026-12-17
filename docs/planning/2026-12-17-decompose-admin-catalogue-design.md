@@ -68,7 +68,7 @@ Test edits: `AdminCatalogue.test.jsx` import of `runState`, `showingWords`, `unm
 check lists `CatalogueSourceRow.jsx` (the `<code>` moved there). `adminCopyBaseline.json` needed no change.
 
 Beyond a pure move: imports rewritten to relative paths; lib constants and helpers gained `export`; `SourceRow`,
-`NeedsMatch`, `Disagreements` became default exports named `Catalogue*` (JSX uses renamed, keys unchanged); the state and
+`NeedsMatch`, `Disagreements` became default exports (function names kept; the shell imports them as `Catalogue*`, keys unchanged); the state and
 handlers are wrapped in `useAdminCatalogue()` with a return object (body verbatim); the shell destructures it.
 `NeedsMatchRow` and `NeedsMatch` share one file.
 
@@ -85,3 +85,5 @@ Ship notes: no migration; no backend change.
 ## Smoke check
 
 CI `e2e-admin` loads the Sources page; locally the chunk name is the same in the build log.
+
+Opus review: verbatim move confirmed line by line; no Critical or Important findings. Minors: the shell no longer exports `runState` and friends (only the test used them, retargeted); a doubled JSDoc above `showingWords` is carried over from main; function names differ from file names (cosmetic).
