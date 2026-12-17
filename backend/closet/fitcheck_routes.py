@@ -59,7 +59,7 @@ from recommendations_routes import _failure_note
 logger = logging.getLogger(__name__)
 
 NO_PHOTO = "Could not read the photo: "
-# Fit-checks running at once, per router: each holds a store fetch, a decode
+# Fit-checks running at once, per install (per app): each holds a store fetch, a decode
 # and a model call, so a third is told to wait rather than queued.
 MAX_IN_FLIGHT = 2
 # A store's photo above this declared canvas is refused from its header.

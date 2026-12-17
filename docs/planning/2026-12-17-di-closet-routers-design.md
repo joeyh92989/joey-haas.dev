@@ -1,6 +1,6 @@
 ---
 type: design
-status: in-progress
+status: done
 issue: 1213
 epic: 961
 kind: refactor
@@ -61,3 +61,7 @@ After deploy, `POST /api/closet/fit-check`, `GET /api/closet/looks` and `GET /ap
 
 - docs/planning/2026-12-14-backend-packaging-spike-findings.md (stories 9, 11, 22)
 - docs/adr/0012-di-convention-session-factory-on-app-state-deps-only-for.md; `backend/core/README.md`
+
+## Result
+
+Three modules converted, two commits (looks and trips session-only 64493726; fit-check Deps + install 6c3f3505). No `create_*_router` left in the three modules. No monkeypatch retargets, no OpenAPI key renames. Proofs on the final head (after merging origin/main e99ed929): /openapi.json bytes, 212-route fingerprint and DDL identical to origin/main; compare_metadata `[]`. Backend suite 5726 passed 13 skipped (before the frontend-only main merge), test_migrations 91 passed, ruff and pyright clean. Opus whole-branch review: no Critical or Important findings; Minor doc and comment staleness fixed.
