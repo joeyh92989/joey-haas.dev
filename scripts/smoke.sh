@@ -492,8 +492,10 @@ else
   report_fail "public next has live picks and both lanes" "got '${next_body:0:80}'"
 fi
 # What's next also carries no id, rank or Discover note (spec, S1): its
-# games are keyed by item_id. Exact-quoted, so "id" never matches "item_id".
-NEXT_FORBIDDEN="${OUTPUT_FORBIDDEN%)\"}|id|rank|model_note|ranked_by)\""
+# games are keyed by item_id. Exact-quoted and followed by a colon (a JSON
+# key, like PRIVATE_KEYS), so "id" never matches "item_id" nor an HTML
+# attribute such as <div id="root"> in a SPA fallback page.
+NEXT_FORBIDDEN="${OUTPUT_FORBIDDEN%)\"}|id|rank|model_note|ranked_by)\"[[:space:]]*:"
 if printf '%s' "$next_body" | grep -qE "$NEXT_FORBIDDEN"; then
   report_fail "public next exposes no private fields" "found a forbidden key"
 else
@@ -552,16 +554,28 @@ if printf '%s' "$status_body" | jq -e \
 else
   report_fail "public status has exactly its five keys" "got '${status_body:0:80}'"
 fi
-status_snapshot="$(curl -s -m 90 "$SITE_URL/snapshot/status.json")"
-for status_source in "API:$status_body" "snapshot:$status_snapshot"; do
-  label="${status_source%%:*}"
-  body="${status_source#*:}"
+# One pass or fail per source. A snapshot that is not JSON (the SPA fallback
+# page, when the build shipped none) is a warning and skipped, as in
+# snapshot_check, not scanned: HTML is not a body the API publishes.
+status_privacy_check() {
+  local label="$1" body="$2"
   if printf '%s' "$body" | grep -qE "$PRIVATE_KEYS|$NEXT_FORBIDDEN"; then
     report_fail "public status ($label) exposes no private fields" "found a forbidden key"
   else
     report_pass "public status ($label) exposes no private fields" "no forbidden key"
   fi
-done
+}
+status_privacy_check API "$status_body"
+status_snapshot_type="$(curl -s -o /dev/null -m 90 -w '%{content_type}' "$SITE_URL/snapshot/status.json")"
+case "$status_snapshot_type" in
+  application/json*)
+    status_privacy_check snapshot "$(curl -s -m 90 "$SITE_URL/snapshot/status.json")"
+    ;;
+  *)
+    report_warn "public status (snapshot) exposes no private fields" \
+      "snapshot not deployed (got '${status_snapshot_type:-no response}')"
+    ;;
+esac
 
 # The public site stats (/stats): both ranges, the public reductions, and
 # never the best day's referrer, which could name a host the fold hid.
