@@ -487,8 +487,8 @@ function SiteCard({ nightly, round, onFailure }) {
  * and the closet counts itself.
  */
 export default function Admin() {
-  // Opening Home re-reads both (the client's staleTime is 0), so the figures
-  // include what was changed on the other pages.
+  // Items are shared for 30 s and every writer invalidates them; the closet
+  // counts re-read on each open (staleTime 0), so the figures stay current.
   const { data: items } = useQuery({
     ...readQuery(ADMIN_KEYS.items),
     select: (body) => (Array.isArray(body) ? body : null),

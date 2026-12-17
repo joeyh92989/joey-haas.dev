@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import Admin from '../pages/Admin.jsx'
 import AdminCloset from '../pages/AdminCloset.jsx'
 import AdminJobs from '../pages/AdminJobs.jsx'
+import { ADMIN_KEYS } from '../lib/adminQueries.js'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import AdminLayout from './AdminLayout.jsx'
 
@@ -131,7 +132,7 @@ describe('AdminLayout reads per route (#1079)', () => {
           </>
         )
       }
-      renderWithAdminClient(
+      const { client } = renderWithAdminClient(
         <MemoryRouter initialEntries={['/admin']}>
           <Go />
           <Routes>
@@ -144,10 +145,11 @@ describe('AdminLayout reads per route (#1079)', () => {
         </MemoryRouter>,
       )
       await screen.findByRole('navigation', { name: 'Areas' })
+      return client
     }
     const go = (name) => fireEvent.click(screen.getByRole('button', { name }))
 
-    it('reads items and closet counts again on returning to Home', async () => {
+    it('reads closet counts again but not items on returning to Home within 30 s', async () => {
       const counts = {}
       await visit(counts)
       await waitFor(() => expect(counts['/api/items']).toBe(1))
@@ -155,19 +157,44 @@ describe('AdminLayout reads per route (#1079)', () => {
       go('go away')
       await screen.findByText('stub page')
       go('go home')
-      await waitFor(() => expect(counts['/api/items']).toBe(2))
       await waitFor(() => expect(counts['/api/closet/counts']).toBe(2))
+      expect(counts['/api/items']).toBe(1)
     })
 
-    it('reads items again on returning to Jobs', async () => {
+    it('reads items again on returning to Home after a write invalidated them', async () => {
+      const counts = {}
+      const client = await visit(counts)
+      await waitFor(() => expect(counts['/api/items']).toBe(1))
+      go('go away')
+      await screen.findByText('stub page')
+      await client.invalidateQueries({ queryKey: ADMIN_KEYS.items })
+      go('go home')
+      await waitFor(() => expect(counts['/api/items']).toBe(2))
+    })
+
+    it('does not read items again on returning to Jobs within 30 s', async () => {
       const counts = {}
       await visit(counts)
       go('go jobs')
-      await waitFor(() => expect(counts['/api/items']).toBe(2))
+      await waitFor(() => expect(counts['/api/items']).toBe(1))
       go('go away')
       await screen.findByText('stub page')
       go('go jobs')
-      await waitFor(() => expect(counts['/api/items']).toBe(3))
+      await screen.findByRole('navigation', { name: 'Areas' })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(counts['/api/items']).toBe(1)
+    })
+
+    it('reads items again on returning to Jobs after a write invalidated them', async () => {
+      const counts = {}
+      const client = await visit(counts)
+      go('go jobs')
+      await waitFor(() => expect(counts['/api/items']).toBe(1))
+      go('go away')
+      await screen.findByText('stub page')
+      await client.invalidateQueries({ queryKey: ADMIN_KEYS.items })
+      go('go jobs')
+      await waitFor(() => expect(counts['/api/items']).toBe(2))
     })
   })
 })
