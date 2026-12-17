@@ -55,6 +55,7 @@ EXPECTED_TABLES = frozenset(
         "watches",
         "wears",
         "weather_hours",
+        "weather_snapshots",
     }
 )
 

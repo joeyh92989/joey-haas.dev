@@ -24,6 +24,7 @@ The closet domain, moved out of the flat `backend/` layout (#1112, epic #961). A
 | `closet_snapshot.py` | `snapshot.py` | The week planner's data load (`load_snapshot`). |
 | `closet_tag.py` | `tag.py` | The tagging prompt and its checks. |
 | `closet_trip.py` | `trip.py` | Pure capsule solver for trip packing. Held to the purity guard. |
+| (new, #826) | `forecast_replay.py` | Pure replay of recorded forecasts against the re-plan threshold; `scripts/replay_forecast_history.py` feeds it. Held to the purity guard. |
 | `closet_week.py` | `week.py` | The week call's prompt, schema and per-day validation. |
 
 ## Rules
