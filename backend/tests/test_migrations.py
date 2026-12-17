@@ -114,6 +114,7 @@ def _diff_against_models(connection) -> list:
     before_watch_log = version is not None and version < "0045"
     before_trips = version is not None and version < "0046"
     before_snapshots = version is not None and version < "0047"
+    before_cutouts = version is not None and version < "0048"
     return [
         entry
         for entry in diff
@@ -140,6 +141,7 @@ def _diff_against_models(connection) -> list:
         and not (before_watch_log and _is_watch_log_addition(entry))
         and not (before_trips and _is_trips_addition(entry))
         and not (before_snapshots and _is_snapshots_addition(entry))
+        and not (before_cutouts and _is_cutouts_addition(entry))
     ]
 
 
@@ -147,6 +149,16 @@ LOOK_TABLES = frozenset({"looks", "look_garments"})
 
 
 WATCH_LOG_TABLES = {"watch_titles", "watches"}
+
+
+def _is_cutouts_addition(entry) -> bool:
+    """The autogenerate entries for 0048's two garment_images columns and check."""
+    if entry[0] == "add_column":
+        return entry[2] == "garment_images" and entry[3].name in {
+            "cutout",
+            "cutout_state",
+        }
+    return entry[0] == "add_constraint" and entry[1].table.name == "garment_images"
 
 
 def _is_snapshots_addition(entry) -> bool:
@@ -3794,6 +3806,79 @@ async def test_0047_cycle_adds_weather_snapshots(clean_database):
         assert (
             await connection.scalar(text("SELECT to_regclass('weather_snapshots')"))
             is None
+        )
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM information_schema.columns")
+            )
+            == columns_before
+        )
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0048: garment cutouts (#850). ------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_0048_cycle_adds_cutout_columns(clean_database):
+    assert _alembic("upgrade", "0047").returncode == 0
+    async with clean_database.begin() as connection:
+        garment_id = await connection.scalar(
+            text("INSERT INTO garments (id) VALUES (gen_random_uuid()) RETURNING id")
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO garment_images (garment_id, webp, width, height) "
+                "VALUES (:g, '\\x00'::bytea, 1, 1)"
+            ),
+            {"g": garment_id},
+        )
+        columns_before = await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        )
+    up = _alembic("upgrade", "0048")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        # Existing rows read "no cutout", with no backfill.
+        row = (
+            await connection.execute(
+                text("SELECT cutout, cutout_state FROM garment_images")
+            )
+        ).one()
+        assert (row.cutout, row.cutout_state) == (None, "none")
+        # Additive: exactly the two columns were added.
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM information_schema.columns")
+            )
+            == columns_before + 2
+        )
+        # The check refuses a state outside none/ready/rejected/off.
+        with pytest.raises(IntegrityError):
+            async with connection.begin_nested():
+                await connection.execute(
+                    text("UPDATE garment_images SET cutout_state = 'bogus'")
+                )
+        for state in ("ready", "rejected", "off", "none"):
+            await connection.execute(
+                text("UPDATE garment_images SET cutout_state = :s"), {"s": state}
+            )
+        await connection.execute(text("DELETE FROM garments"))
+    down = _alembic("downgrade", "0047")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE table_name = 'garment_images' "
+                    "AND column_name IN ('cutout', 'cutout_state')"
+                )
+            )
+            == 0
         )
         assert (
             await connection.scalar(
