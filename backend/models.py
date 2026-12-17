@@ -664,6 +664,23 @@ class WeatherHour(Base):
     fetched_at: Mapped[datetime] = _now_column()
 
 
+class WeatherSnapshot(Base):
+    """One successful forecast fetch, whole (migration 0047, #826): `hours` is
+    the list of `{starts_at, temp_f, precip_pct, wind_mph, short}` the fetch
+    returned. Written and pruned only by the weather job; read by the replay
+    of the re-plan threshold against recorded forecasts."""
+
+    __tablename__ = "weather_snapshots"
+    __table_args__ = (Index("ix_weather_snapshots_fetched_at", "fetched_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    gridpoint: Mapped[str] = mapped_column(String(40), nullable=False)
+    fetched_at: Mapped[datetime] = _now_column()
+    hours: Mapped[list] = mapped_column(JSONB, nullable=False)
+
+
 # Intake (migration 0015, docs/planning/2026-11-10-intake-design.md).
 
 

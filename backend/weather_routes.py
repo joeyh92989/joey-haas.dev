@@ -7,6 +7,13 @@ summary in `closet_settings["weather.last_run"]`, which
 `GET /api/closet/status` reads for the Jobs page. It is the only code that
 reaches NWS; the Closet's Today reads the table (`weather.hours_for_day`).
 
+Each successful fetch with hours is also recorded whole in
+`weather_snapshots` (#826), and snapshots older than `SNAPSHOT_KEEP` are
+pruned in the same run. That is best effort, in a savepoint after the upsert:
+an error is logged and rolled back to the savepoint, so the upsert, the status
+write and the commit are unaffected (a missing night shows as a gap in the
+replay).
+
 A failed fetch answers 502 and keeps the last forecast. A second call while
 one runs is a 409. Admin only, at the router.
 """
@@ -30,12 +37,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import weather
 from core.auth import require_admin
 from core.deps import get_session, put_setting, require_lock, state_of
-from models import ClosetSetting, WeatherHour
+from models import ClosetSetting, WeatherHour, WeatherSnapshot
 
 logger = logging.getLogger(__name__)
 
 STATUS_KEY = "weather.last_run"
 KEEP_PAST = timedelta(days=2)
+SNAPSHOT_KEEP = timedelta(days=21)
 
 
 class WeatherRunOut(BaseModel):
@@ -120,6 +128,31 @@ async def run(session: AsyncSession, deps: WeatherDeps) -> dict[str, Any]:
     await session.execute(
         delete(WeatherHour).where(WeatherHour.starts_at < now - KEEP_PAST)
     )
+    if hours:
+        try:
+            async with session.begin_nested():
+                session.add(
+                    WeatherSnapshot(
+                        gridpoint=gridpoint,
+                        hours=[
+                            {
+                                "starts_at": h.starts_at.isoformat(),
+                                "temp_f": h.temp_f,
+                                "precip_pct": h.precip_pct,
+                                "wind_mph": h.wind_mph,
+                                "short": h.short,
+                            }
+                            for h in hours
+                        ],
+                    )
+                )
+                await session.execute(
+                    delete(WeatherSnapshot).where(
+                        WeatherSnapshot.fetched_at < now - SNAPSHOT_KEEP
+                    )
+                )
+        except Exception:
+            logger.warning("weather: could not record the snapshot", exc_info=True)
     summary = {
         "at": now.isoformat(),
         "state": "ok" if hours else "empty",
