@@ -26,7 +26,7 @@ import {
  * (`backend/shelf/playthroughs.py`), so this never opens or closes a run.
  *
  * Split from the table so the public item page does not download the admin
- * class modules (#727); only `AdminItem` imports this file.
+ * class modules (#727); only `features/shelf/admin/ItemPlaythroughs.jsx` (the `AdminItem` page) imports this file.
  *
  * @param {object} props
  * @param {Array<object>} props.runs As `PlaythroughTable`.
