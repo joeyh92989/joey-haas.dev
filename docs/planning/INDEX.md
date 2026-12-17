@@ -197,6 +197,7 @@
 | 2026-12-17 | [Decompose AdminClosetToday (#1087, epic #962, #992)](2026-12-17-decompose-closet-today-design.md) | design | done | #1087 | #962 |
 | 2026-12-17 | [Decompose AdminClosetWeek (#1088, epic #962, #992)](2026-12-17-decompose-closet-week-design.md) | design | done | #1088 | #962 |
 | 2026-12-17 | [Decompose AdminCollection (#1086, epic #962, #992)](2026-12-17-decompose-collection-design.md) | design | done | #1086 | #962 |
+| 2026-12-17 | [Decompose PlayNext (#1095, epic #962, #992)](2026-12-17-decompose-playnext-design.md) | design | done | #1095 | #962 |
 | 2026-12-17 | [Decompose the public Item page (#1090, epic #962, #992)](2026-12-17-decompose-public-item-design.md) | design | done | #1090 | #962 |
 | 2026-12-17 | [Decompose the public Next page (#1091, epic #962, #992)](2026-12-17-decompose-public-next-design.md) | design | done | #1091 | #962 |
 | 2026-12-17 | [Decompose the public Shelf3D page (#1092, epic #962, #992)](2026-12-17-decompose-shelf3d-design.md) | design | done | #1092 | #962 |

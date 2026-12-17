@@ -55,7 +55,7 @@ describe('phone chip count keeps its space (#505)', () => {
     for (const file of [
       'components/FilterChips.jsx',
       'components/CoverWall.jsx',
-      'pages/PlayNext.jsx',
+      'features/recs/admin/PlayNextParts.jsx',
     ]) {
       expect(readFileSync(join(here, file), 'utf8'), file).toContain(
         'CHIP_COUNT',

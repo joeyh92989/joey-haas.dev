@@ -1,5 +1,6 @@
 {
   "components/AdminShell.jsx": 0,
+  "features/recs/admin/PlayNextParts.jsx": 4,
   "pages/Admin.jsx": 0,
   "pages/AdminAdd.jsx": 0,
   "pages/AdminAnalytics.jsx": 0,
