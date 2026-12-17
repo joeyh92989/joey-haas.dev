@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { useAdminShelfActions } from '../features/shelf/admin/useAdminShelfActions.js'
 import { useItemsRead } from '../lib/useItemsRead.js'
 import { cx } from '../lib/cx.js'
 import {
@@ -44,14 +43,10 @@ import { catalogueNumbers } from '../lib/catalogue.js'
 import { RunKey } from '../components/RunLanes.jsx'
 import SortControl from '../components/SortControl.jsx'
 import { publishAllDetail } from '../content/shelfPublish.js'
-import { ACTION_ERROR, WAKING } from '../content/status.js'
+import { WAKING } from '../content/status.js'
 import LoadState from '../components/LoadState.jsx'
 import { spine } from '../content/spine.js'
-import {
-  DELETE_FAILED,
-  REDO_FAILED,
-  deletedLine,
-} from '../content/shelfDelete.js'
+import { deletedLine } from '../content/shelfDelete.js'
 import { apiFetch } from '../lib/api.js'
 import {
   COMIC_SORTS,
@@ -265,11 +260,11 @@ export default function AdminComics() {
   const navigate = useNavigate()
   const [notice, setNotice] = useState(null)
   const { items, status, retry } = useItemsRead()
-  const queryClient = useQueryClient()
   const [error, setError] = useState(null)
-  const [refreshing, setRefreshing] = useState(false)
-  const [refreshResult, setRefreshResult] = useState(null)
-  const [busy, setBusy] = useState(false)
+  // Visibility, refresh, redo and delete (#1084). `busy` is shared by every
+  // write on this page; refresh has its own flag.
+  const shelf = useAdminShelfActions({ setError, setNotice, navigate })
+  const { busy, write, refreshing, refreshResult } = shelf
   const [chip, setChip] = useState(() =>
     storedPref(PREF.chip, ['all', ...ADMIN_CHIPS], 'all'),
   )
@@ -292,41 +287,6 @@ export default function AdminComics() {
   const waiting = status === 'loading'
   const seconds = useElapsed(waiting)
 
-  /**
-   * Reads the shelf again through the cache, on the client captured while
-   * mounted, so a write that finishes after the page is gone still
-   * invalidates. Every write ends in it.
-   */
-  function reread() {
-    return queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
-  }
-
-  /**
-   * A write that reports its own failure in words and reads again on success.
-   * Resolves true when it succeeded.
-   */
-  async function write(request, failure) {
-    setError(null)
-    setBusy(true)
-    try {
-      const response = await request()
-      if (!response.ok) {
-        setError(failure)
-        return false
-      }
-      // Busy until the read lands, or a second click races it.
-      await reread()
-      return true
-    } catch {
-      // The reply may have been lost after the write: read the truth.
-      setError(ACTION_ERROR)
-      await reread()
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
-
   function setPublic(row, isPublic) {
     return write(
       () =>
@@ -344,36 +304,14 @@ export default function AdminComics() {
     setNotice(null)
     // Set first: the read inside `write` is what the focus effect waits for.
     focusListNext.current = true
-    const done = await write(
-      () => apiFetch(`/api/items/${row.item_id}`, { method: 'DELETE' }),
-      DELETE_FAILED,
-    )
+    const done = await shelf.removeItemBusy(row.item_id)
     if (done) setNotice(deletedLine(row.title))
     else focusListNext.current = false
   }
 
   /** Sends a series back through Add and goes to the sitting it landed in. */
-  async function redoSeries(row) {
-    setError(null)
-    setNotice(null)
-    try {
-      const response = await apiFetch(`/api/items/${row.item_id}/redo`, {
-        method: 'POST',
-      })
-      if (!response.ok) {
-        setError(REDO_FAILED)
-        return
-      }
-      const { sitting_id: sittingId } = await response.json()
-      // The series left the shelf. Leaving the page first keeps the wait
-      // short; the call still settles on the client captured here.
-      const settled = reread()
-      navigate(`/admin/collection/add/${sittingId}`)
-      await settled
-    } catch {
-      setError(ACTION_ERROR)
-      await reread()
-    }
+  function redoSeries(row) {
+    return shelf.redoItem(row.item_id)
   }
 
   function setFollowing(row, follow) {
@@ -394,42 +332,15 @@ export default function AdminComics() {
    * Publishes or hides every comic series in one request, by id: the bulk
    * route would otherwise take every type. Publishing asks first, inline (ConfirmDelete on its button).
    */
-  async function setAllVisibility(isPublic) {
-    await write(
-      () =>
-        apiFetch('/api/items/visibility', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            is_public: isPublic,
-            ids: rows.map((row) => row.item_id),
-          }),
-        }),
-      'Couldn’t change visibility.',
+  function setAllVisibility(isPublic) {
+    return shelf.setAllVisibility(
+      rows.map((row) => row.item_id),
+      isPublic,
     )
   }
 
-  async function refreshMetadata() {
-    setError(null)
-    setRefreshResult(null)
-    setRefreshing(true)
-    try {
-      const response = await apiFetch(
-        '/api/items/refresh-metadata/bulk?type=comic',
-        { method: 'POST' },
-      )
-      if (!response.ok) {
-        setError('Couldn’t refresh comic metadata.')
-        return
-      }
-      setRefreshResult(await response.json())
-      await reread()
-    } catch {
-      setError(ACTION_ERROR)
-      await reread()
-    } finally {
-      setRefreshing(false)
-    }
+  function refreshMetadata() {
+    return shelf.refreshMetadata('comic')
   }
 
   const rows = items.filter((item) => item.type === 'comic').map(asRow)
@@ -492,7 +403,7 @@ export default function AdminComics() {
               variant="outline"
               size="sm"
               className={PHONE_TARGET}
-              disabled={refreshing}
+              disabled={refreshing !== null}
               onClick={refreshMetadata}
             >
               {refreshing
