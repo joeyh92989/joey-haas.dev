@@ -1,6 +1,7 @@
 ---
 type: plan
-status: active
+status: done
+pr: PRNUM
 issue: 1083
 epic: 962
 kind: refactor
@@ -109,8 +110,10 @@ Frontend only, no migration, no backend. Changelog: none (no user-visible change
 
 ## Measure
 
-Admin query chunk gzip (`check-entry-chunk`, guard figure): before **9,555** on origin/main
-(`adminQueries-DaWq116k.js`, 30,984 raw; budget 12,288). After: below.
+Admin query chunk gzip (`check-entry-chunk`, guard figure): **9,555** on origin/main before #1204
+(`adminQueries-DaWq116k.js`, 30,984 raw), 9,559 on main with #1204 (its recorded figure), **9,646** on this
+branch merged with main (31,217 raw; budget 12,288, 2,642 to spare): +87 B for four keys. Hook and pages
+land in the lazy admin page chunks, not the query chunk.
 Entry `index-DrhVqiXJ.js` 336,964 raw / 107,928 gzip before.
 
 ## Second opinion
@@ -119,7 +122,27 @@ Second opinion: skipped (quota weekly, resets 2026-12-21). Owed line added to th
 
 ## Result
 
-(filled in at the end)
+Reads of `GET /api/recommendations` (probe `recsReads.test.jsx`, before measured on the unmodified pages):
+
+| Case | Before | After |
+|---|---|---|
+| AdminDiscover alone | 1 | 1 |
+| AdminRadar alone | 1 | 1 |
+| Walk Discover, Radar, Discover | 3 (discover 2, radar 1) | 3 (same) |
+
+Unchanged on purpose: `staleTime` stays 0 (see Design), so each mount still reads. Pages shrank
+(Discover 391 to 271 lines, Radar 402 to 289). #1204 merged first, so its `refreshItems` after own/want
+(and on a lost reply) moved into the hook's `answer`.
+
+## Review record
+
+Opus whole-branch review: no Critical, no Important. Minors fixed (test-only): a vacuous wait, an
+overclaiming test name, import-order noise, and a new `signedIn`-flip test per page. Left as is, recorded:
+(a) the #955 gate keys on whether an action error is showing, not on its cause, so a failed reload can
+stay hidden behind a radar `digital_error` or a non-OK answer; (b) with the production retry policy a
+failing optional finished-games read delays Discover's picks by the backoff (about 3 s) where the old page
+showed them at once; (c) the `signedIn` remount resets the page's choices. Follow-up: add the
+`AdminStoreList` answer and the Jobs run-now of `radar` as invalidating writers, then a 30 s window.
 
 ## Sources
 
