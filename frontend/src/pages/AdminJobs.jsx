@@ -25,7 +25,7 @@ import { adminCopy } from '../content/adminCopy.js'
  * its last run, and the newest edits and runs. Listed under Home and Site.
  */
 export default function AdminJobs() {
-  // Re-read on every open (staleTime 0), so Recent changes is current.
+  // Shared for 30 s; every items writer invalidates it, so Recent changes is current.
   const { data: items } = useQuery({
     ...readQuery(ADMIN_KEYS.items),
     select: (body) => (Array.isArray(body) ? body : null),

@@ -162,12 +162,15 @@ export const ADMIN_KEYS = {
 /**
  * How long a key's data counts as fresh, by key path. A key is listed only
  * once every writer of it invalidates it, so a fresh read can never be older
- * than the app's own last write; the others stay at the client's 0.
+ * than the app's own last write; the others stay at the client's 0. Items
+ * (#1082) joined once the shelf pages, the item and comic pages and the
+ * other admin writers all invalidated it.
  *
  * @type {Record<string, number>}
  */
 const STALE_MS = {
   '/api/closet/garments': 30_000,
+  '/api/items': 30_000,
 }
 
 /**

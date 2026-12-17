@@ -189,6 +189,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-17 | [Shelf pages share the items read (#1082, epic #962)](2026-12-17-shelf-items-read-design.md) | plan | done | #1082 | #962 |
 | 2026-12-16 | [Admin query client (#1076, epic #962)](2026-12-16-admin-query-client-design.md) | plan | done | #1076 | #962 |
 | 2026-12-16 | [`GET /api/closet/counts` (#1078, epic #962)](2026-12-16-closet-counts-design.md) | design | done | #1078 | #962 |
 | 2026-12-16 | [Closet pages share the garments read (#1081, epic #962)](2026-12-16-closet-garments-read-design.md) | plan | done | #1081 | #962 |

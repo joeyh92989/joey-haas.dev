@@ -1,10 +1,14 @@
 import '@testing-library/jest-dom'
-import { render, screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 // Built by backend/scripts/export_intake_comic_fixtures.py from CommitOut.
 import commit from '../../../e2e/fixtures/api/intake-comic-commit.json'
 import DoneStep from './DoneStep.jsx'
+import { renderWithAdminClient } from '../../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../../testing/watchItemsInvalidation.js'
+import userEvent from '@testing-library/user-event'
+import { apiFetch, errorMessage } from '../../lib/api.js'
 
 vi.mock('../../lib/api.js', () => ({
   apiFetch: vi.fn(),
@@ -23,7 +27,7 @@ const base = {
 }
 
 function done(answer, sitting = { area: 'shelf', kind: 'comic' }) {
-  render(
+  return renderWithAdminClient(
     <MemoryRouter>
       <DoneStep
         answer={{ ...base, ...answer }}
@@ -214,5 +218,33 @@ describe('DoneStep actions (#490, #494)', () => {
       'Shoot the next box',
     )
     expect(screen.queryByText(/These are private/)).toBeNull()
+  })
+})
+
+describe('DoneStep keeps the shared items read fresh (#1082)', () => {
+  it('publishing invalidates, and a refused publish does not', async () => {
+    vi.mocked(apiFetch).mockResolvedValueOnce({ ok: false, status: 500 })
+    vi.mocked(errorMessage).mockResolvedValueOnce('No')
+    const { client } = done({ created: ['x', 'y'] })
+    const watch = watchItemsInvalidation(client)
+    const publish = screen.getByRole('button', { name: /Publish these 2/ })
+    await userEvent.click(publish)
+    await screen.findByText('No')
+    expect(watch.times()).toBe(0)
+
+    vi.mocked(apiFetch).mockResolvedValueOnce({ ok: true, status: 200 })
+    await userEvent.click(publish)
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('a lost publish reply still invalidates', async () => {
+    vi.mocked(apiFetch).mockRejectedValueOnce(new Error('offline'))
+    const { client } = done({ created: ['x', 'y'] })
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      screen.getByRole('button', { name: /Publish these 2/ }),
+    )
+    await screen.findByText('The server did not answer; try again.')
+    expect(watch.times()).toBe(1)
   })
 })

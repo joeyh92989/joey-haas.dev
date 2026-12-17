@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ADMIN_KEYS } from '../lib/adminQueries.js'
+import { useItemsRead } from '../lib/useItemsRead.js'
 import { ITEM_COVER_CELL } from '../components/adminPageClasses.js'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { SHELF_BAR_SEARCH } from '../components/shelfClasses.js'
@@ -192,7 +193,7 @@ const EMPTY_FORM = {
  * exists so that reads as slow rather than broken.
  */
 export default function AdminCollection() {
-  const [allItems, setItems] = useState([])
+  const { items: allItems, status, slow, retry } = useItemsRead()
   // The API lists every type; this page keeps the games.
   const items = useMemo(
     () => allItems.filter((item) => item.type === 'game'),
@@ -200,8 +201,6 @@ export default function AdminCollection() {
   )
   const [query, setQuery] = useState('')
   const searchField = useRef(null)
-  const [status, setStatus] = useState('loading')
-  const [slow, setSlow] = useState(false)
   // The pull list's Own… arrives with the volume to prefill (spec, section 4).
   const { state: arrival, key: arrivalKey, pathname, search } = useLocation()
   const navigate = useNavigate()
@@ -286,50 +285,14 @@ export default function AdminCollection() {
   const [notice, setNotice] = useState(null)
 
   /**
-   * Fetches the collection and returns what the UI should show.
-   *
-   * Deliberately returns rather than setting state, so the effect below can
-   * apply the result in a promise continuation. Setting state synchronously
-   * from an effect body is what react-hooks/set-state-in-effect forbids.
+   * Reads the shelf again through the cache. Every write here ends in it, and
+   * a page clears its busy flag only after it settles. It uses the client
+   * captured while mounted, so a write that finishes after the page is gone
+   * still invalidates.
    */
-  const fetchItems = useCallback(async () => {
-    try {
-      const response = await apiFetch('/api/items')
-      if (response.status === 401) return { status: 'unauthorized', items: [] }
-      if (!response.ok) return { status: 'error', items: [] }
-      return { status: 'ready', items: await response.json() }
-    } catch {
-      return { status: 'error', items: [] }
-    }
-  }, [])
-
-  // Every save ends in a reload, and two quick saves overlap: only the
-  // newest reload may apply, or an older list overwrites a newer one.
-  const loadSeq = useRef(0)
-
-  const load = useCallback(async () => {
-    const seq = ++loadSeq.current
-    const result = await fetchItems()
-    if (seq !== loadSeq.current) return
-    setItems(result.items)
-    setStatus(result.status)
-  }, [fetchItems])
-
-  useEffect(() => {
-    // Both the API and the database sleep when idle, so a first load can wake
-    // two services. Without this the page looks broken rather than slow.
-    const timer = setTimeout(() => setSlow(true), 3000)
-    const seq = loadSeq
-
-    // The mount read goes through load(), so a newer reload outranks it, and
-    // leaving the page invalidates whatever is still in flight.
-    load().finally(() => clearTimeout(timer))
-
-    return () => {
-      clearTimeout(timer)
-      seq.current += 1
-    }
-  }, [load])
+  function reread() {
+    return queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
+  }
 
   /**
    * Fills the form from a picked candidate, leaving the title editable.
@@ -414,10 +377,11 @@ export default function AdminCollection() {
       if (body.type === 'comic') setSavedComic(body.title)
       else setSavedItem({ title: body.title, id: created?.id ?? null })
       // Saving stays on until the shelf has the new row.
-      await load()
-      await queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.items })
+      await reread()
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await reread()
     } finally {
       setSaving(false)
     }
@@ -449,10 +413,10 @@ export default function AdminCollection() {
         return
       }
     } catch {
+      // The reply may have been lost after the write: read the truth.
       setError(ACTION_ERROR)
-      return
     }
-    await load()
+    await reread()
   }
 
   /**
@@ -480,10 +444,10 @@ export default function AdminCollection() {
         return
       }
     } catch {
+      // The reply may have been lost after the write: read the truth.
       setError(ACTION_ERROR)
-      return
     }
-    await load()
+    await reread()
   }
 
   /**
@@ -503,11 +467,11 @@ export default function AdminCollection() {
     })
   }
 
-  /** The sheet saved: the shelf reloads; a failed rating is said. */
+  /** The sheet saved: the shelf reads again; a failed rating is said. */
   async function wrapDone({ ratingFailed }) {
     setWrap(null)
     if (ratingFailed) setError(spine.next.tonight.sheet.ratingFailed)
-    await load()
+    await reread()
   }
 
   async function updateStatus(item, nextStatus) {
@@ -532,10 +496,10 @@ export default function AdminCollection() {
         return
       }
     } catch {
+      // The reply may have been lost after the write: read the truth.
       setError(ACTION_ERROR)
-      return
     }
-    await load()
+    await reread()
   }
 
   /**
@@ -594,9 +558,11 @@ export default function AdminCollection() {
         setError('Couldn’t change visibility.')
         return
       }
-      await load()
+      await reread()
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write landed: read again.
+      await reread()
     } finally {
       setBulkBusy(false)
     }
@@ -649,9 +615,11 @@ export default function AdminCollection() {
       setSelected(new Set())
       setBulkPlatform('')
       setBulkFormat('')
-      await load()
+      await reread()
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write landed: read again.
+      await reread()
     } finally {
       setBulkBusy(false)
     }
@@ -677,9 +645,11 @@ export default function AdminCollection() {
         return
       }
       setRefreshResult(await response.json())
-      await load()
+      await reread()
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write landed: read again.
+      await reread()
     } finally {
       setRefreshing(null)
     }
@@ -699,6 +669,7 @@ export default function AdminCollection() {
       }
     } catch {
       setError(ACTION_ERROR)
+      await reread()
       return
     }
     setSelected((current) => {
@@ -711,7 +682,7 @@ export default function AdminCollection() {
     // The row is gone, and so is the button that had focus: park it on the
     // list once the new rows are drawn.
     focusListNext.current = true
-    await load()
+    await reread()
   }
 
   /**
@@ -735,6 +706,7 @@ export default function AdminCollection() {
       setNotice(deletedManyLine(deleted))
     } catch {
       setError(ACTION_ERROR)
+      await reread()
       return
     }
     // The selection clears on success and stays on failure, like bulk set.
@@ -744,7 +716,7 @@ export default function AdminCollection() {
       return next
     })
     focusListNext.current = true
-    await load()
+    await reread()
   }
 
   /**
@@ -763,9 +735,14 @@ export default function AdminCollection() {
         return
       }
       const { sitting_id: sittingId } = await response.json()
+      // The row left the shelf. Leaving the page first keeps the wait short;
+      // the call still settles on the client captured here.
+      const settled = reread()
       navigate(`/admin/collection/add/${sittingId}`)
+      await settled
     } catch {
       setError(ACTION_ERROR)
+      await reread()
     }
   }
 
@@ -1087,13 +1064,7 @@ export default function AdminCollection() {
     return (
       <section>
         {header}
-        <LoadState
-          failed
-          onRetry={() => {
-            setStatus('loading')
-            load()
-          }}
-        />
+        <LoadState failed onRetry={retry} />
       </section>
     )
   }
@@ -1134,7 +1105,7 @@ export default function AdminCollection() {
         </p>
       )}
 
-      <AddSection area="shelf" onAdded={load}>
+      <AddSection area="shelf">
         <WrapUpSheet
           subject={wrap}
           onClose={() => setWrap(null)}

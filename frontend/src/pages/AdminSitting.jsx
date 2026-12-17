@@ -12,6 +12,7 @@ import { adminCopy } from '../content/adminCopy.js'
 import { LOAD_ERROR } from '../content/status.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
 import { refreshGarments } from '../lib/closetLaundry.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import { useReadNext } from '../lib/useReadNext.js'
 import {
   addPath,
@@ -205,9 +206,14 @@ function AdminSitting() {
       void queryClient.invalidateQueries({ queryKey: ADMIN_KEYS.intakeCounts })
       // A closet sitting writes garments: the cached list is read again.
       if (area === 'closet') await refreshGarments(queryClient)
+      // Any other sitting writes shelf items (a comic sitting, its titles).
+      else await refreshItems(queryClient)
       goTo('done')
     } catch {
       setCommitError('The server did not answer; try again.')
+      // The reply may have been lost after the commit landed: read again.
+      if (area === 'closet') await refreshGarments(queryClient)
+      else await refreshItems(queryClient)
     } finally {
       setCommitting(false)
     }

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +10,8 @@ import AdminCatalogue, {
   unmatchedWords,
 } from './AdminCatalogue.jsx'
 import { adminCopy } from '../content/adminCopy.js'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const copy = adminCopy.catalogue
 
@@ -110,7 +112,7 @@ function json(body, status = 200) {
 }
 
 function renderPage({ signedIn = true } = {}) {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/admin/catalogue']}>
       <Routes>
         <Route element={<Outlet context={{ signedIn }} />}>
@@ -717,5 +719,104 @@ describe('showingWords', () => {
 
   it('keeps the short sentence with no platform-less keys', () => {
     expect(showingWords(50, 60, 0)).toBe('Showing 50 of 60.')
+  })
+})
+
+describe('AdminCatalogue keeps the shared items read fresh (#1082)', () => {
+  it('a press invalidates and keeps its running words until the read is back', async () => {
+    stubApi({
+      'POST /api/physical/refresh': () =>
+        json({ runs: [], unresolved_remaining: 7 }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    const release = watch.hold()
+    await screen.findByRole('table', { name: copy.sources })
+    await userEvent.click(
+      screen.getByRole('button', { name: copy.refreshStores }),
+    )
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.getByText('Refreshing stores…')).toBeInTheDocument()
+    release()
+    expect(await screen.findByText('7 left to resolve')).toBeInTheDocument()
+  })
+
+  it('a press finishing after the page is gone still invalidates', async () => {
+    let answer
+    stubApi({
+      'POST /api/physical/refresh': () =>
+        new Promise((resolve) => {
+          answer = () => resolve(json({ runs: [], unresolved_remaining: 0 }))
+        }),
+    })
+    const { client, unmount } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await screen.findByRole('table', { name: copy.sources })
+    await userEvent.click(
+      screen.getByRole('button', { name: copy.refreshStores }),
+    )
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    unmount()
+    answer()
+    await waitFor(() => expect(watch.times()).toBe(1))
+  })
+
+  it('Resolve invalidates once the loop ends', async () => {
+    const left = [100, 0]
+    stubApi({
+      'POST /api/physical/resolve': () =>
+        json({
+          resolved: 100,
+          pending: 0,
+          games_fetched: 50,
+          unresolved_remaining: left.shift(),
+          errors: [],
+        }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: copy.resolve }),
+    )
+    await screen.findByText('Everything is resolved')
+    expect(watch.times()).toBe(1)
+  })
+
+  it('a lost match reply still invalidates', async () => {
+    stubApi({
+      'GET /api/physical/needs-match': () => json(NEEDS),
+      'POST /api/physical/matches': () => {
+        throw new Error('offline')
+      },
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Link Star Fox Zero (2016)' }),
+    )
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(1)
+  })
+
+  it('a decided match invalidates, and a refused one does not', async () => {
+    let refuse = true
+    stubApi({
+      'GET /api/physical/needs-match': () => json(NEEDS),
+      'POST /api/physical/matches': () =>
+        refuse
+          ? json({ detail: 'No' }, 500)
+          : json({ action: 'linked', moved: 0 }),
+    })
+    const { client } = renderPage()
+    const watch = watchItemsInvalidation(client)
+    const link = await screen.findByRole('button', {
+      name: 'Link Star Fox Zero (2016)',
+    })
+    await userEvent.click(link)
+    await screen.findByRole('alert')
+    expect(watch.times()).toBe(0)
+    refuse = false
+    await userEvent.click(link)
+    await waitFor(() => expect(watch.times()).toBe(1))
   })
 })

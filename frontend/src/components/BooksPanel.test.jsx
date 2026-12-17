@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,8 @@ import { axeViolations } from '../lib/axe.test-util.js'
 import rows from '../../e2e/fixtures/api/admin-volumes.json'
 import created from '../../e2e/fixtures/api/admin-volume.json'
 import BooksPanel from './BooksPanel.jsx'
+import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
+import { watchItemsInvalidation } from '../testing/watchItemsInvalidation.js'
 
 const ID = created.item_id
 
@@ -43,7 +45,7 @@ function stubApi({
 }
 
 function renderPanel() {
-  return render(
+  return renderWithAdminClient(
     <MemoryRouter initialEntries={['/start']}>
       <Routes>
         <Route path="/start" element={<BooksPanel itemId={ID} />} />
@@ -157,5 +159,53 @@ describe('BooksPanel', () => {
     await waitFor(async () =>
       expect(await axeViolations(container)).toEqual([]),
     )
+  })
+})
+
+describe('BooksPanel keeps the shared items read fresh (#1082)', () => {
+  it('adding a book invalidates before it opens the book’s page', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    const { client } = renderPanel()
+    const watch = watchItemsInvalidation(client)
+    const release = watch.hold()
+    await screen.findByRole('heading', { name: 'Books' })
+    await user.type(screen.getByLabelText('Name'), 'Deluxe One')
+    await user.click(screen.getByRole('button', { name: 'Add book' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.queryByText('the new book page')).toBeNull()
+    release()
+    expect(await screen.findByText('the new book page')).toBeVisible()
+  })
+
+  it('a lost add reply still invalidates, and stays on the page', async () => {
+    stubApi()
+    const base = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        if ((options.method ?? 'GET') !== 'GET') throw new Error('offline')
+        return base(url, options)
+      }),
+    )
+    const user = userEvent.setup()
+    const { client } = renderPanel()
+    const watch = watchItemsInvalidation(client)
+    await screen.findByRole('heading', { name: 'Books' })
+    await user.type(screen.getByLabelText('Name'), 'Deluxe One')
+    await user.click(screen.getByRole('button', { name: 'Add book' }))
+    await waitFor(() => expect(watch.times()).toBe(1))
+    expect(screen.queryByText('the new book page')).toBeNull()
+  })
+
+  it('a refused add does not invalidate', async () => {
+    stubApi({ createStatus: 422 })
+    const user = userEvent.setup()
+    const { client } = renderPanel()
+    const watch = watchItemsInvalidation(client)
+    await screen.findByRole('heading', { name: 'Books' })
+    await user.click(screen.getByRole('button', { name: 'Add book' }))
+    await screen.findByText('String should have at least 1 character')
+    expect(watch.times()).toBe(0)
   })
 })

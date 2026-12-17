@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ACTION_ERROR } from '../content/status.js'
 import { adminCopy } from '../content/adminCopy.js'
+import { useQueryClient } from '@tanstack/react-query'
 import { apiFetch, errorMessage } from './api.js'
+import { refreshItems } from './refreshItems.js'
 
 /**
  * Starts one job from the Jobs list and tracks it: idle, running, then done
@@ -20,6 +22,9 @@ import { apiFetch, errorMessage } from './api.js'
  *   at: number|null, start: () => Promise<void>}}
  */
 export function useJobRun({ path, body, onSettled }) {
+  // Captured while mounted, so a run that ends after the row is gone still
+  // marks the shared items read stale.
+  const queryClient = useQueryClient()
   const [run, setRun] = useState({ state: 'idle', error: null, at: null })
   const open = useRef(false)
   const controller = useRef(null)
@@ -69,11 +74,15 @@ export function useJobRun({ path, body, onSettled }) {
         ? null
         : { state: 'failed', error: ACTION_ERROR, at: null }
     }
+    // A job (a comics sync, a refresh) can rewrite shelf rows, and one that
+    // was left (aborted) or failed may have got partway: the shelf reads again
+    // either way, before the row shows its result.
+    await refreshItems(queryClient)
     open.current = false
     if (abort.signal.aborted || next === null) return
     setRun(next)
     settled.current?.()
-  }, [path, body])
+  }, [path, body, queryClient])
 
   return { ...run, start }
 }

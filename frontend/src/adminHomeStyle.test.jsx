@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminPageHeader from './components/AdminPageHeader.jsx'
 import AreaCard, { AreaLead } from './components/AreaCard.jsx'
 import JobStatusRow, { StatusText } from './components/JobStatusRow.jsx'
+import { renderWithAdminClient } from './testing/renderWithAdminClient.jsx'
 import Panel from './components/Panel.jsx'
 import SwapSheet from './components/SwapSheet.jsx'
 import * as home from './components/adminHomeClasses.js'
@@ -147,7 +148,7 @@ describe('Panel and AreaCard', () => {
 
 describe('JobStatusRow', () => {
   it('draws Run now as an outlined button, apart from the Open link, with a phone target', () => {
-    render(
+    renderWithAdminClient(
       <MemoryRouter>
         <ul>
           <JobStatusRow

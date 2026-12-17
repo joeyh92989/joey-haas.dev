@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { apiFetch, errorMessage } from '../lib/api.js'
+import { refreshItems } from '../lib/refreshItems.js'
 import { readShelfPref, writeShelfPref } from '../lib/shelf.js'
 import { BOX } from './addClasses.js'
 import { btn } from './closetClasses.js'
@@ -30,6 +32,7 @@ const LIMIT = 6
  * @param {() => void} [props.onRated] - Called after each rating is saved.
  */
 export default function RateAFew({ items, onRated }) {
+  const queryClient = useQueryClient()
   const [hidden, setHidden] = useState(
     () => readShelfPref(PREF, 'shown') === 'hidden',
   )
@@ -82,8 +85,11 @@ export default function RateAFew({ items, onRated }) {
       }
       setScores((current) => new Map(current).set(item.id, rating))
       onRated?.()
+      await refreshItems(queryClient)
     } catch {
       setError(ACTION_ERROR)
+      // The reply may have been lost after the write: read the truth.
+      await refreshItems(queryClient)
     } finally {
       setSaving((current) => {
         const next = new Set(current)
