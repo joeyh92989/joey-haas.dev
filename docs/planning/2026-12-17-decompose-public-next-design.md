@@ -1,6 +1,7 @@
 ---
 type: design
-status: active
+status: done
+pr: 1220
 issue: 1091
 epic: 962
 kind: refactor
