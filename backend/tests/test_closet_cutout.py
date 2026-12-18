@@ -124,6 +124,61 @@ async def test_a_cutout_that_is_not_ready_is_404(sessionmaker_for_test, state):
     assert response.json()["detail"] == "That garment has no cutout"
 
 
+@pytest.mark.parametrize("state", ["ready", "off", "rejected"])
+async def test_the_preview_serves_stored_bytes_in_any_state_that_holds_them(
+    sessionmaker_for_test, state
+):
+    async with client_for(sessionmaker_for_test) as client:
+        gid = await _with_photo(sessionmaker_for_test, client)
+        await _set_cutout(sessionmaker_for_test, gid, state)
+        full = await client.get(url(gid, variant="preview"))
+        thumb = await client.get(url(gid, variant="preview", size="thumb"))
+        again = await client.get(
+            url(gid, variant="preview"),
+            headers={"If-None-Match": full.headers["etag"]},
+        )
+        crossed = await client.get(
+            url(gid, variant="preview"),
+            headers={"If-None-Match": thumb.headers["etag"]},
+        )
+    assert full.status_code == thumb.status_code == 200
+    assert full.headers["cache-control"] == "private, max-age=86400"
+    assert full.content == cutout_webp()
+    assert full.headers["etag"].endswith('-preview"')
+    assert thumb.headers["etag"].endswith('-preview-thumb"')
+    assert max(Image.open(io.BytesIO(thumb.content)).size) <= 400
+    assert again.status_code == 304
+    assert crossed.status_code == 200
+
+
+@pytest.mark.parametrize("state", ["none", "rejected", "off"])
+async def test_the_preview_is_404_with_no_stored_bytes(sessionmaker_for_test, state):
+    async with client_for(sessionmaker_for_test) as client:
+        gid = await _with_photo(sessionmaker_for_test, client)
+        await _set_cutout(sessionmaker_for_test, gid, state, False)
+        response = await client.get(url(gid, variant="preview"))
+        thumb = await client.get(url(gid, variant="preview", size="thumb"))
+    assert response.status_code == thumb.status_code == 404
+
+
+async def test_a_rejected_cutout_with_bytes_is_preview_only(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        gid = await _with_photo(sessionmaker_for_test, client)
+        await _set_cutout(sessionmaker_for_test, gid, "rejected")
+        cutout = await client.get(url(gid, variant="cutout"))
+        preview = await client.get(url(gid, variant="preview"))
+    assert cutout.status_code == 404
+    assert preview.status_code == 200
+
+
+async def test_the_preview_is_401_signed_out(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test, signed_in=False) as client:
+        response = await client.get(
+            url("00000000-0000-0000-0000-000000000001", variant="preview")
+        )
+    assert response.status_code == 401
+
+
 async def test_a_ready_state_with_no_bytes_is_refused_by_the_database(
     sessionmaker_for_test,
 ):

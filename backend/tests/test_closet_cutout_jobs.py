@@ -202,6 +202,85 @@ async def test_rejected_stores_no_bytes_and_leaves_the_queue(sessionmaker_for_te
     assert pending["garments"] == []
 
 
+async def test_rejected_with_a_body_stores_it_and_its_luma(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        before = (await client.get(url(gid))).headers["etag"]
+        body = _webp(await _size(sessionmaker_for_test, gid))
+        md5 = await _md5(sessionmaker_for_test, gid)
+        response = await _post(client, gid, md5, "rejected", body)
+        after = (await client.get(url(gid))).headers["etag"]
+        cutout = await client.get(url(gid, variant="cutout"))
+        preview = await client.get(url(gid, variant="preview"))
+    assert response.status_code == 200, response.text
+    assert response.json() == {"cutout_state": "rejected"}
+    image = await _image(sessionmaker_for_test, gid)
+    assert (image.cutout_state, image.cutout) == ("rejected", body)
+    assert before == after
+    assert cutout.status_code == 404
+    assert preview.status_code == 200 and preview.content == body
+
+
+async def test_rejected_body_stores_its_luma(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        size = await _size(sessionmaker_for_test, gid)
+        out = io.BytesIO()
+        white = Image.new("RGBA", size, (255, 255, 255, 255))
+        white.putpixel((0, 0), (0, 0, 0, 0))  # an opaque WebP drops its alpha
+        white.save(out, format="WEBP", lossless=True)
+        response = await _post(
+            client,
+            gid,
+            await _md5(sessionmaker_for_test, gid),
+            "rejected",
+            out.getvalue(),
+        )
+    assert response.status_code == 200
+    image = await _image(sessionmaker_for_test, gid)
+    assert image.cutout_luma is not None and image.cutout_luma > 0.95
+
+
+@pytest.mark.parametrize("kind", ["size", "alpha", "png", "garbage", "big"])
+async def test_an_invalid_rejected_body_is_422_and_writes_nothing(
+    sessionmaker_for_test, kind
+):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        size = await _size(sessionmaker_for_test, gid)
+        body = {
+            "size": _webp((size[0] + 1, size[1])),
+            "alpha": _webp(size, alpha=False),
+            "png": _webp(size, fmt="PNG"),
+            "garbage": b"not an image",
+            "big": b"\0" * (2 * 1024 * 1024 + 1),
+        }[kind]
+        response = await _post(
+            client, gid, await _md5(sessionmaker_for_test, gid), "rejected", body
+        )
+    assert response.status_code == 422
+    image = await _image(sessionmaker_for_test, gid)
+    assert (image.cutout_state, image.cutout) == ("none", None)
+
+
+async def test_a_rejected_cutout_stored_by_the_job_can_be_switched_on(
+    sessionmaker_for_test,
+):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        body = _webp(await _size(sessionmaker_for_test, gid))
+        await _post(
+            client, gid, await _md5(sessionmaker_for_test, gid), "rejected", body
+        )
+        response = await client.put(
+            f"/api/closet/garments/{gid}/cutout", json={"enabled": True}
+        )
+        served = await client.get(url(gid, variant="cutout"))
+    assert response.status_code == 200
+    assert response.json() == {"cutout_state": "ready"}
+    assert served.status_code == 200 and served.content == body
+
+
 async def test_an_unknown_garment_is_404(sessionmaker_for_test):
     async with client_for(sessionmaker_for_test) as client:
         response = await _post(

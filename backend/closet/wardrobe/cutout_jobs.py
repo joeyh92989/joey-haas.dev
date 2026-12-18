@@ -2,11 +2,13 @@
 
 All four are in `core.auth.JOB_ROUTES` (token or admin session). The runner reads
 the garments still waiting (`pending`), fetches each stored photo, and posts back
-either the cut-out WebP (`result=ready`) or a rejection. A result carries the md5
+either the cut-out WebP (`result=ready`) or a rejection (with the WebP when
+the cutout only failed the gate, so it can be previewed). A result carries the md5
 of the photo it was made from; if the photo was replaced meanwhile the answer is
 a 409 and the runner skips it. A rejected photo stays rejected until it is
 replaced (#850 resets it to `none`), so one bad photo never takes a slot twice.
-The cutout bytes are only ever served by `GET /garments/{id}/image?variant=cutout`.
+The cutout bytes are only ever served by `GET /garments/{id}/image?variant=cutout`
+(ready only) and `?variant=preview` (any state that holds them).
 """
 
 from __future__ import annotations
@@ -169,7 +171,8 @@ async def cutout_source_photo(
 
 
 def _validated(body: bytes, width: int, height: int) -> float | None:
-    """Checks a ready body; returns its luma (None when nothing is opaque)."""
+    """Checks a ready (or rejected-with-bytes) body; returns its luma (None
+    when nothing is opaque)."""
     if not body:
         raise unprocessable("A ready cutout needs a body")
     if len(body) > MAX_CUTOUT_BYTES:
@@ -199,7 +202,8 @@ async def cutout_result(
     """Records the runner's verdict. `photo` is the md5 the pending list gave:
     a photo replaced since is a 409. `ready` takes the WebP as the raw body and
     moves the garment's `updated_at`, so the image ETags move; `rejected`
-    takes no bytes."""
+    takes an optional body, validated the same way and kept (with its luma)
+    for the preview, and does not move `updated_at`."""
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > MAX_CUTOUT_BYTES + BODY_SLACK:
         raise unprocessable("The cutout is over 2 MB")
@@ -227,6 +231,11 @@ async def cutout_result(
         image.cutout_state = "ready"
         closet_product.touch(row)
     else:
+        if body:
+            # A gate failure keeps its bytes for `?variant=preview` (#1253);
+            # `updated_at` stays, since no served image changes.
+            image.cutout_luma = _validated(body, image.width, image.height)
+            image.cutout = body
         image.cutout_state = "rejected"
     await session.commit()
     return {"cutout_state": image.cutout_state}

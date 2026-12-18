@@ -244,12 +244,16 @@ async def attach_product(
     }
 
 
+# States that can hold cutout bytes: what `variant=preview` serves.
+_PREVIEW_STATES = ("ready", "off", "rejected")
+
+
 # The photo as WebP bytes (or a 304), not JSON.
 @router.get("/garments/{garment_id}/image", response_model=None)
 async def garment_image(
     garment_id: uuid.UUID,
     size: Literal["thumb"] | None = None,
-    variant: Literal["original", "cutout"] = "original",
+    variant: Literal["original", "cutout", "preview"] = "original",
     if_none_match: str | None = Header(default=None),
     session: AsyncSession = Depends(get_session),
 ) -> Response:
@@ -264,12 +268,17 @@ async def garment_image(
     cutout ETag gets a 404, not a 304, once the cutout is off or gone. The
     cutout bytes are loaded only after the 304 check passes.
 
+    `?variant=preview` (#1253) is the same stored bytes in any state that
+    holds them (`ready`, `off`, `rejected`), so the garment page can show a
+    cutout before it is turned on; ETag suffixes `-preview` and
+    `-preview-thumb`; 404 when no bytes. `cutout` stays ready-only.
+
     A cutout URL must carry the same `?v=<updated_at version>` as the
     original: Cache-Control is max-age 86400, so an unversioned cached URL
     would never revalidate after the cutout is switched off or replaced."""
     row = await found_garment(session, garment_id)
     etag = _etag(row)
-    if variant == "cutout":
+    if variant in ("cutout", "preview"):
         gate = (
             await session.execute(
                 select(
@@ -277,9 +286,11 @@ async def garment_image(
                 ).where(GarmentImage.garment_id == garment_id)
             )
         ).one_or_none()
-        if gate is None or gate[0] != "ready" or not gate[1]:
+        states = ("ready",) if variant == "cutout" else _PREVIEW_STATES
+        if gate is None or gate[0] not in states or not gate[1]:
             raise HTTPException(status_code=404, detail="That garment has no cutout")
-        etag = etag[:-1] + ('-cutout-thumb"' if size == "thumb" else '-cutout"')
+        suffix = "-" + variant + ("-thumb" if size == "thumb" else "")
+        etag = etag[:-1] + suffix + '"'
     else:
         if size == "thumb":
             etag = etag[:-1] + '-thumb"'
@@ -288,13 +299,15 @@ async def garment_image(
         tag.strip() for tag in if_none_match.split(",")
     }:
         return Response(status_code=304, headers=headers)
-    if variant == "cutout":
+    if variant in ("cutout", "preview"):
         stored = await session.scalar(
             select(GarmentImage.cutout).where(
                 GarmentImage.garment_id == garment_id,
                 # Re-check the state: it may have been switched off since the
                 # gate above, and that must be a 404, not off-state bytes.
-                GarmentImage.cutout_state == "ready",
+                GarmentImage.cutout_state.in_(
+                    ("ready",) if variant == "cutout" else _PREVIEW_STATES
+                ),
             )
         )
         if stored is None:
