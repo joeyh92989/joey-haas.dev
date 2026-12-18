@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx2
 import pytest
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "cutouts.py"
 spec = importlib.util.spec_from_file_location("cutouts", SCRIPT)
@@ -193,7 +193,7 @@ def raising_cutter(_data):
 
 async def run(api, cutter, cap=25):
     async with api.client() as client:
-        return await cutouts.run(client, cutter, cap)
+        return await cutouts.run(client, lambda: cutter, cap)
 
 
 @pytest.mark.asyncio
@@ -216,18 +216,83 @@ async def test_a_gate_failure_is_posted_rejected_with_no_body():
 
 
 @pytest.mark.asyncio
-async def test_a_rembg_exception_is_posted_rejected_and_the_loop_goes_on():
+async def test_an_undecodable_photo_is_posted_rejected_and_the_loop_goes_on():
     api = FakeApi([garment(1), garment(2)])
     calls = []
 
     def cutter(data):
         calls.append(1)
         if len(calls) == 1:
-            raise RuntimeError("bad photo")
+            raise UnidentifiedImageError("not an image")
         return good_cutter(data)
 
     assert await run(api, cutter) == 0
     assert [(p[0], p[2]) for p in api.posts] == [("1", "rejected"), ("2", "ready")]
+
+
+@pytest.mark.asyncio
+async def test_another_cutter_exception_is_a_failure_and_posts_nothing():
+    api = FakeApi([garment(1), garment(2)])
+    calls = []
+
+    def cutter(data):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("onnx broke")
+        return good_cutter(data)
+
+    assert await run(api, cutter) == 1
+    assert [(p[0], p[2]) for p in api.posts] == [("2", "ready")]
+    assert b'"failed":1' in api.summary.replace(b" ", b"")
+
+
+@pytest.mark.asyncio
+async def test_three_cutter_exceptions_in_a_row_stop_the_run():
+    api = FakeApi([garment(i) for i in range(6)])
+    assert await run(api, raising_cutter) == 1
+    assert api.posts == []
+    summary = api.summary.replace(b" ", b"")
+    assert b'"failed":3' in summary and b'"skipped":3' in summary
+
+
+@pytest.mark.asyncio
+async def test_a_422_on_a_ready_post_is_answered_with_rejected():
+    api = FakeApi([garment(7)])
+    original = api.handler
+
+    def handler(request):
+        if request.url.params.get("result") == "ready":
+            api.posts.append((request.url.path.rsplit("/", 1)[1], "aa", "ready", b""))
+            return httpx2.Response(422, json={})
+        return original(request)
+
+    api.handler = handler
+    assert await run(api, good_cutter) == 0
+    assert [(p[0], p[2]) for p in api.posts] == [("7", "ready"), ("7", "rejected")]
+    assert b'"rejected":1' in api.summary.replace(b" ", b"")
+
+
+@pytest.mark.asyncio
+async def test_the_cutter_is_not_built_when_nothing_is_pending():
+    api = FakeApi([])
+
+    def build():
+        raise AssertionError("built")
+
+    async with api.client() as client:
+        assert await cutouts.run(client, build, 25) == 0
+
+
+@pytest.mark.asyncio
+async def test_a_cutter_that_cannot_be_built_posts_the_summary_and_exits_1():
+    api = FakeApi([garment(1), garment(2)])
+
+    def build():
+        raise RuntimeError("no model")
+
+    async with api.client() as client:
+        assert await cutouts.run(client, build, 25) == 1
+    assert b'"failed":2' in api.summary.replace(b" ", b"")
 
 
 @pytest.mark.asyncio

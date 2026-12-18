@@ -524,8 +524,13 @@ replaced meanwhile; the job counts it `skipped`, not failed.
 `rejected` when the foreground is under 8% or over 85% of the frame, when
 more than 4 connected parts each exceed 0.5% of the frame, or when the
 largest part holds under 85% of the foreground. Touching the border is not a
-gate. A rembg exception is also `rejected`, so one bad photo never takes a
-slot every night; replacing the photo resets it. The thresholds are
+gate. Only a gate failure, an undecodable photo, or the API refusing a
+`ready` body (422) is posted `rejected`, so one bad photo never takes a slot
+every night; replacing the photo resets it. Any other cutter or encoder
+exception counts as `failed` and posts nothing; three in a row stop the
+run (the rest count `skipped`, the summary is still posted, exit 1). The
+cutter, and so the model download, is built on the first garment, so a
+night with nothing pending is cheap. The thresholds are
 constants at the top of the script, tested at each edge.
 
 **Output:** WebP with alpha, quality 90 (lower only if over 2 MB), at the

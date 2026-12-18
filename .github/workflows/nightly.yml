@@ -279,36 +279,6 @@ jobs:
             echo "unauthorized=$unauthorized"
           } >> "$GITHUB_OUTPUT"
 
-      # The closet's cutouts are made here, not on Render: rembg's u2net needs
-      # about 1.5 GB and Render's free instance has 512 MB (backend/scripts/
-      # cutouts.py, #851). It uses the same JOB_TOKEN as the refresh and no
-      # other secret. Never fatal: a failed install or run leaves the garments
-      # uncut, and the next night retries them. Summarise reports the exit
-      # status below and fails the run only on a 401.
-      - name: Cut out new closet photos
-        id: cutouts
-        # Capped well inside the job's 150 minutes: 25 photos take a minute
-        # or two once the model (about 170 MB) is downloaded.
-        timeout-minutes: 30
-        continue-on-error: true
-        env:
-          JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
-          CUTOUT_CAP: ${{ inputs.cutout_cap }}
-        run: |
-          if [ -z "$JOB_TOKEN" ]; then
-            echo "The JOB_TOKEN secret is not set; no cutouts (the refresh step reports it)"
-            exit 0
-          fi
-          # rembg is pinned here and nowhere else in CI; Pillow and httpx2
-          # come at requirements.txt's floors.
-          pillow=$(grep -m1 -i -E '^pillow([[<>=!~ ]|$)' backend/requirements.txt | sed 's/[[:space:]]*#.*//')
-          pip install "rembg[cpu]==2.0.61" "$pillow"
-          code=0
-          (cd backend && python scripts/cutouts.py) || code=$?
-          echo "status=$code" >> "$GITHUB_OUTPUT"
-          # The exit status is for Summarise: a data failure is a warning.
-          exit 0
-
       - name: Compare the API with the deployed snapshot
         id: compare
         run: |
@@ -405,6 +375,41 @@ jobs:
         if: steps.compare.outputs.changed == ''
         run: echo "Snapshot unchanged; no deploy" >> "$GITHUB_STEP_SUMMARY"
 
+      # The closet's cutouts are made here, not on Render: rembg's u2net needs
+      # about 1.5 GB and Render's free instance has 512 MB (backend/scripts/
+      # cutouts.py, #851). It uses the same JOB_TOKEN as the refresh and no
+      # other secret. Never fatal: a failed install or run leaves the garments
+      # uncut, and the next night retries them. Summarise reports the exit
+      # status below and fails the run only on a 401.
+      - name: Cut out new closet photos
+        id: cutouts
+        # 25 photos take a minute or two once the model (about 170 MB) is
+        # downloaded. After the snapshot deploy: the snapshot does not
+        # depend on cutouts, so a slow or failed cutout step cannot hold it.
+        timeout-minutes: 20
+        continue-on-error: true
+        env:
+          JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
+          CUTOUT_CAP: ${{ inputs.cutout_cap }}
+        run: |
+          if [ -z "$JOB_TOKEN" ]; then
+            echo "The JOB_TOKEN secret is not set; no cutouts (the refresh step reports it)"
+            echo "status=no-token" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # rembg is pinned here and nowhere else in CI; Pillow and httpx2
+          # come at requirements.txt's floors.
+          pillow=$(grep -m1 -i -E '^pillow([[<>=!~ ]|$)' backend/requirements.txt | sed 's/[[:space:]]*#.*//')
+          code=0
+          pip install "rembg[cpu]==2.0.61" "$pillow" || code=$?
+          if [ "$code" = 0 ]; then
+            (cd backend && python scripts/cutouts.py) || code=$?
+          fi
+          [ "$code" = 0 ] || echo "::warning::cutouts: exit $code"
+          echo "status=$code" >> "$GITHUB_OUTPUT"
+          # The exit status is for Summarise: a data failure is a warning.
+          exit 0
+
       - name: Summarise
         if: always()
         env:
@@ -426,6 +431,8 @@ jobs:
               echo "Closet cutouts: the API refused JOB_TOKEN (401)" >> "$GITHUB_STEP_SUMMARY"
               cutout_unauthorized=true
               ;;
+            no-token) echo "Closet cutouts: skipped, the JOB_TOKEN secret is missing" >> "$GITHUB_STEP_SUMMARY" ;;
+            2) echo "Closet cutouts: exit 2, the script was started wrongly (API_URL or JOB_TOKEN unset); see the log" >> "$GITHUB_STEP_SUMMARY" ;;
             "")
               echo "Closet cutouts: did not run or did not finish (outcome ${CUTOUT_OUTCOME:-skipped}); the garments are retried tomorrow" >> "$GITHUB_STEP_SUMMARY"
               ;;

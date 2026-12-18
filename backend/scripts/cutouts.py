@@ -11,8 +11,11 @@ D1). The API only lists the work and stores the result: GET
 .../summary (docs/planning/2026-12-17-cutout-nightly-job-design.md).
 
 Each cutout passes a quality gate (D3) before it is posted. A photo that
-fails the gate, or that rembg raises on, is posted `rejected` with no bytes,
-so it does not take a slot every night; replacing the photo resets it.
+fails the gate, or cannot be decoded, is posted `rejected` with no bytes,
+so it does not take a slot every night; replacing the photo resets it. Any
+other cutter or encoder exception is a failure, not posted; three in a row
+stop the run (the rest count as skipped). The API refusing a `ready` body
+(422) is answered with `rejected` for the same reason.
 
 Needs httpx2 and Pillow beside the standard library. rembg (2.0.61, which
 nightly.yml installs on the runner) is imported only when the cutter is
@@ -35,7 +38,7 @@ import sys
 from collections.abc import Callable
 
 import httpx2
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 logger = logging.getLogger("cutouts")
 
@@ -45,6 +48,9 @@ DEFAULT_CAP = 25
 MAX_CAP = 100  # the pending route's limit
 API_TIMEOUT_SECONDS = 120.0
 UNAUTHORIZED = 3
+# Consecutive cutter or encoder exceptions that stop the run: the runner, not
+# the photos, is probably broken.
+MAX_BROKEN_IN_A_ROW = 3
 
 # The gate (design D3, Joey's verdict 2026-12-17), on alpha downsampled to
 # GATE_EDGE on the long side. Foreground is alpha above half.
@@ -174,7 +180,8 @@ def checked(response: httpx2.Response) -> httpx2.Response:
 
 
 async def post_result(api, garment_id, md5, result, body: bytes) -> str:
-    """'done', 'skipped' (the photo changed meanwhile, 409) or 'failed'."""
+    """'done', 'skipped' (the photo changed meanwhile, 409), 'refused' (422) or
+    'failed'."""
     try:
         response = checked(
             await api.post(
@@ -190,6 +197,9 @@ async def post_result(api, garment_id, md5, result, body: bytes) -> str:
     if response.status_code == 409:
         logger.info("%s: not stored (409): the photo or state changed", garment_id)
         return "skipped"
+    if response.status_code == 422:
+        logger.warning("%s: post refused (422): %s", garment_id, response.text[:300])
+        return "refused"
     if response.status_code not in (200, 201, 204):
         logger.warning(
             "%s: post answered %s: %s",
@@ -201,7 +211,9 @@ async def post_result(api, garment_id, md5, result, body: bytes) -> str:
     return "done"
 
 
-async def process(api, cutter: Cutter, item: dict, counts: dict) -> None:
+async def process(api, cutter: Cutter, item: dict, counts: dict) -> bool:
+    """Cuts out and posts one garment; whether the cutter or encoder broke
+    (an exception that says nothing about the photo, so nothing is posted)."""
     garment_id, md5 = item["garment_id"], item["photo"]
     try:
         response = checked(
@@ -210,11 +222,11 @@ async def process(api, cutter: Cutter, item: dict, counts: dict) -> None:
     except httpx2.HTTPError as error:
         logger.warning("%s: photo fetch failed: %s", garment_id, type(error).__name__)
         counts["failed"] += 1
-        return
+        return False
     if response.status_code != 200:
         logger.warning("%s: photo answered %s", garment_id, response.status_code)
         counts["failed"] += 1
-        return
+        return False
     size = (item["width"], item["height"]) if item.get("width") else None
     body, result = b"", "rejected"
     try:
@@ -224,16 +236,32 @@ async def process(api, cutter: Cutter, item: dict, counts: dict) -> None:
             body, result = encode_webp(image, size), "ready"
         else:
             logger.info("%s: rejected: %s", garment_id, reason)
+    except (UnidentifiedImageError, OSError) as error:
+        # The photo itself cannot be read: rejected, so it is not retried.
+        logger.info("%s: rejected: undecodable (%s)", garment_id, type(error).__name__)
     except Exception as error:
         logger.warning("%s: cutout raised %s", garment_id, type(error).__name__)
+        counts["failed"] += 1
+        return True
     outcome = await post_result(api, garment_id, md5, result, body)
+    if outcome == "refused" and result == "ready":
+        # The API will not take this cutout (a 422); reject the photo so it
+        # does not hold a slot every night.
+        logger.warning("%s: the API refused the cutout; posting rejected", garment_id)
+        result, body = "rejected", b""
+        outcome = await post_result(api, garment_id, md5, result, body)
+    if outcome == "refused":
+        outcome = "failed"
     counts[result if outcome == "done" else outcome] += 1
     if outcome == "done":
         logger.info("%s: %s (%d bytes)", garment_id, result, len(body))
+    return False
 
 
-async def run(api, cutter: Cutter, cap: int) -> int:
-    """Cuts out up to `cap` pending garments, posts the summary; the exit status."""
+async def run(api, build_cutter: Callable[[], Cutter], cap: int) -> int:
+    """Cuts out up to `cap` pending garments, posts the summary; the exit
+    status. The cutter (and so the model download) is built on the first
+    garment, so a night with nothing pending costs nothing."""
     counts = {"ready": 0, "rejected": 0, "skipped": 0, "failed": 0}
     try:
         try:
@@ -249,8 +277,27 @@ async def run(api, cutter: Cutter, cap: int) -> int:
         except (httpx2.HTTPError, ValueError, KeyError, TypeError) as error:
             logger.warning("pending failed: %s", type(error).__name__)
             return 1
-        for item in garments:
-            await process(api, cutter, item, counts)
+        cutter = None
+        broken = 0
+        for position, item in enumerate(garments):
+            if cutter is None:
+                try:
+                    cutter = build_cutter()
+                except Exception as error:
+                    logger.error(
+                        "the cutter could not be built: %s", type(error).__name__
+                    )
+                    counts["failed"] += len(garments)
+                    break
+            if await process(api, cutter, item, counts):
+                broken += 1
+                if broken >= MAX_BROKEN_IN_A_ROW:
+                    left = len(garments) - position - 1
+                    logger.error("%d cutter errors in a row: stopping", broken)
+                    counts["skipped"] += left
+                    break
+            else:
+                broken = 0
         summary = {**counts, "cap": cap, "remaining": remaining}
         logger.info("summary: %s", summary)
         try:
@@ -280,13 +327,12 @@ def main(argv: list[str] | None = None) -> int:
         logging.getLogger(name).setLevel(logging.WARNING)
 
     async def go() -> int:
-        cutter = make_cutter()
         async with httpx2.AsyncClient(
             base_url=api_url,
             headers={"Authorization": f"Bearer {token}"},
             timeout=API_TIMEOUT_SECONDS,
         ) as api:
-            return await run(api, cutter, cap_from_env())
+            return await run(api, make_cutter, cap_from_env())
 
     return asyncio.run(go())
 
