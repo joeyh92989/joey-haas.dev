@@ -1,0 +1,744 @@
+{
+  "adult": false,
+  "backdrop_path": "/lY2DhbA7Hy44fAKddr06UrXWWaQ.jpg",
+  "created_by": [
+    {
+      "credit_id": "5e84f03598f1f10016a985c0",
+      "gender": 2,
+      "id": 1295692,
+      "name": "Neil Druckmann",
+      "original_name": "Neil Druckmann",
+      "profile_path": "/bVUsM4aYiHbeSYE1xAw2H5Z1ANU.jpg"
+    },
+    {
+      "credit_id": "5e84f06a3344c600153f6a57",
+      "gender": 2,
+      "id": 35796,
+      "name": "Craig Mazin",
+      "original_name": "Craig Mazin",
+      "profile_path": "/uEhna6qcMuyU5TP7irpTUZ2ZsZc.jpg"
+    }
+  ],
+  "credits": {
+    "cast": [
+      {
+        "adult": false,
+        "character": "Ellie Williams",
+        "credit_id": "60249992abf8e2003fa458b0",
+        "gender": 3,
+        "id": 1668004,
+        "known_for_department": "Acting",
+        "name": "Bella Ramsey",
+        "order": 1,
+        "original_name": "Bella Ramsey",
+        "popularity": 4.24,
+        "profile_path": "/vDbgxc7RYawpB1wK7JDEj62j06H.jpg"
+      },
+      {
+        "adult": false,
+        "character": "Tommy Miller",
+        "credit_id": "6407840b158c85007c1ea4a9",
+        "gender": 2,
+        "id": 111016,
+        "known_for_department": "Acting",
+        "name": "Gabriel Luna",
+        "order": 2,
+        "original_name": "Gabriel Luna",
+        "popularity": 2.6009,
+        "profile_path": "/wZ39o38IaEJIfQglF5ovI7lO3ba.jpg"
+      },
+      {
+        "adult": false,
+        "character": "Dina",
+        "credit_id": "67fc6f983110bd82dfad1aa8",
+        "gender": 1,
+        "id": 1428070,
+        "known_for_department": "Acting",
+        "name": "Isabela Merced",
+        "order": 3,
+        "original_name": "Isabela Merced",
+        "popularity": 5.6534,
+        "profile_path": "/7O5GWIH8IHwU4kGZIhC3JkGDiZr.jpg"
+      },
+      {
+        "adult": false,
+        "character": "Jesse",
+        "credit_id": "67fc6fa4aacf7cfb26996a94",
+        "gender": 2,
+        "id": 2569691,
+        "known_for_department": "Acting",
+        "name": "Young Mazino",
+        "order": 4,
+        "original_name": "Young Mazino",
+        "popularity": 1.0359,
+        "profile_path": "/cRuVRx1DMe2hBkz5pssVqdpCtaQ.jpg"
+      }
+    ],
+    "crew": [
+      {
+        "adult": false,
+        "credit_id": "63cdf4fb6d97e600b74e0ee2",
+        "department": "Sound",
+        "gender": 2,
+        "id": 1639821,
+        "job": "Original Music Composer",
+        "known_for_department": "Sound",
+        "name": "David Fleming",
+        "original_name": "David Fleming",
+        "popularity": 0.5555,
+        "profile_path": "/dsWDTd4TOTY3vyCiDrsLwg3PZXj.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "66f5d7c4be32643d54bee945",
+        "department": "Production",
+        "gender": 1,
+        "id": 2313937,
+        "job": "Executive Producer",
+        "known_for_department": "Production",
+        "name": "Jacqueline Lesko",
+        "original_name": "Jacqueline Lesko",
+        "popularity": 0.2693,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "66f5d7d7be32643d54bee965",
+        "department": "Production",
+        "gender": 0,
+        "id": 1551704,
+        "job": "Executive Producer",
+        "known_for_department": "Production",
+        "name": "Cecil O'Connor",
+        "original_name": "Cecil O'Connor",
+        "popularity": 0.3189,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "677ce4905c738e1c22668b4d",
+        "department": "Production",
+        "gender": 1,
+        "id": 1217567,
+        "job": "Co-Executive Producer",
+        "known_for_department": "Acting",
+        "name": "Halley Wegryn Gross",
+        "original_name": "Halley Wegryn Gross",
+        "popularity": 0.639,
+        "profile_path": "/9wtcZN1tZDu1bORAb4t8wfZAFwf.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "67fc6fc4de5e4dec62ae1b94",
+        "department": "Art",
+        "gender": 2,
+        "id": 961544,
+        "job": "Production Design",
+        "known_for_department": "Art",
+        "name": "Don MacAulay",
+        "original_name": "Don MacAulay",
+        "popularity": 0.2853,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "67fc6feb7c29ae5bc3d92839",
+        "department": "Visual Effects",
+        "gender": 0,
+        "id": 1419264,
+        "job": "Visual Effects Producer",
+        "known_for_department": "Visual Effects",
+        "name": "Fiona Campbell Westgate",
+        "original_name": "Fiona Campbell Westgate",
+        "popularity": 0.2567,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "67fc7156de5e4dec62ae1cb3",
+        "department": "Costume & Make-Up",
+        "gender": 1,
+        "id": 1526465,
+        "job": "Costume Design",
+        "known_for_department": "Costume & Make-Up",
+        "name": "Ann Foley",
+        "original_name": "Ann Foley",
+        "popularity": 0.1081,
+        "profile_path": "/60Z0dgrCGroI8sXwBbqLUWD4h4u.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "67fc7161aacf7cfb26996b44",
+        "department": "Production",
+        "gender": 1,
+        "id": 5914,
+        "job": "Casting",
+        "known_for_department": "Production",
+        "name": "Mary Vernieu",
+        "original_name": "Mary Vernieu",
+        "popularity": 0.7829,
+        "profile_path": "/z37Cmn0MJdWCSC8ydkyoseiYUYk.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "67fc7173765c5222f3994004",
+        "department": "Production",
+        "gender": 1,
+        "id": 1024910,
+        "job": "Casting",
+        "known_for_department": "Production",
+        "name": "Lindsay Graham Ahanonu",
+        "original_name": "Lindsay Graham Ahanonu",
+        "popularity": 0.5981,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "67fc717cec22ba3b49d9720f",
+        "department": "Production",
+        "gender": 1,
+        "id": 1766257,
+        "job": "Casting",
+        "known_for_department": "Production",
+        "name": "Sydney Shircliff",
+        "original_name": "Sydney Shircliff",
+        "popularity": 0.2715,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "67fc718bde5e4dec62ae1cf3",
+        "department": "Production",
+        "gender": 2,
+        "id": 1496830,
+        "job": "Co-Producer",
+        "known_for_department": "Editing",
+        "name": "Timothy A. Good",
+        "original_name": "Timothy A. Good",
+        "popularity": 0.3123,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "67fc719baacf7cfb26996b52",
+        "department": "Production",
+        "gender": 2,
+        "id": 1654071,
+        "job": "Producer",
+        "known_for_department": "Production",
+        "name": "Allen Marshall Palmer",
+        "original_name": "Allen Marshall Palmer",
+        "popularity": 0.2649,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "67fc7204aacf7cfb26996b5c",
+        "department": "Crew",
+        "gender": 1,
+        "id": 1217567,
+        "job": "Video Game",
+        "known_for_department": "Acting",
+        "name": "Halley Wegryn Gross",
+        "original_name": "Halley Wegryn Gross",
+        "popularity": 0.639,
+        "profile_path": "/9wtcZN1tZDu1bORAb4t8wfZAFwf.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "6884e021daa869ed6516c083",
+        "department": "Crew",
+        "gender": 1,
+        "id": 1281629,
+        "job": "Stunt Double",
+        "known_for_department": "Crew",
+        "name": "Cassandra Ebner",
+        "original_name": "Cassandra Ebner",
+        "popularity": 0.8035,
+        "profile_path": "/oK1GnzppTdEeUmG5MUaoOX8ovya.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "69a23228717505a01cc4aab1",
+        "department": "Production",
+        "gender": 1,
+        "id": 547,
+        "job": "Original Casting",
+        "known_for_department": "Production",
+        "name": "Victoria Thomas",
+        "original_name": "Victoria Thomas",
+        "popularity": 0.8603,
+        "profile_path": "/rlZzeWW7LDeN4cRaQFP6aso7mfw.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "69e43b24bb88fe9207780cb2",
+        "department": "Production",
+        "gender": 0,
+        "id": 6152025,
+        "job": "Production Executive",
+        "known_for_department": "Production",
+        "name": "Alison Mori",
+        "original_name": "Alison Mori",
+        "popularity": 0.1999,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "6a0710109c9927555a03e67f",
+        "department": "Sound",
+        "gender": 0,
+        "id": 6215343,
+        "job": "Music Supervisor",
+        "known_for_department": "Sound",
+        "name": "Scott Hanau",
+        "original_name": "Scott Hanau",
+        "popularity": 0.1203,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "6a071034473733bd01734dd5",
+        "department": "Production",
+        "gender": 1,
+        "id": 3592493,
+        "job": "Associate Producer",
+        "known_for_department": "Production",
+        "name": "Bridget Greene",
+        "original_name": "Bridget Greene",
+        "popularity": 0.1844,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "6a6beb5ba8a180bab89049c3",
+        "department": "Art",
+        "gender": 2,
+        "id": 1440403,
+        "job": "Property Master",
+        "known_for_department": "Art",
+        "name": "Nevin Swain",
+        "original_name": "Nevin Swain",
+        "popularity": 0.1552,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "6a75125e1d2677b2e718ea20",
+        "department": "Art",
+        "gender": 2,
+        "id": 1378688,
+        "job": "Supervising Art Director",
+        "known_for_department": "Art",
+        "name": "David Clarke",
+        "original_name": "David Clarke",
+        "popularity": 0.221,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "6aa3d9ab78210268418cea11",
+        "department": "Visual Effects",
+        "gender": 2,
+        "id": 3299118,
+        "job": "Modeling",
+        "known_for_department": "Visual Effects",
+        "name": "Jonathan Bacheter",
+        "original_name": "Jonathan Bacheter",
+        "popularity": 0.4699,
+        "profile_path": "/oUml914gsnuZFw9Mlca8GR6Glp1.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "6aa82d88e866ecc3d957796a",
+        "department": "Production",
+        "gender": 1,
+        "id": 6146163,
+        "job": "Casting Assistant",
+        "known_for_department": "Production",
+        "name": "Olivia Alicea",
+        "original_name": "Olivia Alicea",
+        "popularity": 0.2622,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "6aaf2acef974fbd79a93c01b",
+        "department": "Costume & Make-Up",
+        "gender": 0,
+        "id": 1415959,
+        "job": "Assistant Costume Designer",
+        "known_for_department": "Costume & Make-Up",
+        "name": "Dani Phelps",
+        "original_name": "Dani Phelps",
+        "popularity": 0.3427,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "6aaf2ade35e7aaabbfada3ce",
+        "department": "Costume & Make-Up",
+        "gender": 0,
+        "id": 1552624,
+        "job": "Assistant Costume Designer",
+        "known_for_department": "Costume & Make-Up",
+        "name": "Alison Fraser",
+        "original_name": "Alison Fraser",
+        "popularity": 0.3311,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "5e614e0855c92600135a91f1",
+        "department": "Production",
+        "gender": 2,
+        "id": 35796,
+        "job": "Executive Producer",
+        "known_for_department": "Writing",
+        "name": "Craig Mazin",
+        "original_name": "Craig Mazin",
+        "popularity": 0.8426,
+        "profile_path": "/uEhna6qcMuyU5TP7irpTUZ2ZsZc.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "5f8f894955c1f400381f5853",
+        "department": "Production",
+        "gender": 2,
+        "id": 1970298,
+        "job": "Executive Producer",
+        "known_for_department": "Production",
+        "name": "Evan Wells",
+        "original_name": "Evan Wells",
+        "popularity": 0.3794,
+        "profile_path": "/3ntVgs1tyRfec7iROG89hCoqpm5.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "5f8f891c813cb60037aae0aa",
+        "department": "Production",
+        "gender": 2,
+        "id": 1295692,
+        "job": "Executive Producer",
+        "known_for_department": "Acting",
+        "name": "Neil Druckmann",
+        "original_name": "Neil Druckmann",
+        "popularity": 0.9078,
+        "profile_path": "/bVUsM4aYiHbeSYE1xAw2H5Z1ANU.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "5f8f88e489f7490039071a3d",
+        "department": "Production",
+        "gender": 1,
+        "id": 1223797,
+        "job": "Executive Producer",
+        "known_for_department": "Production",
+        "name": "Carolyn Strauss",
+        "original_name": "Carolyn Strauss",
+        "popularity": 1.0122,
+        "profile_path": "/o88ISZv7ILrPMHutX1XVr7trmkF.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "5fb829d38cfcc7004050be1b",
+        "department": "Production",
+        "gender": 2,
+        "id": 2457600,
+        "job": "Executive Producer",
+        "known_for_department": "Production",
+        "name": "Asad Qizilbash",
+        "original_name": "Asad Qizilbash",
+        "popularity": 0.5578,
+        "profile_path": "/hZdqsU1EmLsPDnW2LElvoRlSaFp.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "5fb82ab633ad8f0040597169",
+        "department": "Production",
+        "gender": 2,
+        "id": 1058615,
+        "job": "Executive Producer",
+        "known_for_department": "Production",
+        "name": "Carter Swan",
+        "original_name": "Carter Swan",
+        "popularity": 0.3216,
+        "profile_path": "/AvLwGyrFlPO0siw3MYH13mOpahI.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "6078c85cfbe36f00428a0802",
+        "department": "Production",
+        "gender": 1,
+        "id": 1396493,
+        "job": "Executive Producer",
+        "known_for_department": "Production",
+        "name": "Rose Lam",
+        "original_name": "Rose Lam",
+        "popularity": 0.2967,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "607b474f2b8a430029c8a7ad",
+        "department": "Sound",
+        "gender": 2,
+        "id": 278,
+        "job": "Original Music Composer",
+        "known_for_department": "Sound",
+        "name": "Gustavo Santaolalla",
+        "original_name": "Gustavo Santaolalla",
+        "popularity": 0.8061,
+        "profile_path": "/v0mUhWXq7BFsqysFO9lJ1yDbi1o.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "63c509aa595a56007ea83156",
+        "department": "Sound",
+        "gender": 2,
+        "id": 1901938,
+        "job": "Music Supervisor",
+        "known_for_department": "Sound",
+        "name": "Ian Broucek",
+        "original_name": "Ian Broucek",
+        "popularity": 0.3609,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "63c509975f2b8d00931d269f",
+        "department": "Sound",
+        "gender": 2,
+        "id": 1541694,
+        "job": "Music Supervisor",
+        "known_for_department": "Sound",
+        "name": "Evyen Klean",
+        "original_name": "Evyen Klean",
+        "popularity": 0.6393,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "63c4b468988afd007d004144",
+        "department": "Visual Effects",
+        "gender": 0,
+        "id": 1725774,
+        "job": "Visual Effects Supervisor",
+        "known_for_department": "Visual Effects",
+        "name": "Alex Wang",
+        "original_name": "Alex Wang",
+        "popularity": 0.216,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "63c4b55a988afd00c4c69ed4",
+        "department": "Crew",
+        "gender": 2,
+        "id": 1295692,
+        "job": "Video Game",
+        "known_for_department": "Acting",
+        "name": "Neil Druckmann",
+        "original_name": "Neil Druckmann",
+        "popularity": 0.9078,
+        "profile_path": "/bVUsM4aYiHbeSYE1xAw2H5Z1ANU.jpg"
+      },
+      {
+        "adult": false,
+        "credit_id": "63c4d0b47719d7008adb9814",
+        "department": "Production",
+        "gender": 1,
+        "id": 2548969,
+        "job": "Casting Associate",
+        "known_for_department": "Production",
+        "name": "Megan Bayliss",
+        "original_name": "Megan Bayliss",
+        "popularity": 0.2471,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "69a2323f5d839ee634417bc2",
+        "department": "Production",
+        "gender": 1,
+        "id": 1122003,
+        "job": "Location Casting",
+        "known_for_department": "Production",
+        "name": "Jennifer Page",
+        "original_name": "Jennifer Page",
+        "popularity": 0.6698,
+        "profile_path": null
+      },
+      {
+        "adult": false,
+        "credit_id": "69a2324af5aca0d4acff5979",
+        "department": "Production",
+        "gender": 1,
+        "id": 986277,
+        "job": "Location Casting",
+        "known_for_department": "Production",
+        "name": "Corinne Clark",
+        "original_name": "Corinne Clark",
+        "popularity": 0.4616,
+        "profile_path": null
+      }
+    ]
+  },
+  "episode_run_time": [],
+  "first_air_date": "2023-01-15",
+  "genres": [
+    {
+      "id": 18,
+      "name": "Drama"
+    }
+  ],
+  "homepage": "https://www.hbo.com/the-last-of-us",
+  "id": 100088,
+  "in_production": true,
+  "keywords": {
+    "results": [
+      {
+        "id": 2288,
+        "name": "people smuggling"
+      },
+      {
+        "id": 4458,
+        "name": "post-apocalyptic future"
+      },
+      {
+        "id": 4884,
+        "name": "infection"
+      },
+      {
+        "id": 10349,
+        "name": "survival"
+      },
+      {
+        "id": 17995,
+        "name": "epidemic"
+      },
+      {
+        "id": 41645,
+        "name": "based on video game"
+      }
+    ]
+  },
+  "languages": [
+    "en"
+  ],
+  "last_air_date": "2025-05-25",
+  "last_episode_to_air": {
+    "air_date": "2025-05-25",
+    "episode_number": 7,
+    "episode_type": "finale",
+    "id": 5994273,
+    "name": "Convergence",
+    "overview": "As the Wolves and the Scars prepare for a battle that could potentially end their longstanding feud, Ellie's search draws her away from her friends and toward a devastating confrontation.",
+    "production_code": "",
+    "runtime": 50,
+    "season_number": 2,
+    "show_id": 100088,
+    "still_path": "/5xCYzdb4ASjn6wZQr5esz5aRf5U.jpg",
+    "vote_average": 6.246,
+    "vote_count": 116
+  },
+  "name": "The Last of Us",
+  "networks": [
+    {
+      "id": 49,
+      "logo_path": "/tuomPhY2UtuPTqqFnKMVHvSb724.png",
+      "name": "HBO",
+      "origin_country": "US"
+    }
+  ],
+  "next_episode_to_air": null,
+  "number_of_episodes": 16,
+  "number_of_seasons": 2,
+  "origin_country": [
+    "US"
+  ],
+  "original_language": "en",
+  "original_name": "The Last of Us",
+  "overview": "Twenty years after modern civilization has been destroyed, Joel, a hardened survivor, is hired to smuggle Ellie, a 14-year-old girl, out of an oppressive quarantine zone. What starts as a small job soon becomes a brutal, heartbreaking journey, as they both must traverse the United States and depend on each other for survival.",
+  "popularity": 52.335,
+  "poster_path": "/dmo6TYuuJgaYinXBPjrgG9mB5od.jpg",
+  "production_companies": [
+    {
+      "id": 125281,
+      "logo_path": "/3hV8pyxzAJgEjiSYVv1WZ0ZYayp.png",
+      "name": "PlayStation Productions",
+      "origin_country": "US"
+    },
+    {
+      "id": 11073,
+      "logo_path": "/wHs44fktdoj6c378ZbSWfzKsM2Z.png",
+      "name": "Sony Pictures Television",
+      "origin_country": "US"
+    },
+    {
+      "id": 23217,
+      "logo_path": "/kXBZdQigEf6QiTLzo6TFLAa7jKD.png",
+      "name": "Naughty Dog",
+      "origin_country": "US"
+    },
+    {
+      "id": 119645,
+      "logo_path": null,
+      "name": "Word Games",
+      "origin_country": "US"
+    },
+    {
+      "id": 115241,
+      "logo_path": null,
+      "name": "The Mighty Mint",
+      "origin_country": "US"
+    },
+    {
+      "id": 3268,
+      "logo_path": "/tuomPhY2UtuPTqqFnKMVHvSb724.png",
+      "name": "HBO",
+      "origin_country": "US"
+    }
+  ],
+  "production_countries": [
+    {
+      "iso_3166_1": "US",
+      "name": "United States"
+    }
+  ],
+  "seasons": [
+    {
+      "air_date": "2023-01-15",
+      "episode_count": 9,
+      "id": 144593,
+      "name": "Season 1",
+      "overview": "After a global pandemic destroys civilization, a hardened survivor takes charge of a 14-year-old girl who may be humanity's last hope.",
+      "poster_path": "/aUQKIpZZ31KWbpdHMCmaV76u78T.jpg",
+      "season_number": 1,
+      "vote_average": 7.8
+    },
+    {
+      "air_date": "2025-04-13",
+      "episode_count": 7,
+      "id": 405376,
+      "name": "Season 2",
+      "overview": "After five years of peace following the events of the first season, Joel and Ellie's collective past catches up to them, drawing them into conflict with each other and a world even more dangerous and unpredictable than the one they left behind.",
+      "poster_path": "/dmo6TYuuJgaYinXBPjrgG9mB5od.jpg",
+      "season_number": 2,
+      "vote_average": 6.6
+    }
+  ],
+  "softcore": false,
+  "spoken_languages": [
+    {
+      "english_name": "English",
+      "iso_639_1": "en",
+      "name": "English"
+    }
+  ],
+  "status": "Returning Series",
+  "tagline": "Every path has a price.",
+  "type": "Scripted",
+  "vote_average": 8.386,
+  "vote_count": 7597
+}

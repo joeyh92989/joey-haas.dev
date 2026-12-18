@@ -1,0 +1,455 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "backdrop_path": "/2jzrUm0vGW2TqJPds1PfZVRYrh7.jpg",
+      "first_air_date": "1985-02-19",
+      "genre_ids": [
+        10766,
+        18,
+        80
+      ],
+      "id": 1871,
+      "name": "EastEnders",
+      "origin_country": [
+        "GB"
+      ],
+      "original_language": "en",
+      "original_name": "EastEnders",
+      "overview": "The everyday lives of working-class residents of Albert Square, a traditional Victorian square of terrace houses surrounding a park in the East End of London's Walford borough.",
+      "popularity": 267.9156,
+      "poster_path": "/ETFWCToRFx45vNAsNexh31ufSE.jpg",
+      "softcore": false,
+      "vote_average": 4.377,
+      "vote_count": 236
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/lirPqYLTtd6XZqGn4cS1wiesTq0.jpg",
+      "first_air_date": "2005-09-13",
+      "genre_ids": [
+        18,
+        9648,
+        10765
+      ],
+      "id": 1622,
+      "name": "Supernatural",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Supernatural",
+      "overview": "When they were boys, Sam and Dean Winchester lost their mother to a mysterious and demonic supernatural force. Subsequently, their father raised them to be soldiers. He taught them about the paranormal evil that lives in the dark corners and on the back roads of America ... and he taught them how to kill it. Now, the Winchester brothers crisscross the country in their '67 Chevy Impala, battling every kind of supernatural threat they encounter along the way. ",
+      "popularity": 235.4976,
+      "poster_path": "/8iixmfGx5EIFPdpNvB2JvI3VIqX.jpg",
+      "softcore": false,
+      "vote_average": 8.315,
+      "vote_count": 8901
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/tUtXfyVy54BY7eJnRtI8Xnmr1ZL.jpg",
+      "first_air_date": "2005-09-22",
+      "genre_ids": [
+        80,
+        18,
+        9648
+      ],
+      "id": 4057,
+      "name": "Criminal Minds",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Criminal Minds",
+      "overview": "An elite team of FBI profilers analyze the country's most twisted criminal minds, anticipating their next moves before they strike again. The Behavioral Analysis Unit's most experienced agent is David Rossi, a founding member of the BAU who returns to help the team solve new cases.",
+      "popularity": 228.2001,
+      "poster_path": "/hWSb4UnIjlTvnvrP98NbFSO60HA.jpg",
+      "softcore": false,
+      "vote_average": 8.296,
+      "vote_count": 4252
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/2Ib8kvWa9gGhJrAfGlhIvbmtbWn.jpg",
+      "first_air_date": "2010-11-08",
+      "genre_ids": [
+        10767,
+        35,
+        10763
+      ],
+      "id": 32415,
+      "name": "Conan",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Conan",
+      "overview": "A late night television talk show hosted by  Conan O'Brien.",
+      "popularity": 220.0853,
+      "poster_path": "/oQxrvUhP3ycwnlxIrIMQ9Z3kleq.jpg",
+      "softcore": false,
+      "vote_average": 7.158,
+      "vote_count": 279
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/1xlpfYGGFXOlYqQSUlFKEv4hqbt.jpg",
+      "first_air_date": "2002-10-21",
+      "genre_ids": [
+        10759,
+        16,
+        10765,
+        10762
+      ],
+      "id": 46392,
+      "name": "Duel Masters",
+      "origin_country": [
+        "JP"
+      ],
+      "original_language": "ja",
+      "original_name": "\u30c7\u30e5\u30a8\u30eb\u30fb\u30de\u30b9\u30bf\u30fc\u30ba",
+      "overview": "A mysterious organization is interested in fledging duelist Shobu Kirifuda's ability to bring Duel Master creatures to life. With the support of his friends, Shobu duels with passion, discipline, and heart as he strives to be like his father and become the next Kaijudo master.",
+      "popularity": 151.6883,
+      "poster_path": "/t5ijeKzOukACRktUfbjuMIlqwfr.jpg",
+      "softcore": false,
+      "vote_average": 6.2,
+      "vote_count": 21
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/aSye04zKzWtUP3U6Cl4bOXc5Ih9.jpg",
+      "first_air_date": "2005-09-13",
+      "genre_ids": [
+        80,
+        18
+      ],
+      "id": 1911,
+      "name": "Bones",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Bones",
+      "overview": "Dr. Temperance Brennan and her\u00a0colleagues at the Jeffersonian's Medico-Legal Lab assist Special Agent Seeley Booth\u00a0with murder investigations when the remains are so badly decomposed, burned or destroyed that the standard identification methods are useless.",
+      "popularity": 169.9429,
+      "poster_path": "/eyTu5c8LniVciRZIOSHTvvkkgJa.jpg",
+      "softcore": false,
+      "vote_average": 8.167,
+      "vote_count": 3663
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/sSAX59Kf01lBRkBW4UcIL4kIoIm.jpg",
+      "first_air_date": "1975-10-11",
+      "genre_ids": [
+        35,
+        10763
+      ],
+      "id": 1667,
+      "name": "Saturday Night Live",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Saturday Night Live",
+      "overview": "A late-night live television sketch comedy and variety show created by Lorne Michaels. The show's comedy sketches, which parody contemporary culture and politics, are performed by a large and varying cast of repertory and newer cast members. Each episode is hosted by a celebrity guest, who usually delivers an opening monologue and performs in sketches with the cast, and features performances by a musical guest.",
+      "popularity": 165.3723,
+      "poster_path": "/s1cZBqbMwAF3w8S3Yo0j5nr2Yuo.jpg",
+      "softcore": false,
+      "vote_average": 6.878,
+      "vote_count": 564
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/fmFsm4dq02k2Xxs7M887unPAiXd.jpg",
+      "first_air_date": "1966-06-27",
+      "genre_ids": [
+        18,
+        10765,
+        10766
+      ],
+      "id": 2883,
+      "name": "Dark Shadows",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Dark Shadows",
+      "overview": "Dark Shadows is an American gothic soap opera that originally aired weekdays on the ABC television network, from June 27, 1966, to April 2, 1971. The show was created by Dan Curtis. The story bible, which was written by Art Wallace, does not mention any supernatural elements. It was unprecedented in daytime television when ghosts were introduced about six months after it began.\n\nThe series became hugely popular when vampire Barnabas Collins appeared a year into its run. Dark Shadows also featured werewolves, zombies, man-made monsters, witches, warlocks, time travel, and a parallel universe. A small company of actors each played many roles; indeed, as actors came and went, some characters were played by more than one actor. Major writers besides Art Wallace included Malcolm Marmorstein, Sam Hall, Gordon Russell, and Violet Welles.",
+      "popularity": 164.8822,
+      "poster_path": "/eRtnI7qTJIiPUmlY3J8TTM3jlT7.jpg",
+      "softcore": false,
+      "vote_average": 7.282,
+      "vote_count": 101
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/bFKKyCI89Xq98Gul8cGox8K3sZa.jpg",
+      "first_air_date": "2011-10-02",
+      "genre_ids": [
+        16,
+        10759,
+        10765
+      ],
+      "id": 46298,
+      "name": "Hunter x Hunter",
+      "origin_country": [
+        "JP"
+      ],
+      "original_language": "ja",
+      "original_name": "HUNTER\u00d7HUNTER",
+      "overview": "Gon, a young boy who lives on Whale Island, dreams of becoming a Hunter like his father, who left when Gon was still young.",
+      "popularity": 144.0334,
+      "poster_path": "/i2EEr2uBvRlAwJ8d8zTG2Y19mIa.jpg",
+      "softcore": false,
+      "vote_average": 8.665,
+      "vote_count": 2294
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/r0Q6eeN9L1ORL9QsV0Sg8ZV3vnv.jpg",
+      "first_air_date": "2004-11-16",
+      "genre_ids": [
+        18
+      ],
+      "id": 1408,
+      "name": "House",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "House",
+      "overview": "Dr. Gregory House, a drug-addicted, unconventional, misanthropic medical genius, leads a team of diagnosticians at the fictional Princeton\u2013Plainsboro Teaching Hospital in New Jersey.",
+      "popularity": 488.2933,
+      "poster_path": "/3Cz7ySOQJmqiuTdrc6CY0r65yDI.jpg",
+      "softcore": false,
+      "vote_average": 8.554,
+      "vote_count": 8124
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/4FqKFhF4BrNsrK3EdRpVJofVqCp.jpg",
+      "first_air_date": "1993-09-16",
+      "genre_ids": [
+        35,
+        10751
+      ],
+      "id": 3452,
+      "name": "Frasier",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Frasier",
+      "overview": "After many years spent at the \u201cCheers\u201d bar, Frasier moves back home to Seattle to work as a radio psychiatrist after his policeman father gets shot in the hip on duty.",
+      "popularity": 128.1491,
+      "poster_path": "/gYAb6GCVEFsU9hzMCG5rxaxoIv3.jpg",
+      "softcore": false,
+      "vote_average": 7.698,
+      "vote_count": 984
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/goDtZCB5pFIuuSfYDvApe6iXTID.jpg",
+      "first_air_date": "2010-09-24",
+      "genre_ids": [
+        80,
+        18
+      ],
+      "id": 32692,
+      "name": "Blue Bloods",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Blue Bloods",
+      "overview": "A drama about a multi-generational family of cops dedicated to New York City law enforcement. Frank Reagan is the New York Police Commissioner and heads both the police force and the Reagan brood. He runs his department as diplomatically as he runs his family, even when dealing with the politics that plagued his unapologetically bold father, Henry, during his stint as Chief.",
+      "popularity": 133.743,
+      "poster_path": "/q1WlrxnCvNhBjJ4N7V0JQXjnIBN.jpg",
+      "softcore": false,
+      "vote_average": 7.786,
+      "vote_count": 1059
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/hW9NOFs8xUevb90KQYHhbifp9Po.jpg",
+      "first_air_date": "2004-10-03",
+      "genre_ids": [
+        9648,
+        18,
+        35
+      ],
+      "id": 693,
+      "name": "Desperate Housewives",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Desperate Housewives",
+      "overview": "Looking down on her friends and family isn't a way of life for Mary Alice Young... it's a way of death. One day, in her perfect house, in the loveliest of suburbs, Mary Alice ended it all. Now she's taking us into the lives of her family, friends and neighbors, commenting from her elevated P.O.V.",
+      "popularity": 124.4457,
+      "poster_path": "/4qeI51jDzH81PpUUNaJCBrfm7f6.jpg",
+      "softcore": false,
+      "vote_average": 7.879,
+      "vote_count": 2199
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/buy1QlEVABDyC8BYqebmz7tMnEd.jpg",
+      "first_air_date": "1973-07-02",
+      "genre_ids": [],
+      "id": 9,
+      "name": "Match Game",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Match Game",
+      "overview": "The five-day-a-week syndicated successor to the popular CBS game show, where two contestants compete to match fill-in-the-blank phrases with those of the celebrities.",
+      "popularity": 122.1942,
+      "poster_path": "/yO1yfYyHemDZAJyLNLz3tCiaNC8.jpg",
+      "softcore": false,
+      "vote_average": 7.7,
+      "vote_count": 29
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/5G4Bnc4Q0YUK1bwLEUYmIsmm2Ib.jpg",
+      "first_air_date": "2011-10-05",
+      "genre_ids": [
+        18,
+        9648,
+        10765
+      ],
+      "id": 1413,
+      "name": "American Horror Story",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "American Horror Story",
+      "overview": "An anthology horror drama series centering on different characters and locations, including a house with a murderous past, an asylum, a witch coven, a freak show, a hotel, a farmhouse in Roanoke, a cult, the apocalypse and a summer camp.",
+      "popularity": 118.2559,
+      "poster_path": "/yCkPLQ10qKIUgRBXmQVVMF1h96d.jpg",
+      "softcore": false,
+      "vote_average": 8.073,
+      "vote_count": 6351
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/7j4ug9B6JXVeh5HhQjjPScrdj4Z.jpg",
+      "first_air_date": "2017-11-02",
+      "genre_ids": [
+        80,
+        10759,
+        18
+      ],
+      "id": 71790,
+      "name": "S.W.A.T.",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "S.W.A.T.",
+      "overview": "A Los Angeles S.W.A.T. sergeant is assigned to lead a highly skilled unit in the community where he grew up. Torn between loyalty to the streets, where the cops are sometimes the enemy, and allegiance to his brothers in blue, he strategically straddles the two worlds.",
+      "popularity": 121.9696,
+      "poster_path": "/1l7vsAIkqOzrqiPwjO27Cb5QdfJ.jpg",
+      "softcore": false,
+      "vote_average": 8.017,
+      "vote_count": 1638
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/pF0qkRsrHkdYadPWY9AMeFZfcwk.jpg",
+      "first_air_date": "2022-02-03",
+      "genre_ids": [
+        10759,
+        80
+      ],
+      "id": 108978,
+      "name": "Reacher",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Reacher",
+      "overview": "Jack Reacher, a veteran military police investigator, has just recently entered civilian life. Reacher is a drifter, carrying no phone and the barest of essentials as he travels the country and explores the nation he once served.",
+      "popularity": 119.5325,
+      "poster_path": "/f1VCQIG2iCyOookdgOzwtUpwWC0.jpg",
+      "softcore": false,
+      "vote_average": 8.124,
+      "vote_count": 3674
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/zOnLMRD3PIhwO5KZmWMVEnLokMo.jpg",
+      "first_air_date": "2009-03-09",
+      "genre_ids": [
+        18,
+        80
+      ],
+      "id": 1419,
+      "name": "Castle",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Castle",
+      "overview": "After a serial killer imitates the plots of his novels, successful mystery novelist Richard \"Rick\" Castle receives permission from the Mayor of New York City to tag along with an NYPD homicide investigation team for research purposes.",
+      "popularity": 122.3148,
+      "poster_path": "/diXBeMzvfJb2iJg3G0kCUaMCzEc.jpg",
+      "softcore": false,
+      "vote_average": 7.95,
+      "vote_count": 2202
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/uVOcz7JBOuZxsx9IYpx6Ah174LX.jpg",
+      "first_air_date": "2022-09-01",
+      "genre_ids": [
+        10759,
+        10765
+      ],
+      "id": 84773,
+      "name": "The Lord of the Rings: The Rings of Power",
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "The Lord of the Rings: The Rings of Power",
+      "overview": "Beginning in a time of relative peace, we follow an ensemble cast of characters as they confront the re-emergence of evil to Middle-earth. From the darkest depths of the Misty Mountains, to the majestic forests of Lindon, to the breathtaking island kingdom of N\u00famenor, to the furthest reaches of the map, these kingdoms and characters will carve out legacies that live on long after they are gone.",
+      "popularity": 116.6707,
+      "poster_path": "/bMXWXKM9ydUmMTNvDnYo9QtCBRt.jpg",
+      "softcore": false,
+      "vote_average": 7.222,
+      "vote_count": 4241
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/qpin8cASXEVtwhzNsprHYFiOAGk.jpg",
+      "first_air_date": "2020-10-03",
+      "genre_ids": [
+        16,
+        10765,
+        10759
+      ],
+      "id": 95479,
+      "name": "JUJUTSU KAISEN",
+      "origin_country": [
+        "JP"
+      ],
+      "original_language": "ja",
+      "original_name": "\u546a\u8853\u5efb\u6226",
+      "overview": "Yuji Itadori is a boy with tremendous physical strength, though he lives a completely ordinary high school life. One day, to save a classmate who has been attacked by curses, he eats the finger of Ryomen Sukuna, taking the curse into his own soul. From then on, he shares one body with Ryomen Sukuna. Guided by the most powerful of sorcerers, Satoru Gojo, Itadori is admitted to Tokyo Jujutsu High School, an organization that fights the curses... and thus begins the heroic tale of a boy who became a curse to exorcise a curse, a life from which he could never turn back.",
+      "popularity": 117.1799,
+      "poster_path": "/fHpKWq9ayzSk8nSwqRuaAUemRKh.jpg",
+      "softcore": false,
+      "vote_average": 8.573,
+      "vote_count": 4774
+    }
+  ],
+  "total_pages": 283,
+  "total_results": 5648
+}
