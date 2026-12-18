@@ -27,6 +27,7 @@ from llm import LLMError
 from models import (
     Garment,
     GarmentCategory,
+    GarmentImage,
     GarmentStatus,
     OutfitPlan,
     OutfitPlanQueue,
@@ -1072,6 +1073,46 @@ async def test_unpinning_a_swapped_row_makes_it_replaceable_again(
     assert before.body["lead"]["swapped"] is True
     assert "swapped" not in after.body["lead"]
     assert queue_of(before) == (OutfitPlanQueue.WAITING, 0, None)
+
+
+async def _ready_cutouts(factory):
+    """Every garment gets a ready cutout and a luma after the plans exist, so
+    each stored tile still carries its plain URL."""
+    from tests.test_closet_cutout import cutout_webp
+
+    async with factory() as session:
+        for image in (await session.scalars(select(GarmentImage))).all():
+            image.cutout = cutout_webp()
+            image.cutout_state = "ready"
+            image.cutout_luma = 0.5
+        await session.commit()
+
+
+def _restamped(plan):
+    tiles = [g for o in [plan["lead"], *plan["alternatives"]] for g in o["garments"]]
+    assert tiles
+    for tile in tiles:
+        assert "variant=cutout&v=" in tile["image"], tile
+        assert tile["cutout_luma"] == 0.5, tile
+
+
+async def test_the_swap_response_restamps_the_cutout_urls(sessionmaker_for_test):
+    ids = await planned_week(sessionmaker_for_test, 2)
+    row = await row_on(sessionmaker_for_test, 1)
+    assert "variant=cutout" not in lead_top(row.body)["image"]
+    original = lead_top(row.body)["id"]
+    pick = next(i for n, i in ids.items() if n.startswith("top") and i != original)
+    await _ready_cutouts(sessionmaker_for_test)
+    async with edit_client(sessionmaker_for_test) as client:
+        swapped = await swap(client, 1, "top", pick)
+        # The pin answers carry no plan (day, key, state only): nothing to stamp.
+        pinned = await pin(client, 1)
+    assert swapped.status_code == pinned.status_code == 200
+    assert "plan" not in pinned.json()
+    _restamped(swapped.json()["plan"])
+    # The stored body keeps the URL it was made with.
+    stored = (await row_on(sessionmaker_for_test, 1)).body
+    assert "variant=cutout" not in stored["alternatives"][0]["garments"][0]["image"]
 
 
 # --- GET /week, feedback horizon, Try now's follow-on -------------------------
