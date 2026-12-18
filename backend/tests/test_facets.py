@@ -51,11 +51,39 @@ def source_strings() -> set[tuple[str, str, str]]:
         ("tmdb", "keywords", v)
         for v in _names((movie.get("keywords") or {}).get("keywords"))
     }
+    found |= _watching_strings()
     volume = json.loads((FIXTURES / "comicvine_volume.json").read_text())["results"]
     for kind in COMICVINE_KINDS:
         found |= {("comicvine", kind, v) for v in _names(volume.get(kind))}
     found |= _attested()
     found |= _export_strings()
+    return found
+
+
+WATCHING = FIXTURES / "watching"
+
+
+def _watching_strings() -> set[tuple[str, str, str]]:
+    """TMDB genres and keywords from the recorded film and TV responses.
+
+    A film's keywords sit under `keywords.keywords`; a show's under
+    `keywords.results` in a detail response, and under `results` in the bare
+    `tv_keywords` response.
+    """
+    found: set[tuple[str, str, str]] = set()
+    names = sorted(WATCHING.glob("detail_movie_*.json")) + sorted(
+        WATCHING.glob("detail_tv_*.json")
+    )
+    for path in (*names, WATCHING / "tv_detail_appended.json"):
+        body = json.loads(path.read_text())
+        found |= {("tmdb", "genres", v) for v in _names(body.get("genres"))}
+        keywords = body.get("keywords") or {}
+        found |= {
+            ("tmdb", "keywords", v)
+            for v in _names(keywords.get("keywords") or keywords.get("results"))
+        }
+    bare = json.loads((WATCHING / "tv_keywords.json").read_text())
+    found |= {("tmdb", "keywords", v) for v in _names(bare.get("results"))}
     return found
 
 
@@ -130,6 +158,42 @@ def test_themes_bridge_media_and_forms_stay_in_their_type():
     assert shared == {"space"}
     assert all(facets.bridges(f) for f in shared)
     assert not facets.bridges("game:form:adventure")
+
+
+def test_the_watching_fixtures_carry_film_and_tv_strings():
+    strings = source_strings()
+    assert ("tmdb", "genres", "Sci-Fi & Fantasy") in strings  # a show genre
+    assert ("tmdb", "keywords", "post-apocalyptic future") in strings  # tv_keywords
+    assert ("tmdb", "keywords", "youkai") in strings  # a film keyword
+
+
+def test_a_show_and_a_game_share_themes_and_tones_not_forms():
+    show = item(
+        "tv",
+        "tmdb",
+        genres=["Sci-Fi & Fantasy", "Action & Adventure"],
+        keywords=["post-apocalyptic future", "survival", "based on video game", "gore"],
+    )
+    game = item(
+        keywords=["apocalypse", "survival horror", "dark"], genres=["Adventure"]
+    )
+    assert facets_of(show) == {
+        "science fiction",
+        "tv:form:adventure",
+        "post-apocalyptic",
+        "survival",
+        "tv:form:licensed",
+        "grim",
+    }
+    shared = facets_of(show) & facets_of(game)
+    assert shared == {"post-apocalyptic", "grim"}
+    assert all(facets.bridges(f) for f in shared)
+
+
+def test_a_film_and_a_show_meet_on_shared_themes():
+    film = item("movie", "tmdb", keywords=["space opera", "political thriller"])
+    show = item("tv", "tmdb", keywords=["space war", "imperialism"])
+    assert facets_of(film) & facets_of(show) == {"space", "politics"}
 
 
 def test_modes_and_perspectives_are_not_facets():
