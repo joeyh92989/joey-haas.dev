@@ -33,15 +33,20 @@ queue table, `note`. A Pydantic response model with only those fields enforces i
 Rules: slot status `open` -> up_next, `watched` -> watched, `stopped` -> paused; `swapped` and `skipped` are never shown.
 A slot whose `title_id` is set is left out when `watch_titles.is_public` is false or its linked item is private (same
 rule as the diary: one shared helper if the diary's is reusable, else mirrored with a test pinning both). A new pick with
-no `title_id` is public TMDB data and shows. Queue position order. Outside the public-next cache, no revision triggers,
+no `title_id` is public TMDB data and shows, but only a `new` slot still `open`: `title_id` is ON DELETE SET NULL, so a carry-over or logged slot with none may be a deleted private title and is hidden. Queue position order. Outside the public-next cache, no revision triggers,
 no migration.
+
+## Decisions
+
+- Acting on a new pick creates a log title that starts private (#1153), so `watched` and `paused` entries appear
+  publicly only for titles Joey already made public. Intended; never widen it.
 
 ## Scope
 
 Backend (implementer A): `backend/public_queue.py` loader and model, the route in `public.py`,
 `item_slugs.RESERVED` (`queue`), `analytics.py` allowlist (`/shelf/queue`), `render.yaml` (one static rewrite rule
 only; anything else in `render.yaml` is an always-stop), `scripts/smoke.sh` (route 200 with `entries`, no key matching
-`PRIVATE_KEYS`, which gains `services|reason|score|slots_used|minutes|tmdb_id` beside `where_watched|note`; the prerendered
+a separate `QUEUE_PRIVATE_KEYS` (`services|reason|score|slots_used|minutes|season|episode|episodes|built_at|id` and more) used only for the queue body, not a widened `PRIVATE_KEYS`: that pattern scans bodies that legitimately send `minutes` (the diary) and `score` (pick-for-me); the prerendered
 `/shelf/queue` title), tests (`test_public_queue.py`, `test_item_slugs.py`, analytics allowlist test), docs.
 Frontend (implementer B): `pages/WatchedQueue.jsx` (or the repo's naming for public pages), data hook, tab in
 `SpineTabs`, `pageTitles`, `pages.js`, `App.jsx` route, prerender list and test, entry-chunk pins, design-system Names

@@ -1078,7 +1078,7 @@ only while its item is public. Admin routes stay keyed by id.
   from the slot's `snapshot` (status `open|watched|stopped`; `swapped`/`skipped` never shown), position
   order, one statement. A slot with a `title_id` needs a public log title that is unlinked or linked to a
   public item (mirrors the diary's `_VISIBLE`; `test_the_diary_and_the_queue_hide_the_same_titles` pins
-  both); no `title_id` (a pool pick) shows. The model is the privacy gate: no `services`, `reason`,
+  both); no `title_id` (a `new` pick still `open`) shows; a carry or logged slot with none is hidden (ON DELETE SET NULL). The model is the privacy gate: no `services`, `reason`,
   `score`, minutes, episodes, `slots_used`, `tmdb_id` or id. `queue` is in `item_slugs.RESERVED` and
   `analytics.domain` PAGES; render.yaml has the one `/shelf/queue` rewrite. smoke.sh scans the body with
   `QUEUE_PRIVATE_KEYS` (kept out of `PRIVATE_KEYS`, which scans bodies that legitimately carry `minutes`

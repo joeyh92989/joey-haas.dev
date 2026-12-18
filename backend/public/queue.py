@@ -13,8 +13,10 @@ is `show`.
 Visibility mirrors the diary (`public/watched.py`, test pinned in
 tests/test_public_queue.py): a slot with a `title_id` is shown only when that
 log title is public and unlinked or linked to a public item. A pick with no
-`title_id` is public TMDB data and shows. Title, year and poster come from the
-slot's own snapshot.
+`title_id` is public TMDB data and shows only while it is a `new` slot still
+`open`: `title_id` is ON DELETE SET NULL, so a carry-over or a logged slot
+with none may be a deleted private title, and is hidden. Title, year and poster
+come from the slot's own snapshot.
 
 No server-side cache, but the route is behind the public Cache-Control
 (core/middleware/public_cache.py: 60 seconds plus stale-while-revalidate 300).
@@ -25,7 +27,7 @@ from __future__ import annotations
 from typing import Literal
 
 from pydantic import BaseModel
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -43,7 +45,11 @@ _MEDIA: dict[str, Literal["film", "show"]] = {"movie": "film", "tv": "show"}
 # The log title behind a slot, when there is one: public, and unlinked or
 # linked to a public item (the diary's rule).
 _VISIBLE = or_(
-    WatchQueueSlot.title_id.is_(None),
+    and_(
+        WatchQueueSlot.title_id.is_(None),
+        WatchQueueSlot.kind == "new",
+        WatchQueueSlot.status == "open",
+    ),
     (WatchTitle.is_public.is_(True))
     & or_(WatchTitle.item_id.is_(None), _LINKED.is_public.is_(True)),
 )

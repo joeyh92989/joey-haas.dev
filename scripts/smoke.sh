@@ -357,7 +357,7 @@ fi
 # The services, reason, score, minutes and TMDB id stay private. Its own
 # pattern: the diary has `minutes` and the pick-for-me snapshot has `score`,
 # so those cannot join PRIVATE_KEYS, which scans every body above.
-QUEUE_PRIVATE_KEYS='"(services|reason|score|slots_used|minutes|position|status|kind|item_id|title_id)"[[:space:]]*:'
+QUEUE_PRIVATE_KEYS='"(services|reason|score|slots_used|minutes|season|episode|episodes|built_at|id|position|status|kind|item_id|title_id)"[[:space:]]*:'
 check_equals "GET /api/public/queue" \
   "$(http_status "$API_URL/api/public/queue")" "200"
 queue_body="$(curl -s -m 90 "$API_URL/api/public/queue")"

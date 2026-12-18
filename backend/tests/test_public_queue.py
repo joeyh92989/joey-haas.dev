@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from public_support import install_public
-from sqlalchemy import event
+from sqlalchemy import delete, event
 
 from models import Item, ItemStatus, ItemType, Watch, WatchQueueSlot, WatchTitle
 
@@ -64,6 +64,7 @@ async def _slot(
     title_public=True,
     item_public=None,
     year=2020,
+    kind="new",
 ):
     """Seed a queue slot; `linked` also seeds a log title (and an item)."""
     tmdb_id = next(_next_tmdb)
@@ -96,7 +97,7 @@ async def _slot(
             WatchQueueSlot(
                 id=uuid.uuid4(),
                 position=position,
-                kind="new",
+                kind=kind,
                 media_type=media_type,
                 tmdb_id=tmdb_id,
                 title_id=title_id,
@@ -159,8 +160,8 @@ async def test_states_map_and_swapped_and_skipped_are_never_shown(
     sessionmaker_for_test,
 ):
     await _slot(sessionmaker_for_test, "Open", 1, status="open")
-    await _slot(sessionmaker_for_test, "Done", 2, status="watched")
-    await _slot(sessionmaker_for_test, "Halted", 3, status="stopped")
+    await _slot(sessionmaker_for_test, "Done", 2, status="watched", linked=True)
+    await _slot(sessionmaker_for_test, "Halted", 3, status="stopped", linked=True)
     await _slot(sessionmaker_for_test, "Swapped", 4, status="swapped")
     await _slot(sessionmaker_for_test, "Skipped", 5, status="skipped")
     entries = (await _get(sessionmaker_for_test)).json()["entries"]
@@ -218,6 +219,27 @@ async def test_a_public_linked_title_and_a_pool_pick_are_present(
     await _slot(sessionmaker_for_test, "Pool pick", 3)
     titles = {e["title"] for e in (await _get(sessionmaker_for_test)).json()["entries"]}
     assert titles == {"Linked", "Unlinked title", "Pool pick"}
+
+
+async def test_a_carry_slot_whose_title_was_deleted_is_absent(sessionmaker_for_test):
+    """title_id is ON DELETE SET NULL: a deleted private title must not surface."""
+    title_id = await _slot(
+        sessionmaker_for_test, "Gone", 1, linked=True, title_public=False, kind="carry"
+    )
+    async with sessionmaker_for_test() as session:
+        await session.execute(delete(WatchTitle).where(WatchTitle.id == title_id))
+        await session.commit()
+    assert (await _get(sessionmaker_for_test)).json() == {"entries": []}
+
+
+async def test_a_carry_slot_with_no_title_is_absent_but_a_new_pick_shows(
+    sessionmaker_for_test,
+):
+    await _slot(sessionmaker_for_test, "Carry", 1, kind="carry")
+    await _slot(sessionmaker_for_test, "Logged pick", 2, status="watched")
+    await _slot(sessionmaker_for_test, "Fresh pick", 3)
+    titles = [e["title"] for e in (await _get(sessionmaker_for_test)).json()["entries"]]
+    assert titles == ["Fresh pick"]
 
 
 async def test_the_diary_and_the_queue_hide_the_same_titles(sessionmaker_for_test):
