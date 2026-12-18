@@ -104,6 +104,33 @@ The detail call is `/movie/{id}` with `append_to_response=credits,keywords`
 when the film has none; the recommendation engine reads them as facets.
 `scripts/record_tmdb_fixtures.py` records the fixture.
 
+#### Watching: confirmed from recorded fixtures (2026-12-17)
+
+`scripts/record_watching_fixtures.py` records live responses into
+`tests/fixtures/watching/`. The spike's provisional answers, checked against
+them (`tests/test_watching_providers.py` pins each one):
+
+- **Provider ids (corrected).** From `provider_list_tv_us.json` and
+  `provider_list_movie_us.json`: Netflix 8, Amazon Prime Video 9, Amazon Prime
+  Video with Ads 2100, HBO Max 1899, Disney Plus 337, Hulu 15, Apple TV 350.
+  Disney Plus is 337; the spike read 2706 from a rendered page; it is not a
+  provider id in the recorded TMDB US lists. The constant is
+  `watching_providers.BASE_PROVIDER_IDS`.
+- **Ad tier is separate (confirmed).** `providers_the_boys.json` lists 9 and
+  2100 under `flatrate` and 613 ("Amazon Prime Video Free with Ads") under
+  `ads`. Only 9 and 2100 are base services.
+- **Add-ons are separate providers (confirmed).** "HBO Max Amazon Channel"
+  (1825) is its own provider and is the `flatrate` entry for The Last of Us in
+  `providers_the_last_of_us.json`. Add-on channels are not in the constant.
+- **Appended TV keywords nest under `results` (confirmed).** In
+  `tv_detail_appended.json` it is `keywords.results`, the same key as the
+  standalone `tv_keywords.json`, not `keywords.keywords` as movies use.
+  Appended `watch/providers` is `watch/providers.results[region]`.
+- **`episode_run_time` can be empty (confirmed).** It is `[]` in all four
+  recorded shows (`detail_tv_andor.json`, `detail_tv_severance.json`,
+  `detail_tv_the_boys.json`, `detail_tv_the_last_of_us.json`), so the parser
+  must fall back when it is empty.
+
 ### IGDB — `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`
 
 A Twitch account with 2FA → dev.twitch.tv/console → register an application.

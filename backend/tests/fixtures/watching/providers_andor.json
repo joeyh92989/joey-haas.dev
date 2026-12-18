@@ -1,0 +1,787 @@
+{
+  "id": 83867,
+  "results": {
+    "AD": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=AD"
+    },
+    "AR": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=AR"
+    },
+    "AT": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=AT"
+    },
+    "AU": {
+      "flatrate": [
+        {
+          "display_priority": 5,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=AU"
+    },
+    "BA": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=BA"
+    },
+    "BE": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=BE"
+    },
+    "BG": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=BG"
+    },
+    "BO": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=BO"
+    },
+    "BR": {
+      "flatrate": [
+        {
+          "display_priority": 5,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=BR"
+    },
+    "BZ": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=BZ"
+    },
+    "CA": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=CA"
+    },
+    "CH": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=CH"
+    },
+    "CL": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=CL"
+    },
+    "CO": {
+      "flatrate": [
+        {
+          "display_priority": 5,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=CO"
+    },
+    "CR": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=CR"
+    },
+    "CZ": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=CZ"
+    },
+    "DE": {
+      "flatrate": [
+        {
+          "display_priority": 5,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=DE"
+    },
+    "DK": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=DK"
+    },
+    "DO": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=DO"
+    },
+    "EC": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=EC"
+    },
+    "EE": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=EE"
+    },
+    "ES": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=ES"
+    },
+    "FI": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=FI"
+    },
+    "FR": {
+      "flatrate": [
+        {
+          "display_priority": 5,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=FR"
+    },
+    "GB": {
+      "flatrate": [
+        {
+          "display_priority": 5,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=GB"
+    },
+    "GR": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=GR"
+    },
+    "GT": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=GT"
+    },
+    "HK": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=HK"
+    },
+    "HN": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=HN"
+    },
+    "HR": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=HR"
+    },
+    "HU": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=HU"
+    },
+    "IE": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=IE"
+    },
+    "IN": {
+      "flatrate": [
+        {
+          "display_priority": 6,
+          "logo_path": "/ledoS6EgdjTNq8F1e6wubUQer18.png",
+          "provider_id": 2336,
+          "provider_name": "JioHotstar"
+        },
+        {
+          "display_priority": 37,
+          "logo_path": "/9SVVjJ89csOM0xoeVVK8BryUf9a.png",
+          "provider_id": 614,
+          "provider_name": "VI movies and tv"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=IN"
+    },
+    "IS": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=IS"
+    },
+    "IT": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        },
+        {
+          "display_priority": 10,
+          "logo_path": "/iGb7XGcCiCZyBgBqIdSEBiOxNc4.png",
+          "provider_id": 109,
+          "provider_name": "Timvision"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=IT"
+    },
+    "JM": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=JM"
+    },
+    "JP": {
+      "flatrate": [
+        {
+          "display_priority": 5,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=JP"
+    },
+    "KR": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=KR"
+    },
+    "LC": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=LC"
+    },
+    "LI": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=LI"
+    },
+    "LT": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=LT"
+    },
+    "LU": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=LU"
+    },
+    "LV": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=LV"
+    },
+    "ME": {
+      "flatrate": [
+        {
+          "display_priority": 2,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=ME"
+    },
+    "MK": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=MK"
+    },
+    "MT": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=MT"
+    },
+    "MX": {
+      "flatrate": [
+        {
+          "display_priority": 6,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=MX"
+    },
+    "NI": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=NI"
+    },
+    "NL": {
+      "flatrate": [
+        {
+          "display_priority": 5,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=NL"
+    },
+    "NO": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=NO"
+    },
+    "NZ": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=NZ"
+    },
+    "PA": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=PA"
+    },
+    "PE": {
+      "flatrate": [
+        {
+          "display_priority": 5,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=PE"
+    },
+    "PL": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=PL"
+    },
+    "PT": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=PT"
+    },
+    "PY": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=PY"
+    },
+    "RO": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=RO"
+    },
+    "RS": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=RS"
+    },
+    "SE": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=SE"
+    },
+    "SG": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=SG"
+    },
+    "SI": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=SI"
+    },
+    "SK": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=SK"
+    },
+    "SM": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=SM"
+    },
+    "SV": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=SV"
+    },
+    "TR": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=TR"
+    },
+    "TT": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=TT"
+    },
+    "TW": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=TW"
+    },
+    "US": {
+      "flatrate": [
+        {
+          "display_priority": 9,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=US"
+    },
+    "UY": {
+      "flatrate": [
+        {
+          "display_priority": 3,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=UY"
+    },
+    "VE": {
+      "flatrate": [
+        {
+          "display_priority": 4,
+          "logo_path": "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+          "provider_id": 337,
+          "provider_name": "Disney Plus"
+        }
+      ],
+      "link": "https://www.themoviedb.org/tv/83867-andor/watch?locale=VE"
+    }
+  }
+}
