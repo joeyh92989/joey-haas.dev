@@ -1,6 +1,7 @@
 ---
 type: design
-status: planned
+status: done
+pr: 1244
 issue: 1067
 epic: 933
 kind: feature
@@ -36,6 +37,12 @@ Story 8 of `docs/planning/2026-12-14-watching-spike-findings.md` (decisions 2, 4
   `episodes_total` is the snapshot's `number_of_episodes`, else the sum of its season counts. Show engagement is
   watched over total (1.0 once `finished`, `None` when a count is missing), so a show at least half watched and still
   active is an engaged reference (`IN_PROGRESS_WEIGHT`).
+- **Linked seen-before is handled at read time.** A linked film marked seen-before stays `backlog` on its item, so
+  `pick_next` reads it as `finished` (`to_picker_item(seen_before=True)`, from `load_seen_before_item_ids`), which gives
+  it the finished weight and keeps it out of the candidate pool. An item already finished or abandoned keeps its status.
+- **Known edge.** A hand-entered, unlinked movie plus an unlinked log title for the same film counts twice (spike
+  decision 1); linking them in the admin item page resolves it.
+- **Only `pick_next` reads the log.** `radar_load` and the public paths do not.
 - **Facets** come from the TMDB snapshot through the existing `snapshot_tags` and `FACET_MAP` (source `tmdb`).
 - **Similarity** stays games-only: `external_id` is `None`, and `score_pool` / `similarity` are untouched.
 - **Public unchanged.** Log tables stay out of `PUBLIC_REVISION_TABLES`; `load_public_next_inputs` still reads items only.

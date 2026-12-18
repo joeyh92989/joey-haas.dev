@@ -299,3 +299,92 @@ async def test_log_titles_never_reach_the_public_inputs(sessionmaker_for_test):
         )
     # Only the public disc: no log title (a show, a streamed film) is read.
     assert [item.title for item in inputs.picks.items] == ["Dune"]
+
+
+# --- A linked seen-before film (review B1) ------------------------------------
+
+
+async def _linked_film(factory, title, *, seen_before, watched=False):
+    async with factory() as session:
+        disc = Item(
+            type=ItemType.MOVIE,
+            title=title,
+            status=ItemStatus.BACKLOG,
+            owned_format=OwnedFormat.PHYSICAL,
+            rating=8,
+            external_source="tmdb",
+            source_metadata=FILM_SNAPSHOT,
+        )
+        session.add(disc)
+        await session.flush()
+        row = WatchTitle(
+            media_type="movie",
+            tmdb_id=abs(hash(title)) % 100000,
+            title=title,
+            rating=8,
+            seen_before=seen_before,
+            snapshot=FILM_SNAPSHOT,
+            item_id=disc.id,
+        )
+        session.add(row)
+        await session.flush()
+        if watched:
+            session.add(Watch(title_id=row.id, watched_on=D1))
+        await session.commit()
+        return disc.id
+
+
+@pytest.mark.asyncio
+async def test_a_linked_seen_before_film_weighs_and_is_never_picked(
+    sessionmaker_for_test,
+):
+    from shelf.picker_routes import load_seen_before_item_ids
+
+    seen = await _linked_film(sessionmaker_for_test, "Seen", seen_before=True)
+    other = await _linked_film(sessionmaker_for_test, "Unseen", seen_before=False)
+    async with sessionmaker_for_test() as session:
+        assert await load_seen_before_item_ids(session) == {seen}
+    from tests.test_picker_routes import client_for
+
+    async with client_for(sessionmaker_for_test) as client:
+        body = (await client.post("/api/picker/next", json={"type": "movie"})).json()
+    assert [p["item"]["id"] for p in body["picks"]] == [str(other)]
+
+
+def test_a_seen_before_status_override_gives_the_finished_weight():
+    from shelf.picker_routes import to_picker_item
+
+    film = Item(
+        type=ItemType.MOVIE,
+        title="Seen",
+        status=ItemStatus.BACKLOG,
+        owned_format=OwnedFormat.PHYSICAL,
+        rating=8,
+        id=uuid.uuid4(),
+        source_metadata={},
+    )
+    built = to_picker_item(film, seen_before=True)
+    assert built.status == "finished"
+    assert taste_weights([built], TODAY)[built.id] >= FINISHED_FLOOR
+    kept = to_picker_item(
+        Item(
+            **{
+                **{c: getattr(film, c) for c in ("type", "title", "owned_format")},
+                "status": ItemStatus.ABANDONED,
+                "id": uuid.uuid4(),
+            }
+        ),
+        seen_before=True,
+    )
+    assert kept.status == "abandoned"
+
+
+@pytest.mark.asyncio
+async def test_a_linked_film_with_a_dated_watch_behaves_as_before(
+    sessionmaker_for_test,
+):
+    from shelf.picker_routes import load_seen_before_item_ids
+
+    await _linked_film(sessionmaker_for_test, "Dated", seen_before=False, watched=True)
+    async with sessionmaker_for_test() as session:
+        assert await load_seen_before_item_ids(session) == set()

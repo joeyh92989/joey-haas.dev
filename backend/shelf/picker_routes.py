@@ -138,6 +138,7 @@ def to_picker_item(
     play: PlayRecord | None = None,
     read_marks: int = 0,
     held: list[dict] | None = None,
+    seen_before: bool = False,
 ) -> PickerItem:
     """A row as picker's plain data, reading the snapshot defensively.
 
@@ -146,7 +147,9 @@ def to_picker_item(
     Pick it back up and a stalled game's start. `play` is the item's whole
     record (load_play_records), for the engine's weights. `held` is a comic's
     owned volumes' `held_ranges` (load_holds_many); a comic passed without it
-    counts only its loose issues.
+    counts only its loose issues. `seen_before` is a linked film's title being
+    rated with no dated watch: its item stays `backlog`, so it is read as
+    `finished` here (an abandoned or finished item keeps its own status).
     """
     snapshot = item.source_metadata or {}
     issues_owned_count = issues_read = issues_span = None
@@ -168,7 +171,12 @@ def to_picker_item(
         id=str(item.id),
         title=item.title,
         type=item.type.value,
-        status=item.status.value,
+        status=(
+            "finished"
+            if seen_before
+            and item.status not in (ItemStatus.FINISHED, ItemStatus.ABANDONED)
+            else item.status.value
+        ),
         owned=item.owned_format != OwnedFormat.NONE,
         rating=item.rating,
         favorite=item.favorite,
@@ -304,6 +312,16 @@ def to_log_picker_item(title: WatchTitle, watches: Sequence[Watch]) -> PickerIte
     )
 
 
+async def load_seen_before_item_ids(session: AsyncSession) -> set[uuid.UUID]:
+    """Items whose linked watch title is seen-before (rated, no dated watch)."""
+    found = await session.execute(
+        select(WatchTitle.item_id).where(
+            WatchTitle.item_id.is_not(None), WatchTitle.seen_before.is_(True)
+        )
+    )
+    return {item_id for item_id in found.scalars() if item_id is not None}
+
+
 async def load_log_items(session: AsyncSession) -> list[PickerItem]:
     """The watch log's titles as picker items, for the admin taste profile.
 
@@ -431,6 +449,7 @@ async def pick_next(
         for event in event_rows
     ]
     log_items = await load_log_items(session)
+    seen_before = await load_seen_before_item_ids(session)
     request = PickRequest(
         type=payload.type,
         size=payload.size,
@@ -445,6 +464,7 @@ async def pick_next(
                 *open_runs.get(row.id, (None, 0, None)),
                 play=plays.get(row.id),
                 held=held_ranges(holds.get(row.id)),
+                seen_before=row.id in seen_before,
             )
             for row in rows
         ]
