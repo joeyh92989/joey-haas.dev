@@ -15,7 +15,7 @@ The shelf domain: items, Play Next, play journal, lists, and the routes and writ
 | `facets.py` | The facet map and mood buckets Play Next scores against. |
 | `picker_items.py` | Leaf module of Play Next item shapes; imports nothing from the engine. |
 | `picker.py` | The pure Play Next scoring engine (pyright strict). |
-| `picker_routes.py` | The admin Play Next routes: loads rows and events, records picks. Session-only `router` on `/api/picker`. |
+| `picker_routes.py` | The admin Play Next routes: loads rows and events (and the watch log's titles, for the profile only), records picks. Session-only `router` on `/api/picker`. |
 | `journal_routes.py` | The play journal routes (sessions and runs). Session-only `router`. |
 | `lists.py` | The shelf lists routes under `/api/lists` (was `shelf_lists.py`; the tables keep the name `shelf_lists`). Session-only `router`. |
 | `items_routes.py` | `ItemsDeps`, the admin `router` under `/api/items`, `get_deps`, `install(app, deps)`, and every handler and route helper. Route registration order fixes the `/openapi.json` path order. |

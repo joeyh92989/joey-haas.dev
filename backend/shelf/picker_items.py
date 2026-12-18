@@ -82,6 +82,10 @@ class PickerItem:
     # completeness, which a gappy run is marked down for.
     issues_span: int | None = None
     runtime_minutes: float | None = None
+    # A show's progress: the highest logged episode's place in the run (specials
+    # left out) and the episodes it has. Only watch-log shows carry them.
+    episodes_watched: int | None = None
+    episodes_total: int | None = None
     play: PlayRecord | None = None
 
 

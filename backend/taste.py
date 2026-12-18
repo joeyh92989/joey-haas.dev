@@ -9,7 +9,8 @@ A reference is an item that says something about taste: a favorite, a rated
 item, a finish or an abandon, or something in progress that the owner keeps
 coming back to (engagement of at least ENGAGED). Its weight:
 
-- favorite 1.0, finished 0.3, abandoned -0.5 (BASE_WEIGHTS);
+- favorite 1.0, finished 0.3, abandoned -0.5 (BASE_WEIGHTS; a show's `dropped`
+  is an abandon);
 - plus the rating measured from the mean of the item's own type, since a
   comic scale and a game scale differ;
 - a finish never counts for less than FINISHED_FLOOR, then gains a recency
@@ -48,6 +49,8 @@ BOUNCE_PENALTY = 0.2
 WEIGHT_CAP = 1.0
 
 IN_PROGRESS = ("active", "paused")
+# A show the owner dropped weighs as an abandoned game.
+ABANDONED = ("abandoned", "dropped")
 # A facet's floor share of the vote: common facets still count a little.
 SPECIFICITY_FLOOR = 0.25
 # Below this many seen facets, affinity is shrunk toward neutral.
@@ -68,7 +71,8 @@ def engagement(item: PickerItem) -> float | None:
 
     A game: journal hours over its time to beat, or sessions over
     SESSIONS_FOR_FULL when its length is unknown. A comic: issues read over
-    issues owned. A movie: 1 once watched.
+    issues owned. A movie: 1 once watched. A show: episodes watched over its
+    episodes, or 1 once finished.
     """
     if item.type == "comic":
         if not item.issues_owned_count or item.issues_read is None:
@@ -78,6 +82,13 @@ def engagement(item: PickerItem) -> float | None:
         if item.status != "finished":
             return None
         value = 1.0
+    elif item.type == "tv":
+        if item.status == "finished":
+            value = 1.0
+        elif item.episodes_total and item.episodes_watched is not None:
+            value = item.episodes_watched / item.episodes_total
+        else:
+            return None
     else:
         play = item.play
         if play is None or (play.hours <= 0 and play.sessions <= 0):
@@ -117,7 +128,7 @@ def is_reference(item: PickerItem) -> bool:
     """Whether the item says anything about taste."""
     if item.favorite or item.rating is not None or is_finished(item):
         return True
-    if item.status == "abandoned" or _bounced(item):
+    if item.status in ABANDONED or _bounced(item):
         return True
     return _engaged_in_progress(item)
 
@@ -149,7 +160,7 @@ def taste_weights(items: Iterable[PickerItem], today: date | None) -> dict[str, 
             weight = BASE_WEIGHTS["favorite"]
         elif finished:
             weight = BASE_WEIGHTS["finished"]
-        elif item.status == "abandoned":
+        elif item.status in ABANDONED:
             weight = BASE_WEIGHTS["abandoned"]
         elif _engaged_in_progress(item):
             weight = IN_PROGRESS_WEIGHT
