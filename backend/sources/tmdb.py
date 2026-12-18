@@ -21,6 +21,7 @@ import httpx2
 import http_pool
 from config import Config
 from models import ItemType
+from sources import tmdb_tv
 from sources.base import (
     SourceDetail,
     SourceError,
@@ -168,3 +169,23 @@ class TmdbSource:
         keywords."""
         payload = await self._get(f"/movie/{external_id}", DETAIL_PARAMS)
         return self._parse_detail(payload)
+
+    async def search_tv(
+        self, query: str, year: int | None = None
+    ) -> list[SourceResult]:
+        """Candidate shows for `query` (`year` is the first air year)."""
+        params = {"query": query, "include_adult": "false"}
+        if year is not None:
+            params["first_air_date_year"] = str(year)
+        return tmdb_tv.parse_search(await self._get("/search/tv", params))
+
+    async def fetch_tv(self, external_id: str) -> SourceDetail:
+        """Full detail for one TMDB show id, keywords appended. When no show-level
+        runtime exists, season 1 is fetched once for its episode runtimes."""
+        payload = await self._get(f"/tv/{external_id}", tmdb_tv.DETAIL_PARAMS)
+        season = None
+        seasons = tmdb_tv.regular_seasons(payload)
+        if tmdb_tv.episode_runtime(payload) is None and seasons:
+            first = seasons[0]["season_number"]
+            season = await self._get(f"/tv/{external_id}/season/{first}", {})
+        return tmdb_tv.parse_detail(payload, season)

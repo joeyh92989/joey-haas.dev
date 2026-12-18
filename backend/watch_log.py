@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Literal, TypeVar
 
 from sqlalchemy import select, update
@@ -39,6 +39,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models import (
+    WATCH_STATES,
     WATCH_WHERE,
     Item,
     ItemStatus,
@@ -118,6 +119,65 @@ def check_rating(rating: int | None) -> None:
     """A rating is 1 to 10, or None to clear it."""
     if rating is not None and not 1 <= rating <= 10:
         raise WatchLogError("A rating is from 1 to 10.")
+
+
+def check_state(media_type: str, state: str | None) -> None:
+    """A show's state is watching, finished or dropped (None clears it); a
+    film has none."""
+    if media_type != "tv":
+        raise WatchLogError("Only a show has a state.")
+    if state is not None and state not in WATCH_STATES:
+        raise WatchLogError(f"Unknown state: {state}.")
+
+
+def _highest(logged: Sequence[tuple[int, int]]) -> tuple[int, int] | None:
+    """The highest `(season, episode)` outside season 0, not the latest row,
+    so a rewatch of an earlier episode never moves progress back."""
+    return max((p for p in logged if p[0] >= 1), default=None)
+
+
+def next_episode(
+    logged: Sequence[tuple[int, int]], season_counts: dict[int, int] | None = None
+) -> tuple[int, int] | None:
+    """The next episode to watch: one past the highest logged. With
+    `season_counts` ({season: episode_count}) it rolls into the next season
+    after a season's last episode, and is None once the last season is done."""
+    top = _highest(logged)
+    if top is None:
+        return (1, 1)
+    season, episode = top
+    if season_counts is None or episode < season_counts.get(season, episode + 1):
+        return (season, episode + 1)
+    return (season + 1, 1) if season_counts.get(season + 1, 0) > 0 else None
+
+
+def progress_count(
+    logged: Sequence[tuple[int, int]], season_counts: dict[int, int]
+) -> int:
+    """How many episodes the highest logged one is into the show (season 0
+    left out): the episodes of earlier seasons plus its own number."""
+    top = _highest(logged)
+    if top is None:
+        return 0
+    season, episode = top
+    return sum(n for s, n in season_counts.items() if 0 < s < season) + episode
+
+
+SNAPSHOT_MAX_AGE = timedelta(days=30)
+
+
+def snapshot_refresh_due(
+    progress: int,
+    cached_episodes: int | None,
+    fetched_at: datetime | None,
+    now: datetime,
+) -> bool:
+    """A show's snapshot is refetched when progress reaches the cached episode
+    count (new episodes may exist), when it is over 30 days old, or when it was
+    never fetched or has no count."""
+    if fetched_at is None or cached_episodes is None:
+        return True
+    return progress >= cached_episodes or now - fetched_at > SNAPSHOT_MAX_AGE
 
 
 # --- Database side. --------------------------------------------------------
@@ -301,6 +361,15 @@ async def log_watch(
         row.playthrough_id = run.id if run else None
         await session.flush()
     return row
+
+
+async def set_state(
+    session: AsyncSession, title: WatchTitle, state: str | None
+) -> None:
+    """A show's state: watching, finished or dropped. Does not commit."""
+    check_state(title.media_type, state)
+    title.state = state
+    await session.flush()
 
 
 async def set_rating(
