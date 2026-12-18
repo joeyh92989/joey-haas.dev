@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import {
   CATEGORIES,
   HAND_STATUSES,
-  imageUrl,
+  originalImageUrl,
   monthName,
 } from '../lib/closet.js'
 import {
@@ -195,7 +195,7 @@ export default function GarmentForm({ garment, onSave, onDelete, busy }) {
   const [confirming, setConfirming] = useState(false)
   const set = (key) => (value) =>
     setForm((current) => ({ ...current, [key]: value }))
-  const src = imageUrl(garment)
+  const src = originalImageUrl(garment)
 
   function toggleMonth(month) {
     setForm((current) => ({

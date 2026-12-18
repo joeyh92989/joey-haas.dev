@@ -561,6 +561,74 @@ describe('AdminGarment', () => {
       )
     })
 
+    it('shows the original photo on the page, and the cutout state in the list', async () => {
+      stubApi({
+        'GET /api/closet/garments/g1': () =>
+          json({
+            ...withState('ready'),
+            image: '/api/closet/garments/g1/image?variant=cutout&v=2',
+          }),
+      })
+      renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Cutout' })
+      const photo = document.querySelector('.garment-form-photo')
+      expect(photo.getAttribute('src')).toContain('/g1/image?v=2')
+      expect(photo.getAttribute('src')).not.toContain('variant')
+      expect(toggle).toHaveAccessibleDescription(/background removed/)
+    })
+
+    it('a failed re-read after a good PUT does not say the server was unreachable', async () => {
+      let state = 'ready'
+      let reads = 0
+      stubApi({
+        'GET /api/closet/garments/g1': () => {
+          reads += 1
+          return json(withState(state))
+        },
+        'PUT /api/closet/garments/g1/cutout': () => {
+          state = 'off'
+          return json({ cutout_state: 'off' })
+        },
+      })
+      const { client } = renderAt('/admin/closet/g1')
+      const toggle = await screen.findByRole('button', { name: 'Cutout' })
+      const real = client.invalidateQueries.bind(client)
+      client.invalidateQueries = (filters) =>
+        filters.queryKey === ADMIN_KEYS.closetGarments
+          ? Promise.reject(new Error('down'))
+          : real(filters)
+      await userEvent.click(toggle)
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'did not reload',
+      )
+      expect(screen.queryByText(/did not reach the server/)).toBeNull()
+      expect(reads).toBe(1)
+    })
+
+    it('turning it off drops variant=cutout from the shared list image', async () => {
+      let state = 'ready'
+      stubApi({
+        'GET /api/closet/garments/g1': () =>
+          json({
+            ...withState(state),
+            image: `/api/closet/garments/g1/image?${state === 'ready' ? 'variant=cutout&' : ''}v=${state === 'ready' ? 2 : 3}`,
+          }),
+        'PUT /api/closet/garments/g1/cutout': () => {
+          state = 'off'
+          return json({ cutout_state: 'off' })
+        },
+      })
+      const { client } = renderAt('/admin/closet/g1')
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Cutout' }),
+      )
+      await waitFor(() =>
+        expect(
+          client.getQueryData(ADMIN_KEYS.closetGarments).garments[0].image,
+        ).toBe('/api/closet/garments/g1/image?v=3'),
+      )
+    })
+
     it('shows the server refusal and leaves the switch where it was', async () => {
       stubApi({
         'GET /api/closet/garments/g1': () => json(withState('off')),

@@ -8,7 +8,12 @@ import GarmentProductPanel from '../components/GarmentProductPanel.jsx'
 import { LOAD_ERROR, SESSION_ENDED, WAKING } from '../content/status.js'
 import { ADMIN_KEYS, onSessionEnded, readQuery } from '../lib/adminQueries.js'
 import { apiFetch, errorMessage } from '../lib/api.js'
-import { garmentTitle, statLine, washThreshold } from '../lib/closet.js'
+import {
+  garmentTitle,
+  originalImage,
+  statLine,
+  washThreshold,
+} from '../lib/closet.js'
 import { btn, chipBtn } from '../components/closetClasses.js'
 import ConfirmDelete from '../components/ConfirmDelete.jsx'
 import {
@@ -165,20 +170,29 @@ export default function AdminGarment() {
       const { cutout_state: next } = await response.json()
       // The shared list moves first, so the closet and the boards agree at
       // once; the re-read then brings the new image URL (`variant=cutout`).
+      // Turning it off drops the variant here; turning it on waits for the
+      // re-read, which holds the server's own URL.
+      const patch = (g) => ({
+        ...g,
+        cutout_state: next,
+        ...(next === 'ready' ? {} : { image: originalImage(g.image) }),
+      })
       queryClient.setQueryData(ADMIN_KEYS.closetGarments, (body) =>
         body?.garments
           ? {
               ...body,
-              garments: body.garments.map((g) =>
-                g.id === id ? { ...g, cutout_state: next } : g,
-              ),
+              garments: body.garments.map((g) => (g.id === id ? patch(g) : g)),
             }
           : body,
       )
-      setGarment((was) => ({ ...was, cutout_state: next }))
-      await refreshGarments(queryClient)
-      // The list now holds the new image URL; show it over the older copy.
-      setOverride(null)
+      setGarment((was) => patch(was))
+      try {
+        await refreshGarments(queryClient)
+        // The list now holds the new image URL; show it over the older copy.
+        setOverride(null)
+      } catch {
+        setError(adminCopy.closetCutout.rereadFailed)
+      }
     } catch {
       setError(adminCopy.closetCutout.failed)
     } finally {
@@ -248,11 +262,12 @@ export default function AdminGarment() {
             className={chipBtn}
             aria-pressed={cutoutState(garment) === 'ready'}
             disabled={busy || !canSwitchCutout(garment)}
+            aria-describedby="cutout-line"
             onClick={toggleCutout}
           >
             {adminCopy.closetCutout.label}
           </button>
-          <span className="muted" role="status">
+          <span id="cutout-line" className="muted" role="status">
             {cutoutLine(garment)}
           </span>
         </p>

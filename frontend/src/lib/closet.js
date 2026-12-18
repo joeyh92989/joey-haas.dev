@@ -189,6 +189,24 @@ export function isDarkGarment(hex) {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < DARK_LUMA
 }
 
+/** The stored photo's URL path: `variant=cutout` taken off, whatever else the
+ * query holds. */
+export function originalImage(image) {
+  if (!image) return image
+  const [path, query] = image.split('?')
+  if (!query) return image
+  const params = new URLSearchParams(query)
+  params.delete('variant')
+  const rest = params.toString()
+  return rest ? `${path}?${rest}` : path
+}
+
+/** `imageUrl` for the original photo, never the cutout: the garment page
+ * shows the photo that the Cutout switch toggles for tiles and boards. */
+export function originalImageUrl(garment, options) {
+  return imageUrl({ ...garment, image: originalImage(garment?.image) }, options)
+}
+
 /**
  * The default filter: Active pressed, and untagged pieces kept too, so a
  * fresh upload shows before the tag queue reaches it. `untaggedToo` marks

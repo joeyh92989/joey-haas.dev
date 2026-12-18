@@ -78,6 +78,11 @@ const CHIP_INSET = {
 /** The small board shrinks the board's chip to 2px whatever the frame. */
 const CHIP_SMALL_BOARD =
   'group-data-[size=small]/board:m-0.5 group-data-[size=small]/board:h-[calc(100%-0.25rem)]! group-data-[size=small]/board:w-[calc(100%-0.25rem)]!'
+/** The small board's 2px inset would tie with the light reset above, so the
+ *  light theme restates the reset with both selectors: it wins on specificity,
+ *  not on source order. */
+const CHIP_SMALL_BOARD_LIGHT =
+  '[[data-theme=light]_&]:group-data-[size=small]/board:m-0! [[data-theme=light]_&]:group-data-[size=small]/board:h-full! [[data-theme=light]_&]:group-data-[size=small]/board:w-full!'
 
 /**
  * Classes for a piece's `<img>`: '' for a photo (unchanged), the contained
@@ -87,7 +92,7 @@ const CHIP_SMALL_BOARD =
 export function cutoutImg(piece, inset = 'tile') {
   if (!isCutout(piece)) return ''
   if (!isDarkGarment(piece.primary_hex)) return CUTOUT_FIT
-  return `${CUTOUT_FIT} ${CHIP_LOOK} ${CHIP_INSET[inset]} ${CHIP_LIGHT}${inset === 'tile' ? ` ${CHIP_SMALL_BOARD}` : ''}`
+  return `${CUTOUT_FIT} ${CHIP_LOOK} ${CHIP_INSET[inset]} ${CHIP_LIGHT}${inset === 'tile' ? ` ${CHIP_SMALL_BOARD} ${CHIP_SMALL_BOARD_LIGHT}` : ''}`
 }
 
 // ---- Garment tiles, Today and the outfit board (#536, slice D5) -----------

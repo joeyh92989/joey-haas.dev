@@ -928,6 +928,8 @@ export const adminCopy = {
     rejected:
       'The cutout did not pass the quality check. Turn it on to use it anyway.',
     failed: 'The change did not reach the server. Check your connection.',
+    rereadFailed:
+      'The switch changed, but the closet did not reload. Refresh the page.',
   },
   closetWeek: {
     title: 'This week',

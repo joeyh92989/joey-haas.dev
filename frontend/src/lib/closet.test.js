@@ -24,6 +24,8 @@ import {
   garmentTitle,
   imageUrl,
   isCutout,
+  originalImage,
+  originalImageUrl,
   isDarkGarment,
   DARK_LUMA,
   ownerDay,
@@ -795,5 +797,22 @@ describe('isDarkGarment (#852)', () => {
     expect(isDarkGarment(undefined)).toBe(false)
     expect(isDarkGarment('navy')).toBe(false)
     expect(isDarkGarment('#12')).toBe(false)
+  })
+})
+
+describe('originalImageUrl (#852)', () => {
+  it('drops variant=cutout and keeps the rest of the query', () => {
+    expect(originalImage('/api/x/image?variant=cutout&v=3')).toBe(
+      '/api/x/image?v=3',
+    )
+    expect(originalImage('/api/x/image?variant=cutout')).toBe('/api/x/image')
+    expect(originalImage('/api/x/image?v=3')).toBe('/api/x/image?v=3')
+    expect(originalImage(null)).toBe(null)
+  })
+  it('builds the full URL of the photo, never the cutout', () => {
+    const url = originalImageUrl({ image: '/api/x/image?variant=cutout&v=3' })
+    expect(url).toContain('/api/x/image?v=3')
+    expect(url).not.toContain('variant')
+    expect(originalImageUrl({ image: null })).toBe(null)
   })
 })

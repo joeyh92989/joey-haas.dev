@@ -54,6 +54,11 @@ describe('cutoutImg', () => {
     expect(cutoutImg(piece(), 'row')).toContain('m-1 ')
     expect(cutoutImg(piece(), 'small')).toContain('m-0.5 ')
   })
+  it('drops the small board inset in the light theme too, on specificity', () => {
+    expect(cutoutImg(piece())).toContain(
+      '[[data-theme=light]_&]:group-data-[size=small]/board:m-0!',
+    )
+  })
   it('drops the inset in the light theme, where the chip is the ground', () => {
     expect(cutoutImg(piece())).toContain('[[data-theme=light]_&]:m-0')
   })
