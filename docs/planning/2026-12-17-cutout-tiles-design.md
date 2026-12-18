@@ -1,6 +1,6 @@
 ---
 type: plan
-status: planned
+status: done
 issue: 852
 epic: 816
 kind: UI + feature (backend image URL, frontend tiles and boards)
