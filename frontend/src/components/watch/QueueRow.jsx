@@ -127,6 +127,58 @@ function StopForm({ entry, onSave, onCancel }) {
 }
 
 /**
+ * Whether the entry's log title is public, and the one control that changes
+ * it. Nothing here changes visibility without a click. A public title that a
+ * private disc still hides says so, in the words the Film log uses.
+ */
+function TitleVisibility({ entry, onTogglePublic }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [hidden, setHidden] = useState(false)
+  const isPublic = entry.title_public === true
+  const next = !isPublic
+
+  async function toggle() {
+    setBusy(true)
+    setError(null)
+    try {
+      const answer = await onTogglePublic(entry, next)
+      setHidden(answer?.is_public === true && answer?.hidden_by_item === true)
+    } catch (failure) {
+      setError(failure.message || ACTION_ERROR)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      <div className={QUEUE_ACTS}>
+        <span className={REASON_PLAIN}>{isPublic ? 'Public' : 'Private'}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          className="tap-tablet"
+          disabled={busy}
+          aria-label={`${next ? 'Make public' : 'Make private'}, ${entry.title}`}
+          onClick={toggle}
+        >
+          {next ? 'Make public' : 'Make private'}
+        </Button>
+      </div>
+      {error && (
+        <p className="admin-error" role="alert">
+          {error}
+        </p>
+      )}
+      {isPublic && hidden && (
+        <p className={REASON_PLAIN}>Still hidden: its disc is private.</p>
+      )}
+    </div>
+  )
+}
+
+/**
  * One queue entry: poster, title and year, its slots, why it was picked,
  * the plan, then either its actions or, once logged, how it ended.
  *
@@ -142,6 +194,8 @@ function StopForm({ entry, onSave, onCancel }) {
  * @param {(entry: object, minutes: number) => Promise<void>} props.onStopped
  * @param {(entry: object) => void} props.onSwap
  * @param {(entry: object) => void} props.onSkip
+ * @param {(entry: object, isPublic: boolean) => Promise<{is_public: boolean, hidden_by_item?: boolean}>} props.onTogglePublic
+ *   Sets the entry's log title public or private; shown once it has one.
  */
 export default function QueueRow({
   entry,
@@ -151,6 +205,7 @@ export default function QueueRow({
   onStopped,
   onSwap,
   onSkip,
+  onTogglePublic,
 }) {
   const [stopping, setStopping] = useState(false)
   const gone = entry.status === 'open' && entry.available === false
@@ -267,6 +322,9 @@ export default function QueueRow({
             </div>
             {swapOff && <p className={REASON_PLAIN}>Swap is off: {swapOff}</p>}
           </>
+        )}
+        {entry.title_id && (
+          <TitleVisibility entry={entry} onTogglePublic={onTogglePublic} />
         )}
       </div>
     </li>

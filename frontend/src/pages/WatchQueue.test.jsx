@@ -24,6 +24,8 @@ function entry(id, over = {}) {
     reason: 'Carry-over: stopped 40 minutes in',
     status: 'open',
     available: null,
+    title_id: null,
+    title_public: null,
     ...over,
   }
 }
@@ -529,6 +531,185 @@ describe('WatchQueue', () => {
     expect(screen.getByText('Watched')).toBeInTheDocument()
     expect(screen.getByText('Stopped')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Swap/ })).toBeNull()
+  })
+
+  it('says "not on any of your services" and never "left streaming"', async () => {
+    api({
+      [`GET ${Q}`]: queue([entry(1, { available: false })]),
+      [`POST ${RECHECK}`]: SKIPPED,
+    })
+    const { container } = renderPage()
+    await screen.findByText('No longer on your services')
+    expect(container).toHaveTextContent(/not on any of your services/)
+    expect(container).not.toHaveTextContent(/left streaming/i)
+  })
+
+  describe('title visibility', () => {
+    const TITLE = '/api/watch/titles/7'
+
+    async function logged(over = {}, routes = {}) {
+      const calls = api({
+        [`GET ${Q}`]: queue([
+          entry(1, {
+            title: 'Michael Clayton',
+            status: 'watched',
+            title_id: '7',
+            title_public: false,
+            ...over,
+          }),
+        ]),
+        [`POST ${RECHECK}`]: SKIPPED,
+        ...routes,
+      })
+      renderPage()
+      await screen.findByText('Michael Clayton')
+      return calls
+    }
+
+    it('shows nothing when there is no log title yet', async () => {
+      api({
+        [`GET ${Q}`]: queue([entry(1, { title: 'Michael Clayton' })]),
+        [`POST ${RECHECK}`]: SKIPPED,
+      })
+      renderPage()
+      await screen.findByText('Michael Clayton')
+      expect(screen.queryByRole('button', { name: /Make p/ })).toBeNull()
+      expect(screen.queryByText('Private')).toBeNull()
+      expect(screen.queryByText('Public')).toBeNull()
+    })
+
+    it('shows Private and Make public for a private title, without changing it', async () => {
+      const calls = await logged()
+      expect(screen.getByText('Private')).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Make public, Michael Clayton' }),
+      ).toHaveTextContent('Make public')
+      expect(calls.some((c) => c.method === 'PATCH')).toBe(false)
+    })
+
+    it('shows Public and Make private for a public title', async () => {
+      await logged({ title_public: true })
+      expect(screen.getByText('Public')).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Make private, Michael Clayton' }),
+      ).toBeInTheDocument()
+    })
+
+    it('also shows on an open carry-over row that has a title', async () => {
+      await logged({ status: 'open' })
+      expect(
+        screen.getByRole('button', { name: 'Make public, Michael Clayton' }),
+      ).toBeInTheDocument()
+    })
+
+    it('PATCHes is_public true on click and flips the state', async () => {
+      const user = userEvent.setup()
+      const calls = await logged(
+        {},
+        {
+          [`PATCH ${TITLE}`]: {
+            id: '7',
+            is_public: true,
+            hidden_by_item: false,
+          },
+        },
+      )
+      await user.click(
+        screen.getByRole('button', { name: 'Make public, Michael Clayton' }),
+      )
+      expect(
+        await screen.findByRole('button', {
+          name: 'Make private, Michael Clayton',
+        }),
+      ).toBeInTheDocument()
+      expect(screen.getByText('Public')).toBeInTheDocument()
+      const patch = calls.find((c) => c.method === 'PATCH')
+      expect(patch.body).toEqual({ is_public: true })
+      expect(screen.queryByText(/Still hidden/)).toBeNull()
+    })
+
+    it('PATCHes is_public false for Make private', async () => {
+      const user = userEvent.setup()
+      const calls = await logged(
+        { title_public: true },
+        {
+          [`PATCH ${TITLE}`]: {
+            id: '7',
+            is_public: false,
+            hidden_by_item: false,
+          },
+        },
+      )
+      await user.click(
+        screen.getByRole('button', { name: 'Make private, Michael Clayton' }),
+      )
+      expect(await screen.findByText('Private')).toBeInTheDocument()
+      expect(calls.find((c) => c.method === 'PATCH').body).toEqual({
+        is_public: false,
+      })
+    })
+
+    it('is disabled while the request is out', async () => {
+      const user = userEvent.setup()
+      let release
+      await logged(
+        {},
+        {
+          [`PATCH ${TITLE}`]: () =>
+            new Promise((resolve) => {
+              release = () =>
+                resolve(
+                  new Response(
+                    JSON.stringify({ is_public: true, hidden_by_item: false }),
+                  ),
+                )
+            }),
+        },
+      )
+      const button = screen.getByRole('button', {
+        name: 'Make public, Michael Clayton',
+      })
+      await user.click(button)
+      expect(button).toBeDisabled()
+      release()
+      await screen.findByRole('button', { name: /Make private/ })
+    })
+
+    it('shows the error and keeps the state when the change fails', async () => {
+      const user = userEvent.setup()
+      await logged(
+        {},
+        { [`PATCH ${TITLE}`]: () => json({ detail: 'Not saved.' }, 500) },
+      )
+      await user.click(
+        screen.getByRole('button', { name: 'Make public, Michael Clayton' }),
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(/\S/)
+      expect(screen.getByText('Private')).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Make public, Michael Clayton' }),
+      ).toBeEnabled()
+    })
+
+    it('notes that a public title is still hidden by a private disc', async () => {
+      const user = userEvent.setup()
+      await logged(
+        {},
+        {
+          [`PATCH ${TITLE}`]: {
+            id: '7',
+            is_public: true,
+            hidden_by_item: true,
+          },
+        },
+      )
+      await user.click(
+        screen.getByRole('button', { name: 'Make public, Michael Clayton' }),
+      )
+      expect(
+        await screen.findByText('Still hidden: its disc is private.'),
+      ).toBeInTheDocument()
+    })
   })
 
   it('has no serious accessibility violations', async () => {
