@@ -117,6 +117,7 @@ def _diff_against_models(connection) -> list:
     before_cutouts = version is not None and version < "0048"
     before_pool = version is not None and version < "0049"
     before_queue = version is not None and version < "0050"
+    before_luma = version is not None and version < "0051"
     return [
         entry
         for entry in diff
@@ -146,6 +147,7 @@ def _diff_against_models(connection) -> list:
         and not (before_cutouts and _is_cutouts_addition(entry))
         and not (before_pool and _is_pool_addition(entry))
         and not (before_queue and _is_queue_addition(entry))
+        and not (before_luma and _is_luma_addition(entry))
     ]
 
 
@@ -153,6 +155,15 @@ LOOK_TABLES = frozenset({"looks", "look_garments"})
 
 
 WATCH_LOG_TABLES = {"watch_titles", "watches"}
+
+
+def _is_luma_addition(entry) -> bool:
+    """The autogenerate entry for 0051's garment_images.cutout_luma column."""
+    return (
+        entry[0] == "add_column"
+        and entry[2] == "garment_images"
+        and entry[3].name == "cutout_luma"
+    )
 
 
 def _is_queue_addition(entry) -> bool:
@@ -4083,6 +4094,68 @@ async def test_0050_cycle_adds_the_watch_queue(clean_database):
                 text(
                     "SELECT count(*) FROM information_schema.tables "
                     "WHERE table_name = 'watch_queue_slots'"
+                )
+            )
+            == 0
+        )
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0051: cutout luma (#1253). --------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_0051_cycle_adds_the_nullable_luma_column(clean_database):
+    assert _alembic("upgrade", "0050").returncode == 0
+    async with clean_database.begin() as connection:
+        garment_id = await connection.scalar(
+            text("INSERT INTO garments (id) VALUES (gen_random_uuid()) RETURNING id")
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO garment_images (garment_id, webp, width, height) "
+                "VALUES (:g, '\\x00'::bytea, 1, 1)"
+            ),
+            {"g": garment_id},
+        )
+        columns_before = await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        )
+    up = _alembic("upgrade", "0051")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        # Additive: one column, existing rows read NULL (no backfill here).
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM information_schema.columns")
+            )
+            == columns_before + 1
+        )
+        row = (
+            await connection.execute(
+                text(
+                    "SELECT data_type, is_nullable FROM information_schema.columns "
+                    "WHERE table_name = 'garment_images' "
+                    "AND column_name = 'cutout_luma'"
+                )
+            )
+        ).one()
+        assert (row.data_type, row.is_nullable) == ("real", "YES")
+        assert (
+            await connection.scalar(text("SELECT cutout_luma FROM garment_images"))
+            is None
+        )
+    down = _alembic("downgrade", "0050")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE column_name = 'cutout_luma'"
                 )
             )
             == 0

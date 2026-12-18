@@ -58,6 +58,7 @@ class PackedPiece(BaseModel):
     id: uuid.UUID
     name: str | None
     image: str | None
+    cutout_luma: float | None = None
     primary_hex: str | None
     status: str | None
     # Active in the closet now; a deleted or retired piece is shown by id only.
@@ -76,6 +77,7 @@ class PlannedPiece(BaseModel):
     id: uuid.UUID
     name: str | None
     image: str | None
+    cutout_luma: float | None = None
     primary_hex: str | None
     available: bool
     # The owner swapped this piece in over the solver's choice.
@@ -88,6 +90,7 @@ class PoolPiece(BaseModel):
     id: uuid.UUID
     name: str | None
     image: str | None
+    cutout_luma: float | None = None
     primary_hex: str | None
     available: bool
 

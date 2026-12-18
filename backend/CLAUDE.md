@@ -527,6 +527,9 @@ only while its item is public. Admin routes stay keyed by id.
   so an unversioned cached URL would never revalidate after off or replace.
   #852 should build the cutout URL in `GarmentOut` next to `_image_url`, only
   when the state is ready.
+  `?variant=preview` (#1253) serves the same stored bytes in any state that holds them (`ready`, `off`, `rejected`;
+  ETags `-preview`, `-preview-thumb`; 404 when no bytes, same `?v=` rule) so the garment page can preview a cutout before
+  it is turned on; `variant=cutout` stays ready-only.
   `PUT /garments/{id}/cutout` `{"enabled": bool}` answers
   `{"cutout_state": ...}`: on from `off` or `rejected` while a cutout is
   stored, off from `ready`, the same state again a 200 no-op, anything else a
@@ -1490,7 +1493,18 @@ only while its item is public. Admin routes stay keyed by id.
   for `ready`: WebP, alpha, the photo's size, at most 2 MB; 409 for a changed photo or a state not `none`, 422 for a bad
   body) and `POST .../summary` (stored at `closet_settings["cutout.last_run"]`, one of `STATUS_KEYS`, so it shows in
   `GET /api/closet/status`). All four are in `JOB_ROUTES`; the code is `closet/wardrobe/cutout_jobs.py` and the runner
-  script is `scripts/cutouts.py`. They never serve a cutout.
+  script is `scripts/cutouts.py`. They never serve a cutout. A `rejected` result may carry a body (the runner
+  sends the gate-failed cutout): it is validated like a `ready` body (WebP, alpha, photo's size, <= 2 MB, else 422) and
+  stored with its `cutout_luma`, state `rejected`, no `updated_at` move; an empty body (undecodable photo) stores nothing.
+- **Cutout luma (#1253, migration `0051`):** `garment_images.cutout_luma` (REAL, NULL) is the mean luma (0.299R+0.587G+0.114B
+  over 255, so 0..1) of the cutout's pixels with alpha above 50%, computed by the API in `cutout_jobs.py` when a `ready`
+  cutout, or a `rejected` cutout with bytes, is stored and set NULL wherever the cutout is cleared (`closet_product.store_photo`). Cutouts made before 0051 are
+  filled lazily: the nightly `POST /jobs/cutouts/summary` measures up to 50 stored `ready` or `off` cutouts per call (`rejected` rows are skipped), writing
+  only that column (no `updated_at`); a cutout with no opaque pixel stays NULL. Payloads that carry `image` and
+  `primary_hex` (garments, Today/plan tiles, trips, looks, fit-check overlap) also carry `cutout_luma`, set only while
+  `cutout_state` is `ready` (else null); the state travels as a `PhotoState` (a `str` with `.luma`) from `image_states`
+  and the batched queries, so there is no extra statement. The week snapshot is unchanged: its tiles read null and the
+  stored plan is stamped on read by `restamp_images`. The client falls back to `primary_hex` when it is null.
 - **Nightly order:** the forecast job first (`POST /api/weather/refresh`, no
   model call, so it costs nothing ahead of the rest), then the Closet's
   weekly baseline (`POST /api/closet/jobs/week`, #560, in `JOB_ROUTES`:

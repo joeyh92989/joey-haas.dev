@@ -19,7 +19,12 @@ from closet import snapshot as closet_snapshot
 from closet.today.base import queue_fields
 from closet.today.reading import effective, feedback_in_force, load_override, worn_today
 from closet.wardrobe.base import OCCASIONS
-from closet.wardrobe.garment_out import _image_url, image_states
+from closet.wardrobe.garment_out import (
+    _image_url,
+    cutout_luma_of,
+    image_states,
+    photo_state,
+)
 from closet.wardrobe.profile_rules import load_profile, profile_out
 from closet.wardrobe.wash import derived_dirty
 from models import (
@@ -374,6 +379,7 @@ async def worn_tiles_for(
             "primary_hex": g.primary_hex,
             "secondary_hex": g.secondary_hex,
             "image": _image_url(g, g.id in with_photo, with_photo.get(g.id, "none")),
+            "cutout_luma": cutout_luma_of(with_photo.get(g.id)),
             "qualifier": None,
             "transient": False,
         }
@@ -419,15 +425,20 @@ async def restamp_images(
         .where(GarmentImage.garment_id == Garment.id)
         .scalar_subquery()
     )
+    luma = (
+        select(GarmentImage.cutout_luma)
+        .where(GarmentImage.garment_id == Garment.id)
+        .scalar_subquery()
+    )
     has_photo = exists().where(GarmentImage.garment_id == Garment.id)
     rows: dict[uuid.UUID, Garment] = {}
     states: dict[uuid.UUID, str] = {}
-    for garment, photo, cutout in await session.execute(
-        select(Garment, has_photo, state).where(Garment.id.in_(ids))
+    for garment, photo, cutout, measured in await session.execute(
+        select(Garment, has_photo, state, luma).where(Garment.id.in_(ids))
     ):
         rows[garment.id] = garment
         if photo:
-            states[garment.id] = cutout or "none"
+            states[garment.id] = photo_state(cutout, measured)
     out: list[dict[str, Any] | None] = []
     for plan in plans:
         if plan is None:
@@ -448,6 +459,8 @@ async def restamp_images(
                 "variant=cutout" in g["image"]
             ):
                 g["image"] = current
+            # The luma follows the cutout that is on now, not the stored one.
+            g["cutout_luma"] = cutout_luma_of(states.get(gid))
         out.append(fresh)
     return out
 

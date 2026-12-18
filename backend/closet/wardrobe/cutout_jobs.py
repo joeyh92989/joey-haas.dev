@@ -2,15 +2,18 @@
 
 All four are in `core.auth.JOB_ROUTES` (token or admin session). The runner reads
 the garments still waiting (`pending`), fetches each stored photo, and posts back
-either the cut-out WebP (`result=ready`) or a rejection. A result carries the md5
+either the cut-out WebP (`result=ready`) or a rejection (with the WebP when
+the cutout only failed the gate, so it can be previewed). A result carries the md5
 of the photo it was made from; if the photo was replaced meanwhile the answer is
 a 409 and the runner skips it. A rejected photo stays rejected until it is
 replaced (#850 resets it to `none`), so one bad photo never takes a slot twice.
-The cutout bytes are only ever served by `GET /garments/{id}/image?variant=cutout`.
+The cutout bytes are only ever served by `GET /garments/{id}/image?variant=cutout`
+(ready only) and `?variant=preview` (any state that holds them).
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import logging
@@ -19,8 +22,8 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from fastapi import Depends, HTTPException, Query, Request, Response
-from PIL import Image, UnidentifiedImageError
-from sqlalchemy import func, select
+from PIL import Image, ImageStat, UnidentifiedImageError
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from closet import product as closet_product
@@ -39,6 +42,32 @@ router = new_router()
 
 MAX_CUTOUT_BYTES = 2 * 1024 * 1024
 BODY_SLACK = 4096
+# Rows the summary route fills `cutout_luma` for per call (#1253).
+LUMA_BACKFILL_CAP = 50
+# The gate's foreground rule: a pixel counts when its alpha is above 50%.
+FOREGROUND_ALPHA = 127
+
+
+def luma_of_image(cut: Image.Image) -> float | None:
+    """Mean luma (0.299R+0.587G+0.114B over 255, so 0..1) of the pixels whose
+    alpha is above 50%; None when no pixel is that opaque. Pillow only."""
+    rgba = cut.convert("RGBA")
+    table = [255 if a > FOREGROUND_ALPHA else 0 for a in range(256)]
+    mask = rgba.getchannel("A").point(table)
+    stat = ImageStat.Stat(rgba.convert("L"), mask=mask)
+    if not stat.count[0]:
+        return None
+    return stat.mean[0] / 255
+
+
+def luma_of_webp(body: bytes) -> float | None:
+    """`luma_of_image` of stored cutout bytes; None for bytes that do not decode."""
+    try:
+        with Image.open(io.BytesIO(body)) as cut:
+            cut.load()
+            return luma_of_image(cut)
+    except (UnidentifiedImageError, OSError):
+        return None
 
 
 def _eligible():
@@ -84,7 +113,9 @@ async def cutout_summary(
     summary: CutoutSummary,
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    """Stores the run summary at `cutout.last_run`. Declared before the
+    """Stores the run summary at `cutout.last_run`, and fills `cutout_luma` for
+    up to `LUMA_BACKFILL_CAP` stored cutouts that have none yet (#1253: the
+    lazy backfill for cutouts made before migration 0051). Declared before the
     `{garment_id}` routes."""
     stored = summary.model_dump()
     stored["at"] = datetime.now(UTC).isoformat()
@@ -94,8 +125,52 @@ async def cutout_summary(
         stored["ok"] = True
     await put_setting(session, ClosetSetting, CUTOUT_STATUS_KEY, stored)
     await session.commit()
+    try:
+        await _backfill_luma(session)
+        await session.commit()
+    except Exception:
+        # The summary is already stored; a bad stored cutout must not fail the run.
+        await session.rollback()
+        logger.exception("closet cutouts: luma backfill failed")
     logger.info("closet cutouts: %s", stored)
     return stored
+
+
+async def _backfill_luma(session: AsyncSession) -> int:
+    """Measures up to `LUMA_BACKFILL_CAP` stored `ready` or `off` cutouts with no
+    luma, writing only `cutout_luma` (no `updated_at`, no other column). A
+    `rejected` cutout is left out: it may be unmeasurable (no opaque pixel) and
+    would come back every night."""
+    rows = (
+        await session.execute(
+            select(GarmentImage.garment_id, GarmentImage.cutout)
+            .where(
+                GarmentImage.cutout_luma.is_(None),
+                GarmentImage.cutout.is_not(None),
+                GarmentImage.cutout_state.in_(("ready", "off")),
+            )
+            .order_by(GarmentImage.garment_id)
+            .limit(LUMA_BACKFILL_CAP)
+        )
+    ).all()
+    filled = 0
+    for garment_id, body in rows:
+        if body is None:
+            continue
+        luma = await asyncio.to_thread(luma_of_webp, body)
+        if luma is None:
+            continue
+        await session.execute(
+            update(GarmentImage)
+            .where(
+                GarmentImage.garment_id == garment_id,
+                GarmentImage.cutout_luma.is_(None),
+                GarmentImage.cutout.is_not(None),
+            )
+            .values(cutout_luma=luma)
+        )
+        filled += 1
+    return filled
 
 
 @router.get("/jobs/cutouts/{garment_id}/photo", response_model=None)
@@ -110,7 +185,9 @@ async def cutout_source_photo(
     return Response(content=image.webp, media_type="image/webp")
 
 
-def _validated(body: bytes, width: int, height: int) -> None:
+def _validated(body: bytes, width: int, height: int) -> float | None:
+    """Checks a ready (or rejected-with-bytes) body; returns its luma (None
+    when nothing is opaque)."""
     if not body:
         raise unprocessable("A ready cutout needs a body")
     if len(body) > MAX_CUTOUT_BYTES:
@@ -124,6 +201,7 @@ def _validated(body: bytes, width: int, height: int) -> None:
                 raise unprocessable("The cutout has no alpha channel")
             if cut.size != (width, height):
                 raise unprocessable("The cutout is not the photo's size")
+            return luma_of_image(cut)
     except (UnidentifiedImageError, OSError):
         raise unprocessable("The cutout must be a WebP") from None
 
@@ -139,7 +217,8 @@ async def cutout_result(
     """Records the runner's verdict. `photo` is the md5 the pending list gave:
     a photo replaced since is a 409. `ready` takes the WebP as the raw body and
     moves the garment's `updated_at`, so the image ETags move; `rejected`
-    takes no bytes."""
+    takes an optional body, validated the same way and kept (with its luma)
+    for the preview, and does not move `updated_at`."""
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > MAX_CUTOUT_BYTES + BODY_SLACK:
         raise unprocessable("The cutout is over 2 MB")
@@ -162,11 +241,16 @@ async def cutout_result(
     if image.cutout_state != "none":
         raise HTTPException(status_code=409, detail="That garment is already decided")
     if result == "ready":
-        _validated(body, image.width, image.height)
+        image.cutout_luma = _validated(body, image.width, image.height)
         image.cutout = body
         image.cutout_state = "ready"
         closet_product.touch(row)
     else:
+        if body:
+            # A gate failure keeps its bytes for `?variant=preview` (#1253);
+            # `updated_at` stays, since no served image changes.
+            image.cutout_luma = _validated(body, image.width, image.height)
+            image.cutout = body
         image.cutout_state = "rejected"
     await session.commit()
     return {"cutout_state": image.cutout_state}

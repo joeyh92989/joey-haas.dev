@@ -38,7 +38,7 @@ GARMENT_KEYS = {
     "formality", "graphic", "seasons", "notes", "acquired_on", "status", "back_on",
     "tag_source", "tag_attempts", "created_at", "updated_at", "image",
     "wears_12mo", "last_worn", "in_hamper_since", "last_washed_on", "in_hamper",
-    "wears_since_wash", "paid", "product_price", "cutout_state",
+    "wears_since_wash", "paid", "product_price", "cutout_state", "cutout_luma",
 }  # fmt: skip
 PLAN_KEYS = {
     "day", "occasion", "bike", "planned_at", "ranked_by", "picked_by", "model_note",
@@ -162,7 +162,7 @@ async def test_today_bodies_keep_their_exact_keys(sessionmaker_for_test):
         assert set(body["plan"]["lead"]) == {"garments", "reason", "ranked_by"}
         assert set(body["plan"]["lead"]["garments"][0]) == {
             "slot", "id", "name", "primary_color", "color_name", "primary_hex",
-            "secondary_hex", "image", "qualifier", "transient",
+            "secondary_hex", "image", "cutout_luma", "qualifier", "transient",
         }  # fmt: skip
         assert set(body["defaults"]) == {"occasion", "bike"}
         candidates = (await client.get("/api/closet/candidates?slot=top")).json()

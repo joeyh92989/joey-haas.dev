@@ -40,7 +40,7 @@ from closet.trips_schemas import (
     TripPatch,
     TripSummary,
 )
-from closet.wardrobe.garment_out import _image_url
+from closet.wardrobe.garment_out import _image_url, cutout_luma_of, photo_state
 from core.auth import require_admin
 from core.deps import get_session
 from models import ClosetTrip, Garment, GarmentImage, GarmentStatus
@@ -257,10 +257,18 @@ async def _garments(
         .where(GarmentImage.garment_id == Garment.id)
         .scalar_subquery()
     )
-    rows = await session.execute(
-        select(Garment, has_photo, state).where(Garment.id.in_(keys))
+    luma = (
+        select(GarmentImage.cutout_luma)
+        .where(GarmentImage.garment_id == Garment.id)
+        .scalar_subquery()
     )
-    return {str(g.id): (g, bool(photo), cutout) for g, photo, cutout in rows}
+    rows = await session.execute(
+        select(Garment, has_photo, state, luma).where(Garment.id.in_(keys))
+    )
+    return {
+        str(g.id): (g, bool(photo), photo_state(cutout, measured))
+        for g, photo, cutout, measured in rows
+    }
 
 
 def _piece_fields(
@@ -272,6 +280,7 @@ def _piece_fields(
             "id": gid,
             "name": None,
             "image": None,
+            "cutout_luma": None,
             "primary_hex": None,
             "available": False,
             "status": None,
@@ -281,6 +290,7 @@ def _piece_fields(
         "id": gid,
         "name": garment.name,
         "image": _image_url(garment, photo, cutout or "none"),
+        "cutout_luma": cutout_luma_of(cutout) if photo else None,
         "primary_hex": garment.primary_hex,
         "available": garment.status == GarmentStatus.ACTIVE
         and garment.category is not None

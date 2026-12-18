@@ -30,6 +30,28 @@ from models import (
 )
 
 
+class PhotoState(str):
+    """A garment's cutout state that also carries its stored `cutout_luma`
+    (#1253). It is a `str`, so every `photos.get(id, "none")` lookup and
+    `== "ready"` test keeps working; `cutout_luma_of` reads the luma off it."""
+
+    luma: float | None = None
+
+
+def photo_state(state: str | None, luma: float | None) -> PhotoState:
+    out = PhotoState(state or "none")
+    out.luma = luma
+    return out
+
+
+def cutout_luma_of(state: str | None) -> float | None:
+    """The stored luma, only while the cutout is `ready` (the one rendition
+    the payloads point at); None when unknown, not ready, or a bare string."""
+    if state != "ready":
+        return None
+    return getattr(state, "luma", None)
+
+
 def _image_url(row: Garment, has_image: bool, cutout_state: str = "none") -> str | None:
     """The photo's URL; `variant=cutout` (before `v=`) once the cutout is
     `ready`, so every payload points a garment at the rendition it shows (#852)."""
@@ -88,6 +110,7 @@ def garment_out(
         updated_at=row.updated_at,
         image=_image_url(row, has_image, cutout_state),
         cutout_state=cutout_state if has_image else "none",
+        cutout_luma=cutout_luma_of(cutout_state) if has_image else None,
         wears_12mo=wears_12mo,
         last_worn=last_worn,
         in_hamper_since=row.in_hamper_since,
@@ -127,12 +150,19 @@ async def image_states(
     session: AsyncSession, ids: Sequence[uuid.UUID] | None = None
 ) -> dict[uuid.UUID, CutoutState]:
     """`cutout_state` of every garment that has a photo (of `ids` if given), in
-    one statement that never loads the photo or cutout bytes."""
-    query = select(GarmentImage.garment_id, GarmentImage.cutout_state)
+    one statement that never loads the photo or cutout bytes. Each value is a
+    `PhotoState`: the state string, with the stored luma riding on it."""
+    query = select(
+        GarmentImage.garment_id, GarmentImage.cutout_state, GarmentImage.cutout_luma
+    )
     if ids is not None:
         query = query.where(GarmentImage.garment_id.in_(ids))
     return cast(
-        dict[uuid.UUID, CutoutState], dict((await session.execute(query)).all())
+        dict[uuid.UUID, CutoutState],
+        {
+            gid: photo_state(state, luma)
+            for gid, state, luma in (await session.execute(query)).all()
+        },
     )
 
 

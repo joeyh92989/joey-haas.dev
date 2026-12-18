@@ -45,7 +45,7 @@ from closet.insights_routes import band_for, read_gaps
 from closet.resolver import Colour, Product, resolve
 from closet.today.base import TRANSIENT_ID
 from closet.today.reading import _outfit_out, _transient, load_pieces
-from closet.wardrobe.garment_out import _image_url
+from closet.wardrobe.garment_out import _image_url, cutout_luma_of
 from closet.wardrobe.profile_rules import load_profile, profile_out
 from core.auth import require_admin
 from core.clocks import owner_today
@@ -225,6 +225,7 @@ def overlap_for(
                 "image": _image_url(
                     rows[p.id], p.id in photos, photos.get(p.id, "none")
                 ),
+                "cutout_luma": cutout_luma_of(photos.get(p.id)),
             }
             for p in alike
         ],

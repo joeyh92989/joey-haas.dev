@@ -11,11 +11,13 @@ D1). The API only lists the work and stores the result: GET
 .../summary (docs/planning/2026-12-17-cutout-nightly-job-design.md).
 
 Each cutout passes a quality gate (D3) before it is posted. A photo that
-fails the gate, or cannot be decoded, is posted `rejected` with no bytes,
-so it does not take a slot every night; replacing the photo resets it. Any
-other cutter or encoder exception is a failure, not posted; three in a row
-stop the run (the rest count as skipped). The API refusing a `ready` body
-(422) is answered with `rejected` for the same reason.
+fails the gate is posted `rejected` WITH its encoded WebP, so the garment page
+can preview it before Joey turns it on anyway (#1253). A photo that cannot be
+decoded is posted `rejected` with no bytes, so it does not take a slot every
+night; replacing the photo resets it. Any other cutter or encoder exception
+is a failure, not posted; three in a row stop the run (the rest count as
+skipped). The API refusing a `ready` or `rejected` body (422) is answered
+with an empty `rejected` for the same reason.
 
 Needs httpx2 and Pillow beside the standard library. rembg (2.0.61, which
 nightly.yml installs on the runner) is imported only when the cutter is
@@ -236,6 +238,13 @@ async def process(api, cutter: Cutter, item: dict, counts: dict) -> bool:
             body, result = encode_webp(image, size), "ready"
         else:
             logger.info("%s: rejected: %s", garment_id, reason)
+            try:
+                body = encode_webp(image, size)
+            except Exception as error:
+                # Only the preview is lost; the rejection still stands.
+                logger.info(
+                    "%s: no preview kept (%s)", garment_id, type(error).__name__
+                )
     except (UnidentifiedImageError, OSError) as error:
         # The photo itself cannot be read: rejected, so it is not retried.
         logger.info("%s: rejected: undecodable (%s)", garment_id, type(error).__name__)
@@ -244,9 +253,9 @@ async def process(api, cutter: Cutter, item: dict, counts: dict) -> bool:
         counts["failed"] += 1
         return True
     outcome = await post_result(api, garment_id, md5, result, body)
-    if outcome == "refused" and result == "ready":
-        # The API will not take this cutout (a 422); reject the photo so it
-        # does not hold a slot every night.
+    if outcome == "refused" and body:
+        # The API will not take this cutout (a 422); reject the photo, with no
+        # bytes, so it does not hold a slot every night.
         logger.warning("%s: the API refused the cutout; posting rejected", garment_id)
         result, body = "rejected", b""
         outcome = await post_result(api, garment_id, md5, result, body)

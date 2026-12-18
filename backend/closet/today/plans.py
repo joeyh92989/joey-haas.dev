@@ -25,6 +25,7 @@ from closet.today.base import (
     with_weather_note,
 )
 from closet.today.deps import TodayDeps, get_deps, get_session, new_router
+from closet.today.facts import restamp_images
 from closet.today.plan import _occasion
 from closet.today.queue import _drain
 from closet.today.reading import (
@@ -381,7 +382,7 @@ async def swap_plan(
             "occasion": occasion,
             "bike": bike,
             "state": OutfitPlanState.PINNED.value,
-            "plan": plan,
+            "plan": (await restamp_images(session, [plan]))[0],
             "moved": moved,
         }
 

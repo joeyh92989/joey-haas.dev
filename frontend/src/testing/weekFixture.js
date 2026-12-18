@@ -43,6 +43,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000001',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+                cutout_luma: null,
                 name: 'wool coat',
                 primary_color: null,
                 primary_hex: null,
@@ -56,6 +57,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000002',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+                cutout_luma: null,
                 name: 'grey sweater',
                 primary_color: null,
                 primary_hex: null,
@@ -69,6 +71,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000003',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000003/image?v=1',
+                cutout_luma: null,
                 name: 'top 1',
                 primary_color: null,
                 primary_hex: null,
@@ -82,6 +85,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000004',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
+                cutout_luma: null,
                 name: 'grey trousers',
                 primary_color: null,
                 primary_hex: null,
@@ -95,6 +99,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000005',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
+                cutout_luma: null,
                 name: 'sneakers',
                 primary_color: null,
                 primary_hex: null,
@@ -114,6 +119,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000001',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+                cutout_luma: null,
                 name: 'wool coat',
                 primary_color: null,
                 primary_hex: null,
@@ -127,6 +133,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000002',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+                cutout_luma: null,
                 name: 'grey sweater',
                 primary_color: null,
                 primary_hex: null,
@@ -140,6 +147,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000006',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1',
+                cutout_luma: null,
                 name: 'top 2',
                 primary_color: null,
                 primary_hex: null,
@@ -153,6 +161,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000004',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
+                cutout_luma: null,
                 name: 'grey trousers',
                 primary_color: null,
                 primary_hex: null,
@@ -166,6 +175,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000005',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
+                cutout_luma: null,
                 name: 'sneakers',
                 primary_color: null,
                 primary_hex: null,
@@ -262,6 +272,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000007',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+              cutout_luma: null,
               name: 'wool coat',
               primary_color: null,
               primary_hex: null,
@@ -275,6 +286,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000002',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+              cutout_luma: null,
               name: 'grey sweater',
               primary_color: null,
               primary_hex: null,
@@ -288,6 +300,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000007',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000007/image?v=1',
+              cutout_luma: null,
               name: 'top 0',
               primary_color: null,
               primary_hex: null,
@@ -301,6 +314,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000008',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1',
+              cutout_luma: null,
               name: 'chinos',
               primary_color: null,
               primary_hex: null,
@@ -314,6 +328,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000009',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1',
+              cutout_luma: null,
               name: 'brown boots',
               primary_color: null,
               primary_hex: null,
@@ -373,6 +388,7 @@ export const WEEK_READ = {
           id: '00000000-0000-4000-8000-000000000007',
           image:
             '/api/closet/garments/00000000-0000-4000-8000-000000000007/image?v=1',
+          cutout_luma: null,
           name: 'top 0',
           primary_color: null,
           primary_hex: null,
@@ -386,6 +402,7 @@ export const WEEK_READ = {
           id: '00000000-0000-4000-8000-000000000008',
           image:
             '/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1',
+          cutout_luma: null,
           name: 'chinos',
           primary_color: null,
           primary_hex: null,
@@ -411,6 +428,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000001',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+                cutout_luma: null,
                 name: 'wool coat',
                 primary_color: null,
                 primary_hex: null,
@@ -424,6 +442,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000002',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+                cutout_luma: null,
                 name: 'grey sweater',
                 primary_color: null,
                 primary_hex: null,
@@ -437,6 +456,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000003',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000003/image?v=1',
+                cutout_luma: null,
                 name: 'top 1',
                 primary_color: null,
                 primary_hex: null,
@@ -450,6 +470,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000004',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
+                cutout_luma: null,
                 name: 'grey trousers',
                 primary_color: null,
                 primary_hex: null,
@@ -463,6 +484,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000005',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
+                cutout_luma: null,
                 name: 'sneakers',
                 primary_color: null,
                 primary_hex: null,
@@ -482,6 +504,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000001',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+                cutout_luma: null,
                 name: 'wool coat',
                 primary_color: null,
                 primary_hex: null,
@@ -495,6 +518,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000002',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+                cutout_luma: null,
                 name: 'grey sweater',
                 primary_color: null,
                 primary_hex: null,
@@ -508,6 +532,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000006',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1',
+                cutout_luma: null,
                 name: 'top 2',
                 primary_color: null,
                 primary_hex: null,
@@ -521,6 +546,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000004',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
+                cutout_luma: null,
                 name: 'grey trousers',
                 primary_color: null,
                 primary_hex: null,
@@ -534,6 +560,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000005',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
+                cutout_luma: null,
                 name: 'sneakers',
                 primary_color: null,
                 primary_hex: null,
@@ -630,6 +657,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000011',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+              cutout_luma: null,
               name: 'wool coat',
               primary_color: null,
               primary_hex: null,
@@ -643,6 +671,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000002',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+              cutout_luma: null,
               name: 'grey sweater',
               primary_color: null,
               primary_hex: null,
@@ -656,6 +685,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000007',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000007/image?v=1',
+              cutout_luma: null,
               name: 'top 0',
               primary_color: null,
               primary_hex: null,
@@ -669,6 +699,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000008',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1',
+              cutout_luma: null,
               name: 'chinos',
               primary_color: null,
               primary_hex: null,
@@ -682,6 +713,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000009',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1',
+              cutout_luma: null,
               name: 'brown boots',
               primary_color: null,
               primary_hex: null,
@@ -747,6 +779,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000001',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+                cutout_luma: null,
                 name: 'wool coat',
                 primary_color: null,
                 primary_hex: null,
@@ -760,6 +793,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000002',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+                cutout_luma: null,
                 name: 'grey sweater',
                 primary_color: null,
                 primary_hex: null,
@@ -773,6 +807,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000006',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1',
+                cutout_luma: null,
                 name: 'top 2',
                 primary_color: null,
                 primary_hex: null,
@@ -786,6 +821,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000008',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1',
+                cutout_luma: null,
                 name: 'chinos',
                 primary_color: null,
                 primary_hex: null,
@@ -799,6 +835,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000009',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1',
+                cutout_luma: null,
                 name: 'brown boots',
                 primary_color: null,
                 primary_hex: null,
@@ -818,6 +855,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000001',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+                cutout_luma: null,
                 name: 'wool coat',
                 primary_color: null,
                 primary_hex: null,
@@ -831,6 +869,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000002',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+                cutout_luma: null,
                 name: 'grey sweater',
                 primary_color: null,
                 primary_hex: null,
@@ -844,6 +883,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000012',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000012/image?v=1',
+                cutout_luma: null,
                 name: 'top 3',
                 primary_color: null,
                 primary_hex: null,
@@ -857,6 +897,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000008',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1',
+                cutout_luma: null,
                 name: 'chinos',
                 primary_color: null,
                 primary_hex: null,
@@ -870,6 +911,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000009',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1',
+                cutout_luma: null,
                 name: 'brown boots',
                 primary_color: null,
                 primary_hex: null,
@@ -966,6 +1008,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000011',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+              cutout_luma: null,
               name: 'wool coat',
               primary_color: null,
               primary_hex: null,
@@ -979,6 +1022,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000002',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+              cutout_luma: null,
               name: 'grey sweater',
               primary_color: null,
               primary_hex: null,
@@ -992,6 +1036,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000003',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000003/image?v=1',
+              cutout_luma: null,
               name: 'top 1',
               primary_color: null,
               primary_hex: null,
@@ -1005,6 +1050,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000004',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
+              cutout_luma: null,
               name: 'grey trousers',
               primary_color: null,
               primary_hex: null,
@@ -1018,6 +1064,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000005',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
+              cutout_luma: null,
               name: 'sneakers',
               primary_color: null,
               primary_hex: null,
@@ -1083,6 +1130,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000001',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+                cutout_luma: null,
                 name: 'wool coat',
                 primary_color: null,
                 primary_hex: null,
@@ -1096,6 +1144,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000002',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+                cutout_luma: null,
                 name: 'grey sweater',
                 primary_color: null,
                 primary_hex: null,
@@ -1109,6 +1158,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000012',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000012/image?v=1',
+                cutout_luma: null,
                 name: 'top 3',
                 primary_color: null,
                 primary_hex: null,
@@ -1122,6 +1172,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000004',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
+                cutout_luma: null,
                 name: 'grey trousers',
                 primary_color: null,
                 primary_hex: null,
@@ -1135,6 +1186,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000005',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
+                cutout_luma: null,
                 name: 'sneakers',
                 primary_color: null,
                 primary_hex: null,
@@ -1154,6 +1206,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000001',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+                cutout_luma: null,
                 name: 'wool coat',
                 primary_color: null,
                 primary_hex: null,
@@ -1167,6 +1220,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000002',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+                cutout_luma: null,
                 name: 'grey sweater',
                 primary_color: null,
                 primary_hex: null,
@@ -1180,6 +1234,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000013',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000013/image?v=1',
+                cutout_luma: null,
                 name: 'top 4',
                 primary_color: null,
                 primary_hex: null,
@@ -1193,6 +1248,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000004',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
+                cutout_luma: null,
                 name: 'grey trousers',
                 primary_color: null,
                 primary_hex: null,
@@ -1206,6 +1262,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000005',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
+                cutout_luma: null,
                 name: 'sneakers',
                 primary_color: null,
                 primary_hex: null,
@@ -1302,6 +1359,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000001',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+              cutout_luma: null,
               name: 'wool coat',
               primary_color: null,
               primary_hex: null,
@@ -1315,6 +1373,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000002',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+              cutout_luma: null,
               name: 'grey sweater',
               primary_color: null,
               primary_hex: null,
@@ -1328,6 +1387,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000006',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000006/image?v=1',
+              cutout_luma: null,
               name: 'top 2',
               primary_color: null,
               primary_hex: null,
@@ -1341,6 +1401,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000008',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1',
+              cutout_luma: null,
               name: 'chinos',
               primary_color: null,
               primary_hex: null,
@@ -1354,6 +1415,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000009',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1',
+              cutout_luma: null,
               name: 'brown boots',
               primary_color: null,
               primary_hex: null,
@@ -1444,6 +1506,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000001',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+                cutout_luma: null,
                 name: 'wool coat',
                 primary_color: null,
                 primary_hex: null,
@@ -1457,6 +1520,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000002',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+                cutout_luma: null,
                 name: 'grey sweater',
                 primary_color: null,
                 primary_hex: null,
@@ -1470,6 +1534,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000014',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000014/image?v=1',
+                cutout_luma: null,
                 name: 'top 5',
                 primary_color: null,
                 primary_hex: null,
@@ -1483,6 +1548,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000004',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
+                cutout_luma: null,
                 name: 'grey trousers',
                 primary_color: null,
                 primary_hex: null,
@@ -1496,6 +1562,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000005',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
+                cutout_luma: null,
                 name: 'sneakers',
                 primary_color: null,
                 primary_hex: null,
@@ -1515,6 +1582,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000001',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+                cutout_luma: null,
                 name: 'wool coat',
                 primary_color: null,
                 primary_hex: null,
@@ -1528,6 +1596,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000002',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+                cutout_luma: null,
                 name: 'grey sweater',
                 primary_color: null,
                 primary_hex: null,
@@ -1541,6 +1610,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000015',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000015/image?v=1',
+                cutout_luma: null,
                 name: 'top 6',
                 primary_color: null,
                 primary_hex: null,
@@ -1554,6 +1624,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000004',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000004/image?v=1',
+                cutout_luma: null,
                 name: 'grey trousers',
                 primary_color: null,
                 primary_hex: null,
@@ -1567,6 +1638,7 @@ export const WEEK_READ = {
                 id: '00000000-0000-4000-8000-000000000005',
                 image:
                   '/api/closet/garments/00000000-0000-4000-8000-000000000005/image?v=1',
+                cutout_luma: null,
                 name: 'sneakers',
                 primary_color: null,
                 primary_hex: null,
@@ -1663,6 +1735,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000001',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000001/image?v=1',
+              cutout_luma: null,
               name: 'wool coat',
               primary_color: null,
               primary_hex: null,
@@ -1676,6 +1749,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000002',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000002/image?v=1',
+              cutout_luma: null,
               name: 'grey sweater',
               primary_color: null,
               primary_hex: null,
@@ -1689,6 +1763,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000013',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000013/image?v=1',
+              cutout_luma: null,
               name: 'top 4',
               primary_color: null,
               primary_hex: null,
@@ -1702,6 +1777,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000008',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000008/image?v=1',
+              cutout_luma: null,
               name: 'chinos',
               primary_color: null,
               primary_hex: null,
@@ -1715,6 +1791,7 @@ export const WEEK_READ = {
               id: '00000000-0000-4000-8000-000000000009',
               image:
                 '/api/closet/garments/00000000-0000-4000-8000-000000000009/image?v=1',
+              cutout_luma: null,
               name: 'brown boots',
               primary_color: null,
               primary_hex: null,

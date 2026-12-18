@@ -47,6 +47,7 @@ class LookGarmentOut(BaseModel):
     name: str | None
     status: GarmentStatus
     image: str | None
+    cutout_luma: float | None = None
     primary_hex: str | None
     # Active, and still in the category of the slot it fills.
     available: bool

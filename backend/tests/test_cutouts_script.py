@@ -212,11 +212,30 @@ async def test_a_clean_cutout_is_posted_ready():
 
 
 @pytest.mark.asyncio
-async def test_a_gate_failure_is_posted_rejected_with_no_body():
+async def test_a_gate_failure_is_posted_rejected_with_the_cutout_body():
     api = FakeApi([garment(7)])
     assert await run(api, tiny_cutter) == 0
-    assert api.posts == [("7", "aa", "rejected", b"")]
+    [(identifier, md5, result, body)] = api.posts
+    assert (identifier, md5, result) == ("7", "aa", "rejected")
+    cut = Image.open(io.BytesIO(body))
+    assert cut.format == "WEBP" and "A" in cut.getbands()
+    assert cut.size == (200, 200)
     assert b'"rejected":1' in api.summary_text()
+
+
+@pytest.mark.asyncio
+async def test_a_preview_encode_failure_still_posts_rejected_without_bytes(
+    monkeypatch,
+):
+    def broken(_image, _size=None):
+        raise RuntimeError("encoder blew up")
+
+    monkeypatch.setattr(cutouts, "encode_webp", broken)
+    api = FakeApi([garment(7)])
+    assert await run(api, tiny_cutter) == 0
+    [(identifier, _md5, result, body)] = api.posts
+    assert (identifier, result, body) == ("7", "rejected", b"")
+    assert b'"failed":0' in api.summary_text()
 
 
 @pytest.mark.asyncio
@@ -232,6 +251,7 @@ async def test_an_undecodable_photo_is_posted_rejected_and_the_loop_goes_on():
 
     assert await run(api, cutter) == 0
     assert [(p[0], p[2]) for p in api.posts] == [("1", "rejected"), ("2", "ready")]
+    assert api.posts[0][3] == b""
 
 
 @pytest.mark.asyncio
@@ -273,6 +293,26 @@ async def test_a_422_on_a_ready_post_is_answered_with_rejected():
     api.handler = handler
     assert await run(api, good_cutter) == 0
     assert [(p[0], p[2]) for p in api.posts] == [("7", "ready"), ("7", "rejected")]
+    assert api.posts[1][3] == b""
+    assert b'"rejected":1' in api.summary_text()
+
+
+@pytest.mark.asyncio
+async def test_a_422_on_a_rejected_body_is_answered_with_an_empty_rejected():
+    api = FakeApi([garment(7)])
+    original = api.handler
+
+    def handler(request):
+        if request.url.params.get("result") == "rejected" and request.content:
+            api.posts.append(
+                (request.url.path.rsplit("/", 1)[1], "aa", "rejected", b"x")
+            )
+            return httpx2.Response(422, json={})
+        return original(request)
+
+    api.handler = handler
+    assert await run(api, tiny_cutter) == 0
+    assert [p[3] == b"" for p in api.posts] == [False, True]
     assert b'"rejected":1' in api.summary_text()
 
 

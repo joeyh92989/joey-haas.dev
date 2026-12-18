@@ -514,7 +514,8 @@ work and stores the result.
 **Loop:** `GET /api/closet/jobs/cutouts/pending?limit=<cap>` (oldest garment
 first), then for each: fetch the photo, cut it out, gate it, and
 `POST /api/closet/jobs/cutouts/{id}?photo=<md5>&result=ready|rejected` (a raw
-WebP body for `ready`, empty for `rejected`), then one
+WebP body for `ready`; for `rejected` the gate-failed cutout's WebP, or empty
+when the photo was undecodable), then one
 `POST /api/closet/jobs/cutouts/summary` with `ready`, `rejected`, `skipped`,
 `failed`, `cap` and `remaining`. The API answers 409 when the photo was
 replaced meanwhile; the job counts it `skipped`, not failed.
@@ -525,8 +526,10 @@ replaced meanwhile; the job counts it `skipped`, not failed.
 more than 4 connected parts each exceed 0.5% of the frame, or when the
 largest part holds under 85% of the foreground. Touching the border is not a
 gate. Only a gate failure, an undecodable photo, or the API refusing a
-`ready` body (422) is posted `rejected`, so one bad photo never takes a slot
-every night; replacing the photo resets it. Any other cutter or encoder
+body (422) is posted `rejected`, so one bad photo never takes a slot
+every night; replacing the photo resets it. A gate failure keeps its cutout
+bytes (served only by `?variant=preview`, so the garment page can show what
+turning it on would do); the other two post no bytes. Any other cutter or encoder
 exception counts as `failed` and posts nothing; three in a row stop the
 run (the rest count `skipped`, the summary is still posted, exit 1). The
 cutter, and so the model download, is built on the first garment, so a

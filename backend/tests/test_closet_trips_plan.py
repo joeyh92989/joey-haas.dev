@@ -331,6 +331,7 @@ async def test_a_hard_deleted_garment_reads_as_unavailable(sessionmaker_for_test
         "id": ids["shoes"],
         "name": None,
         "image": None,
+        "cutout_luma": None,
         "primary_hex": None,
         "status": None,
         "available": False,
