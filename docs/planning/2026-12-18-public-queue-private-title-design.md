@@ -1,6 +1,7 @@
 ---
 type: design
-status: planned
+status: done
+pr: 1261
 issue: 1258
 epic: 933
 kind: fix
