@@ -32,10 +32,8 @@ def test_detail_maps_show_and_drops_specials():
     assert detail.title == raw["name"]
     specials = next(s for s in raw["seasons"] if s["season_number"] == 0)
     assert specials["episode_count"] > 0
-    assert (
-        meta["number_of_episodes"]
-        == raw["number_of_episodes"] - specials["episode_count"]
-    )
+    # TMDB's own total already leaves specials out; seasons[] does not.
+    assert meta["number_of_episodes"] == raw["number_of_episodes"]
     assert all(s["season_number"] != 0 for s in meta["seasons"])
     assert meta["number_of_seasons"] == len(meta["seasons"])
     assert meta["number_of_episodes"] == sum(
