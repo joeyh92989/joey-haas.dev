@@ -1,7 +1,7 @@
 # backend/scripts
 
-One-off tools run by hand, and `walk_stores.py`, which the nightly
-workflow runs. Nothing here is imported by the app.
+One-off tools run by hand, and `walk_stores.py` and `cutouts.py`, which the
+nightly workflow runs. Nothing here is imported by the app.
 
 ## record_igdb_fixtures.py
 
@@ -498,6 +498,64 @@ is recorded as failed rather than missing; a store never posted (the step's
 timeout, a failed install) gets no run that night, and only the nightly's
 summary shows it. The admin "Refresh stores" button still walks every store
 from Render, and Shopify still answers it 429.
+
+## cutouts.py
+
+Cuts new closet photos out of their backgrounds on the nightly's GitHub
+runner and posts each cutout to the API, which stores it for
+`GET /api/closet/garments/{id}/image?variant=cutout` (the admin session
+only; no public route serves a cutout).
+
+**Why:** rembg's `u2net` needs about 1.5 GB per image and Render's free
+instance has 512 MB, so the model runs on the runner (design D1,
+`docs/planning/2026-12-17-cutout-nightly-job-design.md`). The API lists the
+work and stores the result.
+
+**Loop:** `GET /api/closet/jobs/cutouts/pending?limit=<cap>` (oldest garment
+first), then for each: fetch the photo, cut it out, gate it, and
+`POST /api/closet/jobs/cutouts/{id}?photo=<md5>&result=ready|rejected` (a raw
+WebP body for `ready`, empty for `rejected`), then one
+`POST /api/closet/jobs/cutouts/summary` with `ready`, `rejected`, `skipped`,
+`failed`, `cap` and `remaining`. The API answers 409 when the photo was
+replaced meanwhile; the job counts it `skipped`, not failed.
+
+**The gate** (D3, Joey's verdict) runs on the cutout's alpha downsampled to
+200 px on the long edge; foreground is alpha above 50%. A cutout is
+`rejected` when the foreground is under 8% or over 85% of the frame, when
+more than 4 connected parts each exceed 0.5% of the frame, or when the
+largest part holds under 85% of the foreground. Touching the border is not a
+gate. Only a gate failure, an undecodable photo, or the API refusing a
+`ready` body (422) is posted `rejected`, so one bad photo never takes a slot
+every night; replacing the photo resets it. Any other cutter or encoder
+exception counts as `failed` and posts nothing; three in a row stop the
+run (the rest count `skipped`, the summary is still posted, exit 1). The
+cutter, and so the model download, is built on the first garment, so a
+night with nothing pending is cheap. The thresholds are
+constants at the top of the script, tested at each edge.
+
+**Output:** WebP with alpha, quality 90 (lower only if over 2 MB), at the
+stored photo's width and height (the API requires a match; photos are
+stored within 800 px on the long edge, and the script caps its own output at
+800 px when no size is given).
+
+**Run** from `backend/`:
+
+```bash
+API_URL=http://localhost:8000 JOB_TOKEN=... CUTOUT_CAP=5 ./.venv/bin/python scripts/cutouts.py
+```
+
+**Needs** `API_URL` and `JOB_TOKEN` (routes are in `core.auth.JOB_ROUTES`),
+`httpx2` and Pillow, and `rembg[cpu]==2.0.61` (not in `requirements.txt`;
+the nightly installs it on the runner; the first run downloads the model).
+`CUTOUT_CAP` is the most garments per run (default 25, at most 100).
+`rembg` is imported only when the cutter is made, so the gate and the loop
+are tested without it (`tests/test_cutouts_script.py`).
+
+**Exit status:** 0 when no garment failed; 1 when any garment's fetch or
+post failed or the summary was not recorded; 3 when the API answered 401,
+which the nightly treats as configuration and fails the run. 2 is
+argparse's usage error. A failed night leaves garments `none`, so the next
+night retries them.
 
 ## export_picker_fixture.py
 
