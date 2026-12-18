@@ -67,8 +67,14 @@ async def _slot(
     item_public=None,
     year=2020,
     kind="new",
+    late_title_public=None,
+    late_item_public=None,
 ):
-    """Seed a queue slot; `linked` also seeds a log title (and an item)."""
+    """Seed a queue slot; `linked` also seeds a log title (and an item).
+
+    `late_title_public` seeds a log title for the slot's (media_type, tmdb_id)
+    key that the slot is not linked to, as when a title is logged after a build.
+    """
     tmdb_id = next(_next_tmdb)
     async with factory() as session:
         title_id = None
@@ -95,6 +101,28 @@ async def _slot(
             session.add(row)
             await session.flush()
             title_id = row.id
+        if late_title_public is not None:
+            late_item_id = None
+            if late_item_public is not None:
+                late_item = Item(
+                    type=ItemType.MOVIE,
+                    title=title,
+                    status=ItemStatus.BACKLOG,
+                    is_public=late_item_public,
+                )
+                session.add(late_item)
+                await session.flush()
+                late_item_id = late_item.id
+            session.add(
+                WatchTitle(
+                    media_type=media_type,
+                    tmdb_id=tmdb_id,
+                    item_id=late_item_id,
+                    title=title,
+                    year=year,
+                    is_public=late_title_public,
+                )
+            )
         session.add(
             WatchQueueSlot(
                 id=uuid.uuid4(),
@@ -242,6 +270,75 @@ async def test_a_carry_slot_with_no_title_is_absent_but_a_new_pick_shows(
     await _slot(sessionmaker_for_test, "Fresh pick", 3)
     titles = [e["title"] for e in (await _get(sessionmaker_for_test)).json()["entries"]]
     assert titles == ["Fresh pick"]
+
+
+async def test_a_private_title_made_after_the_build_hides_a_new_pick(
+    sessionmaker_for_test,
+):
+    await _slot(sessionmaker_for_test, "Late private", 1, late_title_public=False)
+    assert (await _get(sessionmaker_for_test)).json() == {"entries": []}
+
+
+async def test_a_public_title_made_after_the_build_shows_a_new_pick(
+    sessionmaker_for_test,
+):
+    await _slot(sessionmaker_for_test, "Late public", 1, late_title_public=True)
+    entries = (await _get(sessionmaker_for_test)).json()["entries"]
+    assert [e["title"] for e in entries] == ["Late public"]
+
+
+async def test_a_pick_with_no_title_row_still_shows(sessionmaker_for_test):
+    await _slot(sessionmaker_for_test, "No row", 1)
+    entries = (await _get(sessionmaker_for_test)).json()["entries"]
+    assert [e["title"] for e in entries] == ["No row"]
+
+
+async def test_a_null_title_id_slot_with_a_private_key_title_is_hidden(
+    sessionmaker_for_test,
+):
+    await _slot(
+        sessionmaker_for_test, "Carry", 1, kind="carry", late_title_public=False
+    )
+    await _slot(
+        sessionmaker_for_test,
+        "Logged",
+        2,
+        status="watched",
+        late_title_public=False,
+    )
+    assert (await _get(sessionmaker_for_test)).json() == {"entries": []}
+
+
+async def test_a_key_title_linked_to_a_private_item_hides_a_new_pick(
+    sessionmaker_for_test,
+):
+    await _slot(
+        sessionmaker_for_test,
+        "Late linked private",
+        1,
+        late_title_public=True,
+        late_item_public=False,
+    )
+    assert (await _get(sessionmaker_for_test)).json() == {"entries": []}
+
+
+async def test_a_non_open_or_carry_slot_with_a_public_key_title_shows(
+    sessionmaker_for_test,
+):
+    """Deliberate (#1258): the key title is public, so these show like the diary."""
+    await _slot(sessionmaker_for_test, "Carry", 1, kind="carry", late_title_public=True)
+    await _slot(
+        sessionmaker_for_test, "Logged", 2, status="watched", late_title_public=True
+    )
+    await _slot(
+        sessionmaker_for_test, "Halted", 3, status="stopped", late_title_public=True
+    )
+    entries = (await _get(sessionmaker_for_test)).json()["entries"]
+    assert [(e["title"], e["state"]) for e in entries] == [
+        ("Carry", "up_next"),
+        ("Logged", "watched"),
+        ("Halted", "paused"),
+    ]
 
 
 async def test_the_diary_and_the_queue_hide_the_same_titles(sessionmaker_for_test):

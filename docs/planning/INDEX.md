@@ -163,6 +163,7 @@
 
 | Date | Title | Type | Status | Issue | Epic |
 |---|---|---|---|---|---|
+| 2026-12-18 | [Public queue: hide a new pick whose log title is private (#1258)](2026-12-18-public-queue-private-title-design.md) | design | done | #1258 | #933 |
 | 2026-12-18 | [Watching queue: follow-ups from #1070 and #1071 (#1255)](2026-12-18-watching-queue-followups-design.md) | design | done | #1255 | #933 |
 | 2026-12-17 | [Batch watch-title linking in bulk import (#1230, epic #933)](2026-12-17-bulk-link-batching-design.md) | design | done | #1230 | #933 |
 | 2026-12-17 | [Watching: a linked intake disc inherits its title's visibility (#1236, epic #933)](2026-12-17-disc-inherits-visibility-design.md) | plan | done | #1236 | #933 |

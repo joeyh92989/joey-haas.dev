@@ -12,11 +12,14 @@ is `show`.
 
 Visibility mirrors the diary (`public/watched.py`, test pinned in
 tests/test_public_queue.py): a slot with a `title_id` is shown only when that
-log title is public and unlinked or linked to a public item. A pick with no
-`title_id` is public TMDB data and shows only while it is a `new` slot still
-`open`: `title_id` is ON DELETE SET NULL, so a carry-over or a logged slot
-with none may be a deleted private title, and is hidden. Title, year and poster
-come from the slot's own snapshot.
+log title is public and unlinked or linked to a public item. The log title is
+found by `title_id`, or, when the slot has none, by its `(media_type, tmdb_id)`
+key (unique), since a new pick's `title_id` stays null when the title is logged
+after the build; a private title made later therefore hides the pick. With no
+title row at all, a pick is public TMDB data and shows only while it is a `new`
+slot still `open`: `title_id` is ON DELETE SET NULL, so a carry-over or a
+logged slot with none may be a deleted private title, and is hidden. Title,
+year and poster come from the slot's own snapshot.
 
 No server-side cache, but the route is behind the public Cache-Control
 (core/middleware/public_cache.py: 60 seconds plus stale-while-revalidate 300).
@@ -42,10 +45,19 @@ _STATES: dict[str, Literal["up_next", "watched", "paused"]] = {
 }
 _MEDIA: dict[str, Literal["film", "show"]] = {"movie": "film", "tv": "show"}
 
-# The log title behind a slot, when there is one: public, and unlinked or
-# linked to a public item (the diary's rule).
+# The log title behind a slot (by id, else by key), when there is one: public,
+# and unlinked or linked to a public item (the diary's rule).
+_TITLE_MATCH = or_(
+    WatchTitle.id == WatchQueueSlot.title_id,
+    and_(
+        WatchQueueSlot.title_id.is_(None),
+        WatchTitle.media_type == WatchQueueSlot.media_type,
+        WatchTitle.tmdb_id == WatchQueueSlot.tmdb_id,
+    ),
+)
 _VISIBLE = or_(
     and_(
+        WatchTitle.id.is_(None),
         WatchQueueSlot.title_id.is_(None),
         WatchQueueSlot.kind == "new",
         WatchQueueSlot.status == "open",
@@ -75,7 +87,7 @@ async def load_public_queue(session: AsyncSession) -> PublicQueueOut:
             WatchQueueSlot.media_type,
             WatchQueueSlot.status,
         )
-        .outerjoin(WatchTitle, WatchTitle.id == WatchQueueSlot.title_id)
+        .outerjoin(WatchTitle, _TITLE_MATCH)
         .outerjoin(_LINKED, _LINKED.id == WatchTitle.item_id)
         .where(WatchQueueSlot.status.in_(_STATES), _VISIBLE)
         .order_by(WatchQueueSlot.position, WatchQueueSlot.id)

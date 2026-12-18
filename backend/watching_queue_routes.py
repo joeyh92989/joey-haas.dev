@@ -79,7 +79,7 @@ async def build_queue(
     deps: QueueDeps = Depends(get_deps),
 ) -> QueueRunOut:
     """The weekly job. A second call while one runs is a 409."""
-    require_lock(deps.lock, detail="A queue build is already running")
+    require_lock(deps.lock, detail="A queue build or swap is already running")
     async with deps.lock:
         try:
             result = await watching_queue.build(session, server_today())

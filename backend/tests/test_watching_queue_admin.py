@@ -537,6 +537,7 @@ async def test_the_build_job_is_a_409_while_a_swap_holds_the_lock(
     async with _client(sessionmaker_for_test, queue=queue) as client, queue.lock:
         response = await client.post("/api/watching/jobs/queue")
     assert response.status_code == 409
+    assert response.json()["detail"] == "A queue build or swap is already running"
 
 
 @pytest.mark.asyncio
