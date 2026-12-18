@@ -23,6 +23,7 @@ pytestmark = pytest.mark.asyncio
 NO_MODEL = {
     ("delete", "/api/closet/garments/{garment_id}"),
     ("get", "/api/closet/garments/{garment_id}/image"),
+    ("get", "/api/closet/jobs/cutouts/{garment_id}/photo"),
     ("delete", "/api/closet/feedback/{feedback_id}"),
     ("delete", "/api/closet/days/{day}"),
     ("delete", "/api/closet/looks/{look_id}"),
@@ -88,7 +89,9 @@ async def test_every_json_route_declares_a_response_model(sessionmaker_for_test)
     # + swap pool (#847): GET /trips/{id}/pool.
     # + counts (#1078): GET /counts.
     # + cutout switch (#850): PUT /garments/{id}/cutout.
-    assert seen == 66
+    # + cutout job (#851): GET /jobs/cutouts/pending, POST /jobs/cutouts/summary,
+    # POST /jobs/cutouts/{id}, and the photo bytes (in NO_MODEL).
+    assert seen == 70
     assert unpinned == []
 
 
@@ -120,6 +123,7 @@ async def test_garment_bodies_keep_their_exact_keys(sessionmaker_for_test):
         "opinion.last_run": None,
         "weather.last_run": None,
         "week.last_run": None,
+        "cutout.last_run": None,
     }
     assert set(tagged) == {"tagged", "calls", "note", "remaining", "retag_remaining"}
 

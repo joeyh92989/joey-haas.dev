@@ -17,6 +17,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -1058,6 +1059,72 @@ class StreamingPool(Base):
     )
     detail_fetched_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+
+WATCH_QUEUE_KINDS = ("carry", "new")
+WATCH_QUEUE_STATUSES = ("open", "watched", "stopped", "swapped", "skipped")
+
+
+class WatchQueueSlot(Base):
+    """One entry of this week's Watching queue (migration 0050, #1069).
+
+    Rebuilt weekly by `watching_queue.py`: three 60-minute slots in all, each
+    entry using `slots_used` of them, in `position` order. `kind` is `carry` (a
+    film stopped part-way or a show being watched) or `new` (from the streaming
+    pool). A show's `season`/`episode`/`episodes` are the next episode and how
+    many the slot takes. `services` come from the pool and are admin only,
+    never public. `status` moves belong to the queue's UI (story 11).
+    `title_id` clears when the log title is deleted.
+    """
+
+    __tablename__ = "watch_queue_slots"
+    __table_args__ = (
+        CheckConstraint(
+            _in_check("kind", WATCH_QUEUE_KINDS), name="watch_queue_slots_kind"
+        ),
+        CheckConstraint(
+            _in_check("media_type", WATCH_MEDIA_TYPES),
+            name="watch_queue_slots_media_type",
+        ),
+        CheckConstraint(
+            "slots_used >= 1 AND slots_used <= 3", name="watch_queue_slots_used"
+        ),
+        CheckConstraint(
+            _in_check("status", WATCH_QUEUE_STATUSES), name="watch_queue_slots_status"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    kind: Mapped[str] = mapped_column(String(5), nullable=False)
+    media_type: Mapped[str] = mapped_column(String(5), nullable=False)
+    tmdb_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    title_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("watch_titles.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    slots_used: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    season: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    episode: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    episodes: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    score: Mapped[float] = mapped_column(Float, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    services: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    snapshot: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    status: Mapped[str] = mapped_column(
+        String(7), nullable=False, default="open", server_default="open"
+    )
+    built_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
 

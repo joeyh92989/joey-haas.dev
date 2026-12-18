@@ -18,9 +18,11 @@ STATUS_KEYS = (
     "opinion.last_run",
     "weather.last_run",
     "week.last_run",
+    "cutout.last_run",
 )
 
 TAG_STATUS_KEY = "tag.last_run"
+CUTOUT_STATUS_KEY = "cutout.last_run"
 # _failure_note's catch-all: the one model error that may be the photos' fault.
 GENERIC_FAILURE = "The model did not answer"
 

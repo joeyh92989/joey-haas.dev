@@ -40,6 +40,8 @@ from tests.no_database import NO_DATABASE
 from tests.test_intake_budget import _config
 from watching_pool_routes import PoolDeps
 from watching_pool_routes import install as install_pool
+from watching_queue_routes import QueueDeps
+from watching_queue_routes import install as install_queue
 from weather_routes import WeatherDeps
 from weather_routes import install as install_weather
 
@@ -66,8 +68,13 @@ EXPECTED = {
     ("POST", "/api/closet/jobs/week"),
     ("POST", "/api/closet/jobs/plan"),
     ("POST", "/api/closet/jobs/opinion"),
+    ("GET", "/api/closet/jobs/cutouts/pending"),
+    ("GET", "/api/closet/jobs/cutouts/{garment_id}/photo"),
+    ("POST", "/api/closet/jobs/cutouts/summary"),
+    ("POST", "/api/closet/jobs/cutouts/{garment_id}"),
     ("POST", "/api/intake/jobs/nightly"),
     ("POST", "/api/watching/jobs/pool"),
+    ("POST", "/api/watching/jobs/queue"),
 }
 
 
@@ -129,6 +136,7 @@ def _real_app() -> FastAPI:
     install_analytics(app, AnalyticsDeps(secret="test"))
     install_intake(app, IntakeDeps(registry={}, config=_config()))
     install_pool(app, PoolDeps(lock=lock))
+    install_queue(app, QueueDeps(lock=lock))
     app.add_middleware(SessionMiddleware, secret_key="test", https_only=False)
     return app
 
@@ -166,6 +174,7 @@ async def test_every_whitelisted_route_exists_on_the_real_routers():
     install_analytics(app, AnalyticsDeps(secret="test"))
     install_intake(app, IntakeDeps(registry={}, config=_config()))
     install_pool(app, PoolDeps(lock=lock))
+    install_queue(app, QueueDeps(lock=lock))
     # FastAPI 0.141 includes routers lazily, so app.routes holds one opaque
     # entry per router; the OpenAPI schema lists the flattened templates.
     real = {

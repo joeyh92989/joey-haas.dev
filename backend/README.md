@@ -95,6 +95,22 @@ none yet): 200 `skipped`, nothing written. No model call. The pure steps (`merge
 fixture caveat are in [sources/README.md](sources/README.md). Plan:
 `docs/planning/2026-12-17-watching-pool-design.md`.
 
+## Watching queue
+
+`watching_queue.py` and `watching_queue_routes.py` (#1069, `watch_queue_slots`, migration 0050) build
+the week's Watching queue: three 60-minute slots. Carry-overs come first (a film stopped part-way
+takes `ceil(minutes left / 60)` slots; each show being watched takes one slot of its next episodes,
+from the highest logged episode), then new picks from `streaming_pool`, best score first, skipping
+any that do not fit. Score is the community score while the taste profile is empty, else the picker's
+affinity and quality mean; long films (over 150 minutes), long episodes (over 75) and subtitled titles
+are marked down, never left out. `POST /api/watching/jobs/queue` is a job route (`core.auth.JOB_ROUTES`)
+that nightly.yml calls on Mondays right after the pool job. It reads Postgres only (no TMDB, no model
+call) and swaps the table in one transaction, so a failed run (502) keeps last week's queue; an empty
+pool is 200 `skipped: "pool empty"` and changes nothing; a second call while one runs is a 409. The
+queue is admin only: its `services` are never public. The pure steps (`classify`,
+`candidate_entries`, `pack`) are tested without a database. Plan:
+`docs/planning/2026-12-17-watching-queue-build-design.md`.
+
 ## Closet week snapshot
 
 `closet/snapshot.py` (#982) loads everything the week planner reads for `first..last` in

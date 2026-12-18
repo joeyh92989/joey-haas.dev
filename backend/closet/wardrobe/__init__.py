@@ -1,11 +1,11 @@
 """The Closet's wardrobe: garments, photos, the laundry, the profile and the tag jobs.
 
 The package (#1114): `closet/routes.py` composes the route modules (`listing`,
-`laundry`, `garments`, `photos`, `profile`, `tagging`) in the original registration
-order and owns `install(app, deps)`; the helper layers are `base`, `schemas`, `deps`,
-`validation`, `wash`, `uploads`, `garment_fields`, `garment_out`, `profile_rules` and
-`tag_queue`. Each module opens with what it owns. What follows is the whole
-feature, unchanged by the split.
+`laundry`, `garments`, `photos`, `profile`, `tagging`, `cutout_jobs`) in the original
+registration order and owns `install(app, deps)`; the helper layers are `base`,
+`schemas`, `deps`, `validation`, `wash`, `uploads`, `garment_fields`, `garment_out`,
+`profile_rules` and `tag_queue`. Each module opens with what it owns. What follows is
+the whole feature, unchanged by the split.
 
 - **Upload is decoupled from tagging.** `POST /api/closet/garments/photos`
   takes several photos, makes each a 400px WebP (`closet/images.py`, one at
@@ -63,6 +63,16 @@ feature, unchanged by the split.
   when the formality was written. A piece still blank after a fill takes a
   strike. Order: first-time, fill, re-tag;
   `tag.last_run` adds `filled` and `fill_remaining`.
+
+- **Cutouts are made on the runner** (#851). `cutout_jobs.py` holds the four job
+  routes under `/api/closet/jobs/cutouts` (all in `JOB_ROUTES`): `pending` (garments
+  with a photo and `cutout_state = none`, oldest first, each with the photo's md5),
+  `{id}/photo` (the stored bytes), `POST {id}?photo=<md5>&result=ready|rejected` and
+  `summary` (`closet_settings["cutout.last_run"]`, read by `/status`). A `ready`
+  body must be a WebP with alpha, the photo's width and height, at most 2 MB, with
+  the state still `none` and the md5 current (else 409 or 422); it moves
+  `updated_at`. `rejected` stores no bytes and stays rejected until the photo is
+  replaced. Nothing here serves a cutout: only `?variant=cutout` does.
 
 Admin only, at the router. The check is a router dependency, which FastAPI
 solves after it has parsed a multipart body, so a signed-out upload is

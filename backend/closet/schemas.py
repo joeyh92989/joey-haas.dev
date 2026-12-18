@@ -16,7 +16,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal, NotRequired, TypedDict
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from models import (
     GarmentCategory,
@@ -256,6 +256,33 @@ class JobStatusOut(BaseModel):
     opinion_last_run: dict[str, Any] | None = Field(alias="opinion.last_run")
     weather_last_run: dict[str, Any] | None = Field(alias="weather.last_run")
     week_last_run: dict[str, Any] | None = Field(alias="week.last_run")
+    cutout_last_run: dict[str, Any] | None = Field(alias="cutout.last_run")
+
+
+class CutoutPendingItem(BaseModel):
+    """One garment waiting for a cutout: `photo` is the stored photo's md5."""
+
+    garment_id: uuid.UUID
+    photo: str
+    width: int
+    height: int
+
+
+class CutoutSummary(BaseModel):
+    """`POST /jobs/cutouts/summary`: the runner's run summary, stored whole as
+    `cutout.last_run`. Open: the script owns its counters."""
+
+    model_config = ConfigDict(extra="allow")
+
+    at: str | None = None
+    ok: bool | None = None
+
+
+class CutoutPendingOut(BaseModel):
+    """`GET /jobs/cutouts/pending`."""
+
+    garments: list[CutoutPendingItem]
+    remaining: int
 
 
 class TagNowOut(BaseModel):
