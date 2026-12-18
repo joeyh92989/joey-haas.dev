@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithAdminClient } from '../testing/renderWithAdminClient.jsx'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -538,6 +538,64 @@ describe('AdminGarment', () => {
       await waitFor(() =>
         expect(toggle).toHaveAttribute('aria-pressed', 'true'),
       )
+    })
+
+    describe('preview (#1253)', () => {
+      const withImage = (cutout_state) => ({
+        ...withState(cutout_state),
+        image: '/api/closet/garments/g1/image?v=2',
+      })
+      const show = async (state) => {
+        stubApi({
+          'GET /api/closet/garments/g1': () => json(withImage(state)),
+        })
+        renderAt('/admin/closet/g1')
+        await screen.findByRole('button', { name: 'Cutout' })
+      }
+      const previewImg = () => screen.queryByAltText('Preview of the cutout')
+
+      it('off: shows a preview of the stored cutout', async () => {
+        await show('off')
+        const img = previewImg()
+        expect(img).toBeInTheDocument()
+        expect(img.getAttribute('src')).toContain('variant=preview')
+        expect(img.getAttribute('src')).toContain('v=2')
+        expect(img.className).toContain('bg-(--cutout-chip)')
+        expect(
+          screen.getByText('Tiles and boards show the photo.'),
+        ).toBeInTheDocument()
+      })
+
+      it('rejected: the line names the preview once it loaded', async () => {
+        await show('rejected')
+        expect(
+          screen.getByText(
+            'The cutout did not pass the quality check. Turn it on to use it anyway.',
+          ),
+        ).toBeInTheDocument()
+        fireEvent.load(previewImg())
+        expect(
+          await screen.findByText(
+            'The cutout did not pass the quality check. The preview shows it; turn it on to use it anyway.',
+          ),
+        ).toBeInTheDocument()
+      })
+
+      it('rejected: a preview that fails to load disappears and the line stays', async () => {
+        await show('rejected')
+        fireEvent.error(previewImg())
+        await waitFor(() => expect(previewImg()).not.toBeInTheDocument())
+        expect(
+          screen.getByText(
+            'The cutout did not pass the quality check. Turn it on to use it anyway.',
+          ),
+        ).toBeInTheDocument()
+      })
+
+      it.each(['none', 'ready'])('%s: no preview', async (state) => {
+        await show(state)
+        expect(previewImg()).not.toBeInTheDocument()
+      })
     })
 
     it('updates the shared closet list so the closet agrees at once', async () => {

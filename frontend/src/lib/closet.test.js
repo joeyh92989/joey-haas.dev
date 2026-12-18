@@ -26,6 +26,7 @@ import {
   isCutout,
   originalImage,
   originalImageUrl,
+  previewImageUrl,
   isDarkGarment,
   DARK_LUMA,
   ownerDay,
@@ -778,25 +779,50 @@ describe('isCutout (#852)', () => {
   })
 })
 
-describe('isDarkGarment (#852)', () => {
+describe('isDarkGarment (#852, #1253)', () => {
+  const hex = (primary_hex) => ({ primary_hex })
   it('is dark under the luma threshold', () => {
     expect(DARK_LUMA).toBe(0.25)
-    expect(isDarkGarment('#000000')).toBe(true)
-    expect(isDarkGarment('#1c1c1e')).toBe(true)
-    expect(isDarkGarment('#1f2a44')).toBe(true) // navy
+    expect(isDarkGarment(hex('#000000'))).toBe(true)
+    expect(isDarkGarment(hex('#1c1c1e'))).toBe(true)
+    expect(isDarkGarment(hex('#1f2a44'))).toBe(true) // navy
   })
   it('is not dark at or above it', () => {
-    expect(isDarkGarment('#808080')).toBe(false)
-    expect(isDarkGarment('#ffffff')).toBe(false)
-    expect(isDarkGarment('#8b5a2b')).toBe(false) // brown, luma 0.40
+    expect(isDarkGarment(hex('#808080'))).toBe(false)
+    expect(isDarkGarment(hex('#ffffff'))).toBe(false)
+    expect(isDarkGarment(hex('#8b5a2b'))).toBe(false) // brown, luma 0.40
   })
   it('takes a short hex, and treats null or junk as not dark', () => {
-    expect(isDarkGarment('#000')).toBe(true)
-    expect(isDarkGarment('#fff')).toBe(false)
+    expect(isDarkGarment(hex('#000'))).toBe(true)
+    expect(isDarkGarment(hex('#fff'))).toBe(false)
+    expect(isDarkGarment(hex(null))).toBe(false)
+    expect(isDarkGarment({})).toBe(false)
     expect(isDarkGarment(null)).toBe(false)
     expect(isDarkGarment(undefined)).toBe(false)
-    expect(isDarkGarment('navy')).toBe(false)
-    expect(isDarkGarment('#12')).toBe(false)
+    expect(isDarkGarment(hex('navy'))).toBe(false)
+    expect(isDarkGarment(hex('#12'))).toBe(false)
+  })
+  it('lets the measured cutout luma win over the colour, both ways', () => {
+    expect(isDarkGarment({ primary_hex: '#ffffff', cutout_luma: 0.1 })).toBe(
+      true,
+    )
+    expect(isDarkGarment({ primary_hex: '#000000', cutout_luma: 0.6 })).toBe(
+      false,
+    )
+    expect(isDarkGarment({ primary_hex: '#ffffff', cutout_luma: 0.25 })).toBe(
+      false,
+    )
+    expect(isDarkGarment({ cutout_luma: 0 })).toBe(true)
+  })
+  it('falls back to the colour when the luma is null, missing or not a number', () => {
+    expect(isDarkGarment({ primary_hex: '#000', cutout_luma: null })).toBe(true)
+    expect(isDarkGarment({ primary_hex: '#fff', cutout_luma: undefined })).toBe(
+      false,
+    )
+    expect(isDarkGarment({ primary_hex: '#000', cutout_luma: NaN })).toBe(true)
+    expect(isDarkGarment({ primary_hex: '#000', cutout_luma: '0.9' })).toBe(
+      true,
+    )
   })
 })
 
@@ -814,5 +840,21 @@ describe('originalImageUrl (#852)', () => {
     expect(url).toContain('/api/x/image?v=3')
     expect(url).not.toContain('variant')
     expect(originalImageUrl({ image: null })).toBe(null)
+  })
+})
+
+describe('previewImageUrl (#1253)', () => {
+  it('asks for variant=preview and keeps v', () => {
+    const url = previewImageUrl({ image: '/api/x/image?v=3' })
+    expect(url).toContain('/api/x/image?')
+    const q = new URLSearchParams(url.split('?')[1])
+    expect(q.get('variant')).toBe('preview')
+    expect(q.get('v')).toBe('3')
+  })
+  it('swaps variant=cutout, and is null without a photo', () => {
+    const url = previewImageUrl({ image: '/api/x/image?variant=cutout&v=3' })
+    expect(url).not.toContain('variant=cutout')
+    expect(url).toContain('variant=preview')
+    expect(previewImageUrl({ image: null })).toBe(null)
   })
 })

@@ -927,6 +927,9 @@ export const adminCopy = {
     off: 'Tiles and boards show the photo.',
     rejected:
       'The cutout did not pass the quality check. Turn it on to use it anyway.',
+    rejectedPreview:
+      'The cutout did not pass the quality check. The preview shows it; turn it on to use it anyway.',
+    previewAlt: 'Preview of the cutout',
     failed: 'The change did not reach the server. Check your connection.',
     rereadFailed:
       'The switch changed, but the closet did not reload. Refresh the page.',

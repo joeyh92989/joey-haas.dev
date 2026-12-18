@@ -22,10 +22,15 @@ export function isCutout(piece) {
   )
 }
 
-/** Whether a `#rgb` or `#rrggbb` colour is dark (luma under `DARK_LUMA`). A
- * missing or unreadable colour is not dark. */
-export function isDarkGarment(hex) {
-  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex ?? '')
+/** Whether the piece's cutout is dark: its measured `cutout_luma` (0..1)
+ * when the server sent a number, else the luma of its `primary_hex` (`#rgb` or
+ * `#rrggbb`). Under `DARK_LUMA` is dark. A missing or unreadable colour is not
+ * dark. */
+export function isDarkGarment(piece) {
+  const measured = piece?.cutout_luma
+  if (typeof measured === 'number' && Number.isFinite(measured))
+    return measured < DARK_LUMA
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(piece?.primary_hex ?? '')
   if (!m) return false
   const full = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16))
@@ -42,4 +47,14 @@ export function originalImage(image) {
   params.delete('variant')
   const rest = params.toString()
   return rest ? `${path}?${rest}` : path
+}
+
+/** The stored cutout's preview URL for an off or rejected garment: the image
+ * path with `variant=preview`, the `v=` cache key kept. */
+export function previewImage(image) {
+  if (!image) return image
+  const [path, query] = image.split('?')
+  const params = new URLSearchParams(query ?? '')
+  params.set('variant', 'preview')
+  return `${path}?${params.toString()}`
 }
