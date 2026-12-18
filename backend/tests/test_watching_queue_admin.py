@@ -551,6 +551,8 @@ async def test_two_concurrent_swaps_never_pick_the_same_title(sessionmaker_for_t
             client.post(f"/api/watching/queue/{second}/swap"),
         )
     assert sorted(r.status_code for r in responses) == [200, 409]
+    busy = next(r for r in responses if r.status_code == 409)
+    assert busy.json()["detail"] == "The queue is being rebuilt or swapped; try again."
     async with f() as session:
         picked = list(
             await session.scalars(
@@ -730,3 +732,16 @@ async def test_a_watched_entry_reports_its_new_private_title(sessionmaker_for_te
         ).json()
     title, _ = await _logged(f, "movie", 170)
     assert (body["title_id"], body["title_public"]) == (str(title.id), False)
+
+
+@pytest.mark.asyncio
+async def test_a_swap_works_right_after_a_nothing_fits_409(sessionmaker_for_test):
+    f = sessionmaker_for_test
+    old = await _slot(f, 1, "movie", 180, slots_used=1)
+    await _pool(f, [("movie", 181, 9.0, {"runtime_minutes": 170}, ["prime"])])
+    async with _client(f) as client:
+        assert (await client.post(f"/api/watching/queue/{old}/swap")).status_code == 409
+        await _pool(f, [("movie", 182, 8.0, {"runtime_minutes": 50}, ["prime"])])
+        response = await client.post(f"/api/watching/queue/{old}/swap")
+    assert response.status_code == 200
+    assert response.json()["tmdb_id"] == 182

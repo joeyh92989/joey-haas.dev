@@ -160,7 +160,7 @@ def _entry_out(slot: WatchQueueSlot, title: WatchTitle | None = None) -> EntryOu
         reason=slot.reason,
         status=slot.status,
         available=bool(slot.services) if checked else None,
-        title_id=title.id if title is not None else slot.title_id,
+        title_id=title.id if title is not None else None,
         title_public=title.is_public if title is not None else None,
     )
 

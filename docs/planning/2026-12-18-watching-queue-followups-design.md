@@ -1,6 +1,6 @@
 ---
 type: design
-status: planned
+status: done
 issue: 1255
 epic: 933
 kind: fix + small UI
