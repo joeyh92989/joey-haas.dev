@@ -40,6 +40,10 @@
   --bg: #2f2f2e;
   --surface: #5a5a59;
   --sunken: #232322;
+  /* The chip under a dark cutout (#852): a light ground so black and navy
+     read on --sunken. Same value as the light --sunken, so the garment looks
+     alike in both themes. */
+  --cutout-chip: #e8e3da;
   --line: #a6a5a2;
   /* Rules and outlines inside cards. Not used by the legacy sheet: it is
      wired by the card components (#528). */
@@ -189,6 +193,8 @@
   --bg: #f1ede6;
   --surface: #fcfbf9;
   --sunken: #e8e3da;
+  /* The chip is the tile ground here, so it does not show. */
+  --cutout-chip: var(--sunken);
   --line: #8c8579;
   /* Rules and outlines inside cards. Not used by the legacy sheet: it is
      wired by the card components (#528). */

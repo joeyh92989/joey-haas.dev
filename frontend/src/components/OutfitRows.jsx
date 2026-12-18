@@ -126,7 +126,7 @@ export default function OutfitRows({
               data-locked={locked ? 'true' : undefined}
               data-transient={tile.transient ? 'true' : undefined}
             >
-              <Picture piece={tile} className={ROW_PIC} />
+              <Picture piece={tile} className={ROW_PIC} inset="row" />
               <div className={`outfit-row-text ${ROW_TEXT}`}>
                 <span className={`outfit-row-top ${ROW_TOP}`}>
                   <span className={`outfit-row-slot ${ROW_SLOT}`}>
