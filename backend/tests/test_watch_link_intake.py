@@ -159,11 +159,93 @@ async def test_a_future_dated_watch_refuses_the_row(sessionmaker_for_test):
     assert refused.value.index == 0
 
 
-async def test_linking_never_widens_a_public_title(sessionmaker_for_test):
-    async with sessionmaker_for_test() as session:
+async def _public_title(factory, tmdb_id, name="Dune", **extra):
+    async with factory() as session:
         session.add(
-            WatchTitle(media_type="movie", tmdb_id=438631, title="Dune", is_public=True)
+            WatchTitle(
+                media_type="movie",
+                tmdb_id=tmdb_id,
+                title=name,
+                is_public=True,
+                **extra,
+            )
         )
+        await session.commit()
+
+
+async def _items(factory) -> dict[str, Item]:
+    async with factory() as session:
+        return {i.title: i for i in (await session.scalars(select(Item))).all()}
+
+
+async def test_a_bulk_disc_inherits_a_public_title_visibility(sessionmaker_for_test):
+    await _public_title(sessionmaker_for_test, 438631)
+    await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="438631"),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    items = await _items(sessionmaker_for_test)
+    assert title.item_id == items["Dune"].id
+    assert title.is_public is True
+    assert items["Dune"].is_public is True
+
+
+async def test_an_intake_disc_inherits_a_public_title_visibility(
+    sessionmaker_for_test,
+):
+    await _public_title(sessionmaker_for_test, 438631)
+    async with intake_client(sessionmaker_for_test) as client:
+        response = await client.post(
+            "/api/intake/add",
+            json={
+                "kind": "movie",
+                "chosen": {
+                    "external_source": "tmdb",
+                    "external_id": "438631",
+                    "title": "Dune",
+                    "year": 2021,
+                },
+                "payload": {"status": "backlog"},
+            },
+        )
+    assert response.status_code == 201, response.text
+    (title,) = await _titles(sessionmaker_for_test)
+    items = await _items(sessionmaker_for_test)
+    assert title.item_id == items["Dune"].id
+    assert title.is_public is True
+    assert items["Dune"].is_public is True
+
+
+async def test_only_the_public_title_disc_is_made_public_in_a_bulk(
+    sessionmaker_for_test,
+):
+    await _public_title(sessionmaker_for_test, 1, "Public")
+    async with sessionmaker_for_test() as session:
+        session.add(WatchTitle(media_type="movie", tmdb_id=2, title="Private"))
+        await session.commit()
+    await _bulk(
+        sessionmaker_for_test,
+        _item("Public", external_source="tmdb", external_id="1"),
+        _item("Private", external_source="tmdb", external_id="2"),
+        _item("Fresh", external_source="tmdb", external_id="3"),
+    )
+    titles = {t.tmdb_id: t for t in await _titles(sessionmaker_for_test)}
+    items = await _items(sessionmaker_for_test)
+    assert {k: v.is_public for k, v in titles.items()} == {1: True, 2: False, 3: False}
+    assert {k: v.is_public for k, v in items.items()} == {
+        "Public": True,
+        "Private": False,
+        "Fresh": False,
+    }
+    assert all(t.item_id is not None for t in titles.values())
+
+
+async def test_a_private_title_stays_private_with_a_private_disc(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        session.add(WatchTitle(media_type="movie", tmdb_id=438631, title="Dune"))
         await session.commit()
     await _bulk(
         sessionmaker_for_test,
@@ -172,6 +254,48 @@ async def test_linking_never_widens_a_public_title(sessionmaker_for_test):
     (title,) = await _titles(sessionmaker_for_test)
     assert title.item_id is not None
     assert title.is_public is False
+    assert (await _items(sessionmaker_for_test))["Dune"].is_public is False
+
+
+async def test_manual_link_of_a_private_item_still_makes_the_title_private(
+    sessionmaker_for_test,
+):
+    await _public_title(sessionmaker_for_test, 438631)
+    async with sessionmaker_for_test() as session:
+        item = Item(type=ItemType.MOVIE, title="Dune", status=ItemStatus.BACKLOG)
+        session.add(item)
+        await session.flush()
+        title = (await session.scalars(select(WatchTitle))).one()
+        await wl.link(session, title, item, today=TODAY)
+        await session.commit()
+    (title,) = await _titles(sessionmaker_for_test)
+    assert title.item_id is not None
+    assert title.is_public is False
+
+
+async def test_a_public_title_with_history_reconciles_and_stays_public(
+    sessionmaker_for_test,
+):
+    async with sessionmaker_for_test() as session:
+        title = WatchTitle(
+            media_type="movie", tmdb_id=438631, title="Dune", is_public=True
+        )
+        session.add(title)
+        await session.flush()
+        await wl.log_watch(session, title, D1, today=TODAY)
+        await wl.set_rating(session, title, 9)
+        await session.commit()
+    await _bulk(
+        sessionmaker_for_test,
+        _item("Dune", external_source="tmdb", external_id="438631"),
+    )
+    (title,) = await _titles(sessionmaker_for_test)
+    item = (await _items(sessionmaker_for_test))["Dune"]
+    assert title.is_public is True
+    assert item.is_public is True
+    assert title.item_id == item.id
+    assert item.rating == 9
+    assert item.times_completed == 1
 
 
 async def test_a_new_title_for_a_private_item_is_private(sessionmaker_for_test):

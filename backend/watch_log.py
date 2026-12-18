@@ -542,6 +542,12 @@ async def link_new_items(
     case, including a title that existed already or a racing writer made,
     calls `link` unchanged. A refusal raises `LinkRefused` naming the item.
 
+    Visibility: a new private disc linking to a public title that existed
+    before this call (and holds no disc) inherits the title's visibility: the
+    item is made public and flushed before `link`, which reloads the item, so
+    the title stays public (#1236; it was made private per #1153). Private
+    titles, titles this call created, and manual `link` are unchanged.
+
     Lock order: inserts go in `tmdb_id` order, then every title is locked in
     one ordered pass, so two concurrent batches take title locks in the same
     order. The new items are uncommitted and invisible to other transactions,
@@ -593,6 +599,11 @@ async def link_new_items(
             raise LinkRefused(item.id, WatchLogError("That title is gone."))
         if title.item_id is not None:
             continue
+        if tmdb_id not in created_ids and title.is_public and not item.is_public:
+            # The disc inherits the public title's visibility (#1236). Flushed
+            # because `link` reloads the item's committed state.
+            item.is_public = True
+            await session.flush()
         try:
             if tmdb_id in created_ids and not _has_finished_run(item, today):
                 title.is_public = title.is_public and item.is_public
