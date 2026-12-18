@@ -116,6 +116,7 @@ def _diff_against_models(connection) -> list:
     before_snapshots = version is not None and version < "0047"
     before_cutouts = version is not None and version < "0048"
     before_pool = version is not None and version < "0049"
+    before_queue = version is not None and version < "0050"
     return [
         entry
         for entry in diff
@@ -144,6 +145,7 @@ def _diff_against_models(connection) -> list:
         and not (before_snapshots and _is_snapshots_addition(entry))
         and not (before_cutouts and _is_cutouts_addition(entry))
         and not (before_pool and _is_pool_addition(entry))
+        and not (before_queue and _is_queue_addition(entry))
     ]
 
 
@@ -151,6 +153,15 @@ LOOK_TABLES = frozenset({"looks", "look_garments"})
 
 
 WATCH_LOG_TABLES = {"watch_titles", "watches"}
+
+
+def _is_queue_addition(entry) -> bool:
+    """The autogenerate entries for 0050's watch_queue_slots table and its checks."""
+    if entry[0] == "add_table":
+        return entry[1].name == "watch_queue_slots"
+    return (
+        entry[0] == "add_constraint" and entry[1].table.name == "watch_queue_slots"
+    ) or (entry[0] == "add_fk" and entry[1].parent.table.name == "watch_queue_slots")
 
 
 def _is_pool_addition(entry) -> bool:
@@ -3995,6 +4006,83 @@ async def test_0049_cycle_adds_the_streaming_pool(clean_database):
                 text(
                     "SELECT count(*) FROM information_schema.tables "
                     "WHERE table_name = 'streaming_pool'"
+                )
+            )
+            == 0
+        )
+        assert await connection.run_sync(_diff_against_models) == []
+    again = _alembic("upgrade", "head")
+    assert again.returncode == 0, again.stderr
+
+
+# --- Revision 0050: the watch queue (#1069). ----------------------------------
+
+
+@pytest.mark.asyncio
+async def test_0050_cycle_adds_the_watch_queue(clean_database):
+    assert _alembic("upgrade", "0049").returncode == 0
+    async with clean_database.connect() as connection:
+        columns_before = await connection.scalar(
+            text("SELECT count(*) FROM information_schema.columns")
+        )
+    up = _alembic("upgrade", "0050")
+    assert up.returncode == 0, up.stderr
+    async with clean_database.begin() as connection:
+        assert await connection.run_sync(_diff_against_models) == []
+        columns = {
+            row.column_name: row.is_nullable
+            for row in await connection.execute(
+                text(
+                    "SELECT column_name, is_nullable "
+                    "FROM information_schema.columns "
+                    "WHERE table_name = 'watch_queue_slots'"
+                )
+            )
+        }
+        assert len(columns) == 17
+        assert {n for n, nullable in columns.items() if nullable == "YES"} == {
+            "title_id",
+            "season",
+            "episode",
+            "episodes",
+            "minutes",
+        }
+        # Additive: only the new table's columns were added.
+        assert (
+            await connection.scalar(
+                text("SELECT count(*) FROM information_schema.columns")
+            )
+            == columns_before + 17
+        )
+        insert = (
+            "INSERT INTO watch_queue_slots "
+            "(id, position, kind, media_type, tmdb_id, slots_used, score, reason) "
+            "VALUES (gen_random_uuid(), 1, '{kind}', '{media}', 603, {used}, 50, 'r')"
+        )
+        await connection.execute(text(insert.format(kind="new", media="movie", used=2)))
+        row = (
+            await connection.execute(
+                text("SELECT status, services, snapshot FROM watch_queue_slots")
+            )
+        ).one()
+        assert (row.status, row.services, row.snapshot) == ("open", [], {})
+        for bad in (
+            insert.format(kind="later", media="movie", used=1),
+            insert.format(kind="new", media="game", used=1),
+            insert.format(kind="new", media="tv", used=4),
+            insert.format(kind="new", media="tv", used=0),
+        ):
+            with pytest.raises(IntegrityError):
+                async with connection.begin_nested():
+                    await connection.execute(text(bad))
+    down = _alembic("downgrade", "0049")
+    assert down.returncode == 0, down.stderr
+    async with clean_database.connect() as connection:
+        assert (
+            await connection.scalar(
+                text(
+                    "SELECT count(*) FROM information_schema.tables "
+                    "WHERE table_name = 'watch_queue_slots'"
                 )
             )
             == 0
