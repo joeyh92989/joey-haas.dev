@@ -152,7 +152,7 @@ def encode_webp(image: Image.Image, size: tuple[int, int] | None = None) -> byte
 
 def make_cutter() -> Cutter:
     """The rembg cutter. rembg is imported here, not at module load."""
-    import rembg
+    import rembg  # pyright: ignore[reportMissingImports]
 
     session = rembg.new_session(MODEL)
 

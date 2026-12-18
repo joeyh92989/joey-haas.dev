@@ -142,8 +142,12 @@ class FakeApi:
         self.summary_status = summary_status
         self.unauthorized = unauthorized
         self.posts = []
-        self.summary = None
+        self.summary: bytes | None = None
         self.limit = None
+
+    def summary_text(self) -> bytes:
+        assert self.summary is not None
+        return self.summary.replace(b" ", b"")
 
     def handler(self, request):
         path = request.url.path
@@ -203,7 +207,7 @@ async def test_a_clean_cutout_is_posted_ready():
     [(identifier, md5, result, body)] = api.posts
     assert (identifier, md5, result) == ("7", "abc", "ready")
     assert Image.open(io.BytesIO(body)).format == "WEBP"
-    assert b'"ready":1' in api.summary.replace(b" ", b"")
+    assert b'"ready":1' in api.summary_text()
     assert api.limit == "25"
 
 
@@ -212,7 +216,7 @@ async def test_a_gate_failure_is_posted_rejected_with_no_body():
     api = FakeApi([garment(7)])
     assert await run(api, tiny_cutter) == 0
     assert api.posts == [("7", "aa", "rejected", b"")]
-    assert b'"rejected":1' in api.summary.replace(b" ", b"")
+    assert b'"rejected":1' in api.summary_text()
 
 
 @pytest.mark.asyncio
@@ -243,7 +247,7 @@ async def test_another_cutter_exception_is_a_failure_and_posts_nothing():
 
     assert await run(api, cutter) == 1
     assert [(p[0], p[2]) for p in api.posts] == [("2", "ready")]
-    assert b'"failed":1' in api.summary.replace(b" ", b"")
+    assert b'"failed":1' in api.summary_text()
 
 
 @pytest.mark.asyncio
@@ -251,7 +255,7 @@ async def test_three_cutter_exceptions_in_a_row_stop_the_run():
     api = FakeApi([garment(i) for i in range(6)])
     assert await run(api, raising_cutter) == 1
     assert api.posts == []
-    summary = api.summary.replace(b" ", b"")
+    summary = api.summary_text()
     assert b'"failed":3' in summary and b'"skipped":3' in summary
 
 
@@ -269,7 +273,7 @@ async def test_a_422_on_a_ready_post_is_answered_with_rejected():
     api.handler = handler
     assert await run(api, good_cutter) == 0
     assert [(p[0], p[2]) for p in api.posts] == [("7", "ready"), ("7", "rejected")]
-    assert b'"rejected":1' in api.summary.replace(b" ", b"")
+    assert b'"rejected":1' in api.summary_text()
 
 
 @pytest.mark.asyncio
@@ -292,7 +296,7 @@ async def test_a_cutter_that_cannot_be_built_posts_the_summary_and_exits_1():
 
     async with api.client() as client:
         assert await cutouts.run(client, build, 25) == 1
-    assert b'"failed":2' in api.summary.replace(b" ", b"")
+    assert b'"failed":2' in api.summary_text()
 
 
 @pytest.mark.asyncio
@@ -307,14 +311,14 @@ async def test_the_cap_is_the_pending_limit_and_a_longer_list_is_truncated():
 async def test_a_409_means_the_photo_changed_and_is_skipped_not_failed():
     api = FakeApi([garment(7)], post_status=409)
     assert await run(api, good_cutter) == 0
-    assert b'"skipped":1' in api.summary.replace(b" ", b"")
+    assert b'"skipped":1' in api.summary_text()
 
 
 @pytest.mark.asyncio
 async def test_a_refused_post_fails_the_run():
     api = FakeApi([garment(7)], post_status=422)
     assert await run(api, good_cutter) == 1
-    assert b'"failed":1' in api.summary.replace(b" ", b"")
+    assert b'"failed":1' in api.summary_text()
 
 
 @pytest.mark.asyncio
