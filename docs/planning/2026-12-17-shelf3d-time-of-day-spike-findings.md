@@ -1,6 +1,6 @@
 ---
 type: spike-findings
-status: planned
+status: done
 issue: 853
 epic: 820
 kind: spike
@@ -9,8 +9,10 @@ mode: auto
 
 # Spike findings: time-of-day light for the 3D bedroom (#853)
 
-**Go or no-go: pending Joey's phone run.** The desktop numbers below show the presets add no
-measurable load on a desktop GPU; they say nothing about a phone.
+**Go (provisional).** Joey's phone held about 60 fps with a 1% low of about 52 across the
+presets, well over the 45 fps / 30 gate. It is a high-end phone, so this proves the lighting
+on good hardware only. The Gemini second opinion on these findings is still owed before the
+go is final.
 
 ## What was built
 
@@ -60,23 +62,32 @@ Both themes x four presets, desktop and phone viewport, in `/Users/joey-haas/she
 
 ## Phone run (Joey)
 
-Open `http://192.168.0.114:4853/shelf/3d?tod=1` on the phone (same Wi-Fi), tap each preset, wait
+Opened the LAN preview of branch `853-time-of-day-prototype` (`/shelf/3d?tod=1`) on the phone (same Wi-Fi), tap each preset, wait
 about 12 s so the 10 s window fills, then read the overlay (tap "reset window" after a
 switch). Test both themes if time allows (the site's theme switch is in the menu).
 
-| Preset | Theme | fps avg | 1% low | Draw calls | Triangles |
-|---|---|---|---|---|---|
-| morning | | | | | |
-| golden hour | | | | | |
-| dusk | | | | | |
-| night | | | | | |
+Run 2026-12-17 on Joey's own phone (high-end; model not recorded), medium tier. Joey reported
+one figure for the run as a whole, not per preset or per theme:
+
+| Presets | fps avg | 1% low | Draw calls | Triangles |
+|---|---|---|---|---|
+| all four | ~60 | ~52 | not read | not read |
+
+Draw calls and triangles were not read off the phone. The scene is the same at every preset, so
+the phone-viewport figures above (148 calls, 127.5k triangles) are the best estimate.
 
 Gate (from the card): **go** if every preset averages at least 45 fps and no 1% low is under
 30; **no-go** if any preset averages under 45.
 
 ## Recommendation
 
-Pending the phone numbers. The desktop run found nothing that argues against the lighting
-story: constant draw calls and triangles, and a chunk cost of about 2 kB gzip for the
-prototype's code. A second opinion on these findings is owed (Gemini quota resets
-2026-12-21) before the go or no-go is final.
+**Go** for the lighting story on the fps gate: about 60 fps average and a 52 fps 1% low on the
+phone, against a gate of 45 and 30. Caveats for the story's plan:
+
+- The run was on a high-end phone (display-capped at 60), so it shows no ceiling. A mid-range
+  phone is untested; the story should keep the low quality tier's shadow settings as the
+  fallback and re-measure if a slower device reports trouble.
+- Sun angles and colours in the prototype are untuned first guesses; tuning belongs to the story.
+- The prototype adds about 2 kB gzip to the Shelf3D chunk.
+- The Gemini second opinion on these findings is owed (quota resets 2026-12-21) before the go is
+  final.
