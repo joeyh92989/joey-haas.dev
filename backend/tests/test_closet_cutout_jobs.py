@@ -210,19 +210,45 @@ async def test_an_unknown_garment_is_404(sessionmaker_for_test):
     assert response.status_code == 404
 
 
-async def test_the_summary_is_stored_and_listed_in_status(sessionmaker_for_test):
-    summary = {"at": "2026-12-17T00:00:00+00:00", "ok": True, "ready": 3}
+async def test_the_summary_is_stamped_by_the_server_and_listed_in_status(
+    sessionmaker_for_test,
+):
+    sent = {
+        "ready": 3,
+        "rejected": 1,
+        "skipped": 0,
+        "failed": 0,
+        "cap": 25,
+        "remaining": 4,
+    }
     async with client_for(sessionmaker_for_test) as client:
-        assert (await client.get("/api/closet/status")).json()[
-            "cutout.last_run"
-        ] is None
-        response = await client.post(f"{JOBS}/summary", json=summary)
+        status = (await client.get("/api/closet/status")).json()
+        assert status["cutout.last_run"] is None
+        response = await client.post(f"{JOBS}/summary", json=sent)
+        failed = await client.post(f"{JOBS}/summary", json={**sent, "failed": 2})
         status = (await client.get("/api/closet/status")).json()
     assert response.status_code == 200
-    assert status["cutout.last_run"] == summary
+    assert response.json()["ok"] is True
+    assert response.json()["at"]
+    assert failed.json()["ok"] is False
+    stored = status["cutout.last_run"]
+    assert stored["at"] and stored["ok"] is False
+    assert {k: stored[k] for k in sent} == {**sent, "failed": 2}
     async with sessionmaker_for_test() as session:
         row = await session.get(ClosetSetting, "cutout.last_run")
-        assert row.value == summary
+        assert row.value == stored
+
+
+async def test_an_oversized_body_is_422_before_parsing(sessionmaker_for_test):
+    async with client_for(sessionmaker_for_test) as client:
+        (gid,) = await _upload(client)
+        response = await _post(
+            client,
+            gid,
+            await _md5(sessionmaker_for_test, gid),
+            body=b"\0" * (2 * 1024 * 1024 + 8192),
+        )
+    assert response.status_code == 422
 
 
 async def test_signed_out_everything_is_401_including_the_cutout(

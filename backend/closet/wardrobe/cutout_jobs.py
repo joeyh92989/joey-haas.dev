@@ -15,6 +15,7 @@ import hashlib
 import io
 import logging
 import uuid
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 from fastapi import Depends, HTTPException, Query, Request, Response
@@ -37,6 +38,7 @@ logger = logging.getLogger(__name__)
 router = new_router()
 
 MAX_CUTOUT_BYTES = 2 * 1024 * 1024
+BODY_SLACK = 4096
 
 
 def _eligible():
@@ -85,6 +87,11 @@ async def cutout_summary(
     """Stores the run summary at `cutout.last_run`. Declared before the
     `{garment_id}` routes."""
     stored = summary.model_dump()
+    stored["at"] = datetime.now(UTC).isoformat()
+    if isinstance(stored.get("failed"), int):
+        stored["ok"] = stored["failed"] == 0
+    elif stored.get("ok") is None:
+        stored["ok"] = True
     await put_setting(session, ClosetSetting, CUTOUT_STATUS_KEY, stored)
     await session.commit()
     logger.info("closet cutouts: %s", stored)
@@ -133,7 +140,12 @@ async def cutout_result(
     a photo replaced since is a 409. `ready` takes the WebP as the raw body and
     moves the garment's `updated_at`, so the image ETags move; `rejected`
     takes no bytes."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_CUTOUT_BYTES + BODY_SLACK:
+        raise unprocessable("The cutout is over 2 MB")
     body = await request.body()
+    if len(body) > MAX_CUTOUT_BYTES + BODY_SLACK:
+        raise unprocessable("The cutout is over 2 MB")
     row = await session.scalar(
         select(Garment)
         .where(Garment.id == garment_id)
