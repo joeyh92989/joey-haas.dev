@@ -15,10 +15,18 @@ import { snap, step } from '../../../lib/spring.js'
 import { isDimmable } from '../../../lib/shelf.js'
 
 /**
- * How far a hovered case slides straight out of its slot, in room units
- * (1 = 10 cm): 4.5 cm, spine still square to the viewer, with no turn.
+ * How far a hovered N64 or keep case slides straight out of its slot, in room
+ * units (1 = 10 cm): 4.5 cm, spine still square to the viewer, with no turn.
  */
 export const HOVER_SLIDE = 0.45
+/**
+ * A hovered Switch or Switch 2 case is only 1.1 cm thick, so a plain slide
+ * barely shows (#1248). It slides `slide` and yaws `turn` radians about its
+ * left edge (`entry.pivotX`), negative so the right edge, and with it the
+ * cover, comes toward the viewer; the cut at its right-hand neighbour hides
+ * where it would pass through.
+ */
+export const THIN_HOVER = { slide: 0.6, turn: -0.49 }
 /** The share of a pick's flight spent coming all the way out of the slot. */
 export const OUT_PART = 0.42
 /** A pick's flight takes about this long, seconds. */
@@ -45,11 +53,17 @@ const smooth = (t) => {
 }
 
 /**
- * How far a hovered case has slid and turned at `pop` (0 to 1). Every kind
- * slides the same 4.5 cm and none turns.
+ * How far a hovered case of `kind` has slid and turned at `pop` (0 to 1):
+ * Switch and Switch 2 slide `THIN_HOVER.slide` and turn `THIN_HOVER.turn`
+ * (radians, about the case's left edge); every other kind slides
+ * `HOVER_SLIDE` straight out and does not turn.
  */
-export function hoverTarget(pop = 1) {
-  return { slide: HOVER_SLIDE * pop, turn: 0 }
+export function hoverTarget(pop = 1, kind = 'n64') {
+  const { slide, turn } =
+    kind === 'switch' || kind === 'switch2'
+      ? THIN_HOVER
+      : { slide: HOVER_SLIDE, turn: 0 }
+  return { slide: slide * pop, turn: turn * pop + 0 }
 }
 
 /**
@@ -135,6 +149,8 @@ const DECAL_OFFSET = {
 }
 const INSET = { switch: 0.0045, switch2: 0.0045, disc: 0.006, n64: 0.003 }
 const Z = new THREE.Vector3(0, 0, 1)
+const Y = new THREE.Vector3(0, 1, 0)
+const _tilt = new THREE.Quaternion()
 
 /** The spine and front face rectangles of a case, inset from its box. */
 function facesOf(kind, size) {
@@ -151,9 +167,10 @@ const _e = new THREE.Euler()
 
 /**
  * A case's pose at rest or part-way through a hover or a pick, in the
- * bookcase's frame. A stand-up case slides straight out of its slot (the hover
- * is `HOVER_SLIDE`, no turn; a pick, `out` 0 to 1, takes it the rest of the way
- * out); the Playing game lifts off the easel. An unmatched case sits
+ * bookcase's frame. A stand-up case slides out of its slot (`hoverTarget`: an
+ * N64 straight out, a Switch or Switch 2 out and turned about its left edge; a
+ * pick, `out` 0 to 1, takes it the rest of the way out and turns it back
+ * square); the Playing game lifts off the easel. An unmatched case sits
  * `RECESS_Z` further back. Writes `position` and `quaternion`.
  *
  * @param {ReturnType<import('./buildBookcase.js').planBookcase>['entries'][number]} entry
@@ -170,11 +187,19 @@ export function restPose(
 ) {
   const [hx, hy, hz] = entry.home
   if (entry.mode === 'stand') {
-    const { slide } = hoverTarget(pop)
+    const { slide, turn } = hoverTarget(pop, entry.kind)
     const full = entry.size[2] * FULL_OUT
     const z = hz + slide + (full - slide) * out - (matched ? 0 : RECESS_Z)
-    position.set(hx, hy, z)
-    quaternion.setFromAxisAngle(Z, -entry.tilt)
+    const yaw = turn * (1 - out)
+    // Turned about the left edge's vertical line (through the case's depth centre).
+    const dx = hx - entry.pivotX
+    position.set(
+      entry.pivotX + dx * Math.cos(yaw),
+      hy,
+      z - dx * Math.sin(yaw),
+    )
+    quaternion.setFromAxisAngle(Y, yaw)
+    quaternion.multiply(_tilt.setFromAxisAngle(Z, -entry.tilt))
   } else {
     const [ox, oy, oz] = entry.out
     const len = Math.hypot(ox, oy, oz)

@@ -37,16 +37,29 @@ const items = Array.from({ length: 60 }, (_, i) => ({
 const numbers = new Map(items.map((it, i) => [it.id, i + 1]))
 
 describe('hover targets', () => {
-  it('slides 0.45 units (4.5 cm) straight out and does not turn', () => {
+  it('N64 slides 0.45 units (4.5 cm) straight out and does not turn', () => {
     expect(HOVER_SLIDE).toBe(0.45)
-    const t = hoverTarget()
-    expect(t.slide).toBe(0.45)
-    expect(t.turn).toBe(0)
+    expect(hoverTarget(1, 'n64')).toEqual({ slide: 0.45, turn: 0 })
+    expect(hoverTarget(1, 'disc')).toEqual({ slide: 0.45, turn: 0 })
+    expect(hoverTarget()).toEqual({ slide: 0.45, turn: 0 })
+  })
+
+  it('Switch and Switch 2 slide out and turn about 25 to 30 degrees', () => {
+    for (const kind of ['switch', 'switch2']) {
+      const t = hoverTarget(1, kind)
+      expect(t.slide).toBeGreaterThanOrEqual(HOVER_SLIDE)
+      expect(Math.abs(t.turn)).toBeGreaterThan((25 * Math.PI) / 180 - 1e-9)
+      expect(Math.abs(t.turn)).toBeLessThan((30 * Math.PI) / 180 + 1e-9)
+    }
   })
 
   it('scales with the pop', () => {
-    expect(hoverTarget(0)).toEqual({ slide: 0, turn: 0 })
-    expect(hoverTarget(0.5).slide).toBeCloseTo(0.225)
+    expect(hoverTarget(0, 'switch')).toEqual({ slide: 0, turn: 0 })
+    expect(hoverTarget(0.5, 'n64').slide).toBeCloseTo(0.225)
+    const full = hoverTarget(1, 'switch')
+    const half = hoverTarget(0.5, 'switch')
+    expect(half.slide).toBeCloseTo(full.slide / 2)
+    expect(half.turn).toBeCloseTo(full.turn / 2)
   })
 
   it('springs in about 0.2 s, and a pick takes about 0.7 s', () => {
@@ -94,24 +107,66 @@ describe('restPose', () => {
     expect(p.z).toBeCloseTo(entry.home[2])
   })
 
-  it('slides straight out 0.45 units when hovered, spine square', () => {
-    restPose(entry, { pop: 0 }, p, q)
+  const n64 = plan.entries.find((e) => e.kind === 'n64')
+  const flat = (e) => ({ ...e, tilt: 0 })
+
+  it('an N64 slides straight out 0.45 units when hovered, spine square', () => {
+    restPose(n64, { pop: 0 }, p, q)
     const rest = p.clone()
     const restQ = q.clone()
-    restPose(entry, { pop: 1 }, p, q)
+    restPose(n64, { pop: 1 }, p, q)
     expect(p.z - rest.z).toBeCloseTo(0.45)
     expect(p.x).toBeCloseTo(rest.x)
     expect(p.y).toBeCloseTo(rest.y)
     expect(q.angleTo(restQ)).toBeCloseTo(0)
   })
 
-  it('a pick brings the case all the way out of its slot, still unturned', () => {
-    restPose(entry, { pop: 1, out: 0 }, p, q)
+  it('a thin case slides out and turns about its left edge, cover toward the viewer', () => {
+    for (const kind of ['switch', 'switch2']) {
+      const e = flat(plan.entries.find((x) => x.kind === kind))
+      const { slide, turn } = hoverTarget(1, kind)
+      restPose(e, { pop: 0 }, p, q)
+      const rest = p.clone()
+      restPose(e, { pop: 1 }, p, q)
+      expect(q.angleTo(new THREE.Quaternion())).toBeCloseTo(Math.abs(turn))
+      expect(p.y).toBeCloseTo(rest.y)
+      // The left edge stays put in x and the case's centre has come forward.
+      const left = new THREE.Vector3(-e.size[0] / 2, 0, 0)
+        .applyQuaternion(q)
+        .add(p)
+      expect(left.x).toBeCloseTo(e.pivotX)
+      expect(p.z).toBeGreaterThan(rest.z)
+      // The right edge comes toward the viewer (the cover turns to face it).
+      const right = new THREE.Vector3(e.size[0] / 2, 0, 0)
+        .applyQuaternion(q)
+        .add(p)
+      expect(right.z).toBeGreaterThan(p.z)
+      expect(left.z - rest.z).toBeCloseTo(slide)
+    }
+  })
+
+  it('a pick takes a hovered thin case out of its slot and out of the turn', () => {
+    const e = flat(entry)
+    restPose(e, { pop: 1, out: 0 }, p, q)
+    const hoverQ = q.clone()
+    expect(q.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.3)
+    restPose(e, { pop: 1, out: 0.5 }, p, q)
+    const mid = q.angleTo(new THREE.Quaternion())
+    expect(mid).toBeGreaterThan(0)
+    expect(mid).toBeLessThan(hoverQ.angleTo(new THREE.Quaternion()))
+    restPose(e, { pop: 1, out: 1 }, p, q)
+    expect(q.angleTo(new THREE.Quaternion())).toBeCloseTo(0)
+  })
+
+  it('a pick brings the case all the way out of its slot', () => {
+    restPose(n64, { pop: 1, out: 0 }, p, q)
     const hov = p.z
+    restPose(n64, { pop: 1, out: 1 }, p, q)
+    expect(p.z).toBeCloseTo(n64.home[2] + n64.size[2] * 1.04)
+    expect(p.z).toBeGreaterThan(hov)
+    expect(p.x).toBeCloseTo(n64.home[0])
     restPose(entry, { pop: 1, out: 1 }, p, q)
     expect(p.z).toBeCloseTo(entry.home[2] + entry.size[2] * 1.04)
-    expect(p.z).toBeGreaterThan(hov)
-    expect(p.x).toBeCloseTo(entry.home[0])
   })
 
   it('sets an unmatched case back by RECESS_Z', () => {
